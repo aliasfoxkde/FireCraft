@@ -159,7 +159,7 @@ jobs:
 
   - name: fuzz
     image: firecraft-ci-rust:2
-    needs: [corpus-golden]
+    needs: [perf-budgets]
     skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Stable fuzz drivers (anchors + panic_hunt + scripting arms)
