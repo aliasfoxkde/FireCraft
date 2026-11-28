@@ -383,9 +383,9 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
 pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let width = ui.available_width();
-    let narrow = width < 48.0;
+    let narrow = tool_categories_are_abbreviated(width);
     let compact = width < 76.0;
-    let columns = if narrow { 1 } else { 2 };
+    let columns = tool_grid_columns(width);
     let mut open_flyout: Option<(usize, egui::Pos2)> = None;
     let mut flat_index = 0usize;
 
@@ -478,6 +478,18 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         app.tool_flyout = Some(open);
     }
     tool_group_flyout(ui, app, opened_now);
+}
+
+fn tool_categories_are_abbreviated(width: f32) -> bool {
+    width < 48.0
+}
+
+fn tool_grid_columns(width: f32) -> usize {
+    if tool_categories_are_abbreviated(width) {
+        1
+    } else {
+        2
+    }
 }
 
 fn section_title(section: &str, narrow: bool) -> &'static str {
@@ -584,7 +596,8 @@ pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
         Stroke::new(1.0, p.stroke),
     );
     let width = ui.available_width();
-    let compact = width < 48.0;
+    // A 52px floating-canvas rail needs the complete footer in one menu control.
+    let compact = width < 56.0;
     let narrow = width < 110.0;
 
     if compact {
@@ -592,7 +605,9 @@ pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
             color_wells(ui, app, p);
             ui.separator();
             color_and_view_actions(ui, app);
-        });
+        })
+        .response
+        .on_hover_text("Fill, stroke, and canvas actions");
         return;
     }
 
@@ -762,6 +777,21 @@ mod tests {
     }
 
     #[test]
+    fn floating_canvas_inner_width_keeps_two_columns_and_full_category_names() {
+        let width = 52.0;
+        assert_eq!(tool_grid_columns(width), 2);
+        assert!(!tool_categories_are_abbreviated(width));
+        let labels: Vec<_> = SECTIONS
+            .iter()
+            .map(|section| section_title(section.name, false))
+            .collect();
+        assert_eq!(
+            labels,
+            ["Select", "Bitmap", "Vector", "Web", "Colors", "View"]
+        );
+    }
+
+    #[test]
     fn collapsed_category_band_shows_its_full_name_on_hover() {
         let ctx = egui::Context::default();
         for theme in [egui::Theme::Light, egui::Theme::Dark] {
@@ -898,6 +928,271 @@ mod tests {
             has_overflow_button,
             "the narrow footer must render its actions overflow control"
         );
+    }
+
+    #[test]
+    fn footer_wells_and_overflow_control_remain_inside_both_rail_widths() {
+        let ctx = egui::Context::default();
+        let fill = Color32::from_rgb(17, 89, 143);
+        let stroke = Color32::from_rgb(199, 23, 71);
+        let mut app = FireCraft::new(None);
+        app.fill = fill;
+        app.stroke = stroke;
+
+        // A 40px collapsed dock has 32px after its horizontal frame margins. An expanded
+        // 90px dock has 82px of content. Color wells stay directly visible in the expanded
+        // rail; the collapsed rail exposes them from its overflow menu instead.
+        for width in [32.0, 52.0, 68.0] {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        Vec2::new(960.0, 240.0),
+                    )),
+                    ..Default::default()
+                },
+                |ui| {
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(width, 44.0),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| tools_panel_footer(ui, &mut app),
+                    );
+                },
+            );
+
+            let overflow = output
+                .shapes
+                .iter()
+                .find_map(|clipped| shape_text_rect(&clipped.shape, "⋯"))
+                .expect("collapsed and expanded rails keep the footer overflow control visible");
+            assert!(
+                overflow.min.x >= 0.0 && overflow.max.x <= width,
+                "footer overflow control at {overflow:?} escapes a {width}px rail"
+            );
+
+            if width >= 60.0 {
+                for color in [fill, stroke] {
+                    let well = output
+                        .shapes
+                        .iter()
+                        .find_map(|clipped| shape_rect_with_fill(&clipped.shape, color))
+                        .expect("both current color wells remain visible in the expanded rail");
+                    assert!(
+                        well.min.x >= 0.0 && well.max.x <= width,
+                        "color well at {well:?} escapes a {width}px rail"
+                    );
+                }
+            }
+            output.textures_delta.clear();
+        }
+    }
+
+    #[test]
+    fn collapsed_footer_overflow_menu_keeps_actions_interactive() {
+        let ctx = egui::Context::default();
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            ctx.style_mut_of(theme, |style| {
+                style.interaction.tooltip_delay = 0.0;
+                style.interaction.show_tooltips_only_when_still = false;
+            });
+        }
+        let mut app = FireCraft::new(None);
+        app.fill = Color32::from_rgb(17, 89, 143);
+        app.stroke = Color32::from_rgb(199, 23, 71);
+
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 0.0, Vec::new());
+        let overflow = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "⋯"))
+            .expect("collapsed rail renders its overflow control");
+        output.textures_delta.clear();
+
+        footer_frame(
+            &ctx,
+            &mut app,
+            32.0,
+            0.5,
+            vec![egui::Event::PointerMoved(overflow)],
+        );
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 0.9, Vec::new());
+        assert!(
+            output.shapes.iter().any(|clipped| shape_contains_text(
+                &clipped.shape,
+                "Fill, stroke, and canvas actions"
+            )),
+            "the compact overflow control explains what is inside"
+        );
+        output.textures_delta.clear();
+
+        let output = click_footer(&ctx, &mut app, 32.0, 1.2, overflow);
+        let swap_action = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "Swap Fill & Stroke (X)"))
+            .expect("opening the collapsed overflow control exposes the color actions");
+        assert!(
+            output.shapes.iter().any(|clipped| shape_contains_text(
+                &clipped.shape,
+                "Full-Screen Canvas (Tab / F4)"
+            )),
+            "the compact menu retains the full-screen action"
+        );
+
+        let fill_before = app.fill;
+        let stroke_before = app.stroke;
+        let _output = click_footer(&ctx, &mut app, 32.0, 2.0, swap_action);
+        assert_eq!(app.fill, stroke_before, "overflow swap action is reachable");
+        assert_eq!(app.stroke, fill_before, "overflow swap action is reachable");
+    }
+
+    #[test]
+    fn collapsed_footer_menu_keeps_fill_and_stroke_wells_clickable() {
+        let ctx = egui::Context::default();
+        let mut app = FireCraft::new(None);
+        app.load_demo_showcase();
+        app.select_single(Some(0));
+        let fill = Color32::from_rgb(17, 89, 143);
+        let stroke = Color32::from_rgb(199, 23, 71);
+        app.fill = fill;
+        app.stroke = stroke;
+
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 0.0, Vec::new());
+        let overflow = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "⋯"))
+            .expect("collapsed rail renders its overflow control");
+        output.textures_delta.clear();
+
+        let _output = click_footer(&ctx, &mut app, 32.0, 1.0, overflow);
+        // egui fades popup contents in. Wait through the animation so the swatch paints
+        // with its configured Color32 and the test locates the actual hit target.
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 1.5, Vec::new());
+        let fill_well = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_rect_with_fill(&clipped.shape, fill))
+            .expect("opening overflow exposes the Fill Color well")
+            .center();
+        output.textures_delta.clear();
+
+        let mut output = click_footer(&ctx, &mut app, 32.0, 2.0, fill_well);
+        assert_eq!(
+            app.selected_object().and_then(|object| object.fill),
+            Some(fill),
+            "clicking the compact Fill Color well applies the active fill"
+        );
+        output.textures_delta.clear();
+
+        let _output = click_footer(&ctx, &mut app, 32.0, 3.0, overflow);
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 3.5, Vec::new());
+        let stroke_well = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_rect_with_fill(&clipped.shape, stroke))
+            .expect("the open overflow retains the Stroke Color well")
+            .center();
+        output.textures_delta.clear();
+
+        let _output = click_footer(&ctx, &mut app, 32.0, 4.0, stroke_well);
+        assert_eq!(
+            app.selected_object().and_then(|object| object.stroke),
+            Some(stroke),
+            "clicking the compact Stroke Color well applies the active stroke"
+        );
+    }
+
+    fn footer_frame(
+        ctx: &egui::Context,
+        app: &mut FireCraft,
+        width: f32,
+        time: f64,
+        events: Vec<egui::Event>,
+    ) -> egui::FullOutput {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(960.0, 240.0),
+                )),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                ui.allocate_ui_with_layout(
+                    Vec2::new(width, 44.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| tools_panel_footer(ui, app),
+                );
+            },
+        );
+        output.textures_delta.clear();
+        output
+    }
+
+    fn click_footer(
+        ctx: &egui::Context,
+        app: &mut FireCraft,
+        width: f32,
+        time: f64,
+        pos: egui::Pos2,
+    ) -> egui::FullOutput {
+        footer_frame(ctx, app, width, time, vec![egui::Event::PointerMoved(pos)]);
+        footer_frame(
+            ctx,
+            app,
+            width,
+            time + 0.1,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        footer_frame(
+            ctx,
+            app,
+            width,
+            time + 0.2,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        footer_frame(ctx, app, width, time + 0.3, Vec::new())
+    }
+
+    fn shape_text_rect(shape: &egui::Shape, expected: &str) -> Option<Rect> {
+        match shape {
+            egui::Shape::Text(text) if text.galley.job.text == expected => {
+                Some(text.visual_bounding_rect())
+            }
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .find_map(|shape| shape_text_rect(shape, expected)),
+            _ => None,
+        }
+    }
+
+    fn shape_rect_with_fill(shape: &egui::Shape, fill: Color32) -> Option<Rect> {
+        match shape {
+            egui::Shape::Rect(rect) if rect.fill == fill => Some(rect.rect),
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .find_map(|shape| shape_rect_with_fill(shape, fill)),
+            _ => None,
+        }
     }
 
     #[test]

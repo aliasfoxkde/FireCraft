@@ -15,6 +15,10 @@ use eframe::egui::{self, Key, RichText, Sense, Ui, Vec2};
 
 mod chrome;
 
+const FLOATING_TOOLS_OUTER_WIDTH: f32 = 60.0;
+const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
+const DOCKED_TOOLS_OUTER_WIDTH: f32 = 76.0;
+
 /// Draw the whole editor for one frame.
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
@@ -107,7 +111,11 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     // 5. Left/Right/Floating CS6 Tool Strip (with top grip bar to drag/float/snap + >> / << collapse)
     if app.show_tools_dock {
-        let tools_w = if app.tools_collapsed { 40.0 } else { 76.0 };
+        let tools_w = if app.tools_collapsed {
+            40.0
+        } else {
+            DOCKED_TOOLS_OUTER_WIDTH
+        };
         match app.tools_zone {
             crate::app::ToolsDockMode::Left => {
                 egui::Panel::left("tools")
@@ -338,7 +346,13 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     // 8. Floating CS6 Tools Palette (when undocked via its top grip bar)
     if app.show_tools_dock && app.tools_zone == crate::app::ToolsDockMode::Floating {
-        let tools_w = if app.tools_collapsed { 40.0 } else { 76.0 };
+        // Floating Area width is the content width; its frame adds margins and stroke.
+        // Docked rails retain their independent 76px outer width.
+        let tools_w = if app.tools_collapsed {
+            40.0
+        } else {
+            FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET
+        };
         let screen = ui.ctx().content_rect();
         let max_h = (screen.height() - 160.0).max(240.0);
         egui::Area::new(ui.make_persistent_id("floating_tools_palette"))
@@ -740,7 +754,11 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         });
-                    let tools_w = if app.tools_collapsed { 40.0 } else { 76.0 };
+                    let tools_w = if app.tools_collapsed {
+                        40.0
+                    } else {
+                        FLOATING_TOOLS_OUTER_WIDTH
+                    };
                     egui::Panel::left(("floating_doc_tools", idx))
                         .exact_size(tools_w)
                         .resizable(false)
@@ -1180,10 +1198,16 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
                 }
                 crate::app::ToolsDockMode::Floating => {
                     app.tools_floating_pos += delta;
-                    app.tools_floating_pos.x = app
-                        .tools_floating_pos
-                        .x
-                        .clamp(screen.left(), (screen.right() - 76.0).max(screen.left()));
+                    app.tools_floating_pos.x = app.tools_floating_pos.x.clamp(
+                        screen.left(),
+                        (screen.right()
+                            - if app.tools_collapsed {
+                                52.0
+                            } else {
+                                FLOATING_TOOLS_OUTER_WIDTH
+                            })
+                        .max(screen.left()),
+                    );
                     app.tools_floating_pos.y = app.tools_floating_pos.y.clamp(
                         screen.top() + 50.0,
                         (screen.bottom() - 120.0).max(screen.top() + 50.0),
@@ -2336,9 +2360,19 @@ mod floating_tools_tests {
                     .order(egui::Order::Middle)
                     .fixed_pos(egui::Pos2::new(12.0, 48.0))
                     .show(ui.ctx(), |ui| {
-                        ui.set_width(76.0);
-                        tools_top_bar(ui, &mut app);
-                        tools_floating_contents(ui, &mut app, "floating_tools_height_test_scroll");
+                        egui::Frame::new()
+                            .inner_margin(egui::Margin::symmetric(4, 3))
+                            .show(ui, |ui| {
+                                ui.set_width(
+                                    FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET,
+                                );
+                                tools_top_bar(ui, &mut app);
+                                tools_floating_contents(
+                                    ui,
+                                    &mut app,
+                                    "floating_tools_height_test_scroll",
+                                );
+                            });
                     });
                 floating_rect = Some(response.response.rect);
             },
@@ -2354,5 +2388,16 @@ mod floating_tools_tests {
             bounds.height() > 300.0,
             "all tool groups should remain visible in the palette"
         );
+        assert!(
+            (bounds.width() - FLOATING_TOOLS_OUTER_WIDTH).abs() <= 1.0,
+            "standalone Tools palette should be 60px outer width, got {bounds:?}"
+        );
+    }
+
+    #[test]
+    fn floating_document_tools_keep_a_52px_inner_rail_and_docked_width_is_unchanged() {
+        let floating_inner_width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
+        assert_eq!(floating_inner_width, 52.0);
+        assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 76.0);
     }
 }

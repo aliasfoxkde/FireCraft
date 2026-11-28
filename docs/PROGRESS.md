@@ -2,7 +2,18 @@
 
 Newest first.
 
-## 2026-11-28 — clipboard and coverage follow-up
+## 2026-11-28 — Tools footer layout and reachability regressions
+
+- Inspected the current compact footer implementation. The 32 px inner rail uses one overflow
+  control; its popup keeps the fill/stroke wells and all four actions reachable. The expanded
+  82 px inner rail keeps both color wells visible and moves actions into the same overflow menu.
+- Added egui layout and pointer-event regressions for both widths, compact swap action, and fill /
+  stroke well clicks. Popup swatch tests wait for egui's fade-in before identifying painted targets.
+- All 13 Tools panel tests pass, as do rustfmt and the repository documentation gate. The code
+  branch already included the compact footer behavior; this change adds direct bounds and
+  interaction coverage. Real app screenshots and whole-rail acceptance remain open under task 44.3.
+
+## 2026-11-28 — earlier clipboard and coverage follow-up at `f2fd702`
 
 - Repeated the browser clipboard test against the optimized local WASM build for path commit
   `f2fd702` (the source is unchanged by docs commit `72e2711`). Chromium wrote the repository's
@@ -1769,3 +1780,14 @@ unverified. Do not restate the plan; link it.
   Other tool groups, more resize boundaries, and native desktop interactions remain open.
 - Added exact build hash, screenshots, console notes, and scope limits in
   [the browser receipt](testing/browser-tools-active-controls-2026-11-28.md).
+
+## 2026-11-28 — floating Tools palette width refinement
+
+- Kept docked Tools at 76px outer width and reduced standalone/floated-canvas Tools palettes to
+  60px outer width (52px usable width inside the detached-canvas panel frame).
+- The 52px content width preserves the two-column 20px tool grid and full category names. Its
+  fill/stroke wells and canvas actions now appear together in one overflow control; dragging the
+  standalone palette clamps against its new outer width.
+- Added layout/footer regressions for the 60px floating palette, 52px inner rail, category labels,
+  two-column rule, and the footer at 32px, 52px, and 68px content widths. Screenshot review at
+  960×640 and 1360×860 is pending this focused build.
