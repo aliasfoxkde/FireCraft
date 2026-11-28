@@ -559,15 +559,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // In-progress Pen contour: placed anchors, rubber-band segment to the pointer, and a
     // highlighted first anchor that closes the path when clicked.
     if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
-        let mut preview_points = crate::geometry::flatten_path(
+        let preview_points = pen_preview_points(
             &app.pen_nodes,
             &app.pen_handles,
-            false,
+            app.cursor_doc_pos,
             0.5 / zoom.max(0.01),
         );
-        if let Some(cursor) = app.cursor_doc_pos {
-            preview_points.push(cursor);
-        }
         if preview_points.len() > 1 {
             let pts: Vec<Pos2> = preview_points
                 .iter()
@@ -610,6 +607,23 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     inline_text_editor(ui, app, origin, zoom);
     canvas_context_menu(ui, app);
+}
+
+fn pen_preview_points(
+    nodes: &[Vec2],
+    handles: &[crate::doc::PathHandles],
+    cursor: Option<Vec2>,
+    tolerance: f32,
+) -> Vec<Vec2> {
+    let Some(cursor) = cursor else {
+        return crate::geometry::flatten_path(nodes, handles, false, tolerance);
+    };
+
+    let mut preview_nodes = nodes.to_vec();
+    preview_nodes.push(cursor);
+    let mut preview_handles: Vec<_> = handles.iter().take(nodes.len()).copied().collect();
+    preview_handles.resize(preview_nodes.len(), crate::doc::PathHandles::default());
+    crate::geometry::flatten_path(&preview_nodes, &preview_handles, false, tolerance)
 }
 
 fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom: f32) {
@@ -2534,7 +2548,26 @@ pub type TextureCache = std::collections::HashMap<(u64, usize, usize), TextureHa
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::doc::{Document, Layer, Page};
+    use crate::doc::{Document, Layer, Page, PathHandles};
+
+    #[test]
+    fn pen_preview_uses_the_last_anchor_outgoing_handle() {
+        let nodes = [Vec2::ZERO, Vec2::new(100.0, 0.0)];
+        let handles = [
+            PathHandles::default(),
+            PathHandles {
+                incoming: Vec2::ZERO,
+                outgoing: Vec2::new(0.0, 120.0),
+            },
+        ];
+
+        let preview = pen_preview_points(&nodes, &handles, Some(Vec2::new(200.0, 0.0)), 0.25);
+
+        assert!(
+            preview.iter().any(|point| point.y > 20.0),
+            "the live segment after a dragged tangent should curve before the next anchor is placed; got {preview:?}"
+        );
+    }
 
     fn app_with_objects(objects: Vec<Obj>) -> FireCraft {
         let mut app = FireCraft::new(None);

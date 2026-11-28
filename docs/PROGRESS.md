@@ -1791,3 +1791,18 @@ unverified. Do not restate the plan; link it.
 - Added layout/footer regressions for the 60px floating palette, 52px inner rail, category labels,
   two-column rule, and the footer at 32px, 52px, and 68px content widths. Rebuilt the desktop app
   and inspected screenshots at 960×640 and 1360×860 in `output/tools-float-2026-11-28/`.
+
+## 2026-11-28 — Pen live-preview handle fix
+
+- A focused regression failed before the fix: a path whose last committed anchor had a 120px
+  outgoing handle previewed only `[[0, 0], [100, 0], [200, 0]]` to the next cursor location.
+- The preview now appends the cursor as a temporary endpoint with a default handle and flattens the
+  full preview path. This uses the final anchor's outgoing Bézier control just like committed
+  path rendering.
+- The regression passes after the fix. The full app suite passed 252 unit, 12 CLI, 5 hygiene, and
+  10 MCP tests (one timing-sensitive unit test remains ignored). Optimized local WASM/Chromium
+  input placed and dragged the second Pen anchor, then moved the cursor to a new segment without
+  browser errors. The [receipt](testing/browser-pen-handle-preview-2026-11-28.md) distinguishes
+  that interaction from the geometry assertion; no screenshot was retained from this run.
+- The reference audit and task ledger were corrected: cubic handles exist now, while broader
+  Fireworks Pen parity and native/platform acceptance remain open.
