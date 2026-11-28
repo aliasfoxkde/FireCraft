@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-11-28 — compact Tools category labels tested in the native app
+
+- Added hover descriptions to the collapsed Tools rail category bands (`SEL`, `BMP`, `VEC`, `WEB`,
+  `CLR`, `VIEW`) and a UI regression that verifies hovering `SEL` renders “Selection tools”.
+- Built the native debug application and exercised the collapsed rail in the running app under
+  Fedora/Xvfb at 1360×860. The actual tooltip appeared above the rail; screenshot:
+  [native category tooltip](testing/evidence/native-tools-category-tooltip-2026-11-28/tools-tooltip.png).
+- The focused regression, full Rust suite (263 passed, zero failed, one timing benchmark ignored),
+  strict Clippy, and native debug build passed. This work is an incremental compact-label fix; it
+  does not sign off the Tools widget or grouped-tool behavior as a whole. Task 51.2 and other
+  remaining feature checks are still open.
+- Source edit digest at capture time: `6afc791b876d0553a5cb83e0fe80502ad68ef31d64352f7eed3ede703d528de1`.
+  Native binary SHA-256: `f0b9e346deb0e934c43dae4cb20f465b32bbc6681bff44d059bb547e9d62f822`.
+
 ## 2026-11-28 — exact-branch coverage and Aegis triage
 
 - The repository's `scripts/coverage.sh` ran instrumented LLVM coverage on this working tree:

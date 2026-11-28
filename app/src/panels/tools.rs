@@ -387,8 +387,9 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         // so the palette reads as grouped tools instead of an unlabeled icon grid.
         ui.add_space(if compact { 1.0 } else { 3.0 });
         let band_h = if compact { 12.0 } else { 14.0 };
-        let (band, _) =
+        let (band, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
+        response.on_hover_text(section_hover_text(section.name));
         ui.painter()
             .rect_filled(band, 0.0, p.panel_alt.gamma_multiply(0.38));
         let title = section_title(section.name, narrow);
@@ -486,6 +487,18 @@ fn section_title(section: &str, narrow: bool) -> &'static str {
         ("WEB", false) => "Web",
         ("COLORS", false) => "Colors",
         ("VIEW", false) => "View",
+        _ => "Tools",
+    }
+}
+
+fn section_hover_text(section: &str) -> &'static str {
+    match section {
+        "SELECT" => "Selection tools",
+        "BITMAP" => "Bitmap tools",
+        "VECTOR" => "Vector tools",
+        "WEB" => "Web tools",
+        "COLORS" => "Color tools",
+        "VIEW" => "View tools",
         _ => "Tools",
     }
 }
@@ -719,6 +732,80 @@ mod tests {
         );
         assert_eq!(section_title("COLORS", true), "CLR");
         assert_eq!(section_title("COLORS", false), "Colors");
+        assert_eq!(section_hover_text("COLORS"), "Color tools");
+    }
+
+    #[test]
+    fn collapsed_category_band_shows_its_full_name_on_hover() {
+        let ctx = egui::Context::default();
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            ctx.style_mut_of(theme, |style| {
+                style.interaction.tooltip_delay = 0.0;
+                style.interaction.show_tooltips_only_when_still = false;
+            });
+        }
+        let mut app = FireCraft::new(None);
+        let input = |time, events| egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(400.0, 640.0),
+            )),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input(0.0, Vec::new()), |ui| {
+            ui.set_max_width(40.0);
+            tools_panel_body(ui, &mut app)
+        });
+        let pointer = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "SEL"))
+            .expect("the collapsed SELECT band should be painted");
+        output.textures_delta.clear();
+
+        let mut output = ctx.run_ui(input(0.1, vec![egui::Event::PointerMoved(pointer)]), |ui| {
+            ui.set_max_width(40.0);
+            tools_panel_body(ui, &mut app)
+        });
+        output.textures_delta.clear();
+        let mut output = ctx.run_ui(input(1.2, Vec::new()), |ui| {
+            ui.set_max_width(40.0);
+            tools_panel_body(ui, &mut app)
+        });
+        let saw_full_category_name = output
+            .shapes
+            .iter()
+            .any(|clipped| shape_contains_text(&clipped.shape, "Selection tools"));
+        output.textures_delta.clear();
+
+        assert!(
+            saw_full_category_name,
+            "hovering the collapsed SEL band must reveal its full category name"
+        );
+    }
+
+    fn shape_contains_text(shape: &egui::Shape, expected: &str) -> bool {
+        match shape {
+            egui::Shape::Text(text) => text.galley.job.text == expected,
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .any(|shape| shape_contains_text(shape, expected)),
+            _ => false,
+        }
+    }
+
+    fn shape_text_center(shape: &egui::Shape, expected: &str) -> Option<egui::Pos2> {
+        match shape {
+            egui::Shape::Text(text) if text.galley.job.text == expected => {
+                Some(text.visual_bounding_rect().center())
+            }
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .find_map(|shape| shape_text_center(shape, expected)),
+            _ => None,
+        }
     }
 
     #[test]
