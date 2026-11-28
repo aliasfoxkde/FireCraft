@@ -6,8 +6,8 @@ use crate::colors;
 use crate::constants;
 use crate::demo;
 use crate::doc::{
-    AnimationState, AutoShapeKind, Document, GradientFill, Layer, LiveEffect, Obj, Page, Shape,
-    Snapshot, StylePreset, SymbolDef,
+    AnimationState, AutoShapeKind, Document, GradientFill, Layer, LiveEffect, Obj, Page,
+    PathHandles, Shape, Snapshot, StylePreset, SymbolDef,
 };
 use crate::theme::{self, Palette, ThemeMode};
 
@@ -364,6 +364,7 @@ pub enum DragKind {
     Create,
     Move,
     MoveNode(usize),
+    MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
     GradientStart,
@@ -515,6 +516,10 @@ pub struct FireCraft {
     pub tool_flyout: Option<(usize, egui::Pos2)>,
     /// Nodes placed by the Pen tool before the path is committed.
     pub pen_nodes: Vec<Vec2>,
+    /// Relative control handles for the in-progress Pen contour.
+    pub pen_handles: Vec<PathHandles>,
+    /// Anchor currently receiving a Pen drag handle, until its pointer release.
+    pub pen_drag_anchor: Option<usize>,
     /// Ask the canvas to take keyboard focus after a tab/view activation.
     pub focus_canvas: bool,
     pub workspace_preset: &'static str,
@@ -700,6 +705,8 @@ impl FireCraft {
             panel_title_rects: Vec::new(),
             tool_flyout: None,
             pen_nodes: Vec::new(),
+            pen_handles: Vec::new(),
+            pen_drag_anchor: None,
             focus_canvas: false,
             workspace_preset: "Expanded Mode",
             anim_playing: false,
@@ -1914,6 +1921,7 @@ impl FireCraft {
             return;
         }
         self.pen_nodes.push(doc_pos);
+        self.pen_handles.push(PathHandles::default());
         self.status = if self.pen_nodes.len() == 1 {
             "Pen: click to place the next point · double-click or Enter to finish · click the first point to close".to_string()
         } else {
@@ -1924,18 +1932,46 @@ impl FireCraft {
         };
     }
 
+    /// Update the symmetric control handles for the anchor being created by a Pen drag.
+    pub fn pen_update_active_handle(&mut self, doc_pos: Vec2) {
+        let Some(index) = self.pen_drag_anchor else {
+            return;
+        };
+        let Some(anchor) = self.pen_nodes.get(index).copied() else {
+            self.pen_drag_anchor = None;
+            return;
+        };
+        let Some(handles) = self.pen_handles.get_mut(index) else {
+            return;
+        };
+        *handles = PathHandles::from_symmetric_drag(doc_pos - anchor);
+    }
+
+    pub fn pen_end_active_handle_drag(&mut self) {
+        self.pen_drag_anchor = None;
+    }
+
     /// Commit the in-progress Pen contour. A closed contour needs three points; an open one
     /// needs two. Short or empty paths are discarded rather than creating degenerate objects.
     pub fn finish_pen_path(&mut self, closed: bool) {
         let closed = closed && self.pen_nodes.len() >= 3;
         if self.pen_nodes.len() < 2 {
             self.pen_nodes.clear();
+            self.pen_handles.clear();
+            self.pen_drag_anchor = None;
             return;
         }
         self.push_undo("Draw Path");
         let points = std::mem::take(&mut self.pen_nodes);
+        let mut handles = std::mem::take(&mut self.pen_handles);
+        handles.resize(points.len(), PathHandles::default());
+        self.pen_drag_anchor = None;
         let obj = Obj::new(
-            Shape::Path { points, closed },
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            },
             if closed { Some(self.fill) } else { None },
             Some(self.stroke),
         );
@@ -2084,6 +2120,22 @@ impl FireCraft {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
+                if self.tool == Tool::Subselect
+                    && let Some((node_idx, incoming)) =
+                        canvas::hit_test_path_control_handle(self, raw_doc_pos)
+                {
+                    self.selected_path_nodes.clear();
+                    self.selected_path_nodes.push(node_idx);
+                    self.push_undo("Move Path Handle");
+                    self.drag = Some(Drag {
+                        kind: DragKind::MovePathHandle(node_idx, incoming),
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
+                    return;
+                }
                 if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
                     && let Shape::Path { points, .. } = &obj.kind
@@ -2791,6 +2843,24 @@ impl FireCraft {
                     }
                 });
             }
+            DragKind::MovePathHandle(node_idx, incoming) => {
+                drag.current = doc_pos;
+                self.with_selected_mut(|obj| {
+                    if let Shape::Path {
+                        points, handles, ..
+                    } = &mut obj.kind
+                        && let (Some(anchor), Some(handle)) =
+                            (points.get(node_idx).copied(), handles.get_mut(node_idx))
+                    {
+                        let offset = doc_pos - anchor;
+                        if incoming {
+                            handle.incoming = offset;
+                        } else {
+                            handle.outgoing = offset;
+                        }
+                    }
+                });
+            }
             DragKind::Move => {
                 let delta = doc_pos - drag.current;
                 drag.current = doc_pos;
@@ -3156,6 +3226,7 @@ impl FireCraft {
                     Shape::Path {
                         points: drag.path,
                         closed: false,
+                        handles: vec![],
                     },
                     None,
                     Some(stroke),
@@ -4535,7 +4606,7 @@ mod tests {
         assert!(app.pen_nodes.is_empty());
         let obj = app.selected_object().expect("committed path is selected");
         match obj.kind {
-            Shape::Path { points, closed } => {
+            Shape::Path { points, closed, .. } => {
                 assert_eq!(points.len(), 3);
                 assert!(closed);
             }
@@ -5143,7 +5214,7 @@ mod tests {
         app.convert_selected_to_path();
         assert!(matches!(
             app.selected_object().unwrap().kind,
-            Shape::Path { ref points, closed: true } if points.len() == 16
+            Shape::Path { ref points, closed: true, .. } if points.len() == 16
         ));
 
         app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
@@ -5385,6 +5456,7 @@ mod tests {
             Shape::Path {
                 points: vec![Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)],
                 closed: false,
+                handles: vec![],
             },
             None,
             Some(Color32::BLACK),
@@ -5393,6 +5465,7 @@ mod tests {
             Shape::Path {
                 points: vec![Vec2::new(20.0, 0.0), Vec2::new(30.0, 0.0)],
                 closed: false,
+                handles: vec![],
             },
             None,
             Some(Color32::BLACK),
@@ -5402,7 +5475,7 @@ mod tests {
         app.combine_paths_op("join");
         assert_eq!(app.doc.total_objects_on_page(), 1);
         let joined = app.selected_object().unwrap();
-        if let Shape::Path { points, closed } = joined.kind {
+        if let Shape::Path { points, closed, .. } = joined.kind {
             assert!(!closed);
             assert_eq!(points.len(), 4);
             assert!((points[1] - Vec2::new(10.0, 0.0)).length() < 1e-3);
@@ -5414,6 +5487,7 @@ mod tests {
         app.doc.page_mut().layers[0].objects[0].kind = Shape::Path {
             points: (0..6).map(|i| Vec2::new(i as f32 * 10.0, 0.0)).collect(),
             closed: false,
+            handles: vec![],
         };
         app.select_single(Some(0));
         app.split_selected_path();
@@ -5432,6 +5506,7 @@ mod tests {
                 Shape::Path {
                     points: vec![Vec2::new(start, 0.0), Vec2::new(end, 0.0)],
                     closed: false,
+                    handles: vec![],
                 },
                 None,
                 Some(Color32::BLACK),
@@ -5442,7 +5517,7 @@ mod tests {
 
         app.combine_paths_op("join");
 
-        let Shape::Path { points, closed } = &app.selected_object().unwrap().kind else {
+        let Shape::Path { points, closed, .. } = &app.selected_object().unwrap().kind else {
             panic!("join should retain a single open path");
         };
         assert!(!closed);

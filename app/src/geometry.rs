@@ -9,6 +9,102 @@ use eframe::egui::Vec2;
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use crate::doc::PathHandles;
+
+/// Flatten a path's cubic Bézier segments into a pixel-tolerant polyline. Missing handle entries
+/// represent legacy sharp anchors. This is the shared geometry path for raster painting and hit
+/// testing; SVG export keeps the original cubic commands.
+pub(crate) fn flatten_path(
+    points: &[Vec2],
+    handles: &[PathHandles],
+    closed: bool,
+    tolerance: f32,
+) -> Vec<Vec2> {
+    if points.is_empty() {
+        return Vec::new();
+    }
+    if points.len() == 1 {
+        return points.to_vec();
+    }
+
+    let mut flattened = Vec::new();
+    flattened.push(points[0]);
+    let segment_count = if closed {
+        points.len()
+    } else {
+        points.len() - 1
+    };
+    let tolerance = if tolerance.is_finite() {
+        tolerance.max(0.01)
+    } else {
+        0.5
+    };
+
+    for index in 0..segment_count {
+        let next = (index + 1) % points.len();
+        let start = points[index];
+        let end = points[next];
+        let start_handles = handles.get(index).copied().unwrap_or_default();
+        let end_handles = handles.get(next).copied().unwrap_or_default();
+        flatten_cubic(
+            start,
+            start + start_handles.outgoing,
+            end + end_handles.incoming,
+            end,
+            tolerance,
+            0,
+            &mut flattened,
+        );
+    }
+
+    if closed
+        && flattened.len() > 1
+        && (flattened[0] - *flattened.last().expect("nonempty path")).length_sq() <= 1.0e-8
+    {
+        flattened.pop();
+    }
+    flattened
+}
+
+fn flatten_cubic(
+    start: Vec2,
+    control1: Vec2,
+    control2: Vec2,
+    end: Vec2,
+    tolerance: f32,
+    depth: u8,
+    output: &mut Vec<Vec2>,
+) {
+    if depth >= 12
+        || (point_line_distance(control1, start, end)
+            .max(point_line_distance(control2, start, end))
+            <= tolerance)
+    {
+        output.push(end);
+        return;
+    }
+
+    let p01 = (start + control1) * 0.5;
+    let p12 = (control1 + control2) * 0.5;
+    let p23 = (control2 + end) * 0.5;
+    let p012 = (p01 + p12) * 0.5;
+    let p123 = (p12 + p23) * 0.5;
+    let midpoint = (p012 + p123) * 0.5;
+    flatten_cubic(start, p01, p012, midpoint, tolerance, depth + 1, output);
+    flatten_cubic(midpoint, p123, p23, end, tolerance, depth + 1, output);
+}
+
+fn point_line_distance(point: Vec2, start: Vec2, end: Vec2) -> f32 {
+    let chord = end - start;
+    let length = chord.length();
+    if length <= f32::EPSILON {
+        (point - start).length()
+    } else {
+        let cross = chord.x * (start.y - point.y) - (start.x - point.x) * chord.y;
+        cross.abs() / length
+    }
+}
+
 const MIN_GEOMETRY_SCALE: f32 = 1.0;
 const RELATIVE_DISTANCE_EPSILON: f32 = 1.0e-6;
 const RELATIVE_AREA_EPSILON: f32 = 1.0e-7;
@@ -294,9 +390,38 @@ fn segments_intersect(
 
 #[cfg(test)]
 mod tests {
-    use super::{PathTriangulationCache, point_in_polygon, triangulate_simple_polygon};
+    use super::{
+        PathTriangulationCache, flatten_path, point_in_polygon, triangulate_simple_polygon,
+    };
+    use crate::doc::PathHandles;
     use eframe::egui::Vec2;
     use std::sync::Arc;
+
+    #[test]
+    fn flatten_path_preserves_curves_and_keeps_legacy_sharp_segments() {
+        let anchors = [Vec2::ZERO, Vec2::new(100.0, 0.0)];
+        let handles = [
+            PathHandles {
+                outgoing: Vec2::new(0.0, 100.0),
+                ..PathHandles::default()
+            },
+            PathHandles {
+                incoming: Vec2::new(0.0, 100.0),
+                ..PathHandles::default()
+            },
+        ];
+        let curved = flatten_path(&anchors, &handles, false, 0.5);
+        assert_eq!(curved.first(), Some(&anchors[0]));
+        assert_eq!(curved.last(), Some(&anchors[1]));
+        assert!(curved.len() > 8, "curve must be flattened adaptively");
+        assert!(curved.iter().any(|point| point.y > 65.0));
+
+        let legacy = flatten_path(&anchors, &[], false, 0.5);
+        assert_eq!(
+            legacy, anchors,
+            "missing serialized handles remain straight"
+        );
+    }
 
     fn l_shape() -> Vec<Vec2> {
         vec![

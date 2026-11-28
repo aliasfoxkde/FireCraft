@@ -7,6 +7,23 @@ use crate::constants;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// Directional control handles attached to a path anchor. Each vector is relative to that
+/// anchor, so translating a path or moving an anchor preserves the curve's shape.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+pub struct PathHandles {
+    pub incoming: Vec2,
+    pub outgoing: Vec2,
+}
+
+impl PathHandles {
+    pub fn from_symmetric_drag(delta: Vec2) -> Self {
+        Self {
+            incoming: -delta,
+            outgoing: delta,
+        }
+    }
+}
+
 /// Live non-destructive effects attached to an object (Fireworks CS6 Live Filters).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum LiveEffect {
@@ -191,6 +208,9 @@ pub enum Shape {
     Path {
         points: Vec<Vec2>,
         closed: bool,
+        /// Relative cubic Bézier handles. Empty values in older project files mean sharp anchors.
+        #[serde(default)]
+        handles: Vec<PathHandles>,
     },
     Text {
         at: Vec2,
@@ -475,15 +495,23 @@ impl Obj {
                 }
                 Some((lo, hi))
             }
-            Shape::Path { points, .. } => {
+            Shape::Path {
+                points, handles, ..
+            } => {
                 if points.is_empty() {
                     return None;
                 }
                 let mut lo = points[0];
                 let mut hi = points[0];
-                for p in points {
+                for (index, p) in points.iter().enumerate() {
                     lo = lo.min(*p);
                     hi = hi.max(*p);
+                    if let Some(handle) = handles.get(index) {
+                        for control in [*p + handle.incoming, *p + handle.outgoing] {
+                            lo = lo.min(control);
+                            hi = hi.max(control);
+                        }
+                    }
                 }
                 Some((lo, hi))
             }
@@ -596,12 +624,21 @@ impl Obj {
                 *a = lo;
                 *b = hi;
             }
-            Shape::Path { points, .. } => {
+            Shape::Path {
+                points, handles, ..
+            } => {
                 if let Some((old_lo, old_hi)) = prev_bounds {
                     let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    let scale = new_size / old_size;
                     for p in points.iter_mut() {
                         let norm = (*p - old_lo) / old_size;
                         *p = lo + norm * new_size;
+                    }
+                    for handle in handles.iter_mut() {
+                        handle.incoming =
+                            Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
+                        handle.outgoing =
+                            Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
                     }
                 }
             }
@@ -1457,6 +1494,27 @@ mod tests {
         obj.set_bounds(Vec2::ZERO, Vec2::new(4.0, 3.0));
         assert_eq!(obj.bitmap_pixel_size(), Some(Vec2::splat(1.0)));
         assert_eq!(obj.bounds(), Some((Vec2::ZERO, Vec2::new(4.0, 3.0))));
+    }
+
+    #[test]
+    fn older_paths_without_handles_deserialize_as_sharp_anchors() {
+        let kind: Shape =
+            serde_json::from_str(r#"{"Path":{"points":[[0.0,0.0],[20.0,0.0]],"closed":false}}"#)
+                .expect("legacy paths without cubic handles must stay loadable");
+        let Shape::Path {
+            points,
+            closed,
+            handles,
+        } = kind
+        else {
+            panic!("serialized path should remain a path");
+        };
+        assert!(!closed);
+        assert_eq!(points.len(), 2);
+        assert!(
+            handles.is_empty(),
+            "missing legacy handles mean straight edges"
+        );
     }
 
     #[test]

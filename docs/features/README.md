@@ -48,13 +48,16 @@ Intelligence.
   [File Browser](file-browser.md)).
 - **Bridge process integration is unavailable.** The menu entry is disabled; use Open or the
   built-in file browser to access files.
-- Undo/redo, grouping, symbols, styles, path booleans, gradients, clipboard images/text.
+- Undo/redo, grouping, symbols, styles, path booleans, cubic vector paths (see
+  [Vector Paths](vector-paths.md)), gradients, clipboard images/text.
 - Current gradient behavior and limitations: [Gradients](gradients.md). Shape fills have two
   editable endpoint colors and a draggable axis; standalone gradient objects have a linear/radial
   switch. Multi-stop gradients and type selection for shape fills remain unimplemented.
 
-The Pen currently creates straight line segments and supports anchor editing. Bézier handles and
-curved Pen segments are not implemented yet.
+The Pen creates straight segments on clicks and symmetric cubic handles when an anchor is
+click-dragged. Subselection can move the resulting incoming/outgoing controls. Remaining path
+operations and platform workflows are still under verification; see [Vector Paths](vector-paths.md)
+for actual behavior and limits.
 
 ## Automation
 

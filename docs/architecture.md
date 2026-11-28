@@ -36,6 +36,11 @@ those seams explicit; avoid adding another “misc” module that reaches into a
 Selection indices are layer-local, so changing `selected_layer` must be paired with a selection
 reset or an intentional re-selection.
 
+Vector paths store anchor-relative cubic control vectors; missing vectors in older serialized
+documents remain sharp corners. `geometry::flatten_path` is the shared tolerance-based adapter for
+canvas paint, hit-testing, and raster output, while SVG serialization retains cubic commands. See
+[ADR 0004](adr/0004-cubic-path-handles.md) before changing this model boundary.
+
 ### God view never changes export semantics
 
 `canvas::render_viewport` chooses between the page clip and the viewport clip. God view is an

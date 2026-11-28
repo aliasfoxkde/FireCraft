@@ -31,7 +31,7 @@ these expectations. Its exact screenshots and instructions can vary by platform/
 | Area | Implemented and evidenced | Known gap / acceptance still needed |
 |---|---|---|
 | Tools categories | Six categories are present and labeled. A regression verifies Pencil, Color Picker, Paint Bucket, and Gradient are separate direct controls. | The full tool matrix still lacks end-to-end behavior checks; some entries are partial or approximations. Review every flyout, shortcut, disabled state, undo path, and output. |
-| Pen and paths | Straight click-placed anchors, close/open paths, Subselection node drag, snap, undo/redo, layered save/reopen, and raster export have focused tests/receipts. | No cubic/Bezier anchor handles. The current `Shape::Path { points, closed }` representation stores only straight points, so curve creation/editing and round-trip rendering need a model/format design before the Pen can meet Fireworks behavior. Boolean/path commands need their own operation matrix. |
+| Pen and paths | Clicks create corner anchors; drag creates symmetric cubic handles; Subselection moves anchors and individual controls; undo/redo includes control edits. Legacy paths load sharp. Shared adaptive flattening serves canvas, hit testing, and raster output; SVG keeps cubic commands. De Casteljau point insertion retains curve geometry. Focused regressions cover these behaviors. | Asymmetric creation/modifier coupling, save/reopen of a live curve, live browser/native curves, booleans/knife curve fidelity, transform and format matrices, and full CS6 comparison remain open. See [Vector Paths](features/vector-paths.md) and task 53.4. |
 | Properties | The bottom inspector exposes document, selected-object, Auto Shape, gradient and some live-filter controls. Unit tests cover selected-shape rows and selected filter/gradient mutations. | No complete object/tool-to-control inventory; raster, text, path, slice, symbol, multi-selection, undo, rendering and export behavior are not comprehensively proven. See task 53.7. |
 | Text menu | Font family/size lists, bold, italic, text-to-path, and spelling entry points exist. | No kerning, leading, baseline shift or full paragraph/style model. The current family/size submenus have not received a keyboard, selection-state, or live visual audit. See task 53.6. |
 | Docking and popouts | FireCraft supports in-workspace floating areas and native detached canvas viewports; the floating Tools palette now wraps its content in the UI harness. | Floating tool/panel areas still live inside the root app viewport; they cannot leave the app window as independent desktop panels. Browser WASM cannot provide OS-native windows. See task 53.8. |
@@ -41,8 +41,9 @@ these expectations. Its exact screenshots and instructions can vary by platform/
 
 - Adobe guide lines on this audit date describe six categories and context-sensitive tool/object
   properties; see [official workspace/tool reference](https://help.adobe.com/archive/en/fireworks/cs6/fireworks_reference.pdf).
-- The current code's straight-anchor limitation is visible in `Tool::Path`, `pen_add_node`, and
-  `Shape::Path`; a passing closed-triangle test proves only that narrow path.
+- The former straight-anchor gap is addressed by `PathHandles`, Pen drag routing, and shared curve
+  geometry. Current focused tests prove those specific native-state/model/render/export seams, not
+  the complete path workflow or Fireworks parity.
 - Headless egui tests prove state changes at the tested seam. They do not establish native OS
   clipboard integration, cross-platform GUI behavior, or full Fireworks parity.
 - This file should be revised only when new implementation and behavior evidence changes the table.

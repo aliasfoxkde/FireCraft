@@ -11,6 +11,8 @@ use std::path::Path;
 mod raster_effects;
 #[path = "formats/raster_shapes.rs"]
 mod raster_shapes;
+#[path = "formats/svg_paths.rs"]
+mod svg_paths;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
@@ -324,6 +326,7 @@ pub fn parse_svg_str(text: &str) -> Document {
                     Shape::Path {
                         points: pts,
                         closed: tag == "polygon",
+                        handles: vec![],
                     },
                     paint(&attrs),
                     stroke_col,
@@ -606,19 +609,38 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
                 op
             )
         }
-        Shape::Path { points, closed } => {
-            let pts: Vec<String> = points.iter().map(|p| format!("{},{}", p.x, p.y)).collect();
-            let tag = if *closed { "polygon" } else { "polyline" };
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
             let fill_attr = if *closed { fill.as_str() } else { "none" };
-            format!(
-                "<{} points=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
-                tag,
-                pts.join(" "),
-                fill_attr,
-                stroke,
-                width,
-                op
-            )
+            let has_curve = handles.iter().any(|handle| {
+                handle.incoming.length_sq() > f32::EPSILON
+                    || handle.outgoing.length_sq() > f32::EPSILON
+            });
+            if has_curve {
+                format!(
+                    "<path d=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
+                    svg_paths::path_svg_data(points, handles, *closed),
+                    fill_attr,
+                    stroke,
+                    width,
+                    op
+                )
+            } else {
+                let pts: Vec<String> = points.iter().map(|p| format!("{},{}", p.x, p.y)).collect();
+                let tag = if *closed { "polygon" } else { "polyline" };
+                format!(
+                    "<{} points=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
+                    tag,
+                    pts.join(" "),
+                    fill_attr,
+                    stroke,
+                    width,
+                    op
+                )
+            }
         }
         Shape::Text {
             at,
@@ -1038,9 +1060,14 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 }
             }
         }
-        Shape::Path { points, closed } => {
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
+            let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.25);
             if *closed && (obj.gradient.is_some() || obj.fill.is_some()) {
-                raster_shapes::fill_simple_polygon(img, points, |x, y| match obj.gradient {
+                raster_shapes::fill_simple_polygon(img, &path_points, |x, y| match obj.gradient {
                     Some(g) => gradient_color(g, x as f32, y as f32),
                     None => {
                         let c = obj.fill.expect("checked above");
@@ -1050,14 +1077,14 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
             }
             if let Some(c) = obj.stroke {
                 let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
-                for w in points.windows(2) {
+                for w in path_points.windows(2) {
                     draw_line_px(img, to_px(w[0]), to_px(w[1]), color);
                 }
-                if *closed && points.len() > 2 {
+                if *closed && path_points.len() > 2 {
                     draw_line_px(
                         img,
-                        to_px(points[points.len() - 1]),
-                        to_px(points[0]),
+                        to_px(path_points[path_points.len() - 1]),
+                        to_px(path_points[0]),
                         color,
                     );
                 }

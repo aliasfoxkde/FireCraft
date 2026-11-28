@@ -30,6 +30,8 @@ must not be mistaken for interaction proof.
 [Feature Surface](features/README.md) is the inventory and links to focused behavior pages:
 
 - [Infinite canvas](features/infinite-canvas.md) — page bounds, off-page editing, and god-view.
+- [Vector paths](features/vector-paths.md) — cubic handles, Pen/Subselection gestures, and known
+  operation/export limits.
 - [Find & Replace](features/find-replace.md) — matching and replacing names, text, and colors.
 - [File browser](features/file-browser.md) — open/save flow, navigation, filters, and current
   limitations.
@@ -88,6 +90,8 @@ when its behavior has been checked against the current build.
   source build, active Polygon/Star controls, real canvas drawing, screenshots, and limits.
 - [Latest local browser fix pass](testing/browser-fix-product-copy-claims-2026-11-28.md) — exact
   branch WASM build, real logo open, and Export dialog resize from 1050×793 to 800×600.
+- [Cubic path browser workflow](testing/browser-cubic-path-workflow-2026-11-28.md) — Pen curve
+  creation, Subselection control edit, layered save/reopen, screenshots, and validation limits.
 - [Workspace panel collapse browser pass](testing/browser-panel-collapse-2026-11-28.md) — one-click
   Properties and right-panel collapse/restore behavior with screenshots and scope limits.
 - [Responsive header browser pass](testing/browser-responsive-header-2026-11-28.md) — the 800px

@@ -228,8 +228,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // A native child viewport may deliver a press inside this canvas before egui marks the
     // canvas response hovered. The event is already scoped to this viewport, so its local bounds
     // are sufficient to begin the gesture; app.drag then keeps routing the active drag.
-    let over_canvas = (canvas_resp.hovered() || app.drag.is_some() || pressed)
-        && rect.contains(pointer_pos)
+    let canvas_pointer_active = canvas_resp.hovered() || app.drag.is_some() || pressed;
+    let pen_handle_drag_active = app.tool == Tool::Path && app.pen_drag_anchor.is_some();
+    let over_canvas = ((canvas_pointer_active && rect.contains(pointer_pos))
+        || pen_handle_drag_active)
         && !app.show_welcome
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
@@ -259,12 +261,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             if pressed {
                 app.context_menu_pos = None;
                 if app.tool == Tool::Path {
-                    // Pen paths are built from individual clicks. A double-click commits the
-                    // open contour; clicking the first node closes it (handled in pen_add_node).
+                    // Pen anchors are placed on press. Dragging from the anchor pulls a
+                    // symmetric Bézier handle; a double-click commits the open contour.
                     if canvas_resp.double_clicked() {
                         app.finish_pen_path(false);
                     } else {
+                        let previous_count = app.pen_nodes.len();
                         app.pen_add_node(doc_pos);
+                        app.pen_drag_anchor = if app.pen_nodes.len() > previous_count {
+                            Some(app.pen_nodes.len() - 1)
+                        } else {
+                            None
+                        };
                     }
                 } else {
                     app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
@@ -296,10 +304,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 }
             }
             if down && dragged {
-                app.on_pointer_drag(doc_pos, shift);
+                if app.tool == Tool::Path {
+                    app.pen_update_active_handle(doc_pos);
+                } else {
+                    app.on_pointer_drag(doc_pos, shift);
+                }
             }
             if released {
-                app.on_pointer_up(doc_pos, shift);
+                if app.tool == Tool::Path {
+                    app.pen_end_active_handle_drag();
+                } else {
+                    app.on_pointer_up(doc_pos, shift);
+                }
             }
         }
 
@@ -543,27 +559,50 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // In-progress Pen contour: placed anchors, rubber-band segment to the pointer, and a
     // highlighted first anchor that closes the path when clicked.
     if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
-        let mut pts: Vec<Pos2> = app
-            .pen_nodes
-            .iter()
-            .map(|p| to_screen(origin, zoom, *p))
-            .collect();
+        let mut preview_points = crate::geometry::flatten_path(
+            &app.pen_nodes,
+            &app.pen_handles,
+            false,
+            0.5 / zoom.max(0.01),
+        );
         if let Some(cursor) = app.cursor_doc_pos {
-            pts.push(to_screen(origin, zoom, cursor));
+            preview_points.push(cursor);
         }
-        if pts.len() > 1 {
-            painter.add(egui::Shape::line(
-                pts.clone(),
-                Stroke::new(1.2, app.palette.accent),
-            ));
+        if preview_points.len() > 1 {
+            let pts: Vec<Pos2> = preview_points
+                .iter()
+                .map(|p| to_screen(origin, zoom, *p))
+                .collect();
+            painter.add(egui::Shape::line(pts, Stroke::new(1.2, app.palette.accent)));
         }
-        for (i, sp) in pts.iter().enumerate().take(app.pen_nodes.len()) {
-            let r = Rect::from_center_size(*sp, Vec2::splat(if i == 0 { 7.0 } else { 5.0 }));
+        for (i, point) in app.pen_nodes.iter().enumerate() {
+            let sp = to_screen(origin, zoom, *point);
+            let r = Rect::from_center_size(sp, Vec2::splat(if i == 0 { 7.0 } else { 5.0 }));
             painter.rect_filled(r, 1.0, app.palette.accent);
             painter.rect_stroke(
                 r,
                 1.0,
                 Stroke::new(1.0, Color32::WHITE),
+                egui::StrokeKind::Middle,
+            );
+        }
+        if let Some(index) = app.pen_drag_anchor
+            && let (Some(anchor), Some(handle)) =
+                (app.pen_nodes.get(index), app.pen_handles.get(index))
+            && handle.outgoing.length_sq() > f32::EPSILON
+        {
+            let anchor_screen = to_screen(origin, zoom, *anchor);
+            let control_screen = to_screen(origin, zoom, *anchor + handle.outgoing);
+            painter.line_segment(
+                [anchor_screen, control_screen],
+                Stroke::new(1.0, app.palette.selection),
+            );
+            let handle_rect = Rect::from_center_size(control_screen, Vec2::splat(6.0));
+            painter.rect_filled(handle_rect, 0.0, app.palette.panel);
+            painter.rect_stroke(
+                handle_rect,
+                0.0,
+                Stroke::new(1.0, app.palette.selection),
                 egui::StrokeKind::Middle,
             );
         }
@@ -1272,11 +1311,17 @@ fn paint_silhouette(
             let c = to_screen(origin, zoom, *center) + offset;
             fill_polygon(painter, &pts, *star_inner, c, color);
         }
-        Shape::Path { points, closed } => {
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
             if points.len() > 1 {
+                let path_points =
+                    crate::geometry::flatten_path(points, handles, *closed, 0.5 / zoom.max(0.01));
                 let bounds = obj.bounds();
                 let center = bounds.map(|(lo, hi)| (lo + hi) * 0.5).unwrap_or_default();
-                let scaled_points: Vec<Vec2> = points
+                let scaled_points: Vec<Vec2> = path_points
                     .iter()
                     .map(|p| {
                         let dir = *p - center;
@@ -1869,12 +1914,22 @@ fn draw_obj(
                 painter.add(egui::Shape::closed_line(pts, Stroke::new(sw, stroke)));
             }
         }
-        Shape::Path { points, closed } => {
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
             if points.len() > 1 {
-                let pts: Vec<Pos2> = points.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                let path_points =
+                    crate::geometry::flatten_path(points, handles, *closed, 0.5 / zoom.max(0.01));
+                let pts: Vec<Pos2> = path_points
+                    .iter()
+                    .map(|p| to_screen(origin, zoom, *p))
+                    .collect();
                 if *closed {
                     let bounds = Rect::from_points(&pts);
-                    if let Some(triangles) = obj.path_triangulation_cache.triangulate(points) {
+                    if let Some(triangles) = obj.path_triangulation_cache.triangulate(&path_points)
+                    {
                         if let Some(g) = obj.gradient {
                             paint_gradient_mesh(painter, bounds, &pts, &triangles, g, alpha);
                         } else if let Some(f) = fill {
@@ -2139,10 +2194,30 @@ fn draw_obj(
             ));
         }
         if app.tool == Tool::Subselect
-            && let Shape::Path { points, .. } = &obj.kind
+            && let Shape::Path {
+                points, handles, ..
+            } = &obj.kind
         {
-            for (node_idx, p) in points.iter().enumerate() {
+            for (node_idx, (p, handle)) in points.iter().zip(handles).enumerate() {
                 let sp = to_screen(origin, zoom, *p);
+                if app.selected_path_nodes.contains(&node_idx) {
+                    for offset in [handle.incoming, handle.outgoing] {
+                        if offset.length_sq() <= f32::EPSILON {
+                            continue;
+                        }
+                        let control = to_screen(origin, zoom, *p + offset);
+                        painter
+                            .line_segment([sp, control], Stroke::new(1.0, app.palette.selection));
+                        let hr = Rect::from_center_size(control, Vec2::splat(6.0));
+                        painter.rect_filled(hr, 0.0, app.palette.panel);
+                        painter.rect_stroke(
+                            hr,
+                            0.0,
+                            Stroke::new(1.0, app.palette.selection),
+                            egui::StrokeKind::Middle,
+                        );
+                    }
+                }
                 let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
                 let color = if app.selected_path_nodes.contains(&node_idx) {
                     app.palette.selection
@@ -2288,6 +2363,34 @@ pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     None
 }
 
+/// Return the closest editable cubic control handle on the selected path. Incoming handles are
+/// reported as `true`; outgoing handles are `false`.
+pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, bool)> {
+    let obj = app.selected_object()?;
+    let Shape::Path {
+        points, handles, ..
+    } = &obj.kind
+    else {
+        return None;
+    };
+    let tolerance = 9.0 / app.doc.zoom.max(0.1);
+    let mut best: Option<(usize, bool, f32)> = None;
+    for (index, (anchor, handle)) in points.iter().zip(handles).enumerate() {
+        for (incoming, offset) in [(true, handle.incoming), (false, handle.outgoing)] {
+            if offset.length_sq() <= f32::EPSILON {
+                continue;
+            }
+            let distance_sq = (*anchor + offset - doc_pos).length_sq();
+            if distance_sq <= tolerance * tolerance
+                && best.is_none_or(|(_, _, best_distance)| distance_sq < best_distance)
+            {
+                best = Some((index, incoming, distance_sq));
+            }
+        }
+    }
+    best.map(|(index, incoming, _)| (index, incoming))
+}
+
 pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
     let doc = &app.doc;
     for (li, layer) in doc.page().layers.iter().enumerate().rev() {
@@ -2336,22 +2439,30 @@ fn hit_obj(obj: &Obj, p: Vec2) -> bool {
             let proj = *a + dir * t;
             (proj - p).length() < 6.0
         }
-        Shape::Path { points, closed } => {
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
+            let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.5);
             if *closed
                 && (obj.fill.is_some_and(|color| color.a() > 0) || obj.gradient.is_some())
-                && obj.path_triangulation_cache.triangulate(points).is_some()
-                && point_in_polygon(points, p)
+                && obj
+                    .path_triangulation_cache
+                    .triangulate(&path_points)
+                    .is_some()
+                && point_in_polygon(&path_points, p)
             {
                 return true;
             }
             let segment_count = if *closed {
-                points.len()
+                path_points.len()
             } else {
-                points.len().saturating_sub(1)
+                path_points.len().saturating_sub(1)
             };
             for index in 0..segment_count {
-                let a = points[index];
-                let b = points[(index + 1) % points.len()];
+                let a = path_points[index];
+                let b = path_points[(index + 1) % path_points.len()];
                 let dir = b - a;
                 let len2 = dir.length_sq();
                 if len2 <= f32::EPSILON {
@@ -2531,6 +2642,7 @@ mod tests {
                     Vec2::new(10.0, 50.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             Some(Color32::from_rgb(230, 110, 30)),
             Some(Color32::BLACK),
@@ -3003,6 +3115,7 @@ mod tests {
                 Shape::Path {
                     points: vec![Vec2::new(0.0, 20.0), Vec2::new(40.0, 20.0)],
                     closed: false,
+                    handles: vec![],
                 },
                 Vec2::new(20.0, 24.0),
             ),
@@ -3077,6 +3190,7 @@ mod tests {
                     Vec2::new(10.0, 30.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             None,
             None,
@@ -3134,6 +3248,7 @@ mod tests {
                         Vec2::new(40.0, 20.0),
                     ],
                     closed: false,
+                    handles: vec![],
                 },
                 Vec2::new(30.0, 20.0),
             ),
@@ -3147,6 +3262,7 @@ mod tests {
             Shape::Path {
                 points: vec![Vec2::ZERO],
                 closed: false,
+                handles: vec![],
             },
             None,
             None,

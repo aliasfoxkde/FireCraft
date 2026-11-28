@@ -18,6 +18,8 @@ Use these terms consistently in code, issues, UI copy, and architecture reviews.
 | **Gradient fill** | A per-object linear fill with two color stops and normalized start/end points inside the object's bounds. Older documents without axis points load with the historic vertical direction. |
 | **Gradient axis** | The directed line between a gradient fill's start and end points. Color interpolation projects a point onto this line and clamps the result to the two stops. |
 | **Gradient stop** | A color at one end of the current two-stop gradient axis. Multi-stop editing is planned, but is not implemented yet. |
+| **Path anchor** | A document-space point in a vector contour. An anchor can have an incoming and outgoing relative cubic control vector; absent handles in older documents mean a sharp corner. |
+| **Path control handle** | A vector relative to its path anchor that controls the tangent and curvature of an adjacent cubic Bézier segment. |
 | **Tool palette** | The left rail with all CS6 tools, grouped into Select, Bitmap, Vector, Web, Colors, and View. |
 | **Panel group** | A docked or floating tab group. Groups can collapse, stack, snap, and be re-docked. |
 | **Inspector** | The bottom dock containing Properties, Symbol Properties, and Intelligence tabs. |

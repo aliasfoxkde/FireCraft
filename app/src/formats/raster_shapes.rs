@@ -71,6 +71,7 @@ mod tests {
                     Vec2::new(2.0, 20.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             Some(Color32::from_rgb(230, 40, 10)),
             None,
@@ -81,6 +82,78 @@ mod tests {
         assert_eq!(image.get_pixel(4, 4).0, [230, 40, 10, 255]);
         assert_eq!(image.get_pixel(4, 16).0, [230, 40, 10, 255]);
         assert_eq!(image.get_pixel(16, 16).0, [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn raster_export_fills_the_curved_bulge_of_a_closed_bezier_path() {
+        use crate::doc::PathHandles;
+
+        let mut doc = Document::new(24.0, 24.0);
+        doc.page_mut().transparent_bg = true;
+        doc.page_mut().layers[0].objects.push(Obj::new(
+            Shape::Path {
+                points: vec![
+                    Vec2::new(4.0, 12.0),
+                    Vec2::new(20.0, 12.0),
+                    Vec2::new(20.0, 20.0),
+                    Vec2::new(4.0, 20.0),
+                ],
+                closed: true,
+                handles: vec![
+                    PathHandles {
+                        outgoing: Vec2::new(0.0, -12.0),
+                        ..PathHandles::default()
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(0.0, -12.0),
+                        ..PathHandles::default()
+                    },
+                    PathHandles::default(),
+                    PathHandles::default(),
+                ],
+            },
+            Some(Color32::WHITE),
+            None,
+        ));
+
+        let image = rasterize(&doc);
+        assert_eq!(image.get_pixel(12, 7).0, [255, 255, 255, 255]);
+        assert_eq!(image.get_pixel(12, 2).0, [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn svg_export_keeps_cubic_path_commands_editable() {
+        use crate::doc::PathHandles;
+
+        let mut doc = Document::new(120.0, 80.0);
+        doc.page_mut().layers[0].objects.push(Obj::new(
+            Shape::Path {
+                points: vec![Vec2::new(10.0, 40.0), Vec2::new(110.0, 40.0)],
+                closed: false,
+                handles: vec![
+                    PathHandles {
+                        outgoing: Vec2::new(0.0, -30.0),
+                        ..PathHandles::default()
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(0.0, -30.0),
+                        ..PathHandles::default()
+                    },
+                ],
+            },
+            None,
+            Some(Color32::BLACK),
+        ));
+
+        let svg = crate::formats::export_svg(&doc);
+        assert!(
+            svg.contains("<path d=\"M 10,40 C"),
+            "cubic path missing: {svg}"
+        );
+        assert!(
+            !svg.contains("<polyline"),
+            "curved paths must remain cubic: {svg}"
+        );
     }
 
     #[test]
@@ -118,6 +191,7 @@ mod tests {
                     Vec2::new(1.0, 22.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             Some(Color32::BLACK),
             None,

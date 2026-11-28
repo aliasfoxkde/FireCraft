@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2026-11-28 — cubic path model and Pen/Subselection repair
+
+- Reproduced the Pen defect from the real egui frame: dragging while placing an anchor left the
+  path with zero control handles. Added symmetric cubic handle creation and a Subselection handle
+  drag that participates in undo/redo.
+- Added a backward-compatible, defaulted `PathHandles` field to paths. Old serialized paths load as
+  straight corners; document bounds and nonuniform resize account for relative handle vectors.
+- Added shared adaptive curve flattening for canvas paint, path hit testing, and raster export; SVG
+  keeps cubic commands. Replaced flattened “Add Points” behavior with exact midpoint De Casteljau
+  splitting, and preserved handles through reverse, split, mirror, rotate, and path construction.
+- Added regressions for Pen drag, Subselection handle edit/undo/redo, old project payloads, flattening,
+  curve-preserving point insertion, cubic SVG output, and raster fill of a curved contour. The first
+  raster assertion was corrected after the test showed that the curve reached y=3, not y=4; the
+  corrected inside/outside pixel checks pass.
+- Current local verification: 246 unit, 12 CLI, 5 hygiene, and 10 MCP tests passed (273 total; one
+  timing benchmark ignored); strict all-target Clippy, formatting, 104-file documentation/link
+  checks, and `wasm32-unknown-unknown` check pass. An optimized WASM release build was exercised in
+  headed Chromium: create/close a curve, edit a handle, save a layered project, and reopen it in a
+  second tab; serialized controls remained present and no page/console errors occurred. Screenshots
+  and limits are in the [browser receipt](testing/browser-cubic-path-workflow-2026-11-28.md).
+  Hosted exact-head CI and a Windows review binary do not yet include this source.
+- Added [Vector Paths](features/vector-paths.md), [ADR 0004](adr/0004-cubic-path-handles.md), and
+  updated the feature inventory, architecture, glossary, and Fireworks gap audit. Task 53.4 remains
+  open for browser/native live curve save/reopen, boolean/knife fidelity, operation matrix, and
+  platform acceptance.
+
 ## 2026-11-28 — follow-up to reported Tools, naming, dialogs, and clipboard failures
 
 - Corrected current product-facing labels to **FireCraft** and the requested raster/vector-editor
