@@ -1102,6 +1102,23 @@ mod tests {
         }
     }
 
+    #[test]
+    fn unavailable_bridge_menu_entry_does_not_open_the_file_browser() {
+        let mut harness = Harness::new();
+        harness.app.show_welcome = false;
+        harness.app.active_menu = Some(0);
+        harness.app.active_menu_item = 0;
+        harness.frame(1360.0, 860.0, Vec::new());
+
+        // File > Browse in Bridge sits below Open Recent. It is intentionally
+        // disabled until a real Bridge integration exists; clicking its row
+        // must neither open FireCraft's ordinary file browser nor close File.
+        harness.click(1360.0, 860.0, Pos2::new(54.0, 126.0));
+
+        assert!(!harness.app.show_file_dialog);
+        assert_eq!(harness.app.active_menu, Some(0));
+    }
+
     /// 16.6 spot checks: individual named actions perform their effect.
     #[test]
     fn named_menu_actions_perform_their_effects() {

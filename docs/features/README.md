@@ -46,7 +46,12 @@ Intelligence.
   [Find & Replace](find-replace.md)).
 - In-app file browser with editable address bar and file-type dropdown (see
   [File Browser](file-browser.md)).
+- **Bridge process integration is unavailable.** The menu entry is disabled; use Open or the
+  built-in file browser to access files.
 - Undo/redo, grouping, symbols, styles, path booleans, gradients, clipboard images/text.
+
+The Pen currently creates straight line segments and supports anchor editing. Bézier handles and
+curved Pen segments are not implemented yet.
 
 ## Automation
 

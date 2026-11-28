@@ -541,9 +541,11 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
         }
     });
-    if nav.row(ui, p, true, "Browse in Bridge…", "Ctrl+Alt+O") {
-        app.begin_file_dialog(FileMode::Open);
-    }
+    // Keep the CS6 menu position visible for parity, but do not imply that the
+    // separate Bridge application is integrated. This entry used to open the
+    // same FireCraft file browser as Open…, which looked like a working Bridge
+    // integration even though no Bridge process or protocol exists.
+    nav.row(ui, p, false, "Browse in Bridge… (not available)", "");
     ui.separator();
     if nav.row(ui, p, true, "Close", "Ctrl+W") {
         app.request_close_active_tab();

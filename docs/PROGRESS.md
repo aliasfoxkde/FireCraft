@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-11-28 — Live tool and file-flow audit; Bridge menu correction
+
+- Headed Chromium drove the published v0.3.11 WASM app at 1360×860: created a three-anchor Pen
+  path with Enter, moved an anchor with Subselection, selected/drew a Star through the tool flyout,
+  opened a bitmap document, imported a bitmap, and moved the bitmap backward one layer. These exact
+  paths behaved as described; the image remained intact after reordering. This does not sign off all
+  tools or platform-specific behavior. Screenshots and limits are in the
+  [live browser receipt](testing/browser-hill-climb-v0.3.11-2026-11-28.md).
+- The same live pass reproduced a false affordance: enabled **Browse in Bridge…** opened the regular
+  FireCraft file chooser. It is now visibly disabled as unavailable until real Bridge integration
+  exists, with a regression test. Post-fix browser verification is still required.
+- The observed Pen implementation edits straight anchors; Bézier control handles and curved Pen
+  segments remain unimplemented and are now called out in the current feature inventory. The
+  broader CS6 menu census (TASK 24.4) and full path workflow sign-off (TASK 48.4) remain open.
+- Local Rust compilation was not run: the checkout's `app/target` is on read-only NAS storage, and
+  the managed local build lease denied the fallback with 39 GiB free against its 40 GiB minimum.
+  GitHub CI on the pushed change must provide compile/test evidence before this fix is accepted.
+
 ## 2026-11-28 — v0.3.11 live release and browser verification
 
 - PR #70's dock-tab fix was included in v0.3.11. Version-prep PR #71 merged as
