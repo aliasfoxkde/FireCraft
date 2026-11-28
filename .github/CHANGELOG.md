@@ -2,6 +2,16 @@
 
 All notable changes to **FireCraft** are documented in this file.
 
+## [0.3.12] — 2026-11-28
+
+### Fixed
+- Mark **Browse in Bridge…** unavailable until FireCraft has a real Bridge process integration;
+  it no longer opens the ordinary FireCraft file browser under a misleading label.
+
+### Verified
+- Added a headless interaction regression that proves the unavailable menu entry cannot open the
+  file browser or close the File menu. The exact tagged build will receive a live-browser check.
+
 ## [0.3.11] — 2026-11-28
 
 ### Fixed

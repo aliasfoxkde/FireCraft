@@ -72,7 +72,7 @@ when its behavior has been checked against the current build.
 ## Planning and evidence
 
 - [Active task list](TASKS.md) — the single active implementation checklist.
-- [Current dated audit](AUDIT-2026-11-28.md) — published v0.3.10 status, measured quality,
+- [Current dated audit](AUDIT-2026-11-28.md) — published v0.3.11 status, measured quality,
   follow-up tab-label fix, verification receipts, and open limits.
 - [Prior audit](AUDIT-2026-11-27.md) — historical v0.3.5 baseline and earlier findings.
 - [Progress log](PROGRESS.md) — chronological change and release receipts.
