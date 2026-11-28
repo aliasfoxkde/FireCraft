@@ -49,6 +49,9 @@ Intelligence.
 - **Bridge process integration is unavailable.** The menu entry is disabled; use Open or the
   built-in file browser to access files.
 - Undo/redo, grouping, symbols, styles, path booleans, gradients, clipboard images/text.
+- Current gradient behavior and limitations: [Gradients](gradients.md). Shape fills have two
+  editable endpoint colors and a draggable axis; standalone gradient objects have a linear/radial
+  switch. Multi-stop gradients and type selection for shape fills remain unimplemented.
 
 The Pen currently creates straight line segments and supports anchor editing. Bézier handles and
 curved Pen segments are not implemented yet.

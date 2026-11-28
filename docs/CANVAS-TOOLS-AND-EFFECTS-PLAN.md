@@ -40,10 +40,14 @@ minimal parameter row is a complete raster/vector engine.
   A real Chromium create/edit/undo/redo/save/reopen/export run confirmed the orange fill survives in
   PNG. Wider shape/effect parity and native Windows/macOS acceptance remain open; see the
   [browser workflow receipt](testing/browser-path-workflow-2026-11-28.md).
-- `GradientFill` currently contains two colors and vertical-only rendering. The separate
-  `Shape::Gradient` contains two colors and a radial boolean but lacks arbitrary stops and a
-  draggable direction handle. Task 37.3 specifies the schema/interaction work before changing
-  serialized project data.
+- `GradientFill` currently contains two endpoint colors plus normalized start/end axis points. The
+  selected shape exposes those axis handles through the Gradient tool, and the Properties panel can
+  edit the two endpoint colors. It has no intermediate stops or per-fill linear/radial selector.
+  The separate `Shape::Gradient` contains two colors and a radial boolean, but no editable stop
+  list. The live 0.3.13 browser pass verified endpoint dragging and color editing on a real shape;
+  see [the receipt](testing/browser-release-v0.3.13-hill-climb-2026-11-28.md) and
+  [the current user guide](features/gradients.md). Task 37.3 specifies the schema and interactions
+  before changing serialized project data.
 - Live Effects are non-destructive and rendered for supported types, but the old Properties UI
   exposed only effect enable checkboxes. Parameter/color controls and undoable updates are being
   added. Every effect must still be proven visually for each supported shape type and at export.

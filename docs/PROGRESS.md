@@ -2,6 +2,62 @@
 
 Newest first.
 
+## 2026-11-28 — exact-branch coverage and Aegis triage
+
+- The repository's `scripts/coverage.sh` ran instrumented LLVM coverage on this working tree:
+  **71.78% lines**, **75.40% functions**, **73.73% regions**; branch counters are unavailable.
+  It passes the current 67.61% ratchet floor and is **27.22 percentage points below** the requested
+  99% line target. This is not a test/docs coverage metric.
+- Whole-workspace Aegis job `8144bd8e-fbc2-452d-8fc7-f5c380200f5c` exited 3; the managed log hit
+  its 16 MiB cap while scanning nested historical `.worktrees` evidence. Follow-up source scan
+  `e4502400-bee6-49ce-97dd-a05e0d7ea56d` covered 40 files, skipped/failed none and found 45 lexical
+  matches (34 high, 11 low). All 45 source matches were individually reviewed: `pan` graphics
+  terminology, numeric ranges/JSON-RPC strings, the public contact email, and the masked API-key
+  input label; none contained an actual credential or payment value. The scanner still exits nonzero,
+  and exact-head whole-repository Aegis triage remains open under TASK 41.2.
+- The managed `cargo-coverage` profile is stale: it invokes missing `app/scripts/coverage-gate.sh`
+  and failed with exit 127. Coverage was run using the repository's actual ratchet script; the stale
+  profile failure was not treated as coverage evidence.
+
+## 2026-11-28 — v0.3.13 live editor pass found a persisted dialog-position defect
+
+- Follow-up on `fix/product-copy-claims`: rebuilt the changed source as local v0.3.13 WASM and
+  opened it in headed Chromium 154 under Fedora/Xvfb. File → Open loaded the real 512×512
+  `app/assets/logo.png`; File → Export opened over that document at 1050×793. Resizing that same
+  open modal to 800×600 left it centered and fully visible (x=120–680, y=208–391). This verifies
+  the defect fix on this local branch build; it does not verify a tagged or deployed release.
+- Exact WASM SHA-256 is `6aef37b3fb9a6d179435ecc1a05ab62d3db10c07c6b0d9dec11272d0895da876`;
+  the source digest and unaltered screenshots are in the
+  [local branch browser receipt](testing/browser-fix-product-copy-claims-2026-11-28.md).
+  Chromium recorded zero page errors and six Canvas2D/accessibility-instance/SwiftShader warnings;
+  their causes are not fully diagnosed.
+- Managed strict Clippy passed. The full managed Rust suite passed: 235 unit tests, 12 integration,
+  5 hygiene and 10 MCP tests (262 passed, zero failed, one isolated timing benchmark ignored).
+  Formatting passed. After the documentation/evidence updates, `scripts/check-docs.sh` passed all
+  100 tracked Markdown files; `scripts/module-size.sh` found no over-budget files; staged
+  `git diff --check` passed.
+- The broader feature and acceptance backlog remains open; this is one verified resize fix and
+  truthful-label cleanup, not a full product sign-off. Hosted exact-head checks, merge, release and
+  published-build retest are still pending.
+
+## Baseline finding — v0.3.13 deployed editor pass (2026-11-28)
+
+- Headed Chromium drove the deployed v0.3.13 editor, opened the real repository logo through File →
+  Open, duplicated the selected bitmap with the app's Ctrl+C/Ctrl+V object clipboard, and opened the
+  Export dialog. A basic Pen path, Subselection node drag, undo/redo, five-point Star and actual
+  1920×1080 PNG download were also exercised. A two-color gradient was added to the Star, its
+  endpoint colors edited, its axis dragged, and a Drop Shadow visibly checked at 100% zoom. This
+  confirmed only the current two-stop/linear-fill behavior and one shadow/shape/zoom combination.
+  The product title/status are now truthful. This clipboard scenario is internal object copy; it
+  does not establish arbitrary external clipboard image paste. Complex path semantics and broader
+  filter/export behavior remain unverified.
+- Resizing/reloading the same browser profile from 1050×793 to 800×600 reproduced the Export window
+  reusing its previous screen position and touching/clipping at the right edge. Exact release source,
+  deployed WASM hash, console notes, workflow boundaries, and unaltered screenshots are recorded in
+  the [v0.3.13 hill-climb receipt](testing/browser-release-v0.3.13-hill-climb-2026-11-28.md).
+- The source fix and local browser retest are recorded above. The original v0.3.13 capture is retained
+  as the pre-fix reproduction; published-release retest is still required before the defect is closed.
+
 ## 2026-11-28 — v0.3.12 release, live regression checks, and honest product claims
 
 - PR #73 disabled the Fire → **Browse in Bridge…** entry after a live v0.3.11 pass showed that

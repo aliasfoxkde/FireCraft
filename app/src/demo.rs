@@ -157,9 +157,9 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
     let mut subtitle = Obj::new(
         Shape::Text {
             at: Vec2::new(text_x, pad + hero_h * 0.50),
-            text: "Open Source Bitmap & Vector Graphics Editor · CS6 Parity + MCP".to_string(),
+            text: crate::product_copy::SHOWCASE_SUBTITLE.to_string(),
             size: fit_text_size(
-                "Open Source Bitmap & Vector Graphics Editor · CS6 Parity + MCP",
+                crate::product_copy::SHOWCASE_SUBTITLE,
                 (hero_h * 0.068).clamp(16.0, 26.0),
                 (w - pad - text_x - 24.0).max(120.0),
             ),
@@ -229,7 +229,7 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
             Color32::from_rgb(66, 153, 225),
         ),
         (
-            "Live CS6 Filters",
+            crate::product_copy::SHOWCASE_FILTERS_HEADING,
             "Drop Shadow, Glow, Bevel\n& 21 dockable panels",
             Color32::from_rgb(237, 137, 54),
         ),
@@ -348,6 +348,25 @@ mod tests {
     }
 
     #[test]
+    fn showcase_copy_does_not_claim_full_fireworks_parity() {
+        let objects = showcase(1920.0, 1080.0);
+        let text: Vec<&str> = objects
+            .iter()
+            .filter_map(|object| match &object.kind {
+                Shape::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+
+        assert!(text.contains(&crate::product_copy::SHOWCASE_SUBTITLE));
+        assert!(text.contains(&crate::product_copy::SHOWCASE_FILTERS_HEADING));
+        assert!(
+            text.iter()
+                .all(|label| !label.to_ascii_lowercase().contains("parity"))
+        );
+    }
+
+    #[test]
     fn every_object_stays_inside_the_page() {
         for (w, h) in [(1920.0, 1080.0), (800.0, 600.0), (1080.0, 1080.0)] {
             let objects = showcase(w, h);
@@ -375,7 +394,7 @@ mod tests {
             let objects = showcase(w, h);
             for heading in [
                 "Vector + Bitmap",
-                "Live CS6 Filters",
+                crate::product_copy::SHOWCASE_FILTERS_HEADING,
                 "Web & Slices",
                 "MCP & Headless CLI",
             ] {

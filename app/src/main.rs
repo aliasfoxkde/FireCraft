@@ -20,6 +20,7 @@ mod mcp;
 mod menus;
 mod page;
 mod panels;
+mod product_copy;
 #[cfg(windows)]
 mod shell_windows;
 mod theme;
@@ -116,7 +117,7 @@ fn main() {
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([window_size.0, window_size.1])
         .with_min_inner_size([960.0, 640.0])
-        .with_title("FireCraft - Open Source Raster and Vector Graphics Editor")
+        .with_title(format!("FireCraft — {}", product_copy::PRODUCT_TAGLINE))
         .with_app_id("firecraft.editor")
         .with_visible(true)
         .with_active(screenshot_path.is_none());

@@ -5,6 +5,8 @@
 
 use super::*;
 
+const FILE_DIALOG_ID: &str = "firecraft_file_dialog";
+
 /// FireCraft's file browser, used for Open, Save, Import and Export. It is an in-app window rather
 /// than a second immediate-mode OS viewport: dragging is smooth, the address bar is editable, and
 /// the file-type selector is part of the same compact CS6-style layout.
@@ -23,7 +25,8 @@ pub fn file_dialog(app: &mut FireCraft) {
     }
     let mut open = app.show_file_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
-    let available = app.ctx.content_rect().size();
+    let viewport = app.ctx.content_rect();
+    let available = viewport.size();
     let browser_save_form =
         cfg!(target_arch = "wasm32") && matches!(app.file_mode, FileMode::Save | FileMode::Export);
     let dialog_size = if browser_save_form {
@@ -38,13 +41,24 @@ pub fn file_dialog(app: &mut FireCraft) {
         )
     };
     let max_size = Vec2::new(
-        (available.x - 24.0).max(420.0),
-        (available.y - 24.0).max(300.0),
+        (available.x - 48.0).max(420.0),
+        (available.y - 48.0).max(300.0),
     );
-    let center = app.ctx.content_rect().center();
-    egui::Window::new(title)
+    let center = viewport.center();
+    let viewport_changed = app
+        .file_dialog_last_viewport_size
+        .is_some_and(|last| last != available);
+    let reposition = app.file_dialog_needs_position || viewport_changed;
+    app.file_dialog_last_viewport_size = Some(available);
+
+    let mut dialog = egui::Window::new(title)
+        .id(egui::Id::unique(FILE_DIALOG_ID))
         .open(&mut open)
+        .pivot(egui::Align2::CENTER_CENTER)
         .collapsible(false)
+        // Position from the center anchor and cap the window ourselves. egui's automatic
+        // edge constraint relocates a large existing window to an edge after viewport resize.
+        .constrain(false)
         .movable(true)
         .resizable(true)
         .default_size(dialog_size)
@@ -54,12 +68,19 @@ pub fn file_dialog(app: &mut FireCraft) {
             Vec2::new(560.0, 360.0).min(max_size)
         })
         .max_size(max_size)
-        .default_pos(center - dialog_size * 0.5)
-        .show(&app.ctx.clone(), |ui| {
-            file_dialog_body(ui, app, &mut close_now);
-        });
+        .default_pos(center);
+    if reposition {
+        // `current_pos` is overridden by egui's persisted drag position for a movable window.
+        // Use a fixed position for this sizing/resize frame, then restore movability next frame.
+        dialog = dialog.fixed_pos(center);
+    }
+    dialog.show(&app.ctx.clone(), |ui| {
+        file_dialog_body(ui, app, &mut close_now);
+    });
+    app.file_dialog_needs_position = false;
     if close_now || !open {
         app.show_file_dialog = false;
+        app.file_dialog_needs_position = true;
         // A cancelled Save As must not leave a tab close or quit waiting forever.
         app.pending_close_after_save = None;
         app.pending_close_tabs.clear();
@@ -729,6 +750,66 @@ mod tests {
                 std::fs::remove_dir_all(dir).unwrap();
             }
         }
+    }
+
+    #[test]
+    fn open_file_dialog_recenters_after_viewport_resize() {
+        let dir = temporary_browser_folder();
+        let mut app = app();
+        app.set_file_dialog_dir(dir.clone());
+        app.file_mode = FileMode::Export;
+        app.file_dialog_name = "image.png".into();
+        app.show_file_dialog = true;
+        let ctx = app.ctx.clone();
+
+        for (width, height) in [(1360.0, 860.0), (800.0, 600.0)] {
+            if width == 800.0 {
+                // The headless frame harness does not model the browser backend's resize event
+                // scheduling. Preserve the real pre-resize dimensions as app state explicitly.
+                app.file_dialog_last_viewport_size = Some(egui::vec2(1360.0, 860.0));
+                app.file_dialog_needs_position = false;
+            }
+            let screen =
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(width, height));
+            let mut input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            input
+                .viewports
+                .get_mut(&egui::ViewportId::ROOT)
+                .expect("root viewport is present")
+                .inner_rect = Some(screen);
+            for _ in 0..3 {
+                let mut output = ctx.run_pass(input.clone(), |_| file_dialog(&mut app));
+                output.textures_delta.clear();
+            }
+
+            let state = egui::AreaState::load(&ctx, egui::Id::unique(FILE_DIALOG_ID))
+                .expect("file dialog should have a persisted window position");
+            assert!(
+                screen.contains_rect(state.rect()),
+                "file dialog is outside the {width}×{height} viewport: {:?}; content {:?}; last {:?}",
+                state.rect(),
+                app.ctx.content_rect(),
+                app.file_dialog_last_viewport_size
+            );
+            assert!(
+                (state.rect().center().x - screen.center().x).abs() <= 6.0,
+                "file dialog should be horizontally centered after opening or resizing: {:?}; content {:?}; last {:?}; pivot {:?}",
+                state.rect(),
+                app.ctx.content_rect(),
+                app.file_dialog_last_viewport_size,
+                state.pivot_pos
+            );
+            assert!(
+                (state.rect().center().y - screen.center().y).abs() <= 6.0,
+                "file dialog should be vertically centered after opening or resizing: {:?}",
+                state.rect()
+            );
+        }
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -697,8 +697,8 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
         }
         "--version" | "-V" | "version" => {
             println!(
-                "firecraft {} (CS6 Parity + MCP + CLI)",
-                env!("CARGO_PKG_VERSION")
+                "{}",
+                crate::product_copy::cli_version_line(env!("CARGO_PKG_VERSION"))
             );
             Some(0)
         }

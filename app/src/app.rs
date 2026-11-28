@@ -602,6 +602,8 @@ pub struct FireCraft {
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
     pub show_file_dialog: bool,
+    pub file_dialog_needs_position: bool,
+    pub file_dialog_last_viewport_size: Option<Vec2>,
     pub file_mode: FileMode,
     pub file_dialog_dir: PathBuf,
     pub file_dialog_entries: Vec<PathBuf>,
@@ -791,6 +793,8 @@ impl FireCraft {
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
             show_file_dialog: false,
+            file_dialog_needs_position: true,
+            file_dialog_last_viewport_size: None,
             file_mode: FileMode::Open,
             file_dialog_dir: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
             file_dialog_entries: Vec::new(),
@@ -3570,6 +3574,7 @@ impl FireCraft {
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| self.file_dialog_dir.clone());
         self.set_file_dialog_dir(dir);
+        self.file_dialog_needs_position = true;
         self.show_file_dialog = true;
     }
 

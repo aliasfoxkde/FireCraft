@@ -84,6 +84,8 @@ when its behavior has been checked against the current build.
   environment, result, screenshot, and documentation metadata for a real user-flow run.
 - [Latest Tools widget browser pass](testing/browser-tools-active-controls-2026-11-28.md) — exact
   source build, active Polygon/Star controls, real canvas drawing, screenshots, and limits.
+- [Latest local browser fix pass](testing/browser-fix-product-copy-claims-2026-11-28.md) — exact
+  branch WASM build, real logo open, and Export dialog resize from 1050×793 to 800×600.
 - [Workspace panel collapse browser pass](testing/browser-panel-collapse-2026-11-28.md) — one-click
   Properties and right-panel collapse/restore behavior with screenshots and scope limits.
 - [Responsive header browser pass](testing/browser-responsive-header-2026-11-28.md) — the 800px

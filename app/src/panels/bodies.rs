@@ -1601,7 +1601,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
     painter.text(
         pos2(title_bar.left() + 20.0, title_bar.top() + 58.0),
         Align2::LEFT_CENTER,
-        "Adobe® Fireworks® CS6 Parity · FireCraft Studio",
+        crate::product_copy::WELCOME_BANNER_LINE,
         FontId::proportional(12.5),
         p.banner_text,
     );

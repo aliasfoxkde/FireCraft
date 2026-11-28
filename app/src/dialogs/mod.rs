@@ -1362,7 +1362,8 @@ pub fn about_dialog(app: &mut FireCraft) {
                     );
                     ui.label(
                         RichText::new(format!(
-                            "CS6 Parity Edition · v{} · {}",
+                            "{} · v{} · {}",
+                            crate::product_copy::ABOUT_VERSION_LABEL,
                             env!("CARGO_PKG_VERSION"),
                             std::env::consts::OS
                         ))
@@ -1529,7 +1530,7 @@ pub fn welcome_overlay(app: &mut FireCraft) {
         return;
     }
     let ctx = app.ctx.clone();
-    egui::Window::new("Welcome to FireCraft CS6")
+    egui::Window::new(crate::product_copy::WELCOME_WINDOW_TITLE)
         .title_bar(false)
         .collapsible(false)
         .resizable(false)
