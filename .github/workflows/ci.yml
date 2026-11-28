@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/firecraft-docs-build"
           "$RUNNER_TEMP/firecraft-docs-build/bin/python" -m pip install --disable-pip-version-check --requirement docs/site/requirements.txt
+          "$RUNNER_TEMP/firecraft-docs-build/bin/python" docs/site/test_build.py
           "$RUNNER_TEMP/firecraft-docs-build/bin/python" docs/site/build.py --output "$RUNNER_TEMP/firecraft-docs-output"
           test -s "$RUNNER_TEMP/firecraft-docs-output/index.html"
           test -s "$RUNNER_TEMP/firecraft-docs-output/catalog.json"

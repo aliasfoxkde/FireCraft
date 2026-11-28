@@ -52,7 +52,7 @@ Execution checkboxes remain exclusively in [TASKS.md](TASKS.md).
 
 The repository currently contains a Rust/egui desktop editor with a CS6-inspired shell, raster/vector tools, layers and panel groups, pages/states, styles/effects, import/export paths, layered `.fw.png` persistence, a command palette, keybinding/help material, an Intelligence panel, CLI/MCP surfaces, and a WebAssembly build path. See the [feature inventory](features/README.md), [tutorials](tutorials/README.md), and the dated [audit](AUDIT.md) for verified details and limitations.
 
-The latest published release is [v0.3.9](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/tag/v0.3.9),
+The latest published release is [v0.3.10](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/tag/v0.3.10),
 with Windows x86_64, universal macOS, Linux tar/DEB/AppImage/Flatpak, and WASM packages. Read its
 `SOURCE-SHA.txt` and `BUILD-INFO.txt` for exact build identity. GitHub Pages serves the editor at `/`
 and the documentation portal at `/documentation/`. The matching

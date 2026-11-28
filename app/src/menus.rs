@@ -30,6 +30,10 @@ pub const MENU_TITLES: [(&str, usize); 10] = [
     ("Help", 0),     // Alt+H (underline 'H')
 ];
 
+fn is_compact_header(available_width: f32) -> bool {
+    available_width < 900.0
+}
+
 struct MenuNav {
     cursor: usize,
     active_idx: usize,
@@ -197,6 +201,7 @@ impl MenuNav {
 /// Draw the full 10-menu Fireworks CS6 application menu bar plus header controls.
 pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let compact_header = is_compact_header(ui.available_width());
     let alt_held = ui.input(|i| i.modifiers.alt);
     let mut menu_anchors: [Pos2; 10] = [Pos2::ZERO; 10];
     let mut menu_rects: [Rect; 10] = [Rect::NOTHING; 10];
@@ -296,71 +301,77 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
         }
 
-        ui.separator();
-        if crate::canvas::tool_button(
-            ui,
-            crate::icons::Icon::Folder,
-            false,
-            "Browse files (Ctrl+Alt+O)",
-        )
-        .clicked()
-        {
-            app.begin_file_dialog(FileMode::Open);
-        }
-        if crate::canvas::tool_button(
-            ui,
-            crate::icons::Icon::Hand,
-            app.tool == Tool::Hand,
-            "Hand Tool (H)",
-        )
-        .clicked()
-        {
-            app.set_tool(Tool::Hand);
-        }
-        if crate::canvas::tool_button(
-            ui,
-            crate::icons::Icon::Zoom,
-            app.tool == Tool::Zoom,
-            "Zoom Tool (Z)",
-        )
-        .clicked()
-        {
-            app.set_tool(Tool::Zoom);
-        }
+        if !compact_header {
+            ui.separator();
+            if crate::canvas::tool_button(
+                ui,
+                crate::icons::Icon::Folder,
+                false,
+                "Browse files (Ctrl+Alt+O)",
+            )
+            .clicked()
+            {
+                app.begin_file_dialog(FileMode::Open);
+            }
+            if crate::canvas::tool_button(
+                ui,
+                crate::icons::Icon::Hand,
+                app.tool == Tool::Hand,
+                "Hand Tool (H)",
+            )
+            .clicked()
+            {
+                app.set_tool(Tool::Hand);
+            }
+            if crate::canvas::tool_button(
+                ui,
+                crate::icons::Icon::Zoom,
+                app.tool == Tool::Zoom,
+                "Zoom Tool (Z)",
+            )
+            .clicked()
+            {
+                app.set_tool(Tool::Zoom);
+            }
 
-        egui::ComboBox::from_id_salt("header_zoom_combo")
-            .width(68.0)
-            .selected_text(format!("{:.0}%", app.doc.zoom * 100.0))
-            .show_ui(ui, |ui| {
-                ui.label(
-                    egui::RichText::new("Zoom Level")
-                        .small()
-                        .color(app.palette.text_dim),
-                );
-                ui.separator();
-                for &preset in constants::ZOOM_PRESETS {
-                    let lbl = format!("{:.0}%", preset * 100.0);
-                    if ui
-                        .selectable_label((app.doc.zoom - preset).abs() < 0.01, lbl)
-                        .clicked()
-                    {
-                        app.set_zoom(preset);
+            egui::ComboBox::from_id_salt("header_zoom_combo")
+                .width(68.0)
+                .selected_text(format!("{:.0}%", app.doc.zoom * 100.0))
+                .show_ui(ui, |ui| {
+                    ui.label(
+                        egui::RichText::new("Zoom Level")
+                            .small()
+                            .color(app.palette.text_dim),
+                    );
+                    ui.separator();
+                    for &preset in constants::ZOOM_PRESETS {
+                        let lbl = format!("{:.0}%", preset * 100.0);
+                        if ui
+                            .selectable_label((app.doc.zoom - preset).abs() < 0.01, lbl)
+                            .clicked()
+                        {
+                            app.set_zoom(preset);
+                        }
                     }
-                }
-            });
+                });
+        }
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // Keep the header cluster readable when the window is narrow: explicit spacing so
-            // labels never butt against each other at the 960 px minimum.
-            ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
+            // On small windows the CS6 menus stay visible; file, hand, and zoom controls remain
+            // available from File, the tool rail, and the canvas footer. Demos and Palette stay
+            // in the top row, while workspace selection uses a compact labeled control.
+            ui.spacing_mut().item_spacing = Vec2::new(if compact_header { 4.0 } else { 8.0 }, 4.0);
             egui::ComboBox::from_id_salt("workspace_mode_combo")
-                .width(122.0)
-                .selected_text(if app.full_screen_canvas {
-                    "Full Screen (Tab)"
-                } else {
-                    app.workspace_preset
-                })
+                .width(if compact_header { 48.0 } else { 122.0 })
+                .selected_text(if compact_header {
+                    "Mode"
+                } else if app.full_screen_canvas {
+                        "Full Screen (Tab)"
+                    } else {
+                        app.workspace_preset
+                    })
                 .show_ui(ui, |ui| {
+                    ui.label(format!("Current: {}", app.workspace_preset));
                     for preset in [
                         "Expanded Mode",
                         "CS6 Dual-Column",
@@ -380,7 +391,10 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                     if ui
-                        .selectable_label(app.full_screen_canvas, "Full Screen Canvas (Tab / F4)")
+                        .selectable_label(
+                            app.full_screen_canvas,
+                            "Full Screen Canvas (Tab / F4)",
+                        )
                         .clicked()
                     {
                         app.toggle_full_screen_canvas();
@@ -392,14 +406,8 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 });
 
-            if ui
-                .add_sized([64.0, 20.0], egui::Button::new("Palette").corner_radius(0.0))
-                .on_hover_text("Search commands, tools and panels (Ctrl+K / Ctrl+P)")
-                .clicked()
-            {
-                app.show_command_palette = !app.show_command_palette;
-            }
-
+            // Layout is right-to-left: create Demos first, then Palette, so Palette appears
+            // immediately to its left as requested.
             egui::ComboBox::from_id_salt("demos_examples_menu")
                 .width(104.0)
                 .selected_text("Demos")
@@ -432,6 +440,14 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/blob/main/docs/tutorials/optimize-and-export.md",
                     );
                 });
+
+            if ui
+                .add_sized([64.0, 20.0], egui::Button::new("Palette").corner_radius(0.0))
+                .on_hover_text("Search commands, tools and panels (Ctrl+K / Ctrl+P)")
+                .clicked()
+            {
+                app.show_command_palette = !app.show_command_palette;
+            }
         });
     });
 
@@ -1236,5 +1252,20 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "About FireCraft CS6…", "") {
         app.show_about_dialog = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn header_compacts_before_its_controls_can_clip_the_cs6_menus() {
+        assert!(is_compact_header(899.0));
+        assert!(is_compact_header(800.0));
+        assert!(!is_compact_header(900.0));
+        assert!(!is_compact_header(1360.0));
+        assert_eq!(MENU_TITLES.len(), 10);
+        assert_eq!(MENU_TITLES.last().map(|menu| menu.0), Some("Help"));
     }
 }

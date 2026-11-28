@@ -1,5 +1,27 @@
 # Web canvas window workflow — 2026-11-28
 
+## v0.3.10 candidate follow-up
+
+- Exact editor source: `636c0c648d8e5ee718403b1f82f7a867b409ddbd` (later commits `74ec4b6` and
+  `05b9673` only update verification documentation/evidence).
+- Exact `firecraft_bg.wasm` SHA-256:
+  `fa811548ce93ecbe2075582c80c369783ecbbeb237e21af02e006af00fd3c005`.
+- Chromium 154 under Xvfb/SwiftShader at 1360×860, local `127.0.0.1:8771`. Right-clicking the
+  document tab and choosing **Open in Movable Workspace Window** opened the canvas. A rectangle
+  drawn inside the window appeared in Layers; Ctrl+Z removed it; Ctrl+Y restored it; **Dock to Main
+  Workspace** returned the canvas and rectangle to the main workspace. No page or console errors
+  occurred.
+- Current-candidate screenshots: [window open](evidence/v0.3.10-candidate/popout/float-window-open.png),
+  [rectangle edited](evidence/v0.3.10-candidate/popout/float-window-edited.png),
+  [undo](evidence/v0.3.10-candidate/popout/float-window-undo.png),
+  [redo](evidence/v0.3.10-candidate/popout/float-window-redo.png), and
+  [docked canvas](evidence/v0.3.10-candidate/popout/float-window-docked.png).
+
+This follow-up covers the WebAssembly movable in-workspace canvas only. It does not prove OS-window
+dragging, native X11/Windows/macOS viewport behavior, cross-document operations, or workspace
+persistence after restart. The historical v0.3.8 checks below remain useful evidence for their
+own build but are not substitutes for current native-platform acceptance.
+
 ## Build identity and environment
 
 - FireCraft 0.3.8 local release-mode WASM build; this is a review artifact, not a release or deployment.

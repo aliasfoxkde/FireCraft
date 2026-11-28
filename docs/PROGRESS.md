@@ -2,6 +2,60 @@
 
 Newest first.
 
+## 2026-11-28 — Responsive header and Demos/Palette order
+
+- Reproduced top-bar clipping at 800×600 and found Demos displayed left of Palette. The compact
+  header keeps all ten CS6 menus, a compact Mode selector, Palette, and Demos visible; desktop
+  workspaces retain the full header controls. Demos now sits immediately right of Palette.
+- Headed Chromium checked Mode switching, Demos tutorial/example menu, and Palette command dialog
+  at 800×600, plus 960×640 and 1360×860 layouts. No browser errors. Exact screenshots and scope:
+  [responsive header receipt](testing/browser-responsive-header-2026-11-28.md).
+- The focused menu threshold regression and full local Rust suite passed (229 unit, 12 CLI, 5
+  hygiene, and 10 MCP tests; one existing timing test ignored); strict Clippy and rustfmt passed.
+- GitHub CI and GitForge validation are still required for this new source change.
+
+## 2026-11-28 — One-click panel collapse verified in browser
+
+- On exact source `551afbe6c47fb47b9e55cc8a055cfd315f9b93e8`, headed Chromium at 1360×860
+  collapsed and restored the Properties panel and right panel stack with one click each.
+- The right-panel control remained in the top bar; the original layout was restored exactly
+  (initial and restored screenshot hashes match). Evidence and native-platform limits:
+  [panel browser receipt](testing/browser-panel-collapse-2026-11-28.md).
+
+## 2026-11-28 — Grouped tool hit target verified in a live browser
+
+- Real-browser clicks first reproduced the flyout stealing center selection in the Pen group. The
+  initial 10px hit target fixed the 24px button but a second 960×640 test found the same defect in
+  the collapsed rail's 20px Brush button. The Rust regression failed at 20px before the final fix;
+  the hit target now scales with button dimensions and the 20px/24px center/corner tests pass.
+- Built the exact final working tree to release WASM, served it locally, and drove it with headed
+  Chromium 154 at 1360×860 and 960×640. Pen, Brush/Pencil, and Auto Shapes were checked expanded;
+  Brush and Auto Shapes were selected and their flyouts opened after collapsing and scrolling the
+  rail. A closed triangle was created and an anchor dragged coherently. No page or console errors
+  occurred. Screenshots and build identity are in the [workflow receipt](testing/browser-tool-hit-area-2026-11-28.md).
+- Validation: 227 unit tests passed, 1 existing timing test ignored; 12 CLI, 5 hygiene, and 10 MCP
+  tests passed; strict Clippy and rustfmt passed. Docs, plist, module-size, whitespace, local WASM
+  build, and real-browser checks passed. The existing stripped-WASM `target_features` warning
+  remains.
+- The isolated 500-object frame-time test, WASM check, and `cargo deny check` passed. `cargo audit`
+  exits successfully with 13 configured/allowed upstream warnings (nine unsound `heapless 0.8.0`
+  advisories and four unmaintained transitive crates); tasks 38.6 and 44.10 remain open. LLVM
+  coverage is 20,933 / 29,172 lines (71.76%), 1,342 / 1,784 functions (75.22%), and 27,069 /
+  36,735 regions (73.69%); branch coverage is unavailable and the 99% target remains unmet.
+- Pushing exposed two open GitHub Dependabot alerts against pinned Bleach 6.2.0 in the docs build.
+  Updated the hash-pinned requirement to Bleach 6.4.0 and added sanitizer tests for Unicode-obfuscated
+  `javascript:` URIs, `formaction`, and unapproved attributes. A fresh requirements-hash install,
+  both tests, and a 75-page docs build passed. The alert state will be rechecked after pushing this
+  update. Bleach announced that it is unmaintained, so replacement is tracked as task 52.1.
+- Managed Aegis job `9257a1e8-fece-423b-ae3d-0c913f24eb15` exited 3; the host truncated its
+  whole-repository report at 16 MiB. I parsed 24,130 complete records before truncation and found
+  none against the 29 changed paths, but those severity counts are partial and the scan is not
+  clean. Raw match details were not copied. GitForge API/scheduler/Git HTTP health endpoints returned
+  healthy/OK; its FireCraft pipeline is configured, but no exact-head run has completed yet.
+- Scope is intentionally explicit: other tool groups, native Windows/macOS input, and full toolset
+  parity remain task 51.2. This is not a blanket claim that all tools or Fireworks CS6 parity are
+  complete.
+
 ## 2026-11-28 — Floating canvas edits persist on WebAssembly and Linux desktop
 
 - The previous WASM **Float** action removed the canvas from the main workspace but did not create
@@ -1424,3 +1478,13 @@ unverified. Do not restate the plan; link it.
   nested worktrees or their build caches. Checked the root's `.worktrees/.audit/decisions.tsv` and
   confirmed both rows are already represented in the tracked decision log with corrected timestamps;
   no duplicate rows were copied and no nested worktree contents were removed.
+# 2026-11-28 — Tools active-controls browser pass
+
+- Built the exact `551afbe6c47fb47b9e55cc8a055cfd315f9b93e8` WASM source locally and exercised
+  Pointer, Auto Shapes flyout, Polygon controls, Star controls, and star drawing in headed Chromium.
+- Confirmed Polygon/Star-specific settings only appear for the matching active tool. A five-point
+  Star rendered without stray spokes and appeared in Layers and object Properties.
+- At 800×600, the left rail remained scrollable; active shape controls required scrolling to reach.
+  Other tool groups, more resize boundaries, and native desktop interactions remain open.
+- Added exact build hash, screenshots, console notes, and scope limits in
+  [the browser receipt](testing/browser-tools-active-controls-2026-11-28.md).

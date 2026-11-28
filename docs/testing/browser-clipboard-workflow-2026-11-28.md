@@ -1,5 +1,22 @@
 # Browser clipboard workflow receipt — 2026-11-28
 
+## v0.3.10 candidate follow-up
+
+- Exact editor source: `636c0c648d8e5ee718403b1f82f7a867b409ddbd` (documentation-only commit
+  `74ec4b6836f7ca3e86deee6d6036fea961da1622` followed).
+- Exact local WASM bundle SHA-256: `fa811548ce93ecbe2075582c80c369783ecbbeb237e21af02e006af00fd3c005`.
+- Chromium 154 under Xvfb/SwiftShader, 1360×860, on `http://127.0.0.1:8771/`; clipboard-read and
+  clipboard-write permissions granted to the local origin.
+- Wrote the repository's actual `app/favicon.png` (14,007-byte PNG) through the browser Clipboard
+  API, focused the canvas, and pressed Ctrl+V. Chromium delivered one file (`clipboardData.types`
+  was `Files`); the editor showed and selected `Pasted Bitmap (128×128)`. The Layers panel and status
+  bar confirmed insertion. No JavaScript/page errors or console errors were observed.
+- Screenshot: [v0.3.10 candidate after paste](evidence/clipboard-image-paste-v0.3.10.png), SHA-256
+  `d66fee70fef004a89a202931ed2cce289ad177a1f259595fc4c68353b7c413aa`.
+
+This follow-up does not prove copying from arbitrary external desktop apps, native OS clipboard
+bridges, permission-denied behavior, text paste, or behavior on other browsers/platforms.
+
 ## Build and environment
 
 - FireCraft 0.3.8 local validation WASM candidate; not deployed or released.

@@ -1,5 +1,23 @@
 # Browser Tab canvas-mode receipt — 2026-11-28
 
+## v0.3.10 candidate follow-up
+
+- Exact editor source: `636c0c648d8e5ee718403b1f82f7a867b409ddbd` (documentation-only commit
+  `74ec4b6836f7ca3e86deee6d6036fea961da1622` followed).
+- Exact local WASM bundle SHA-256: `fa811548ce93ecbe2075582c80c369783ecbbeb237e21af02e006af00fd3c005`.
+- Chromium 154 under Xvfb/SwiftShader at 1360×860, served from `http://127.0.0.1:8771/`.
+- Sent four consecutive Tab keypresses without pointer refocus. The canvas remained
+  `document.activeElement` before and after every press, the first/third transition entered
+  Full Screen Canvas mode, the second/fourth restored the docked workspace, and no page or console
+  errors occurred.
+- [Full Screen Canvas after first Tab](evidence/canvas-fullscreen-v0.3.10.png), SHA-256
+  `b11a04c2938a0efa2455c881a0efbbb000c7b7251f5e4411c1c73f0f4a25a90a`.
+- [Docked workspace after fourth Tab](evidence/canvas-restored-v0.3.10.png), SHA-256
+  `c0227c57297e1c09d46bb299f96c1dcfe45a6e0e28e4760ead81331a8632a320`.
+
+This follow-up verifies the local Chromium/WASM path. Native Windows/macOS keyboard behavior and
+focus routing after menus, text editing, document switching, or pop-out use remain unverified.
+
 ## Build and environment
 
 - FireCraft 0.3.8 local validation WASM candidate; not deployed or released.

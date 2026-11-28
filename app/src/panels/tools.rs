@@ -293,6 +293,18 @@ fn palette_tool_button(
     (response, rect)
 }
 
+fn flyout_corner_hit(rect: Rect, pointer: egui::Pos2) -> bool {
+    // Keep the hit region proportional to the button: 10px covered the center of the
+    // compact 20px button, while 12px covered the center of the regular 24px button.
+    // The 40% region retains the painted corner target without stealing the main glyph.
+    let corner_hit_size = (rect.width().min(rect.height()) * 0.4).clamp(8.0, 10.0);
+    pointer.x >= rect.right() - corner_hit_size && pointer.y >= rect.bottom() - corner_hit_size
+}
+
+fn tool_has_vector_options(tool: Tool) -> bool {
+    matches!(tool, Tool::Polygon | Tool::Star)
+}
+
 fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
     let p = app.palette;
     ui.add_space(if compact { 1.0 } else { 2.0 });
@@ -311,19 +323,29 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
                     .max_decimals(0),
             )
             .on_hover_text("Polygon / Star point count");
-            ui.label(RichText::new("★").small().color(p.text_dim));
-            ui.add(
-                egui::DragValue::new(&mut percent)
-                    .speed(1.0)
-                    .range(10.0..=100.0)
-                    .suffix("%")
-                    .max_decimals(0),
-            )
-            .on_hover_text("Star inner radius percentage");
+            if app.tool == Tool::Star {
+                ui.label(RichText::new("★").small().color(p.text_dim));
+                ui.add(
+                    egui::DragValue::new(&mut percent)
+                        .speed(1.0)
+                        .range(10.0..=100.0)
+                        .suffix("%")
+                        .max_decimals(0),
+                )
+                .on_hover_text("Star inner radius percentage");
+            }
         });
     } else {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Sides").small().color(p.text_dim));
+            ui.label(
+                RichText::new(if app.tool == Tool::Star {
+                    "Points"
+                } else {
+                    "Sides"
+                })
+                .small()
+                .color(p.text_dim),
+            );
             ui.add(
                 egui::DragValue::new(&mut sides)
                     .speed(1.0)
@@ -332,25 +354,21 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
             )
             .on_hover_text("Polygon / Star point count");
         });
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Star").small().color(p.text_dim));
-            ui.add(
-                egui::DragValue::new(&mut percent)
-                    .speed(1.0)
-                    .range(10.0..=100.0)
-                    .suffix("%")
-                    .max_decimals(0),
-            )
-            .on_hover_text("Star inner radius as a percentage of the outer radius");
-        });
-        ui.add(
-            egui::Label::new(
-                RichText::new("Drag a shape on canvas; the amber diamond adjusts it.")
-                    .small()
-                    .color(p.text_dim.gamma_multiply(0.8)),
-            )
-            .wrap(),
-        );
+        if app.tool == Tool::Star {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Inner").small().color(p.text_dim));
+                ui.add(
+                    egui::DragValue::new(&mut percent)
+                        .speed(1.0)
+                        .range(10.0..=100.0)
+                        .suffix("%")
+                        .max_decimals(0),
+                )
+                .on_hover_text("Star inner radius as a percentage of the outer radius");
+            });
+        }
+        ui.label(RichText::new("Drag to draw").small().color(p.text_dim))
+            .on_hover_text("Drag a shape on canvas; the amber diamond adjusts it.");
     }
     app.polygon_sides = sides;
     app.star_ratio = percent / 100.0;
@@ -419,9 +437,9 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         format!("{} · {}", shown.tip, group.name)
                     };
                     let response = response.on_hover_text(tip);
-                    let corner_click = response.interact_pointer_pos().is_some_and(|pos| {
-                        pos.x >= rect.right() - 12.0 && pos.y >= rect.bottom() - 12.0
-                    });
+                    let corner_click = response
+                        .interact_pointer_pos()
+                        .is_some_and(|pos| flyout_corner_hit(rect, pos));
                     if response.clicked() {
                         if flyout && corner_click {
                             open_flyout = Some((
@@ -442,7 +460,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 }
             });
         }
-        if section.name == "VECTOR" && !narrow {
+        if section.name == "VECTOR" && tool_has_vector_options(app.tool) {
             vector_options(ui, app, false);
         }
     }
@@ -794,6 +812,39 @@ mod tests {
             Tool::Star,
         ] {
             assert!(group.contains(tool), "{} missing", tool.name());
+        }
+    }
+
+    #[test]
+    fn grouped_tool_center_selects_tool_and_corner_opens_flyout() {
+        for side in [20.0, 24.0] {
+            let icon = Rect::from_min_size(egui::Pos2::ZERO, Vec2::splat(side));
+            assert!(
+                !flyout_corner_hit(icon, icon.center()),
+                "the main tool glyph must remain a direct tool-selection target at {side}px"
+            );
+            assert!(
+                flyout_corner_hit(icon, pos2(icon.right() - 3.0, icon.bottom() - 3.0)),
+                "the visible corner triangle must open the grouped-tool flyout at {side}px"
+            );
+        }
+    }
+
+    #[test]
+    fn vector_tool_options_are_scoped_to_polygon_and_star() {
+        for tool in [Tool::Polygon, Tool::Star] {
+            assert!(
+                tool_has_vector_options(tool),
+                "{} needs its shape controls",
+                tool.name()
+            );
+        }
+        for tool in [Tool::Select, Tool::Path, Tool::Rectangle, Tool::Line] {
+            assert!(
+                !tool_has_vector_options(tool),
+                "{} should not reserve space for polygon/star controls",
+                tool.name()
+            );
         }
     }
 }

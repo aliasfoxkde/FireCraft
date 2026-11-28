@@ -200,6 +200,7 @@ jobs:
           printf 'FireCraft %s\nsource: %s\n' "$version" "$(git rev-parse HEAD)" > dist/wasm/BUILD-INFO.txt
           python3 -m venv /tmp/firecraft-docs-build
           /tmp/firecraft-docs-build/bin/python -m pip install --disable-pip-version-check --requirement ../docs/site/requirements.txt
+          /tmp/firecraft-docs-build/bin/python ../docs/site/test_build.py
           /tmp/firecraft-docs-build/bin/python ../docs/site/build.py --output dist/wasm/documentation
           test -s dist/wasm/firecraft_bg.wasm
           test -s dist/wasm/firecraft.js

@@ -1,5 +1,28 @@
 # Browser file workflow receipt — 2026-11-28
 
+## v0.3.10 candidate follow-up
+
+- Editor source: `636c0c648d8e5ee718403b1f82f7a867b409ddbd` (later commits `74ec4b6` and `05b9673`
+  only update verification documentation/evidence).
+- `firecraft_bg.wasm` SHA-256:
+  `fa811548ce93ecbe2075582c80c369783ecbbeb237e21af02e006af00fd3c005`.
+- Chromium 154 under Fedora Xvfb/SwiftShader, local `127.0.0.1:8771`, 1360×860; compact pass at
+  1024×600. The same Open/Import/Save As/reopen/Export sequence was rerun against the candidate:
+  an SVG with two objects opened; the actual repository favicon imported; Save As downloaded a
+  421,033-byte layered `.fw.png` containing the FireCraft payload; reopening preserved the SVG
+  objects and bitmap; Export downloaded a 6,359-byte PNG with the correct signature. The compact
+  Save As form fit in 1024×600 and Open accepted an SVG. No page or console errors occurred.
+- Current candidate screenshots: [opened SVG](evidence/v0.3.10-candidate/file-workflow/browser-open-svg.png),
+  [imported PNG](evidence/v0.3.10-candidate/file-workflow/browser-import-png.png),
+  [Save As at 1024×600](evidence/v0.3.10-candidate/file-workflow/browser-save-1024x600.png),
+  [reopened layered document](evidence/v0.3.10-candidate/file-workflow/browser-reopen-layered.png),
+  [Export form](evidence/v0.3.10-candidate/file-workflow/browser-export-form.png), and
+  [Open at 1024×600](evidence/v0.3.10-candidate/file-workflow/browser-open-1024x600.png).
+
+This follow-up does not inspect the browser-owned OS picker, arbitrary local filesystem paths,
+Firefox/Safari/Edge, native Windows/macOS dialogs, cancellation, malformed/large files, or OS-level
+drag and drop. Synthetic SVG input and browser downloads remain browser-specific behavior.
+
 ## Build under test
 
 - Product version: FireCraft 0.3.8 local validation build; this is not a public release.

@@ -74,6 +74,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/firecraft-docs-build"
           "$RUNNER_TEMP/firecraft-docs-build/bin/python" -m pip install \
             --disable-pip-version-check --requirement docs/site/requirements.txt
+          "$RUNNER_TEMP/firecraft-docs-build/bin/python" docs/site/test_build.py
           "$RUNNER_TEMP/firecraft-docs-build/bin/python" docs/site/build.py \
             --output app/dist/wasm/documentation
           test -s app/dist/wasm/documentation/index.html

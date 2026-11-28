@@ -14,8 +14,8 @@ tutorial, reference, or engineering detail. The root [README](../README.md) is t
 - [Product roadmap](PRODUCT_ROADMAP.md) — current capabilities, planned work, future scope, and
   phase exit criteria.
 - [Changelog](../.github/CHANGELOG.md) — changes grouped by release.
-- [Windows 11 review checklist](testing/windows-11-review-v0.3.9.md) — interactive review steps for
-  the current v0.3.9 candidate; it is not a substitute for the user's Windows acceptance.
+- [Windows 11 review checklist](testing/windows-11-review-v0.3.10.md) — interactive review steps for
+  the current v0.3.10 candidate; it is not a substitute for the user's Windows acceptance.
 
 ## Tutorials
 
@@ -81,6 +81,12 @@ when its behavior has been checked against the current build.
   canonical docs, and the concrete sign-off needed for each priority workflow.
 - [Workflow evidence receipt form](testing/workflow-evidence-template.md) — repeatable artifact,
   environment, result, screenshot, and documentation metadata for a real user-flow run.
+- [Latest Tools widget browser pass](testing/browser-tools-active-controls-2026-11-28.md) — exact
+  source build, active Polygon/Star controls, real canvas drawing, screenshots, and limits.
+- [Workspace panel collapse browser pass](testing/browser-panel-collapse-2026-11-28.md) — one-click
+  Properties and right-panel collapse/restore behavior with screenshots and scope limits.
+- [Responsive header browser pass](testing/browser-responsive-header-2026-11-28.md) — the 800px
+  clipping fix, Palette/Demos order, compact workspace selector, menu interactions, and screenshots.
 - [Canvas tools and effects plan](CANVAS-TOOLS-AND-EFFECTS-PLAN.md) — tool correctness and proof order.
 - [Reference project research](research/reference-projects.md),
   [Fireworks CS6 behavior audit](research/fireworks-cs6-behavior-audit.md), and

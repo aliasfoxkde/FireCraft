@@ -1,5 +1,23 @@
 # Browser startup splash workflow — 2026-11-28
 
+## v0.3.10 candidate observation (timing not accepted)
+
+- Editor source: `636c0c648d8e5ee718403b1f82f7a867b409ddbd` (later commits are documentation-only).
+- `firecraft_bg.wasm` SHA-256:
+  `fa811548ce93ecbe2075582c80c369783ecbbeb237e21af02e006af00fd3c005`.
+- Chromium 154 under Fedora Xvfb/SwiftShader at 1360×860, local `127.0.0.1:8771`; no page errors.
+- The logo appeared over the live workspace in the first capture and was gone by the next capture.
+  The first WebGL screenshot call blocked about 2.5 seconds, so navigation-relative capture times do
+  not establish the splash's actual visible duration. Treat this as a visual presence/fade
+  observation only, not proof of the requested 2–3 second timing or exact first-frame timing.
+- [First capture with logo](evidence/v0.3.10-candidate/splash/first-visible.png), SHA-256
+  `14a09408aa67fc4fe4ebcc2d52786dc64044fe9a99c107d0d45e7ec497e92c74`; [next capture without
+  logo](evidence/v0.3.10-candidate/splash/after-first-capture.png), SHA-256
+  `f001a16f32fdeea8d49e4df11a72009654721c5c2ba080d36da36e25d3a32ede`.
+
+Retest splash duration and click-through using a frame-timestamped harness or native timing source
+before marking that acceptance item complete.
+
 ## Build and environment
 
 - FireCraft 0.3.8 local WASM validation build; not a release or deployment.

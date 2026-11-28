@@ -36,6 +36,12 @@ ALLOWED_ATTRIBUTES = {
 }
 
 
+def sanitize_html(markup: str) -> str:
+    """Sanitize rendered repository Markdown with the fixed documentation allowlist."""
+    return bleach.clean(markup, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRIBUTES,
+                        protocols={"http", "https", "mailto"}, strip=True)
+
+
 def route_for(source: str) -> str:
     if source.startswith(".github/"):
         return f"project/{Path(source).stem.lower().replace('_', '-')}.html"
@@ -147,8 +153,7 @@ def build(output: Path) -> int:
         parser = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"])
         rendered = parser.convert(text)
         rendered = markdown_links_to_routes(rendered, item["source"], route_map)
-        safe = bleach.clean(rendered, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRIBUTES,
-                            protocols={"http", "https", "mailto"}, strip=True)
+        safe = sanitize_html(rendered)
         destination = content_dir / item["route"]
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(safe + "\n", encoding="utf-8")
