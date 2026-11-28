@@ -2,6 +2,17 @@
 
 All notable changes to **FireCraft** are documented in this file.
 
+## [0.3.11] — 2026-11-28
+
+### Fixed
+- Fit the Auto Shape Properties panel tab in the right dock and show its full name on hover.
+
+### Verified
+- Reproduced the clipped 57.9px label in a live release screenshot; added a width regression and
+  confirmed the `Props` label plus full-name tooltip in headed Chromium.
+- PR #70's exact code source passed the full Rust suite, strict Clippy, formatting, docs, WASM,
+  Windows build/CLI smoke, Rust coverage, and CodeQL; the tag workflow re-runs release gates.
+
 ## [0.3.10] — 2026-11-28
 
 ### Fixed

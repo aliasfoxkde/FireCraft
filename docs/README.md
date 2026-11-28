@@ -14,8 +14,8 @@ tutorial, reference, or engineering detail. The root [README](../README.md) is t
 - [Product roadmap](PRODUCT_ROADMAP.md) — current capabilities, planned work, future scope, and
   phase exit criteria.
 - [Changelog](../.github/CHANGELOG.md) — changes grouped by release.
-- [Windows 11 review checklist](testing/windows-11-review-v0.3.10.md) — interactive review steps for
-  the published v0.3.10 release; user acceptance is still pending.
+- [Windows 11 review checklist](testing/windows-11-review-v0.3.11.md) — interactive review steps for
+  the v0.3.11 review release; user acceptance is still pending.
 
 ## Tutorials
 
