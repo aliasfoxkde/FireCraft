@@ -1287,11 +1287,13 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         FontId::proportional(10.5),
                         if is_active { p.text } else { p.text_dim },
                     );
-                let tab_resp = ui.interact(
-                    tab_r,
-                    ui.make_persistent_id(("pg_tab", group.id, ti)),
-                    Sense::click_and_drag(),
-                );
+                let tab_resp = ui
+                    .interact(
+                        tab_r,
+                        ui.make_persistent_id(("pg_tab", group.id, ti)),
+                        Sense::click_and_drag(),
+                    )
+                    .on_hover_text(tab_id.title());
                 if tab_click_without_drag(&tab_resp)
                     && let Some(g) = app.panel_groups.get_mut(group_idx)
                 {
@@ -1399,5 +1401,34 @@ mod registry_tests {
     fn registry_height_is_the_public_default() {
         assert_eq!(default_panel_height(PanelId::Layers), 188.0);
         assert_eq!(default_panel_height(PanelId::Info), 118.0);
+    }
+
+    #[test]
+    fn auto_shape_properties_short_tab_fits_the_default_right_dock() {
+        let ctx = egui::Context::default();
+        let mut width = 0.0;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(50.0, 24.0))),
+                ..Default::default()
+            },
+            |ui| {
+                width = ui
+                    .painter()
+                    .layout_no_wrap(
+                        PanelId::AutoShapeProps.short_tab().to_string(),
+                        FontId::proportional(10.5),
+                        Color32::WHITE,
+                    )
+                    .size()
+                    .x;
+            },
+        );
+        output.textures_delta.clear();
+
+        assert!(
+            width <= 40.0,
+            "short Auto Shape Properties tab is {width:.1}px wide; default dock only allocates about 40px"
+        );
     }
 }

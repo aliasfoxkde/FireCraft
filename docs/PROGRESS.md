@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2026-11-28 — v0.3.10 release browser pass and dock-label correction
+
+- Published v0.3.10 and deployed the same build to GitHub Pages and the Cloudflare review site. The
+  release workflow passed all platform builds (Windows, universal macOS, Linux tar/AppImage/DEB/
+  Flatpak, and WASM), publication, and deployment jobs. Exact source, artifact identities, and
+  review links are in the [current audit](AUDIT-2026-11-28.md).
+- Headed Chromium 154 on Fedora/Xvfb drove the deployed editor at 800×600, 960×640, and 1360×860.
+  Menus, Mode/Demos/Palette, collapsed Tools actions, Brush/Pencil selection, and repeated Tab
+  Full-Screen Canvas toggles without pointer refocus worked. Browser evidence and warnings are in
+  the [release receipt](testing/browser-release-v0.3.10-live-2026-11-28.md).
+- That visual pass found the right-dock `Shape Props` label clipped in its ~40px tab slot. A text
+  regression demonstrated the 57.9px overflow before the fix; shortening the visible tab to `Props`
+  and retaining the full title in its hover tooltip passes the regression. A headed-browser check
+  confirmed the label and tooltip; see the [before/after receipt](testing/browser-panel-tab-label-2026-11-28.md).
+- Follow-up source is local commit `a5e3f76f8415f9c173456da9cb7e9f208035105e` on
+  `fix/responsive-panel-tab-labels`; this correction is not in published v0.3.10. Focused regression,
+  strict Clippy, and rustfmt passed. Two managed Cargo invocations against the NAS checkout exited
+  before compilation with `EROFS` creating `app/target/debug/.cargo-build-lock`; these were runner
+  setup failures, not test failures. The full suite then passed as managed job
+  `bee3f2df-687d-4ce4-8ed1-6a3bfa444a9a`: 230 unit tests passed, one existing timing test ignored,
+  12 CLI, 5 hygiene, and 10 MCP tests passed. The exact code commit was tested from a disposable
+  local copy; its `app/Cargo.toml` received an empty `[workspace]` marker because the allowed local
+  path is nested under another Cargo workspace. No FireCraft source or lockfile changed for this
+  isolation. Full evidence and limits are in the [tab-label receipt](testing/browser-panel-tab-label-2026-11-28.md).
+- The v0.3.10 hosted suite passed on its own exact source, but its 72.02% line coverage does not meet
+  the 99% target. The Windows 11 checklist remains unsigned; WASM/SwiftShader checks do not prove
+  native platform behavior. The optional analytics request refusal and SwiftShader/adapter warnings
+  are documented, not hidden.
+
 ## 2026-11-28 — Responsive header and Demos/Palette order
 
 - Reproduced top-bar clipping at 800×600 and found Demos displayed left of Palette. The compact

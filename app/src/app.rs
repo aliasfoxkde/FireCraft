@@ -240,7 +240,7 @@ impl PanelId {
             PanelId::SpecialChars => "Chars",
             PanelId::ImageEditing => "Image",
             PanelId::AutoShapes => "Shapes",
-            PanelId::AutoShapeProps => "Shape Props",
+            PanelId::AutoShapeProps => "Props",
             PanelId::DocumentLibrary => "Doc Lib",
             PanelId::CommonLibrary => "Common",
             PanelId::CssProperties => "CSS",

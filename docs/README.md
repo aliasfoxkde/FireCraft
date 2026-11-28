@@ -15,7 +15,7 @@ tutorial, reference, or engineering detail. The root [README](../README.md) is t
   phase exit criteria.
 - [Changelog](../.github/CHANGELOG.md) — changes grouped by release.
 - [Windows 11 review checklist](testing/windows-11-review-v0.3.10.md) — interactive review steps for
-  the current v0.3.10 candidate; it is not a substitute for the user's Windows acceptance.
+  the published v0.3.10 release; user acceptance is still pending.
 
 ## Tutorials
 
@@ -72,7 +72,8 @@ when its behavior has been checked against the current build.
 ## Planning and evidence
 
 - [Active task list](TASKS.md) — the single active implementation checklist.
-- [Current dated audit](AUDIT-2026-11-28.md) — candidate status, measured quality, verification receipts, and open limits.
+- [Current dated audit](AUDIT-2026-11-28.md) — published v0.3.10 status, measured quality,
+  follow-up tab-label fix, verification receipts, and open limits.
 - [Prior audit](AUDIT-2026-11-27.md) — historical v0.3.5 baseline and earlier findings.
 - [Progress log](PROGRESS.md) — chronological change and release receipts.
 - [Documentation and workflow evidence process](DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md) — the
@@ -87,6 +88,10 @@ when its behavior has been checked against the current build.
   Properties and right-panel collapse/restore behavior with screenshots and scope limits.
 - [Responsive header browser pass](testing/browser-responsive-header-2026-11-28.md) — the 800px
   clipping fix, Palette/Demos order, compact workspace selector, menu interactions, and screenshots.
+- [v0.3.10 live release browser pass](testing/browser-release-v0.3.10-live-2026-11-28.md) — deployed
+  app identity, tested viewport interactions, console observations, screenshots, and coverage limits.
+- [Right dock label regression](testing/browser-panel-tab-label-2026-11-28.md) — defect found through
+  live visual inspection, measured regression, correction screenshot, and validation boundaries.
 - [Canvas tools and effects plan](CANVAS-TOOLS-AND-EFFECTS-PLAN.md) — tool correctness and proof order.
 - [Reference project research](research/reference-projects.md),
   [Fireworks CS6 behavior audit](research/fireworks-cs6-behavior-audit.md), and
