@@ -1789,5 +1789,5 @@ unverified. Do not restate the plan; link it.
   fill/stroke wells and canvas actions now appear together in one overflow control; dragging the
   standalone palette clamps against its new outer width.
 - Added layout/footer regressions for the 60px floating palette, 52px inner rail, category labels,
-  two-column rule, and the footer at 32px, 52px, and 68px content widths. Screenshot review at
-  960×640 and 1360×860 is pending this focused build.
+  two-column rule, and the footer at 32px, 52px, and 68px content widths. Rebuilt the desktop app
+  and inspected screenshots at 960×640 and 1360×860 in `output/tools-float-2026-11-28/`.
