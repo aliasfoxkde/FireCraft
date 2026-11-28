@@ -72,8 +72,8 @@ when its behavior has been checked against the current build.
 ## Planning and evidence
 
 - [Active task list](TASKS.md) — the single active implementation checklist.
-- [Current dated audit](AUDIT-2026-11-28.md) — published v0.3.11 status, measured quality,
-  follow-up tab-label fix, verification receipts, and open limits.
+- [Current dated audit](AUDIT-2026-11-28.md) — current v0.3.12 release state, measured quality,
+  verification receipts, and open limits; earlier sections are explicitly historical snapshots.
 - [Prior audit](AUDIT-2026-11-27.md) — historical v0.3.5 baseline and earlier findings.
 - [Progress log](PROGRESS.md) — chronological change and release receipts.
 - [Documentation and workflow evidence process](DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md) — the
@@ -98,6 +98,9 @@ when its behavior has been checked against the current build.
 - [v0.3.11 workflow hill-climb pass](testing/browser-hill-climb-v0.3.11-2026-11-28.md) — live Pen,
   Star, file Open/Import, and bitmap reorder checks; records the Bridge menu mismatch and current
   straight-segment Pen limitation.
+- [v0.3.12 live release browser pass](testing/browser-release-v0.3.12-live-2026-11-28.md) — exact
+  release identity, Windows checksum, corrected Bridge menu, Open, Ctrl+V image paste, browser logs,
+  and native-platform limits.
 - [Canvas tools and effects plan](CANVAS-TOOLS-AND-EFFECTS-PLAN.md) — tool correctness and proof order.
 - [Reference project research](research/reference-projects.md),
   [Fireworks CS6 behavior audit](research/fireworks-cs6-behavior-audit.md), and

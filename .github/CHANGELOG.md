@@ -2,6 +2,21 @@
 
 All notable changes to **FireCraft** are documented in this file.
 
+## [0.3.13] — 2026-11-28
+
+### Changed
+- Use the requested FireCraft product tagline in the WebAssembly page title and describe the app
+  as an open source raster and vector graphics editor.
+- Remove the startup claim of complete Adobe Fireworks CS6 feature parity while retaining accurate
+  Fireworks-inspired product context.
+
+### Verified
+- The new startup-status and WASM page-title regression passed the exact-head Rust coverage and CI
+  workflows in PR #75. The v0.3.13 tagged build will be checked in a headed browser after deploy.
+- The v0.3.12 deployed browser receipt confirms the disabled Bridge entry, browser Open workflow,
+  and permission-granted browser clipboard image paste; these are release baseline checks, not new
+  v0.3.13 implementation claims.
+
 ## [0.3.12] — 2026-11-28
 
 ### Fixed

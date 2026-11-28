@@ -2,6 +2,44 @@
 
 Newest first.
 
+## 2026-11-28 — v0.3.12 release, live regression checks, and honest product claims
+
+- PR #73 disabled the Fire → **Browse in Bridge…** entry after a live v0.3.11 pass showed that
+  it opened FireCraft's regular file picker instead of Adobe Bridge. The exact tagged v0.3.12 build
+  now renders the entry unavailable. Headed Chromium clicked it and confirmed no browser file chooser
+  opened and the File menu stayed open; the before/after screenshots are byte-identical.
+- Release workflow [46171281165](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/actions/runs/46171281165)
+  passed quality gates, Windows, universal macOS, Linux tar/AppImage/DEB/Flatpak, WASM, GitHub Release,
+  GitHub Pages, and Cloudflare review deployment. The release has the correct title and all 12 assets.
+  Cloudflare reports `FireCraft 0.3.12`, source `11007200a23a110eca4b1db55c55b1a0631fea2a`, and
+  `application/wasm`. The Windows x86_64 ZIP was downloaded and its SHA-256 verified against the
+  release manifest; CI build and CLI smoke passed. Windows 11 GUI review is still pending.
+- Exact-release Chromium workflows also opened `app/assets/logo.png` as a 512×512 `logo.png`
+  document and pasted the actual repository favicon through the permission-granted browser Clipboard
+  API with Ctrl+V. FireCraft inserted and selected a `Pasted Bitmap (128×128)`; Chromium delivered a
+  one-file `Files` event. These checks do not establish arbitrary desktop-app copy, native OS clipboard,
+  or denied-permission behavior. Details and screenshots are in the
+  [v0.3.12 live receipt](testing/browser-release-v0.3.12-live-2026-11-28.md).
+- Live screenshot review found false unqualified product claims in the startup status and WASM
+  document metadata (`Adobe Fireworks CS6 Feature Parity` / `Adobe Fireworks CS6 Edition`). PR #75
+  corrected them, added a regression test, passed the hosted Gates, docs, WASM, Windows smoke,
+  CodeQL, and coverage checks, and merged as `04a2d77efeb5c082922c3190035f68d63e67fb3d`. The exact
+  v0.3.12 tag predates #75 and still has the old browser title; the correction must ship and be
+  verified in the next patch release.
+- Hosted Cobertura on PR #75 records 20,613 / 28,594 lines = **72.09%**; branch counters are 0/0.
+  The 99% target remains unmet. Its first coverage run failed because the initial test rejected valid
+  “inspired by Adobe Fireworks CS6” text; that run exposed a bad test, not a product regression. The
+  narrowed test passed on the merged head. The coverage upload to GitHub Code Quality returned HTTP
+  404, but the configured `fail-on-error: false` allowed the artifact job to finish; the Cobertura
+  artifact was available for measurement.
+- GitHub has no open PRs or issues. Eight remote refs besides `main` remain, all named release-history
+  branches (`release/prepare-v0.3.1`, `v0.3.4`, `v0.3.5`, `v0.3.6`, `v0.3.8`, `v0.3.9`,
+  `v0.3.11`, and `release/v0.3.3`). The merged feature branches for #73 and #75 were removed.
+- Local Cargo tests on the NAS checkout remain unavailable: `app/target/debug/.cargo-build-lock`
+  fails with `EROFS`. Exact-head GitHub checks passed instead. Browser logs retain the optional
+  Cloudflare Insights refusal and adapter/Canvas2D/SwiftShader warnings; no application page errors
+  occurred in the v0.3.12 workflows.
+
 ## 2026-11-28 — Live tool and file-flow audit; Bridge menu correction
 
 - Headed Chromium drove the published v0.3.11 WASM app at 1360×860: created a three-anchor Pen
