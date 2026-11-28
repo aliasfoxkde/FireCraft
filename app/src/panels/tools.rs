@@ -789,6 +789,32 @@ mod tests {
             labels,
             ["Select", "Bitmap", "Vector", "Web", "Colors", "View"]
         );
+
+        let ctx = egui::Context::default();
+        let mut app = FireCraft::new(None);
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(width, 760.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                ui.set_max_width(width);
+                tools_panel_body(ui, &mut app);
+            },
+        );
+        for label in labels {
+            assert!(
+                output
+                    .shapes
+                    .iter()
+                    .any(|clipped| shape_contains_text(&clipped.shape, label)),
+                "52px floating rail should render full category label {label}"
+            );
+        }
+        output.textures_delta.clear();
     }
 
     #[test]
@@ -980,6 +1006,17 @@ mod tests {
                     assert!(
                         well.min.x >= 0.0 && well.max.x <= width,
                         "color well at {well:?} escapes a {width}px rail"
+                    );
+                }
+            } else {
+                for color in [fill, stroke] {
+                    assert!(
+                        output.shapes.iter().all(|clipped| shape_rect_with_fill(
+                            &clipped.shape,
+                            color
+                        )
+                        .is_none()),
+                        "compact {width}px rail should put color well {color:?} in the overflow menu"
                     );
                 }
             }
