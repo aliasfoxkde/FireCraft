@@ -21,6 +21,15 @@
         ],
         "createdAt": "2026-11-27T14:58:04.697Z",
         "reason": "Agent: these are historical generated v0.3.1 release/Playwright snapshots retained for audit. Their old canvas fallback lacks the foreground styling now present in app/index.html; do not use generated snapshots as current source or a regression signal."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "output/review-a7f0b06/unpacked/docs\\site\\index.html"
+        ],
+        "createdAt": "2026-11-28T22:44:28.652Z",
+        "reason": "Agent: the detector cannot resolve the Windows ZIP backslash-path stylesheet after Linux extraction, so it reports all text as 16px; tracked docs/site/site.css sets h1 up to 4.5rem and section h2 to 1.55rem."
       }
     ]
   }
