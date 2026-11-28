@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-11-28 — clipboard and coverage follow-up
+
+- Repeated the browser clipboard test against the optimized local WASM build for path commit
+  `f2fd702` (the source is unchanged by docs commit `72e2711`). Chromium wrote the repository's
+  14,007-byte PNG via Clipboard API, sent Ctrl+V, and FireCraft showed a selected 128×128 bitmap
+  with no console/page errors. The evidence and exact limitations are in the
+  [clipboard receipt](testing/browser-clipboard-current-head-2026-11-28.md). Native desktop
+  clipboard, denied permissions, non-Chromium browsers, and deployed Cloudflare remain unverified.
+- Exact-head GitHub Cobertura for `f2fd702` reports **21,480 / 29,474 lines = 72.88%**. Branch
+  counters are unavailable (0/0); this is far below the requested 99% target. The next commit only
+  adds documentation and evidence; do not misrepresent this as 99% or as complete quality coverage.
+- These receipts are being committed as a documentation-only update on `fix/product-copy-claims`;
+  PR #77 remains a draft pending checks and reviewer acceptance.
+
 ## 2026-11-28 — cubic path model and Pen/Subselection repair
 
 - Reproduced the Pen defect from the real egui frame: dragging while placing an anchor left the

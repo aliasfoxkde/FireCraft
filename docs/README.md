@@ -92,6 +92,8 @@ when its behavior has been checked against the current build.
   branch WASM build, real logo open, and Export dialog resize from 1050×793 to 800×600.
 - [Cubic path browser workflow](testing/browser-cubic-path-workflow-2026-11-28.md) — Pen curve
   creation, Subselection control edit, layered save/reopen, screenshots, and validation limits.
+- [Current-branch clipboard image paste](testing/browser-clipboard-current-head-2026-11-28.md) —
+  permission-granted local Chromium Ctrl+V image import and the remaining native/browser cases.
 - [Workspace panel collapse browser pass](testing/browser-panel-collapse-2026-11-28.md) — one-click
   Properties and right-panel collapse/restore behavior with screenshots and scope limits.
 - [Responsive header browser pass](testing/browser-responsive-header-2026-11-28.md) — the 800px
