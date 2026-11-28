@@ -170,6 +170,51 @@ mod tests {
     }
 
     #[test]
+    fn canvas_pen_clicks_snap_anchors_and_close_one_path() {
+        let mut harness = Harness::new();
+        harness.app.set_tool(crate::app::Tool::Path);
+        harness.app.snap_to_grid = true;
+        harness.app.snap_to_guides = false;
+        harness.app.grid_size = 10.0;
+        let objects_before = harness.app.doc.total_objects_on_page();
+
+        for point in [
+            Pos2::new(535.0, 350.0),
+            Pos2::new(680.0, 350.0),
+            Pos2::new(635.0, 465.0),
+            Pos2::new(535.0, 350.0),
+        ] {
+            harness.click(1360.0, 860.0, point);
+        }
+
+        let selected = harness.app.selected_object().expect("Pen path is selected");
+        let Shape::Path { points, closed } = &selected.kind else {
+            panic!("Pen clicks must create a Path, got {:?}", selected.kind);
+        };
+        assert!(closed, "clicking the first anchor must close the path");
+        assert_eq!(
+            points.len(),
+            3,
+            "closure must not append a duplicate anchor"
+        );
+        assert_eq!(
+            harness.app.doc.total_objects_on_page(),
+            objects_before + 1,
+            "one Pen gesture must create one object"
+        );
+        assert!(
+            points.iter().all(|point| {
+                let snapped = Vec2::new(
+                    (point.x / 10.0).round() * 10.0,
+                    (point.y / 10.0).round() * 10.0,
+                );
+                (*point - snapped).length() < 0.001
+            }),
+            "canvas Pen anchors must use the configured grid snap: {points:?}"
+        );
+    }
+
+    #[test]
     fn every_alt_mnemonic_opens_its_menu_and_escape_closes_it() {
         let menus = [
             (Key::F, 0),

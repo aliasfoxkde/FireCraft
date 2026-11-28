@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2026-11-28 — exact-head Pen workflow and pointer-snap regression
+
+- Built the WASM app from PR #77 head `9e8902a08d6200eed694eb91ef82286816a0475b` and drove the
+  real canvas in headed Chromium 154 under Xvfb at 1360×860. The Pen placed three anchors, closed
+  on the first anchor, edited one node, undid/redid, saved/reopened a layered `.fw.png`, then
+  exported a 1920×1080 PNG. The export has orange `(232, 163, 61, 255)` at `(1000, 500)` and white
+  `(255, 255, 255, 255)` at `(100, 100)`; Chromium reported no page/application errors. Full
+  screenshots, hashes, and limits are in the [current-head path workflow receipt](testing/browser-path-workflow-current-head-2026-11-28.md).
+- Added a headless real-frame test for the historical Pen grid-snap defect. It checks that canvas
+  clicks create one closed three-anchor Path and that every document-space anchor lies on the
+  configured grid. The test passed; removing `snap_pos` from `pen_add_node` caused it to fail with
+  off-grid coordinates, then restoring the method made it pass.
+- After this test addition, the complete suite passed: 237 unit, 12 CLI, 5 hygiene, and 10 MCP
+  tests (264 passed; one isolated timing benchmark ignored). Strict Clippy and formatting passed.
+- A local `cargo llvm-cov --summary-only -- --test-threads=1` run on the updated worktree reports
+  **71.97% lines** (21,196 / 29,451), **75.72% functions** (1,375 / 1,816), and **73.94% regions**
+  (27,405 / 37,064); branch counters are unavailable. It passes the 67.61% line ratchet but remains
+  27.03 percentage points below the 99% line target. GitHub Cobertura on commit `9e8902a`, before
+  this test-only addition, reported a different denominator: 20,770 / 28,755 lines (72.23%). Keep
+  the local and hosted measurements labeled by method rather than comparing their raw denominators.
+  This does not close path-tool acceptance: Bézier curves, compound/self-intersecting paths,
+  remaining variants, native Windows/macOS input, and zoom/DPI coverage remain open.
+
 ## 2026-11-28 — compact Tools category labels tested in the native app
 
 - Added hover descriptions to the collapsed Tools rail category bands (`SEL`, `BMP`, `VEC`, `WEB`,
