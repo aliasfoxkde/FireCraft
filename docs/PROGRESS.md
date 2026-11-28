@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2026-11-28 — v0.3.11 live release and browser verification
+
+- PR #70's dock-tab fix was included in v0.3.11. Version-prep PR #71 merged as
+  `324a6fdbae1327bcbdc5e1fb366ede4ac7dbae31`; tag `v0.3.11` was created on that exact commit.
+- Release workflow [46164453614](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/actions/runs/46164453614)
+  passed quality gates, Windows x86_64, universal macOS, Linux tar/AppImage/DEB/Flatpak, WASM,
+  GitHub Release publication, GitHub Pages, and Cloudflare review deployment. All eight platform
+  artifacts passed the published SHA-256 manifest. The release title is
+  `FireCraft - Open Source Raster and Vector Graphics Editor v0.3.11`.
+- Downloaded Windows review ZIP:
+  `output/review-v0.3.11/firecraft-v0.3.11-windows-x86_64.zip`, SHA-256
+  `87a116031866d04cc4235784f45a2b48bcd21c7ff22e0292c8fcd730a26860f8`. Its embedded build info
+  confirms version `0.3.11` and the tagged source commit. CI's Windows build/CLI smoke passed; the
+  Windows 11 GUI checklist remains pending reviewer sign-off.
+- Cloudflare's deployed WASM is byte-identical to the ZIP (`12,603,169` bytes; SHA-256
+  `7ee49914abdf7b1aaae7c677c6cfae2adab2891980a8fde13992fbcb4b903486`). The hosted docs catalog
+  has 82 articles.
+- Headed Chromium 154 on Fedora/Xvfb drove the Cloudflare release at 1360×860. The `Props` tab is
+  visible without clipping; hover reveals `Auto Shape Properties`. Browser screenshots, release
+  identity, console output, and limits are in the [v0.3.11 live receipt](testing/browser-release-v0.3.11-live-2026-11-28.md).
+- Hosted coverage artifact from PR #71: 20,587 / 28,574 lines = **72.05%**, with 0/0 branch
+  counters. The 99% target remains unmet. The production marketing site was not changed. The live
+  browser logged one optional Cloudflare Insights request refusal plus adapter/Canvas2D/SwiftShader
+  warnings; these remain visible in the receipt.
+- GitHub reports no open PRs or issues. Attempted to delete the merged release-prep branch; the
+  repository rule rejected deletion. Its tree equals the tagged/main tree, and it remains recorded
+  as a protected ref in the audit.
+
 ## 2026-11-28 — v0.3.10 release browser pass and dock-label correction
 
 - Published v0.3.10 and deployed the same build to GitHub Pages and the Cloudflare review site. The
@@ -16,8 +44,8 @@ Newest first.
   regression demonstrated the 57.9px overflow before the fix; shortening the visible tab to `Props`
   and retaining the full title in its hover tooltip passes the regression. A headed-browser check
   confirmed the label and tooltip; see the [before/after receipt](testing/browser-panel-tab-label-2026-11-28.md).
-- Follow-up source is local commit `a5e3f76f8415f9c173456da9cb7e9f208035105e` on
-  `fix/responsive-panel-tab-labels`; this correction is not in published v0.3.10. Focused regression,
+- Follow-up source commit `a5e3f76f8415f9c173456da9cb7e9f208035105e` later merged as PR #70 and
+  shipped in v0.3.11. Focused regression,
   strict Clippy, and rustfmt passed. Two managed Cargo invocations against the NAS checkout exited
   before compilation with `EROFS` creating `app/target/debug/.cargo-build-lock`; these were runner
   setup failures, not test failures. The full suite then passed as managed job
@@ -27,9 +55,9 @@ Newest first.
   path is nested under another Cargo workspace. No FireCraft source or lockfile changed for this
   isolation. Full evidence and limits are in the [tab-label receipt](testing/browser-panel-tab-label-2026-11-28.md).
 - The v0.3.10 hosted suite passed on its own exact source, but its 72.02% line coverage does not meet
-  the 99% target. The Windows 11 checklist remains unsigned; WASM/SwiftShader checks do not prove
-  native platform behavior. The optional analytics request refusal and SwiftShader/adapter warnings
-  are documented, not hidden.
+  the 99% target; v0.3.11's 72.05% result is recorded above. The Windows 11 checklist remains
+  unsigned; WASM/SwiftShader checks do not prove native platform behavior. The optional analytics
+  request refusal and SwiftShader/adapter warnings are documented, not hidden.
 
 ## 2026-11-28 — Responsive header and Demos/Palette order
 

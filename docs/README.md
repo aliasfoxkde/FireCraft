@@ -92,6 +92,9 @@ when its behavior has been checked against the current build.
   app identity, tested viewport interactions, console observations, screenshots, and coverage limits.
 - [Right dock label regression](testing/browser-panel-tab-label-2026-11-28.md) — defect found through
   live visual inspection, measured regression, correction screenshot, and validation boundaries.
+- [v0.3.11 live release browser pass](testing/browser-release-v0.3.11-live-2026-11-28.md) — tagged
+  artifact identity, checksum validation, deployed WASM identity, and headed-browser verification of
+  the right-dock label and tooltip.
 - [Canvas tools and effects plan](CANVAS-TOOLS-AND-EFFECTS-PLAN.md) — tool correctness and proof order.
 - [Reference project research](research/reference-projects.md),
   [Fireworks CS6 behavior audit](research/fireworks-cs6-behavior-audit.md), and
