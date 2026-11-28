@@ -4,12 +4,12 @@ pub const PRODUCT_TAGLINE: &str = "Open Source Raster and Vector Graphics Editor
 pub const SHOWCASE_SUBTITLE: &str =
     "Open Source Raster & Vector Graphics Editor · Fireworks-inspired workflow";
 pub const SHOWCASE_FILTERS_HEADING: &str = "Live Filters";
-pub const ABOUT_VERSION_LABEL: &str = "Open source graphics editor";
+pub const ABOUT_VERSION_LABEL: &str = "Open Source Raster and Vector Graphics Editor";
 pub const WELCOME_WINDOW_TITLE: &str = "Welcome to FireCraft";
-pub const WELCOME_BANNER_LINE: &str = "Fireworks-inspired graphics workflow · FireCraft Studio";
+pub const WELCOME_BANNER_LINE: &str = "Fireworks-inspired graphics workflow · FireCraft";
 
 pub fn cli_version_line(version: &str) -> String {
-    format!("firecraft {version} — {PRODUCT_TAGLINE}")
+    format!("FireCraft {version} — {PRODUCT_TAGLINE}")
 }
 
 #[cfg(test)]
@@ -30,9 +30,11 @@ mod tests {
         for label in labels {
             assert!(!label.to_ascii_lowercase().contains("parity"), "{label}");
             assert!(!label.contains("Adobe® Fireworks® CS6"), "{label}");
+            assert!(!label.contains("FireCraft Studio"), "{label}");
+            assert!(!label.contains("FireCraft CS6"), "{label}");
         }
         let version_line = cli_version_line(env!("CARGO_PKG_VERSION"));
-        assert!(version_line.starts_with("firecraft "));
+        assert!(version_line.starts_with("FireCraft "));
         assert!(version_line.ends_with(PRODUCT_TAGLINE));
     }
 }

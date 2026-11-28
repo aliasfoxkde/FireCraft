@@ -100,10 +100,11 @@ static SECTIONS: &[ToolSection] = &[
         groups: &[
             ToolGroup {
                 name: "Brush",
-                members: &[
-                    spec(icons::Icon::Brush, Tool::Brush, "Brush (B)"),
-                    spec(icons::Icon::Pencil, Tool::Pencil, "Pencil (B)"),
-                ],
+                members: &[spec(icons::Icon::Brush, Tool::Brush, "Brush (B)")],
+            },
+            ToolGroup {
+                name: "Pencil",
+                members: &[spec(icons::Icon::Pencil, Tool::Pencil, "Pencil (B)")],
             },
             ToolGroup {
                 name: "Eraser",
@@ -200,15 +201,20 @@ static SECTIONS: &[ToolSection] = &[
         name: "COLORS",
         groups: &[
             ToolGroup {
-                name: "Eyedropper",
-                members: &[spec(icons::Icon::Picker, Tool::Picker, "Eyedropper (I)")],
+                name: "Color Picker",
+                members: &[spec(
+                    icons::Icon::Picker,
+                    Tool::Picker,
+                    "Color Picker / Eyedropper (I)",
+                )],
             },
             ToolGroup {
                 name: "Paint Bucket",
-                members: &[
-                    spec(icons::Icon::Fill, Tool::Fill, "Paint Bucket (G)"),
-                    spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)"),
-                ],
+                members: &[spec(icons::Icon::Fill, Tool::Fill, "Paint Bucket (G)")],
+            },
+            ToolGroup {
+                name: "Gradient",
+                members: &[spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)")],
             },
         ],
     },
@@ -376,8 +382,9 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
 
 pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    let narrow = ui.available_width() < 80.0;
-    let compact = narrow;
+    let width = ui.available_width();
+    let narrow = width < 48.0;
+    let compact = width < 76.0;
     let columns = if narrow { 1 } else { 2 };
     let mut open_flyout: Option<(usize, egui::Pos2)> = None;
     let mut flat_index = 0usize;
@@ -462,7 +469,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
             });
         }
         if section.name == "VECTOR" && tool_has_vector_options(app.tool) {
-            vector_options(ui, app, false);
+            vector_options(ui, app, compact);
         }
     }
 
@@ -581,19 +588,22 @@ pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
     let narrow = width < 110.0;
 
     if compact {
-        ui.menu_button("⋯", |ui| color_and_view_actions(ui, app));
+        ui.menu_button("⋯", |ui| {
+            color_wells(ui, app, p);
+            ui.separator();
+            color_and_view_actions(ui, app);
+        });
         return;
     }
 
-    color_wells(ui, app, p);
-    if narrow {
-        ui.add_space(2.0);
-        ui.menu_button("Actions", |ui| color_and_view_actions(ui, app))
-            .response
-            .on_hover_text("Fill, stroke, and canvas actions");
-    } else {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+        color_wells(ui, app, p);
+        if narrow {
+            ui.menu_button("⋯", |ui| color_and_view_actions(ui, app))
+                .response
+                .on_hover_text("Fill, stroke, and canvas actions");
+        } else {
             for (icon, tip, action) in [
                 (icons::Icon::Swap, "Swap Fill & Stroke (X)", 0u8),
                 (icons::Icon::SquareHalf, "Default Colors (D)", 1),
@@ -609,8 +619,8 @@ pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
                     apply_color_view_action(app, action);
                 }
             }
-        });
-    }
+        }
+    });
 }
 
 fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
@@ -698,6 +708,22 @@ mod tests {
             names,
             ["SELECT", "BITMAP", "VECTOR", "WEB", "COLORS", "VIEW"]
         );
+    }
+
+    #[test]
+    fn pencil_picker_bucket_and_gradient_have_direct_visible_tool_buttons() {
+        let groups = all_groups();
+        for tool in [Tool::Pencil, Tool::Picker, Tool::Fill, Tool::Gradient] {
+            let matches: Vec<_> = groups.iter().filter(|group| group.contains(tool)).collect();
+            assert_eq!(matches.len(), 1, "{} must be represented once", tool.name());
+            assert_eq!(
+                matches[0].members.len(),
+                1,
+                "{} must not be hidden",
+                tool.name()
+            );
+        }
+        assert_eq!(Tool::Picker.name(), "Color Picker");
     }
 
     #[test]
@@ -841,7 +867,7 @@ mod tests {
     fn footer_actions_fit_the_narrow_expanded_tools_rail() {
         let ctx = egui::Context::default();
         let mut app = FireCraft::new(None);
-        let width = 82.0;
+        let width = 68.0;
         let mut content_rect = Rect::NOTHING;
         let mut output = ctx.run_ui(
             egui::RawInput {
@@ -856,6 +882,10 @@ mod tests {
                 content_rect = ui.min_rect();
             },
         );
+        let has_overflow_button = output
+            .shapes
+            .iter()
+            .any(|clipped| shape_contains_text(&clipped.shape, "⋯"));
         output.textures_delta.clear();
 
         assert!(
@@ -863,6 +893,10 @@ mod tests {
             "narrow footer content extends to x={} in a {}px rail",
             content_rect.max.x,
             width
+        );
+        assert!(
+            has_overflow_button,
+            "the narrow footer must render its actions overflow control"
         );
     }
 

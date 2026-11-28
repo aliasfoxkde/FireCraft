@@ -1283,7 +1283,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                 "FireCraft can check GitHub Releases for a newer build.",
             );
             ui.label(
-                RichText::new(format!("FireCraft Studio v{}", env!("CARGO_PKG_VERSION")))
+                RichText::new(format!("FireCraft v{}", env!("CARGO_PKG_VERSION")))
                     .strong()
                     .color(p.accent),
             );
@@ -1309,7 +1309,7 @@ pub fn update_dialog(app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 if ui.button("Copy Version Info").clicked() {
                     app.ctx.copy_text(format!(
-                        "FireCraft Studio v{} ({})",
+                        "FireCraft v{} ({})",
                         env!("CARGO_PKG_VERSION"),
                         std::env::consts::OS
                     ));
@@ -1355,7 +1355,7 @@ pub fn about_dialog(app: &mut FireCraft) {
                 }
                 ui.vertical(|ui| {
                     ui.label(
-                        RichText::new("FireCraft Studio")
+                        RichText::new("FireCraft")
                             .size(22.0)
                             .strong()
                             .color(p.text),
@@ -1558,7 +1558,7 @@ pub fn welcome_overlay(app: &mut FireCraft) {
                     if ui.button("Start Blank 1080p Canvas").clicked() {
                         app.show_welcome = false;
                     }
-                    if ui.button("Load Studio Showcase Demo").clicked() {
+                    if ui.button("Load FireCraft Demo").clicked() {
                         app.load_demo_showcase();
                         app.show_welcome = false;
                     }

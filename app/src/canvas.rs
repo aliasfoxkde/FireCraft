@@ -1063,7 +1063,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             close_menu = true;
                         }
                         ui.separator();
-                        if ctx_menu_row(ui, p, true, "Load Studio Showcase Demo", "") {
+                        if ctx_menu_row(ui, p, true, "Load FireCraft Demo", "") {
                             app.load_demo_showcase();
                             close_menu = true;
                         }

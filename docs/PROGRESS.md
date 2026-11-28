@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-11-28 — follow-up to reported Tools, naming, dialogs, and clipboard failures
+
+- Corrected current product-facing labels to **FireCraft** and the requested raster/vector-editor
+  tagline. Added regressions for product copy and CLI labels.
+- Reduced the Tools rail width and grouped its footer controls; Pencil, Color Picker, Paint Bucket,
+  and Gradient are separate visible tools. Native Linux screenshots cover compact, wide, and
+  in-workspace floating layouts. This does not provide OS-level panel detachment or complete tool
+  parity.
+- Made Open/Import/Save/Export share a stable-width dialog shell. A test failed before the sizing
+  fix (Import was 4.8px wider) and passes after it.
+- Rebuilt the working-tree WASM and verified image paste via the browser Clipboard API in headed
+  Chromium: a 14,007-byte image produced one `Files` paste event, a selected 128×128 bitmap, and no
+  browser page errors. Native OS clipboard and Windows 11 acceptance remain unverified.
+- Focused and full test runs, strict Clippy, formatting, and a release WASM build passed for this
+  working tree: 266 tests passed, 0 failed, 1 timing test ignored. This exact source has not yet
+  passed hosted CI or shipped in a release.
+- The remaining path/Bezier, Text menu, Properties behavior, native clipboard, OS-level detached
+  panels, and responsive/high-DPI checks are explicitly open in TASKS 53.3–53.9. Screenshots,
+  commands, evidence limits, and the Fireworks comparison are recorded in the
+  [follow-up UI verification receipt](testing/fireworks-ui-followup-2026-11-28.md) and
+  [Fireworks reference gap audit](FIREWORKS-REFERENCE-GAP-AUDIT-2026-11-28.md).
+- The 99% coverage target is not met (latest recorded line coverage is 71.97%). Aegis is not clean:
+  the full-workspace scan exceeded its output cap, and the source-only scan reported lexical
+  matches that require tracked, exact-head triage. Do not describe either quality gate as passed.
+
 ## 2026-11-28 — exact-head Pen workflow and pointer-snap regression
 
 - Built the WASM app from PR #77 head `9e8902a08d6200eed694eb91ef82286816a0475b` and drove the

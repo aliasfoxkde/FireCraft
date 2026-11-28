@@ -189,9 +189,20 @@ fn main() {
                     fc.show_welcome = false;
                     fc.show_find_replace = true;
                 }
+                Some("tools-floating") => {
+                    fc.show_welcome = false;
+                    fc.tools_zone = crate::app::ToolsDockMode::Floating;
+                }
+                Some("file-dialog") => {
+                    fc.show_welcome = false;
+                    fc.show_file_dialog = true;
+                    fc.file_mode = crate::app::FileMode::Open;
+                }
                 other => {
                     if let Some(s) = other {
-                        fc.status = format!("Unknown --state '{s}' (menu|flyout|find-replace)");
+                        fc.status = format!(
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog)"
+                        );
                     }
                 }
             }

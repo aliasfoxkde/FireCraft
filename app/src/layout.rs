@@ -107,7 +107,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     // 5. Left/Right/Floating CS6 Tool Strip (with top grip bar to drag/float/snap + >> / << collapse)
     if app.show_tools_dock {
-        let tools_w = if app.tools_collapsed { 40.0 } else { 90.0 };
+        let tools_w = if app.tools_collapsed { 40.0 } else { 76.0 };
         match app.tools_zone {
             crate::app::ToolsDockMode::Left => {
                 egui::Panel::left("tools")
@@ -188,9 +188,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .show(ui, |ui| right_dock(ui, app))
                 } else {
                     egui::Panel::right("dock")
-                        .default_size(275.0)
+                        .default_size(260.0)
                         .min_size(240.0)
-                        .max_size(360.0)
+                        .max_size(300.0)
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
@@ -214,9 +214,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .show(ui, |ui| right_dock(ui, app))
                 } else {
                     egui::Panel::left("dock_on_left")
-                        .default_size(275.0)
+                        .default_size(260.0)
                         .min_size(240.0)
-                        .max_size(360.0)
+                        .max_size(300.0)
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
@@ -232,7 +232,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 let dock_w = if app.right_dock_collapsed {
                     94.0
                 } else {
-                    268.0
+                    250.0
                 };
                 let max_h = (screen.height() - 160.0).max(260.0);
                 let resp = egui::Area::new(ui.make_persistent_id("floating_right_dock"))
@@ -338,7 +338,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     // 8. Floating CS6 Tools Palette (when undocked via its top grip bar)
     if app.show_tools_dock && app.tools_zone == crate::app::ToolsDockMode::Floating {
-        let tools_w = if app.tools_collapsed { 40.0 } else { 90.0 };
+        let tools_w = if app.tools_collapsed { 40.0 } else { 76.0 };
         let screen = ui.ctx().content_rect();
         let max_h = (screen.height() - 160.0).max(240.0);
         egui::Area::new(ui.make_persistent_id("floating_tools_palette"))
@@ -360,7 +360,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         ui.set_width(tools_w);
                         ui.set_max_height(max_h);
                         tools_top_bar(ui, app);
-                        tools_dock_contents(ui, app, "tools_scroll_floating");
+                        tools_floating_contents(ui, app, "tools_scroll_floating");
                     });
             });
     }
@@ -740,7 +740,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         });
-                    let tools_w = if app.tools_collapsed { 40.0 } else { 90.0 };
+                    let tools_w = if app.tools_collapsed { 40.0 } else { 76.0 };
                     egui::Panel::left(("floating_doc_tools", idx))
                         .exact_size(tools_w)
                         .resizable(false)
@@ -751,7 +751,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         )
                         .show(vui, |ui| {
                             tools_top_bar(ui, app);
-                            tools_dock_contents(
+                            tools_floating_contents(
                                 ui,
                                 app,
                                 &format!("floating_doc_tools_scroll_{idx}"),
@@ -1183,7 +1183,7 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
                     app.tools_floating_pos.x = app
                         .tools_floating_pos
                         .x
-                        .clamp(screen.left(), (screen.right() - 90.0).max(screen.left()));
+                        .clamp(screen.left(), (screen.right() - 76.0).max(screen.left()));
                     app.tools_floating_pos.y = app.tools_floating_pos.y.clamp(
                         screen.top() + 50.0,
                         (screen.bottom() - 120.0).max(screen.top() + 50.0),
@@ -1623,16 +1623,8 @@ fn right_dock(ui: &mut Ui, app: &mut FireCraft) {
 
 /// Scrolling tool sections plus an always-visible footer pinned to the bottom of the rail.
 fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
-    // The standard 30px footer fits a single-row color well. A narrow expanded
-    // rail needs a second row for its labeled action menu; a collapsed rail uses
-    // only the compact overflow menu and keeps the shorter footer.
-    let footer_min = if ui.available_width() < 48.0 {
-        30.0
-    } else if ui.available_width() < 110.0 {
-        54.0
-    } else {
-        30.0
-    };
+    // The one-row footer keeps the pinned color well and actions attached to the rail.
+    let footer_min = 30.0;
     let footer_h = ui.available_height().min(footer_min);
     let total_h = ui.available_height();
     let body_h = (total_h - footer_h).max(0.0);
@@ -1658,6 +1650,19 @@ fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
             panels::tools_panel_footer(ui, app);
         },
     );
+}
+
+/// A floating Tools palette wraps its content rather than inheriting the full height of the
+/// application viewport. Docked rails still fill their column; detached rails stop after the
+/// last tool and pinned color controls.
+fn tools_floating_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
+    egui::ScrollArea::vertical()
+        .id_salt(scroll_id)
+        .auto_shrink([false, true])
+        .max_height(520.0)
+        .show(ui, |ui| panels::tools_panel_body(ui, app));
+    ui.separator();
+    panels::tools_panel_footer(ui, app);
 }
 
 /// The bottom status bar + CS6 animation playback transport controls.
@@ -2308,4 +2313,46 @@ fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
         }
         std::process::exit(0);
     });
+}
+
+#[cfg(test)]
+mod floating_tools_tests {
+    use super::*;
+
+    #[test]
+    fn detached_tools_palette_wraps_its_content_instead_of_filling_the_viewport() {
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+        let mut app = FireCraft::new(None);
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(960.0, 800.0));
+        let mut floating_rect = None;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            },
+            |ui| {
+                let response = egui::Area::new(ui.make_persistent_id("floating_tools_height_test"))
+                    .order(egui::Order::Middle)
+                    .fixed_pos(egui::Pos2::new(12.0, 48.0))
+                    .show(ui.ctx(), |ui| {
+                        ui.set_width(76.0);
+                        tools_top_bar(ui, &mut app);
+                        tools_floating_contents(ui, &mut app, "floating_tools_height_test_scroll");
+                    });
+                floating_rect = Some(response.response.rect);
+            },
+        );
+        output.textures_delta.clear();
+
+        let bounds = floating_rect.expect("floating palette should render");
+        assert!(
+            bounds.height() < 700.0,
+            "detached Tools palette should wrap its controls, got {bounds:?}"
+        );
+        assert!(
+            bounds.height() > 300.0,
+            "all tool groups should remain visible in the palette"
+        );
+    }
 }

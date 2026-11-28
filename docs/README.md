@@ -82,6 +82,8 @@ when its behavior has been checked against the current build.
   canonical docs, and the concrete sign-off needed for each priority workflow.
 - [Workflow evidence receipt form](testing/workflow-evidence-template.md) — repeatable artifact,
   environment, result, screenshot, and documentation metadata for a real user-flow run.
+- [Fireworks reference gap audit](FIREWORKS-REFERENCE-GAP-AUDIT-2026-11-28.md) — observed CS6
+  workflow expectations compared with FireCraft's implemented behavior and test evidence.
 - [Latest Tools widget browser pass](testing/browser-tools-active-controls-2026-11-28.md) — exact
   source build, active Polygon/Star controls, real canvas drawing, screenshots, and limits.
 - [Latest local browser fix pass](testing/browser-fix-product-copy-claims-2026-11-28.md) — exact

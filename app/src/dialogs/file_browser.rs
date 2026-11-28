@@ -14,12 +14,9 @@ pub fn file_dialog(app: &mut FireCraft) {
     if !app.show_file_dialog {
         return;
     }
-    let title = match app.file_mode {
-        FileMode::Open => "Open Document",
-        FileMode::Import => "Import Image / Vector",
-        FileMode::Save => "Save Document As",
-        FileMode::Export => "Export Document",
-    };
+    // Operation-specific labels live on the primary action and location row below. A stable
+    // window title keeps Open, Import, Save, and Export on the same shared geometry.
+    let title = "File Browser";
     if app.file_dialog_address.is_empty() {
         app.file_dialog_address = app.file_dialog_dir.display().to_string();
     }
@@ -62,12 +59,17 @@ pub fn file_dialog(app: &mut FireCraft) {
         .movable(true)
         .resizable(true)
         .default_size(dialog_size)
-        .min_size(if browser_save_form {
-            Vec2::new(420.0, 220.0).min(max_size)
-        } else {
-            Vec2::new(560.0, 360.0).min(max_size)
-        })
-        .max_size(max_size)
+        .min_size(Vec2::new(
+            dialog_size.x,
+            (if browser_save_form {
+                220.0_f32
+            } else {
+                360.0_f32
+            })
+            .min(max_size.y),
+        ))
+        // Keep one width across all four operations while retaining vertical resize affordance.
+        .max_size(Vec2::new(dialog_size.x, max_size.y))
         .default_pos(center);
     if reposition {
         // `current_pos` is overridden by egui's persisted drag position for a movable window.
@@ -75,6 +77,7 @@ pub fn file_dialog(app: &mut FireCraft) {
         dialog = dialog.fixed_pos(center);
     }
     dialog.show(&app.ctx.clone(), |ui| {
+        ui.set_min_width(dialog_size.x);
         file_dialog_body(ui, app, &mut close_now);
     });
     app.file_dialog_needs_position = false;
@@ -134,7 +137,16 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         });
 
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Look in:").small().color(p.text_dim));
+            let location_label = match app.file_mode {
+                FileMode::Open => "Open from:",
+                FileMode::Import => "Import from:",
+                FileMode::Save => "Save in:",
+                FileMode::Export => "Export to:",
+            };
+            ui.add_sized(
+                Vec2::new(80.0, 18.0),
+                egui::Label::new(RichText::new(location_label).small().color(p.text_dim)),
+            );
             let mut nav_target: Option<std::path::PathBuf> = None;
             let mut accum = std::path::PathBuf::new();
             for comp in app.file_dialog_dir.components() {
@@ -532,7 +544,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             FileMode::Save => "Save",
             FileMode::Export => "Export",
         };
-        if primary_button(ui, p, action) {
+        let action_button = egui::Button::new(RichText::new(action).strong().color(p.accent_text))
+            .fill(p.accent)
+            .stroke(egui::Stroke::new(1.0, p.selection));
+        if ui.add_sized(Vec2::new(80.0, 24.0), action_button).clicked() {
             commit_clicked = true;
         }
         if ui.button("Cancel").clicked() {
@@ -849,6 +864,47 @@ mod tests {
             assert!(render_body(&mut app) > 20);
         }
 
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn open_import_save_and_export_share_one_window_width() {
+        let dir = temporary_browser_folder();
+        let mut app = app();
+        app.set_file_dialog_dir(dir.clone());
+        app.show_file_dialog = true;
+        let ctx = app.ctx.clone();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(1024.0, 700.0));
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        };
+        let mut sizes = Vec::new();
+
+        for mode in [
+            FileMode::Open,
+            FileMode::Import,
+            FileMode::Save,
+            FileMode::Export,
+        ] {
+            app.file_mode = mode;
+            app.file_dialog_needs_position = true;
+            for _ in 0..2 {
+                let mut output = ctx.run_pass(input.clone(), |_| file_dialog(&mut app));
+                output.textures_delta.clear();
+            }
+            let state = egui::AreaState::load(&ctx, egui::Id::unique(FILE_DIALOG_ID))
+                .expect("the shared file dialog should be rendered");
+            sizes.push((mode, state.rect().size()));
+        }
+
+        let expected = sizes[0].1.x;
+        for (mode, size) in sizes.iter().copied().skip(1) {
+            assert!(
+                (size.x - expected).abs() < 1.0,
+                "{mode:?} should reuse Open dialog width: expected {expected:.1}, got {size:?}"
+            );
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 

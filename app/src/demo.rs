@@ -142,7 +142,7 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
     let mut title = Obj::new(
         Shape::Text {
             at: Vec2::new(text_x, pad + hero_h * 0.26),
-            text: "FireCraft Studio".to_string(),
+            text: "FireCraft".to_string(),
             size: (hero_h * 0.18).clamp(32.0, 64.0),
             bold: true,
             italic: false,
@@ -304,7 +304,7 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
             min: cta_min,
             max: cta_max,
             url: "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment".to_string(),
-            alt: "Launch FireCraft Studio".to_string(),
+            alt: "Launch FireCraft".to_string(),
             target: "_blank".to_string(),
             format: "PNG32".to_string(),
             is_hotspot: false,

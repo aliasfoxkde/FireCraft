@@ -149,7 +149,7 @@ impl Tool {
             Tool::Text => "Text",
             Tool::Slice => "Slice",
             Tool::Hotspot => "Hotspot",
-            Tool::Picker => "Eyedropper",
+            Tool::Picker => "Color Picker",
             Tool::Fill => "Paint Bucket",
             Tool::Gradient => "Gradient",
         }
@@ -3534,7 +3534,7 @@ impl FireCraft {
         self.selected_layer = 0;
         self.select_single(None);
         self.pending_fit = true;
-        self.status = "Loaded FireCraft Studio 1920×1080 Brand & Feature Showcase".to_string();
+        self.status = "Loaded FireCraft 1920×1080 Brand & Feature Showcase".to_string();
     }
 
     // ---- File Browser & I/O ------------------------------------------------

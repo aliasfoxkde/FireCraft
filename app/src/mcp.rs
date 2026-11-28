@@ -671,7 +671,7 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
     match sub {
         "--help" | "-h" | "help" => {
             println!(
-                "FireCraft Studio v{} — Desktop GUI, Headless CLI & MCP Server",
+                "FireCraft v{} — Desktop GUI, Headless CLI & MCP Server",
                 env!("CARGO_PKG_VERSION")
             );
             println!("Usage:");

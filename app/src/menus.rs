@@ -413,7 +413,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .selected_text("Demos")
                 .show_ui(ui, |ui| {
                     ui.label(egui::RichText::new("EXAMPLES").small().strong().color(p.accent));
-                    if ui.button("Load Studio Showcase").clicked() {
+                    if ui.button("Load FireCraft Demo").clicked() {
                         app.load_demo_showcase();
                         ui.close();
                     }
@@ -1244,7 +1244,7 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "FireCraft Exchange (MCP / CLI)…", "") {
         app.show_mcp_dialog = true;
     }
-    if nav.row(ui, p, true, "Load Studio Showcase Demo", "") {
+    if nav.row(ui, p, true, "Load FireCraft Demo", "") {
         app.load_demo_showcase();
     }
     ui.separator();
@@ -1252,7 +1252,7 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_update_dialog = true;
         app.check_for_updates();
     }
-    if nav.row(ui, p, true, "About FireCraft CS6…", "") {
+    if nav.row(ui, p, true, "About FireCraft…", "") {
         app.show_about_dialog = true;
     }
 }
