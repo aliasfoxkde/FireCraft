@@ -27,6 +27,16 @@ Newest first.
   updated the feature inventory, architecture, glossary, and Fireworks gap audit. Task 53.4 remains
   open for browser/native live curve save/reopen, boolean/knife fidelity, operation matrix, and
   platform acceptance.
+- Aegis managed scan `47373024-9e97-4fd4-9dbf-620429d6b499` over the whole checkout exited 3 and its
+  16 MiB log cap truncated the JSON while scanning archived `.worktrees`/`investigation.cany`
+  evidence. A second managed scan of the changed Rust source only (`a15d7cc7-68be-4c80-9e2f-5ed29198c24c`)
+  completed analysis but exited 1 with 34 lexical findings: 31 `pci-cardholder-data` matches on
+  ordinary application `pan`/viewport identifiers and three `zip-code` matches on numeric canvas
+  size ranges. Diff-range matching found zero hits on added/changed lines. This is not a clean
+  repository-wide Aegis pass; raw scan logs remain in the local harness state and are not committed.
+- Committed and pushed as `f2fd70221ef649a33b4dcde5ac583e1dc6327bd7` on `fix/product-copy-claims`;
+  PR #77 is still a draft. Exact-head GitHub checks were triggered and were pending at this entry.
+  No release binary or deployment has been made from this commit.
 
 ## 2026-11-28 — follow-up to reported Tools, naming, dialogs, and clipboard failures
 
