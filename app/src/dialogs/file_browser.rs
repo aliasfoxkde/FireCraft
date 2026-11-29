@@ -212,7 +212,6 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                 .clicked()
                             {
                                 set_file_extension(app, fmt);
-                                app.doc.optimize.format = fmt.label().to_string();
                             }
                         }
                     });
@@ -245,7 +244,6 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                             .clicked()
                         {
                             set_file_extension(app, fmt);
-                            app.doc.optimize.format = fmt.label().to_string();
                         }
                     }
                 });
@@ -504,26 +502,29 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             confirm_now = true;
         }
     });
-    if !is_read {
+    if app.file_mode == FileMode::Export {
         ui.horizontal(|ui| {
             let format =
                 crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
-            if matches!(
-                format,
-                crate::formats::Format::Jpeg | crate::formats::Format::WebP
-            ) {
+            if format == crate::formats::Format::Jpeg {
                 ui.label(RichText::new("Quality").small().color(p.text_dim));
-                ui.add(egui::Slider::new(&mut app.doc.optimize.quality, 10..=100).suffix("%"));
+                ui.add(
+                    egui::Slider::new(&mut app.file_dialog_export_quality, 10..=100).suffix("%"),
+                );
                 ui.separator();
             }
-            if !matches!(
+            if matches!(
                 format,
-                crate::formats::Format::Svg | crate::formats::Format::Html
+                crate::formats::Format::Png
+                    | crate::formats::Format::Gif
+                    | crate::formats::Format::WebP
+                    | crate::formats::Format::Tiff
+                    | crate::formats::Format::Ico
             ) {
-                let mut trans = app.doc.page().transparent_bg;
-                if ui.checkbox(&mut trans, "Transparent background").changed() {
-                    app.doc.page_mut().transparent_bg = trans;
-                }
+                ui.checkbox(
+                    &mut app.file_dialog_export_transparent_bg,
+                    "Transparent background",
+                );
                 ui.separator();
             }
             ui.label(
@@ -703,6 +704,97 @@ mod tests {
         let mut output = ctx.run_ui(input, |ui| file_dialog_body(ui, app, &mut close_now));
         output.textures_delta.clear();
         output.shapes.len()
+    }
+
+    fn render_body_with_events(
+        app: &mut FireCraft,
+        events: Vec<egui::Event>,
+    ) -> (Vec<egui::epaint::ClippedShape>, bool) {
+        let ctx = app.ctx.clone();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::Vec2::new(1100.0, 760.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut close_now = false;
+        let mut output = ctx.run_ui(input, |ui| file_dialog_body(ui, app, &mut close_now));
+        output.textures_delta.clear();
+        (output.shapes, close_now)
+    }
+
+    fn text_bounds(shapes: &[egui::epaint::ClippedShape], text: &str) -> egui::Rect {
+        shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(shape) if shape.galley.text() == text => {
+                    Some(shape.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("dialog text {text:?} was not painted"))
+    }
+
+    fn click_at(
+        app: &mut FireCraft,
+        position: egui::Pos2,
+    ) -> (Vec<egui::epaint::ClippedShape>, bool) {
+        let modifiers = egui::Modifiers::NONE;
+        render_body_with_events(
+            app,
+            vec![
+                egui::Event::PointerMoved(position),
+                egui::Event::PointerButton {
+                    pos: position,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers,
+                },
+            ],
+        );
+        render_body_with_events(
+            app,
+            vec![
+                egui::Event::PointerMoved(position),
+                egui::Event::PointerButton {
+                    pos: position,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers,
+                },
+            ],
+        )
+    }
+
+    #[test]
+    fn cancelling_export_options_does_not_mutate_the_document() {
+        let mut app = app();
+        app.file_mode = FileMode::Export;
+        app.file_dialog_name = "image.png".into();
+        app.show_file_dialog = true;
+        app.doc.optimize.quality = 73;
+        app.doc.page_mut().transparent_bg = false;
+
+        let shapes = render_body_with_events(&mut app, Vec::new()).0;
+        let transparent = text_bounds(&shapes, "Transparent background");
+        let _ = click_at(&mut app, transparent.center());
+
+        assert!(app.file_dialog_export_transparent_bg);
+        assert_eq!(app.doc.optimize.quality, 73);
+        assert!(
+            !app.doc.page().transparent_bg,
+            "changing an export option must not mutate the working document before confirmation"
+        );
+
+        let shapes = render_body_with_events(&mut app, Vec::new()).0;
+        let cancel = text_bounds(&shapes, "Cancel");
+        let (shapes, close_now) = click_at(&mut app, cancel.center());
+        let _ = shapes;
+        assert!(close_now, "Cancel should close the file browser");
+        assert_eq!(app.doc.optimize.quality, 73);
+        assert!(!app.doc.page().transparent_bg);
     }
 
     #[test]
@@ -959,9 +1051,11 @@ mod tests {
     #[test]
     fn save_type_selection_replaces_the_extension_and_handles_empty_names() {
         let mut app = app();
+        app.doc.optimize.format = "PNG32".into();
         app.file_dialog_name = "poster.jpeg".into();
         set_file_extension(&mut app, Format::Png);
         assert_eq!(app.file_dialog_name, "poster.png");
+        assert_eq!(app.doc.optimize.format, "PNG32");
 
         app.file_dialog_name.clear();
         set_file_extension(&mut app, Format::Svg);

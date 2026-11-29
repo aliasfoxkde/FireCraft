@@ -142,6 +142,19 @@ impl FireCraft {
     }
 
     pub fn export_to(&mut self, path: &Path) -> Result<(), String> {
+        self.export_to_with_options(
+            path,
+            self.doc.optimize.quality,
+            self.doc.page().transparent_bg,
+        )
+    }
+
+    pub fn export_to_with_options(
+        &mut self,
+        path: &Path,
+        quality: u8,
+        transparent_bg: bool,
+    ) -> Result<(), String> {
         let format = crate::formats::Format::from_path(path);
         if !format.writeable() {
             let msg = format!(
@@ -151,7 +164,10 @@ impl FireCraft {
             self.status = msg.clone();
             return Err(msg);
         }
-        self.file_io.save(&self.doc, path)?;
+        let mut export_doc = self.doc.clone();
+        export_doc.optimize.quality = quality.clamp(10, 100);
+        export_doc.page_mut().transparent_bg = transparent_bg;
+        self.file_io.save(&export_doc, path)?;
         self.status = format!("Exported {}", path.display());
         Ok(())
     }
@@ -256,12 +272,36 @@ impl FireCraft {
     /// Encodes a document and asks the browser to download the bytes.
     #[cfg(target_arch = "wasm32")]
     pub fn save_browser_file(&mut self, path: &Path, mark_clean: bool) -> Result<(), String> {
+        let doc = self.doc.clone();
+        self.download_browser_document(path, &doc, mark_clean)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn export_browser_file_with_options(
+        &mut self,
+        path: &Path,
+        quality: u8,
+        transparent_bg: bool,
+    ) -> Result<(), String> {
+        let mut export_doc = self.doc.clone();
+        export_doc.optimize.quality = quality.clamp(10, 100);
+        export_doc.page_mut().transparent_bg = transparent_bg;
+        self.download_browser_document(path, &export_doc, false)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn download_browser_document(
+        &mut self,
+        path: &Path,
+        document: &Document,
+        mark_clean: bool,
+    ) -> Result<(), String> {
         let name = path
             .file_name()
             .and_then(|part| part.to_str())
             .ok_or_else(|| "Enter a valid file name".to_string())?;
         let format = crate::formats::Format::from_path(path);
-        let bytes = crate::formats::save_bytes(&self.doc, path)?;
+        let bytes = crate::formats::save_bytes(document, path)?;
         let mime = match format {
             crate::formats::Format::Svg => "image/svg+xml",
             crate::formats::Format::Html => "text/html",
@@ -601,6 +641,63 @@ mod tests {
         let bytes = std::fs::read(&path).unwrap();
         assert!(bytes.starts_with(b"\x89PNG"));
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn export_options_affect_the_export_without_mutating_document_settings() {
+        let mut app = FireCraft::new(None);
+        let path = temp("options.png");
+        app.doc.optimize.quality = 73;
+        app.doc.page_mut().transparent_bg = false;
+        app.doc.dirty = true;
+
+        app.export_to_with_options(&path, 42, true).unwrap();
+
+        let bytes = std::fs::read(&path).unwrap();
+        let exported = image::load_from_memory(&bytes)
+            .expect("PNG export should decode")
+            .to_rgba8();
+        assert_eq!(exported.get_pixel(0, 0).0[3], 0);
+        assert_eq!(app.doc.optimize.quality, 73);
+        assert!(!app.doc.page().transparent_bg);
+        assert!(app.doc.dirty, "export should not mark the document clean");
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn jpeg_export_quality_changes_encoded_output() {
+        let mut app = FireCraft::new(None);
+        let low_path = temp("quality-low.jpg");
+        let high_path = temp("quality-high.jpg");
+
+        app.export_to_with_options(&low_path, 10, false).unwrap();
+        app.export_to_with_options(&high_path, 100, false).unwrap();
+
+        let low_quality = std::fs::read(&low_path).unwrap();
+        let high_quality = std::fs::read(&high_path).unwrap();
+        let low_dqt = low_quality
+            .windows(2)
+            .position(|pair| pair == [0xff, 0xdb])
+            .expect("low-quality JPEG should contain a quantization table");
+        let high_dqt = high_quality
+            .windows(2)
+            .position(|pair| pair == [0xff, 0xdb])
+            .expect("high-quality JPEG should contain a quantization table");
+        assert_ne!(
+            &low_quality[low_dqt..low_dqt + 69],
+            &high_quality[high_dqt..high_dqt + 69]
+        );
+        assert_eq!(
+            image::load_from_memory(&low_quality).unwrap().dimensions(),
+            (1920, 1080)
+        );
+        assert_eq!(
+            image::load_from_memory(&high_quality).unwrap().dimensions(),
+            (1920, 1080)
+        );
+        assert_eq!(app.doc.optimize.quality, 90);
+        std::fs::remove_file(low_path).ok();
+        std::fs::remove_file(high_path).ok();
     }
 
     #[test]

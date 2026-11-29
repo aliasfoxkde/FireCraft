@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2026-11-28 — Export dialog Cancel isolation and JPEG quality
+
+- Reproduced the export dialog writing the transparent-background checkbox straight into the active
+  document before confirmation. Added a UI regression that failed on that behavior, then staged the
+  transparency and quality controls in the dialog. Save no longer presents export-only options, and
+  changing the output file type no longer overwrites the Optimize panel's document setting.
+- Export uses a cloned document with the chosen options. PNG transparency is applied to export
+  pixels while the original document's page, quality, and dirty state remain unchanged. JPEG now
+  uses the selected quality in its quantization tables; WebP quality is not shown because the current
+  encoder only writes lossless WebP.
+- Red/green regressions cover Cancel isolation, PNG transparency output, preserved document state, and
+  JPEG quality changing the actual output quantization table. Full local suite: 255 unit tests passed,
+  one ignored timing test; CLI 12, hygiene 5, MCP 10 passed. Strict all-target Clippy, rustfmt,
+  documentation/link checks, and the module hard-budget check pass. The module-size script still
+  reports existing files above its soft 1,200-line warning threshold, none above the hard budget.
+- Rebuilt optimized WASM (binary SHA-256
+  `a1b83805dbc990198dae86002606670a82b5788defa217f266732ea4b44cbce0`) and drove Export in
+  Chromium/Xvfb at 1360×860. Checked transparency, canceled without changing the white canvas, then
+  exported a 1920×1080 PNG whose corner pixel is `(0, 0, 0, 0)`. No browser page or console errors.
+  Screenshots and the output hash are in the [export dialog receipt](testing/browser-export-options-2026-11-28.md).
+- Windows/macOS, other browsers, narrow-viewport browser input, and browser JPEG-quality interaction
+  remain open. This local working-tree proof is not hosted CI, a release binary, or Cloudflare
+  deployment.
+
 ## 2026-11-28 — Tools footer layout and reachability regressions
 
 - Inspected the current compact footer implementation. The 32 px inner rail uses one overflow

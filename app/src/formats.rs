@@ -1291,9 +1291,18 @@ pub fn save_bytes(doc: &Document, path: &Path) -> Result<Vec<u8>, String> {
                 Format::Jpeg | Format::Bmp => image::DynamicImage::ImageRgb8(dyn_img.to_rgb8()),
                 _ => image::DynamicImage::ImageRgba8(dyn_img.to_rgba8()),
             };
-            raster
-                .write_to(&mut output, image_format)
+            if format == Format::Jpeg {
+                image::codecs::jpeg::JpegEncoder::new_with_quality(
+                    &mut output,
+                    doc.optimize.quality.clamp(1, 100),
+                )
+                .encode_image(&raster)
                 .map_err(|e| format!("Could not encode the file: {e}"))?;
+            } else {
+                raster
+                    .write_to(&mut output, image_format)
+                    .map_err(|e| format!("Could not encode the file: {e}"))?;
+            }
             let mut bytes = output.into_inner();
             // A `.fw.png` is a normal page-bounded PNG plus an embedded, versioned project
             // payload. Reopening it restores layers, states, symbols, styles, and objects that

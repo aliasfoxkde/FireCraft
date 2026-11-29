@@ -613,6 +613,8 @@ pub struct FireCraft {
     pub file_dialog_dir: PathBuf,
     pub file_dialog_entries: Vec<PathBuf>,
     pub file_dialog_name: String,
+    pub file_dialog_export_quality: u8,
+    pub file_dialog_export_transparent_bg: bool,
     pub file_dialog_address: String,
     pub file_dialog_filter: String,
     pub file_dialog_type_filter: usize,
@@ -806,6 +808,8 @@ impl FireCraft {
             file_dialog_dir: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
             file_dialog_entries: Vec::new(),
             file_dialog_name: String::new(),
+            file_dialog_export_quality: 90,
+            file_dialog_export_transparent_bg: false,
             file_dialog_address: String::new(),
             file_dialog_filter: String::new(),
             file_dialog_type_filter: 0,
@@ -3612,6 +3616,8 @@ impl FireCraft {
 
     pub fn begin_file_dialog(&mut self, mode: FileMode) {
         self.file_mode = mode;
+        self.file_dialog_export_quality = self.doc.optimize.quality;
+        self.file_dialog_export_transparent_bg = self.doc.page().transparent_bg;
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
             self.show_file_dialog = false;
@@ -3670,6 +3676,8 @@ impl FireCraft {
             return;
         }
         let path = self.file_dialog_dir.join(self.file_dialog_name.trim());
+        let export_quality = self.file_dialog_export_quality;
+        let export_transparent_bg = self.file_dialog_export_transparent_bg;
         let result = match self.file_mode {
             #[cfg(target_arch = "wasm32")]
             FileMode::Open | FileMode::Import => {
@@ -3678,7 +3686,9 @@ impl FireCraft {
             #[cfg(target_arch = "wasm32")]
             FileMode::Save => self.save_browser_file(&path, true),
             #[cfg(target_arch = "wasm32")]
-            FileMode::Export => self.save_browser_file(&path, false),
+            FileMode::Export => {
+                self.export_browser_file_with_options(&path, export_quality, export_transparent_bg)
+            }
             #[cfg(not(target_arch = "wasm32"))]
             FileMode::Open => self
                 .run_file_intent(FileIntent::Open(path.clone()))
@@ -3690,7 +3700,9 @@ impl FireCraft {
             #[cfg(not(target_arch = "wasm32"))]
             FileMode::Import => self.import_path(&path),
             #[cfg(not(target_arch = "wasm32"))]
-            FileMode::Export => self.export_to(&path),
+            FileMode::Export => {
+                self.export_to_with_options(&path, export_quality, export_transparent_bg)
+            }
         };
         if result.is_ok() {
             self.show_file_dialog = false;
