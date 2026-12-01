@@ -4,7 +4,7 @@
 //! any DPI, and identical on desktop and wasm.
 
 //! The icon *set* is third-party (Phosphor, MIT — see
-//! `assets/icons/LICENSE-phosphor.txt` and the row in
+//! `assets/icons-phosphor/LICENSE` and the row in
 //! `docs/ATTRIBUTION.md`); the tool->icon mapping is `FireCraft`'s own.
 
 use std::collections::HashMap;

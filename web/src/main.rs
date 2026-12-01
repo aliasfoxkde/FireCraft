@@ -131,24 +131,27 @@ pub async fn start() -> Result<(), wasm_bindgen::JsValue> {
     let _ = body.append_child(&input);
 
     let input_runner = runner.clone();
+    let picker_input = input.clone();
     let input_callback = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || {
         let runner = input_runner.clone();
+        let input = picker_input.clone();
+        let importing = input.get_attribute("data-firecraft-import").as_deref() == Some("true");
+        let _ = input.remove_attribute("data-firecraft-import");
+        let Some(file) = input.files().and_then(|files| files.get(0)) else {
+            return;
+        };
+        let name = file.name();
+        // Reset first so picking the same file twice re-fires.
+        input.set_value("");
         wasm_bindgen_futures::spawn_local(async move {
-            let picked = web_sys::window()
-                .and_then(|window| window.document())
-                .and_then(|document| document.get_element_by_id("firecraft-file-input"))
-                .and_then(|input| input.dyn_into::<web_sys::HtmlInputElement>().ok());
-            let Some(input) = picked else {
-                return;
-            };
-            let Some(file) = input.files().and_then(|files| files.get(0)) else {
-                return;
-            };
-            // Reset first so picking the same file twice re-fires.
-            input.set_value("");
             match wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
                 Ok(value) => match value.dyn_into::<js_sys::ArrayBuffer>() {
-                    Ok(buffer) => open_bytes(&runner, &js_sys::Uint8Array::new(&buffer).to_vec()),
+                    Ok(buffer) => open_picker_bytes(
+                        &runner,
+                        &js_sys::Uint8Array::new(&buffer).to_vec(),
+                        &name,
+                        importing,
+                    ),
                     Err(_) => {
                         reply_status("opened", false, Some("picked file is not an ArrayBuffer"))
                     }
@@ -161,6 +164,14 @@ pub async fn start() -> Result<(), wasm_bindgen::JsValue> {
         input.add_event_listener_with_callback("change", input_callback.as_ref().unchecked_ref());
     // The listener must outlive this function — leak it deliberately.
     input_callback.forget();
+
+    let cancel_input = input.clone();
+    let cancel_callback = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || {
+        let _ = cancel_input.remove_attribute("data-firecraft-import");
+    });
+    let _ =
+        input.add_event_listener_with_callback("cancel", cancel_callback.as_ref().unchecked_ref());
+    cancel_callback.forget();
 
     // postMessage bridge.
     let message_runner = runner.clone();
@@ -224,9 +235,10 @@ pub async fn start() -> Result<(), wasm_bindgen::JsValue> {
 
     // Drop sink: the shell's drag-and-drop handler hands us the
     // dropped-file handle (the read is async on the web); the bytes
-    // load through the same `load_document_bytes` door the bridge's
-    // openDocument uses, with a repaint so the result is visible
-    // immediately.
+    // load through the byte-import path (raster input is placed on an
+    // existing drawing), with a repaint so the result is visible
+    // immediately. Explicit Open pickers and bridge messages use the
+    // tab-preserving Open lifecycle instead.
     let drop_runner = runner.clone();
     app::shell::Shell::set_drop_sink(std::rc::Rc::new(move |file, ctx| {
         let runner = drop_runner.clone();
@@ -297,8 +309,35 @@ fn base64_decode(text: &str) -> Result<Vec<u8>, base64::DecodeError> {
 
 /// Loads document bytes into the shell through the standard read path.
 #[cfg(target_arch = "wasm32")]
-fn open_bytes(runner: &std::rc::Rc<eframe::WebRunner>, bytes: &[u8]) {
-    match with_app(runner, |shell| shell.load_document_bytes(bytes)) {
+fn open_bytes(runner: &std::rc::Rc<eframe::WebRunner>, bytes: &[u8], name: &str) {
+    match with_app(runner, |shell| {
+        shell.load_picked_document_bytes(bytes, name)
+    }) {
+        Some(Ok(())) => reply_status("opened", true, None),
+        Some(Err(error)) => reply_status("opened", false, Some(&error.to_string())),
+        None => reply_status("opened", false, Some("app is not running")),
+    }
+}
+
+/// Applies the picker-specific intent and filename after asynchronous
+/// browser file reading succeeds.
+#[cfg(target_arch = "wasm32")]
+fn open_picker_bytes(
+    runner: &std::rc::Rc<eframe::WebRunner>,
+    bytes: &[u8],
+    name: &str,
+    importing: bool,
+) {
+    let result = with_app(runner, |shell| {
+        if importing {
+            shell
+                .import_raster_bytes(bytes, name)
+                .map(|dimensions| shell.status = format!("imported {name} ({dimensions})"))
+        } else {
+            shell.load_picked_document_bytes(bytes, name)
+        }
+    });
+    match result {
         Some(Ok(())) => reply_status("opened", true, None),
         Some(Err(error)) => reply_status("opened", false, Some(&error.to_string())),
         None => reply_status("opened", false, Some("app is not running")),
@@ -322,7 +361,11 @@ fn handle_message(runner: &std::rc::Rc<eframe::WebRunner>, event: &web_sys::Mess
     }
 
     if let Some(buffer) = data.dyn_ref::<js_sys::ArrayBuffer>() {
-        open_bytes(runner, &js_sys::Uint8Array::new(buffer).to_vec());
+        open_bytes(
+            runner,
+            &js_sys::Uint8Array::new(buffer).to_vec(),
+            "untitled",
+        );
         return;
     }
 
@@ -340,7 +383,13 @@ fn handle_message(runner: &std::rc::Rc<eframe::WebRunner>, event: &web_sys::Mess
                 .and_then(|value| value.dyn_into::<js_sys::ArrayBuffer>().ok())
                 .map(|buffer| js_sys::Uint8Array::new(&buffer).to_vec());
             match bytes {
-                Some(bytes) => open_bytes(runner, &bytes),
+                Some(bytes) => {
+                    let name = js_sys::Reflect::get(&data, &JsValue::from_str("name"))
+                        .ok()
+                        .and_then(|value| value.as_string())
+                        .unwrap_or_else(|| "untitled".to_owned());
+                    open_bytes(runner, &bytes, &name);
+                }
                 None => reply_status(
                     "opened",
                     false,

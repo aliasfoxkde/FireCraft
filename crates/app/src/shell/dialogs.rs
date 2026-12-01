@@ -1,7 +1,6 @@
 //! Dialog types and the import/export plumbing on [`Shell`].
 
 use super::*;
-use engine::EngineError;
 
 /// Desktop file routing for v1: the open/save path comes from
 /// `FIRECRAFT_DOC` (default `untitled.fw.png` in the working
@@ -192,229 +191,6 @@ impl Default for PageSetupDialog {
 }
 
 impl Shell {
-    /// Whether the current document holds anything — the test that
-    /// separates "open this file" from "place this file".
-    pub(super) fn document_has_content(&self) -> bool {
-        self.editor
-            .current_cell()
-            .is_some_and(|cell| !cell.elements.is_empty())
-    }
-
-    /// Places a raster into the current document as a new image
-    /// object (CS6's File → Import): at its natural size, centred on
-    /// the page canvas, scaled down to fit when it is larger than the
-    /// canvas.
-    pub(super) fn place_raster_into_document(
-        &mut self,
-        bytes: &[u8],
-        name: &str,
-    ) -> Result<(), String> {
-        let decoded = io::raster::decode(bytes).map_err(|error| error.to_string())?;
-        let canvas = self
-            .editor
-            .document()
-            .pages
-            .get(self.editor.page)
-            .map(|page| {
-                geom::Rect::new(
-                    page.info.canvas.x,
-                    page.info.canvas.y,
-                    page.info.canvas.x + page.info.canvas.width,
-                    page.info.canvas.y + page.info.canvas.height,
-                )
-            })
-            .ok_or_else(|| "no page to place into".to_owned())?;
-        let image = geom::Rect::new(
-            0.0,
-            0.0,
-            f64::from(decoded.width),
-            f64::from(decoded.height),
-        );
-        // The placement rectangle: the canvas when the image has to be
-        // scaled, otherwise a degenerate rectangle at the centred
-        // top-left corner (the unscaled placement law).
-        let (bounds, maintain_aspect_ratio) =
-            if image.width() > canvas.width() || image.height() > canvas.height() {
-                (
-                    serde_json::json!({
-                        "left": canvas.x0,
-                        "top": canvas.y0,
-                        "right": canvas.x1,
-                        "bottom": canvas.y1,
-                    }),
-                    true,
-                )
-            } else {
-                (
-                    serde_json::json!({
-                        "left": canvas.x0 + (canvas.width() - image.width()) / 2.0,
-                        "top": canvas.y0 + (canvas.height() - image.height()) / 2.0,
-                        "right": canvas.x0 + (canvas.width() - image.width()) / 2.0,
-                        "bottom": canvas.y0 + (canvas.height() - image.height()) / 2.0,
-                    }),
-                    true,
-                )
-            };
-        let payload = serde_json::json!({
-            "width": decoded.width,
-            "height": decoded.height,
-            "pixels": base64::engine::general_purpose::STANDARD.encode(&decoded.rgba),
-            "bounds": bounds,
-            "maintain_aspect_ratio": maintain_aspect_ratio,
-            "page": self.editor.page,
-            "layer": self.editor.active_layer(),
-            "cell": self.editor.frame,
-            "name": name,
-        });
-        self.editor
-            .apply("bitmap.importFile", payload)
-            .map_err(|error| error.to_string())
-    }
-
-    /// File → Import…: place a raster into the current document, on
-    /// the active layer.
-    pub(super) fn import_raster_dialog(&mut self) {
-        let Some(path) = self.dialogs.open_path(
-            "Import image",
-            &[
-                (
-                    "Images".to_owned(),
-                    vec![
-                        "png".to_owned(),
-                        "jpg".to_owned(),
-                        "jpeg".to_owned(),
-                        "gif".to_owned(),
-                        "bmp".to_owned(),
-                        "tif".to_owned(),
-                        "tiff".to_owned(),
-                        "webp".to_owned(),
-                        "avif".to_owned(),
-                        "heic".to_owned(),
-                    ],
-                ),
-                ("SVG".to_owned(), vec!["svg".to_owned()]),
-                (
-                    "PSD/AI".to_owned(),
-                    vec!["psd".to_owned(), "psb".to_owned(), "ai".to_owned()],
-                ),
-            ],
-        ) else {
-            return;
-        };
-        let bytes = match self.fs.read_file(&path).map_err(|e| e.to_string()) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                self.status = format!("import failed: {error}");
-                return;
-            }
-        };
-        let name = std::path::Path::new(&path)
-            .file_name()
-            .map_or_else(|| path.clone(), |name| name.to_string_lossy().into_owned());
-        match self.import_raster(&bytes, &name) {
-            Ok(placed) => {
-                self.status = format!("imported {name} ({placed})");
-            }
-            Err(error) => {
-                self.status = format!("import failed: {error}");
-            }
-        }
-    }
-
-    /// Decodes `bytes` and places the raster on the active layer of
-    /// the current page. A source larger than the canvas is scaled to
-    /// fit it (aspect kept); a smaller one lands unscaled at the
-    /// canvas corner, the way CS6 imports it.
-    pub(super) fn import_raster(&mut self, bytes: &[u8], name: &str) -> Result<String, String> {
-        let decoded = io::raster::decode(bytes).map_err(|error| error.to_string())?;
-        let (page, layer, cell) = (
-            self.editor.page,
-            self.editor.active_layer(),
-            self.editor.frame,
-        );
-        let canvas = self
-            .editor
-            .document()
-            .pages
-            .get(page)
-            .map(|page| page.info.canvas.clone())
-            .ok_or_else(|| "the document has no such page".to_owned())?;
-        let fits =
-            f64::from(decoded.width) <= canvas.width && f64::from(decoded.height) <= canvas.height;
-        let bounds = if fits {
-            // A degenerate rectangle places the file unscaled with
-            // its top-left corner at that point.
-            serde_json::json!({
-                "left": canvas.x,
-                "top": canvas.y,
-                "right": canvas.x,
-                "bottom": canvas.y,
-            })
-        } else {
-            serde_json::json!({
-                "left": canvas.x,
-                "top": canvas.y,
-                "right": canvas.x + canvas.width,
-                "bottom": canvas.y + canvas.height,
-            })
-        };
-        let payload = serde_json::json!({
-            "width": decoded.width,
-            "height": decoded.height,
-            "pixels": base64::engine::general_purpose::STANDARD.encode(&decoded.rgba),
-            "bounds": bounds,
-            "maintain_aspect_ratio": true,
-            "page": page,
-            "layer": layer,
-            "cell": cell,
-            "name": name,
-        });
-        self.editor
-            .apply("bitmap.importFile", payload)
-            .map_err(|error| error.to_string())?;
-        Ok(format!("{}x{}", decoded.width, decoded.height))
-    }
-
-    /// Opens a plain raster as its own document: a fresh one-page
-    /// document whose canvas matches the image, with the image on the
-    /// page's layer.
-    pub(super) fn open_raster_document(&mut self, bytes: &[u8], name: &str) -> Result<(), String> {
-        let decoded = io::raster::decode(bytes).map_err(|error| error.to_string())?;
-        let mut editor = Editor::untitled();
-        let _ = editor.apply(
-            "page.setCanvasSize",
-            serde_json::json!({
-                "page": 0,
-                "width": decoded.width,
-                "height": decoded.height,
-            }),
-        );
-        let payload = serde_json::json!({
-            "width": decoded.width,
-            "height": decoded.height,
-            "pixels": base64::engine::general_purpose::STANDARD.encode(&decoded.rgba),
-            "bounds": {
-                "left": 0.0,
-                "top": 0.0,
-                "right": 0.0,
-                "bottom": 0.0,
-            },
-            "maintain_aspect_ratio": true,
-            "page": 0,
-            "layer": 0,
-            "cell": 0,
-            "name": name,
-        });
-        editor
-            .apply("bitmap.importFile", payload)
-            .map_err(|error| error.to_string())?;
-        // The construction applies are not user edits: a just-opened
-        // file is clean, or Close would refuse it.
-        editor.session.mark_clean();
-        self.editor = editor;
-        Ok(())
-    }
-
     /// The Web Layer panel: the page's slices and hotspots with link
     /// editing (`slice.setLink`) and the foreground/background toggle
     /// (`slice.setType`). Snapshots the web objects first so the edit
@@ -639,488 +415,6 @@ impl Shell {
         self.export_dialog = Some(dialog);
     }
 
-    /// The Numeric Transform dialog: per-field scale/rotate/skew,
-    /// applied to the live selection as one composed transaction step.
-    pub(super) fn numeric_transform_dialog_ui(&mut self, ui: &mut egui::Ui) {
-        let Some(mut dialog) = self.numeric_transform.take() else {
-            return;
-        };
-        egui::Grid::new("numeric_transform")
-            .num_columns(2)
-            .spacing([8.0, 6.0])
-            .show(ui, |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut dialog.scale_x)
-                        .range(0.0..=10_000.0)
-                        .suffix("%"),
-                );
-                ui.label("Scale X");
-                if dialog.uniform {
-                    dialog.scale_y = dialog.scale_x;
-                }
-                ui.add_enabled(
-                    !dialog.uniform,
-                    egui::DragValue::new(&mut dialog.scale_y)
-                        .range(0.0..=10_000.0)
-                        .suffix("%"),
-                );
-                ui.label("Scale Y");
-                ui.checkbox(&mut dialog.uniform, "Uniform");
-                ui.add(
-                    egui::DragValue::new(&mut dialog.rotate)
-                        .range(-360.0..=360.0)
-                        .suffix("°"),
-                );
-                ui.label("Rotate");
-                ui.add(
-                    egui::DragValue::new(&mut dialog.skew_x)
-                        .range(-89.0..=89.0)
-                        .suffix("°"),
-                );
-                ui.label("Skew X");
-                ui.add(
-                    egui::DragValue::new(&mut dialog.skew_y)
-                        .range(-89.0..=89.0)
-                        .suffix("°"),
-                );
-                ui.label("Skew Y");
-            });
-        ui.separator();
-        ui.horizontal(|ui| {
-            if ui.button("OK").clicked() {
-                self.apply_numeric_transform(&dialog);
-            } else {
-                self.status = "numeric transform cancelled".to_owned();
-            }
-        });
-        self.numeric_transform = Some(dialog);
-    }
-
-    /// The Scale To dialog: the selection's exact target width and
-    /// height in pixels. OK applies `object.resize`; Cancel closes
-    /// without touching the document.
-    pub(super) fn scale_to_dialog_ui(&mut self, ui: &mut egui::Ui) {
-        let Some(dialog) = self.scale_to.take() else {
-            return;
-        };
-        let mut dialog = dialog;
-        let mut apply = false;
-        egui::Grid::new("scale_to")
-            .num_columns(2)
-            .spacing([8.0, 6.0])
-            .show(ui, |ui| {
-                ui.add(egui::DragValue::new(&mut dialog.width).range(1.0..=100_000.0));
-                ui.label("Width");
-                ui.add(egui::DragValue::new(&mut dialog.height).range(1.0..=100_000.0));
-                ui.label("Height");
-            });
-        ui.separator();
-        ui.horizontal(|ui| {
-            apply |= ui.button("OK").clicked();
-            if ui.button("Cancel").clicked() {
-                self.status = "scale to cancelled".to_owned();
-            }
-        });
-        if apply {
-            self.apply_scale_to(&dialog);
-            return;
-        }
-        self.scale_to = Some(dialog);
-    }
-
-    /// Resizes the selection to the dialog's exact box — CS6 keeps
-    /// the top-left corner in place (`object.resize`). A refusal
-    /// lands on the status line; the dialog closes either way.
-    pub(super) fn apply_scale_to(&mut self, dialog: &ScaleToDialog) {
-        self.scale_to = None;
-        let ids = self.editor.live_selection();
-        if ids.is_empty() {
-            self.status = "nothing selected".to_owned();
-            return;
-        }
-        if self.run_command(
-            "object.resize",
-            serde_json::json!({
-                "ids": ids,
-                "width": dialog.width,
-                "height": dialog.height,
-            }),
-        ) {
-            self.status = format!("selection resized to {}×{}", dialog.width, dialog.height);
-        }
-    }
-
-    /// The confirm dialog: the question, and Yes/No. Yes runs the
-    /// action; No closes without touching the document.
-    pub(super) fn confirm_dialog_ui(&mut self, ui: &mut egui::Ui) {
-        let Some(dialog) = self.confirm.take() else {
-            return;
-        };
-        ui.label(&dialog.question);
-        ui.separator();
-        let mut confirmed = false;
-        let mut declined = false;
-        ui.horizontal(|ui| {
-            confirmed = ui.button("Yes").clicked();
-            declined |= ui.button("No").clicked();
-        });
-        if confirmed {
-            self.run_confirm(dialog.action);
-            return;
-        }
-        if !declined {
-            self.confirm = Some(dialog);
-        } else {
-            self.status = "cancelled".to_owned();
-        }
-    }
-
-    /// Runs a confirmed action. The dialog has already closed, so a
-    /// refusal lands on the status line with nothing left open.
-    pub(super) fn run_confirm(&mut self, action: ConfirmAction) {
-        match action {
-            ConfirmAction::DeleteAll => {
-                if self.run_command("document.deleteAllInDocument", serde_json::json!({})) {
-                    self.status = "every object in the document deleted".to_owned();
-                    // The old selection ids no longer resolve;
-                    // clear the view so no panel reads them.
-                    self.editor.set_selection(Vec::new());
-                }
-            }
-        }
-    }
-
-    /// The Feather dialog: the radius slider over the active pixel
-    /// selection. OK applies `bitmap.feather` and closes; Cancel
-    /// closes without touching the document.
-    pub(super) fn feather_dialog_ui(&mut self, ui: &mut egui::Ui) {
-        let Some(dialog) = self.feather.take() else {
-            return;
-        };
-        let mut radius = f32::from(dialog.radius);
-        let mut apply = false;
-        ui.add(egui::Slider::new(&mut radius, 1.0..=64.0).text("feather radius"));
-        let dialog = FeatherDialog {
-            radius: radius.round().clamp(1.0, 64.0) as u8,
-        };
-        ui.separator();
-        ui.horizontal(|ui| {
-            apply |= ui.button("OK").clicked();
-            if ui.button("Cancel").clicked() {
-                self.feather = None;
-                self.status = "feather cancelled".to_owned();
-            }
-        });
-        if apply {
-            self.feather = None;
-            self.apply_feather(dialog.radius);
-            return;
-        }
-        self.feather = Some(dialog);
-    }
-
-    /// Applies the feather radius to the active pixel selection and
-    /// records the radius as the next dialog's default. The dialog
-    /// closes either way — a refusal lands on the status line.
-    pub(super) fn apply_feather(&mut self, radius: u8) {
-        self.feather = None;
-        if let Err(error) = self.editor.feather_selection(radius) {
-            self.status = format!("feather failed: {error}");
-            return;
-        }
-        self.editor.feather_radius = radius;
-        self.status = format!("feathered selection by {radius}px");
-    }
-
-    /// The Canvas Size dialog: absolute width/height plus the CS6
-    /// 3×3 anchor grid. OK applies `page.setCanvasSize` to page 0
-    /// (the shell is single-page); Cancel closes without touching
-    /// the document.
-    pub(super) fn canvas_size_dialog_ui(&mut self, ui: &mut egui::Ui) {
-        let Some(dialog) = self.canvas_size.take() else {
-            return;
-        };
-        let mut dialog = dialog;
-        egui::Grid::new("canvas_size")
-            .num_columns(2)
-            .spacing([8.0, 6.0])
-            .show(ui, |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut dialog.width)
-                        .range(1.0..=65_535.0)
-                        .suffix(" px"),
-                );
-                ui.label("Width");
-                ui.add(
-                    egui::DragValue::new(&mut dialog.height)
-                        .range(1.0..=65_535.0)
-                        .suffix(" px"),
-                );
-                ui.label("Height");
-            });
-        ui.separator();
-        ui.label("Anchor");
-        ui.horizontal(|ui| {
-            for (row, label) in ["top", "middle", "bottom"].iter().enumerate() {
-                ui.vertical(|ui| {
-                    ui.set_min_width(60.0);
-                    for (col, _) in ["left", "center", "right"].iter().enumerate() {
-                        let selected = dialog.anchor_x == col && dialog.anchor_y == row;
-                        if ui.selectable_label(selected, *label).clicked() {
-                            dialog.anchor_x = col;
-                            dialog.anchor_y = row;
-                        }
-                    }
-                });
-            }
-        });
-        ui.separator();
-        let mut apply = false;
-        ui.horizontal(|ui| {
-            apply |= ui.button("OK").clicked();
-            if ui.button("Cancel").clicked() {
-                self.canvas_size = None;
-                self.status = "canvas size cancelled".to_owned();
-            }
-        });
-        if apply {
-            self.canvas_size = None;
-            self.apply_canvas_size(&dialog);
-            return;
-        }
-        self.canvas_size = Some(dialog);
-    }
-
-    /// Applies the canvas resize anchored per the dialog's grid:
-    /// the anchor corner stays fixed while the opposite edges move,
-    /// and every page-0 object shifts by the same offset (CS6
-    /// `dom.setDocumentCanvasSize` behavior).
-    pub(super) fn apply_canvas_size(&mut self, dialog: &CanvasSizeDialog) {
-        self.canvas_size = None;
-        let document = self.editor.session.document();
-        let canvas = &document.pages[0].info.canvas;
-        let dx = dialog.width - canvas.width;
-        let dy = dialog.height - canvas.height;
-        // Fraction of the growth that lands left/above the fixed anchor.
-        let (fx, fy) = match (dialog.anchor_x, dialog.anchor_y) {
-            (0, 0) => (0.0, 0.0),
-            (1, 0) => (0.5, 0.0),
-            (2, 0) => (1.0, 0.0),
-            (0, 1) => (0.0, 0.5),
-            (1, 1) => (0.5, 0.5),
-            (2, 1) => (1.0, 0.5),
-            (0, 2) => (0.0, 1.0),
-            (1, 2) => (0.5, 1.0),
-            _ => (1.0, 1.0),
-        };
-        let shift_x = -dx * fx;
-        let shift_y = -dy * fy;
-        let ids: Vec<_> = document.pages[0]
-            .layers
-            .layers
-            .iter()
-            .flat_map(|layer| &layer.cells)
-            .flat_map(|cell| &cell.elements)
-            .copied()
-            .collect();
-        if !self.run_command(
-            "page.setCanvasSize",
-            serde_json::json!({"page": 0, "width": dialog.width, "height": dialog.height}),
-        ) {
-            return;
-        }
-        if !(shift_x == 0.0 && shift_y == 0.0) && !ids.is_empty() {
-            self.run_command(
-                "object.translate",
-                serde_json::json!({"ids": ids, "dx": shift_x, "dy": shift_y}),
-            );
-        }
-        self.status = format!("canvas resized to {} × {}", dialog.width, dialog.height);
-    }
-
-    /// The Image Size dialog: target width/height plus the document
-    /// resolution. OK applies `document.setImageSize`; Cancel closes
-    /// without touching the document.
-    pub(super) fn image_size_dialog_ui(&mut self, ui: &mut egui::Ui) {
-        let Some(dialog) = self.image_size.take() else {
-            return;
-        };
-        let mut dialog = dialog;
-        egui::Grid::new("image_size")
-            .num_columns(2)
-            .spacing([8.0, 6.0])
-            .show(ui, |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut dialog.width)
-                        .range(1.0..=65_535.0)
-                        .suffix(" px"),
-                );
-                ui.label("Width");
-                ui.add(
-                    egui::DragValue::new(&mut dialog.height)
-                        .range(1.0..=65_535.0)
-                        .suffix(" px"),
-                );
-                ui.label("Height");
-                ui.add(egui::DragValue::new(&mut dialog.resolution).range(1.0..=10_000.0));
-                ui.horizontal(|ui| {
-                    if ui.selectable_label(!dialog.unit_cm, "px/in").clicked() {
-                        dialog.unit_cm = false;
-                    }
-                    if ui.selectable_label(dialog.unit_cm, "px/cm").clicked() {
-                        dialog.unit_cm = true;
-                    }
-                });
-                ui.label("Resolution");
-            });
-        ui.separator();
-        let mut apply = false;
-        ui.horizontal(|ui| {
-            apply |= ui.button("OK").clicked();
-            if ui.button("Cancel").clicked() {
-                self.image_size = None;
-                self.status = "image size cancelled".to_owned();
-            }
-        });
-        if apply {
-            self.image_size = None;
-            self.apply_image_size(&dialog);
-            return;
-        }
-        self.image_size = Some(dialog);
-    }
-
-    /// Applies the image-size scale: the target rect is the new
-    /// document bounds (left/top-anchored, the corpus `BatchTemplate`
-    /// convention) and the resolution rides along.
-    pub(super) fn apply_image_size(&mut self, dialog: &ImageSizeDialog) {
-        self.image_size = None;
-        if self.run_command(
-            "document.setImageSize",
-            serde_json::json!({
-                "rect": {
-                    "left": 0.0, "top": 0.0,
-                    "right": dialog.width, "bottom": dialog.height,
-                },
-                "resolution": dialog.resolution,
-                "unit": if dialog.unit_cm { "cm" } else { "inch" },
-                "page": 0,
-            }),
-        ) {
-            self.status = format!(
-                "image resized to {} × {} @ {} px/{}",
-                dialog.width,
-                dialog.height,
-                dialog.resolution,
-                if dialog.unit_cm { "cm" } else { "in" }
-            );
-        }
-    }
-
-    /// The Canvas Color dialog: an egui color picker over the
-    /// document matte. OK applies `document.setCanvasColor`; Cancel
-    /// closes without touching the document.
-    pub(super) fn canvas_color_dialog_ui(&mut self, ui: &mut egui::Ui) {
-        let Some(dialog) = self.canvas_color.take() else {
-            return;
-        };
-        let mut dialog = dialog;
-        let mut color = egui::Color32::from_rgb(dialog.color[0], dialog.color[1], dialog.color[2]);
-        ui.horizontal(|ui| {
-            ui.label("Canvas color");
-            ui.color_edit_button_srgba(&mut color);
-        });
-        dialog.color = [color.r(), color.g(), color.b()];
-        ui.separator();
-        let mut apply = false;
-        ui.horizontal(|ui| {
-            apply |= ui.button("OK").clicked();
-            if ui.button("Cancel").clicked() {
-                self.canvas_color = None;
-                self.status = "canvas color cancelled".to_owned();
-            }
-        });
-        if apply {
-            self.canvas_color = None;
-            self.apply_canvas_color(&dialog);
-            return;
-        }
-        self.canvas_color = Some(dialog);
-    }
-
-    /// Applies the matte color document-wide (one undo step).
-    pub(super) fn apply_canvas_color(&mut self, dialog: &CanvasColorDialog) {
-        self.canvas_color = None;
-        let [r, g, b] = dialog.color;
-        // ABGR raw: fully opaque, R in the low byte.
-        let raw = 0xFF00_0000 | (u32::from(b) << 16) | (u32::from(g) << 8) | u32::from(r);
-        if self.run_command(
-            "document.setCanvasColor",
-            serde_json::json!({"color_raw": raw as i64}),
-        ) {
-            self.status = "canvas color set".to_owned();
-        }
-    }
-
-    /// Composes scale → rotate → skew about the selection bounds
-    /// center and applies the three commands inside one "Transform"
-    /// transaction — one undo step for the whole dialog.
-    pub(super) fn apply_numeric_transform(&mut self, dialog: &NumericTransformDialog) {
-        let ids = self.editor.live_selection();
-        if ids.is_empty() {
-            self.status = "nothing selected".to_owned();
-            return;
-        }
-        if self.editor.session.begin_transaction("Transform").is_err() {
-            self.status = "transform failed: a transaction is already open".to_owned();
-            return;
-        }
-        let result = (|| -> Result<(), EngineError> {
-            let (sx, sy) = (
-                dialog.scale_x / 100.0,
-                if dialog.uniform {
-                    dialog.scale_x / 100.0
-                } else {
-                    dialog.scale_y / 100.0
-                },
-            );
-            if (sx - 1.0).abs() > 1e-9 || (sy - 1.0).abs() > 1e-9 {
-                self.editor.session.apply_delta(
-                    "object.scale",
-                    serde_json::json!({ "ids": ids, "sx": sx, "sy": sy, "pivot": null }),
-                )?;
-            }
-            if dialog.rotate.abs() > 1e-9 {
-                self.editor.session.apply_delta(
-                    "object.rotate",
-                    serde_json::json!({ "ids": ids, "degrees": dialog.rotate, "pivot": null }),
-                )?;
-            }
-            if dialog.skew_x.abs() > 1e-9 || dialog.skew_y.abs() > 1e-9 {
-                self.editor.session.apply_delta(
-                    "object.skew",
-                    serde_json::json!({
-                        "ids": ids,
-                        "skew_x": dialog.skew_x, "skew_y": dialog.skew_y,
-                        "pivot": null,
-                    }),
-                )?;
-            }
-            Ok(())
-        })();
-        match result {
-            Ok(()) => {
-                let _ = self.editor.session.commit_transaction();
-                self.numeric_transform = None;
-                self.status = "transformed selection".to_owned();
-            }
-            Err(error) => {
-                let _ = self.editor.session.abort_transaction();
-                self.numeric_transform = None;
-                self.status = format!("transform failed: {error}");
-            }
-        }
-    }
     /// A change stamp over the dialog settings plus the document, so
     /// the preview regenerates exactly when either could have moved.
     pub(super) fn preview_stamp(&self) -> u64 {
@@ -1130,22 +424,26 @@ impl Shell {
         };
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         (
-            dialog.format,
-            dialog.quality,
-            dialog.progressive,
-            dialog.matte_black,
-            dialog.gif_loop,
-            dialog.gif_times,
-            dialog.gif_crop,
-            dialog.gif_diff,
-            dialog.gif_dither,
-            dialog.transparent_bg,
-            dialog.export_quality,
-            dialog.include_slices,
-            dialog.center_in_browser,
-            dialog.include_viewport_meta,
-            dialog.export_doc_bg,
-            dialog.html_style,
+            (
+                dialog.format,
+                dialog.quality,
+                dialog.progressive,
+                dialog.matte_black,
+                dialog.gif_loop,
+                dialog.gif_times,
+                dialog.gif_crop,
+                dialog.gif_diff,
+                dialog.gif_dither,
+                dialog.transparent_bg,
+            ),
+            (
+                dialog.export_quality,
+                dialog.include_slices,
+                dialog.center_in_browser,
+                dialog.include_viewport_meta,
+                dialog.export_doc_bg,
+                dialog.html_style,
+            ),
             self.stamp(),
         )
             .hash(&mut hasher);
@@ -1157,8 +455,6 @@ impl Shell {
     pub(super) fn dialog_options(dialog: &ExportDialog) -> doc::ExportOptions {
         let jpg = EXPORT_FORMATS[dialog.format] == "jpg";
         let gif = EXPORT_FORMATS[dialog.format] == "gif";
-        let lossy = matches!(EXPORT_FORMATS[dialog.format], "jpg" | "webp" | "avif");
-        let is_html = matches!(EXPORT_FORMATS[dialog.format], "html" | "htm");
         doc::ExportOptions {
             format: Some(i64::try_from(dialog.format).unwrap_or(0)),
             jpeg_quality: jpg.then_some(i64::from(dialog.quality)),
@@ -1171,41 +467,6 @@ impl Shell {
             anim_crop: gif.then_some(dialog.gif_crop),
             anim_diff: gif.then_some(dialog.gif_diff),
             dither: gif.then_some(i64::from(dialog.gif_dither)),
-            transparent_bg: if is_html || dialog.transparent_bg {
-                Some(dialog.transparent_bg)
-            } else {
-                None
-            },
-            export_quality: if lossy {
-                Some(i64::from(dialog.export_quality))
-            } else {
-                None
-            },
-            html_style: if is_html {
-                Some(dialog.html_style as i64)
-            } else {
-                None
-            },
-            include_slices: if is_html {
-                Some(dialog.include_slices)
-            } else {
-                None
-            },
-            center_in_browser: if is_html {
-                Some(dialog.center_in_browser)
-            } else {
-                None
-            },
-            include_viewport_meta: if is_html {
-                Some(dialog.include_viewport_meta)
-            } else {
-                None
-            },
-            export_doc_bg: if is_html {
-                Some(dialog.export_doc_bg)
-            } else {
-                None
-            },
             ..doc::ExportOptions::default()
         }
     }
@@ -1407,133 +668,136 @@ impl Shell {
         self.export_dialog = None;
     }
 }
-/// HTML Setup dialog (File ▸ HTML Setup…).
-pub(super) fn html_setup_dialog_ui(&mut self, ui: &mut egui::Ui) {
-    let Some(mut dialog) = self.html_setup_dialog.take() else {
-        return;
-    };
-    ui.set_min_width(320.0);
-    egui::Grid::new("html_setup_grid")
-        .num_columns(2)
-        .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            ui.strong("HTML Style:");
-            egui::ComboBox::from_id_salt("html_setup_style")
-                .selected_text(match dialog.style {
-                    HtmlExportStyle::Html5 => "HTML5 Semantic",
-                    HtmlExportStyle::Xhtml1 => "XHTML 1.0 Transitional",
-                    HtmlExportStyle::CssGrid => "HTML5 + CSS Grid",
-                })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut dialog.style,
-                        HtmlExportStyle::Html5,
-                        "HTML5 Semantic",
-                    );
-                    ui.selectable_value(
-                        &mut dialog.style,
-                        HtmlExportStyle::Xhtml1,
-                        "XHTML 1.0 Transitional",
-                    );
-                    ui.selectable_value(
-                        &mut dialog.style,
-                        HtmlExportStyle::CssGrid,
-                        "HTML5 + CSS Grid",
-                    );
-                });
-            ui.end_row();
-            ui.strong("Extension:");
-            egui::ComboBox::from_id_salt("html_setup_ext")
-                .selected_text(dialog.extension)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut dialog.extension, ".html", ".html");
-                    ui.selectable_value(&mut dialog.extension, ".htm", ".htm");
-                });
-            ui.end_row();
-        });
-    ui.checkbox(&mut dialog.include_slices, "Include Slices & Hotspots");
-    ui.checkbox(&mut dialog.center_in_browser, "Center Stage in Browser");
-    ui.checkbox(
-        &mut dialog.include_viewport_meta,
-        "Include Responsive Viewport Meta",
-    );
-    ui.checkbox(
-        &mut dialog.export_doc_bg,
-        "Export Document Background Color",
-    );
-    ui.separator();
-    ui.horizontal(|ui| {
-        if ui.button("Preview in Browser (F12)").clicked() {
-            self.status = "preview in browser".to_owned();
-        }
-        if ui.button("OK").clicked() {
-            self.status = "Updated HTML Setup options".to_owned();
-        }
-        if ui.button("Cancel").clicked() {
-            self.status = "html setup cancelled".to_owned();
-        }
-    });
-    self.html_setup_dialog = Some(dialog);
-}
 
-/// Page Setup dialog (File ▸ Page Setup…).
-pub(super) fn page_setup_dialog_ui(&mut self, ui: &mut egui::Ui) {
-    let Some(mut dialog) = self.page_setup_dialog.take() else {
-        return;
-    };
-    ui.set_min_width(320.0);
-    egui::Grid::new("page_setup_grid")
-        .num_columns(2)
-        .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            ui.strong("Paper Size:");
-            egui::ComboBox::from_id_salt("page_setup_paper")
-                .selected_text(dialog.paper.label())
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut dialog.paper, PaperSize::Letter, "Letter");
-                    ui.selectable_value(&mut dialog.paper, PaperSize::A4, "A4");
-                    ui.selectable_value(&mut dialog.paper, PaperSize::Legal, "Legal");
-                    ui.selectable_value(&mut dialog.paper, PaperSize::Tabloid, "Tabloid");
-                });
-            ui.end_row();
-            ui.strong("Orientation:");
-            ui.horizontal(|ui| {
-                ui.radio_value(&mut dialog.landscape, false, "Portrait");
-                ui.radio_value(&mut dialog.landscape, true, "Landscape");
+impl Shell {
+    /// HTML Setup dialog (File ▸ HTML Setup…).
+    pub(super) fn html_setup_dialog_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(mut dialog) = self.html_setup_dialog.take() else {
+            return;
+        };
+        ui.set_min_width(320.0);
+        egui::Grid::new("html_setup_grid")
+            .num_columns(2)
+            .spacing([8.0, 6.0])
+            .show(ui, |ui| {
+                ui.strong("HTML Style:");
+                egui::ComboBox::from_id_salt("html_setup_style")
+                    .selected_text(match dialog.style {
+                        HtmlExportStyle::Html5 => "HTML5 Semantic",
+                        HtmlExportStyle::Xhtml1 => "XHTML 1.0 Transitional",
+                        HtmlExportStyle::CssGrid => "HTML5 + CSS Grid",
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut dialog.style,
+                            HtmlExportStyle::Html5,
+                            "HTML5 Semantic",
+                        );
+                        ui.selectable_value(
+                            &mut dialog.style,
+                            HtmlExportStyle::Xhtml1,
+                            "XHTML 1.0 Transitional",
+                        );
+                        ui.selectable_value(
+                            &mut dialog.style,
+                            HtmlExportStyle::CssGrid,
+                            "HTML5 + CSS Grid",
+                        );
+                    });
+                ui.end_row();
+                ui.strong("Extension:");
+                egui::ComboBox::from_id_salt("html_setup_ext")
+                    .selected_text(dialog.extension)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut dialog.extension, ".html", ".html");
+                        ui.selectable_value(&mut dialog.extension, ".htm", ".htm");
+                    });
+                ui.end_row();
             });
-            ui.end_row();
-            ui.strong("Margins:");
-            ui.add(
-                egui::DragValue::new(&mut dialog.margin_in)
-                    .speed(0.05)
-                    .range(0.0..=3.0)
-                    .suffix(" in"),
-            );
-            ui.end_row();
-        });
-    ui.checkbox(&mut dialog.fit_to_page, "Fit Artwork to Page");
-    if !dialog.fit_to_page {
+        ui.checkbox(&mut dialog.include_slices, "Include Slices & Hotspots");
+        ui.checkbox(&mut dialog.center_in_browser, "Center Stage in Browser");
+        ui.checkbox(
+            &mut dialog.include_viewport_meta,
+            "Include Responsive Viewport Meta",
+        );
+        ui.checkbox(
+            &mut dialog.export_doc_bg,
+            "Export Document Background Color",
+        );
+        ui.separator();
         ui.horizontal(|ui| {
-            ui.add(
-                egui::DragValue::new(&mut dialog.scale_pct)
-                    .speed(1.0)
-                    .range(10..=400)
-                    .suffix("%"),
-            );
+            if ui.button("Preview in Browser (F12)").clicked() {
+                self.status = "preview in browser".to_owned();
+            }
+            if ui.button("OK").clicked() {
+                self.status = "Updated HTML Setup options".to_owned();
+            }
+            if ui.button("Cancel").clicked() {
+                self.status = "html setup cancelled".to_owned();
+            }
         });
+        self.html_setup_dialog = Some(dialog);
     }
-    ui.checkbox(&mut dialog.print_guides, "Print Guides & Slice Overlays");
-    ui.separator();
-    ui.horizontal(|ui| {
-        if ui.button("Print…").clicked() {
-            self.status = "print document".to_owned();
+
+    /// Page Setup dialog (File ▸ Page Setup…).
+    pub(super) fn page_setup_dialog_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(mut dialog) = self.page_setup_dialog.take() else {
+            return;
+        };
+        ui.set_min_width(320.0);
+        egui::Grid::new("page_setup_grid")
+            .num_columns(2)
+            .spacing([8.0, 6.0])
+            .show(ui, |ui| {
+                ui.strong("Paper Size:");
+                egui::ComboBox::from_id_salt("page_setup_paper")
+                    .selected_text(dialog.paper.label())
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut dialog.paper, PaperSize::Letter, "Letter");
+                        ui.selectable_value(&mut dialog.paper, PaperSize::A4, "A4");
+                        ui.selectable_value(&mut dialog.paper, PaperSize::Legal, "Legal");
+                        ui.selectable_value(&mut dialog.paper, PaperSize::Tabloid, "Tabloid");
+                    });
+                ui.end_row();
+                ui.strong("Orientation:");
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut dialog.landscape, false, "Portrait");
+                    ui.radio_value(&mut dialog.landscape, true, "Landscape");
+                });
+                ui.end_row();
+                ui.strong("Margins:");
+                ui.add(
+                    egui::DragValue::new(&mut dialog.margin_in)
+                        .speed(0.05)
+                        .range(0.0..=3.0)
+                        .suffix(" in"),
+                );
+                ui.end_row();
+            });
+        ui.checkbox(&mut dialog.fit_to_page, "Fit Artwork to Page");
+        if !dialog.fit_to_page {
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::DragValue::new(&mut dialog.scale_pct)
+                        .speed(1.0)
+                        .range(10..=400)
+                        .suffix("%"),
+                );
+            });
         }
-        if ui.button("OK").clicked() {
-            self.status = format!("Page Setup updated ({})", dialog.paper.label());
-        }
-        if ui.button("Cancel").clicked() {
-            self.status = "page setup cancelled".to_owned();
-        }
-    });
-    self.page_setup_dialog = Some(dialog);
+        ui.checkbox(&mut dialog.print_guides, "Print Guides & Slice Overlays");
+        ui.separator();
+        ui.horizontal(|ui| {
+            if ui.button("Print…").clicked() {
+                self.status = "print document".to_owned();
+            }
+            if ui.button("OK").clicked() {
+                self.status = format!("Page Setup updated ({})", dialog.paper.label());
+            }
+            if ui.button("Cancel").clicked() {
+                self.status = "page setup cancelled".to_owned();
+            }
+        });
+        self.page_setup_dialog = Some(dialog);
+    }
 }

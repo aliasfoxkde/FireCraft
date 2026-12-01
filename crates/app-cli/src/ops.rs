@@ -441,3 +441,189 @@ fn stamp(document: &mut doc::Document, overlay: &doc::ExportOptions) {
         export.anim_diff = overlay.anim_diff;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+    use super::*;
+
+    fn document() -> doc::Document {
+        let mut document = doc::Document::default();
+        document.info.canvas.width = 32.0;
+        document.info.canvas.height = 32.0;
+        let canvas = document.info.canvas.clone();
+        document.pages.push(doc::Page {
+            info: doc::PageInfo {
+                version: None,
+                revision: None,
+                frame_count: 1,
+                frame_count_duplicate: 1,
+                request_id: 0,
+                canvas,
+                onion_before: 0,
+                onion_after: 0,
+                frame_durations: Vec::new(),
+            },
+            name: Some("CLI test page".to_owned()),
+            is_master: false,
+            is_linked: false,
+            page_id: None,
+            last_export_dir: None,
+            last_export_file: None,
+            layers: doc::LayerList {
+                layers: vec![doc::Layer {
+                    name: "Layer 1".to_owned(),
+                    display: true,
+                    cells: vec![doc::Cell::default()],
+                    ..doc::Layer::default()
+                }],
+            },
+            grid: None,
+            guides: doc::Guides::default(),
+            export: None,
+        });
+        document
+    }
+
+    fn loaded(document: doc::Document) -> Loaded {
+        Loaded {
+            document,
+            unknown: doc::fwmap::UnknownBag::default(),
+            chunks: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn canonical_conversion_and_empty_journal_replay_keep_a_real_document() {
+        let original =
+            crate::io::save(&document(), &doc::fwmap::UnknownBag::default(), &[]).unwrap();
+        let converted = convert(&original).unwrap();
+        let reopened = crate::io::open(&converted).unwrap();
+        assert_eq!(reopened.document.pages.len(), 1);
+
+        let replayed = apply_journal(loaded(reopened.document), "").unwrap();
+        assert_eq!(replayed.session.journal_len(), 0);
+        assert!(apply_journal(loaded(document()), "not-json\n").is_err());
+    }
+
+    #[test]
+    fn animated_gif_probe_rejects_non_gif_and_distinguishes_frame_counts() {
+        assert!(!is_animated_gif(b"not a GIF"));
+        assert!(!is_animated_gif(b"GIF89a"));
+
+        fn gif_with_frames(count: usize) -> Vec<u8> {
+            let mut bytes = Vec::new();
+            {
+                let mut encoder = gif::Encoder::new(&mut bytes, 1, 1, &[]).unwrap();
+                for _ in 0..count {
+                    let mut rgba = [255, 0, 0, 255];
+                    let frame = gif::Frame::from_rgba_speed(1, 1, &mut rgba, 1);
+                    encoder.write_frame(&frame).unwrap();
+                }
+            }
+            bytes
+        }
+
+        assert!(!is_animated_gif(&gif_with_frames(1)));
+        assert!(is_animated_gif(&gif_with_frames(2)));
+    }
+
+    #[test]
+    fn raster_and_document_exporters_encode_expected_formats_and_report_unsupported_types() {
+        let document = document();
+        let flags = ExportFlags {
+            quality: Some(72),
+            progressive: true,
+            matte: ::io::Matte::Black,
+        };
+        for (path, signature) in [
+            ("out.png", b"\x89PNG\r\n\x1a\n".as_slice()),
+            ("out.jpg", b"\xFF\xD8".as_slice()),
+            ("out.bmp", b"BM".as_slice()),
+            ("out.tiff", b"II*\0".as_slice()),
+            ("out.wbmp", b"\0\0".as_slice()),
+        ] {
+            let bytes = export_raster(&document, path, &flags).unwrap();
+            assert!(bytes.starts_with(signature), "unexpected {path} signature");
+        }
+        assert!(
+            export_raster(&document, "out.unsupported", &flags)
+                .unwrap_err()
+                .to_string()
+                .contains("unsupported export format")
+        );
+
+        assert!(!export_svg(&document).unwrap().is_empty());
+        assert!(export_psd(&document).unwrap().starts_with(b"8BPS"));
+        assert!(export_gif(&document).unwrap().starts_with(b"GIF"));
+    }
+
+    #[test]
+    fn workflow_and_export_option_parsers_accept_known_values_and_reject_bad_input() {
+        let expected = [
+            ("images", webexport::Workflow::ImagesOnly),
+            ("html", webexport::Workflow::HtmlAndImages),
+            ("css", webexport::Workflow::CssAndImages),
+            ("sprites", webexport::Workflow::CssSprites),
+            ("properties", webexport::Workflow::CssProperties),
+            ("pages", webexport::Workflow::PagesToFiles),
+            ("states", webexport::Workflow::StatesToFiles),
+            ("layers", webexport::Workflow::LayersToFiles),
+            ("gif", webexport::Workflow::StatesToGif),
+        ];
+        for (name, workflow) in expected {
+            assert_eq!(parse_workflow(name).unwrap(), workflow);
+        }
+        assert!(parse_workflow("unknown").is_err());
+
+        let parsed = parse_export_options(r#"{"jpeg_quality":65,"frame_loop":2}"#).unwrap();
+        assert_eq!(parsed.jpeg_quality, Some(65));
+        assert_eq!(parsed.frame_loop, Some(2));
+        assert!(parse_export_options("{bad json}").is_err());
+        assert!(parse_export_options("/this/path/does/not/exist/firecraft-options.json").is_err());
+    }
+
+    #[test]
+    fn export_overlay_fills_missing_settings_without_overwriting_document_values() {
+        let mut document = document();
+        let overlay = doc::ExportOptions {
+            format: Some(2),
+            jpeg_quality: Some(60),
+            interlaced: Some(true),
+            ..doc::ExportOptions::default()
+        };
+        stamp(&mut document, &overlay);
+        let export = document.pages[0].export.as_ref().unwrap();
+        assert_eq!(export.format, Some(2));
+        assert_eq!(export.jpeg_quality, Some(60));
+        assert_eq!(export.interlaced, Some(true));
+
+        document.pages[0].export.as_mut().unwrap().jpeg_quality = Some(85);
+        stamp(&mut document, &overlay);
+        assert_eq!(
+            document.pages[0].export.as_ref().unwrap().jpeg_quality,
+            Some(85)
+        );
+
+        let mut no_pages = doc::Document::default();
+        stamp(&mut no_pages, &overlay);
+        assert!(no_pages.pages.is_empty());
+    }
+
+    #[test]
+    fn web_export_wrapper_returns_a_real_export_and_surfaces_invalid_page_errors() {
+        let document = document();
+        let export = export_web(
+            &document,
+            &webexport::WebExportOptions::default(),
+            webexport::Workflow::PagesToFiles,
+        )
+        .unwrap();
+        assert!(!export.files.is_empty());
+
+        let mut invalid = webexport::WebExportOptions::default();
+        invalid.page = 99;
+        assert!(export_web(&document, &invalid, webexport::Workflow::PagesToFiles).is_err());
+    }
+}

@@ -40,13 +40,14 @@ use std::io::Read as _;
 use std::process::Command;
 
 /// Minimum line coverage (percentage).  Drops below this are gate failures.
-/// Raised to the measured 2026-10-30 baseline (81.2%) so the gate becomes
-/// a rising-only ratchet; further gains re-bless upward.
-const LINE_THRESHOLD: f64 = 80.2;
+/// The accepted decision 0102 floor measured with rustc 1.99.1 (81.1%).
+/// The gate is rising-only: further gains re-bless upward; a lower
+/// measurement is reported as a regression, not a new baseline.
+const LINE_THRESHOLD: f64 = 81.1;
 
-/// Minimum function coverage (percentage).  Measured baseline 78.8%
-/// (2026-10-30, unchanged from 2026-10-26).
-const FUNCTION_THRESHOLD: f64 = 76.7;
+/// The accepted decision 0102 function floor measured with rustc 1.99.1
+/// (78.7%). The floor is not lowered to accommodate a weaker measurement.
+const FUNCTION_THRESHOLD: f64 = 78.7;
 
 /// The rustc the floors were measured with.
 ///

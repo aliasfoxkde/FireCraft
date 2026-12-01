@@ -30,10 +30,13 @@ jobs:
       - name: Validate static site
         run: |
           test -s site/index.html
+          test -s site/extensions.html
           test -s site/styles.css
           test -s site/app.js
-          test -s site/assets/firecraft-mark.svg
+          test -s site/assets/firecraft-mark.png
           grep -q 'name="description"' site/index.html
+          grep -q '<title>Extensions — FireCraft</title>' site/extensions.html
+          grep -q 'Not open yet:' site/extensions.html
           grep -q 'prefers-reduced-motion' site/styles.css
           grep -q 'loadRelease' site/app.js
       - name: Deploy to Cloudflare Pages

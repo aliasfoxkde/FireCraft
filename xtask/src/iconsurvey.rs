@@ -26,7 +26,7 @@ const ICON_DIR: &str = "assets/icons";
 const PHOSPHOR_DIR: &str = "assets/icons-phosphor";
 
 /// The Phosphor licence, shipped beside the icons it covers.
-const PHOSPHOR_LICENSE: &str = "assets/icons/LICENSE-phosphor.txt";
+const PHOSPHOR_LICENSE: &str = "assets/icons-phosphor/LICENSE";
 
 /// The Lucide licence, shipped beside the icons it covers.
 const LUCIDE_LICENSE: &str = "assets/icons/LICENSE-lucide.txt";
@@ -362,7 +362,7 @@ fn other_for(rel: &str, bytes: u64, rows: &[Row]) -> Result<Other, String> {
         (
             "The Phosphor licence (MIT) for the tool/UI icons above".to_owned(),
             rows.iter()
-                .filter(|row| row.licence.contains("LICENSE-phosphor.txt"))
+                .filter(|row| row.licence.contains("icons-phosphor/LICENSE"))
                 .map(|row| citation(row, PHOSPHOR_LICENSE))
                 .collect::<Vec<_>>(),
         )
@@ -635,6 +635,15 @@ mod tests {
     fn phosphor_assets_keep_their_paths_and_license_attribution() {
         let text = render().unwrap_or_else(|e| panic!("the survey renders: {e}"));
         let root = workspace_root();
+        let license_path = root.join(PHOSPHOR_LICENSE);
+        assert_eq!(
+            license_path.parent(),
+            Some(root.join(PHOSPHOR_DIR).as_path())
+        );
+        assert!(
+            license_path.is_file(),
+            "the Phosphor license is adjacent to its assets"
+        );
         let phosphor_files = all_files(&root.join(PHOSPHOR_DIR)).unwrap();
         let first_icon = phosphor_files
             .iter()

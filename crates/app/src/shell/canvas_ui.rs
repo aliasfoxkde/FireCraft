@@ -1563,10 +1563,8 @@ impl Shell {
         // the object's frame. Esc cancels; any other commit path
         // (click-away, tool switch) goes through `commit_text_edit`.
         if self.text_edit.is_some() {
-            let esc = ui.input(|i| {
-                i.key_pressed(egui::Key::Escape)
-                    || (i.modifiers.ctrl && i.key_pressed(egui::Key::Enter))
-            });
+            let esc =
+                ui.input(|i| i.key_pressed(egui::Key::Escape) || ctrl_enter_pressed(&i.events));
             if esc {
                 self.cancel_text_edit();
             } else {
@@ -1698,6 +1696,51 @@ impl Shell {
                 ui.close();
             }
         }
+    }
+}
+
+/// egui's frame-level modifier snapshot can lag the key event that
+/// introduced it. Use the event's own modifiers so a plain Enter in
+/// the multiline editor remains a newline, while Ctrl+Enter exits.
+fn ctrl_enter_pressed(events: &[egui::Event]) -> bool {
+    events.iter().any(|event| {
+        matches!(
+            event,
+            egui::Event::Key {
+                key: egui::Key::Enter,
+                pressed: true,
+                modifiers,
+                ..
+            } if modifiers.ctrl
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ctrl_enter_pressed;
+    use egui::{Event, Key, Modifiers};
+
+    fn enter(pressed: bool, ctrl: bool) -> Event {
+        Event::Key {
+            key: Key::Enter,
+            physical_key: Some(Key::Enter),
+            pressed,
+            repeat: false,
+            modifiers: Modifiers {
+                ctrl,
+                ..Default::default()
+            },
+        }
+    }
+
+    #[test]
+    fn only_a_pressed_ctrl_enter_event_exits_text_editing() {
+        // This event must be recognized even if the frame's modifier
+        // snapshot has not yet updated; plain Enter keeps its newline.
+        assert!(ctrl_enter_pressed(&[enter(true, true)]));
+        assert!(!ctrl_enter_pressed(&[enter(true, false)]));
+        assert!(!ctrl_enter_pressed(&[enter(false, true)]));
     }
 }
 

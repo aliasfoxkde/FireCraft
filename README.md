@@ -157,8 +157,10 @@ The GUI and automation interfaces are intended to drive the same engine commands
 | [Doc index](docs/README.md) | The full documentation map |
 | [Releasing](docs/RELEASING.md) | Artifact build and deployment procedures |
 | [Marketing site roadmap](docs/MARKETING-SITE-ROADMAP.md) | Public website scope, Cloudflare Pages deployment, and launch gates |
+| [Extensions program page source](site/extensions.html) | Marketing-site page for the planned official/community extension ecosystem; production deployment is still pending, and catalog, package submissions, and one-click install are not live |
 | [Creative-app benchmark](docs/research/creative-app-benchmark.md) | Product patterns from Krita, Photopea, and Pixlr, with licensing boundaries |
-| [Fireworks extension ecosystem](docs/research/fireworks-extensions.md) | Historical workflow research, extension API design, and official/community marketplace plan |
+| [Fireworks extension ecosystem research](docs/research/fireworks-extensions.md) | Source-backed workflow and authoring research, compatibility/license caveats, and marketplace design |
+| [Extension ecosystem delivery plan](docs/tasks/T29-extension-ecosystem.md) | Phased API/SDK, safe local manager, official/community catalog, moderated submissions, and in-app discovery plan with acceptance evidence |
 | [Progress](docs/PROGRESS.md) | Session-level status and historical progress |
 | [Planning](docs/PLANNING.md) | Product plan, file-format notes, and architecture |
 | [Handoff](docs/HANDOFF.md) | Engineering handoff and agent runbook |

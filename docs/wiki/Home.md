@@ -11,6 +11,7 @@ FireCraft is an independent, clean-room Rust editor for Fireworks-style `.fw.png
 | Find tools, panels and layout guidance | [Editor and Layout](Editor-and-Layout) |
 | Open, import or export a file | [Documents and Formats](Documents-and-Formats) |
 | Automate editing | [Automation](Automation) |
+| Learn about the extension ecosystem and marketplace plan | [Extensions and the Community Library](Extensions-and-Marketplace) |
 | Embed the web build | [Browser and WebOS](Browser-and-WebOS) |
 | Understand releases and SDK/integration artifacts | [Distribution and SDK](Distribution-and-SDK) |
 | Contribute or use an AI coding agent | [Contributing](Contributing) |

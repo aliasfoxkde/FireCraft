@@ -50,3 +50,25 @@ jobs:
         run: cargo build --release --quiet
       - name: Run lib tests
         run: cargo test --lib --quiet 2>&1
+      - name: Create Windows 11 review artifact
+        shell: pwsh
+        run: |
+          $binary = "target/release/firecraft.exe"
+          if (-not (Test-Path $binary -PathType Leaf)) {
+            throw "Release build did not produce $binary"
+          }
+          $digest = Get-FileHash $binary -Algorithm SHA256
+          $digest = $digest.Hash.ToLowerInvariant()
+          $checksum = "target/release/firecraft.exe.sha256"
+          "$digest  firecraft.exe" | Set-Content $checksum -NoNewline
+      - name: Upload Windows review binary and checksum
+        # yamllint disable rule:line-length
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        # yamllint enable rule:line-length
+        with:
+          name: firecraft-windows-x86_64-${{ github.sha }}
+          path: |
+            target/release/firecraft.exe
+            target/release/firecraft.exe.sha256
+          if-no-files-found: error
+          retention-days: 14

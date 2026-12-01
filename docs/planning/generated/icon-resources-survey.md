@@ -8,77 +8,77 @@ and whether the runtime table embeds it in the binary.
 ## Summary
 
 - Shipped SVG icons: **57** (29,345 B)
-- Other non-SVG icon files: **2** (15,646 B) — licence and application icon
-- Total shipped icon assets: **44,991 B**
+- Other non-SVG icon files: **2** (16,071 B) — licence and application icon
+- Total shipped icon assets: **45,416 B**
 - Icons embedded in the binary by `crates/app/src/shell/icons.rs`: **57** of 57
 
 ## The icon set
 
 | Icon file | Bytes | Upstream | Licence | Licence file | Attribution row | Embedded |
 |---|---:|---|---|---|---|---|
-| `assets/icons-phosphor/auto-shape.svg` | 905 | Phosphor — icon `auto-shape` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/autoshapecircle.svg` | 905 | Phosphor — icon `autoshapecircle` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/autoshapethex.svg` | 341 | Phosphor — icon `autoshapethex` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/blur-2.svg` | 919 | Phosphor — icon `blur-2` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/blur.svg` | 919 | Phosphor — icon `blur` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/brush.svg` | 604 | Phosphor — icon `brush` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/burn-2.svg` | 536 | Phosphor — icon `burn-2` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/burn.svg` | 536 | Phosphor — icon `burn` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/crop.svg` | 275 | Phosphor — icon `crop` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/default-stroke-fill.svg` | 124 | Phosphor — icon `default-stroke-fill` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/distort.svg` | 357 | Phosphor — icon `distort` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/dodge-2.svg` | 763 | Phosphor — icon `dodge-2` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/dodge.svg` | 763 | Phosphor — icon `dodge` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/ellipse.svg` | 183 | Phosphor — icon `ellipse` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/eraser.svg` | 421 | Phosphor — icon `eraser` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/eyedropper.svg` | 811 | Phosphor — icon `eyedropper` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/fill.svg` | 688 | Phosphor — icon `fill` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/fit-in-window.svg` | 297 | Phosphor — icon `fit-in-window` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/fit.svg` | 297 | Phosphor — icon `fit` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/gradient.svg` | 563 | Phosphor — icon `gradient` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/hand.svg` | 605 | Phosphor — icon `hand` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/hotspot.svg` | 919 | Phosphor — icon `hotspot` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/knife-2.svg` | 674 | Phosphor — icon `knife-2` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/knife.svg` | 674 | Phosphor — icon `knife` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/lasso.svg` | 919 | Phosphor — icon `lasso` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/line.svg` | 124 | Phosphor — icon `line` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/marquee.svg` | 193 | Phosphor — icon `marquee` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/no-stroke-fill.svg` | 124 | Phosphor — icon `no-stroke-fill` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/paint-bucket.svg` | 688 | Phosphor — icon `paint-bucket` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/pen-2.svg` | 511 | Phosphor — icon `pen-2` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/pen.svg` | 511 | Phosphor — icon `pen` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/pencil-2.svg` | 370 | Phosphor — icon `pencil-2` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/pencil.svg` | 370 | Phosphor — icon `pencil` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/picker.svg` | 811 | Phosphor — icon `picker` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/pointer.svg` | 327 | Phosphor — icon `pointer` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/polygon.svg` | 341 | Phosphor — icon `polygon` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/rect.svg` | 193 | Phosphor — icon `rect` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/red-eye-remove.svg` | 811 | Phosphor — icon `red-eye-remove` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/red-eye.svg` | 811 | Phosphor — icon `red-eye` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/redraw-path.svg` | 388 | Phosphor — icon `redraw-path` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/replace-color-2.svg` | 547 | Phosphor — icon `replace-color-2` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/replace-color.svg` | 547 | Phosphor — icon `replace-color` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/rubber-stamp.svg` | 398 | Phosphor — icon `rubber-stamp` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/scale.svg` | 357 | Phosphor — icon `scale` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/select.svg` | 327 | Phosphor — icon `select` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/sharpen.svg` | 627 | Phosphor — icon `sharpen` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/skew.svg` | 357 | Phosphor — icon `skew` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/slice.svg` | 674 | Phosphor — icon `slice` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/smudge.svg` | 604 | Phosphor — icon `smudge` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/stamp.svg` | 398 | Phosphor — icon `stamp` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/subselect.svg` | 369 | Phosphor — icon `subselect` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/swap-stroke-fill.svg` | 547 | Phosphor — icon `swap-stroke-fill` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/toggle-screen-mode.svg` | 427 | Phosphor — icon `toggle-screen-mode` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/type.svg` | 212 | Phosphor — icon `type` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/vector-path.svg` | 439 | Phosphor — icon `vector-path` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/wand-sparkles.svg` | 597 | Phosphor — icon `wand-sparkles` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
-| `assets/icons-phosphor/zoom.svg` | 347 | Phosphor — icon `zoom` | MIT (Phosphor Icons) | `assets/icons/LICENSE-phosphor.txt` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/auto-shape.svg` | 905 | Phosphor — icon `auto-shape` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/autoshapecircle.svg` | 905 | Phosphor — icon `autoshapecircle` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/autoshapethex.svg` | 341 | Phosphor — icon `autoshapethex` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/blur-2.svg` | 919 | Phosphor — icon `blur-2` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/blur.svg` | 919 | Phosphor — icon `blur` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/brush.svg` | 604 | Phosphor — icon `brush` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/burn-2.svg` | 536 | Phosphor — icon `burn-2` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/burn.svg` | 536 | Phosphor — icon `burn` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/crop.svg` | 275 | Phosphor — icon `crop` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/default-stroke-fill.svg` | 124 | Phosphor — icon `default-stroke-fill` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/distort.svg` | 357 | Phosphor — icon `distort` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/dodge-2.svg` | 763 | Phosphor — icon `dodge-2` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/dodge.svg` | 763 | Phosphor — icon `dodge` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/ellipse.svg` | 183 | Phosphor — icon `ellipse` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/eraser.svg` | 421 | Phosphor — icon `eraser` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/eyedropper.svg` | 811 | Phosphor — icon `eyedropper` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/fill.svg` | 688 | Phosphor — icon `fill` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/fit-in-window.svg` | 297 | Phosphor — icon `fit-in-window` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/fit.svg` | 297 | Phosphor — icon `fit` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/gradient.svg` | 563 | Phosphor — icon `gradient` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/hand.svg` | 605 | Phosphor — icon `hand` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/hotspot.svg` | 919 | Phosphor — icon `hotspot` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/knife-2.svg` | 674 | Phosphor — icon `knife-2` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/knife.svg` | 674 | Phosphor — icon `knife` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/lasso.svg` | 919 | Phosphor — icon `lasso` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/line.svg` | 124 | Phosphor — icon `line` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/marquee.svg` | 193 | Phosphor — icon `marquee` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/no-stroke-fill.svg` | 124 | Phosphor — icon `no-stroke-fill` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/paint-bucket.svg` | 688 | Phosphor — icon `paint-bucket` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/pen-2.svg` | 511 | Phosphor — icon `pen-2` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/pen.svg` | 511 | Phosphor — icon `pen` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/pencil-2.svg` | 370 | Phosphor — icon `pencil-2` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/pencil.svg` | 370 | Phosphor — icon `pencil` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/picker.svg` | 811 | Phosphor — icon `picker` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/pointer.svg` | 327 | Phosphor — icon `pointer` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/polygon.svg` | 341 | Phosphor — icon `polygon` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/rect.svg` | 193 | Phosphor — icon `rect` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/red-eye-remove.svg` | 811 | Phosphor — icon `red-eye-remove` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/red-eye.svg` | 811 | Phosphor — icon `red-eye` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/redraw-path.svg` | 388 | Phosphor — icon `redraw-path` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/replace-color-2.svg` | 547 | Phosphor — icon `replace-color-2` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/replace-color.svg` | 547 | Phosphor — icon `replace-color` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/rubber-stamp.svg` | 398 | Phosphor — icon `rubber-stamp` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/scale.svg` | 357 | Phosphor — icon `scale` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/select.svg` | 327 | Phosphor — icon `select` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/sharpen.svg` | 627 | Phosphor — icon `sharpen` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/skew.svg` | 357 | Phosphor — icon `skew` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/slice.svg` | 674 | Phosphor — icon `slice` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/smudge.svg` | 604 | Phosphor — icon `smudge` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/stamp.svg` | 398 | Phosphor — icon `stamp` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/subselect.svg` | 369 | Phosphor — icon `subselect` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/swap-stroke-fill.svg` | 547 | Phosphor — icon `swap-stroke-fill` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/toggle-screen-mode.svg` | 427 | Phosphor — icon `toggle-screen-mode` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/type.svg` | 212 | Phosphor — icon `type` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/vector-path.svg` | 439 | Phosphor — icon `vector-path` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/wand-sparkles.svg` | 597 | Phosphor — icon `wand-sparkles` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
+| `assets/icons-phosphor/zoom.svg` | 347 | Phosphor — icon `zoom` | MIT (Phosphor Icons) | `assets/icons-phosphor/LICENSE` | L25 (`assets/icons-phosphor/*.svg`) | yes |
 
 ## The other shipped files
 
 | File | Bytes | What it is | Attribution row |
 |---|---:|---|---|
-| `assets/icons/LICENSE-phosphor.txt` | 646 | The Phosphor licence (MIT) for the tool/UI icons above | L25 (`assets/icons-phosphor/*.svg`) |
+| `assets/icons-phosphor/LICENSE` | 1,071 | The Phosphor licence (MIT) for the tool/UI icons above | L25 (`assets/icons-phosphor/*.svg`) |
 | `assets/icons/hicolor/256x256/apps/firecraft.png` | 15,000 | The Linux desktop application icon | L44 (`assets/icons/hicolor/256x256/apps/firecraft.png`), L53 (`assets/icons/hicolor/256x256/apps/firecraft.png`) |
 
 ## Measured size cost in the web bundle

@@ -41,6 +41,8 @@ use std::sync::mpsc;
 /// unaffected. The twelve timing/memory budgets remain falling-only.
 const WASM_SIZE_WARNING: u64 = 25_000_000;
 const WASM_SIZE_CEILING: u64 = 50_000_000;
+/// Cloudflare Pages rejects any individual asset larger than 25 MiB.
+const CLOUDFLARE_PAGES_ASSET_LIMIT: u64 = 25 * 1024 * 1024;
 
 /// Wall-clock backstop for the headless browser: a hung WebGL init
 /// kills the smoke instead of hanging `dist`.
@@ -55,14 +57,28 @@ const SMOKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
 /// smoked. The CI image now bakes chromium, so the door is gone: a
 /// missing browser or a failed round trip fails the dist run.
 pub fn web() -> Result<(), String> {
-    let staged = stage_web()?;
+    let mut staged = stage_web()?;
     let dir = staged
         .first()
         .and_then(|p| p.parent())
         .ok_or_else(|| "staging dir vanished".to_owned())?;
-    let manifest = write_manifest(dir, &staged)?;
     let wasm_bytes = enforce_wasm_budget(&staged)?;
     smoke_bridge(&staged)?;
+
+    // Keep local builds self-contained and unchanged. For a CDN deployment,
+    // smoke both the local release bytes and the final rewritten Pages bundle.
+    // The second smoke fetches the exact configured immutable CDN asset.
+    if let Some(wasm_url) = std::env::var_os("WASM_CDN_URL") {
+        let wasm_url = wasm_url
+            .into_string()
+            .map_err(|_| "WASM_CDN_URL is not valid UTF-8".to_owned())?;
+        patch_wasm_cdn(dir, &wasm_url)?;
+        remove_local_wasm(dir, &mut staged)?;
+        enforce_cloudflare_pages_asset_limits(&staged)?;
+        smoke_bridge(&staged)?;
+    }
+
+    let manifest = write_manifest(dir, &staged)?;
     eprintln!(
         "[xtask] dist web: {} file(s), wasm {wasm_bytes} B (warning {WASM_SIZE_WARNING}, hard ceiling {WASM_SIZE_CEILING}), manifest {manifest}, smoke green",
         staged.len(),
@@ -693,59 +709,230 @@ fn build_timestamp() -> String {
 /// The trunk build auto-injects the local WASM path into `index.html` and
 /// the JS glue. When a CDN URL is provided, this function replaces those
 /// references so the browser fetches the WASM from the CDN instead.
-fn patch_wasm_cdn(out: &std::path::Path) -> Result<(), String> {
-    let Some(wasm_url) = std::env::var("WASM_CDN_URL").ok() else {
-        return Ok(());
-    };
+fn patch_wasm_cdn(out: &Path, wasm_url: &str) -> Result<(), String> {
+    validate_wasm_cdn_url(wasm_url)?;
 
-    // Find the local WASM filename in the staging directory
-    let local_wasm_name = out
+    // Find the single local WASM filename in the staging directory.
+    let mut wasm_files = Vec::new();
+    for entry in out
         .read_dir()
         .map_err(|e| format!("read staging dir: {e}"))?
-        .filter_map(|e| e.ok())
-        .filter(|e| {
-            e.path()
+    {
+        let entry = entry.map_err(|e| format!("read staging entry: {e}"))?;
+        let path = entry.path();
+        if entry
+            .file_type()
+            .map_err(|e| format!("stat {}: {e}", path.display()))?
+            .is_file()
+            && path
                 .extension()
                 .and_then(|ext| ext.to_str())
                 .is_some_and(|ext| ext == "wasm")
-        })
-        .next()
-        .ok_or_else(|| "no .wasm file found in staging directory".to_owned())?
-        .file_name()
-        .to_string_lossy()
-        .into_owned();
-
-    // The local WASM path in HTML/JS starts with "/"
-    let local_ref = format!("/{}", local_wasm_name);
-
-    // Patch index.html
-    {
-        let html_path = out.join("index.html");
-        let html =
-            std::fs::read_to_string(&html_path).map_err(|e| format!("read index.html: {e}"))?;
-        let patched_html = html.replace(&local_ref, &wasm_url);
-        std::fs::write(&html_path, patched_html)
-            .map_err(|e| format!("write patched index.html: {e}"))?;
+        {
+            wasm_files.push(path);
+        }
     }
+    if wasm_files.len() != 1 {
+        return Err(format!(
+            "expected exactly one local .wasm file for CDN patching, found {}",
+            wasm_files.len()
+        ));
+    }
+    let wasm_file = wasm_files
+        .into_iter()
+        .next()
+        .ok_or_else(|| "no local .wasm file found in staging directory".to_owned())?;
+    let local_wasm_name = wasm_file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| format!("unnameable WASM file: {}", wasm_file.display()))?;
 
-    // Patch JS glue files
+    // Validate all patch targets before writing any of them. Trunk's JS glue
+    // commonly uses `new URL('name_bg.wasm', import.meta.url)` without a slash.
+    let mut patches = Vec::new();
+    let mut replacements = 0usize;
     for entry in std::fs::read_dir(out).map_err(|e| format!("read dir: {e}"))? {
         let entry = entry.map_err(|e| format!("read entry: {e}"))?;
         let path = entry.path();
         let ext = path.extension().and_then(|e| e.to_str());
-        if ext == Some("js") {
-            let js = std::fs::read_to_string(&path)
+        if ext == Some("js") || ext == Some("html") {
+            let text = std::fs::read_to_string(&path)
                 .map_err(|e| format!("read {}: {e}", path.display()))?;
-            let patched_js = js.replace(&local_ref, &wasm_url);
-            std::fs::write(&path, patched_js)
-                .map_err(|e| format!("write patched {}: {e}", path.display()))?;
+            replacements += text.matches(local_wasm_name).count();
+            patches.push((path, text.replace(local_wasm_name, wasm_url)));
         }
+    }
+    if replacements == 0 {
+        return Err(format!(
+            "CDN patch found no references to staged WASM file {local_wasm_name}"
+        ));
+    }
+    for (path, patched) in patches {
+        std::fs::write(&path, patched)
+            .map_err(|e| format!("write patched {}: {e}", path.display()))?;
     }
 
     eprintln!(
-        "[xtask] wasm CDN: replaced local path {} with {}",
-        local_ref, wasm_url
+        "[xtask] wasm CDN: replaced {replacements} reference(s) to {local_wasm_name} with {wasm_url}"
     );
+    Ok(())
+}
+
+/// Validate a CDN asset URL before inserting it into generated JS/HTML.
+/// The deliberately narrow contract avoids context-sensitive escaping:
+/// public HTTPS DNS host, optional numeric port, absolute `.wasm` path,
+/// and no credentials, query, fragment, quotes, markup, or backslashes.
+fn validate_wasm_cdn_url(value: &str) -> Result<(), String> {
+    let invalid = || {
+        "WASM_CDN_URL must be an absolute HTTPS URL to a .wasm asset with a safe ASCII path (no credentials, query, or fragment)".to_owned()
+    };
+    let Some(rest) = value.strip_prefix("https://") else {
+        return Err(invalid());
+    };
+    if rest.is_empty()
+        || value
+            .chars()
+            .any(|character| matches!(character, '?' | '#' | '\'' | '"' | '<' | '>' | '\\'))
+    {
+        return Err(invalid());
+    }
+    let Some(path_start) = rest.find('/') else {
+        return Err(invalid());
+    };
+    let authority = &rest[..path_start];
+    let path = &rest[path_start..];
+    if authority.is_empty() || authority.contains('@') || !path.ends_with(".wasm") {
+        return Err(invalid());
+    }
+
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) if !host.contains(':') => (host, Some(port)),
+        Some(_) => return Err(invalid()),
+        None => (authority, None),
+    };
+    let normalized_host = host.to_ascii_lowercase();
+    if host.is_empty()
+        || host.len() > 253
+        || !host.contains('.')
+        || host.parse::<std::net::IpAddr>().is_ok()
+        || [
+            ".localhost",
+            ".local",
+            ".internal",
+            ".test",
+            ".example",
+            ".invalid",
+        ]
+        .iter()
+        .any(|suffix| {
+            normalized_host == suffix.trim_start_matches('.') || normalized_host.ends_with(suffix)
+        })
+    {
+        return Err(invalid());
+    }
+    for label in host.split('.') {
+        if label.is_empty()
+            || label.len() > 63
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            return Err(invalid());
+        }
+    }
+    if let Some(port) = port {
+        if port.is_empty() || !port.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(invalid());
+        }
+        let Ok(port_number) = port.parse::<u16>() else {
+            return Err(invalid());
+        };
+        if port_number == 0 {
+            return Err(invalid());
+        }
+    }
+
+    let bytes = path.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'%' {
+            let valid_escape = bytes.get(index + 1..index + 3).is_some_and(|digits| {
+                digits.len() == 2 && digits.iter().all(u8::is_ascii_hexdigit)
+            });
+            if !valid_escape {
+                return Err(invalid());
+            }
+            index += 3;
+            continue;
+        }
+        let allowed = byte.is_ascii_alphanumeric() || b"/-._~!$()*+,;=:@".contains(&byte);
+        if !allowed {
+            return Err(invalid());
+        }
+        index += 1;
+    }
+    Ok(())
+}
+
+/// Removes the local WASM and its precompressed sibling after the CDN
+/// references have been patched, and drops both paths from the release list.
+fn remove_local_wasm(out: &Path, staged: &mut Vec<PathBuf>) -> Result<(), String> {
+    let wasm_paths = staged
+        .iter()
+        .filter(|path| is_wasm_asset(path))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !wasm_paths
+        .iter()
+        .any(|path| path.extension().is_some_and(|ext| ext == "wasm"))
+    {
+        return Err("CDN staging has no local .wasm file to remove".to_owned());
+    }
+    for path in &wasm_paths {
+        std::fs::remove_file(path).map_err(|e| format!("remove {}: {e}", path.display()))?;
+    }
+    staged.retain(|path| !is_wasm_asset(path));
+    if staged
+        .iter()
+        .any(|path| path.starts_with(out) && !path.is_file())
+    {
+        return Err("CDN staging contains a missing asset after WASM removal".to_owned());
+    }
+    Ok(())
+}
+
+fn is_wasm_asset(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext == "wasm")
+        || path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(".wasm.gz"))
+}
+
+fn is_compressible_extension(extension: &str) -> bool {
+    matches!(extension, "wasm" | "js" | "html")
+}
+
+fn compressible_extension(path: &Path) -> Option<&str> {
+    let extension = path.extension()?.to_str()?;
+    is_compressible_extension(extension).then_some(extension)
+}
+
+fn enforce_cloudflare_pages_asset_limits(staged: &[PathBuf]) -> Result<(), String> {
+    for path in staged {
+        let size = std::fs::metadata(path)
+            .map_err(|e| format!("stat {}: {e}", path.display()))?
+            .len();
+        if size > CLOUDFLARE_PAGES_ASSET_LIMIT {
+            return Err(format!(
+                "Cloudflare Pages asset {} is {size} B, above the {CLOUDFLARE_PAGES_ASSET_LIMIT} B (25 MiB) per-asset limit",
+                path.display()
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -786,39 +973,27 @@ fn stage_web() -> Result<Vec<PathBuf>, String> {
             .map_err(|e| format!("stage {}: {e}", name.to_string_lossy()))?;
         staged.push(target);
     }
-    // If WASM_CDN_URL is set, patch the staging files to load the WASM
-    // from the CDN instead of a local path. This is the primary strategy
-    // for reducing the inlined WASM size when deploying to Cloudflare Pages.
-    if let Err(e) = patch_wasm_cdn(&out) {
-        eprintln!("[xtask] warning: wasm CDN patch failed: {e}");
-    }
-
     // Pre-compress .wasm and .js files with gzip so the web server can serve
-    // compressed versions. This is essential because the WASM binary (~92 MB)
-    // exceeds Cloudflare Pages' 25 MB per-object limit; gzip brings it under
-    // the threshold. The serving HTTP server (in serve.py or the web server)
-    // must also send the appropriate Content-Encoding header.
-    let compressible = &[".wasm", ".js", ".html"];
+    // compressed versions. CDN deployment output removes the local WASM after
+    // smoke and only retains other assets when they satisfy Pages' asset cap.
     let mut to_add = Vec::new();
     for path in &staged {
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if !compressible.contains(&ext) {
+        let Some(ext) = compressible_extension(path) else {
             continue;
-        }
+        };
         let gz = path.with_extension(format!("{ext}.gz"));
         let mut encoder = flate2::write::GzEncoder::new(
             std::fs::File::create(&gz).map_err(|e| format!("create {}: {e}", gz.display()))?,
             flate2::Compression::best(),
         );
-        if let Ok(bytes) = std::fs::read(path) {
-            encoder
-                .write_all(&bytes)
-                .map_err(|e| format!("compress {}: {e}", gz.display()))?;
-            encoder
-                .finish()
-                .map_err(|e| format!("flush {}: {e}", gz.display()))?;
-            to_add.push(gz);
-        }
+        let bytes = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        encoder
+            .write_all(&bytes)
+            .map_err(|e| format!("compress {}: {e}", gz.display()))?;
+        encoder
+            .finish()
+            .map_err(|e| format!("flush {}: {e}", gz.display()))?;
+        to_add.push(gz);
     }
     staged.extend(to_add);
 
@@ -3095,5 +3270,159 @@ mod manifest_tests {
             err.contains("unknown schema"),
             "a manifest that is not an object must fail the verification: {err}"
         );
+    }
+}
+
+#[cfg(test)]
+mod cdn_dist_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT_TEMP: AtomicUsize = AtomicUsize::new(0);
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new(label: &str) -> Self {
+            let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "firecraft-xtask-{label}-{}-{id}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn file(&self, name: &str) -> PathBuf {
+            self.0.join(name)
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn compression_checks_extension_without_a_leading_dot() {
+        assert_eq!(
+            compressible_extension(Path::new("firecraft.wasm")),
+            Some("wasm")
+        );
+        assert_eq!(compressible_extension(Path::new("app.js")), Some("js"));
+        assert_eq!(
+            compressible_extension(Path::new("index.html")),
+            Some("html")
+        );
+        assert_eq!(compressible_extension(Path::new("app.css")), None);
+        assert_eq!(compressible_extension(Path::new("firecraft.wasm.gz")), None);
+    }
+
+    #[test]
+    fn cdn_patch_must_match_before_removing_local_wasm_assets() {
+        let dir = TestDir::new("cdn-patch");
+        let wasm = dir.file("firecraft_bg.wasm");
+        let gzip = dir.file("firecraft_bg.wasm.gz");
+        let js = dir.file("firecraft.js");
+        const MINIMAL_WASM: &[u8] = b"\0asm\x01\0\0\0";
+        std::fs::write(&wasm, MINIMAL_WASM).unwrap();
+        let mut compressed =
+            flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        compressed.write_all(MINIMAL_WASM).unwrap();
+        std::fs::write(&gzip, compressed.finish().unwrap()).unwrap();
+        std::fs::write(
+            &js,
+            "const wasm = new URL('firecraft_bg.wasm', import.meta.url);",
+        )
+        .unwrap();
+        let mut staged = vec![wasm.clone(), gzip.clone(), js.clone()];
+
+        patch_wasm_cdn(
+            dir.0.as_path(),
+            "https://firecraft-web.pages.dev/firecraft-web_bg.wasm",
+        )
+        .unwrap();
+        assert!(
+            std::fs::read_to_string(&js)
+                .unwrap()
+                .contains("https://firecraft-web.pages.dev/firecraft-web_bg.wasm")
+        );
+        remove_local_wasm(dir.0.as_path(), &mut staged).unwrap();
+
+        assert!(!wasm.exists());
+        assert!(!gzip.exists());
+        assert_eq!(staged, vec![js]);
+    }
+
+    #[test]
+    fn cdn_url_requires_a_safe_absolute_https_wasm_asset() {
+        assert!(
+            validate_wasm_cdn_url("https://firecraft-web.pages.dev/firecraft-web_bg.wasm").is_ok()
+        );
+        for invalid in [
+            "https://",
+            "http://firecraft-web.pages.dev/firecraft_bg.wasm",
+            "https://user@firecraft-web.pages.dev/firecraft_bg.wasm",
+            "https://firecraft-web.pages.dev/firecraft_bg.wasm?cache=1",
+            "https://firecraft-web.pages.dev/firecraft_bg.wasm#fragment",
+            "https://firecraft-web.pages.dev/firecraft_bg.js",
+            "https://firecraft-web.pages.dev/invalid\"name.wasm",
+            "https://firecraft-web.pages.dev/%2.wasm",
+            "https://firecraft-web.pages.dev:99999/firecraft_bg.wasm",
+            "https://firecraft-web.pages.dev:0/firecraft_bg.wasm",
+            "https://localhost/firecraft_bg.wasm",
+            "https://studio.localhost/firecraft_bg.wasm",
+            "https://192.168.1.20/firecraft_bg.wasm",
+            "https://127.0.0.1:8443/firecraft_bg.wasm",
+            "https://service.internal/firecraft_bg.wasm",
+            "https://example/firecraft_bg.wasm",
+        ] {
+            assert!(
+                validate_wasm_cdn_url(invalid).is_err(),
+                "accepted invalid CDN URL: {invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn cdn_patch_fails_closed_when_the_wasm_reference_is_missing() {
+        let dir = TestDir::new("cdn-unmatched");
+        let wasm = dir.file("firecraft_bg.wasm");
+        let js = dir.file("firecraft.js");
+        std::fs::write(&wasm, b"\0asm\x01\0\0\0").unwrap();
+        std::fs::write(&js, "const ready = true;").unwrap();
+
+        let result = patch_wasm_cdn(
+            dir.0.as_path(),
+            "https://firecraft-web.pages.dev/firecraft-web_bg.wasm",
+        );
+        assert!(
+            result
+                .unwrap_err()
+                .contains("found no references to staged WASM")
+        );
+        assert!(wasm.exists(), "a failed patch must preserve the local WASM");
+        assert_eq!(std::fs::read_to_string(js).unwrap(), "const ready = true;");
+    }
+
+    #[test]
+    fn cloudflare_asset_size_limit_accepts_boundary_and_rejects_oversized_files() {
+        let dir = TestDir::new("pages-size");
+        let asset = dir.file("asset.js");
+        std::fs::File::create(&asset)
+            .unwrap()
+            .set_len(CLOUDFLARE_PAGES_ASSET_LIMIT)
+            .unwrap();
+        assert!(enforce_cloudflare_pages_asset_limits(std::slice::from_ref(&asset)).is_ok());
+
+        std::fs::File::create(&asset)
+            .unwrap()
+            .set_len(CLOUDFLARE_PAGES_ASSET_LIMIT + 1)
+            .unwrap();
+        let error =
+            enforce_cloudflare_pages_asset_limits(std::slice::from_ref(&asset)).unwrap_err();
+        assert!(error.contains("25 MiB per-asset limit"));
     }
 }

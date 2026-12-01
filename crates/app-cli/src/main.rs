@@ -558,3 +558,141 @@ fn parse_apply(args: &[String]) -> Result<ApplyArgs<'_>, CliError> {
         steps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn strings(items: &[&str]) -> Vec<String> {
+        items.iter().map(|item| (*item).to_owned()).collect()
+    }
+
+    fn temp_path(label: &str) -> std::path::PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        std::env::temp_dir().join(format!(
+            "firecraft-cli-{label}-{}-{}.fw.png",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn applied() -> ops::Applied {
+        let mut document = doc::Document::default();
+        document.info.canvas.width = 64.0;
+        document.info.canvas.height = 64.0;
+        ops::Applied {
+            session: Session::new(document),
+            unknown: doc::fwmap::UnknownBag::default(),
+            chunks: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn run_handles_help_version_and_invalid_commands() {
+        assert!(run(&strings(&["--help"])).is_ok());
+        assert!(run(&strings(&["-h"])).is_ok());
+        assert!(run(&strings(&["--version"])).is_ok());
+        assert!(run(&strings(&["-V"])).is_ok());
+
+        let missing = run(&[]).unwrap_err().to_string();
+        assert!(missing.contains("unknown or missing command"));
+        assert!(run(&strings(&["not-a-command"])).is_err());
+        assert!(
+            run(&strings(&["info"]))
+                .unwrap_err()
+                .to_string()
+                .contains("missing arguments")
+        );
+    }
+
+    #[test]
+    fn session_argument_parser_requires_exact_positionals_and_an_out_value() {
+        let args = strings(&["mcp", "source.fw.png", "--out", "result.fw.png"]);
+        let parsed = parse_session_args(&args, "mcp <doc> [--out <out>]", 1).unwrap();
+        assert_eq!(parsed.positional, ["source.fw.png"]);
+        assert_eq!(parsed.out, Some("result.fw.png"));
+
+        let no_output = parse_session_args(
+            &strings(&["serve", "source.fw.png"]),
+            "serve <doc> [--out <out>]",
+            1,
+        )
+        .unwrap();
+        assert_eq!(no_output.out, None);
+
+        for invalid in [
+            strings(&["mcp"]),
+            strings(&["mcp", "source.fw.png", "extra"]),
+            strings(&["mcp", "source.fw.png", "--out"]),
+        ] {
+            assert!(parse_session_args(&invalid, "mcp <doc> [--out <out>]", 1).is_err());
+        }
+    }
+
+    #[test]
+    fn apply_parser_preserves_outputs_and_rejects_missing_or_unknown_options() {
+        let args = strings(&[
+            "apply",
+            "source.fw.png",
+            "edits.fwj",
+            "--steps",
+            "saved.fwsteps",
+            "--out",
+            "result.fw.png",
+        ]);
+        let parsed = parse_apply(&args).unwrap();
+        assert_eq!(parsed.doc, "source.fw.png");
+        assert_eq!(parsed.journal, "edits.fwj");
+        assert_eq!(parsed.steps, Some("saved.fwsteps"));
+        assert_eq!(parsed.out, Some("result.fw.png"));
+
+        let no_outputs = parse_apply(&strings(&["apply", "source.fw.png", "edits.fwj"])).unwrap();
+        assert_eq!(no_outputs.steps, None);
+        assert_eq!(no_outputs.out, None);
+        assert!(parse_apply(&strings(&["apply", "source.fw.png"])).is_err());
+        assert!(
+            parse_apply(&strings(&[
+                "apply",
+                "source.fw.png",
+                "edits.fwj",
+                "--steps",
+            ]))
+            .is_err()
+        );
+        assert!(
+            parse_apply(&strings(&[
+                "apply",
+                "source.fw.png",
+                "edits.fwj",
+                "--unknown",
+            ]))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn session_save_helpers_skip_when_unrequested_and_write_reopenable_documents() {
+        let applied = applied();
+        let session = Session::new(applied.session.document().clone());
+        let unknown = doc::fwmap::UnknownBag::default();
+        let chunks = Vec::new();
+        assert!(save_session(&session, &unknown, &chunks, None).is_ok());
+
+        let saved_path = temp_path("session");
+        let saved_name = saved_path.to_string_lossy().into_owned();
+        assert!(save_session(&session, &unknown, &chunks, Some(&saved_name)).is_ok());
+        let bytes = std::fs::read(&saved_path).unwrap();
+        assert!(io::open(&bytes).is_ok());
+        std::fs::remove_file(&saved_path).unwrap();
+
+        assert!(finish_session(&applied, None).is_ok());
+        let finish_path = temp_path("finish");
+        let finish_name = finish_path.to_string_lossy().into_owned();
+        assert!(finish_session(&applied, Some(&finish_name)).is_ok());
+        assert!(io::open(&std::fs::read(&finish_path).unwrap()).is_ok());
+        std::fs::remove_file(finish_path).unwrap();
+    }
+}
