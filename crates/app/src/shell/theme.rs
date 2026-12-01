@@ -14,12 +14,12 @@ use super::glyphs::{
 /// Selectable workspace theme mode.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum ThemeMode {
-    /// Crisp Fireworks CS6 Charcoal Dark theme (default).
-    #[default]
+    /// Crisp Fireworks CS6 Charcoal Dark theme.
     Dark,
     /// Measured Fireworks CS6 Classic Light chrome (`#D6D6D6` / `#EDEDED` / `#999999`).
     Light,
-    /// Follow the host operating system's light/dark preference.
+    /// Follow the host operating system's light/dark preference (default).
+    #[default]
     System,
 }
 
@@ -262,6 +262,11 @@ mod tests {
                     "{name}: text on {surface} is {ratio:.2}:1 (< 4.5:1)"
                 );
             }
+            let dim = contrast_ratio(p.text_dim, p.panel);
+            assert!(
+                dim >= 3.0,
+                "{name}: dim text on panel is {dim:.2}:1 (< 3.0:1)"
+            );
             let accent = contrast_ratio(p.accent_text, p.accent);
             assert!(
                 accent >= 4.5,

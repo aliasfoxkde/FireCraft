@@ -60,8 +60,9 @@ pub fn apply_chrome_theme(ctx: &egui::Context) {
     super::theme::apply_cs6_style(ctx, &super::theme::DARK, true);
 }
 
-/// Reads the operating system's light/dark preference on Windows (cached).
-/// Uses `OnceLock` to ensure the registry query runs exactly once.
+/// Reads the host light/dark preference (cached).
+/// Windows: registry query with `CREATE_NO_WINDOW`; WASM: `prefers-color-scheme`;
+/// other natives: dark. Uses `OnceLock` to ensure one lookup per process.
 pub fn system_is_light() -> bool {
     static CACHED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *CACHED.get_or_init(|| {
@@ -91,7 +92,17 @@ pub fn system_is_light() -> bool {
             }
             false
         }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(all(target_arch = "wasm32", not(target_os = "windows")))]
+        {
+            // Browser path: ask the host page's media query list.
+            if let Some(win) = web_sys::window() {
+                if let Ok(Some(mq)) = win.match_media("(prefers-color-scheme: light)") {
+                    return mq.matches();
+                }
+            }
+            false
+        }
+        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "windows")))]
         {
             false
         }

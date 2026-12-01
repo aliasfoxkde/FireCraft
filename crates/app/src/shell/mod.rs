@@ -849,7 +849,7 @@ impl Shell {
             transport_total_frames: 0,
             transport_playing: false,
             transport_frame_delay: 100,
-            theme_mode: theme::ThemeMode::Dark,
+            theme_mode: theme::ThemeMode::System,
             workspace_preset: "Expanded Mode",
             view_mode: chrome::CanvasViewMode::Original,
             tools_collapsed: false,

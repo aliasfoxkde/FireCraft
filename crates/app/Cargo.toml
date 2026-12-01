@@ -46,6 +46,9 @@ document-io = ["dep:app-cli"]
 
 native = ["document-io"]
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "0.3", features = ["Window", "MediaQueryList"] }
+
 [dev-dependencies]
 # The test-side mirror of eframe's own persistence encoding (its
 # `ron` dep is private), so the layout round-trip test exercises the
