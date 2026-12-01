@@ -4,18 +4,23 @@
 
 > FireCraft is not affiliated with Adobe. It contains no Adobe code.
 
-## Screenshot
+## Screenshots
 
-![FireCraft workspace with the flame emblem open and the Optimize and Layers panels docked](docs/testing/evidence/hero-workspace.png)
+Side by side: FireCraft and the companion ArtCraft WebOS.
 
-*Live v0.3.12 WASM workspace. Evidence for that receipt: [v0.3.12 live release pass](docs/reports/browser-release-v0.3.12-live-2026-11-28.md). Screenshots prove appearance, not interaction — see the [workflow evidence process](docs/planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).*
+| FireCraft | ArtCraft WebOS |
+| :---: | :---: |
+| ![FireCraft workspace with the flame emblem open and the Optimize and Layers panels docked](docs/testing/evidence/hero-workspace.png) | ![ArtCraft WebOS desktop](screenshots/artcraft-webos-desktop.png) |
+
+*FireCraft: flame emblem, docked Optimize and Layers panels. WebOS: the desktop shell with its app grid and window chrome. Screenshots prove appearance, not interaction — see the [workflow evidence process](docs/planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).*
 
 ## Download and try FireCraft
 
 - **[Download the latest release](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest)** — Windows, macOS, Linux, and WebAssembly. Linux packages include AppImage, DEB, and Flatpak.
-- **[Open the Web app on GitHub Pages](https://aliasfoxkde.github.io/FireCraft-CraftAnything-Experiment/)** — check the served `BUILD-INFO.txt` for its exact source revision.
+- **[Open the Web app on GitHub Pages](https://aliasfoxkde.github.io/FireCraft-CraftAnything-Experiment/)** — the live WASM build; check the served `BUILD-INFO.txt` for its exact source revision.
 - **[Browse the hosted documentation site](https://aliasfoxkde.github.io/FireCraft-CraftAnything-Experiment/documentation/)** — searchable guide index, tutorials, feature references, roadmap, and engineering notes.
-- Explore the companion [ArtCraft WebOS demo](https://artcraft-webos.pages.dev/) or browse the [documentation](docs/README.md).
+- Explore the companion [ArtCraft WebOS](https://artcraft-webos.pages.dev/) — its [source](https://github.com/aliasfoxkde/ArtCraft-WebOS) and [README](https://github.com/aliasfoxkde/ArtCraft-WebOS#readme).
+- Browse the [documentation](docs/README.md).
 
 ## Features
 
@@ -32,7 +37,7 @@ Detailed inventory and per-feature behavior: [Feature Surface](docs/features/REA
 - **Themes** (Dark/Light/System/Custom with a live-tuning dialog), export-only raster scale (25–400%, Lanczos3), an expanded export dialog, and px/mm/in/pt/% canvas sizing.
 - **Windows integration**: AppUserModelID and best-effort Jump List for recent documents and tasks.
 
-Current status, limitations, and verification limits are in the [current dated audit](docs/audits/AUDIT-2026-11-28.md) and the [feature inventory](docs/features/README.md). Bridge process integration is unavailable; the menu entry is disabled.
+Current status, limitations, and verification limits are in the [latest audit](docs/audits/AUDIT-2026-11-30.md) and the [feature inventory](docs/features/README.md). Bridge process integration is unavailable; the menu entry is disabled.
 
 ## Documentation
 
@@ -42,7 +47,7 @@ All docs live in [`docs/`](docs/README.md). The documentation map lists every pa
 - **Features:** [Feature inventory](docs/features/README.md), [Infinite canvas](docs/features/infinite-canvas.md), [Find & Replace](docs/features/find-replace.md), [File browser](docs/features/file-browser.md), [Vector paths](docs/features/vector-paths.md), [Gradients](docs/features/gradients.md)
 - **Reference:** [GLOSSARY](docs/GLOSSARY.md), [Keybindings](docs/tutorials/keybindings.md), [MCP and CLI](docs/features/README.md#automation)
 - **Develop:** [Architecture](docs/architecture.md), [Build & release](docs/build-release.md), [Architecture decisions](docs/adr/README.md), [Contributing guide](.github/CONTRIBUTING.md)
-- **Evidence:** [Current audit](docs/audits/AUDIT-2026-11-28.md), [Active tasks](docs/TASKS.md), [Progress log](docs/PROGRESS.md), [Reports](docs/REPORTS.md)
+- **Evidence:** [Latest audit](docs/audits/AUDIT-2026-11-30.md), [Active tasks](docs/TASKS.md), [Progress log](docs/PROGRESS.md), [Reports](docs/REPORTS.md)
 - **Conventions:** [Repository conventions](docs/CONVENTIONS.md)
 - **Planning:** [Roadmap](docs/planning/PRODUCT_ROADMAP.md), [GLOSSARY](docs/GLOSSARY.md), [Documentation plan](docs/planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md)
 

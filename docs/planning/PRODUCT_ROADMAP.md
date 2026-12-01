@@ -6,7 +6,7 @@
 
 **Status:** living plan; this document describes current foundations and proposed work, not a promise of delivery dates.
 **Execution record:** [`TASKS.md`](../TASKS.md) is the only active checkbox ledger.
-**Architecture and quality:** [`architecture.md`](../architecture.md), [`PLAN.md`](PLAN.md), and [`AUDIT.md`](../audits/AUDIT.md).
+**Architecture and quality:** [`architecture.md`](../architecture.md), [`PLAN.md`](PLAN.md), and [`AUDIT.md`](../audits/AUDIT-2026-11-25.md).
 
 > **Update 2026-11-30:** Phase 54 landed the interaction-polish pass (theme dropdown + custom
 > theme editor, expanded export dialog with scale/format picker, revamped Intelligence strip with
@@ -59,7 +59,7 @@ Execution checkboxes remain exclusively in [TASKS.md](../TASKS.md).
 
 ## Current product foundations
 
-The repository currently contains a Rust/egui desktop editor with a CS6-inspired shell, raster/vector tools, layers and panel groups, pages/states, styles/effects, import/export paths, layered `.fw.png` persistence, a command palette, keybinding/help material, an Intelligence panel, CLI/MCP surfaces, and a WebAssembly build path. See the [feature inventory](../features/README.md), [tutorials](../tutorials/README.md), and the dated [audit](../audits/AUDIT.md) for verified details and limitations.
+The repository currently contains a Rust/egui desktop editor with a CS6-inspired shell, raster/vector tools, layers and panel groups, pages/states, styles/effects, import/export paths, layered `.fw.png` persistence, a command palette, keybinding/help material, an Intelligence panel, CLI/MCP surfaces, and a WebAssembly build path. See the [feature inventory](../features/README.md), [tutorials](../tutorials/README.md), and the dated [audit](../audits/AUDIT-2026-11-25.md) for verified details and limitations.
 
 The latest published release is [v0.3.10](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/tag/v0.3.10),
 with Windows x86_64, universal macOS, Linux tar/DEB/AppImage/Flatpak, and WASM packages. Read its

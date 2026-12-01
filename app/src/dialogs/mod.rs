@@ -251,7 +251,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 ui,
                 p,
                 "Canvas Size & Resolution",
-                "Resize the document canvas without scaling its objects.",
+                "Resize the canvas, pick an anchor (objects stay put), and lock proportions — without scaling artwork.",
             );
             ui.horizontal(|ui| {
                 ui.label("Preset:");
@@ -282,24 +282,73 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 constants::CanvasSizeUnit::Percent => (1.0, 4000.0),
                 _ => (1.0, 10000.0),
             };
+            let prev_w_px = app.new_doc_width;
+            let prev_h_px = app.new_doc_height;
+            let aspect = (prev_h_px / prev_w_px.max(1.0)).max(0.01);
+            let mut width_resp = None;
+            let mut height_resp = None;
             ui.horizontal(|ui| {
                 ui.label("Width:");
-                ui.add(
+                width_resp = Some(ui.add(
                     egui::DragValue::new(&mut disp_w)
                         .speed(2.0)
                         .range(disp_min..=disp_max)
                         .suffix(unit_suffix.as_str()),
-                );
+                ));
                 ui.label("Height:");
-                ui.add(
+                height_resp = Some(ui.add(
                     egui::DragValue::new(&mut disp_h)
                         .speed(2.0)
                         .range(disp_min..=disp_max)
                         .suffix(unit_suffix.as_str()),
-                );
+                ));
             });
             app.new_doc_width = app.canvas_unit.to_px(disp_w, dpi, orig_w).max(1.0);
             app.new_doc_height = app.canvas_unit.to_px(disp_h, dpi, orig_h).max(1.0);
+            let width_changed = width_resp.map(|r| r.changed()).unwrap_or(false);
+            let height_changed = height_resp.map(|r| r.changed()).unwrap_or(false);
+            if app.canvas_constrain {
+                if width_changed && (app.new_doc_width - prev_w_px).abs() > 0.001 {
+                    app.new_doc_height = (app.new_doc_width * aspect).max(1.0);
+                } else if height_changed && (app.new_doc_height - prev_h_px).abs() > 0.001 {
+                    app.new_doc_width = (app.new_doc_height / aspect).max(1.0);
+                }
+                disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
+                disp_h = app.canvas_unit.display(app.new_doc_height, dpi, orig_h);
+            }
+            ui.horizontal(|ui| {
+                ui.label("Anchor:");
+                for (cell_idx, anchor) in constants::CanvasAnchor::ALL.iter().enumerate() {
+                    let selected = *anchor == app.canvas_anchor;
+                    let glyph = match cell_idx {
+                        0 => "\u{2196}", 1 => "\u{2191}", 2 => "\u{2197}",
+                        3 => "\u{2190}", 4 => "\u{25c9}", 5 => "\u{2192}",
+                        6 => "\u{2199}", 7 => "\u{2193}", 8 => "\u{2198}",
+                        _ => "?",
+                    };
+                    let btn = egui::Button::new(RichText::new(glyph).small())
+                        .fill(if selected { p.accent } else { p.panel_alt })
+                        .min_size(Vec2::new(26.0, 22.0));
+                    if ui
+                        .add(btn)
+                        .on_hover_text(format!("Anchor: {} (keeps this point fixed)", anchor.label()))
+                        .clicked()
+                    {
+                        app.canvas_anchor = *anchor;
+                    }
+                }
+                ui.add_space(6.0);
+                ui.checkbox(&mut app.canvas_constrain, "Constrain proportions");
+            });
+            ui.label(
+                RichText::new(format!(
+                    "Anchor: {}  ·  {}",
+                    app.canvas_anchor.label(),
+                    if app.canvas_constrain { "locked proportions" } else { "free proportions" },
+                ))
+                .small()
+                .color(p.text_dim),
+            );
             ui.horizontal(|ui| {
                 ui.label("Units:");
                 egui::ComboBox::from_id_salt("canvas_size_unit_combo")
@@ -316,9 +365,15 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         }
                     });
                 ui.label("Resolution:");
+                ui.add(
+                    egui::DragValue::new(&mut app.doc.dpi)
+                        .speed(5.0)
+                        .range(36..=1200)
+                        .suffix(" ppi"),
+                );
                 egui::ComboBox::from_id_salt("canvas_size_dpi_combo")
-                    .width(85.0)
-                    .selected_text(format!("{} ppi", app.doc.dpi))
+                    .width(90.0)
+                    .selected_text("Presets")
                     .show_ui(ui, |ui| {
                         for &dpi in constants::DPI_PRESETS {
                             if ui
@@ -354,7 +409,13 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "Apply") {
-                        app.resize_canvas(app.new_doc_width.max(1.0), app.new_doc_height.max(1.0));
+                        app.resize_canvas_anchored(
+                            app.new_doc_width.max(1.0),
+                            app.new_doc_height.max(1.0),
+                            app.canvas_anchor,
+                        );
+                        // Reframe the view to the resized canvas so the result is visible.
+                        app.pending_fit = true;
                         close_now = true;
                     }
                 });
@@ -1672,6 +1733,8 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
                     row(ui, "Banner", &mut custom.banner);
                     row(ui, "Banner Text", &mut custom.banner_text);
                     row(ui, "Welcome", &mut custom.welcome);
+                    row(ui, "Slice Overlay", &mut custom.slice_overlay);
+                    row(ui, "Hotspot Overlay", &mut custom.hotspot_overlay);
                 });
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
@@ -1706,17 +1769,56 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     let center = app.ctx.content_rect().center();
     let mut send_now = false;
     let mut clear_now = false;
+    let mut open_settings = false;
+    let mut open_mcp = false;
+    let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
     egui::Window::new("AI Chat")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
         .movable(true)
-        .default_width(430.0)
-        .default_height(520.0)
-        .min_width(340.0)
-        .min_height(360.0)
+        .default_width(470.0)
+        .default_height(560.0)
+        .min_width(360.0)
+        .min_height(380.0)
         .default_pos(center + Vec2::new(140.0, -40.0))
         .show(&app.ctx.clone(), |ui| {
+            // Options row: endpoint settings, live MCP console, MCP config copy.
+            ui.horizontal(|ui| {
+                if ui
+                    .button(RichText::new("\u{2699} Settings").small().color(p.text))
+                    .on_hover_text("Configure AI endpoint, model and key")
+                    .clicked()
+                {
+                    open_settings = true;
+                }
+                if ui
+                    .button(RichText::new("MCP console").small().color(p.text))
+                    .on_hover_text("Open the live MCP JSON-RPC console")
+                    .clicked()
+                {
+                    open_mcp = true;
+                }
+                if ui
+                    .button(RichText::new("Copy MCP config").small().color(p.text))
+                    .on_hover_text("Copy the FireCraft MCP client configuration to the clipboard")
+                    .clicked()
+                {
+                    app.ctx.copy_text(
+                        r#"{"mcpServers":{"firecraft":{"command":"firecraft","args":["mcp"]}}}"#
+                            .to_string(),
+                    );
+                    app.status = "Copied FireCraft MCP client configuration".to_string();
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(if configured { "\u{25cf} configured" } else { "\u{25cb} not configured" })
+                            .small()
+                            .color(if configured { p.accent } else { p.text_dim }),
+                    );
+                });
+            });
+            ui.separator();
             ui.label(RichText::new("TRANSCRIPT").small().strong().color(p.text_dim));
             egui::ScrollArea::vertical()
                 .id_salt("ai_chat_scroll")
@@ -1793,6 +1895,13 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
                     });
                 ui.checkbox(&mut app.ai_include_context, "Include editor context");
             });
+            ui.label(
+                RichText::new(
+                    "RAG: built-in document summary only. No external memory store is configured.",
+                )
+                .small()
+                .color(p.text_dim),
+            );
         });
     if send_now {
         app.send_ai_chat_prompt();
@@ -1800,6 +1909,12 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     }
     if clear_now {
         app.clear_ai_chat();
+    }
+    if open_settings {
+        app.show_ai_settings = true;
+    }
+    if open_mcp {
+        app.show_mcp_dialog = true;
     }
     app.ai_chat_open = open;
 }

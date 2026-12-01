@@ -1,6 +1,6 @@
 # Plan — from "compiles and looks right" to "proven and shippable"
 
-Inputs: [AUDIT.md](../audits/AUDIT.md) (measured baseline, findings F-01…F-18), [ROADMAP.md](ROADMAP.md)
+Inputs: [AUDIT.md](../audits/AUDIT-2026-11-25.md) (measured baseline, findings F-01…F-18), [ROADMAP.md](ROADMAP.md)
 (completed polish pass and its open manual checks), [IMPROVEMENTS.md](IMPROVEMENTS.md)
 (untriaged user reports), [architecture.md](../architecture.md) (seams), [adr/](../adr) (decisions).
 The current architecture candidate ranking and dependency audit are in

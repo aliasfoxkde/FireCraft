@@ -1224,14 +1224,33 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.ai_chat_open = !app.ai_chat_open;
         }
         egui::ComboBox::from_id_salt("ai_more_menu")
-            .width(88.0)
+            .width(216.0)
             .selected_text("More ▾")
             .show_ui(ui, |ui| {
+                ui.label(
+                    RichText::new("AI ASSISTANT")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
                 if ui.button("Configure endpoint…").clicked() {
                     app.show_ai_settings = true;
                     ui.close();
                 }
-                if ui.button("MCP: copy client config").clicked() {
+                let model_display = if app.ai_model.trim().is_empty() {
+                    "Model: (not set)".to_string()
+                } else {
+                    format!("Model: {}", app.ai_model.trim())
+                };
+                ui.label(RichText::new(model_display).small().color(p.text_dim));
+                ui.separator();
+                ui.label(
+                    RichText::new("MCP SERVER")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
+                if ui.button("Copy client config").clicked() {
                     app.ctx.copy_text(
                         r#"{"mcpServers":{"firecraft":{"command":"firecraft","args":["mcp"]}}}"#
                             .to_string(),
@@ -1239,13 +1258,45 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.status = "Copied FireCraft MCP client configuration".to_string();
                     ui.close();
                 }
-                if ui.button("MCP: open console…").clicked() {
+                if ui.button("Open MCP console…").clicked() {
                     app.show_mcp_dialog = true;
                     ui.close();
                 }
+                ui.label(
+                    RichText::new(format!("stdio · {}", crate::mcp::PROTOCOL_VERSION))
+                        .small()
+                        .color(p.text_dim),
+                );
                 ui.separator();
                 ui.label(
                     RichText::new("MEMORY / RAG")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
+                let rag_active = app.ai_include_context;
+                if ui
+                    .selectable_label(rag_active, "Built-in document summary")
+                    .clicked()
+                {
+                    app.ai_include_context = true;
+                    ui.close();
+                }
+                if ui
+                    .selectable_label(!rag_active, "No context")
+                    .clicked()
+                {
+                    app.ai_include_context = false;
+                    ui.close();
+                }
+                ui.label(
+                    RichText::new("No external memory store is configured. Retrieval is structural (selection / page / document metadata), never fabricated search results.")
+                        .small()
+                        .color(p.text_dim),
+                );
+                ui.separator();
+                ui.label(
+                    RichText::new("CHAT")
                         .small()
                         .strong()
                         .color(p.text_dim),
@@ -1260,21 +1311,6 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui.close();
                     }
                 }
-                ui.checkbox(&mut app.ai_include_context, "Include editor context");
-                ui.separator();
-                ui.label(
-                    RichText::new("RAG backend: not configured")
-                        .small()
-                        .color(p.text_dim),
-                );
-                ui.label(
-                    RichText::new(
-                        "No memory store — connect an MCP memory server to enable retrieval",
-                    )
-                    .small()
-                    .color(p.text_dim),
-                );
-                ui.separator();
                 if ui.button("Clear transcript").clicked() {
                     app.clear_ai_chat();
                     ui.close();

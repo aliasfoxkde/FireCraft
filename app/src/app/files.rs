@@ -334,6 +334,13 @@ impl FireCraft {
             crate::formats::Format::Ico => "image/x-icon",
             _ => "image/png",
         };
+        // Embedded inside a host (WebOS): iframe downloads are unreliable and the
+        // shell owns the save dialog — signal exportPng and let it handle the save.
+        if crate::host_parent_window().is_some() && matches!(format, crate::formats::Format::Png) {
+            crate::queue_host_notification(crate::host_client::HostNotification::export_png());
+            self.status = format!("Exported {name}");
+            return Ok(());
+        }
         crate::download_browser_file(name, &bytes, mime)?;
         if mark_clean {
             self.doc.name = name.to_string();

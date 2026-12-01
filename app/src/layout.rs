@@ -32,6 +32,20 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     for (mode, name, bytes) in crate::take_browser_files() {
         let _ = app.open_browser_file(mode, &name, &bytes);
     }
+    #[cfg(target_arch = "wasm32")]
+    for request in crate::take_host_requests() {
+        let reply = app.handle_host_request(&request);
+        crate::post_host_reply(&reply);
+    }
+    #[cfg(target_arch = "wasm32")]
+    if !app.host_ready_sent {
+        app.host_ready_sent = true;
+        crate::queue_host_notification(crate::host_client::HostNotification::ready());
+    }
+    #[cfg(target_arch = "wasm32")]
+    for notification in crate::take_host_notifications() {
+        crate::post_host_notification(&notification);
+    }
     if app.logo_tex.is_none() {
         app.logo_tex = FireCraft::load_logo(&ctx);
     }

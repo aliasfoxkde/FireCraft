@@ -6,7 +6,7 @@
 > **Release baseline at preparation:** published `v0.3.0` (2026-11-26); current source is preparing `0.3.1`.
 > **Legacy reference repository:** `aliasfoxkde/FireCraft`.
 > **Execution ledger:** [TASKS.md](../TASKS.md) is the only active checkbox ledger.
-> **Primary supporting docs:** [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [PLAN.md](PLAN.md), [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md), [AUDIT.md](../audits/AUDIT.md), [architecture.md](../architecture.md), [build-release.md](../build-release.md), and [PROGRESS.md](../PROGRESS.md).
+> **Primary supporting docs:** [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [PLAN.md](PLAN.md), [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md), [AUDIT.md](../audits/AUDIT-2026-11-25.md), [architecture.md](../architecture.md), [build-release.md](../build-release.md), and [PROGRESS.md](../PROGRESS.md).
 
 > **Status update — 2026-11-27:** PR #13 merged as `00b1fd0`; PR #14's reconciled plan merged as
 > `62e004c`; v0.3.1 release prep merged as `3efe9c1`. The all-platform release and GitHub Pages
@@ -40,7 +40,7 @@ This is a reset in project direction, not a destructive restart:
 | Experiment `docs/TASKS.md` | Sole active task list and completion checkboxes |
 | Experiment `docs/planning/PRODUCT_ROADMAP.md` | User-facing long-term product direction |
 | Experiment `docs/planning/PLAN.md` | Engineering sequence, dependencies, and exit criteria |
-| Experiment `docs/audits/AUDIT.md` + dated audits | Evidence and measured current state |
+| Experiment `docs/audits/AUDIT-2026-11-25.md` + dated audits | Evidence and measured current state |
 | Experiment `docs/PROGRESS.md` | Append-only dated implementation record |
 | Experiment `docs/architecture.md` + `docs/adr/` | Current architecture and binding decisions |
 | Legacy `FireCraft` repository | Historical source, implementation donor, feature/ticket reference |
@@ -207,7 +207,7 @@ The existing architecture guide's "deletion test" rule is mandatory: removing a 
 - One task ledger: `docs/TASKS.md`.
 - One product roadmap: `docs/planning/PRODUCT_ROADMAP.md`.
 - One implementation/quality plan: `docs/planning/PLAN.md`.
-- One current-state audit: `docs/audits/AUDIT.md`, with dated snapshots retained separately.
+- One current-state audit: `docs/audits/AUDIT-2026-11-25.md`, with dated snapshots retained separately.
 - One release workflow and one version source: `app/Cargo.toml` + `scripts/version.sh`.
 - One user-facing capability source: `docs/features/` and a refreshed generated/maintained feature index.
 - One architecture authority: `docs/architecture.md` + ADRs.

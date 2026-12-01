@@ -33,7 +33,7 @@ The immediate objective is a reliable, maintainable, feature-rich FireCraft prod
 
 Do not begin broad refactoring or new feature implementation until this baseline is complete.
 
-1. Read AGENTS.md, CLAUDE.md, docs/PLAN.md, docs/TASKS.md, docs/audits/AUDIT.md, docs/PRODUCT_ROADMAP.md, docs/architecture.md, and the two new documents above.
+1. Read AGENTS.md, CLAUDE.md, docs/PLAN.md, docs/TASKS.md, docs/audits/AUDIT-2026-11-25.md, docs/PRODUCT_ROADMAP.md, docs/architecture.md, and the two new documents above.
 2. On the owner's development machine, inspect all local FireCraft and experiment clones, worktrees, branches, stashes, dirty/untracked changes, and active agent sessions. The GitHub API cannot reveal unpushed commits, local edits, or an agent's active worktree.
 3. Confirm the current experiment main SHA and refresh all remote PR, branch, issue, tag, and release states. The baseline in the docs is dated and may already have changed.
 4. Preserve all local work. No reset, clean, stash-pop, forced update, branch deletion, or worktree pruning during the inventory.

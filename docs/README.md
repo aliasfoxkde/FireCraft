@@ -55,7 +55,7 @@ new page instead of expanding a broad one.
 
 ## Planning and scope
 
-- [Active task list](TASKS.md) — the single source of truth for open work.
+- [Active task list](TASKS.md) — index and legend; one file per phase under [tasks/](tasks/README.md).
 - [Planning index](PLANNING.md) — all plans, roadmaps, and inputs with short descriptions.
 - [Root plan](planning/PLAN.md) — phase ordering, exit criteria, and risk.
 - [Consolidation plan](planning/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md) — which repo is primary.
@@ -65,8 +65,7 @@ new page instead of expanding a broad one.
 
 ## Evidence and receipts
 
-- [Current dated audit](audits/AUDIT-2026-11-28.md) — v0.3.12 release state, measured quality, verification receipts, and open limits.
-- [2026-11-30 audit](audits/AUDIT-2026-11-30.md) — Phase 54 interaction-polish pass (uncommitted working tree).
+- [Latest dated audit](audits/AUDIT-2026-11-30.md) — Phase 54 interaction polish, themes, export, and AI intelligence.
 - [Audit index](AUDITS.md) — all dated audits, marked as evidence not current state.
 - [Reports index](REPORTS.md) — browser/native receipts and review checklists.
 - [Progress log](PROGRESS.md) — chronological change receipts grouped by date.

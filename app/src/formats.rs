@@ -1592,7 +1592,6 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
     }
 }
 
-
 #[cfg(test)]
 #[path = "formats/tests.rs"]
 mod tests;

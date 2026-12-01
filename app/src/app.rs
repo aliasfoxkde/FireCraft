@@ -663,6 +663,8 @@ pub struct FireCraft {
     pub new_doc_width: f32,
     pub new_doc_height: f32,
     pub canvas_unit: constants::CanvasSizeUnit,
+    pub canvas_anchor: constants::CanvasAnchor,
+    pub canvas_constrain: bool,
     pub canvas_size_original: (f32, f32),
     pub new_doc_dpi: u32,
     pub new_doc_bg: [f32; 3],
@@ -697,6 +699,8 @@ pub struct FireCraft {
     pub ai_include_context: bool,
     pub show_welcome: bool,
     pub dont_show_welcome_again: bool,
+    /// Host protocol: the app has announced itself ready to the WebOS shell.
+    pub host_ready_sent: bool,
 }
 
 impl FireCraft {
@@ -873,6 +877,8 @@ impl FireCraft {
             new_doc_width: constants::DEFAULT_WIDTH,
             new_doc_height: constants::DEFAULT_HEIGHT,
             canvas_unit: constants::CanvasSizeUnit::Pixels,
+            canvas_anchor: constants::CanvasAnchor::CENTER,
+            canvas_constrain: false,
             canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
             new_doc_bg: [1.0, 1.0, 1.0],
@@ -908,6 +914,7 @@ impl FireCraft {
             ai_include_context: true,
             show_welcome: false,
             dont_show_welcome_again: false,
+            host_ready_sent: false,
         };
         app.create_default_button_symbol();
         app
@@ -3533,7 +3540,33 @@ impl FireCraft {
     }
 
     pub fn resize_canvas(&mut self, width: f32, height: f32) {
+        self.resize_canvas_anchored(width, height, constants::CanvasAnchor::TOP_LEFT);
+    }
+
+    /// Resize the canvas keeping the chosen anchor point fixed (Fireworks
+    /// Canvas Size anchor). Objects translate by the residual so the anchor
+    /// point stays exactly in place; `TOP_LEFT` preserves top-left placement.
+    pub fn resize_canvas_anchored(
+        &mut self,
+        width: f32,
+        height: f32,
+        anchor: constants::CanvasAnchor,
+    ) {
         self.push_undo("Canvas Size");
+        let page = self.doc.page_mut();
+        let delta_w = width - page.width;
+        let delta_h = height - page.height;
+        let tx = delta_w * anchor.fx;
+        let ty = delta_h * anchor.fy;
+        if tx.abs() > 0.001 || ty.abs() > 0.001 {
+            let offset = Vec2::new(tx, ty);
+            for layer in &mut page.layers {
+                for obj in &mut layer.objects {
+                    obj.translate(offset);
+                }
+            }
+            page.sync_state();
+        }
         self.doc.width = width;
         self.doc.height = height;
         let page = self.doc.page_mut();
@@ -3645,6 +3678,8 @@ impl FireCraft {
         page.sync_state();
         self.doc.width = new_w;
         self.doc.height = new_h;
+        // Reframe the view to the fitted canvas so the result is visible immediately.
+        self.pending_fit = true;
         self.status = format!("Fit canvas to {new_w:.0} × {new_h:.0} px");
     }
 
@@ -3675,6 +3710,29 @@ impl FireCraft {
     }
 
     pub fn estimated_export_kb(&self) -> usize {
+        // Preview estimate for the optimize panel: keyed off the Optimize dialog's format key.
+        self.estimated_kb_for(self.doc.optimize.format.as_str(), self.doc.optimize.quality)
+    }
+
+    /// Estimate for the export dialog, keyed off the file format chosen there so the
+    /// displayed size matches the format the user is about to save.
+    pub fn estimated_export_kb_for(&self, format: crate::formats::Format, quality: u8) -> usize {
+        let key = match format {
+            crate::formats::Format::Png => "PNG32",
+            crate::formats::Format::Jpeg => "JPEG - Better Quality",
+            crate::formats::Format::Gif | crate::formats::Format::Ico => "PNG8",
+            crate::formats::Format::WebP => "JPEG - Smaller File",
+            crate::formats::Format::Bmp | crate::formats::Format::Tiff => "PNG32",
+            crate::formats::Format::Svg | crate::formats::Format::Html => "SVG Vector",
+            crate::formats::Format::Avif
+            | crate::formats::Format::Heic
+            | crate::formats::Format::Psd
+            | crate::formats::Format::Ai => "PNG32",
+        };
+        self.estimated_kb_for(key, quality)
+    }
+
+    fn estimated_kb_for(&self, format_key: &str, quality: u8) -> usize {
         // Rough sizing heuristic; scale each page dimension by the export scale.
         let scale = self.file_dialog_export_scale as f32 / 100.0;
         let (w, h) = (
@@ -3683,13 +3741,11 @@ impl FireCraft {
         );
         let pixels = (w * h) as usize;
         let obj_factor = self.doc.total_objects_on_page().max(1) * 3;
-        let base = match self.doc.optimize.format.as_str() {
+        let base = match format_key {
             "PNG32" => pixels / 3200 + obj_factor,
             "PNG24" => pixels / 4000 + obj_factor,
             "PNG8" | "GIF WebSnap 128" => pixels / 7500 + obj_factor,
-            "JPEG - Better Quality" => {
-                (pixels / 6000) * (self.doc.optimize.quality as usize).max(10) / 80
-            }
+            "JPEG - Better Quality" => (pixels / 6000) * (quality as usize).max(10) / 80,
             "JPEG - Smaller File" => pixels / 11000,
             "SVG Vector" | "HTML5 + Images" => obj_factor.max(2),
             _ => pixels / 4500 + obj_factor,
@@ -3815,6 +3871,185 @@ impl FireCraft {
             .unwrap_or_default();
         entries.sort_by_key(|p| (!p.is_dir(), p.to_string_lossy().to_lowercase()));
         self.file_dialog_entries = entries;
+    }
+
+    /// Handle one validated host-initiated request. Every request type replies with a
+    /// correlated `requestId`; outcomes are also queued as typed notifications the shell
+    /// uses for restore (`opened`), autosave (`applied`), and save dialogs (`png`/`document`).
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub fn handle_host_request(
+        &mut self,
+        request: &crate::host_client::HostRequest,
+    ) -> crate::host_client::HostReply {
+        use crate::host_client::{HostNotification, HostReply, HostRequestType};
+        let request_id = request.request_id.as_deref();
+        match request.message_type {
+            HostRequestType::Ping => {
+                crate::queue_host_notification(HostNotification::ready());
+                HostReply::ok(request_id)
+            }
+            HostRequestType::OpenDocument => {
+                let Some(bytes) = request.document_bytes.as_ref() else {
+                    let error = "openDocument requires bytes";
+                    crate::queue_host_notification(HostNotification::opened(false, Some(error)));
+                    return HostReply::error(request_id, error);
+                };
+                match self.open_browser_file(FileMode::Open, "document.fw.png", bytes) {
+                    Ok(()) => {
+                        crate::queue_host_notification(HostNotification::opened(true, None));
+                        HostReply::ok(request_id)
+                    }
+                    Err(error) => {
+                        crate::queue_host_notification(HostNotification::opened(
+                            false,
+                            Some(&error),
+                        ));
+                        HostReply::error(request_id, error)
+                    }
+                }
+            }
+            HostRequestType::Apply => self.apply_host_request(request),
+            HostRequestType::ExportPng => {
+                match crate::formats::save_bytes(
+                    &self.doc,
+                    std::path::Path::new("firecraft-export.png"),
+                ) {
+                    Ok(bytes) => {
+                        crate::queue_host_notification(HostNotification::png(bytes.clone()));
+                        HostReply::ok_bytes(request_id, bytes)
+                    }
+                    Err(error) => HostReply::error(request_id, error),
+                }
+            }
+            HostRequestType::ExportDocument => {
+                match crate::formats::save_bytes(
+                    &self.doc,
+                    std::path::Path::new("firecraft-document.fw.png"),
+                ) {
+                    Ok(bytes) => {
+                        crate::queue_host_notification(HostNotification::document(bytes.clone()));
+                        HostReply::ok_bytes(request_id, bytes)
+                    }
+                    Err(error) => HostReply::error(request_id, error),
+                }
+            }
+        }
+    }
+
+    /// Apply a host-requested command and reply. `object.createPath` is the payload-aware
+    /// bridge command the WebOS probe drives; any other catalog command runs through the
+    /// canonical registry (same commands the CLI/MCP/palette use) and ignores the payload.
+    #[cfg(any(target_arch = "wasm32", test))]
+    fn apply_host_request(
+        &mut self,
+        request: &crate::host_client::HostRequest,
+    ) -> crate::host_client::HostReply {
+        use crate::host_client::{HostNotification, HostReply};
+        let request_id = request.request_id.as_deref();
+        let name = request.apply_name.as_deref().unwrap_or("");
+        let outcome: std::result::Result<String, String> = if name == "object.createPath" {
+            match request.apply_payload.as_ref() {
+                Some(payload) => self.create_path_from_payload(payload),
+                None => Err("object.createPath requires a payload".to_string()),
+            }
+        } else {
+            crate::mcp::execute_catalog_command(self, name)
+        };
+        match outcome {
+            Ok(_message) => {
+                crate::queue_host_notification(HostNotification::applied(true, None));
+                HostReply::ok(request_id)
+            }
+            Err(error) => {
+                crate::queue_host_notification(HostNotification::applied(false, Some(&error)));
+                HostReply::error(request_id, error)
+            }
+        }
+    }
+
+    /// Create an object from the WebOS `object.createPath` payload.
+    ///
+    /// Recognized fields: `kind` (`"rect"` | `"ellipse"`), `x`, `y`, `width`, `height`,
+    /// optional `corner_radius` (rect only), `page` (0-based index) and `layer`
+    /// (0-based index). `cell` is accepted for legacy forward compatibility and ignored.
+    #[cfg(any(target_arch = "wasm32", test))]
+    fn create_path_from_payload(&mut self, payload: &serde_json::Value) -> Result<String, String> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct PathCommandPayload {
+            kind: String,
+            x: f32,
+            y: f32,
+            width: f32,
+            height: f32,
+            #[serde(default)]
+            corner_radius: f32,
+            #[serde(default)]
+            page: Option<usize>,
+            #[serde(default)]
+            layer: Option<usize>,
+            #[serde(default)]
+            cell: Option<usize>, // legacy WebOS field; accepted, ignored
+        }
+
+        let payload: PathCommandPayload = serde_json::from_value(payload.clone())
+            .map_err(|e| format!("object.createPath: invalid payload: {e}"))?;
+
+        if !payload.x.is_finite() || !payload.y.is_finite() {
+            return Err("object.createPath: x and y must be finite".to_string());
+        }
+        if !payload.width.is_finite()
+            || !payload.height.is_finite()
+            || payload.width <= 0.0
+            || payload.height <= 0.0
+        {
+            return Err(
+                "object.createPath: width and height must be finite and positive".to_string(),
+            );
+        }
+        if let Some(page) = payload.page {
+            if page >= self.doc.pages.len() {
+                return Err(format!(
+                    "object.createPath: page {page} out of range (0..{})",
+                    self.doc.pages.len()
+                ));
+            }
+            self.doc.current_page = page;
+        }
+        let layer_count = self.doc.page().layers.len();
+        if let Some(layer) = payload.layer {
+            if layer >= layer_count {
+                return Err(format!(
+                    "object.createPath: layer {layer} out of range (0..{layer_count})"
+                ));
+            }
+            self.selected_layer = layer;
+        }
+
+        let lo = egui::Vec2::new(payload.x, payload.y);
+        let hi = egui::Vec2::new(payload.x + payload.width, payload.y + payload.height);
+        let kind = match payload.kind.as_str() {
+            "rect" => Shape::Rect {
+                min: lo,
+                max: hi,
+                corner_radius: payload.corner_radius.max(0.0),
+                filled: true,
+            },
+            "ellipse" => Shape::Ellipse {
+                center: (lo + hi) / 2.0,
+                radius: (hi - lo) / 2.0,
+                filled: true,
+            },
+            other => {
+                return Err(format!(
+                    "object.createPath: unsupported kind '{other}' (expected 'rect' or 'ellipse')"
+                ));
+            }
+        };
+        let obj = Obj::new(kind, Some(self.fill), None);
+        self.push_undo("Create host path");
+        self.push_object(obj);
+        Ok("created object".to_string())
     }
 
     pub fn commit_file_dialog(&mut self) {
@@ -6216,5 +6451,180 @@ mod tests {
             "no content field means no fabricated answer"
         );
         assert_eq!(ai_extract_content("not json"), None);
+    }
+
+    // --- Host protocol: handle_host_request ---
+
+    fn host_request(
+        message_type: crate::host_client::HostRequestType,
+        bytes: Option<Vec<u8>>,
+    ) -> crate::host_client::HostRequest {
+        crate::host_client::HostRequest {
+            request_id: Some("req-1".to_string()),
+            message_type,
+            document_bytes: bytes,
+            apply_name: None,
+            apply_payload: None,
+        }
+    }
+
+    fn host_reply(
+        app: &mut FireCraft,
+        ty: crate::host_client::HostRequestType,
+        bytes: Option<Vec<u8>>,
+    ) -> crate::host_client::HostReply {
+        app.handle_host_request(&host_request(ty, bytes))
+    }
+
+    #[test]
+    fn host_ping_replies_ok_and_notifies_ready() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(&mut app, crate::host_client::HostRequestType::Ping, None);
+        assert!(reply.ok);
+        assert_eq!(reply.request_id.as_deref(), Some("req-1"));
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Ready
+            && n.ok == Some(true)));
+    }
+
+    #[test]
+    fn host_open_document_requires_bytes() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::OpenDocument,
+            None,
+        );
+        assert!(!reply.ok);
+        assert!(reply.error.unwrap().contains("bytes"));
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Opened
+            && n.ok == Some(false)));
+    }
+
+    #[test]
+    fn host_open_document_loads_document_and_replies_ok() {
+        let mut app = FireCraft::new(None);
+        let dir =
+            std::env::temp_dir().join(format!("firecraft-host-open-{}.fw.png", std::process::id()));
+        let bytes = crate::formats::save_bytes(&app.doc.clone(), &dir).expect("encode a document");
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::OpenDocument,
+            Some(bytes),
+        );
+        assert!(reply.ok, "{:?}", reply.error);
+        assert_eq!(reply.request_id.as_deref(), Some("req-1"));
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Opened
+            && n.ok == Some(true)));
+    }
+
+    #[test]
+    fn host_export_png_replies_with_png_bytes_and_notifies_png() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::ExportPng,
+            None,
+        );
+        assert!(reply.ok, "{:?}", reply.error);
+        let bytes = reply.bytes.expect("exportPng reply carries bytes");
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Png
+            && n.bytes.as_deref() == Some(&bytes[..])));
+    }
+
+    #[test]
+    fn host_export_document_replies_with_layered_png_and_notifies_document() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::ExportDocument,
+            None,
+        );
+        assert!(reply.ok, "{:?}", reply.error);
+        let bytes = reply.bytes.expect("exportDocument reply carries bytes");
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        assert!(
+            bytes.len() > 100,
+            "layered PNG carries an embedded project payload"
+        );
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Document
+            && n.bytes.as_deref() == Some(&bytes[..])));
+    }
+
+    fn apply_request(
+        apply_name: &str,
+        payload: serde_json::Value,
+    ) -> crate::host_client::HostRequest {
+        crate::host_client::HostRequest {
+            request_id: Some("req-1".to_string()),
+            message_type: crate::host_client::HostRequestType::Apply,
+            document_bytes: None,
+            apply_name: Some(apply_name.to_string()),
+            apply_payload: Some(payload),
+        }
+    }
+
+    #[test]
+    fn host_apply_create_path_creates_object_and_notifies_applied() {
+        let mut app = FireCraft::new(None);
+        let before = app.doc.page().layers[0].objects.len();
+        let request = apply_request(
+            "object.createPath",
+            serde_json::json!({"kind": "rect", "x": 10.0, "y": 10.0, "width": 40.0, "height": 20.0, "page": 0, "layer": 0, "cell": 0}),
+        );
+        let reply = app.handle_host_request(&request);
+        assert!(reply.ok, "{:?}", reply.error);
+        assert_eq!(app.doc.page().layers[0].objects.len(), before + 1);
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Applied
+            && n.ok == Some(true)));
+    }
+
+    #[test]
+    fn host_apply_rejects_bad_payload_and_notifies_failed_applied() {
+        let mut app = FireCraft::new(None);
+        let request = apply_request(
+            "object.createPath",
+            serde_json::json!({"kind": "triangle", "x": 0.0, "y": 0.0, "width": 10.0, "height": 10.0}),
+        );
+        let reply = app.handle_host_request(&request);
+        assert!(!reply.ok);
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Applied
+            && n.ok == Some(false)));
+    }
+
+    #[test]
+    fn host_apply_catalog_command_replies_ok() {
+        let mut app = FireCraft::new(None);
+        let request = apply_request("view.fitInWindow", serde_json::json!({}));
+        let reply = app.handle_host_request(&request);
+        assert!(reply.ok, "{:?}", reply.error);
+    }
+
+    #[test]
+    fn host_apply_requires_name() {
+        let mut app = FireCraft::new(None);
+        let request = crate::host_client::HostRequest {
+            request_id: Some("req-1".to_string()),
+            message_type: crate::host_client::HostRequestType::Apply,
+            document_bytes: None,
+            apply_name: None,
+            apply_payload: None,
+        };
+        let reply = app.handle_host_request(&request);
+        assert!(!reply.ok);
     }
 }

@@ -26,7 +26,7 @@ Panel gesture geometry is already a pure, tested module; MCP restructuring remai
   does not resolve that variability; reliability remains an open task.
 - Fresh coverage receipt from this worktree: `cargo llvm-cov --summary-only -- --test-threads=1`
   reports **70.84% lines, 71.17% functions, 68.46% regions** over 32,920 lines. Existing figures
-  in `docs/audits/AUDIT.md` remain an immutable 2026-11-25 snapshot. Current line coverage exceeds the
+  in `docs/audits/AUDIT-2026-11-25.md` remain an immutable 2026-11-25 snapshot. Current line coverage exceeds the
   67.61% floor, but is not near the requested 99% target.
 - Dependency gates: `cargo deny check`, `cargo audit`, and `cargo machete` exited successfully.
   RustSec reports **0 vulnerabilities**, plus 4 unmaintained-crate advisories and 9 unsoundness

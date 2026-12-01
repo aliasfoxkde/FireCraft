@@ -201,7 +201,7 @@ The exact task ledger on the target branch remains the authority. Re-run checkbo
 
 ### Experiment sources
 - `AGENTS.md`, `CLAUDE.md`.
-- `docs/audits/AUDIT.md`, `docs/audits/AUDIT-2026-11-26.md`.
+- `docs/audits/AUDIT-2026-11-25.md`, `docs/audits/AUDIT-2026-11-26.md`.
 - `docs/architecture.md`, `docs/audits/architecture-review-2026-11-26.md`, `docs/adr/`.
 - `docs/planning/PLAN.md`, `docs/TASKS.md`, `docs/PROGRESS.md`, `docs/planning/PRODUCT_ROADMAP.md`.
 - `docs/features/`, `docs/tutorials/`, `docs/A11Y.md`.

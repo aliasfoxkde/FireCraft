@@ -57,6 +57,50 @@ pub const BRUSH_SIZE_DEFAULT: f32 = 5.0;
 
 /// Preset zoom levels as fractions (6% to 6400%, matching Fireworks CS6 View > Magnification).
 /// Cited from `sub_9aa430` at `0x9aa430`.
+
+/// Fireworks-style 9-way canvas anchor. The chosen anchor point stays fixed
+/// when the canvas is resized; objects translate by the residual so that the
+/// anchor point remains in place. `fx`/`fy` are fractions across the canvas.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct CanvasAnchor {
+    pub fx: f32,
+    pub fy: f32,
+}
+
+impl CanvasAnchor {
+    /// Nine anchor cells, row-major (top-left → bottom-right), matching the
+    /// Fireworks CS6 anchor grid.
+    pub const ALL: [CanvasAnchor; 9] = [
+        CanvasAnchor { fx: 0.0, fy: 0.0 },
+        CanvasAnchor { fx: 0.5, fy: 0.0 },
+        CanvasAnchor { fx: 1.0, fy: 0.0 },
+        CanvasAnchor { fx: 0.0, fy: 0.5 },
+        CanvasAnchor { fx: 0.5, fy: 0.5 },
+        CanvasAnchor { fx: 1.0, fy: 0.5 },
+        CanvasAnchor { fx: 0.0, fy: 1.0 },
+        CanvasAnchor { fx: 0.5, fy: 1.0 },
+        CanvasAnchor { fx: 1.0, fy: 1.0 },
+    ];
+    pub const TOP_LEFT: CanvasAnchor = CanvasAnchor { fx: 0.0, fy: 0.0 };
+    pub const CENTER: CanvasAnchor = CanvasAnchor { fx: 0.5, fy: 0.5 };
+    pub const BOTTOM_RIGHT: CanvasAnchor = CanvasAnchor { fx: 1.0, fy: 1.0 };
+
+    pub fn label(self) -> &'static str {
+        match (self.fx, self.fy) {
+            (0.0, 0.0) => "Top Left",
+            (0.5, 0.0) => "Top Center",
+            (1.0, 0.0) => "Top Right",
+            (0.0, 0.5) => "Middle Left",
+            (0.5, 0.5) => "Center",
+            (1.0, 0.5) => "Middle Right",
+            (0.0, 1.0) => "Bottom Left",
+            (0.5, 1.0) => "Bottom Center",
+            (1.0, 1.0) => "Bottom Right",
+            _ => "Custom",
+        }
+    }
+}
+
 /// Unit the Canvas Size dialog displays width/height in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum CanvasSizeUnit {

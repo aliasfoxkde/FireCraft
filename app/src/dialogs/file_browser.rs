@@ -529,9 +529,12 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                     }
                 });
             ui.label(
-                RichText::new(format!("· ~{} KB", app.estimated_export_kb()))
-                    .small()
-                    .color(p.accent),
+                RichText::new(format!(
+                    "· ~{} KB",
+                    app.estimated_export_kb_for(format, app.file_dialog_export_quality)
+                ))
+                .small()
+                .color(p.accent),
             );
         });
         let is_raster = !matches!(
@@ -638,9 +641,12 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             });
         }
         ui.label(
-            RichText::new(format!("Estimated size: ~{} KB", app.estimated_export_kb()))
-                .small()
-                .color(p.accent),
+            RichText::new(format!(
+                "Estimated size: ~{} KB",
+                app.estimated_export_kb_for(format, app.file_dialog_export_quality)
+            ))
+            .small()
+            .color(p.accent),
         );
     }
 
