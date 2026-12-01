@@ -348,7 +348,10 @@ pub(crate) fn post_host_reply(reply: &host_client::HostReply) {
         return;
     };
     let mut fields: Vec<(&str, wasm_bindgen::JsValue)> = vec![
-        ("source", wasm_bindgen::JsValue::from_str(host_client::APP_SOURCE)),
+        (
+            "source",
+            wasm_bindgen::JsValue::from_str(host_client::APP_SOURCE),
+        ),
         ("ok", wasm_bindgen::JsValue::from(reply.ok)),
     ];
     if let Some(request_id) = &reply.request_id {
@@ -373,7 +376,10 @@ pub(crate) fn post_host_notification(notification: &host_client::HostNotificatio
         return;
     };
     let mut fields: Vec<(&str, wasm_bindgen::JsValue)> = vec![
-        ("source", wasm_bindgen::JsValue::from_str(host_client::APP_SOURCE)),
+        (
+            "source",
+            wasm_bindgen::JsValue::from_str(host_client::APP_SOURCE),
+        ),
         (
             "type",
             wasm_bindgen::JsValue::from_str(notification.message_type.as_str()),
@@ -422,7 +428,12 @@ fn install_host_listener() {
             }
             let data = event.data();
             // Bare ArrayBuffer shorthand: "load these bytes as the document".
-            if data.clone().dyn_into::<js_sys::ArrayBuffer>().ok().is_some() {
+            if data
+                .clone()
+                .dyn_into::<js_sys::ArrayBuffer>()
+                .ok()
+                .is_some()
+            {
                 let bytes = js_sys::Uint8Array::new(&data).to_vec();
                 if let Some(request) = host_client::HostRequest::open_document_shorthand(bytes) {
                     queue_host_request(request);
