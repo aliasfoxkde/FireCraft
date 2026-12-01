@@ -11,9 +11,12 @@ use crate::doc::{
 };
 use crate::theme::{self, Palette, ThemeMode};
 
+use serde::{Deserialize, Serialize};
+
 use image::GenericImageView;
 
 use eframe::egui::{self, Color32, Context, TextureHandle, Vec2};
+use eframe::glow;
 
 use std::path::PathBuf;
 
@@ -34,6 +37,48 @@ pub enum FileMode {
     Import,
     Save,
     Export,
+}
+
+/// Role of an entry in the AI chat transcript.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AiChatRole {
+    User,
+    Assistant,
+}
+
+/// One entry in the AI chat widget transcript.
+#[derive(Clone, Debug)]
+pub struct AiChatTurn {
+    pub role: AiChatRole,
+    pub text: String,
+}
+
+/// Scope the AI assistant uses when building its editor context.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum AiContextScope {
+    /// Only the selected object/area, or a doc summary when nothing is selected.
+    #[default]
+    Selection,
+    /// The active page (size, dpi, layers, states).
+    Page,
+    /// The active document (page plus top-level layer names and object count).
+    Document,
+}
+
+impl AiContextScope {
+    pub const ALL: &'static [AiContextScope] = &[
+        AiContextScope::Selection,
+        AiContextScope::Page,
+        AiContextScope::Document,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            AiContextScope::Selection => "Selection",
+            AiContextScope::Page => "Page",
+            AiContextScope::Document => "Document",
+        }
+    }
 }
 
 /// Find & Replace can operate on text/object names or on the color channels Fireworks retrofit
@@ -156,7 +201,7 @@ impl Tool {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum PanelId {
     Optimize,
     History,
@@ -328,7 +373,7 @@ impl RulerUnit {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum DockZone {
     RightOuter,
     RightInner,
@@ -336,7 +381,7 @@ pub enum DockZone {
     Floating,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PanelGroup {
     pub id: u64,
     pub tabs: Vec<PanelId>,
@@ -435,7 +480,7 @@ impl Default for PageSetupConfig {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ToolsDockMode {
     #[default]
     Left,
@@ -454,7 +499,12 @@ pub struct FireCraft {
     /// newest documents visible and fold the rest into the overflow menu.
     pub doc_tab_history: Vec<usize>,
     pub theme_mode: ThemeMode,
+    /// User-tweaked palette used when `theme_mode == ThemeMode::Custom`.
+    pub custom_palette: Palette,
     pub palette: Palette,
+    pub show_custom_theme_dialog: bool,
+    /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
+    pub clipboard_prefill: Option<(f32, f32)>,
     pub view_mode: CanvasViewMode,
     pub tool: Tool,
     /// The last distinct tool selected, used by the Previous Tool shortcut.
@@ -509,9 +559,18 @@ pub struct FireCraft {
     pub window_fullscreen: bool,
     pub panel_groups: Vec<PanelGroup>,
     pub next_panel_group_id: u64,
+    /// Last UI time (seconds) an automatic workspace snapshot was written.
+    pub last_persist: f64,
+    /// Workspace hash written during the last snapshot.
+    pub last_workspace_sig: u64,
+    /// Last `firecraft:dirty` flag value pushed to the browser.
+    pub last_dirty_flag: bool,
     pub dragging_panel: Option<PanelId>,
     pub dragging_group: Option<u64>,
     pub panel_title_rects: Vec<(u64, egui::Rect)>,
+    /// Screen rects of floating panel windows recorded by the previous frame;
+    /// used by the canvas to ignore presses aimed at a floating window.
+    pub floating_window_rects: Vec<egui::Rect>,
     /// Open CS6 tool-group flyout: flattened group index and screen anchor.
     pub tool_flyout: Option<(usize, egui::Pos2)>,
     /// Nodes placed by the Pen tool before the path is committed.
@@ -603,6 +662,8 @@ pub struct FireCraft {
     pub new_command_name: String,
     pub new_doc_width: f32,
     pub new_doc_height: f32,
+    pub canvas_unit: constants::CanvasSizeUnit,
+    pub canvas_size_original: (f32, f32),
     pub new_doc_dpi: u32,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
@@ -615,6 +676,8 @@ pub struct FireCraft {
     pub file_dialog_name: String,
     pub file_dialog_export_quality: u8,
     pub file_dialog_export_transparent_bg: bool,
+    /// Export scale in percent (25-400); 100 = same size as the page.
+    pub file_dialog_export_scale: u16,
     pub file_dialog_address: String,
     pub file_dialog_filter: String,
     pub file_dialog_type_filter: usize,
@@ -625,10 +688,13 @@ pub struct FireCraft {
     pub ai_model: String,
     pub ai_key: String,
     pub ai_prompt: String,
-    pub ai_response: String,
     pub ai_status: String,
     pub ai_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     pub show_ai_settings: bool,
+    pub ai_chat_open: bool,
+    pub ai_chat_messages: Vec<AiChatTurn>,
+    pub ai_context_scope: AiContextScope,
+    pub ai_include_context: bool,
     pub show_welcome: bool,
     pub dont_show_welcome_again: bool,
 }
@@ -636,7 +702,8 @@ pub struct FireCraft {
 impl FireCraft {
     pub fn new(screenshot_path: Option<String>) -> Self {
         let theme_mode = ThemeMode::System;
-        let palette = theme::resolve(theme_mode);
+        let custom_palette = theme::DARK;
+        let palette = theme::resolve(theme_mode, &custom_palette);
         let mut initial_doc = Document::new(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
         initial_doc.zoom = 0.50; // Fit 1920x1080 comfortably in the initial viewport
         let mut app = Self {
@@ -647,7 +714,10 @@ impl FireCraft {
             active_doc: 0,
             doc_tab_history: vec![0],
             theme_mode,
+            custom_palette,
             palette,
+            show_custom_theme_dialog: false,
+            clipboard_prefill: None,
             view_mode: CanvasViewMode::Original,
             tool: Tool::Select,
             previous_tool: None,
@@ -702,9 +772,13 @@ impl FireCraft {
             // stacked tab-groups, the full main toolbar, and the Properties inspector.
             panel_groups: Self::default_panel_groups(),
             next_panel_group_id: 100,
+            last_persist: 0.0,
+            last_workspace_sig: 0,
+            last_dirty_flag: false,
             dragging_panel: None,
             dragging_group: None,
             panel_title_rects: Vec::new(),
+            floating_window_rects: Vec::new(),
             tool_flyout: None,
             pen_nodes: Vec::new(),
             pen_handles: Vec::new(),
@@ -798,6 +872,8 @@ impl FireCraft {
             new_command_name: String::new(),
             new_doc_width: constants::DEFAULT_WIDTH,
             new_doc_height: constants::DEFAULT_HEIGHT,
+            canvas_unit: constants::CanvasSizeUnit::Pixels,
+            canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
@@ -810,6 +886,7 @@ impl FireCraft {
             file_dialog_name: String::new(),
             file_dialog_export_quality: 90,
             file_dialog_export_transparent_bg: false,
+            file_dialog_export_scale: 100,
             file_dialog_address: String::new(),
             file_dialog_filter: String::new(),
             file_dialog_type_filter: 0,
@@ -821,11 +898,14 @@ impl FireCraft {
             ai_model: std::env::var("FIRECRAFT_AI_MODEL").unwrap_or_default(),
             ai_key: String::new(),
             ai_prompt: String::new(),
-            ai_response: String::new(),
             ai_status: "Configure an OpenAI-compatible endpoint to enable AI assistance."
                 .to_string(),
             ai_rx: None,
-            show_ai_settings: true,
+            show_ai_settings: false,
+            ai_chat_open: false,
+            ai_chat_messages: Vec::new(),
+            ai_context_scope: AiContextScope::Selection,
+            ai_include_context: true,
             show_welcome: false,
             dont_show_welcome_again: false,
         };
@@ -3335,6 +3415,60 @@ impl FireCraft {
 
     /// Saves every dirty document that already has a file path. Untitled documents cannot be
     /// saved without asking for a path, so they are reported rather than silently discarded.
+    /// Pixel size of an image the clipboard currently holds, if any. Uses the OS
+    /// clipboard for native images and an internal FireCraft copy otherwise.
+    pub fn clipboard_image_size(&self) -> Option<(f32, f32)> {
+        // Native clipboard image (Win+Shift+S screenshot, browser Copy Image, etc.)
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        {
+            if let Ok(mut cb) = arboard::Clipboard::new()
+                && let Ok(img) = cb.get_image()
+                && img.width > 0
+                && img.height > 0
+            {
+                return Some((img.width as f32, img.height as f32));
+            }
+        }
+        #[cfg(any(target_arch = "wasm32", test))]
+        {
+            let _ = ();
+        }
+        // Internal FireCraft copy: size of the bounding box of copied objects.
+        if !self.clipboard_set.is_empty() {
+            let mut lo = Vec2::splat(f32::MAX);
+            let mut hi = Vec2::splat(f32::MIN);
+            for obj in &self.clipboard_set {
+                if let Some((o_lo, o_hi)) = obj.bounds() {
+                    lo = lo.min(o_lo);
+                    hi = hi.max(o_hi);
+                }
+            }
+            if lo.x <= hi.x
+                && lo.y <= hi.y
+                && (hi.x - lo.x).abs() > 0.5
+                && (hi.y - lo.y).abs() > 0.5
+            {
+                return Some((hi.x - lo.x, hi.y - lo.y));
+            }
+        }
+        None
+    }
+
+    /// Open the New Document dialog, pre-sizing it to the clipboard image when one
+    /// is available. The caller should show the dialog after this returns.
+    pub fn open_new_document_dialog(&mut self) {
+        let clipboard_size = self.clipboard_image_size();
+        if let Some((w, h)) = clipboard_size {
+            self.new_doc_width = w.round().max(1.0);
+            self.new_doc_height = h.round().max(1.0);
+            self.clipboard_prefill = Some((w, h));
+            self.status = format!("New Document pre-sized to clipboard ({:.0}×{:.0} px)", w, h);
+        } else {
+            self.clipboard_prefill = None;
+        }
+        self.show_new_dialog = true;
+    }
+
     pub fn new_document(&mut self, width: f32, height: f32) {
         self.new_document_with_options(
             width,
@@ -3369,6 +3503,8 @@ impl FireCraft {
         self.redo.clear();
         self.textures.clear();
         self.current_path = None;
+        // Frame the new canvas to the window so a resized document is visible immediately.
+        self.pending_fit = true;
         self.status = format!("New document: {width:.0} × {height:.0} px @ {dpi} dpi");
     }
 
@@ -3389,6 +3525,10 @@ impl FireCraft {
     pub fn open_canvas_size_dialog(&mut self) {
         self.new_doc_width = self.doc.page().width;
         self.new_doc_height = self.doc.page().height;
+        self.canvas_size_original = (
+            self.doc.page().width.max(1.0),
+            self.doc.page().height.max(1.0),
+        );
         self.show_canvas_size_dialog = true;
     }
 
@@ -3535,7 +3675,13 @@ impl FireCraft {
     }
 
     pub fn estimated_export_kb(&self) -> usize {
-        let pixels = (self.doc.page().width * self.doc.page().height) as usize;
+        // Rough sizing heuristic; scale each page dimension by the export scale.
+        let scale = self.file_dialog_export_scale as f32 / 100.0;
+        let (w, h) = (
+            self.doc.page().width * scale,
+            self.doc.page().height * scale,
+        );
+        let pixels = (w * h) as usize;
         let obj_factor = self.doc.total_objects_on_page().max(1) * 3;
         let base = match self.doc.optimize.format.as_str() {
             "PNG32" => pixels / 3200 + obj_factor,
@@ -3618,6 +3764,7 @@ impl FireCraft {
         self.file_mode = mode;
         self.file_dialog_export_quality = self.doc.optimize.quality;
         self.file_dialog_export_transparent_bg = self.doc.page().transparent_bg;
+        self.file_dialog_export_scale = 100;
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
             self.show_file_dialog = false;
@@ -3678,6 +3825,7 @@ impl FireCraft {
         let path = self.file_dialog_dir.join(self.file_dialog_name.trim());
         let export_quality = self.file_dialog_export_quality;
         let export_transparent_bg = self.file_dialog_export_transparent_bg;
+        let export_scale = self.file_dialog_export_scale;
         let result = match self.file_mode {
             #[cfg(target_arch = "wasm32")]
             FileMode::Open | FileMode::Import => {
@@ -3686,9 +3834,12 @@ impl FireCraft {
             #[cfg(target_arch = "wasm32")]
             FileMode::Save => self.save_browser_file(&path, true),
             #[cfg(target_arch = "wasm32")]
-            FileMode::Export => {
-                self.export_browser_file_with_options(&path, export_quality, export_transparent_bg)
-            }
+            FileMode::Export => self.export_browser_file_with_options(
+                &path,
+                export_quality,
+                export_transparent_bg,
+                export_scale,
+            ),
             #[cfg(not(target_arch = "wasm32"))]
             FileMode::Open => self
                 .run_file_intent(FileIntent::Open(path.clone()))
@@ -3700,9 +3851,12 @@ impl FireCraft {
             #[cfg(not(target_arch = "wasm32"))]
             FileMode::Import => self.import_path(&path),
             #[cfg(not(target_arch = "wasm32"))]
-            FileMode::Export => {
-                self.export_to_with_options(&path, export_quality, export_transparent_bg)
-            }
+            FileMode::Export => self.export_to_with_options(
+                &path,
+                export_quality,
+                export_transparent_bg,
+                export_scale,
+            ),
         };
         if result.is_ok() {
             self.show_file_dialog = false;
@@ -4121,6 +4275,79 @@ impl FireCraft {
         };
     }
 
+    /// Builds the editor-context block sent with the prompt. Honest about what it
+    /// knows: Selection scope falls back to a document summary when nothing is
+    /// selected, and RAG/memory retrieval is not wired up — the context is purely
+    /// structural editor metadata, never fabricated retrieval results.
+    pub fn ai_context_summary(&self) -> String {
+        let page = self.doc.page();
+        let mut parts = Vec::new();
+        match self.ai_context_scope {
+            AiContextScope::Selection => {
+                if let Some(obj) = self.selected_object() {
+                    parts.push(format!(
+                        "Selection: {} ({}) at bounds {:?}, fill {:?}, stroke {:?}, opacity {:.0}%, {} live filter(s).",
+                        obj.name,
+                        obj.type_label(),
+                        obj.bounds(),
+                        obj.fill,
+                        obj.stroke,
+                        obj.opacity * 100.0,
+                        obj.effects.len()
+                    ));
+                } else {
+                    parts.push(format!(
+                        "No object selected. Document '{}' is {:.0}x{:.0} px at {} dpi with {} layer(s) and {} state(s).",
+                        self.doc.name,
+                        page.width,
+                        page.height,
+                        self.doc.dpi,
+                        page.layers.len(),
+                        page.states.len()
+                    ));
+                }
+            }
+            AiContextScope::Page => {
+                parts.push(format!(
+                    "Page '{}' — {:.0}x{:.0} px at {} ppi, {} layer(s), {} object(s), {} state(s), {} background.",
+                    self.doc.name,
+                    page.width,
+                    page.height,
+                    self.doc.dpi,
+                    page.layers.len(),
+                    self.doc.total_objects_on_page(),
+                    page.states.len(),
+                    if page.transparent_bg { "transparent" } else { "opaque" },
+                ));
+            }
+            AiContextScope::Document => {
+                parts.push(format!(
+                    "Document '{}' — page {:.0}x{:.0} px at {} ppi, {} layer(s), {} object(s), {} state(s).",
+                    self.doc.name,
+                    page.width,
+                    page.height,
+                    self.doc.dpi,
+                    page.layers.len(),
+                    self.doc.total_objects_on_page(),
+                    page.states.len(),
+                ));
+                let layer_names: Vec<&str> = page
+                    .layers
+                    .iter()
+                    .take(8)
+                    .map(|l| l.name.as_str())
+                    .collect();
+                if !layer_names.is_empty() {
+                    parts.push(format!("Layers: {}", layer_names.join(", ")));
+                }
+                if let Some(obj) = self.selected_object() {
+                    parts.push(format!("Selection: {} ({})", obj.name, obj.type_label()));
+                }
+            }
+        }
+        parts.join("\n")
+    }
+
     pub fn ai_key_present(&self) -> bool {
         !self.ai_key.trim().is_empty()
             || std::env::var("FIRECRAFT_AI_API_KEY")
@@ -4158,28 +4385,26 @@ impl FireCraft {
             return;
         }
         let model = self.ai_model.trim().to_string();
-        let context = match self.selected_object() {
-            Some(obj) => format!(
-                "Selection: {} ({}) at bounds {:?}, fill {:?}, stroke {:?}, opacity {:.0}%, {} live filter(s).",
-                obj.name,
-                obj.type_label(),
-                obj.bounds(),
-                obj.fill,
-                obj.stroke,
-                obj.opacity * 100.0,
-                obj.effects.len()
-            ),
-            None => format!(
-                "No object selected. Document '{}' is {:.0}x{:.0} px at {} dpi with {} layer(s) and {} state(s).",
-                self.doc.name,
-                self.doc.page().width,
-                self.doc.page().height,
-                self.doc.dpi,
-                self.doc.page().layers.len(),
-                self.doc.page().states.len()
-            ),
+        // Push the user turn up front so the transcript reflects the send even while
+        // the request is in flight; failures are recorded as an assistant-side note.
+        self.ai_chat_messages.push(AiChatTurn {
+            role: AiChatRole::User,
+            text: prompt.clone(),
+        });
+        if self.ai_chat_messages.len() > 40 {
+            let excess = self.ai_chat_messages.len() - 40;
+            self.ai_chat_messages.drain(0..excess);
+        }
+        let context = if self.ai_include_context {
+            self.ai_context_summary()
+        } else {
+            String::new()
         };
-        let user_content = format!("{prompt}\n\nEditor context:\n{context}");
+        let user_content = if context.is_empty() {
+            prompt
+        } else {
+            format!("{prompt}\n\nEditor context:\n{context}")
+        };
         let payload = format!(
             "{{\"model\":{},\"messages\":[{{\"role\":\"system\",\"content\":{}}},{{\"role\":\"user\",\"content\":{}}}]}}",
             json_escape(&model),
@@ -4245,17 +4470,41 @@ impl FireCraft {
         });
     }
 
+    pub fn clear_ai_chat(&mut self) {
+        self.ai_chat_messages.clear();
+        self.ai_prompt.clear();
+        self.ai_status = "Transcript cleared.".to_string();
+    }
+
+    /// Sends the current prompt through the configured endpoint and records the
+    /// transcript. Prompt text is consumed; failures surface as an assistant-side
+    /// error turn so the widget never shows a phantom success.
+    pub fn send_ai_chat_prompt(&mut self) {
+        if self.ai_prompt.trim().is_empty() {
+            self.ai_status = "Enter a question or instruction first.".to_string();
+            return;
+        }
+        self.start_ai_request();
+    }
+
     pub fn poll_ai(&mut self) {
         let Some(rx) = &self.ai_rx else {
             return;
         };
         match rx.try_recv() {
             Ok(Ok(text)) => {
-                self.ai_response = text;
+                self.ai_chat_messages.push(AiChatTurn {
+                    role: AiChatRole::Assistant,
+                    text,
+                });
                 self.ai_status = "Response received.".to_string();
                 self.ai_rx = None;
             }
             Ok(Err(err)) => {
+                self.ai_chat_messages.push(AiChatTurn {
+                    role: AiChatRole::Assistant,
+                    text: format!("[request failed] {err}"),
+                });
                 self.ai_status = err;
                 self.ai_rx = None;
             }
@@ -4322,10 +4571,7 @@ impl FireCraft {
         self.status = self.update_status.clone();
     }
 
-    pub fn open_update_release_page(&self) {
-        let url = self.update_release_url.as_deref().unwrap_or(
-            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest",
-        );
+    pub fn open_external_url(&self, url: &str) {
         #[cfg(target_os = "windows")]
         {
             let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
@@ -4342,16 +4588,42 @@ impl FireCraft {
         }
     }
 
+    pub fn open_update_release_page(&self) {
+        let url = self.update_release_url.as_deref().unwrap_or(
+            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest",
+        );
+        self.open_external_url(url);
+    }
+
     pub fn set_theme(&mut self, mode: ThemeMode) {
         self.theme_mode = mode;
-        self.palette = theme::resolve(mode);
+        self.palette = theme::resolve(mode, &self.custom_palette);
         self.status = format!("Theme: {}", mode.label());
+    }
+
+    /// Apply a tweaked custom palette to the app and switch to Custom mode.
+    pub fn apply_custom_palette(&mut self, palette: Palette) {
+        self.custom_palette = palette;
+        self.theme_mode = ThemeMode::Custom;
+        self.palette = palette;
+        self.status = "Theme: Custom".to_string();
     }
 }
 
 impl eframe::App for FireCraft {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         crate::layout::show(ui, self);
+        let ctx = ui.ctx().clone();
+        let now = ctx.input(|i| i.time);
+        crate::persistence::maybe_persist(self, now);
+        if crate::persistence::has_pending_changes(self, now) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&glow::Context>) {
+        // Flush the workspace snapshot once, at quit, so nothing is lost.
+        crate::persistence::save(self);
     }
 
     /// Keep the native backbuffer the same dark tone as the workspace. Without this the default
@@ -5614,7 +5886,12 @@ mod tests {
         app.ai_rx = Some(rx);
         tx.send(Ok("Assistant answer.".to_string())).unwrap();
         app.poll_ai();
-        assert_eq!(app.ai_response, "Assistant answer.");
+        let assistant = app
+            .ai_chat_messages
+            .last()
+            .expect("assistant turn recorded");
+        assert_eq!(assistant.role, AiChatRole::Assistant);
+        assert_eq!(assistant.text, "Assistant answer.");
         assert_eq!(app.ai_status, "Response received.");
         assert!(app.ai_rx.is_none());
     }
@@ -5626,7 +5903,11 @@ mod tests {
         app.ai_rx = Some(rx);
         tx.send(Err("Request failed (401).".to_string())).unwrap();
         app.poll_ai();
-        assert!(app.ai_response.is_empty(), "no response on error");
+        let error_turn = app
+            .ai_chat_messages
+            .last()
+            .expect("error turn recorded so the widget shows it");
+        assert!(error_turn.text.contains("401"), "{}", error_turn.text);
         assert!(app.ai_status.contains("401"), "{}", app.ai_status);
         assert!(app.ai_rx.is_none());
     }

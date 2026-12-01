@@ -59,4 +59,4 @@ SVG. PSD, AI, AVIF, and HEIC require a format bridge and are not decoded by the 
 - Browser file picker, `FileReader`, and Blob download: `app/src/main.rs`
 - Format decoding and encoding: `app/src/formats.rs`
 - Workflow status and evidence: [workflow inventory](../workflows/README.md),
-  [browser file workflow receipt](../testing/browser-file-workflow-2026-11-28.md)
+  [browser file workflow receipt](../reports/browser-file-workflow-2026-11-28.md)

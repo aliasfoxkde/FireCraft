@@ -72,6 +72,17 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                 "New Document",
                 "Set up the canvas and color space. Presets are editable before creation.",
             );
+            if let Some((cw, ch)) = app.clipboard_prefill {
+                ui.label(
+                    RichText::new(format!(
+                        "Pre-sized to clipboard image ({:.0}×{:.0} px) — the canvas will fit to it when created.",
+                        cw, ch
+                    ))
+                    .small()
+                    .color(app.palette.accent),
+                );
+                ui.add_space(4.0);
+            }
             let bytes = (app.new_doc_width * app.new_doc_height * 4.0) / (1024.0 * 1024.0);
             ui.label(
                 RichText::new(format!(
@@ -210,6 +221,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                             bg,
                             app.new_doc_transparent,
                         );
+                        app.clipboard_prefill = None;
                         close_now = true;
                     }
                 });
@@ -232,8 +244,8 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
         .collapsible(false)
         .resizable(false)
         .movable(true)
-        .default_width(500.0)
-        .default_pos(center - Vec2::new(250.0, 150.0))
+        .default_width(560.0)
+        .default_pos(center - Vec2::new(280.0, 170.0))
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -260,21 +272,49 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         }
                     });
             });
+            let dpi = app.doc.dpi as f32;
+            let (orig_w, orig_h) = app.canvas_size_original;
+            let unit_suffix = format!(" {}", app.canvas_unit.label());
+            let mut disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
+            let mut disp_h = app.canvas_unit.display(app.new_doc_height, dpi, orig_h);
+            let (disp_min, disp_max) = match app.canvas_unit {
+                constants::CanvasSizeUnit::Inches => (0.5, 500.0),
+                constants::CanvasSizeUnit::Percent => (1.0, 4000.0),
+                _ => (1.0, 10000.0),
+            };
             ui.horizontal(|ui| {
                 ui.label("Width:");
                 ui.add(
-                    egui::DragValue::new(&mut app.new_doc_width)
+                    egui::DragValue::new(&mut disp_w)
                         .speed(2.0)
-                        .range(1.0..=16384.0)
-                        .suffix(" px"),
+                        .range(disp_min..=disp_max)
+                        .suffix(unit_suffix.as_str()),
                 );
                 ui.label("Height:");
                 ui.add(
-                    egui::DragValue::new(&mut app.new_doc_height)
+                    egui::DragValue::new(&mut disp_h)
                         .speed(2.0)
-                        .range(1.0..=16384.0)
-                        .suffix(" px"),
+                        .range(disp_min..=disp_max)
+                        .suffix(unit_suffix.as_str()),
                 );
+            });
+            app.new_doc_width = app.canvas_unit.to_px(disp_w, dpi, orig_w).max(1.0);
+            app.new_doc_height = app.canvas_unit.to_px(disp_h, dpi, orig_h).max(1.0);
+            ui.horizontal(|ui| {
+                ui.label("Units:");
+                egui::ComboBox::from_id_salt("canvas_size_unit_combo")
+                    .width(100.0)
+                    .selected_text(app.canvas_unit.label())
+                    .show_ui(ui, |ui| {
+                        for u in constants::CanvasSizeUnit::ALL {
+                            if ui
+                                .selectable_label(app.canvas_unit == *u, u.label())
+                                .clicked()
+                            {
+                                app.canvas_unit = *u;
+                            }
+                        }
+                    });
                 ui.label("Resolution:");
                 egui::ComboBox::from_id_salt("canvas_size_dpi_combo")
                     .width(85.0)
@@ -290,6 +330,19 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         }
                     });
             });
+            // Physical size + computed pixel size, shown once under the inputs.
+            let mm_w = app.new_doc_width * 25.4 / app.doc.dpi as f32;
+            let mm_h = app.new_doc_height * 25.4 / app.doc.dpi as f32;
+            let in_w = app.new_doc_width / app.doc.dpi as f32;
+            let in_h = app.new_doc_height / app.doc.dpi as f32;
+            ui.label(
+                RichText::new(format!(
+                    "≈ {mm_w:.1} × {mm_h:.1} mm  ·  {in_w:.2} × {in_h:.2} in  ·  {:.0} × {:.0} px @ {} ppi",
+                    app.new_doc_width, app.new_doc_height, app.doc.dpi
+                ))
+                .small()
+                .color(p.text_dim),
+            );
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Fit to Objects").clicked() {
@@ -1565,6 +1618,261 @@ pub fn welcome_overlay(app: &mut FireCraft) {
                 });
             });
         });
+}
+
+/// Custom Theme dialog: tweak the chrome colors and apply them live.
+pub fn custom_theme_dialog(app: &mut FireCraft) {
+    if !app.show_custom_theme_dialog {
+        return;
+    }
+    let mut open = app.show_custom_theme_dialog;
+    let mut close_now = false;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    let mut custom = app.custom_palette;
+    egui::Window::new("Custom Theme")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(true)
+        .movable(true)
+        .default_width(430.0)
+        .default_height(480.0)
+        .default_pos(center - Vec2::new(215.0, 210.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Custom Theme",
+                "Tweak the chrome colors. The palette applies as soon as you press Apply.",
+            );
+            egui::ScrollArea::vertical()
+                .id_salt("custom_theme_scroll")
+                .max_height(340.0)
+                .show(ui, |ui| {
+                    let row = |ui: &mut egui::Ui, label: &str, slot: &mut Color32| {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(label).small().color(p.text_dim));
+                            ui.separator();
+                            ui.color_edit_button_srgba(slot);
+                        });
+                    };
+                    row(ui, "Background", &mut custom.bg);
+                    row(ui, "Panel", &mut custom.panel);
+                    row(ui, "Panel Alt", &mut custom.panel_alt);
+                    row(ui, "Well", &mut custom.well);
+                    row(ui, "Stroke", &mut custom.stroke);
+                    row(ui, "Text", &mut custom.text);
+                    row(ui, "Text Dim", &mut custom.text_dim);
+                    row(ui, "Accent", &mut custom.accent);
+                    row(ui, "Accent Text", &mut custom.accent_text);
+                    row(ui, "Canvas Pad", &mut custom.canvas_pad);
+                    row(ui, "Paper", &mut custom.paper);
+                    row(ui, "Selection", &mut custom.selection);
+                    row(ui, "Guide", &mut custom.guide);
+                    row(ui, "Banner", &mut custom.banner);
+                    row(ui, "Banner Text", &mut custom.banner_text);
+                    row(ui, "Welcome", &mut custom.welcome);
+                });
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Reset to Dark").clicked() {
+                    custom = crate::theme::DARK;
+                }
+                if ui.button("Reset to Light").clicked() {
+                    custom = crate::theme::LIGHT;
+                }
+                ui.separator();
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                if primary_button(ui, p, "Apply") {
+                    app.apply_custom_palette(custom);
+                    close_now = true;
+                }
+            });
+        });
+    app.show_custom_theme_dialog = open && !close_now;
+}
+
+/// AI Chat widget (floating, movable, resizable window) — transcript, prompt,
+/// context scope and include-context toggle. The Intelligence strip only opens
+/// and closes this widget and owns the popup-menu options.
+pub fn ai_chat_widget(app: &mut FireCraft) {
+    if !app.ai_chat_open {
+        return;
+    }
+    let mut open = app.ai_chat_open;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    let mut send_now = false;
+    let mut clear_now = false;
+    egui::Window::new("AI Chat")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(true)
+        .movable(true)
+        .default_width(430.0)
+        .default_height(520.0)
+        .min_width(340.0)
+        .min_height(360.0)
+        .default_pos(center + Vec2::new(140.0, -40.0))
+        .show(&app.ctx.clone(), |ui| {
+            ui.label(RichText::new("TRANSCRIPT").small().strong().color(p.text_dim));
+            egui::ScrollArea::vertical()
+                .id_salt("ai_chat_scroll")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    if app.ai_chat_messages.is_empty() {
+                        ui.label(
+                            RichText::new("Ask about the selection, the page, or the whole document. Context scope is set in the footer below.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    }
+                    for turn in &app.ai_chat_messages {
+                        let (fill, stroke) = match turn.role {
+                            crate::app::AiChatRole::User => (p.panel_alt, p.accent),
+                            crate::app::AiChatRole::Assistant => (p.well, p.stroke),
+                        };
+                        egui::Frame::new()
+                            .fill(fill)
+                            .stroke(egui::Stroke::new(1.0, stroke))
+                            .inner_margin(egui::Margin::same(6))
+                            .show(ui, |ui| {
+                                ui.label(
+                                    RichText::new(turn.text.as_str()).small().color(p.text),
+                                );
+                            });
+                        ui.add_space(3.0);
+                    }
+                });
+            ui.separator();
+            ui.horizontal(|ui| {
+                if app.ai_rx.is_some() {
+                    ui.spinner();
+                }
+                ui.label(RichText::new(&app.ai_status).small().color(p.text_dim));
+            });
+            ui.add(
+                egui::TextEdit::multiline(&mut app.ai_prompt)
+                    .desired_rows(2)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("Ask about the selection, the page, or the document…"),
+            );
+            ui.horizontal(|ui| {
+                let can_send = app.ai_rx.is_none()
+                    && app.ai_key_present()
+                    && !app.ai_model.trim().is_empty()
+                    && !app.ai_prompt.trim().is_empty();
+                let send_button = egui::Button::new(
+                    RichText::new("Send").strong().color(p.accent_text),
+                )
+                .fill(p.accent);
+                if ui.add_enabled(can_send, send_button).clicked() {
+                    send_now = true;
+                }
+                if ui.button("Clear").clicked() {
+                    clear_now = true;
+                }
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Context:").small().color(p.text_dim));
+                egui::ComboBox::from_id_salt("ai_chat_scope_combo")
+                    .width(104.0)
+                    .selected_text(app.ai_context_scope.label())
+                    .show_ui(ui, |ui| {
+                        for s_val in crate::app::AiContextScope::ALL {
+                            if ui
+                                .selectable_label(app.ai_context_scope == *s_val, s_val.label())
+                                .clicked()
+                            {
+                                app.ai_context_scope = *s_val;
+                            }
+                        }
+                    });
+                ui.checkbox(&mut app.ai_include_context, "Include editor context");
+            });
+        });
+    if send_now {
+        app.send_ai_chat_prompt();
+        app.ai_prompt.clear();
+    }
+    if clear_now {
+        app.clear_ai_chat();
+    }
+    app.ai_chat_open = open;
+}
+
+/// AI settings dialog (endpoint / model / key). Triggered from the Intelligence
+/// panel's More menu; kept out of the panel so the strip stays compact.
+pub fn ai_settings_dialog(app: &mut FireCraft) {
+    if !app.show_ai_settings {
+        return;
+    }
+    let mut open = app.show_ai_settings;
+    let center = app.ctx.content_rect().center();
+    let p = app.palette;
+    let mut close_now = false;
+    egui::Window::new("AI Assistant — Endpoint & Key")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(430.0)
+        .default_pos(center - Vec2::new(215.0, 150.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "AI Assistant — Endpoint & Key",
+                "OpenAI-compatible /chat/completions endpoint. Key can also come from FIRECRAFT_AI_API_KEY.",
+            );
+            egui::Grid::new("ai_settings_grid")
+                .num_columns(2)
+                .spacing([6.0, 4.0])
+                .show(ui, |ui| {
+                    ui.label(RichText::new("Endpoint:").small().color(p.text_dim));
+                    ui.add(egui::TextEdit::singleline(&mut app.ai_base_url).desired_width(f32::INFINITY));
+                    ui.end_row();
+                    ui.label(RichText::new("Model:").small().color(p.text_dim));
+                    ui.add(egui::TextEdit::singleline(&mut app.ai_model).desired_width(f32::INFINITY));
+                    ui.end_row();
+                    ui.label(RichText::new("Key:").small().color(p.text_dim));
+                    let key_response = ui.add(
+                        egui::TextEdit::singleline(&mut app.ai_key)
+                            .password(true)
+                            .desired_width(f32::INFINITY),
+                    );
+                    if key_response.lost_focus()
+                        && app.ai_key.trim().is_empty()
+                        && std::env::var("FIRECRAFT_AI_API_KEY").map(|k| !k.trim().is_empty()).unwrap_or(false)
+                    {
+                        app.ai_status = "Using FIRECRAFT_AI_API_KEY from environment.".to_string();
+                    }
+                    ui.end_row();
+                });
+            ui.separator();
+            ui.label(
+                RichText::new("The endpoint is used for /chat/completions requests. The key is stored in memory only and is never written to disk.")
+                    .small()
+                    .color(p.text_dim),
+            );
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Test request").clicked() {
+                    app.send_ai_chat_prompt();
+                }
+                ui.separator();
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                if primary_button(ui, p, "Done") {
+                    close_now = true;
+                }
+            });
+        });
+    app.show_ai_settings = open && !close_now;
 }
 
 #[cfg(test)]

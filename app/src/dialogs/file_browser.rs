@@ -26,15 +26,16 @@ pub fn file_dialog(app: &mut FireCraft) {
     let available = viewport.size();
     let browser_save_form =
         cfg!(target_arch = "wasm32") && matches!(app.file_mode, FileMode::Save | FileMode::Export);
+    let is_export = app.file_mode == FileMode::Export;
     let dialog_size = if browser_save_form {
         Vec2::new(
             560.0_f32.min((available.x - 48.0).max(420.0)),
-            280.0_f32.min((available.y - 48.0).max(220.0)),
+            (if is_export { 440.0_f32 } else { 280.0_f32 }).min((available.y - 48.0).max(220.0)),
         )
     } else {
         Vec2::new(
-            760.0_f32.min((available.x - 48.0).max(420.0)),
-            500.0_f32.min((available.y - 48.0).max(300.0)),
+            780.0_f32.min((available.x - 48.0).max(420.0)),
+            (if is_export { 640.0_f32 } else { 500.0_f32 }).min((available.y - 48.0).max(300.0)),
         )
     };
     let max_size = Vec2::new(
@@ -503,36 +504,144 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         }
     });
     if app.file_mode == FileMode::Export {
+        let format = crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
+        // Format picker: choosing a format rewrites the filename extension to match.
         ui.horizontal(|ui| {
-            let format =
-                crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
-            if format == crate::formats::Format::Jpeg {
-                ui.label(RichText::new("Quality").small().color(p.text_dim));
-                ui.add(
-                    egui::Slider::new(&mut app.file_dialog_export_quality, 10..=100).suffix("%"),
-                );
-                ui.separator();
-            }
-            if matches!(
-                format,
-                crate::formats::Format::Png
-                    | crate::formats::Format::Gif
-                    | crate::formats::Format::WebP
-                    | crate::formats::Format::Tiff
-                    | crate::formats::Format::Ico
-            ) {
-                ui.checkbox(
-                    &mut app.file_dialog_export_transparent_bg,
-                    "Transparent background",
-                );
-                ui.separator();
-            }
+            ui.label(RichText::new("Format").small().strong().color(p.text));
+            egui::ComboBox::from_id_salt("export_format_combo")
+                .width(110.0)
+                .selected_text(format.label())
+                .show_ui(ui, |ui| {
+                    for f in crate::formats::Format::WRITEABLE {
+                        if ui.selectable_label(format == *f, f.label()).clicked() && *f != format {
+                            let stem = std::path::Path::new(app.file_dialog_name.trim())
+                                .file_stem()
+                                .and_then(|s| s.to_str())
+                                .map(|s| s.to_string())
+                                .unwrap_or_default();
+                            let stem = if stem.is_empty() {
+                                "firecraft-export".to_string()
+                            } else {
+                                stem
+                            };
+                            app.file_dialog_name = format!("{}.{}", stem, f.extension());
+                        }
+                    }
+                });
             ui.label(
-                RichText::new(format!("Estimated size: ~{} KB", app.estimated_export_kb()))
+                RichText::new(format!("· ~{} KB", app.estimated_export_kb()))
                     .small()
                     .color(p.accent),
             );
         });
+        let is_raster = !matches!(
+            format,
+            crate::formats::Format::Svg | crate::formats::Format::Html
+        );
+        // Scale row: raster exports can be re-encoded at a different size.
+        if is_raster {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Scale").small().color(p.text_dim));
+                ui.add(
+                    egui::Slider::new(&mut app.file_dialog_export_scale, 25..=400)
+                        .step_by(25.0)
+                        .suffix("%"),
+                );
+                ui.separator();
+                if app.file_dialog_export_scale != 100 {
+                    ui.label(
+                        RichText::new(format!(
+                            "{:.0}×{:.0} px",
+                            app.doc.page().width * app.file_dialog_export_scale as f32 / 100.0,
+                            app.doc.page().height * app.file_dialog_export_scale as f32 / 100.0
+                        ))
+                        .small()
+                        .color(p.text_dim),
+                    );
+                }
+            });
+        }
+        if is_raster {
+            ui.horizontal(|ui| {
+                // Quality applies to JPEG and WebP.
+                if matches!(
+                    format,
+                    crate::formats::Format::Jpeg | crate::formats::Format::WebP
+                ) {
+                    ui.label(RichText::new("Quality").small().color(p.text_dim));
+                    ui.add(
+                        egui::Slider::new(&mut app.file_dialog_export_quality, 10..=100)
+                            .suffix("%"),
+                    );
+                    ui.separator();
+                }
+                if matches!(
+                    format,
+                    crate::formats::Format::Png
+                        | crate::formats::Format::Gif
+                        | crate::formats::Format::WebP
+                        | crate::formats::Format::Tiff
+                        | crate::formats::Format::Ico
+                ) {
+                    ui.checkbox(
+                        &mut app.file_dialog_export_transparent_bg,
+                        "Transparent background",
+                    );
+                    ui.separator();
+                }
+                if format == crate::formats::Format::Ico {
+                    ui.label(
+                        RichText::new("ICO entries max 256×256 — rescaled automatically")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                }
+            });
+        } else if format == crate::formats::Format::Svg {
+            ui.label(
+                RichText::new("Vector: scales losslessly to any size")
+                    .small()
+                    .color(p.text_dim),
+            );
+        } else {
+            // HTML: mirrors the File > HTML Setup choices.
+            let style_label = match app.html_setup.style {
+                crate::formats::HtmlStyle::Html5 => "HTML5 Semantic",
+                crate::formats::HtmlStyle::Xhtml1 => "XHTML 1.0 Transitional",
+                crate::formats::HtmlStyle::CssGrid => "HTML5 + CSS Grid",
+            };
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("HTML style").small().color(p.text_dim));
+                egui::ComboBox::from_id_salt("export_html_style_combo")
+                    .width(170.0)
+                    .selected_text(style_label)
+                    .show_ui(ui, |ui| {
+                        for (st, lbl) in [
+                            (crate::formats::HtmlStyle::Html5, "HTML5 Semantic"),
+                            (crate::formats::HtmlStyle::Xhtml1, "XHTML 1.0 Transitional"),
+                            (crate::formats::HtmlStyle::CssGrid, "HTML5 + CSS Grid"),
+                        ] {
+                            if ui
+                                .selectable_label(app.html_setup.style == st, lbl)
+                                .clicked()
+                            {
+                                app.html_setup.style = st;
+                            }
+                        }
+                    });
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.checkbox(&mut app.html_setup.include_slices, "Include slices");
+                ui.checkbox(&mut app.html_setup.include_viewport_meta, "Viewport meta");
+                ui.checkbox(&mut app.html_setup.center_in_browser, "Center in browser");
+                ui.checkbox(&mut app.html_setup.export_doc_bg, "Page background");
+            });
+        }
+        ui.label(
+            RichText::new(format!("Estimated size: ~{} KB", app.estimated_export_kb()))
+                .small()
+                .color(p.accent),
+        );
     }
 
     let mut commit_clicked = false;

@@ -228,10 +228,26 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // A native child viewport may deliver a press inside this canvas before egui marks the
     // canvas response hovered. The event is already scoped to this viewport, so its local bounds
     // are sufficient to begin the gesture; app.drag then keeps routing the active drag.
-    let canvas_pointer_active = canvas_resp.hovered() || app.drag.is_some() || pressed;
+    // A press that originated on a floating window or any chrome over the canvas must not
+    // select or move canvas objects underneath while the pointer travels over it.
+    let press_origin = ui.input(|i| i.pointer.press_origin());
+    // A press that originated on a floating window must not select or move canvas objects
+    // underneath, so the origin is only valid when it lands on the canvas and outside every
+    // floating window recorded from the previous frame.
+    let press_origin_over_canvas = press_origin
+        .map(|o| rect.contains(o) && !app.floating_window_rects.iter().any(|r| r.contains(o)))
+        .unwrap_or(false);
+    let gesture_allowed = !pressed || press_origin_over_canvas;
+    let canvas_pointer_active =
+        canvas_resp.hovered() || app.drag.is_some() || (pressed && press_origin_over_canvas);
     let pen_handle_drag_active = app.tool == Tool::Path && app.pen_drag_anchor.is_some();
-    let over_canvas = ((canvas_pointer_active && rect.contains(pointer_pos))
-        || pen_handle_drag_active)
+    let over_floating_window = app
+        .floating_window_rects
+        .iter()
+        .any(|r| r.contains(pointer_pos));
+    let over_canvas = (gesture_allowed
+        && ((canvas_pointer_active && rect.contains(pointer_pos)) || pen_handle_drag_active))
+        && !over_floating_window
         && !app.show_welcome
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()

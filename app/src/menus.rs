@@ -441,12 +441,58 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     );
                 });
 
+            // Theme dropdown, grouped with the other right-side dropdown options.
+            // Layout is right-to-left: added before Palette, so it sits to its right.
+            egui::ComboBox::from_id_salt("header_theme_combo")
+                .width(if compact_header { 56.0 } else { 108.0 })
+                .selected_text(app.theme_mode.label())
+                .show_ui(ui, |ui| {
+                    for mode in [
+                        ThemeMode::Dark,
+                        ThemeMode::Light,
+                        ThemeMode::System,
+                        ThemeMode::Custom,
+                    ] {
+                        if ui
+                            .selectable_label(app.theme_mode == mode, mode.label())
+                            .clicked()
+                        {
+                            app.set_theme(mode);
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Customize Theme…").clicked() {
+                        app.show_custom_theme_dialog = true;
+                        ui.close();
+                    }
+                });
+
             if ui
                 .add_sized([64.0, 20.0], egui::Button::new("Palette").corner_radius(0.0))
                 .on_hover_text("Search commands, tools and panels (Ctrl+K / Ctrl+P)")
                 .clicked()
             {
                 app.show_command_palette = !app.show_command_palette;
+            }
+
+            // GitHub link, just left of the dropdown menus.
+            let gh = ui.add_sized(
+                [if compact_header { 54.0 } else { 84.0 }, 20.0],
+                egui::Button::new(
+                    egui::RichText::new(if compact_header { "Git ↗" } else { "GitHub ↗" })
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                )
+                .corner_radius(0.0),
+            );
+            gh.clone()
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment");
+            if gh.clicked() {
+                app.open_external_url(
+                    "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment",
+                );
             }
         });
     });
@@ -512,7 +558,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
     if nav.row(ui, p, true, "New…", "Ctrl+N") {
-        app.show_new_dialog = true;
+        app.open_new_document_dialog();
     }
     if nav.row(ui, p, true, "New from Template…", "") {
         app.create_template_document("Full_HD_1080p_Showcase", 1920.0, 1080.0);
@@ -1214,10 +1260,18 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     }
     ui.separator();
-    for mode in [ThemeMode::Dark, ThemeMode::Light, ThemeMode::System] {
+    for mode in [
+        ThemeMode::Dark,
+        ThemeMode::Light,
+        ThemeMode::System,
+        ThemeMode::Custom,
+    ] {
         if nav.radio_row(ui, p, app.theme_mode == mode, mode.label(), "") {
             app.set_theme(mode);
         }
+    }
+    if nav.row(ui, p, true, "Customize Theme…", "") {
+        app.show_custom_theme_dialog = true;
     }
     ui.separator();
     if nav.row(ui, p, true, "Reset Workspace Layout", "") {

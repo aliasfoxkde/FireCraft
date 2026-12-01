@@ -1,4 +1,4 @@
-﻿//! Numeric constants extracted from Fireworks CS6's Fireworks.exe.
+//! Numeric constants extracted from Fireworks CS6's Fireworks.exe.
 //! Every constant is cited with its source function address.
 
 /// Default canvas width in pixels (1920 px Full HD default).
@@ -57,6 +57,73 @@ pub const BRUSH_SIZE_DEFAULT: f32 = 5.0;
 
 /// Preset zoom levels as fractions (6% to 6400%, matching Fireworks CS6 View > Magnification).
 /// Cited from `sub_9aa430` at `0x9aa430`.
+/// Unit the Canvas Size dialog displays width/height in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum CanvasSizeUnit {
+    #[default]
+    Pixels,
+    Millimeters,
+    Inches,
+    Points,
+    Percent,
+}
+
+impl CanvasSizeUnit {
+    pub const ALL: &'static [CanvasSizeUnit] = &[
+        CanvasSizeUnit::Pixels,
+        CanvasSizeUnit::Millimeters,
+        CanvasSizeUnit::Inches,
+        CanvasSizeUnit::Points,
+        CanvasSizeUnit::Percent,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            CanvasSizeUnit::Pixels => "px",
+            CanvasSizeUnit::Millimeters => "mm",
+            CanvasSizeUnit::Inches => "in",
+            CanvasSizeUnit::Points => "pt",
+            CanvasSizeUnit::Percent => "%",
+        }
+    }
+
+    /// Converts a pixel dimension to this unit at the given resolution.
+    pub fn display(self, px: f32, dpi: f32, original_px: f32) -> f32 {
+        let dpi = dpi.max(1.0);
+        match self {
+            CanvasSizeUnit::Pixels => px,
+            CanvasSizeUnit::Millimeters => px * 25.4 / dpi,
+            CanvasSizeUnit::Inches => px / dpi,
+            CanvasSizeUnit::Points => px * 72.0 / dpi,
+            CanvasSizeUnit::Percent => {
+                if original_px <= 0.0 {
+                    100.0
+                } else {
+                    px / original_px * 100.0
+                }
+            }
+        }
+    }
+
+    /// Converts this unit value back to pixels at the given resolution.
+    pub fn to_px(self, value: f32, dpi: f32, original_px: f32) -> f32 {
+        let dpi = dpi.max(1.0);
+        match self {
+            CanvasSizeUnit::Pixels => value,
+            CanvasSizeUnit::Millimeters => value * dpi / 25.4,
+            CanvasSizeUnit::Inches => value * dpi,
+            CanvasSizeUnit::Points => value * dpi / 72.0,
+            CanvasSizeUnit::Percent => {
+                if original_px <= 0.0 {
+                    0.0
+                } else {
+                    value / 100.0 * original_px
+                }
+            }
+        }
+    }
+}
+
 pub const ZOOM_PRESETS: &[f32] = &[
     0.06, 0.12, 0.25, 0.33, 0.50, 0.66, 1.0, 1.5, 2.0, 3.0, 4.0, 8.0, 16.0, 32.0, 64.0,
 ];

@@ -58,12 +58,22 @@ fn styles_and_intelligence_render_each_available_state() {
     app.selected_style_idx = Some(0);
     assert_panel_renders(&mut app, styles_panel);
 
-    app.show_ai_settings = false;
-    app.ai_response.clear();
+    app.ai_chat_open = false;
     assert_panel_renders(&mut app, intelligence_panel);
-    app.show_ai_settings = true;
-    app.ai_response = "A real panel response state".to_string();
+    app.ai_chat_open = true;
+    app.ai_chat_messages = vec![
+        crate::app::AiChatTurn {
+            role: crate::app::AiChatRole::User,
+            text: "A real user turn".to_string(),
+        },
+        crate::app::AiChatTurn {
+            role: crate::app::AiChatRole::Assistant,
+            text: "A real assistant response state".to_string(),
+        },
+    ];
     assert_panel_renders(&mut app, intelligence_panel);
+    app.ai_chat_open = false;
+    app.ai_chat_messages.clear();
 }
 
 #[test]

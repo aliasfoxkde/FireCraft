@@ -20,6 +20,7 @@ mod mcp;
 mod menus;
 mod page;
 mod panels;
+mod persistence;
 mod product_copy;
 #[cfg(windows)]
 mod shell_windows;
@@ -206,6 +207,14 @@ fn main() {
                     }
                 }
             }
+            // Restore the previous session (layout + documents), unless the
+            // caller asked for a fresh document or a screenshot capture.
+            if !new_document && screenshot_path.is_none()
+                && crate::persistence::restore(&mut fc)
+            {
+                fc.show_welcome = false;
+                fc.status = "Restored previous session".to_string();
+            }
             Ok(Box::new(fc))
         }),
     )
@@ -389,7 +398,13 @@ fn main() {
                     icons::install_phosphor_font(&cc.egui_ctx);
                     WEB_EGUI_CONTEXT.with(|ctx| ctx.replace(Some(cc.egui_ctx.clone())));
                     install_browser_image_paste(cc.egui_ctx.clone());
-                    Ok(Box::new(app::FireCraft::new(None)))
+                    install_beforeunload_guard();
+                    let mut fc = app::FireCraft::new(None);
+                    if crate::persistence::restore(&mut fc) {
+                        fc.show_welcome = false;
+                        fc.status = "Restored previous session".to_string();
+                    }
+                    Ok(Box::new(fc))
                 }),
             )
             .await;
@@ -472,5 +487,38 @@ fn install_browser_image_paste(ctx: eframe::egui::Context) {
         .is_ok()
     {
         on_paste.forget();
+    }
+}
+
+/// Prompt to leave the page while unsaved work exists. Reads the
+/// `firecraft:dirty` flag that the persistence layer keeps honest.
+#[cfg(target_arch = "wasm32")]
+fn install_beforeunload_guard() {
+    use wasm_bindgen::{JsCast as _, closure::Closure};
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let dirty_window = window.clone();
+    let on_beforeunload = Closure::<dyn FnMut(web_sys::BeforeUnloadEvent)>::new(
+        move |event: web_sys::BeforeUnloadEvent| {
+            let dirty = dirty_window
+                .local_storage()
+                .ok()
+                .flatten()
+                .and_then(|store| store.get_item("firecraft:dirty").ok().flatten())
+                .map(|value| value == "1")
+                .unwrap_or(false);
+            if dirty {
+                event.prevent_default();
+                event.set_return_value("");
+            }
+        },
+    );
+    if window
+        .add_event_listener_with_callback("beforeunload", on_beforeunload.as_ref().unchecked_ref())
+        .is_ok()
+    {
+        on_beforeunload.forget();
     }
 }

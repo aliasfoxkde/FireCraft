@@ -55,6 +55,9 @@ impl FileOutcome {
 pub trait FileService: std::fmt::Debug {
     fn open(&self, path: &Path) -> Result<Document, String>;
     fn save(&self, doc: &Document, path: &Path) -> Result<(), String>;
+    /// Write already-encoded bytes to disk. Used by exports that need a scale or
+    /// transparency override; the plain `save` path keeps the original encoding.
+    fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String>;
 }
 
 #[derive(Debug, Default)]
@@ -66,6 +69,9 @@ impl FileService for FormatFileService {
     }
     fn save(&self, doc: &Document, path: &Path) -> Result<(), String> {
         crate::formats::save(doc, path)
+    }
+    fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+        std::fs::write(path, bytes).map_err(|e| format!("Could not write the file: {e}"))
     }
 }
 
@@ -146,6 +152,7 @@ impl FireCraft {
             path,
             self.doc.optimize.quality,
             self.doc.page().transparent_bg,
+            100,
         )
     }
 
@@ -154,6 +161,7 @@ impl FireCraft {
         path: &Path,
         quality: u8,
         transparent_bg: bool,
+        scale_pct: u16,
     ) -> Result<(), String> {
         let format = crate::formats::Format::from_path(path);
         if !format.writeable() {
@@ -167,7 +175,13 @@ impl FireCraft {
         let mut export_doc = self.doc.clone();
         export_doc.optimize.quality = quality.clamp(10, 100);
         export_doc.page_mut().transparent_bg = transparent_bg;
-        self.file_io.save(&export_doc, path)?;
+        let bytes = crate::formats::save_bytes_with_scale(
+            &export_doc,
+            path,
+            scale_pct.clamp(1, 400),
+            Some(&self.html_setup),
+        )?;
+        self.file_io.save_bytes_to_path(path, &bytes)?;
         self.status = format!("Exported {}", path.display());
         Ok(())
     }
@@ -273,7 +287,7 @@ impl FireCraft {
     #[cfg(target_arch = "wasm32")]
     pub fn save_browser_file(&mut self, path: &Path, mark_clean: bool) -> Result<(), String> {
         let doc = self.doc.clone();
-        self.download_browser_document(path, &doc, mark_clean)
+        self.download_browser_document(path, &doc, mark_clean, 100)
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -282,11 +296,12 @@ impl FireCraft {
         path: &Path,
         quality: u8,
         transparent_bg: bool,
+        scale_pct: u16,
     ) -> Result<(), String> {
         let mut export_doc = self.doc.clone();
         export_doc.optimize.quality = quality.clamp(10, 100);
         export_doc.page_mut().transparent_bg = transparent_bg;
-        self.download_browser_document(path, &export_doc, false)
+        self.download_browser_document(path, &export_doc, false, scale_pct)
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -295,13 +310,19 @@ impl FireCraft {
         path: &Path,
         document: &Document,
         mark_clean: bool,
+        scale_pct: u16,
     ) -> Result<(), String> {
         let name = path
             .file_name()
             .and_then(|part| part.to_str())
             .ok_or_else(|| "Enter a valid file name".to_string())?;
         let format = crate::formats::Format::from_path(path);
-        let bytes = crate::formats::save_bytes(document, path)?;
+        let bytes = crate::formats::save_bytes_with_scale(
+            document,
+            path,
+            scale_pct.clamp(1, 400),
+            Some(&self.html_setup),
+        )?;
         let mime = match format {
             crate::formats::Format::Svg => "image/svg+xml",
             crate::formats::Format::Html => "text/html",
@@ -546,6 +567,14 @@ mod tests {
             self.saved.borrow_mut().push(path.to_path_buf());
             Ok(())
         }
+        fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+            self.docs
+                .borrow_mut()
+                .insert(path.to_path_buf(), Document::new(1.0, 1.0));
+            let _ = bytes;
+            self.saved.borrow_mut().push(path.to_path_buf());
+            Ok(())
+        }
     }
 
     /// Rc wrapper so the test keeps a handle to the fake behind the box.
@@ -558,6 +587,9 @@ mod tests {
         }
         fn save(&self, doc: &Document, path: &Path) -> Result<(), String> {
             self.0.save(doc, path)
+        }
+        fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+            self.0.save_bytes_to_path(path, bytes)
         }
     }
 
@@ -651,7 +683,7 @@ mod tests {
         app.doc.page_mut().transparent_bg = false;
         app.doc.dirty = true;
 
-        app.export_to_with_options(&path, 42, true).unwrap();
+        app.export_to_with_options(&path, 42, true, 100).unwrap();
 
         let bytes = std::fs::read(&path).unwrap();
         let exported = image::load_from_memory(&bytes)
@@ -670,8 +702,10 @@ mod tests {
         let low_path = temp("quality-low.jpg");
         let high_path = temp("quality-high.jpg");
 
-        app.export_to_with_options(&low_path, 10, false).unwrap();
-        app.export_to_with_options(&high_path, 100, false).unwrap();
+        app.export_to_with_options(&low_path, 10, false, 100)
+            .unwrap();
+        app.export_to_with_options(&high_path, 100, false, 100)
+            .unwrap();
 
         let low_quality = std::fs::read(&low_path).unwrap();
         let high_quality = std::fs::read(&high_path).unwrap();

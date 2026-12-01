@@ -1043,6 +1043,12 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
         })
         .collect();
 
+    let is_self_dragging = app.dragging_group == Some(group.id)
+        || app
+            .dragging_panel
+            .is_some_and(|tp| group.tabs.contains(&tp));
+    let outer_rect = ui.available_rect_before_wrap();
+
     egui::Frame::NONE
         .fill(p.panel)
         .stroke(Stroke::new(1.0, p.stroke))
@@ -1376,6 +1382,26 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 }
             }
         });
+
+    // While this group is being dragged, dim and mark the source slot so it is obvious
+    // where the widget is coming from. The ghost drawn in the layout layer shows the copy.
+    if is_self_dragging {
+        let painter = ui.painter();
+        painter.rect_filled(outer_rect, 0.0, egui::Color32::from_black_alpha(150));
+        painter.rect_stroke(
+            outer_rect,
+            0.0,
+            Stroke::new(1.5, p.accent),
+            egui::StrokeKind::Inside,
+        );
+        painter.text(
+            outer_rect.center(),
+            Align2::CENTER_CENTER,
+            "Dragging…",
+            FontId::proportional(11.0),
+            p.accent,
+        );
+    }
 }
 
 #[cfg(test)]

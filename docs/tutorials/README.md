@@ -3,7 +3,7 @@
 Each tutorial should teach one outcome from a real application run. The current pages cover the
 first-pass learning path; they are still missing consistent verified screenshots and a complete
 workflow-evidence map. That work follows the
-[Documentation and workflow evidence process](../DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).
+[Documentation and workflow evidence process](../planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).
 
 ## Learning path
 
