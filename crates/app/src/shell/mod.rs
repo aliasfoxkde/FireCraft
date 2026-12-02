@@ -3385,6 +3385,7 @@ impl eframe::App for Shell {
             self.help_panel(ui.ctx());
         }
         self.render_welcome_overlay(ui);
+        self.render_welcome_modal(ui.ctx());
         if self.close_requested {
             self.close_requested = false;
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);

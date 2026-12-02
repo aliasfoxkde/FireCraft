@@ -61,7 +61,8 @@ pub fn web() -> Result<(), String> {
     let dir = staged
         .first()
         .and_then(|p| p.parent())
-        .ok_or_else(|| "staging dir vanished".to_owned())?;
+        .ok_or_else(|| "staging dir vanished".to_owned())?
+        .to_path_buf();
     let wasm_bytes = enforce_wasm_budget(&staged)?;
     smoke_bridge(&staged)?;
 
@@ -72,13 +73,13 @@ pub fn web() -> Result<(), String> {
         let wasm_url = wasm_url
             .into_string()
             .map_err(|_| "WASM_CDN_URL is not valid UTF-8".to_owned())?;
-        patch_wasm_cdn(dir, &wasm_url)?;
-        remove_local_wasm(dir, &mut staged)?;
+        patch_wasm_cdn(&dir, &wasm_url)?;
+        remove_local_wasm(&dir, &mut staged)?;
         enforce_cloudflare_pages_asset_limits(&staged)?;
         smoke_bridge(&staged)?;
     }
 
-    let manifest = write_manifest(dir, &staged)?;
+    let manifest = write_manifest(&dir, &staged)?;
     eprintln!(
         "[xtask] dist web: {} file(s), wasm {wasm_bytes} B (warning {WASM_SIZE_WARNING}, hard ceiling {WASM_SIZE_CEILING}), manifest {manifest}, smoke green",
         staged.len(),
@@ -318,7 +319,7 @@ pub fn sbom() -> Result<(), String> {
         .iter()
         .filter(|p| {
             let deps = p.get("dependencies").and_then(|d| d.as_array());
-            deps.map_or(false, |d| d.is_empty())
+            deps.is_some_and(Vec::is_empty)
         })
         .map(|p| p["id"].as_str().unwrap_or("").to_owned())
         .collect();
@@ -3282,21 +3283,26 @@ mod manifest_tests {
 
     #[test]
     fn compressible_web_assets_match_without_leading_dots() {
-        assert!(super::is_compressible_web_asset(Path::new(
+        assert!(super::compressible_extension(Path::new(
             "dist/web/firecraft-web_bg.wasm"
-        )));
-        assert!(super::is_compressible_web_asset(Path::new(
+        ))
+        .is_some());
+        assert!(super::compressible_extension(Path::new(
             "dist/web/firecraft-web.js"
-        )));
-        assert!(super::is_compressible_web_asset(Path::new(
+        ))
+        .is_some());
+        assert!(super::compressible_extension(Path::new(
             "dist/web/index.html"
-        )));
-        assert!(!super::is_compressible_web_asset(Path::new(
+        ))
+        .is_some());
+        assert!(super::compressible_extension(Path::new(
             "dist/web/favicon.png"
-        )));
-        assert!(!super::is_compressible_web_asset(Path::new(
+        ))
+        .is_none());
+        assert!(super::compressible_extension(Path::new(
             "dist/web/firecraft-web_bg.wasm.gz"
-        )));
+        ))
+        .is_none());
     }
 
     #[test]
@@ -3462,6 +3468,6 @@ mod cdn_dist_tests {
             .unwrap();
         let error =
             enforce_cloudflare_pages_asset_limits(std::slice::from_ref(&asset)).unwrap_err();
-        assert!(error.contains("25 MiB per-asset limit"));
+        assert!(error.contains("(25 MiB) per-asset limit"));
     }
 }

@@ -116,11 +116,11 @@ pub fn check() -> Result<(), String> {
 /// Builds the survey text from the tree.
 fn render() -> Result<String, String> {
     let root = workspace_root();
-    let mut files: Vec<(String, u64)> = all_files(&root.join(PHOSPHOR_DIR))?;
+    let mut files: Vec<(String, u64)> = all_files(&root.join(PHOSPHOR_DIR), PHOSPHOR_DIR)?;
     // Append Lucide files (deprecated set)
     let lucide_dir = root.join(ICON_DIR);
     if lucide_dir.exists() {
-        files.extend(all_files(&lucide_dir)?);
+        files.extend(all_files(&lucide_dir, ICON_DIR)?);
     }
     let phosphor_license = std::fs::read_to_string(root.join(PHOSPHOR_LICENSE))
         .map_err(|e| format!("read {PHOSPHOR_LICENSE}: {e}"))?;
@@ -358,8 +358,13 @@ fn icon_for(
     })
 }
 /// Describes one shipped file that is not an SVG icon.
-fn other_for(rel: &str, bytes: u64, rows: &[Row]) -> Result<Other, String> {
-    let (what, attribution) = if rel == PHOSPHOR_LICENSE {
+fn other_for(
+    rel: &str,
+    bytes: u64,
+    rows: &[Row],
+    is_phosphor_license: bool,
+) -> Result<Other, String> {
+    let (what, attribution) = if is_phosphor_license {
         (
             "The Phosphor licence (MIT) for the tool/UI icons above".to_owned(),
             rows.iter()
@@ -397,15 +402,9 @@ fn other_for(rel: &str, bytes: u64, rows: &[Row]) -> Result<Other, String> {
 }
 
 /// Every file under the icon directory, as (relative path, bytes).
-fn all_files(dir: &Path) -> Result<Vec<(String, u64)>, String> {
-    let workspace = workspace_root();
-    let prefix = dir
-        .strip_prefix(&workspace)
-        .map_err(|e| format!("{} is outside {}: {e}", dir.display(), workspace.display()))?
-        .to_string_lossy()
-        .replace('\\', "/");
+fn all_files(dir: &Path, prefix: &str) -> Result<Vec<(String, u64)>, String> {
     let mut out = Vec::new();
-    walk(dir, dir, &prefix, &mut out)?;
+    walk(dir, dir, prefix, &mut out)?;
     out.sort();
     Ok(out)
 }
@@ -645,7 +644,7 @@ mod tests {
             license_path.is_file(),
             "the Phosphor license is adjacent to its assets"
         );
-        let phosphor_files = all_files(&root.join(PHOSPHOR_DIR)).unwrap();
+        let phosphor_files = all_files(&root.join(PHOSPHOR_DIR), PHOSPHOR_DIR).unwrap();
         let first_icon = phosphor_files
             .iter()
             .find(|(path, _)| path.ends_with(".svg"))
@@ -662,7 +661,7 @@ mod tests {
     fn the_survey_lists_every_shipped_icon() {
         let text = render().unwrap_or_else(|e| panic!("the survey renders: {e}"));
         let root = workspace_root();
-        let files = all_files(&root.join(PHOSPHOR_DIR)).unwrap();
+        let files = all_files(&root.join(PHOSPHOR_DIR), PHOSPHOR_DIR).unwrap();
         for (rel, _) in &files {
             assert!(text.contains(rel), "{rel} is missing from the survey");
         }

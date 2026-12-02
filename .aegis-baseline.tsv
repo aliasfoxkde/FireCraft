@@ -24,7 +24,6 @@
 # points, and the GitHub release, asset, run and check identifiers
 # quoted in the release receipts; this repository holds no tax
 # identifiers.
-australian-tfn	./.wrangler/state/v3/r2/amortyx-releases/blobs/62743077b883cd43afcef14561e59258612176d3c2a5d44524c740ef44e4fbbe000001a1fcc7bd47	c5e808da6dca3e6e0e2bd60b8913754080c03951bddc120ac8df87098946ed08	2
 australian-tfn	./docs/TASKS.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
 australian-tfn	./docs/release/ARTIFACT-MATRIX.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	9
 australian-tfn	./docs/release/CERTIFICATION.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
@@ -45,7 +44,6 @@ australian-tfn	./xtask/src/aegis.rs	1004a585bc60d363038c5889d022bd6f58278338fe66
 # Matches the same 9-digit observed value range in the PNG node
 # dictionary and the GitHub release, asset, run and check identifiers
 # quoted in the release receipts; this repository holds no banking data.
-bank-routing-number	./.wrangler/state/v3/r2/amortyx-releases/blobs/62743077b883cd43afcef14561e59258612176d3c2a5d44524c740ef44e4fbbe000001a1fcc7bd47	c5e808da6dca3e6e0e2bd60b8913754080c03951bddc120ac8df87098946ed08	2
 bank-routing-number	./docs/TASKS.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
 bank-routing-number	./docs/release/ARTIFACT-MATRIX.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	9
 bank-routing-number	./docs/release/CERTIFICATION.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
@@ -239,7 +237,6 @@ sql-query	./docs/tasks/T22-screenshot-ui.md	6ba454ee08d4ce45364f6e849176079be5c6
 # dictionary and the GitHub release, asset, run and check identifiers
 # quoted in the release receipts; this repository holds no
 # social-security numbers.
-ssn-no-dashes	./.wrangler/state/v3/r2/amortyx-releases/blobs/62743077b883cd43afcef14561e59258612176d3c2a5d44524c740ef44e4fbbe000001a1fcc7bd47	c5e808da6dca3e6e0e2bd60b8913754080c03951bddc120ac8df87098946ed08	2
 ssn-no-dashes	./docs/TASKS.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
 ssn-no-dashes	./docs/release/ARTIFACT-MATRIX.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	9
 ssn-no-dashes	./docs/release/CERTIFICATION.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
@@ -325,7 +322,6 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # assessment and by the decision and ticket that record the Aegis scan
 # defect (19041, 22621, 26100, 37710) are build identifiers, not postal
 # data. This repository holds no postal data.
-zip-code	./.wrangler/cache/cf.json	b6f19cf8bdfb8ea2278ba12ac79fa90327c8426564b189cb88540722a83bd26a	1
 zip-code	./crates/app-cli/src/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
 zip-code	./crates/app-cli/src/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./crates/app-cli/src/mcp.rs	e27c72fe629f258a871404eed323c0cf57a7a26c19dc8d5a6ac90770241af8f5	1

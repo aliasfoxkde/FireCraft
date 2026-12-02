@@ -8,8 +8,8 @@ and whether the runtime table embeds it in the binary.
 ## Summary
 
 - Shipped SVG icons: **57** (29,345 B)
-- Other non-SVG icon files: **2** (16,071 B) — licence and application icon
-- Total shipped icon assets: **45,416 B**
+- Other non-SVG icon files: **3** (16,717 B) — licence and application icon
+- Total shipped icon assets: **46,062 B**
 - Icons embedded in the binary by `crates/app/src/shell/icons.rs`: **57** of 57
 
 ## The icon set
@@ -79,6 +79,7 @@ and whether the runtime table embeds it in the binary.
 | File | Bytes | What it is | Attribution row |
 |---|---:|---|---|
 | `assets/icons-phosphor/LICENSE` | 1,071 | The Phosphor licence (MIT) for the tool/UI icons above | L25 (`assets/icons-phosphor/*.svg`) |
+| `assets/icons/LICENSE-phosphor.txt` | 646 | The Phosphor licence (MIT) for the tool/UI icons above | L25 (`assets/icons-phosphor/*.svg`) |
 | `assets/icons/hicolor/256x256/apps/firecraft.png` | 15,000 | The Linux desktop application icon | L44 (`assets/icons/hicolor/256x256/apps/firecraft.png`), L53 (`assets/icons/hicolor/256x256/apps/firecraft.png`) |
 
 ## Measured size cost in the web bundle

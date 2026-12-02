@@ -252,6 +252,7 @@ fn normalize_html(text: &str) -> String {
                 in_style = false;
                 out.push_str(&normalize_css(&style_body));
                 style_body.clear();
+                continue;
             }
             out.push_str(&format!("/{closing}/"));
             continue;
@@ -261,6 +262,7 @@ fn normalize_html(text: &str) -> String {
         let name = name.to_ascii_lowercase();
         if name == "style" {
             in_style = true;
+            continue;
         }
         let mut attrs: Vec<&str> = tokens
             .filter_map(|token| token.split('=').next())
