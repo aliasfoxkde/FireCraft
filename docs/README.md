@@ -87,6 +87,14 @@ This page is the documentation map. Start with the overview that matches your go
 These plans are proposals until approved. `TASKS.md` remains the only live task ledger; speculative roadmap items must not be bulk-added as active work.
 
 
+### Mobile and adaptive workspace
+
+1. [FireCraft mobile and adaptive workspace plan](mobile/README.md): code-specific audit, equal-capability product requirements, phone/tablet/desktop UX, Fit in Window behavior, radial/list context menu, touch/stylus/text input, PWA/WebOS boundaries, implementation roadmap, device testing, tasks, and agent handoff.
+2. [Codebase audit](mobile/CODEBASE-AUDIT.md): current experiment source paths, destination migration caveats, existing fit/pointer/workspace behavior, and verified gaps.
+3. [Agent handoff](mobile/AGENT-HANDOFF.md): copy/paste instructions. Start with Phase 0 migration/baseline reconciliation; do not implement against stale experiment paths.
+
+This is a proposed workstream. It does not change the live task ledger or claim mobile support is implemented. After plan approval, accepted tasks must be promoted into root `docs/TASKS.md` following `AGENTS.md`.
+
 ### Expanded FireCraft 1.0 execution and release closeout
 
 1. [End-to-End Execution, Distribution, Documentation, and GitHub Closeout Plan](planning/FIRECRAFT-1.0-END-TO-END-EXECUTION-AND-RELEASE-CLOSEOUT.md): phase 0 through final 1.0 publication, local CraftAnything experiment audit, complete Windows/macOS/Linux/WASM package matrix, README/wiki refactor, full issue/PR cleanup and release certification.
