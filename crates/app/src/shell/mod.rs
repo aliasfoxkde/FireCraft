@@ -12,7 +12,7 @@
 pub(crate) use dialog_types::DisplayState;
 pub(crate) use dialog_types::{
     CanvasColorDialog, CanvasSizeDialog, ConfirmAction, ConfirmDialog, ExportDialog, FeatherDialog,
-    ImageSizeDialog, NumericTransformDialog, ScaleToDialog,
+    HtmlSetupDialog, ImageSizeDialog, NumericTransformDialog, PageSetupDialog, ScaleToDialog,
 };
 /// Native-only platform services.
 #[cfg(feature = "native")]
@@ -29,8 +29,10 @@ mod colors;
 pub mod constants;
 mod demo;
 mod dialog_types;
+mod dialog_ui;
 #[cfg(feature = "native")]
 mod dialogs;
+mod document_io;
 #[cfg(feature = "native")]
 mod file_operations;
 mod filters_ui;
@@ -45,6 +47,7 @@ mod palette;
 mod panel_windows;
 mod panels;
 mod panels_web;
+mod raster_import;
 mod recovery;
 mod slice_editor;
 mod text_edit;
@@ -163,6 +166,8 @@ pub struct Shell {
     dialogs: Box<dyn engine::platform::Dialogs>,
     /// Last status line (errors, save confirmations).
     pub status: String,
+    /// Startup splash timing; set only by the real eframe constructor.
+    startup_splash: Option<std::time::Instant>,
     /// Open export dialog, if any.
     export_dialog: Option<ExportDialog>,
     /// Open Numeric Transform dialog, if any.
@@ -407,15 +412,10 @@ pub struct Shell {
     pub(crate) floating_doc_tabs: Vec<usize>,
     /// Window-level fullscreen toggle.
     pub(crate) window_fullscreen: bool,
-    /// Panel being dragged for grouping.
-    /// Show HTML setup dialog.
-    pub(crate) show_html_setup_dialog: bool,
-    /// Show page setup dialog.
-    pub(crate) show_page_setup_dialog: bool,
-    /// HTML export settings.
-    pub(crate) html_setup: constants::HtmlExportOptions,
-    /// Page setup settings.
-    pub(crate) page_setup: constants::PageSetupConfig,
+    /// HTML Setup dialog; renders only when set.
+    pub(crate) html_setup_dialog: Option<HtmlSetupDialog>,
+    /// Page Setup dialog; renders only when set.
+    pub(crate) page_setup_dialog: Option<PageSetupDialog>,
     /// Update dialog open flag.
     pub(crate) show_update_dialog: bool,
     /// Update status message.
@@ -710,6 +710,7 @@ impl Shell {
         }
         #[cfg(not(target_arch = "wasm32"))]
         shell.check_recovery();
+        shell.startup_splash = Some(std::time::Instant::now());
         shell
     }
 
@@ -729,6 +730,7 @@ impl Shell {
             fs,
             dialogs,
             status: "ready".to_owned(),
+            startup_splash: None,
             export_dialog: None,
             numeric_transform: None,
             scale_to: None,
@@ -826,10 +828,8 @@ impl Shell {
             floating_doc_tabs: Vec::new(),
             window_fullscreen: false,
             dragging_group: None,
-            show_html_setup_dialog: false,
-            show_page_setup_dialog: false,
-            html_setup: constants::HtmlExportOptions::default(),
-            page_setup: constants::PageSetupConfig::default(),
+            html_setup_dialog: None,
+            page_setup_dialog: None,
             show_update_dialog: false,
             update_status: String::new(),
             update_latest_version: None,
@@ -1032,41 +1032,82 @@ impl Shell {
     /// # Errors
     /// Whatever both readers refuse; the current document is kept.
     #[allow(unused_variables)]
+    #[cfg(feature = "native")]
     pub fn load_document_bytes(&mut self, bytes: &[u8]) -> Result<(), engine::EngineError> {
-        #[cfg(feature = "native")]
-        {
-            match Editor::open(bytes) {
-                Ok(editor) => {
+        self.load_document_bytes_with_name(bytes, None)
+    }
+
+    /// Non-native stub: documents are only opened on the native build.
+    #[cfg(not(feature = "native"))]
+    pub fn load_document_bytes(&mut self, _bytes: &[u8]) -> Result<(), engine::EngineError> {
+        Err(engine::EngineError::InvalidState {
+            name: "load".into(),
+            detail: "documents require native build".into(),
+        })
+    }
+
+    /// Opens picker bytes as a new document, preserving the previous
+    /// document as a tab. Raster bytes use the same Open semantics as
+    /// native File → Open; File → Import has its own explicit path.
+    #[cfg(feature = "native")]
+    pub fn load_picked_document_bytes(&mut self, bytes: &[u8], name: &str) -> Result<(), String> {
+        self.open_document_bytes(bytes, name)
+    }
+
+    /// Opens picker bytes as a new document, preserving the previous
+    /// document as a tab.
+    #[cfg(not(feature = "native"))]
+    pub fn load_picked_document_bytes(&mut self, _bytes: &[u8], _name: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn load_document_bytes_with_name(
+        &mut self,
+        bytes: &[u8],
+        name: Option<&str>,
+    ) -> Result<(), engine::EngineError> {
+        match Editor::open(bytes) {
+            Ok(editor) => {
+                self.raster = None;
+                self.raster_scale = 1.0;
+                self.editor = editor;
+                if let Some(name) = name {
+                    self.set_opened_document_name(name);
+                }
+                self.view = View::default();
+                self.status = "opened document".to_owned();
+                Ok(())
+            }
+            Err(document_error) => {
+                if self.document_has_content() {
+                    self.place_raster_into_document(bytes, "imported image")
+                        .map_err(|_| document_error)?;
+                    self.status = "placed image in the document".to_owned();
+                } else {
+                    self.open_raster_document(bytes, "imported image")
+                        .map_err(|_| document_error)?;
                     self.raster = None;
                     self.raster_scale = 1.0;
-                    self.editor = editor;
-                    self.view = View::default();
-                    self.status = "opened document".to_owned();
-                    Ok(())
-                }
-                Err(document_error) => {
-                    if self.document_has_content() {
-                        self.place_raster_into_document(bytes, "imported image")
-                            .map_err(|_| document_error)?;
-                        self.status = "placed image in the document".to_owned();
-                    } else {
-                        self.open_raster_document(bytes, "imported image")
-                            .map_err(|_| document_error)?;
-                        self.raster = None;
-                        self.raster_scale = 1.0;
-                        self.status = "opened image".to_owned();
-                        self.view = View::default();
+                    if let Some(name) = name {
+                        self.set_opened_document_name(name);
                     }
-                    Ok(())
+                    self.status = "opened image".to_owned();
                 }
+                self.view = View::default();
+                Ok(())
             }
         }
-        #[cfg(not(feature = "native"))]
+    }
+
+
+    fn set_opened_document_name(&mut self, name: &str) {
+        self.doc_name = std::path::Path::new(name).file_name().map_or_else(
+            || name.to_owned(),
+            |file_name| file_name.to_string_lossy().into_owned(),
+        );
+        #[cfg(not(target_arch = "wasm32"))]
         {
-            return Err(engine::EngineError::InvalidState {
-                name: "load".into(),
-                detail: "documents require native build".into(),
-            });
+            self.doc_path = Some(name.to_owned());
         }
     }
 
@@ -1454,7 +1495,8 @@ impl Shell {
             }
             menus::ShellAction::Open => self.open_document(),
             menus::ShellAction::Import => self.import_raster_dialog(),
-            menus::ShellAction::Save | menus::ShellAction::SaveAs => self.save_document(),
+            menus::ShellAction::Save => self.save_document(),
+            menus::ShellAction::SaveAs => self.save_document_as(),
             menus::ShellAction::Export | menus::ShellAction::ExportPreview => {
                 self.export_dialog = Some(ExportDialog::default());
             }
@@ -2071,7 +2113,17 @@ impl Shell {
 
     /// Engine commands whose payload derives from the current
     /// selection or document shape.
-    #[cfg(feature = "native")]
+    pub(super) fn run_command(&mut self, name: &str, payload: serde_json::Value) -> bool {
+        match self.editor.apply(name, payload) {
+            Ok(()) => true,
+            Err(error) => {
+                self.status = format!("{name} failed: {error}");
+                false
+            }
+        }
+    }
+
+
     fn run_sel(&mut self, action: menus::SelAction) {
         match action {
             menus::SelAction::Clone | menus::SelAction::Duplicate => {
@@ -3063,7 +3115,8 @@ impl Shell {
         #[cfg(not(target_arch = "wasm32"))]
         match file.bytes() {
             Ok(bytes) => {
-                if let Err(error) = self.load_document_bytes(&bytes) {
+                let name = file.path().to_string_lossy();
+                if let Err(error) = self.load_document_bytes_with_name(&bytes, Some(&name)) {
                     self.status = format!("open failed: {error}");
                 }
             }
@@ -3269,6 +3322,20 @@ impl eframe::App for Shell {
                 .collapsible(false)
                 .show(ui.ctx(), |ui| self.confirm_dialog_ui(ui));
         }
+        #[cfg(feature = "native")]
+        if self.html_setup_dialog.is_some() {
+            egui::Window::new("HTML Setup")
+                .resizable(false)
+                .collapsible(false)
+                .show(ui.ctx(), |ui| self.html_setup_dialog_ui(ui));
+        }
+        #[cfg(feature = "native")]
+        if self.page_setup_dialog.is_some() {
+            egui::Window::new("Page Setup")
+                .resizable(false)
+                .collapsible(false)
+                .show(ui.ctx(), |ui| self.page_setup_dialog_ui(ui));
+        }
         if self.feather.is_some() {
             egui::Window::new("Feather Selection")
                 .resizable(false)
@@ -3317,7 +3384,7 @@ impl eframe::App for Shell {
         if self.help_open {
             self.help_panel(ui.ctx());
         }
-        self.render_welcome_overlay(ui.ctx());
+        self.render_welcome_overlay(ui);
         if self.close_requested {
             self.close_requested = false;
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -3398,6 +3465,28 @@ mod tests {
             doc: "/mem/doc.fw.png".to_owned(),
         };
         Shell::with_platform(editor, std::rc::Rc::new(MemoryFs::new()), Box::new(dialogs))
+    }
+
+    #[test]
+    fn common_command_dispatch_and_portable_canvas_dialog_mutate_the_document() {
+        let mut shell = gui_shell(Editor::untitled());
+        let canvas = CanvasSizeDialog {
+            width: 800.0,
+            height: 600.0,
+            anchor_x: 1,
+            anchor_y: 1,
+        };
+        shell.apply_canvas_size(&canvas);
+        assert_eq!(shell.editor.document().pages[0].info.canvas.width, 800.0);
+        assert_eq!(shell.editor.document().pages[0].info.canvas.height, 600.0);
+
+        let pages_before = shell.editor.document().pages.len();
+        assert!(shell.run_command("page.add", serde_json::json!({ "index": null })));
+        shell.run_sel(menus::SelAction::NewPage);
+        assert_eq!(shell.editor.document().pages.len(), pages_before + 2);
+
+        assert!(!shell.run_command("missing.command", serde_json::json!({})));
+        assert!(shell.status.contains("missing.command failed"));
     }
 
     /// A shell whose selection is a text object carrying `text`.
@@ -6224,6 +6313,83 @@ mod tests {
         );
     }
 
+    #[test]
+    #[cfg(feature = "document-io")]
+    fn opening_picker_bytes_preserves_the_previous_tab() {
+        let source = gui_editor();
+        let expected_objects = source.document().registry.len();
+        let bytes = source.save().expect("serialize the source document");
+
+        let mut shell = gui_shell(gui_editor());
+        shell.doc_name = "current.fw.png".to_owned();
+        shell
+            .editor
+            .apply("autoshape.rect", serde_json::json!({"x":10.0,"y":10.0,"width":20.0,"height":15.0,"corner":0.0,"kind":"bevel","page":0,"layer":0,"cell":0,"name":null}))
+            .expect("make the current document dirty");
+        let previous_objects = shell.editor.document().registry.len();
+        shell
+            .load_picked_document_bytes(&bytes, "projects/hero.fw.png")
+            .expect("open the serialized FireCraft document");
+
+        assert_eq!(shell.editor.document().registry.len(), expected_objects);
+        assert_eq!(shell.status, "opened hero.fw.png");
+        assert_eq!(shell.doc_name, "hero.fw.png");
+        assert_eq!(shell.tabs.len(), 1, "the prior document remains open");
+        assert_eq!(shell.tabs[0].doc_name, "current.fw.png");
+        assert!(shell.tabs[0].editor.session.is_dirty());
+        assert_eq!(
+            shell.tabs[0].editor.document().registry.len(),
+            previous_objects
+        );
+
+        let mut shell = gui_shell(gui_editor());
+        shell.doc_name = "drawing.fw.png".to_owned();
+        shell
+            .load_picked_document_bytes(&red_png(), "images/portrait.png")
+            .expect("open the picked raster as a document");
+        assert_eq!(shell.doc_name, "portrait.png");
+        assert_eq!(
+            shell.tabs.len(),
+            1,
+            "opening a raster preserves the old tab"
+        );
+        assert_eq!(shell.tabs[0].doc_name, "drawing.fw.png");
+        assert_eq!(shell.editor.document().pages[0].info.canvas.width, 4.0);
+
+        let mut shell = gui_shell(gui_editor());
+        let before = shell.editor.current_cell().unwrap().elements.len();
+        shell
+            .import_raster_bytes(&red_png(), "images/import.png")
+            .expect("the explicit import path places a picked raster");
+        assert_eq!(shell.doc_name, "untitled");
+        assert_eq!(
+            shell.editor.current_cell().unwrap().elements.len(),
+            before + 1
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "document-io")]
+    fn invalid_picker_bytes_leave_the_active_document_untouched() {
+        let mut shell = gui_shell(gui_editor());
+        shell.doc_name = "working.fw.png".to_owned();
+        shell
+            .editor
+            .apply("autoshape.rect", serde_json::json!({"x":10.0,"y":10.0,"width":20.0,"height":15.0,"corner":0.0,"kind":"bevel","page":0,"layer":0,"cell":0,"name":null}))
+            .expect("make the current document dirty");
+        let object_count = shell.editor.document().registry.len();
+
+        assert!(
+            shell
+                .load_picked_document_bytes(b"not an image", "broken.png")
+                .is_err()
+        );
+        assert_eq!(shell.doc_name, "working.fw.png");
+        assert_eq!(shell.editor.document().registry.len(), object_count);
+        assert!(shell.editor.session.is_dirty());
+        assert!(shell.tabs.is_empty());
+    }
+
     /// `document_has_content` separates the two doors: empty page
     /// (fresh editor) is content-free, a drag-created rect is not.
     #[test]
@@ -8562,65 +8728,12 @@ mod stubs {
 
 #[cfg(not(feature = "native"))]
 impl Shell {
-    pub(super) fn open_document(&mut self) {
-        self.status = "open".into();
-    }
-    pub(super) fn save_document(&mut self) {
-        self.status = "save".into();
-    }
-    pub(super) fn save_document_as(&mut self, _path: &str) {
-        self.status = "save".into();
-    }
-    pub(super) fn import_raster_dialog(&mut self) {
-        self.status = "import".into();
-    }
     pub(super) fn export_dialog_ui(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn canvas_size_dialog_ui(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn canvas_color_dialog_ui(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn image_size_dialog_ui(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn feather_dialog_ui(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn numeric_transform_dialog_ui(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn scale_to_dialog_ui(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn confirm_dialog_ui(&mut self, _ui: &egui::Ui) {}
     pub(super) fn html_preview_panel(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn file_info_summary(&self) -> String {
-        "none".into()
-    }
-    pub(super) fn place_raster_into_document(
-        &mut self,
-        _bytes: &[u8],
-        _name: &str,
-    ) -> Result<(), engine::EngineError> {
-        Err(engine::EngineError::InvalidState {
-            name: "import".into(),
-            detail: "not available".into(),
-        })
-    }
-    pub(super) fn open_raster_document(
-        &mut self,
-        _bytes: &[u8],
-        _name: &str,
-    ) -> Result<(), engine::EngineError> {
-        Err(engine::EngineError::InvalidState {
-            name: "import".into(),
-            detail: "not available".into(),
-        })
-    }
     pub(super) fn open_extension_manager(&mut self) {}
-    pub(super) fn run_command(&mut self, _name: &str, _payload: serde_json::Value) -> bool {
-        false
-    }
     pub(super) fn save_steps(&mut self) {}
     pub(super) fn replay_steps(&mut self) {}
     pub(super) fn revert_document(&mut self) {}
-    pub(super) fn png_format_summary(&self) -> String {
-        "png".into()
-    }
     pub(super) fn web_panel(&mut self, _ui: &egui::Ui) {}
-    pub(super) fn activate_tab(&mut self, _tab: usize) {}
-    pub(super) fn document_has_content(&self) -> bool {
-        false
-    }
-    pub(super) fn run_sel(&mut self, _sel: menus::SelAction) {}
     pub(super) fn preview_in_browser(&mut self, _secondary: bool, _all_pages: bool) {}
 }

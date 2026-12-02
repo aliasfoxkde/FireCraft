@@ -241,3 +241,95 @@ impl Default for ExportDialog {
         }
     }
 }
+
+/// HTML export style (File ▸ HTML Setup).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum HtmlExportStyle {
+    #[default]
+    Html5,
+    Xhtml1,
+    CssGrid,
+}
+
+/// Paper size for page setup.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PaperSize {
+    Letter,
+    A4,
+    Legal,
+    Tabloid,
+}
+
+impl PaperSize {
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            PaperSize::Letter => "Letter (8.5×11 in)",
+            PaperSize::A4 => "A4 (210×297 mm)",
+            PaperSize::Legal => "Legal (8.5×14 in)",
+            PaperSize::Tabloid => "Tabloid (11×17 in)",
+        }
+    }
+}
+
+/// The HTML Setup dialog's fields — File ▸ HTML Setup: output style,
+/// extension, slice inclusion, and browser centering.
+#[derive(Clone, Debug)]
+pub(crate) struct HtmlSetupDialog {
+    /// HTML output style.
+    pub style: HtmlExportStyle,
+    /// File extension (.html or .htm).
+    pub extension: &'static str,
+    /// Include slices and hotspots in the export.
+    pub include_slices: bool,
+    /// Center the stage in browser.
+    pub center_in_browser: bool,
+    /// Include responsive viewport meta tag.
+    pub include_viewport_meta: bool,
+    /// Export document background color.
+    pub export_doc_bg: bool,
+}
+
+impl Default for HtmlSetupDialog {
+    fn default() -> Self {
+        Self {
+            style: HtmlExportStyle::Html5,
+            extension: ".html",
+            include_slices: true,
+            center_in_browser: true,
+            include_viewport_meta: true,
+            export_doc_bg: true,
+        }
+    }
+}
+
+/// The Page Setup dialog's fields — File ▸ Page Setup: paper,
+/// orientation, margins, and print scaling.
+#[derive(Clone, Debug)]
+pub(crate) struct PageSetupDialog {
+    /// Paper size preset.
+    pub paper: PaperSize,
+    /// Landscape orientation.
+    pub landscape: bool,
+    /// Margin in inches (0..=3).
+    pub margin_in: f64,
+    /// Fit artwork to page.
+    pub fit_to_page: bool,
+    /// Scale percentage (10..=400, used when !`fit_to_page`).
+    pub scale_pct: i32,
+    /// Print guides and slice overlays.
+    pub print_guides: bool,
+}
+
+impl Default for PageSetupDialog {
+    fn default() -> Self {
+        Self {
+            paper: PaperSize::Letter,
+            landscape: false,
+            margin_in: 0.5,
+            fit_to_page: false,
+            scale_pct: 100,
+            print_guides: false,
+        }
+    }
+}
+

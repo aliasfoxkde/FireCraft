@@ -173,6 +173,8 @@ The GUI and automation interfaces are intended to drive the same engine commands
 | [Product expansion roadmap](docs/planning/FIRECRAFT-PRODUCT-ROADMAP-AND-EXPANSION.md) | Future feature horizons and cross-cutting product quality strategy |
 | [Creative-app benchmark](docs/research/creative-app-benchmark.md) | Cross-product synthesis from Krita, Photopea, Pixlr, and Graphite |
 | [Graphite product benchmark](docs/research/graphite-product-benchmark.md) | Graphite's current alpha, procedural layer/node approach, transferable ideas, and FireCraft fit |
+| [Fireworks extension ecosystem research](docs/research/fireworks-extensions.md) | Source-backed workflow and authoring research, compatibility/license caveats, and marketplace design |
+| [Extension ecosystem delivery plan](docs/tasks/T29-extension-ecosystem.md) | Phased API/SDK, safe local manager, official/community catalog, moderated submissions, and in-app discovery plan with acceptance evidence |
 | [Progress](docs/PROGRESS.md) | Session-level status and historical progress |
 | [Planning](docs/PLANNING.md) | Product plan, file-format notes, and architecture |
 | [Handoff](docs/HANDOFF.md) | Engineering handoff and agent runbook |

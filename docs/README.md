@@ -48,6 +48,7 @@ This page is the documentation map. Start with the overview that matches your go
 9. [fwrequirejs benchmark](research/fwrequirejs-extension-modules.md): module boundaries, dependency isolation and extension versioning.
 10. [UIWORK FireworksExtensions benchmark](research/uiwork-fireworks-extensions-benchmark.md): task-focused commands and persistent panel patterns.
 11. [Taskbar/launcher menu research](research/taskbar-context-menus.md): Windows Jump Lists, macOS Dock menus and Linux launcher limits.
+2. [Fireworks extension ecosystem](research/fireworks-extensions.md): historical extension workflows, marketplace safeguards, community submission lifecycle, and phased implementation plan.
 
 ### I want to contribute or use an AI agent
 
@@ -67,6 +68,7 @@ This page is the documentation map. Start with the overview that matches your go
 | Evidence | [decisions](decisions/), [research](research/), [generated parity and scorecard](planning/generated/) | Specific technical claims and their basis |
 | Product direction | [Product/UX roadmap](PRODUCT-UX-ROADMAP.md), [Post-MVP roadmap](POST-MVP-ROADMAP.md), [baseline audit](POST-MVP-BASELINE-AUDIT.md), [execution plan](POST-MVP-EXECUTION-PLAN.md), [agent handoff](POST-MVP-AGENT-HANDOFF.md), [marketing site roadmap](MARKETING-SITE-ROADMAP.md) | Strategic scope, verified per-workstream status, public website plan, and the gated ticket sequence; not live task status |
 | Research | [creative app benchmark](research/creative-app-benchmark.md), [Graphite benchmark](research/graphite-product-benchmark.md) | Feature-transfer research and licensing constraints for external creative-app references |
+| Research | [creative app benchmark](research/creative-app-benchmark.md), [Fireworks extension ecosystem](research/fireworks-extensions.md) | Feature-transfer, licensing, extension API, and marketplace research |
 | History | [SESSIONS](SESSIONS.md), [HISTORY](HISTORY.md), [closed milestones](planning/firecraft/), [release notes](releases/) | How the project arrived here; not live task status |
 
 ## Source-of-truth rules

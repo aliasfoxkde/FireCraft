@@ -223,11 +223,14 @@ fn normalize_html(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut i = 0usize;
     while i < bytes.len() {
-        if bytes[i] != b'<' {
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
+        if ch != '<' {
             if in_style {
-                style_body.push_str(&text[i..i + 1]);
+                style_body.push(ch);
             }
-            i += 1;
+            i += ch.len_utf8();
             continue;
         }
         if text[i..].starts_with("<!--") {
@@ -313,5 +316,65 @@ fn emit_at_statements(text: &str, out: &mut String) {
         if statement.starts_with('@') {
             out.push_str(&format!("{statement};"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    use super::*;
+
+    #[test]
+    fn html_normalization_preserves_tag_order_and_sorted_attribute_names() {
+        let actual = normalize_html(
+            r#"<!doctype html><!-- removed --><DIV id="hero" class="panel"><img alt="mark" src="mark.png"></DIV>"#,
+        );
+        assert_eq!(actual, "div(class,id)img(alt,src)/div/");
+    }
+
+    #[test]
+    fn html_normalization_keeps_style_structure_and_handles_unicode_values() {
+        let html = "<style>.hero { font-family: 'Fira 🔥'; color: #fff; }</style>";
+        assert_eq!(normalize_html(html), ".hero{color,font-family}");
+    }
+
+    #[test]
+    fn css_normalization_keeps_selectors_and_properties_but_elides_values() {
+        assert_eq!(
+            normalize_css(
+                "@charset 'utf-8'; .hero { color: red; width: 10px; }.tile { display: block; }"
+            ),
+            "@charset 'utf-8';.hero{color,width}.tile{display}"
+        );
+    }
+
+    #[test]
+    fn corpus_web_fixture_runs_through_both_real_export_workflows() {
+        let bytes = std::fs::read(workspace_root().join("corpus/fixtures/sliced.fw.png"))
+            .expect("checked-in sliced fixture should be available");
+        let document = parse_document(&bytes).expect("fixture should decode as a document");
+        assert!(has_web_objects(&document));
+
+        for workflow in [
+            webexport::Workflow::HtmlAndImages,
+            webexport::Workflow::CssAndImages,
+        ] {
+            let export =
+                webexport::export(&document, &webexport::WebExportOptions::default(), workflow)
+                    .expect("web export of the real corpus fixture should succeed");
+            let html = normalize_html(export.html.as_deref().unwrap_or_default());
+            assert!(html.contains("html("), "normalized HTML structure: {html}");
+            assert!(html.contains("body("), "normalized HTML structure: {html}");
+            assert!(!export.files.is_empty(), "export must contain real files");
+            assert!(
+                export.files.iter().any(|file| file.name.ends_with(".png")),
+                "web-object slices should produce image output"
+            );
+        }
+    }
+
+    #[test]
+    fn every_checked_in_web_pin_matches_current_corpus_exports() {
+        run_inner(false, false).expect("the web-golden gate must match checked-in pins");
     }
 }

@@ -150,24 +150,7 @@ pub fn has_binary(name: &str) -> bool {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status()
-        .is_ok_and(|s| s.success())
-}
-
-/// Runs `cargo` and returns stdout+stderr, failing only on spawn error.
-#[allow(dead_code)]
-pub fn cargo_raw(args: &[&str]) -> Result<String, String> {
-    let output = spawn(None, "cargo", args)?;
-    let out = String::from_utf8_lossy(&output.stdout).into_owned();
-    let err = String::from_utf8_lossy(&output.stderr).into_owned();
-    if !output.status.success() {
-        return Err(format!(
-            "`cargo {}` exited {}:\n{}",
-            args.join(" "),
-            output.status,
-            output_tail(&output)
-        ));
-    }
-    Ok(format!("{}{}", out, err))
+        .is_ok_and(|status| status.success())
 }
 
 /// Runs a program and captures stdout+stderr as a single string.

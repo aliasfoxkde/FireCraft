@@ -4,8 +4,8 @@ import { access, readFile } from "node:fs/promises";
 import { isTrustedDownloadUrl, categorizeAsset, selectSafeAssets, nextTheme } from "../site/app.js";
 
 test("isTrustedDownloadUrl allows only canonical GitHub release downloads", () => {
-  assert.equal(isTrustedDownloadUrl("https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/download/v0.3.5/firecraft_0.3.5_amd64.deb"), true);
-  assert.equal(isTrustedDownloadUrl("https://github.com/aliasfoxkde/FireCraft/releases/download/v0.3.5/firecraft_0.3.5_amd64.deb"), false);
+  assert.equal(isTrustedDownloadUrl("https://github.com/aliasfoxkde/FireCraft/releases/download/v0.3.5/firecraft_0.3.5_amd64.deb"), true);
+  assert.equal(isTrustedDownloadUrl("https://github.com/aliasfoxkde/FireCraft/releases/download/v0.3.5/firecraft_0.3.5_amd64.deb"), true);
   assert.equal(isTrustedDownloadUrl("https://evil.example.com/firecraft.exe"), false);
   assert.equal(isTrustedDownloadUrl("javascript:alert(1)"), false);
 });
@@ -21,9 +21,9 @@ test("categorizeAsset classifies published v0.3.5 release assets", () => {
 test("selectSafeAssets filters untrusted URLs and non-uploaded assets", () => {
   const safe = selectSafeAssets({
     assets: [
-      { name: "ok.deb", state: "uploaded", browser_download_url: "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/download/v0.3.5/ok.deb" },
+      { name: "ok.deb", state: "uploaded", browser_download_url: "https://github.com/aliasfoxkde/FireCraft/releases/download/v0.3.5/ok.deb" },
       { name: "bad.exe", state: "uploaded", browser_download_url: "https://evil.example.com/bad.exe" },
-      { name: "draft.zip", state: "starter", browser_download_url: "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/download/v0.3.5/draft.zip" },
+      { name: "draft.zip", state: "starter", browser_download_url: "https://github.com/aliasfoxkde/FireCraft/releases/download/v0.3.5/draft.zip" },
     ],
   });
   assert.equal(safe.length, 1);
@@ -34,20 +34,20 @@ test("marketing page points to the canonical product, demos, and docs", async ()
   const html = await readFile(new URL("../site/index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../site/app.js", import.meta.url), "utf8");
   assert.match(html, /FireCraft - Open Source Raster and Vector Graphics Editor/);
-  assert.match(html, /FireCraft-CraftAnything-Experiment\/releases\/latest/);
+  assert.match(html, /FireCraft\/releases\/latest/);
   assert.match(html, /wasm-review-v0-3-5\.firecraft-web\.pages\.dev/);
   assert.match(html, /artcraft-webos\.pages\.dev/);
-  assert.match(html, /FireCraft-CraftAnything-Experiment\/wiki/);
+  assert.match(html, /FireCraft\/wiki/);
   assert.match(html, /extensions\.html/);
-  assert.match(app, /api\.github\.com\/repos\/aliasfoxkde\/FireCraft-CraftAnything-Experiment\/releases\/latest/);
-  assert.doesNotMatch(app, /aliasfoxkde\/FireCraft\/releases/);
+  assert.match(app, /api\.github\.com\/repos\/aliasfoxkde\/FireCraft\/releases\/latest/);
+  assert.match(app, /aliasfoxkde\/FireCraft\/releases/);
 });
 
 test("extension catalogue describes current status without claiming an installed marketplace", async () => {
   const html = await readFile(new URL("../site/extensions.html", import.meta.url), "utf8");
   assert.match(html, /community extensions/i);
   assert.match(html, /marketplace is planned/i);
-  assert.match(html, /FireCraft-CraftAnything-Experiment\/issues\/new\/choose/);
+  assert.match(html, /FireCraft\/issues\/new\/choose/);
   assert.match(html, /docs\/research\/fireworks-extensions\.md/);
   assert.doesNotMatch(html, /\bInstall now\b/i);
 });

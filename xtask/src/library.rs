@@ -374,3 +374,102 @@ fn build_themes() -> Result<Vec<u8>, String> {
     }
     finish(&session)
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    use super::*;
+    fn open_generated_asset(bytes: &[u8]) -> doc::Document {
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+        let chunks = fwpng::chunk::parse_chunks(bytes).expect("generated PNG chunks should parse");
+        let tree = chunks
+            .iter()
+            .find(|chunk| &chunk.ctype == b"mkTS")
+            .expect("generated library should contain mkTS")
+            .data
+            .as_slice();
+        let payload = crate::util::inflate(tree).expect("generated node tree should inflate");
+        let nodes = fwpng::nodetree::parse(&payload).expect("generated node tree should parse");
+        doc::fwmap::read(&nodes)
+            .expect("generated library node tree should map to a document")
+            .0
+    }
+
+    fn assert_symbols(document: &doc::Document, expected: &[(&str, usize)]) {
+        let symbols = &document.symbols;
+        assert_eq!(symbols.len(), expected.len());
+        for (symbol, (name, members)) in symbols.iter().zip(expected) {
+            assert_eq!(symbol.name, *name);
+            assert_eq!(
+                symbol.layers.layers[0].cells[0].elements.len(),
+                *members,
+                "member closure for {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_library_builder_emits_an_openable_asset_with_its_member_closure() {
+        let animations = open_generated_asset(&build_animations().unwrap());
+        assert_symbols(
+            &animations,
+            &[
+                ("Anim - Spin", 1),
+                ("Anim - Bounce", 1),
+                ("Anim - Pulse", 1),
+            ],
+        );
+
+        let bullets = open_generated_asset(&build_bullets().unwrap());
+        assert_symbols(
+            &bullets,
+            &[
+                ("Bullet - Square", 1),
+                ("Bullet - Circle", 1),
+                ("Bullet - Dash", 1),
+                ("Bullet - Diamond", 1),
+                ("Bullet - Dot", 1),
+            ],
+        );
+
+        let buttons = open_generated_asset(&build_buttons().unwrap());
+        assert_symbols(
+            &buttons,
+            &[
+                ("Button - Default", 2),
+                ("Button - Primary", 2),
+                ("Button - Rich", 2),
+            ],
+        );
+        assert!(
+            buttons.symbols[2]
+                .op_code
+                .as_deref()
+                .unwrap_or_default()
+                .contains("Widget.GetObjectByName")
+        );
+
+        let halolite = open_generated_asset(&build_halolite().unwrap());
+        assert_symbols(
+            &halolite,
+            &[("Halo - Ring", 1), ("Halo - Disc", 1), ("Halo - Beam", 1)],
+        );
+
+        let themes = open_generated_asset(&build_themes().unwrap());
+        assert_symbols(
+            &themes,
+            &[
+                ("Theme - Ember", 4),
+                ("Theme - Ocean", 4),
+                ("Theme - Forest", 4),
+            ],
+        );
+    }
+
+    #[test]
+    fn color_conversion_uses_opaque_raw_abgr_and_tolerates_invalid_digits() {
+        assert_eq!(abgr("#123456"), i64::from(0xFF56_3412u32));
+        assert_eq!(abgr("123456"), i64::from(0xFF56_3412u32));
+        assert_eq!(abgr("#zzzzzz"), i64::from(0xFF00_0000u32));
+    }
+}

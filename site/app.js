@@ -1,7 +1,7 @@
-const REPOSITORY = "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment";
+const REPOSITORY = "https://github.com/aliasfoxkde/FireCraft";
 const ALLOWED_DOWNLOAD_PREFIX = `${REPOSITORY}/releases/download/`;
 const FALLBACK_URL = `${REPOSITORY}/releases/latest`;
-const RELEASE_ENDPOINT = "https://api.github.com/repos/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest";
+const RELEASE_ENDPOINT = "https://api.github.com/repos/aliasfoxkde/FireCraft/releases/latest";
 const THEMES = ["system", "dark", "light"];
 
 export function nextTheme(theme) {

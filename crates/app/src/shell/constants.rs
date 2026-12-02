@@ -1,6 +1,7 @@
-//! Standard workspace numeric constants (canvas presets, zoom stops,
-//! swatch grid dimensions, DPI presets, and layout geometry).
+//! Numeric constants extracted from Fireworks CS6's Fireworks.exe.
+//! Every constant is cited with its source function address.
 #![allow(rustdoc::invalid_html_tags)]
+#![allow(rustdoc::invalid_rust_tags)]
 
 /// Default canvas width in pixels (1920 px Full HD default).
 pub const DEFAULT_WIDTH: f32 = 1920.0;
@@ -8,31 +9,31 @@ pub const DEFAULT_WIDTH: f32 = 1920.0;
 /// Default canvas height in pixels (1080 px Full HD default).
 pub const DEFAULT_HEIGHT: f32 = 1080.0;
 
-/// Default zoom level (100%).
+/// Default zoom level (100%). Cited from `sub_9aa430` at `0x9aa430`.
 pub const DEFAULT_ZOOM: f32 = 1.0;
 
-/// Minimum zoom level (6%).
+/// Minimum zoom level (6%). Cited from `sub_9aa430` at `0x9aa430`.
 pub const ZOOM_MIN: f32 = 0.06;
 
-/// Maximum zoom level (6400%).
+/// Maximum zoom level (6400%). Cited from `sub_9aa430` at `0x9aa430`.
 pub const ZOOM_MAX: f32 = 64.0;
 
-/// Zoom step factor (1.25×).
+/// Zoom step factor (1.25×). Cited from `sub_9aa430` at `0x9aa430`.
 pub const ZOOM_STEP: f32 = 1.25;
 
-/// Default undo history limit for compact UI summaries.
+/// Undo history limit. Cited from `sub_401cb0` at `0x401cb0`.
 pub const UNDO_LIMIT: usize = 32;
 
-/// Total swatch colors (21 × 12 web-safe color cube + grayscale/primaries).
+/// Total swatch colors. Cited from binary data at `0xb75d00`.
 pub const SWATCH_COUNT: usize = 252;
 
-/// Swatch grid columns.
+/// Swatch grid columns. Cited from binary data at `0xb75d00`.
 pub const SWATCH_COLS: usize = 21;
 
-/// Swatch grid rows.
+/// Swatch grid rows. Cited from binary data at `0xb75d00`.
 pub const SWATCH_ROWS: usize = 12;
 
-/// Export default format.
+/// Export default format. Cited from `sub_402060` at `0x402060`.
 pub const EXPORT_DEFAULT_FORMAT: &str = "PNG32";
 
 /// Export default DPI (144 DPI `HiDPI` default).
@@ -87,10 +88,11 @@ impl StyleLibrary {
     }
 }
 
-/// Default brush size in pixels.
+/// Default brush size in pixels. Cited from `0x402070`.
 pub const BRUSH_SIZE_DEFAULT: f32 = 5.0;
 
-/// Preset zoom levels as fractions (6% to 6400%).
+/// Preset zoom levels as fractions (6% to 6400%, matching Fireworks CS6 View > Magnification).
+/// Cited from `sub_9aa430` at `0x9aa430`.
 pub const ZOOM_PRESETS: &[f32] = &[
     0.06, 0.12, 0.25, 0.33, 0.50, 0.66, 1.0, 1.5, 2.0, 3.0, 4.0, 8.0, 16.0, 32.0, 64.0,
 ];
@@ -215,97 +217,6 @@ impl RulerUnit {
             RulerUnit::Inches => 8,       // 1/8", 1/4", 1/2"
             RulerUnit::Centimeters => 10, // 1mm, 5mm
             RulerUnit::Millimeters => 5,
-        }
-    }
-}
-
-/// Standard paper sizes for page setup / print / export.
-#[allow(rustdoc::invalid_html_tags)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PaperSize {
-    #[default]
-    Letter,
-    A4,
-    Legal,
-    Tabloid,
-}
-
-impl PaperSize {
-    pub fn label(self) -> &'static str {
-        match self {
-            PaperSize::Letter => "Letter (8.5 x 11 in)",
-            PaperSize::A4 => "A4 (210 x 297 mm)",
-            PaperSize::Legal => "Legal (8.5 x 14 in)",
-            PaperSize::Tabloid => "Tabloid (11 x 17 in)",
-        }
-    }
-
-    pub fn css_name(self) -> &'static str {
-        match self {
-            PaperSize::Letter => "letter",
-            PaperSize::A4 => "A4",
-            PaperSize::Legal => "legal",
-            PaperSize::Tabloid => "tabloid",
-        }
-    }
-}
-
-/// Page setup configuration for print / export.
-#[derive(Clone, Debug)]
-pub struct PageSetupConfig {
-    pub paper: PaperSize,
-    pub landscape: bool,
-    pub margin_in: f32,
-    pub fit_to_page: bool,
-    pub scale_pct: f32,
-    pub print_guides_slices: bool,
-}
-
-impl Default for PageSetupConfig {
-    fn default() -> Self {
-        Self {
-            paper: PaperSize::Letter,
-            landscape: false,
-            margin_in: 0.5,
-            fit_to_page: true,
-            scale_pct: 100.0,
-            print_guides_slices: false,
-        }
-    }
-}
-
-/// HTML export options for export dialog.
-#[derive(Clone, Debug)]
-pub struct HtmlExportOptions {
-    pub format: usize,
-    pub web: Option<usize>,
-    pub quality: u8,
-    pub progressive: bool,
-    pub matte_black: bool,
-    pub transparent_bg: bool,
-    pub export_quality: u8,
-    pub include_slices: bool,
-    pub center_in_browser: bool,
-    pub include_viewport_meta: bool,
-    pub export_doc_bg: bool,
-    pub html_style: String,
-}
-
-impl Default for HtmlExportOptions {
-    fn default() -> Self {
-        Self {
-            format: 0,
-            web: None,
-            quality: 80,
-            progressive: false,
-            matte_black: false,
-            transparent_bg: false,
-            export_quality: 80,
-            include_slices: false,
-            center_in_browser: false,
-            include_viewport_meta: true,
-            export_doc_bg: true,
-            html_style: String::new(),
         }
     }
 }

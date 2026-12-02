@@ -330,3 +330,149 @@ impl engine::platform::FileSystem for StdFs {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+    use super::*;
+
+    fn document() -> Document {
+        let mut document = Document::default();
+        document.info.canvas.width = 64.0;
+        document.info.canvas.height = 64.0;
+        document
+    }
+
+    fn chunk(ctype: &[u8; 4], data: &[u8]) -> RawChunk {
+        RawChunk {
+            ctype: *ctype,
+            data: data.to_vec(),
+            offset: 0,
+            crc: 0,
+        }
+    }
+
+    fn tile_chunks(id: u32, pixels: &[u8]) -> Vec<RawChunk> {
+        fwpng::encode_mkbt(id, pixels)
+            .unwrap()
+            .into_iter()
+            .map(|payload| chunk(b"mkBT", &payload))
+            .collect()
+    }
+
+    #[test]
+    fn new_file_save_and_open_preserve_canvas_and_emit_required_png_chunks() {
+        let document = document();
+        let bytes = save(&document, &fwmap::UnknownBag::default(), &[]).unwrap();
+        assert!(bytes.starts_with(&PNG_SIGNATURE));
+        let chunks = parse_chunks(&bytes).unwrap();
+        assert_eq!(chunks.first().unwrap().ctype, *b"IHDR");
+        assert!(chunks.iter().any(|part| part.ctype == *b"mkTS"));
+        assert_eq!(chunks.last().unwrap().ctype, *b"IEND");
+
+        let loaded = open(&bytes).unwrap();
+        assert_eq!(loaded.document.info.canvas.width, 64.0);
+        assert_eq!(loaded.document.info.canvas.height, 64.0);
+        assert!(loaded.unknown.iter().next().is_none());
+    }
+
+    #[test]
+    fn open_and_save_report_malformed_or_missing_document_trees() {
+        let malformed = open(b"not png").err().unwrap().to_string();
+        assert!(malformed.contains("parse:"));
+
+        let mut png = Vec::from(PNG_SIGNATURE);
+        write_chunk(&mut png, b"IEND", &[]);
+        assert!(
+            open(&png)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("no mkTS node tree")
+        );
+
+        let original = [chunk(b"IEND", &[])];
+        assert!(
+            save(&document(), &fwmap::UnknownBag::default(), &original)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("no mkTS chunk")
+        );
+    }
+
+    #[test]
+    fn tile_stream_helpers_group_continuations_and_decode_tile_ids() {
+        let first = chunk(b"mkBT", &[1, 2, 3, 4]);
+        let second = chunk(b"mkBT", &[5, 6, 7, 8]);
+        let non_tile = chunk(b"tEXt", b"metadata");
+        let mut tile_start = Vec::from(fwpng::MKBT_MAGIC);
+        tile_start.extend_from_slice(&[0, 0, 9, 0]);
+        let start = chunk(b"mkBT", &tile_start);
+        let continuation = chunk(b"mkBT", &[10, 11]);
+        let next_start = chunk(b"mkBT", &tile_start);
+
+        assert_eq!(stream_index(&[]), None);
+        assert_eq!(stream_index(&[&first]), Some(0x010203));
+        let streams = tile_streams(&[
+            first.clone(),
+            non_tile,
+            start.clone(),
+            continuation.clone(),
+            next_start.clone(),
+            second,
+        ]);
+        assert_eq!(streams.len(), 3);
+        assert_eq!(streams[0].len(), 1);
+        assert_eq!(streams[1].len(), 2);
+        assert_eq!(streams[2].len(), 2);
+        assert_eq!(stream_index(&streams[1]), Some(9));
+    }
+
+    #[test]
+    fn tile_bank_join_and_new_file_save_round_trip_pixel_bytes() {
+        let pixels = [0_u8; raster::TILE_BYTES];
+        let tiles = tile_chunks(7, &pixels);
+        assert!(original_tile_ids(&[]).unwrap().is_empty());
+        assert_eq!(original_tile_ids(&tiles).unwrap(), BTreeSet::from([7]));
+
+        let mut document = document();
+        join_tiles(&mut document, &tiles).unwrap();
+        assert_eq!(document.tiles.get(7).unwrap().pixels().as_slice(), pixels);
+
+        let mut with_tile = document();
+        with_tile.tiles.insert(7, raster::Tile::from_rgba8(pixels));
+        let bytes = save(&with_tile, &fwmap::UnknownBag::default(), &[]).unwrap();
+        let reopened = open(&bytes).unwrap();
+        assert_eq!(reopened.document.tiles.ids().collect::<Vec<_>>(), [7]);
+        assert_eq!(
+            reopened.document.tiles.get(7).unwrap().pixels().as_slice(),
+            pixels
+        );
+
+        let malformed = [chunk(b"mkBT", b"not a tile")];
+        assert!(original_tile_ids(&malformed).is_err());
+        assert!(join_tiles(&mut document(), &malformed).is_err());
+    }
+
+    #[test]
+    fn stale_tile_detection_keeps_identical_payloads_and_marks_edits_for_rewrite() {
+        let pixels = [0_u8; raster::TILE_BYTES];
+        let tile_payloads = tile_chunks(11, &pixels);
+        let mut original = Vec::new();
+        original.extend(tile_payloads.iter().cloned());
+
+        let mut unchanged = document();
+        unchanged.tiles.insert(11, raster::Tile::from_rgba8(pixels));
+        assert!(stale_tiles(&unchanged, &original).is_empty());
+
+        let mut changed = [0_u8; raster::TILE_BYTES];
+        changed[0] = 255;
+        unchanged
+            .tiles
+            .insert(11, raster::Tile::from_rgba8(changed));
+        assert_eq!(stale_tiles(&unchanged, &original), BTreeSet::from([11]));
+        assert_eq!(stale_tiles(&document(), &original), BTreeSet::new());
+    }
+}

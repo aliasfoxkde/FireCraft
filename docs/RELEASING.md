@@ -71,6 +71,24 @@ removed with the CI image's missing browser: the image now bakes
 chromium, and a dist run that cannot find a browser — or whose bridge
 round trip does not report `green` — fails instead of skipping.
 
+When `WASM_CDN_URL` is set, it must name a public HTTPS DNS host and a
+`.wasm` asset path directly, without credentials, query, or fragment. The
+builder rejects IP literals and local/test hostnames, patches generated
+references, removes the local WASM from the Pages payload, and runs the
+bridge smoke again against the final rewritten bundle and configured CDN
+asset. The asset must already be reachable and allow cross-origin WASM
+loading; otherwise the build fails.
+
+The URL syntax check and browser smoke do **not** prove that the asset is
+immutable: the configured host can replace bytes at the same path after the
+smoke succeeds. The release operator must use an immutable/versioned asset
+location and retain the asset digest as release evidence. The checked-in
+GitHub and GitForge release commands currently run `dist --web` without
+`WASM_CDN_URL`, so CDN rewriting is an opt-in build path, not a configured
+production deployment. Wire it into a release only after the CDN ownership,
+upload, CORS, retention, and rollback contracts have their own verified
+receipt. Keep local bundle and final CDN smoke receipts distinct.
+
 ## Linux native set
 
     cargo run -p xtask -- dist --native
@@ -288,6 +306,14 @@ those two entries *by construction*, and the manifest is valid only for
 the pre-deploy bytes. The live bundle must be reconciled against a
 tagged release by hashing the deployed assets individually and
 recording which commit produced them.
+
+## Windows review artifact
+
+The Windows job in [`ci-cross.yml`](../.github/workflows/ci-cross.yml) uploads
+`firecraft.exe` and its SHA-256 file after the release build and library tests
+pass. Download the artifact named `firecraft-windows-x86_64-<commit-sha>` from
+that workflow run. It is a 14-day CI review artifact, not a signed or published
+release; use the tagged release process for distribution.
 
 ## Checklist
 

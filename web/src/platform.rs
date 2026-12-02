@@ -75,6 +75,10 @@ pub struct WebDialogs;
 
 impl Dialogs for WebDialogs {
     fn open_path(&self, _title: &str, _filters: &[(String, Vec<String>)]) -> Option<String> {
+        // Capture the request synchronously with this picker open. The
+        // browser callback consumes intent from the input element only;
+        // bridge and drag/drop opens can never inherit it.
+        let importing = app::shell::Shell::consume_import_picker_mode();
         let window = web_sys::window()?;
         let document = window.document()?;
         let input = document
@@ -83,6 +87,10 @@ impl Dialogs for WebDialogs {
             .ok()?;
         // Runs inside the menu-click's user activation, so the picker
         // is allowed to open.
+        let _ = input.set_attribute(
+            "data-firecraft-import",
+            if importing { "true" } else { "false" },
+        );
         input.click();
         None
     }

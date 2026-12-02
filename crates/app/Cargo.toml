@@ -13,7 +13,7 @@ name = "firecraft"
 path = "src/main.rs"
 
 [dependencies]
-app-cli = { path = "../app-cli", optional = true }
+app-cli = { path = "../app-cli", optional = true, default-features = false }
 color = { path = "../color" }
 compose = { path = "../compose" }
 doc = { path = "../doc" }
@@ -41,8 +41,9 @@ scripting = { path = "../scripting", optional = true }
 
 [features]
 default = ["scripting"]
+document-io = ["dep:app-cli"]
 
-native = ["app-cli"]
+native = ["document-io", "app-cli/scripting"]
 
 [dev-dependencies]
 # The test-side mirror of eframe's own persistence encoding (its
