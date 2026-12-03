@@ -407,7 +407,7 @@ fn run(args: &[String]) -> Result<(), CliError> {
                     continue;
                 }
                 let reply = match serde_json::from_str(trimmed) {
-                    Ok(value) => mcp::handle(&mut session, fs.clone(), &value),
+                    Ok(value) => mcp::handle(&mut session, &fs, &value),
                     Err(error) => Some(mcp::parse_error(&error.to_string())),
                 };
                 if let Some(reply) = reply {
@@ -615,12 +615,8 @@ mod tests {
         assert_eq!(parsed.positional, ["source.fw.png"]);
         assert_eq!(parsed.out, Some("result.fw.png"));
 
-        let no_output = parse_session_args(
-            &strings(&["serve", "source.fw.png"]),
-            "serve <doc> [--out <out>]",
-            1,
-        )
-        .unwrap();
+        let serve_args = strings(&["serve", "source.fw.png"]);
+        let no_output = parse_session_args(&serve_args, "serve <doc> [--out <out>]", 1).unwrap();
         assert_eq!(no_output.out, None);
 
         for invalid in [
@@ -649,7 +645,8 @@ mod tests {
         assert_eq!(parsed.steps, Some("saved.fwsteps"));
         assert_eq!(parsed.out, Some("result.fw.png"));
 
-        let no_outputs = parse_apply(&strings(&["apply", "source.fw.png", "edits.fwj"])).unwrap();
+        let apply_args = strings(&["apply", "source.fw.png", "edits.fwj"]);
+        let no_outputs = parse_apply(&apply_args).unwrap();
         assert_eq!(no_outputs.steps, None);
         assert_eq!(no_outputs.out, None);
         assert!(parse_apply(&strings(&["apply", "source.fw.png"])).is_err());

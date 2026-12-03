@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn tile_stream_helpers_group_continuations_and_decode_tile_ids() {
-        let first = chunk(b"mkBT", &[1, 2, 3, 4]);
+        let first = chunk(b"mkBT", &[0xFA, 0xCE, 0xCA, 0xFE, 1, 2, 3, 4]);
         let second = chunk(b"mkBT", &[5, 6, 7, 8]);
         let non_tile = chunk(b"tEXt", b"metadata");
         let mut tile_start = Vec::from(fwpng::MKBT_MAGIC);
@@ -415,14 +415,15 @@ mod tests {
 
         assert_eq!(stream_index(&[]), None);
         assert_eq!(stream_index(&[&first]), Some(0x010203));
-        let streams = tile_streams(&[
+        let payloads = [
             first.clone(),
             non_tile,
             start.clone(),
             continuation.clone(),
             next_start.clone(),
             second,
-        ]);
+        ];
+        let streams = tile_streams(&payloads);
         assert_eq!(streams.len(), 3);
         assert_eq!(streams[0].len(), 1);
         assert_eq!(streams[1].len(), 2);
@@ -437,9 +438,9 @@ mod tests {
         assert!(original_tile_ids(&[]).unwrap().is_empty());
         assert_eq!(original_tile_ids(&tiles).unwrap(), BTreeSet::from([7]));
 
-        let mut document = document();
-        join_tiles(&mut document, &tiles).unwrap();
-        assert_eq!(document.tiles.get(7).unwrap().pixels().as_slice(), pixels);
+        let mut doc = document();
+        join_tiles(&mut doc, &tiles).unwrap();
+        assert_eq!(doc.tiles.get(7).unwrap().pixels().as_slice(), pixels);
 
         let mut with_tile = document();
         with_tile.tiles.insert(7, raster::Tile::from_rgba8(pixels));

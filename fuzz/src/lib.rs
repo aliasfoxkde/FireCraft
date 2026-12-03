@@ -706,7 +706,7 @@ pub fn anchor_control_channel(seed: u64, case: usize) {
             );
 
             // MCP dispatcher over the same value.
-            if let Some(reply) = mcp::handle(&mut session, fs.clone(), &value) {
+            if let Some(reply) = mcp::handle(&mut session, &fs, &value) {
                 assert_eq!(reply["jsonrpc"], "2.0", "seed {seed} case {case}: {reply}");
                 let has_error = reply.get("error").is_some_and(serde_json::Value::is_object);
                 let has_result = reply
@@ -739,7 +739,7 @@ pub fn anchor_control_channel_junk(seed: u64, case: usize) {
         ok == Some(true) || ok == Some(false),
         "seed {seed} case {case}: untyped channel reply: {reply}"
     );
-    if let Some(reply) = mcp::handle(&mut session, fs, &value) {
+    if let Some(reply) = mcp::handle(&mut session, &fs, &value) {
         assert_eq!(reply["jsonrpc"], "2.0", "seed {seed} case {case}: {reply}");
         let has_error = reply.get("error").is_some_and(serde_json::Value::is_object);
         let has_result = reply

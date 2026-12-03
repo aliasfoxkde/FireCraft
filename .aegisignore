@@ -81,3 +81,11 @@ log/
 # every finding's path and content digest, so scanning it feeds those
 # paths and digests back into the very report they belong to.
 .aegis-baseline.tsv
+
+# Playwright DOM snapshots from the deploy smoke — machine-generated
+# session scratch, not source; findings churn per session.
+.playwright-cli/
+
+# wrangler local state (git-ignored scratch) — blob files are neither
+# source nor generated gate output; their findings churn with every run.
+.wrangler/

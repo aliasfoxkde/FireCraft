@@ -48,7 +48,7 @@ const PARSE_ERROR: i64 = -32700;
 /// tool.
 pub fn handle(
     session: &mut Session,
-    fs: Rc<dyn FileSystem>,
+    fs: &Rc<dyn FileSystem>,
     request: &serde_json::Value,
 ) -> Option<serde_json::Value> {
     let id = request
@@ -215,7 +215,7 @@ fn resource_read(
 /// runScript tool; without `scripting` it rides along unused.
 fn tool_call(
     session: &mut Session,
-    #[cfg_attr(not(feature = "scripting"), allow(unused_variables))] fs: Rc<dyn FileSystem>,
+    #[cfg_attr(not(feature = "scripting"), allow(unused_variables))] fs: &Rc<dyn FileSystem>,
     id: serde_json::Value,
     request: &serde_json::Value,
 ) -> serde_json::Value {
@@ -232,12 +232,12 @@ fn tool_call(
     match name {
         "firecraft.apply" => apply_tool(session, id, &arguments),
         "firecraft.info" => info_tool(session, id),
-        "firecraft.export" => export_tool(session, &fs, id, &arguments),
+        "firecraft.export" => export_tool(session, fs, id, &arguments),
         "firecraft.undo" => undo_tool(session, id, false),
         "firecraft.redo" => undo_tool(session, id, true),
         "firecraft.listCommands" => list_commands_tool(session, id),
         #[cfg(feature = "scripting")]
-        "firecraft.runScript" => run_script_tool(session, fs, id, &arguments),
+        "firecraft.runScript" => run_script_tool(session, fs.clone(), id, &arguments),
         other => error_reply(id, INVALID_PARAMS, &format!("unknown tool: {other}")),
     }
 }
@@ -457,9 +457,9 @@ mod tests {
 
     fn request(
         session: &mut Session,
-        fs: Rc<dyn FileSystem>,
+        fs: &Rc<dyn FileSystem>,
         method: &str,
-        params: serde_json::Value,
+        params: &serde_json::Value,
     ) -> serde_json::Value {
         handle(
             session,
@@ -476,15 +476,15 @@ mod tests {
 
     fn call_tool(
         session: &mut Session,
-        fs: Rc<dyn FileSystem>,
+        fs: &Rc<dyn FileSystem>,
         name: &str,
-        arguments: serde_json::Value,
+        arguments: &serde_json::Value,
     ) -> serde_json::Value {
         request(
             session,
             fs,
             "tools/call",
-            serde_json::json!({ "name": name, "arguments": arguments }),
+            &serde_json::json!({ "name": name, "arguments": arguments }),
         )
     }
 
@@ -499,22 +499,17 @@ mod tests {
         let mut session = session();
         let fs = fs();
 
-        let initialized = request(
-            &mut session,
-            fs.clone(),
-            "initialize",
-            serde_json::json!({}),
-        );
+        let initialized = request(&mut session, &fs, "initialize", &serde_json::json!({}));
         assert_eq!(initialized["result"]["protocolVersion"], PROTOCOL_VERSION);
         assert_eq!(initialized["result"]["serverInfo"]["name"], "firecraft");
 
-        let ping = request(&mut session, fs.clone(), "ping", serde_json::json!({}));
+        let ping = request(&mut session, &fs, "ping", &serde_json::json!({}));
         assert_eq!(ping["result"], serde_json::json!({}));
 
         let notification = serde_json::json!({ "method": "notifications/initialized" });
-        assert_eq!(handle(&mut session, fs.clone(), &notification), None);
+        assert_eq!(handle(&mut session, &fs, &notification), None);
 
-        let unknown = request(&mut session, fs.clone(), "made/up", serde_json::json!({}));
+        let unknown = request(&mut session, &fs, "made/up", &serde_json::json!({}));
         assert_eq!(unknown["error"]["code"], METHOD_NOT_FOUND);
         assert!(
             unknown["error"]["message"]
@@ -523,11 +518,11 @@ mod tests {
                 .contains("made/up")
         );
 
-        let no_method = handle(&mut session, fs.clone(), &serde_json::json!({ "id": 9 }));
+        let no_method = handle(&mut session, &fs, &serde_json::json!({ "id": 9 }));
         assert_eq!(no_method.unwrap()["error"]["code"], INVALID_PARAMS);
         let bad_method = handle(
             &mut session,
-            fs,
+            &fs,
             &serde_json::json!({ "id": 10, "method": 4 }),
         );
         assert_eq!(bad_method.unwrap()["error"]["code"], INVALID_PARAMS);
@@ -539,12 +534,7 @@ mod tests {
         let mut session = session();
         let fs = fs();
 
-        let tools = request(
-            &mut session,
-            fs.clone(),
-            "tools/list",
-            serde_json::json!({}),
-        );
+        let tools = request(&mut session, &fs, "tools/list", &serde_json::json!({}));
         let names: Vec<_> = tools["result"]["tools"]
             .as_array()
             .unwrap()
@@ -555,7 +545,7 @@ mod tests {
         assert!(names.contains(&"firecraft.info"));
         assert!(names.contains(&"firecraft.listCommands"));
 
-        let resources = request(&mut session, fs, "resources/list", serde_json::json!({}));
+        let resources = request(&mut session, &fs, "resources/list", &serde_json::json!({}));
         assert_eq!(
             resources["result"]["resources"][0]["uri"],
             "document://current"
@@ -570,31 +560,26 @@ mod tests {
 
         let resource = request(
             &mut session,
-            fs.clone(),
+            &fs,
             "resources/read",
-            serde_json::json!({ "uri": "document://current" }),
+            &serde_json::json!({ "uri": "document://current" }),
         );
         let summary: serde_json::Value =
             serde_json::from_str(resource["result"]["contents"][0]["text"].as_str().unwrap())
                 .unwrap();
         assert_eq!(summary["canvas"]["width"], canvas_width);
 
-        let missing_uri = request(
-            &mut session,
-            fs.clone(),
-            "resources/read",
-            serde_json::json!({}),
-        );
+        let missing_uri = request(&mut session, &fs, "resources/read", &serde_json::json!({}));
         assert_eq!(missing_uri["error"]["code"], INVALID_PARAMS);
         let unknown_uri = request(
             &mut session,
-            fs.clone(),
+            &fs,
             "resources/read",
-            serde_json::json!({ "uri": "document://missing" }),
+            &serde_json::json!({ "uri": "document://missing" }),
         );
         assert_eq!(unknown_uri["error"]["code"], INVALID_PARAMS);
 
-        let info = call_tool(&mut session, fs, "firecraft.info", serde_json::json!({}));
+        let info = call_tool(&mut session, &fs, "firecraft.info", &serde_json::json!({}));
         let info_summary: serde_json::Value = serde_json::from_str(result_text(&info)).unwrap();
         assert_eq!(info_summary, summary);
         assert_eq!(info["result"]["isError"], false);
@@ -605,35 +590,26 @@ mod tests {
         let mut session = session();
         let fs = fs();
 
-        let no_name = request(
-            &mut session,
-            fs.clone(),
-            "tools/call",
-            serde_json::json!({}),
-        );
+        let no_name = request(&mut session, &fs, "tools/call", &serde_json::json!({}));
         assert_eq!(no_name["error"]["code"], INVALID_PARAMS);
         let unknown = call_tool(
             &mut session,
-            fs.clone(),
+            &fs,
             "firecraft.unknown",
-            serde_json::json!({}),
+            &serde_json::json!({}),
         );
         assert_eq!(unknown["error"]["code"], INVALID_PARAMS);
 
-        let missing_command = call_tool(
-            &mut session,
-            fs.clone(),
-            "firecraft.apply",
-            serde_json::json!({}),
-        );
+        let missing_command =
+            call_tool(&mut session, &fs, "firecraft.apply", &serde_json::json!({}));
         assert_eq!(missing_command["result"]["isError"], true);
 
         let pages_before = session.document().pages.len();
         let added = call_tool(
             &mut session,
-            fs.clone(),
+            &fs,
             "firecraft.apply",
-            serde_json::json!({ "command": "page.add", "args": {} }),
+            &serde_json::json!({ "command": "page.add", "args": {} }),
         );
         assert_eq!(added["result"]["isError"], false);
         assert_eq!(session.document().pages.len(), pages_before + 1);
@@ -641,9 +617,9 @@ mod tests {
 
         let commands = call_tool(
             &mut session,
-            fs.clone(),
+            &fs,
             "firecraft.listCommands",
-            serde_json::json!({}),
+            &serde_json::json!({}),
         );
         let command_list = result_text(&commands);
         assert!(command_list.lines().any(|line| line == "history.rewind"));
@@ -655,15 +631,10 @@ mod tests {
                 .all(|(a, b)| a <= b)
         );
 
-        let undone = call_tool(
-            &mut session,
-            fs.clone(),
-            "firecraft.undo",
-            serde_json::json!({}),
-        );
+        let undone = call_tool(&mut session, &fs, "firecraft.undo", &serde_json::json!({}));
         assert_eq!(undone["result"]["isError"], false);
         assert_eq!(session.document().pages.len(), pages_before);
-        let redone = call_tool(&mut session, fs, "firecraft.redo", serde_json::json!({}));
+        let redone = call_tool(&mut session, &fs, "firecraft.redo", &serde_json::json!({}));
         assert_eq!(redone["result"]["isError"], false);
         assert_eq!(session.document().pages.len(), pages_before + 1);
     }
@@ -676,41 +647,41 @@ mod tests {
 
         let page = call_tool(
             &mut session,
-            fs.clone(),
+            &fs,
             "firecraft.apply",
-            serde_json::json!({ "command": "page.add", "args": {} }),
+            &serde_json::json!({ "command": "page.add", "args": {} }),
         );
         assert_eq!(page["result"]["isError"], false);
 
         let missing_path = call_tool(
             &mut session,
-            fs.clone(),
+            &fs,
             "firecraft.export",
-            serde_json::json!({}),
+            &serde_json::json!({}),
         );
         assert_eq!(missing_path["result"]["isError"], true);
 
         let bad_quality = call_tool(
             &mut session,
-            fs.clone(),
+            &fs,
             "firecraft.export",
-            serde_json::json!({ "path": "design.jpg", "quality": 101 }),
+            &serde_json::json!({ "path": "design.jpg", "quality": 101 }),
         );
         assert!(result_text(&bad_quality).contains("quality must be 1..=100"));
 
         let bad_format = call_tool(
             &mut session,
-            fs.clone(),
+            &fs,
             "firecraft.export",
-            serde_json::json!({ "path": "design.unknown" }),
+            &serde_json::json!({ "path": "design.unknown" }),
         );
         assert_eq!(bad_format["result"]["isError"], true);
 
         let exported = call_tool(
             &mut session,
-            fs,
+            &fs,
             "firecraft.export",
-            serde_json::json!({ "path": "design.png" }),
+            &serde_json::json!({ "path": "design.png" }),
         );
         assert_eq!(
             exported["result"]["isError"],
@@ -728,9 +699,9 @@ mod tests {
         let mut session = session();
         let reply = call_tool(
             &mut session,
-            fs(),
+            &fs(),
             "firecraft.runScript",
-            serde_json::json!({}),
+            &serde_json::json!({}),
         );
         assert_eq!(reply["result"]["isError"], true);
         assert!(result_text(&reply).contains("needs a string \"path\""));

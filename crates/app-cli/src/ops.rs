@@ -622,8 +622,10 @@ mod tests {
         .unwrap();
         assert!(!export.files.is_empty());
 
-        let mut invalid = webexport::WebExportOptions::default();
-        invalid.page = 99;
+        let invalid = webexport::WebExportOptions {
+            page: 99,
+            ..webexport::WebExportOptions::default()
+        };
         assert!(export_web(&document, &invalid, webexport::Workflow::PagesToFiles).is_err());
     }
 }

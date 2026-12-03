@@ -3283,26 +3283,15 @@ mod manifest_tests {
 
     #[test]
     fn compressible_web_assets_match_without_leading_dots() {
-        assert!(super::compressible_extension(Path::new(
-            "dist/web/firecraft-web_bg.wasm"
-        ))
-        .is_some());
-        assert!(super::compressible_extension(Path::new(
-            "dist/web/firecraft-web.js"
-        ))
-        .is_some());
-        assert!(super::compressible_extension(Path::new(
-            "dist/web/index.html"
-        ))
-        .is_some());
-        assert!(super::compressible_extension(Path::new(
-            "dist/web/favicon.png"
-        ))
-        .is_none());
-        assert!(super::compressible_extension(Path::new(
-            "dist/web/firecraft-web_bg.wasm.gz"
-        ))
-        .is_none());
+        assert!(
+            super::compressible_extension(Path::new("dist/web/firecraft-web_bg.wasm")).is_some()
+        );
+        assert!(super::compressible_extension(Path::new("dist/web/firecraft-web.js")).is_some());
+        assert!(super::compressible_extension(Path::new("dist/web/index.html")).is_some());
+        assert!(super::compressible_extension(Path::new("dist/web/favicon.png")).is_none());
+        assert!(
+            super::compressible_extension(Path::new("dist/web/firecraft-web_bg.wasm.gz")).is_none()
+        );
     }
 
     #[test]

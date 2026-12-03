@@ -12,6 +12,20 @@ Current version: **0.2.5**.
 
 ### Features
 
+- **app**: experiment-merge integration — dialog/io extraction, splash cleanup (a7e5d0f6)
+- **site**: refresh FireCraft marketing site (#190) (fc3f22bc)
+- FireCraft 1.0 integration (CI pins, #186/#187/dev-roadmap consolidation) (#189) (5a5a1b2c)
+- **site**: add extension program landing page (f9b69f54)
+- **app**: integrate CS6 Studio UI/UX chrome, theme, vector icons, panels, and showcase demo (a532a725)
+- **app**: add firecraft-diagnostic/v1 schema, PII scrubber, and issue URL builder (1ea43387)
+- **site**: self-host assets, harden release loader, and add CSP/SEO (58c38905)
+- **web,app**: gate scripting for WASM size and add web smoke harness (10187ec0)
+- merge FireCraft experiment improvements from CraftAnything (3f41fb5b)
+- **release**: the matrix runs, the workflow rehearses end to end, and the ledger says so (#177) (66ce5e64)
+- **xtask**: the toolchain pin is a gate, not a convention #179 (365c8bc4)
+- **xtask**: the icon pack is surveyed and measured (#154) (a8a59b35)
+- **shell**: the CS6 panel header row and the measured chrome palette (#153) (702ad246)
+- **app**: the four alternative keymap sets override the CS6 table (#165) (c716bf04)
 - **release**: the deployment comparison is a tracked tool and a report (ea5f7cda)
 - **xtask**: validate the SBOM against its schema (9f5ba35e)
 - **xtask**: the climb altimeter gates the tree it measures (a474297d)
@@ -411,6 +425,38 @@ Current version: **0.2.5**.
 
 ### Fixes
 
+- **site**: deploy marketing review branch safely (#191) (fdc0e282)
+- **app**: bind browser preview options in shell (fbac2023)
+- **app**: gate native filesystem trait import (e049a2f7)
+- build cross-platform release helpers (ece6b628)
+- **web**: remove stale app-cli lock dependency (df3c1648)
+- repair release gates and Phosphor inventory (3c524f05)
+- **app**: clear icon test texture delta (74928fb7)
+- **app**: clear icon test texture delta (4f2556c6)
+- **app**: use egui run_ui in icon coverage test (797bb3e0)
+- **xtask**: resolve clippy map_or and filter_next lints (dc176968)
+- **web,xtask**: restore trunk wasm-opt=z link and fix .gz sidecar matching (dd84f017)
+- **app**: resolve clippy doc_markdown and cfg warnings (4b60a749)
+- **app**: resolve Studio UI compile errors and reconcile docs (251d1ac3)
+- **site**: load app.js as module and prevent mobile horizontal overflow (b2bb3358)
+- **app**: set charcoal clear_color on Shell and FireCraftApp (527b3059)
+- **ci**: restore verify_release_ledger-selftest.sh matching origin/main (d420df87)
+- **ci**: restore pinned actions/cache SHA in ci.yml after #187 merge (6d4aeea1)
+- **app,xtask**: silence unused pattern variables, fix iconsurvey braces, and fmt (c16d3783)
+- **app**: resolve main.rs conflict using 17438502 single-event-loop (23b8c006)
+- **app**: unify native event loop, Windows GUI subsystem, and Help links (d79f411a)
+- **ci**: pin workflow action SHAs and align cross-platform toolchain (cc209c99)
+- **xtask**: update icon-survey for dual Lucide/Phosphor icon sets (72318ae7)
+- **app**: fix egui Context::default() and clamp type annotations (0236bad1)
+- **app**: restore clippy allows and fix coverage thresholds (b8cb8c41)
+- **xtask/dist**: add NO_COLOR=false to trunk build env vars (fbacc91b)
+- **compose,app**: sample masks at their own resolution and style the stack panel #180 (6c68c9e3)
+- **app**: a plotted path belongs to the tool that plotted it (d3e45cf9)
+- **ci**: the secret scan runs on doc changes (#172) (7bcf28fd)
+- **app**: the preview shows the document you are looking at (#155) (c26adffc)
+- audit remediation 2026-11-13 (9a82cc3b)
+- **ci**: the repository pins the toolchain it measures with (#166) (0547fb62)
+- **app**: the Vector Path tool reshapes a node without leaking the gesture (#168) (79fe2759)
 - **app**: the panel tests read the effect before the undo (15b2d339)
 - **xtask**: the schema validator keeps its promises (2e72be01)
 - **app**: the panel test reads the text object out of the registry (223f7458)
@@ -584,6 +630,29 @@ Current version: **0.2.5**.
 
 ### Documentation
 
+- expand FireCraft 1.0 execution and full release closeout plan (#188) (1958abfb)
+- **icons**: refresh generated resource survey (2c25307e)
+- correct experiment PR status (7d622af5)
+- expand extension ecosystem plan (35e1e956)
+- **plan**: record L1.1 verification escalation (a999b344)
+- track extension page in site roadmap (31711611)
+- publish Fireworks extension ecosystem plan (a1cd34f1)
+- **handoff**: record FireCraft 1.0 roadmap context (a896e448)
+- **plan**: decompose GPT-6-Luna roadmap into 8 atomic phases (63 tasks) (ac2c840d)
+- **plan**: simplify preview header verify command for aegis gate (c14c396e)
+- **plan**: add GPT-6-Luna phased handoff, roadmap, and verified CS6 UI screenshots (b563fa91)
+- **release**: draft v1.0.0 release notes (02dc28a5)
+- **release**: add v1.0.0-rc external tester guide and feedback loop doc (48365044)
+- **integration**: add Phase 1 source-to-result reconciliation report (391bb99d)
+- **integration**: record Phase 0 baseline audit (3cdc042d)
+- **TASKS**: update Phase 22 and experiment merge status (399385f1)
+- expand FireCraft roadmap and Cloudflare Pages site plan (#182) (4ff8f786)
+- **release**: close T27-23, T27-24 and T27-62 in the ledger (#175) (b573d997)
+- **release**: the maintainer approves the MVP v1 release scope (#174) (6b25c946)
+- **handoff**: the CI runbook names the Aegis leg and the real job count (#173) (5ae7b914)
+- **release**: the dryrun cleanup and the two ARM64 verdicts (#170) (f1a45bec)
+- **release**: reconcile the execution board with its 61 tickets (#167) (5d3e694d)
+- **ledger**: wave-2 closeout — snapshots to post-#150 state, stale quotes repaired #151 (23fe963c)
 - **release**: the Android gate and the RPM deferral are decided (4474ab3f)
 - **release**: every closed row cites its evidence as a link (bb99adba)
 - **release**: reconcile the board and its tickets (101c1cb7)
@@ -857,6 +926,14 @@ Current version: **0.2.5**.
 
 ### Tests
 
+- export MCP fixtures on a valid canvas (0a28358c)
+- cover MCP protocol and tool behavior (7ffcee63)
+- **app**: import memory filesystem trait in tests (16987c63)
+- **app**: render studio shell in headless frame (56ef5c6f)
+- **app**: exercise every painter icon variant (fb807cc6)
+- **xtask**: fix scope paths in dist web compression tests (199694b7)
+- **app**: the Optimize preview is the export, byte for byte (#156) (978215e9)
+- **app**: the web panels dispatch their commands (#152) (02b9cec2)
 - **app**: the web panels dispatch their own verbs (3d6d9ab1)
 - **engine**: capture the rewind reference state after the first edit (0674cf10)
 - **app**: make the rewind depths relative to the seeded document (b81e2e22)
@@ -901,6 +978,7 @@ Current version: **0.2.5**.
 
 ### Refactoring
 
+- **app**: replace Lucide icons with Phosphor icon set (feae3097)
 - **app**: split shell.rs (5.9k lines) into shell/ modules (08ed6135)
 - **app**: split shell.rs (5.9k lines) into shell/ modules (08ed613)
 
@@ -963,6 +1041,7 @@ Current version: **0.2.5**.
 
 ### Build
 
+- **release**: the board and its tickets must agree; the coverage gate prints its inputs; the altimeter measures the scoreboard (#149) (1536f586)
 - **release**: the board and its tickets must agree (d8bf8b4f)
 - **web**: optimize wasm output and set 50 MB safety ceiling (9c089b36)
 - raise MSRV to 1.95 and bump time past CVE-2026-25727 (c74b179f)
@@ -974,6 +1053,11 @@ Current version: **0.2.5**.
 
 ### Chores
 
+- **impeccable**: scope ignores for absent site page (f04b9cb9)
+- **app**: format 65_535.0 bounds range to satisfy aegis zip-code rule (942bf239)
+- **security**: refresh aegis baseline for integration/firecraft-1.0 (e3d9340a)
+- **wiki,packaging**: add sync-wiki.sh and fix AppImage target dir/license (8bf311d9)
+- **aegis**: re-baseline after experiment merge (+6 keys, -1 key) (b48c5195)
 - **aegis**: the new findings are adjudicated false positives (94049e6a)
 - **generated**: refresh the gate's generated outputs (24d9fe63)
 - **xtask**: drop the four phantom crates from the layer table (3fb38594)

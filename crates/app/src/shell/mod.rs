@@ -1099,7 +1099,6 @@ impl Shell {
         }
     }
 
-
     fn set_opened_document_name(&mut self, name: &str) {
         self.doc_name = std::path::Path::new(name).file_name().map_or_else(
             || name.to_owned(),
@@ -2122,7 +2121,6 @@ impl Shell {
             }
         }
     }
-
 
     fn run_sel(&mut self, action: menus::SelAction) {
         match action {
@@ -6315,7 +6313,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "document-io")]
+    #[cfg(feature = "native")]
     fn opening_picker_bytes_preserves_the_previous_tab() {
         let source = gui_editor();
         let expected_objects = source.document().registry.len();
@@ -6370,7 +6368,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "document-io")]
+    #[cfg(feature = "native")]
     fn invalid_picker_bytes_leave_the_active_document_untouched() {
         let mut shell = gui_shell(gui_editor());
         shell.doc_name = "working.fw.png".to_owned();

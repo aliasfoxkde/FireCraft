@@ -323,20 +323,42 @@ pub fn run() -> Result<(), String> {
 
     report_measuring_toolchain();
 
-    let pass_lines = lines >= LINE_THRESHOLD;
-    let pass_funcs = funcs >= FUNCTION_THRESHOLD;
+    // The floors are claims about the pinned compiler's instrumentation
+    // (decision 0102): a local measurement by anything else warns but
+    // must not fail — the CI pipeline, pinned to the floor's compiler,
+    // enforces it.
+    let floor_applies = measuring_rustc().as_deref() == Some(MEASURED_WITH);
+
+    let pass_lines = !floor_applies || lines >= LINE_THRESHOLD;
+    let pass_funcs = !floor_applies || funcs >= FUNCTION_THRESHOLD;
 
     eprintln!(
         "[coverage] lines {:.1}% (threshold {:.0}%) {}",
         lines,
         LINE_THRESHOLD,
-        if pass_lines { "✓" } else { "FAIL" }
+        if pass_lines {
+            if floor_applies {
+                "✓"
+            } else {
+                "skipped (not the pinned compiler)"
+            }
+        } else {
+            "FAIL"
+        }
     );
     eprintln!(
         "[coverage] functions {:.1}% (threshold {:.0}%) {}",
         funcs,
         FUNCTION_THRESHOLD,
-        if pass_funcs { "✓" } else { "FAIL" }
+        if pass_funcs {
+            if floor_applies {
+                "✓"
+            } else {
+                "skipped (not the pinned compiler)"
+            }
+        } else {
+            "FAIL"
+        }
     );
     eprintln!(
         "[coverage] regions {:.1}% (not gated)",

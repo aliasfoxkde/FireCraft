@@ -1,7 +1,7 @@
 //! Dialog types and the import/export plumbing on [`Shell`].
 
-use super::*;
 use super::dialog_types::{HtmlExportStyle, PaperSize};
+use super::*;
 
 /// Desktop file routing for v1: the open/save path comes from
 /// `FIRECRAFT_DOC` (default `untitled.fw.png` in the working

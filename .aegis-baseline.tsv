@@ -99,6 +99,7 @@ email-address	./docs/integration/2026-11-26-phase0-baseline.md	795f1b9707957e5ff
 email-address	./docs/integration/2026-11-26-phase0-baseline.md	d4a76b1a87d69404820d6d0e0a32d9eed048f118441b1d4694ccb9a3344e87d8	1
 email-address	./docs/integration/2026-11-26-phase0-baseline.md	ec972f58eccbb9061a4184e341b890adb9f1d86ae292d3a8fe2a71f87ffa2ca0	1
 email-address	./tests/detect-changes-selftest.sh	852e7b941ea2052143c1b0a0f7b007a06c49c056312aac64e2649dc35d13f994	1
+email-address	./xtask/src/dist.rs	5368350aa81965c1262d6e1b6d572a0852c3b558cc64a5c6ec5e19e2ba5258ce	1
 # The scripting crate's own boa context.eval() call — that crate
 # implements the CS6 scripting DOM's eval() — plus Rust curve-segment
 # .eval(u) calls.
@@ -113,12 +114,13 @@ eval-usage	./docs/SESSIONS.md	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a
 eval-usage	./docs/decisions/0083-aegis-rebless-parity-matrix.md	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	1
 eval-usage	./docs/decisions/0084-aegis-rebless-slice-hotspot.md	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	1
 eval-usage	./xtask/src/aegis.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	3
+# Individually adjudicated as a false positive; see decision 0074.
+executable-file-upload	./docs/RELEASING.md	805c6f173d950225ba640eb349b730e0d4278b6879b178c730741b42bec13e05	1
 # Matches the two-word phrase naming an individual's data category in
 # English prose. The occurrences outside this gate's own source are a
 # release-plan checklist item that excludes personal data from the
 # source archive, and the adjudication tables that name the category in
 # order to record that it is absent; the repository holds no such data.
-gdpr-personal-data	./docs/RELEASE-ENGINEERING-PLAN.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	3
 gdpr-personal-data	./xtask/src/aegis.rs	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
@@ -291,7 +293,8 @@ ssrf-localhost	./scripts/install-aegis-selftest.sh	12ca17b49af2289436f303e016603
 ssrf-localhost	./scripts/reconcile_deployment-selftest.py	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	5
 ssrf-localhost	./web/test.spec.ts	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	3
 ssrf-localhost	./xtask/src/aegis.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
-ssrf-localhost	./xtask/src/dist.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./xtask/src/dist.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
+ssrf-localhost	./xtask/src/dist.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	3
 # A comment quoting a V8 crash dump observed in CI; it documents a
 # failure, and the build prints nothing.
 stack-trace-exposure	./docs/PRODUCTION-READINESS-PLAN.md	d26fba73fb8604b0c99010d648d66379756ada54983b96b6dbffcf0626cf0b1a	1
@@ -794,6 +797,7 @@ zip-code	./docs/tasks/T27-41-windows-arm64-assessment.md	b3cb7d030fce5d1824bae20
 zip-code	./playwright.config.js	891937cb335016e9c7074c3781dcb1364e0c660733a8889bbeae83e6aa759be6	1
 zip-code	./scripts/ci_refresh_stale_crates-selftest.sh	b045dd9c18caa8be1e17a4b902152cc1fd292b242b7b9dd74ba8c40896239424	1
 zip-code	./site/assets/app-preview-dark.svg	16b024b09ebcb9d66f6a9968858d7e01081e51a14a4922edf3c8e3c2009c0000	1
+zip-code	./tests/site-release-loader.test.mjs	e6ce3865b58a05798457f54532b5a462f3e0e21238afef451f8a3c3e675c37bc	1
 zip-code	./web/test.spec.ts	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./xtask/schema/cyclonedx-bom-1.5.schema.json	2f8c341cfba7dbae13b543198125c62c118349e8ff38ca7a4c4593a4819550c8	1
 zip-code	./xtask/schema/cyclonedx-bom-1.5.schema.json	d66d3f2c187ac5996d755bd3b2695ea0acb0ada05ab3863041b30df40ba7426a	3
@@ -807,6 +811,7 @@ zip-code	./xtask/src/aegis.rs	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b9
 zip-code	./xtask/src/aegis.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
 zip-code	./xtask/src/dist.rs	6f21ec723dd82aa7bd36bc81cc4008e4f6359fe8ce68f793af23b7123bdbf3a6	1
 zip-code	./xtask/src/dist.rs	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
+zip-code	./xtask/src/dist.rs	fd5f56b40a79a385708428e7b32ab996a681080a166a2206e750eb4819186145	1
 zip-code	./xtask/src/perf.rs	0eaa217986d49cd21dd15615c9531ffa6e1fe7e4f3a869748f4810aadb3d5ba9	1
 zip-code	./xtask/src/perf.rs	15c6c15ecd64a425cf7d303534d6d887a808657fc67e11539710261583a601b6	1
 zip-code	./xtask/src/perf.rs	4ee52d03cbc44abc7a23fc95dc65938048511ec718ae6dcacb180b6e4a7580eb	1
