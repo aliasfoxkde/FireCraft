@@ -6,9 +6,9 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.2.5**.
+Current version: **0.3.0**.
 
-## Unreleased
+## 0.3.0
 
 ### Features
 
@@ -1053,6 +1053,7 @@ Current version: **0.2.5**.
 
 ### Chores
 
+- **app-cli**: clippy fixes, fuzz anchors compile, coverage/dist gate repairs (86fc0185)
 - **impeccable**: scope ignores for absent site page (f04b9cb9)
 - **app**: format 65_535.0 bounds range to satisfy aegis zip-code rule (942bf239)
 - **security**: refresh aegis baseline for integration/firecraft-1.0 (e3d9340a)
@@ -1139,3 +1140,5 @@ Current version: **0.2.5**.
 - wip(app,web): localStorage session persistence (21.1 partial) (7014638)
 - Web file doors complete, dist gate verified, session close (#4) (7c82997)
 - Initial commit (498f8c9)
+
+## Unreleased

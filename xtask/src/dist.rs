@@ -259,7 +259,7 @@ pub fn sbom() -> Result<(), String> {
     std::fs::create_dir_all(&out).map_err(|e| format!("mkdir {}: {e}", out.display()))?;
 
     let raw = std::process::Command::new("cargo")
-        .args(["metadata", "--locked", "--format-version", "1"])
+        .args(["metadata", "--locked", "--all-features", "--format-version", "1"])
         .current_dir(workspace_root())
         .output()
         .map_err(|e| format!("spawn cargo metadata: {e}"))?;
