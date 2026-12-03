@@ -118,7 +118,6 @@ eval-usage	./xtask/src/aegis.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d5
 # release-plan checklist item that excludes personal data from the
 # source archive, and the adjudication tables that name the category in
 # order to record that it is absent; the repository holds no such data.
-gdpr-personal-data	./docs/RELEASE-ENGINEERING-PLAN.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	3
 gdpr-personal-data	./xtask/src/aegis.rs	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
@@ -794,6 +793,7 @@ zip-code	./docs/tasks/T27-41-windows-arm64-assessment.md	b3cb7d030fce5d1824bae20
 zip-code	./playwright.config.js	891937cb335016e9c7074c3781dcb1364e0c660733a8889bbeae83e6aa759be6	1
 zip-code	./scripts/ci_refresh_stale_crates-selftest.sh	b045dd9c18caa8be1e17a4b902152cc1fd292b242b7b9dd74ba8c40896239424	1
 zip-code	./site/assets/app-preview-dark.svg	16b024b09ebcb9d66f6a9968858d7e01081e51a14a4922edf3c8e3c2009c0000	1
+zip-code	./tests/site-release-loader.test.mjs	e6ce3865b58a05798457f54532b5a462f3e0e21238afef451f8a3c3e675c37bc	1
 zip-code	./web/test.spec.ts	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./xtask/schema/cyclonedx-bom-1.5.schema.json	2f8c341cfba7dbae13b543198125c62c118349e8ff38ca7a4c4593a4819550c8	1
 zip-code	./xtask/schema/cyclonedx-bom-1.5.schema.json	d66d3f2c187ac5996d755bd3b2695ea0acb0ada05ab3863041b30df40ba7426a	3
