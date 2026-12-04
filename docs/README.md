@@ -56,6 +56,11 @@ This page is the documentation map. Start with the overview that matches your go
 3. [Architecture and format plan](PLANNING.md): technical design and file format detail.
 4. [Decisions](decisions/): durable design choices; [research](research/): observed format behavior.
 
+## v1 quality and fit-and-finish
+
+- [v1 Quality and Fit-and-Finish Program](planning/v1-quality-program/README.md) — release reconciliation, exhaustive feature auditing, strict 9/10 rubric, deterministic audit tooling, Windows/Antigravity screenshots, isolated 10x/100x experiments and maintainability review.
+- [Antigravity handoff](planning/v1-quality-program/ANTIGRAVITY-HANDOFF.md) — Phase 0-first execution instructions and three-worktree separation.
+
 ## Reference shelves
 
 | Level | Documents | Use them for |
