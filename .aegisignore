@@ -72,3 +72,14 @@ log/
 # every finding's path and content digest, so scanning it feeds those
 # paths and digests back into the very report they belong to.
 .aegis-baseline.tsv
+# Local git worktrees (never tracked; the scanner must not walk
+# a checkout nested inside the scanned tree).
+.worktrees/
+
+# Untracked operator notes and phase snapshots — churn every session.
+plan/
+# Wrangler's local state (local R2/queue caches, blob copies).
+.wrangler/
+
+# Playwright CLI session captures — generated per run, git-ignored.
+.playwright-cli/

@@ -6,12 +6,19 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.2.5**.
+Current version: **0.3.0**.
 
-## Unreleased
+## 0.3.0
 
 ### Features
 
+- **site**: refresh FireCraft marketing site (#190) (fc3f22bc)
+- FireCraft 1.0 integration (CI pins, #186/#187/dev-roadmap consolidation) (#189) (5a5a1b2c)
+- **release**: the matrix runs, the workflow rehearses end to end, and the ledger says so (#177) (66ce5e64)
+- **xtask**: the toolchain pin is a gate, not a convention #179 (365c8bc4)
+- **xtask**: the icon pack is surveyed and measured (#154) (a8a59b35)
+- **shell**: the CS6 panel header row and the measured chrome palette (#153) (702ad246)
+- **app**: the four alternative keymap sets override the CS6 table (#165) (c716bf04)
 - **release**: the deployment comparison is a tracked tool and a report (ea5f7cda)
 - **xtask**: validate the SBOM against its schema (9f5ba35e)
 - **xtask**: the climb altimeter gates the tree it measures (a474297d)
@@ -411,6 +418,14 @@ Current version: **0.2.5**.
 
 ### Fixes
 
+- **site**: deploy marketing review branch safely (#191) (fdc0e282)
+- **compose,app**: sample masks at their own resolution and style the stack panel #180 (6c68c9e3)
+- **app**: a plotted path belongs to the tool that plotted it (d3e45cf9)
+- **ci**: the secret scan runs on doc changes (#172) (7bcf28fd)
+- **app**: the preview shows the document you are looking at (#155) (c26adffc)
+- audit remediation 2026-11-13 (9a82cc3b)
+- **ci**: the repository pins the toolchain it measures with (#166) (0547fb62)
+- **app**: the Vector Path tool reshapes a node without leaking the gesture (#168) (79fe2759)
 - **app**: the panel tests read the effect before the undo (15b2d339)
 - **xtask**: the schema validator keeps its promises (2e72be01)
 - **app**: the panel test reads the text object out of the registry (223f7458)
@@ -584,6 +599,14 @@ Current version: **0.2.5**.
 
 ### Documentation
 
+- expand FireCraft 1.0 execution and full release closeout plan (#188) (1958abfb)
+- expand FireCraft roadmap and Cloudflare Pages site plan (#182) (4ff8f786)
+- **release**: close T27-23, T27-24 and T27-62 in the ledger (#175) (b573d997)
+- **release**: the maintainer approves the MVP v1 release scope (#174) (6b25c946)
+- **handoff**: the CI runbook names the Aegis leg and the real job count (#173) (5ae7b914)
+- **release**: the dryrun cleanup and the two ARM64 verdicts (#170) (f1a45bec)
+- **release**: reconcile the execution board with its 61 tickets (#167) (5d3e694d)
+- **ledger**: wave-2 closeout — snapshots to post-#150 state, stale quotes repaired #151 (23fe963c)
 - **release**: the Android gate and the RPM deferral are decided (4474ab3f)
 - **release**: every closed row cites its evidence as a link (bb99adba)
 - **release**: reconcile the board and its tickets (101c1cb7)
@@ -857,6 +880,8 @@ Current version: **0.2.5**.
 
 ### Tests
 
+- **app**: the Optimize preview is the export, byte for byte (#156) (978215e9)
+- **app**: the web panels dispatch their commands (#152) (02b9cec2)
 - **app**: the web panels dispatch their own verbs (3d6d9ab1)
 - **engine**: capture the rewind reference state after the first edit (0674cf10)
 - **app**: make the rewind depths relative to the seeded document (b81e2e22)
@@ -963,6 +988,7 @@ Current version: **0.2.5**.
 
 ### Build
 
+- **release**: the board and its tickets must agree; the coverage gate prints its inputs; the altimeter measures the scoreboard (#149) (1536f586)
 - **release**: the board and its tickets must agree (d8bf8b4f)
 - **web**: optimize wasm output and set 50 MB safety ceiling (9c089b36)
 - raise MSRV to 1.95 and bump time past CVE-2026-25727 (c74b179f)
@@ -1055,3 +1081,5 @@ Current version: **0.2.5**.
 - wip(app,web): localStorage session persistence (21.1 partial) (7014638)
 - Web file doors complete, dist gate verified, session close (#4) (7c82997)
 - Initial commit (498f8c9)
+
+## Unreleased
