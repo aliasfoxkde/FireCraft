@@ -43,7 +43,7 @@ if ldd "$exe" | rg -q 'not found'; then
   ldd "$exe" >&2
   exit 1
 fi
-"$exe" --version | rg -q "^firecraft ${version} " || {
+"$exe" --version | rg -q "^FireCraft ${version} " || {
   echo "executable version does not match app/Cargo.toml (${version})" >&2
   exit 1
 }
@@ -58,9 +58,11 @@ for required in LICENSE README.md .github/CHANGELOG.md docs/GLOSSARY.md THIRD-PA
 done
 
 # These SHA-256 pins are fetched from the corresponding upstream release assets.
-# AppImageKit's continuous release does not publish an asset digest, so its digest
-# was independently calculated from the downloaded binary on 2026-11-26.
-linuxdeploy_sha256="df908b19f1ed1cdafa79508d415aa12d6c56ce4d56d4149aa8c09286718706e5"
+# The upstream "continuous" releases are rolling builds; pins were independently
+# calculated from the downloaded binaries (appimagetool 2026-11-26, linuxdeploy
+# 2026-12-04: re-verified ELF x86-64 + `--version` output against the
+# github-actions[bot] build for the 2026-12-01 continuous release).
+linuxdeploy_sha256="36afdc02a991409fc418c110ecc23b1d0e89b792b437551d64a165c585efb0a1"
 appimagetool_sha256="b90f4a8b18967545fda78a445b27680a1642f1ef9488ced28b65398f2be7add2"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/firecraft-linux-package.XXXXXX")"
@@ -223,7 +225,7 @@ FLATPAK_USER_DIR="$flatpak_user" flatpak build-bundle "$flatpak_repo" \
 FLATPAK_USER_DIR="$flatpak_smoke_user" flatpak install --user --noninteractive \
   --bundle "$tmp/$flatpak_name"
 FLATPAK_USER_DIR="$flatpak_smoke_user" flatpak run --user "$app_id" --version \
-  | rg -q "^firecraft ${version} "
+  | rg -q "^FireCraft ${version} "
 FLATPAK_USER_DIR="$flatpak_smoke_user" flatpak uninstall --user --noninteractive "$app_id"
 
 # Create evidence sidecars from the final package bytes, then promote only after

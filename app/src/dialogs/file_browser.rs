@@ -5,6 +5,8 @@
 
 use super::*;
 
+const FILE_DIALOG_ID: &str = "firecraft_file_dialog";
+
 /// FireCraft's file browser, used for Open, Save, Import and Export. It is an in-app window rather
 /// than a second immediate-mode OS viewport: dragging is smooth, the address bar is editable, and
 /// the file-type selector is part of the same compact CS6-style layout.
@@ -12,54 +14,77 @@ pub fn file_dialog(app: &mut FireCraft) {
     if !app.show_file_dialog {
         return;
     }
-    let title = match app.file_mode {
-        FileMode::Open => "Open Document",
-        FileMode::Import => "Import Image / Vector",
-        FileMode::Save => "Save Document As",
-        FileMode::Export => "Export Document",
-    };
+    // Operation-specific labels live on the primary action and location row below. A stable
+    // window title keeps Open, Import, Save, and Export on the same shared geometry.
+    let title = "File Browser";
     if app.file_dialog_address.is_empty() {
         app.file_dialog_address = app.file_dialog_dir.display().to_string();
     }
     let mut open = app.show_file_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
-    let available = app.ctx.content_rect().size();
+    let viewport = app.ctx.content_rect();
+    let available = viewport.size();
     let browser_save_form =
         cfg!(target_arch = "wasm32") && matches!(app.file_mode, FileMode::Save | FileMode::Export);
+    let is_export = app.file_mode == FileMode::Export;
     let dialog_size = if browser_save_form {
         Vec2::new(
             560.0_f32.min((available.x - 48.0).max(420.0)),
-            280.0_f32.min((available.y - 48.0).max(220.0)),
+            (if is_export { 440.0_f32 } else { 280.0_f32 }).min((available.y - 48.0).max(220.0)),
         )
     } else {
         Vec2::new(
-            760.0_f32.min((available.x - 48.0).max(420.0)),
-            500.0_f32.min((available.y - 48.0).max(300.0)),
+            780.0_f32.min((available.x - 48.0).max(420.0)),
+            (if is_export { 640.0_f32 } else { 500.0_f32 }).min((available.y - 48.0).max(300.0)),
         )
     };
     let max_size = Vec2::new(
-        (available.x - 24.0).max(420.0),
-        (available.y - 24.0).max(300.0),
+        (available.x - 48.0).max(420.0),
+        (available.y - 48.0).max(300.0),
     );
-    let center = app.ctx.content_rect().center();
-    egui::Window::new(title)
+    let center = viewport.center();
+    let viewport_changed = app
+        .file_dialog_last_viewport_size
+        .is_some_and(|last| last != available);
+    let reposition = app.file_dialog_needs_position || viewport_changed;
+    app.file_dialog_last_viewport_size = Some(available);
+
+    let mut dialog = egui::Window::new(title)
+        .id(egui::Id::unique(FILE_DIALOG_ID))
         .open(&mut open)
+        .pivot(egui::Align2::CENTER_CENTER)
         .collapsible(false)
+        // Position from the center anchor and cap the window ourselves. egui's automatic
+        // edge constraint relocates a large existing window to an edge after viewport resize.
+        .constrain(false)
         .movable(true)
         .resizable(true)
         .default_size(dialog_size)
-        .min_size(if browser_save_form {
-            Vec2::new(420.0, 220.0).min(max_size)
-        } else {
-            Vec2::new(560.0, 360.0).min(max_size)
-        })
-        .max_size(max_size)
-        .default_pos(center - dialog_size * 0.5)
-        .show(&app.ctx.clone(), |ui| {
-            file_dialog_body(ui, app, &mut close_now);
-        });
+        .min_size(Vec2::new(
+            dialog_size.x,
+            (if browser_save_form {
+                220.0_f32
+            } else {
+                360.0_f32
+            })
+            .min(max_size.y),
+        ))
+        // Keep one width across all four operations while retaining vertical resize affordance.
+        .max_size(Vec2::new(dialog_size.x, max_size.y))
+        .default_pos(center);
+    if reposition {
+        // `current_pos` is overridden by egui's persisted drag position for a movable window.
+        // Use a fixed position for this sizing/resize frame, then restore movability next frame.
+        dialog = dialog.fixed_pos(center);
+    }
+    dialog.show(&app.ctx.clone(), |ui| {
+        ui.set_min_width(dialog_size.x);
+        file_dialog_body(ui, app, &mut close_now);
+    });
+    app.file_dialog_needs_position = false;
     if close_now || !open {
         app.show_file_dialog = false;
+        app.file_dialog_needs_position = true;
         // A cancelled Save As must not leave a tab close or quit waiting forever.
         app.pending_close_after_save = None;
         app.pending_close_tabs.clear();
@@ -113,7 +138,16 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         });
 
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Look in:").small().color(p.text_dim));
+            let location_label = match app.file_mode {
+                FileMode::Open => "Open from:",
+                FileMode::Import => "Import from:",
+                FileMode::Save => "Save in:",
+                FileMode::Export => "Export to:",
+            };
+            ui.add_sized(
+                Vec2::new(80.0, 18.0),
+                egui::Label::new(RichText::new(location_label).small().color(p.text_dim)),
+            );
             let mut nav_target: Option<std::path::PathBuf> = None;
             let mut accum = std::path::PathBuf::new();
             for comp in app.file_dialog_dir.components() {
@@ -179,7 +213,6 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                 .clicked()
                             {
                                 set_file_extension(app, fmt);
-                                app.doc.optimize.format = fmt.label().to_string();
                             }
                         }
                     });
@@ -212,7 +245,6 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                             .clicked()
                         {
                             set_file_extension(app, fmt);
-                            app.doc.optimize.format = fmt.label().to_string();
                         }
                     }
                 });
@@ -471,34 +503,151 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             confirm_now = true;
         }
     });
-    if !is_read {
+    if app.file_mode == FileMode::Export {
+        let format = crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
+        // Format picker: choosing a format rewrites the filename extension to match.
         ui.horizontal(|ui| {
-            let format =
-                crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
-            if matches!(
-                format,
-                crate::formats::Format::Jpeg | crate::formats::Format::WebP
-            ) {
-                ui.label(RichText::new("Quality").small().color(p.text_dim));
-                ui.add(egui::Slider::new(&mut app.doc.optimize.quality, 10..=100).suffix("%"));
-                ui.separator();
-            }
-            if !matches!(
-                format,
-                crate::formats::Format::Svg | crate::formats::Format::Html
-            ) {
-                let mut trans = app.doc.page().transparent_bg;
-                if ui.checkbox(&mut trans, "Transparent background").changed() {
-                    app.doc.page_mut().transparent_bg = trans;
-                }
-                ui.separator();
-            }
+            ui.label(RichText::new("Format").small().strong().color(p.text));
+            egui::ComboBox::from_id_salt("export_format_combo")
+                .width(110.0)
+                .selected_text(format.label())
+                .show_ui(ui, |ui| {
+                    for f in crate::formats::Format::WRITEABLE {
+                        if ui.selectable_label(format == *f, f.label()).clicked() && *f != format {
+                            let stem = std::path::Path::new(app.file_dialog_name.trim())
+                                .file_stem()
+                                .and_then(|s| s.to_str())
+                                .map(|s| s.to_string())
+                                .unwrap_or_default();
+                            let stem = if stem.is_empty() {
+                                "firecraft-export".to_string()
+                            } else {
+                                stem
+                            };
+                            app.file_dialog_name = format!("{}.{}", stem, f.extension());
+                        }
+                    }
+                });
             ui.label(
-                RichText::new(format!("Estimated size: ~{} KB", app.estimated_export_kb()))
-                    .small()
-                    .color(p.accent),
+                RichText::new(format!(
+                    "· ~{} KB",
+                    app.estimated_export_kb_for(format, app.file_dialog_export_quality)
+                ))
+                .small()
+                .color(p.accent),
             );
         });
+        let is_raster = !matches!(
+            format,
+            crate::formats::Format::Svg | crate::formats::Format::Html
+        );
+        // Scale row: raster exports can be re-encoded at a different size.
+        if is_raster {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Scale").small().color(p.text_dim));
+                ui.add(
+                    egui::Slider::new(&mut app.file_dialog_export_scale, 25..=400)
+                        .step_by(25.0)
+                        .suffix("%"),
+                );
+                ui.separator();
+                if app.file_dialog_export_scale != 100 {
+                    ui.label(
+                        RichText::new(format!(
+                            "{:.0}×{:.0} px",
+                            app.doc.page().width * app.file_dialog_export_scale as f32 / 100.0,
+                            app.doc.page().height * app.file_dialog_export_scale as f32 / 100.0
+                        ))
+                        .small()
+                        .color(p.text_dim),
+                    );
+                }
+            });
+        }
+        if is_raster {
+            ui.horizontal(|ui| {
+                // Quality applies to JPEG and WebP.
+                if matches!(
+                    format,
+                    crate::formats::Format::Jpeg | crate::formats::Format::WebP
+                ) {
+                    ui.label(RichText::new("Quality").small().color(p.text_dim));
+                    ui.add(
+                        egui::Slider::new(&mut app.file_dialog_export_quality, 10..=100)
+                            .suffix("%"),
+                    );
+                    ui.separator();
+                }
+                if matches!(
+                    format,
+                    crate::formats::Format::Png
+                        | crate::formats::Format::Gif
+                        | crate::formats::Format::WebP
+                        | crate::formats::Format::Tiff
+                        | crate::formats::Format::Ico
+                ) {
+                    ui.checkbox(
+                        &mut app.file_dialog_export_transparent_bg,
+                        "Transparent background",
+                    );
+                    ui.separator();
+                }
+                if format == crate::formats::Format::Ico {
+                    ui.label(
+                        RichText::new("ICO entries max 256×256 — rescaled automatically")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                }
+            });
+        } else if format == crate::formats::Format::Svg {
+            ui.label(
+                RichText::new("Vector: scales losslessly to any size")
+                    .small()
+                    .color(p.text_dim),
+            );
+        } else {
+            // HTML: mirrors the File > HTML Setup choices.
+            let style_label = match app.html_setup.style {
+                crate::formats::HtmlStyle::Html5 => "HTML5 Semantic",
+                crate::formats::HtmlStyle::Xhtml1 => "XHTML 1.0 Transitional",
+                crate::formats::HtmlStyle::CssGrid => "HTML5 + CSS Grid",
+            };
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("HTML style").small().color(p.text_dim));
+                egui::ComboBox::from_id_salt("export_html_style_combo")
+                    .width(170.0)
+                    .selected_text(style_label)
+                    .show_ui(ui, |ui| {
+                        for (st, lbl) in [
+                            (crate::formats::HtmlStyle::Html5, "HTML5 Semantic"),
+                            (crate::formats::HtmlStyle::Xhtml1, "XHTML 1.0 Transitional"),
+                            (crate::formats::HtmlStyle::CssGrid, "HTML5 + CSS Grid"),
+                        ] {
+                            if ui
+                                .selectable_label(app.html_setup.style == st, lbl)
+                                .clicked()
+                            {
+                                app.html_setup.style = st;
+                            }
+                        }
+                    });
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.checkbox(&mut app.html_setup.include_slices, "Include slices");
+                ui.checkbox(&mut app.html_setup.include_viewport_meta, "Viewport meta");
+                ui.checkbox(&mut app.html_setup.center_in_browser, "Center in browser");
+                ui.checkbox(&mut app.html_setup.export_doc_bg, "Page background");
+            });
+        }
+        ui.label(
+            RichText::new(format!(
+                "Estimated size: ~{} KB",
+                app.estimated_export_kb_for(format, app.file_dialog_export_quality)
+            ))
+            .small()
+            .color(p.accent),
+        );
     }
 
     let mut commit_clicked = false;
@@ -511,7 +660,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             FileMode::Save => "Save",
             FileMode::Export => "Export",
         };
-        if primary_button(ui, p, action) {
+        let action_button = egui::Button::new(RichText::new(action).strong().color(p.accent_text))
+            .fill(p.accent)
+            .stroke(egui::Stroke::new(1.0, p.selection));
+        if ui.add_sized(Vec2::new(80.0, 24.0), action_button).clicked() {
             commit_clicked = true;
         }
         if ui.button("Cancel").clicked() {
@@ -669,6 +821,97 @@ mod tests {
         output.shapes.len()
     }
 
+    fn render_body_with_events(
+        app: &mut FireCraft,
+        events: Vec<egui::Event>,
+    ) -> (Vec<egui::epaint::ClippedShape>, bool) {
+        let ctx = app.ctx.clone();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::Vec2::new(1100.0, 760.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut close_now = false;
+        let mut output = ctx.run_ui(input, |ui| file_dialog_body(ui, app, &mut close_now));
+        output.textures_delta.clear();
+        (output.shapes, close_now)
+    }
+
+    fn text_bounds(shapes: &[egui::epaint::ClippedShape], text: &str) -> egui::Rect {
+        shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(shape) if shape.galley.text() == text => {
+                    Some(shape.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("dialog text {text:?} was not painted"))
+    }
+
+    fn click_at(
+        app: &mut FireCraft,
+        position: egui::Pos2,
+    ) -> (Vec<egui::epaint::ClippedShape>, bool) {
+        let modifiers = egui::Modifiers::NONE;
+        render_body_with_events(
+            app,
+            vec![
+                egui::Event::PointerMoved(position),
+                egui::Event::PointerButton {
+                    pos: position,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers,
+                },
+            ],
+        );
+        render_body_with_events(
+            app,
+            vec![
+                egui::Event::PointerMoved(position),
+                egui::Event::PointerButton {
+                    pos: position,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers,
+                },
+            ],
+        )
+    }
+
+    #[test]
+    fn cancelling_export_options_does_not_mutate_the_document() {
+        let mut app = app();
+        app.file_mode = FileMode::Export;
+        app.file_dialog_name = "image.png".into();
+        app.show_file_dialog = true;
+        app.doc.optimize.quality = 73;
+        app.doc.page_mut().transparent_bg = false;
+
+        let shapes = render_body_with_events(&mut app, Vec::new()).0;
+        let transparent = text_bounds(&shapes, "Transparent background");
+        let _ = click_at(&mut app, transparent.center());
+
+        assert!(app.file_dialog_export_transparent_bg);
+        assert_eq!(app.doc.optimize.quality, 73);
+        assert!(
+            !app.doc.page().transparent_bg,
+            "changing an export option must not mutate the working document before confirmation"
+        );
+
+        let shapes = render_body_with_events(&mut app, Vec::new()).0;
+        let cancel = text_bounds(&shapes, "Cancel");
+        let (shapes, close_now) = click_at(&mut app, cancel.center());
+        let _ = shapes;
+        assert!(close_now, "Cancel should close the file browser");
+        assert_eq!(app.doc.optimize.quality, 73);
+        assert!(!app.doc.page().transparent_bg);
+    }
+
     #[test]
     fn file_dialog_actions_stay_visible_at_desktop_viewport_sizes() {
         for (width, height) in [(1360.0, 860.0), (1024.0, 600.0), (800.0, 500.0)] {
@@ -732,6 +975,66 @@ mod tests {
     }
 
     #[test]
+    fn open_file_dialog_recenters_after_viewport_resize() {
+        let dir = temporary_browser_folder();
+        let mut app = app();
+        app.set_file_dialog_dir(dir.clone());
+        app.file_mode = FileMode::Export;
+        app.file_dialog_name = "image.png".into();
+        app.show_file_dialog = true;
+        let ctx = app.ctx.clone();
+
+        for (width, height) in [(1360.0, 860.0), (800.0, 600.0)] {
+            if width == 800.0 {
+                // The headless frame harness does not model the browser backend's resize event
+                // scheduling. Preserve the real pre-resize dimensions as app state explicitly.
+                app.file_dialog_last_viewport_size = Some(egui::vec2(1360.0, 860.0));
+                app.file_dialog_needs_position = false;
+            }
+            let screen =
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(width, height));
+            let mut input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            input
+                .viewports
+                .get_mut(&egui::ViewportId::ROOT)
+                .expect("root viewport is present")
+                .inner_rect = Some(screen);
+            for _ in 0..3 {
+                let mut output = ctx.run_pass(input.clone(), |_| file_dialog(&mut app));
+                output.textures_delta.clear();
+            }
+
+            let state = egui::AreaState::load(&ctx, egui::Id::unique(FILE_DIALOG_ID))
+                .expect("file dialog should have a persisted window position");
+            assert!(
+                screen.contains_rect(state.rect()),
+                "file dialog is outside the {width}×{height} viewport: {:?}; content {:?}; last {:?}",
+                state.rect(),
+                app.ctx.content_rect(),
+                app.file_dialog_last_viewport_size
+            );
+            assert!(
+                (state.rect().center().x - screen.center().x).abs() <= 6.0,
+                "file dialog should be horizontally centered after opening or resizing: {:?}; content {:?}; last {:?}; pivot {:?}",
+                state.rect(),
+                app.ctx.content_rect(),
+                app.file_dialog_last_viewport_size,
+                state.pivot_pos
+            );
+            assert!(
+                (state.rect().center().y - screen.center().y).abs() <= 6.0,
+                "file dialog should be vertically centered after opening or resizing: {:?}",
+                state.rect()
+            );
+        }
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn dialog_body_renders_real_entries_for_read_and_save_modes() {
         let dir = temporary_browser_folder();
         let mut app = app();
@@ -768,6 +1071,47 @@ mod tests {
             assert!(render_body(&mut app) > 20);
         }
 
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn open_import_save_and_export_share_one_window_width() {
+        let dir = temporary_browser_folder();
+        let mut app = app();
+        app.set_file_dialog_dir(dir.clone());
+        app.show_file_dialog = true;
+        let ctx = app.ctx.clone();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(1024.0, 700.0));
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        };
+        let mut sizes = Vec::new();
+
+        for mode in [
+            FileMode::Open,
+            FileMode::Import,
+            FileMode::Save,
+            FileMode::Export,
+        ] {
+            app.file_mode = mode;
+            app.file_dialog_needs_position = true;
+            for _ in 0..2 {
+                let mut output = ctx.run_pass(input.clone(), |_| file_dialog(&mut app));
+                output.textures_delta.clear();
+            }
+            let state = egui::AreaState::load(&ctx, egui::Id::unique(FILE_DIALOG_ID))
+                .expect("the shared file dialog should be rendered");
+            sizes.push((mode, state.rect().size()));
+        }
+
+        let expected = sizes[0].1.x;
+        for (mode, size) in sizes.iter().copied().skip(1) {
+            assert!(
+                (size.x - expected).abs() < 1.0,
+                "{mode:?} should reuse Open dialog width: expected {expected:.1}, got {size:?}"
+            );
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -822,9 +1166,11 @@ mod tests {
     #[test]
     fn save_type_selection_replaces_the_extension_and_handles_empty_names() {
         let mut app = app();
+        app.doc.optimize.format = "PNG32".into();
         app.file_dialog_name = "poster.jpeg".into();
         set_file_extension(&mut app, Format::Png);
         assert_eq!(app.file_dialog_name, "poster.png");
+        assert_eq!(app.doc.optimize.format, "PNG32");
 
         app.file_dialog_name.clear();
         set_file_extension(&mut app, Format::Svg);

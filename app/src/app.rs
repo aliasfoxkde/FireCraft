@@ -1,19 +1,22 @@
 //! The application state, tool & pointer interaction, live effects,
-//! multi-document tab controller, and Fireworks CS6 editing commands.
+//! multi-document tab controller, and editing commands.
 
 use crate::canvas::{self, TextureCache};
 use crate::colors;
 use crate::constants;
 use crate::demo;
 use crate::doc::{
-    AnimationState, AutoShapeKind, Document, GradientFill, Layer, LiveEffect, Obj, Page, Shape,
-    Snapshot, StylePreset, SymbolDef,
+    AnimationState, AutoShapeKind, Document, GradientFill, Layer, LiveEffect, Obj, Page,
+    PathHandles, Shape, Snapshot, StylePreset, SymbolDef,
 };
 use crate::theme::{self, Palette, ThemeMode};
+
+use serde::{Deserialize, Serialize};
 
 use image::GenericImageView;
 
 use eframe::egui::{self, Color32, Context, TextureHandle, Vec2};
+use eframe::glow;
 
 use std::path::PathBuf;
 
@@ -36,8 +39,50 @@ pub enum FileMode {
     Export,
 }
 
-/// Find & Replace can operate on text/object names or on the color channels Fireworks retrofit
-/// tools depend on (flat fills, gradient stops, strokes, and live-effect colors).
+/// Role of an entry in the AI chat transcript.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AiChatRole {
+    User,
+    Assistant,
+}
+
+/// One entry in the AI chat widget transcript.
+#[derive(Clone, Debug)]
+pub struct AiChatTurn {
+    pub role: AiChatRole,
+    pub text: String,
+}
+
+/// Scope the AI assistant uses when building its editor context.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum AiContextScope {
+    /// Only the selected object/area, or a doc summary when nothing is selected.
+    #[default]
+    Selection,
+    /// The active page (size, dpi, layers, states).
+    Page,
+    /// The active document (page plus top-level layer names and object count).
+    Document,
+}
+
+impl AiContextScope {
+    pub const ALL: &'static [AiContextScope] = &[
+        AiContextScope::Selection,
+        AiContextScope::Page,
+        AiContextScope::Document,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            AiContextScope::Selection => "Selection",
+            AiContextScope::Page => "Page",
+            AiContextScope::Document => "Document",
+        }
+    }
+}
+
+/// Find & Replace can operate on text/object names or on the color channels
+/// the editing tools depend on (flat fills, gradient stops, strokes, and live-effect colors).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FindReplaceMode {
     Text,
@@ -64,7 +109,7 @@ impl FindReplaceMode {
     }
 }
 
-/// Canvas view mode (CS6 top document bar: Original | Preview | 2-Up | 4-Up).
+/// Canvas view mode (top document bar: Original | Preview | 2-Up | 4-Up).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CanvasViewMode {
     Original,
@@ -149,14 +194,14 @@ impl Tool {
             Tool::Text => "Text",
             Tool::Slice => "Slice",
             Tool::Hotspot => "Hotspot",
-            Tool::Picker => "Eyedropper",
+            Tool::Picker => "Color Picker",
             Tool::Fill => "Paint Bucket",
             Tool::Gradient => "Gradient",
         }
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum PanelId {
     Optimize,
     History,
@@ -328,7 +373,7 @@ impl RulerUnit {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum DockZone {
     RightOuter,
     RightInner,
@@ -336,7 +381,7 @@ pub enum DockZone {
     Floating,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PanelGroup {
     pub id: u64,
     pub tabs: Vec<PanelId>,
@@ -364,6 +409,7 @@ pub enum DragKind {
     Create,
     Move,
     MoveNode(usize),
+    MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
     GradientStart,
@@ -434,7 +480,7 @@ impl Default for PageSetupConfig {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ToolsDockMode {
     #[default]
     Left,
@@ -453,7 +499,12 @@ pub struct FireCraft {
     /// newest documents visible and fold the rest into the overflow menu.
     pub doc_tab_history: Vec<usize>,
     pub theme_mode: ThemeMode,
+    /// User-tweaked palette used when `theme_mode == ThemeMode::Custom`.
+    pub custom_palette: Palette,
     pub palette: Palette,
+    pub show_custom_theme_dialog: bool,
+    /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
+    pub clipboard_prefill: Option<(f32, f32)>,
     pub view_mode: CanvasViewMode,
     pub tool: Tool,
     /// The last distinct tool selected, used by the Previous Tool shortcut.
@@ -508,13 +559,26 @@ pub struct FireCraft {
     pub window_fullscreen: bool,
     pub panel_groups: Vec<PanelGroup>,
     pub next_panel_group_id: u64,
+    /// Last UI time (seconds) an automatic workspace snapshot was written.
+    pub last_persist: f64,
+    /// Workspace hash written during the last snapshot.
+    pub last_workspace_sig: u64,
+    /// Last `firecraft:dirty` flag value pushed to the browser.
+    pub last_dirty_flag: bool,
     pub dragging_panel: Option<PanelId>,
     pub dragging_group: Option<u64>,
     pub panel_title_rects: Vec<(u64, egui::Rect)>,
-    /// Open CS6 tool-group flyout: flattened group index and screen anchor.
+    /// Screen rects of floating panel windows recorded by the previous frame;
+    /// used by the canvas to ignore presses aimed at a floating window.
+    pub floating_window_rects: Vec<egui::Rect>,
+    /// Open tool-group flyout: flattened group index and screen anchor.
     pub tool_flyout: Option<(usize, egui::Pos2)>,
     /// Nodes placed by the Pen tool before the path is committed.
     pub pen_nodes: Vec<Vec2>,
+    /// Relative control handles for the in-progress Pen contour.
+    pub pen_handles: Vec<PathHandles>,
+    /// Anchor currently receiving a Pen drag handle, until its pointer release.
+    pub pen_drag_anchor: Option<usize>,
     /// Ask the canvas to take keyboard focus after a tab/view activation.
     pub focus_canvas: bool,
     pub workspace_preset: &'static str,
@@ -548,8 +612,9 @@ pub struct FireCraft {
     pub space_mode: String,
     pub alt_hand_pan: bool,
     pub canvas_size: Vec2,
-    /// Set when a view should be fitted once the canvas rect is known. Fitting at load time
-    /// used a stale/zero canvas size, so a demo opened at 960 px kept the 1360 px zoom.
+    /// Set when a view should be fitted once the canvas rect is known. Consumed at the top of
+    /// the next canvas frame, after `canvas_size` is set to the live rect, so the fit always
+    /// uses the real available size. Also set on launch so the canvas opens fitted.
     pub pending_fit: bool,
     pub cursor_doc_pos: Option<Vec2>,
     pub brush_size: f32,
@@ -598,14 +663,24 @@ pub struct FireCraft {
     pub new_command_name: String,
     pub new_doc_width: f32,
     pub new_doc_height: f32,
+    pub canvas_unit: constants::CanvasSizeUnit,
+    pub canvas_anchor: constants::CanvasAnchor,
+    pub canvas_constrain: bool,
+    pub canvas_size_original: (f32, f32),
     pub new_doc_dpi: u32,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
     pub show_file_dialog: bool,
+    pub file_dialog_needs_position: bool,
+    pub file_dialog_last_viewport_size: Option<Vec2>,
     pub file_mode: FileMode,
     pub file_dialog_dir: PathBuf,
     pub file_dialog_entries: Vec<PathBuf>,
     pub file_dialog_name: String,
+    pub file_dialog_export_quality: u8,
+    pub file_dialog_export_transparent_bg: bool,
+    /// Export scale in percent (25-400); 100 = same size as the page.
+    pub file_dialog_export_scale: u16,
     pub file_dialog_address: String,
     pub file_dialog_filter: String,
     pub file_dialog_type_filter: usize,
@@ -616,20 +691,29 @@ pub struct FireCraft {
     pub ai_model: String,
     pub ai_key: String,
     pub ai_prompt: String,
-    pub ai_response: String,
     pub ai_status: String,
     pub ai_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     pub show_ai_settings: bool,
+    pub ai_chat_open: bool,
+    pub ai_chat_messages: Vec<AiChatTurn>,
+    pub ai_context_scope: AiContextScope,
+    pub ai_include_context: bool,
     pub show_welcome: bool,
     pub dont_show_welcome_again: bool,
+    /// Host protocol: the app has announced itself ready to the WebOS shell.
+    #[cfg(target_arch = "wasm32")]
+    pub host_ready_sent: bool,
 }
 
 impl FireCraft {
     pub fn new(screenshot_path: Option<String>) -> Self {
         let theme_mode = ThemeMode::System;
-        let palette = theme::resolve(theme_mode);
+        let custom_palette = theme::DARK;
+        let palette = theme::resolve(theme_mode, &custom_palette);
         let mut initial_doc = Document::new(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
-        initial_doc.zoom = 0.50; // Fit 1920x1080 comfortably in the initial viewport
+        // Pre-first-frame fallback zoom; the first canvas frame fits the page to the live
+        // canvas rect via `pending_fit` (set below), so this is only seen for one frame.
+        initial_doc.zoom = 0.50;
         let mut app = Self {
             ctx: Context::default(),
             file_io: Box::new(files::FormatFileService),
@@ -638,7 +722,10 @@ impl FireCraft {
             active_doc: 0,
             doc_tab_history: vec![0],
             theme_mode,
+            custom_palette,
             palette,
+            show_custom_theme_dialog: false,
+            clipboard_prefill: None,
             view_mode: CanvasViewMode::Original,
             tool: Tool::Select,
             previous_tool: None,
@@ -689,15 +776,21 @@ impl FireCraft {
             panels_toggle_rect: None,
             full_screen_canvas: false,
             window_fullscreen: false,
-            // Expanded Mode is CS6's default workspace: one right dock with five
+            // Expanded Mode is the default workspace: one right dock with five
             // stacked tab-groups, the full main toolbar, and the Properties inspector.
             panel_groups: Self::default_panel_groups(),
             next_panel_group_id: 100,
+            last_persist: 0.0,
+            last_workspace_sig: 0,
+            last_dirty_flag: false,
             dragging_panel: None,
             dragging_group: None,
             panel_title_rects: Vec::new(),
+            floating_window_rects: Vec::new(),
             tool_flyout: None,
             pen_nodes: Vec::new(),
+            pen_handles: Vec::new(),
+            pen_drag_anchor: None,
             focus_canvas: false,
             workspace_preset: "Expanded Mode",
             anim_playing: false,
@@ -732,7 +825,7 @@ impl FireCraft {
             snap_to_objects: true,
             show_guides: true,
             show_slices: true,
-            pending_fit: false,
+            pending_fit: true,
             infinite_canvas: false,
             onion_skin: false,
             align_to_canvas: false,
@@ -787,14 +880,23 @@ impl FireCraft {
             new_command_name: String::new(),
             new_doc_width: constants::DEFAULT_WIDTH,
             new_doc_height: constants::DEFAULT_HEIGHT,
+            canvas_unit: constants::CanvasSizeUnit::Pixels,
+            canvas_anchor: constants::CanvasAnchor::CENTER,
+            canvas_constrain: false,
+            canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
             show_file_dialog: false,
+            file_dialog_needs_position: true,
+            file_dialog_last_viewport_size: None,
             file_mode: FileMode::Open,
             file_dialog_dir: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
             file_dialog_entries: Vec::new(),
             file_dialog_name: String::new(),
+            file_dialog_export_quality: 90,
+            file_dialog_export_transparent_bg: false,
+            file_dialog_export_scale: 100,
             file_dialog_address: String::new(),
             file_dialog_filter: String::new(),
             file_dialog_type_filter: 0,
@@ -806,13 +908,18 @@ impl FireCraft {
             ai_model: std::env::var("FIRECRAFT_AI_MODEL").unwrap_or_default(),
             ai_key: String::new(),
             ai_prompt: String::new(),
-            ai_response: String::new(),
             ai_status: "Configure an OpenAI-compatible endpoint to enable AI assistance."
                 .to_string(),
             ai_rx: None,
-            show_ai_settings: true,
+            show_ai_settings: false,
+            ai_chat_open: false,
+            ai_chat_messages: Vec::new(),
+            ai_context_scope: AiContextScope::Selection,
+            ai_include_context: true,
             show_welcome: false,
             dont_show_welcome_again: false,
+            #[cfg(target_arch = "wasm32")]
+            host_ready_sent: false,
         };
         app.create_default_button_symbol();
         app
@@ -904,8 +1011,8 @@ impl FireCraft {
         ]
     }
 
-    pub fn cs6_dual_column_groups() -> Vec<PanelGroup> {
-        // Exact dual-column right dock from screenshots/Fireworks_Layout_Design.jpg
+    pub fn dual_column_groups() -> Vec<PanelGroup> {
+        // Exact dual-column right dock
         vec![
             // Inner Right Column
             PanelGroup {
@@ -999,9 +1106,9 @@ impl FireCraft {
         ]
     }
 
-    pub fn cs6_all_panels_floating_groups() -> Vec<PanelGroup> {
-        // Exact multi-column snapped floating panels from screenshots/Fireworks-All_Window_Panels.jpg
-        let mut groups = Self::cs6_dual_column_groups();
+    pub fn all_panels_floating_groups() -> Vec<PanelGroup> {
+        // Exact multi-column snapped floating panels
+        let mut groups = Self::dual_column_groups();
         let floating_specs: &[(u64, PanelId, f32, f32, f32)] = &[
             (21, PanelId::ColorMixer, 290.0, 68.0, 128.0),
             (22, PanelId::Info, 290.0, 224.0, 96.0),
@@ -1050,9 +1157,9 @@ impl FireCraft {
                 self.show_bottom_inspector = true;
                 self.bottom_collapsed = false;
                 self.panel_groups = Self::default_panel_groups();
-                self.status = "Workspace set to CS6 Expanded Mode (Single Right Dock)".to_string();
+                self.status = "Workspace set to Expanded Mode (Single Right Dock)".to_string();
             }
-            "CS6 Dual-Column" => {
+            "Dual-Column" => {
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
@@ -1063,9 +1170,9 @@ impl FireCraft {
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
                 self.bottom_collapsed = false;
-                self.panel_groups = Self::cs6_dual_column_groups();
+                self.panel_groups = Self::dual_column_groups();
                 self.status =
-                    "Workspace set to CS6 Dual-Column Dock (Swatches/Color/Align + Optimize/Path/Layers)"
+                    "Workspace set to Dual-Column Dock (Swatches/Color/Align + Optimize/Path/Layers)"
                         .to_string();
             }
             "All Panels Floating" => {
@@ -1077,9 +1184,9 @@ impl FireCraft {
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
                 self.show_welcome = false;
-                self.panel_groups = Self::cs6_all_panels_floating_groups();
+                self.panel_groups = Self::all_panels_floating_groups();
                 self.status =
-                    "Opened all CS6 Window Panels (drag headers to snap, drag tabs to group, or click 📌 to dock)"
+                    "Opened all Window Panels (drag headers to snap, drag tabs to group, or click 📌 to dock)"
                         .to_string();
             }
             "Iconic Mode" => {
@@ -1410,7 +1517,7 @@ impl FireCraft {
     }
 
     /// Magnetically snaps a floating panel window (`group_id`) within 12px of other floating windows
-    /// or the canvas/dock edges (`screenshots/Fireworks-All_Window_Panels.jpg`).
+    /// or the canvas/dock edges.
     pub fn panel_group_height(group: &PanelGroup) -> f32 {
         crate::panels::geometry::group_height(group.collapsed, group.body_height)
     }
@@ -1513,6 +1620,29 @@ impl FireCraft {
             .collect();
         crate::panels::geometry::snap_pos(pos, size, bounds, &others)
     }
+    /// Freshly computed rectangles for every floating panel group, derived from app state
+    /// rather than the published previous-frame list. Used by the canvas guard so a freshly
+    /// unpinned window blocks canvas gestures in its very first frame, before the egui Area
+    /// that draws it has published its rect back to `floating_window_rects`.
+    pub fn floating_group_rects(&self) -> Vec<egui::Rect> {
+        self.panel_groups
+            .iter()
+            .filter(|g| g.zone == DockZone::Floating && !g.tabs.is_empty())
+            .map(|g| {
+                let collapsed = g.collapsed;
+                let fwidth = g.floating_width.max(160.0);
+                let fheight = if collapsed {
+                    24.0
+                } else {
+                    g.body_height + 28.0
+                };
+                egui::Rect::from_min_size(
+                    g.floating_pos,
+                    egui::Vec2::new(fwidth, fheight.max(60.0)),
+                )
+            })
+            .collect()
+    }
 
     pub fn selected_object(&self) -> Option<Obj> {
         let idx = self.selected?;
@@ -1550,6 +1680,52 @@ impl FireCraft {
         self.selected_set.clear();
         self.selected_path_nodes.clear();
         self.selected_extra_layers.clear();
+    }
+
+    /// Replace the selection with the picked `(layer, index)` objects, keeping any existing
+    /// selection when `union` is set. Objects in the primary layer land in `selected_set`;
+    /// the rest land in `selected_extra_layers`. When the primary layer ends up with no
+    /// picks, it is switched to the first extra layer so `selected` stays meaningful.
+    fn set_picked_selection(&mut self, picked: &[(usize, usize)], union: bool) {
+        let mut primary: Vec<usize> = Vec::new();
+        let mut extras: Vec<(usize, usize)> = Vec::new();
+        if union {
+            primary.extend(self.selected_set.iter().copied());
+            extras.extend(self.selected_extra_layers.iter().copied());
+        }
+        let primary_layer = self.selected_layer;
+        for &(li, oi) in picked {
+            if li == primary_layer {
+                if !primary.contains(&oi) {
+                    primary.push(oi);
+                }
+            } else {
+                let key = (li, oi);
+                if !extras.contains(&key) {
+                    extras.push(key);
+                }
+            }
+        }
+        // Rebalance: with no picks in the primary layer, make the first extra layer the
+        // primary so `selected` and primary-object interactions stay meaningful.
+        if primary.is_empty() && !extras.is_empty() {
+            let first_li = extras[0].0;
+            let mut new_primary = Vec::new();
+            let mut new_extras = Vec::new();
+            for (li, oi) in extras {
+                if li == first_li {
+                    new_primary.push(oi);
+                } else {
+                    new_extras.push((li, oi));
+                }
+            }
+            extras = new_extras;
+            primary = new_primary;
+            self.selected_layer = first_li;
+        }
+        self.selected_set = primary;
+        self.selected_extra_layers = extras;
+        self.selected = self.selected_set.last().copied();
     }
 
     pub fn push_object(&mut self, obj: Obj) -> usize {
@@ -1910,6 +2086,7 @@ impl FireCraft {
             return;
         }
         self.pen_nodes.push(doc_pos);
+        self.pen_handles.push(PathHandles::default());
         self.status = if self.pen_nodes.len() == 1 {
             "Pen: click to place the next point · double-click or Enter to finish · click the first point to close".to_string()
         } else {
@@ -1920,18 +2097,46 @@ impl FireCraft {
         };
     }
 
+    /// Update the symmetric control handles for the anchor being created by a Pen drag.
+    pub fn pen_update_active_handle(&mut self, doc_pos: Vec2) {
+        let Some(index) = self.pen_drag_anchor else {
+            return;
+        };
+        let Some(anchor) = self.pen_nodes.get(index).copied() else {
+            self.pen_drag_anchor = None;
+            return;
+        };
+        let Some(handles) = self.pen_handles.get_mut(index) else {
+            return;
+        };
+        *handles = PathHandles::from_symmetric_drag(doc_pos - anchor);
+    }
+
+    pub fn pen_end_active_handle_drag(&mut self) {
+        self.pen_drag_anchor = None;
+    }
+
     /// Commit the in-progress Pen contour. A closed contour needs three points; an open one
     /// needs two. Short or empty paths are discarded rather than creating degenerate objects.
     pub fn finish_pen_path(&mut self, closed: bool) {
         let closed = closed && self.pen_nodes.len() >= 3;
         if self.pen_nodes.len() < 2 {
             self.pen_nodes.clear();
+            self.pen_handles.clear();
+            self.pen_drag_anchor = None;
             return;
         }
         self.push_undo("Draw Path");
         let points = std::mem::take(&mut self.pen_nodes);
+        let mut handles = std::mem::take(&mut self.pen_handles);
+        handles.resize(points.len(), PathHandles::default());
+        self.pen_drag_anchor = None;
         let obj = Obj::new(
-            Shape::Path { points, closed },
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            },
             if closed { Some(self.fill) } else { None },
             Some(self.stroke),
         );
@@ -1944,7 +2149,7 @@ impl FireCraft {
         };
     }
 
-    /// Font families present in the active document, plus the CS6 built-in choices.
+    /// Font families present in the active document, plus the built-in choices.
     /// Menus use this instead of a fixed list so imported and edited documents surface
     /// the fonts they actually contain.
     pub fn text_font_families(&self) -> Vec<String> {
@@ -1967,7 +2172,7 @@ impl FireCraft {
     }
 
     /// Text sizes used by the active document, ordered and de-duplicated, followed by
-    /// CS6's common preset ladder. The menu marks the selected text's size.
+    /// The common preset ladder. The menu marks the selected text's size.
     pub fn text_sizes(&self) -> Vec<f32> {
         let mut sizes = Vec::new();
         for layer in &self.doc.page().layers {
@@ -2081,6 +2286,22 @@ impl FireCraft {
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
                 if self.tool == Tool::Subselect
+                    && let Some((node_idx, incoming)) =
+                        canvas::hit_test_path_control_handle(self, raw_doc_pos)
+                {
+                    self.selected_path_nodes.clear();
+                    self.selected_path_nodes.push(node_idx);
+                    self.push_undo("Move Path Handle");
+                    self.drag = Some(Drag {
+                        kind: DragKind::MovePathHandle(node_idx, incoming),
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
+                    return;
+                }
+                if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
                     && let Shape::Path { points, .. } = &obj.kind
                 {
@@ -2154,14 +2375,48 @@ impl FireCraft {
                 let hit = canvas::hit_test(self, raw_doc_pos);
                 match hit {
                     Some((layer, index)) => {
-                        if shift || ctrl {
+                        if (shift || ctrl) && !alt {
+                            // Compose the multi-selection across layers without starting a
+                            // move drag: shift/ctrl+click toggles membership in place.
                             if self.selected_layer != layer {
-                                self.selected_layer = layer;
-                                self.select_single(Some(index));
+                                // Cross-layer toggle: add/remove in the extras, never collapse.
+                                let existing = self
+                                    .selected_extra_layers
+                                    .iter()
+                                    .position(|&(li, oi)| li == layer && oi == index);
+                                if let Some(pos) = existing {
+                                    self.selected_extra_layers.remove(pos);
+                                } else {
+                                    self.selected_extra_layers.push((layer, index));
+                                }
+                                // Promote the first extra layer to primary when the primary
+                                // layer holds no picks.
+                                if self.selected_set.is_empty()
+                                    && !self.selected_extra_layers.is_empty()
+                                {
+                                    let first_li = self.selected_extra_layers[0].0;
+                                    let mut new_primary = Vec::new();
+                                    let mut new_extras = Vec::new();
+                                    for (li, oi) in self.selected_extra_layers.drain(..) {
+                                        if li == first_li {
+                                            new_primary.push(oi);
+                                        } else {
+                                            new_extras.push((li, oi));
+                                        }
+                                    }
+                                    self.selected_extra_layers = new_extras;
+                                    self.selected_set = new_primary;
+                                    self.selected_layer = first_li;
+                                }
+                                self.selected = self.selected_set.last().copied();
                             } else {
                                 self.toggle_select(index);
                             }
-                            self.status = format!("{} object(s) selected", self.selected_set.len());
+                            self.status = format!(
+                                "{} object(s) selected",
+                                self.selected_set.len() + self.selected_extra_layers.len()
+                            );
+                            return;
                         } else if !self.is_selected(index) || self.selected_layer != layer {
                             self.selected_layer = layer;
                             self.select_single(Some(index));
@@ -2787,6 +3042,24 @@ impl FireCraft {
                     }
                 });
             }
+            DragKind::MovePathHandle(node_idx, incoming) => {
+                drag.current = doc_pos;
+                self.with_selected_mut(|obj| {
+                    if let Shape::Path {
+                        points, handles, ..
+                    } = &mut obj.kind
+                        && let (Some(anchor), Some(handle)) =
+                            (points.get(node_idx).copied(), handles.get_mut(node_idx))
+                    {
+                        let offset = doc_pos - anchor;
+                        if incoming {
+                            handle.incoming = offset;
+                        } else {
+                            handle.outgoing = offset;
+                        }
+                    }
+                });
+            }
             DragKind::Move => {
                 let delta = doc_pos - drag.current;
                 drag.current = doc_pos;
@@ -2963,15 +3236,14 @@ impl FireCraft {
         }
         match drag.kind {
             DragKind::Lasso => {
-                let mut picked_set = if shift {
-                    self.selected_set.clone()
-                } else {
-                    Vec::new()
-                };
+                let mut picked: Vec<(usize, usize)> = Vec::new();
                 if drag.path.len() >= 3 {
                     let page = self.doc.page();
-                    if let Some(layer) = page.layers.get(self.selected_layer) {
-                        for (index, obj) in layer.objects.iter().enumerate() {
+                    for (li, layer) in page.layers.iter().enumerate() {
+                        if !layer.visible || layer.locked {
+                            continue;
+                        }
+                        for (oi, obj) in layer.objects.iter().enumerate() {
                             if !obj.visible || obj.locked {
                                 continue;
                             }
@@ -2979,24 +3251,19 @@ impl FireCraft {
                                 let center = (a + b) * 0.5;
                                 let corners =
                                     [center, a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
-                                if corners.iter().any(|&pt| point_in_polygon(pt, &drag.path))
-                                    && !picked_set.contains(&index)
-                                {
-                                    picked_set.push(index);
+                                if corners.iter().any(|&pt| point_in_polygon(pt, &drag.path)) {
+                                    picked.push((li, oi));
                                 }
                             }
                         }
                     }
                 } else if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    self.selected_layer = layer;
-                    if !picked_set.contains(&index) {
-                        picked_set.push(index);
-                    }
+                    picked.push((layer, index));
                 }
-                self.selected = picked_set.last().copied();
-                self.selected_set = picked_set;
-                self.status = if !self.selected_set.is_empty() {
-                    format!("Lasso selected {} object(s)", self.selected_set.len())
+                self.set_picked_selection(&picked, shift);
+                let total = self.selected_set.len() + self.selected_extra_layers.len();
+                self.status = if total > 0 {
+                    format!("Lasso selected {total} object(s)")
                 } else {
                     "Lasso: no objects inside loop".to_string()
                 };
@@ -3008,17 +3275,12 @@ impl FireCraft {
                     self.crop_canvas_to_rect(lo, hi);
                     return;
                 }
-                let mut picked_set = if shift {
-                    self.selected_set.clone()
-                } else {
-                    Vec::new()
-                };
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
                 let oval = self.tool == Tool::OvalMarquee;
-                if oval && !is_box {
+                let mut picked: Vec<(usize, usize)> = Vec::new();
+                if !is_box {
                     if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                        self.selected_layer = layer;
-                        picked_set.push(index);
+                        picked.push((layer, index));
                     }
                 } else {
                     let center = (lo + hi) * 0.5;
@@ -3028,8 +3290,11 @@ impl FireCraft {
                         d.x * d.x + d.y * d.y <= 1.0
                     };
                     let page = self.doc.page();
-                    if let Some(layer) = page.layers.get(self.selected_layer) {
-                        for (index, obj) in layer.objects.iter().enumerate() {
+                    for (li, layer) in page.layers.iter().enumerate() {
+                        if !layer.visible || layer.locked {
+                            continue;
+                        }
+                        for (oi, obj) in layer.objects.iter().enumerate() {
                             if !obj.visible || obj.locked {
                                 continue;
                             }
@@ -3048,25 +3313,16 @@ impl FireCraft {
                                     b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y
                                 };
                                 if hit {
-                                    if !picked_set.contains(&index) {
-                                        picked_set.push(index);
-                                    }
-                                    if !is_box {
-                                        break;
-                                    }
+                                    picked.push((li, oi));
                                 }
                             }
                         }
                     }
                 }
-                self.selected = picked_set.last().copied();
-                self.selected_set = picked_set;
-                self.status = if !self.selected_set.is_empty() {
-                    format!(
-                        "{} selected {} object(s)",
-                        self.tool.name(),
-                        self.selected_set.len()
-                    )
+                self.set_picked_selection(&picked, shift);
+                let total = self.selected_set.len() + self.selected_extra_layers.len();
+                self.status = if total > 0 {
+                    format!("{} selected {} object(s)", self.tool.name(), total)
                 } else {
                     "Nothing selected".to_string()
                 };
@@ -3152,6 +3408,7 @@ impl FireCraft {
                     Shape::Path {
                         points: drag.path,
                         closed: false,
+                        handles: vec![],
                     },
                     None,
                     Some(stroke),
@@ -3256,6 +3513,60 @@ impl FireCraft {
 
     /// Saves every dirty document that already has a file path. Untitled documents cannot be
     /// saved without asking for a path, so they are reported rather than silently discarded.
+    /// Pixel size of an image the clipboard currently holds, if any. Uses the OS
+    /// clipboard for native images and an internal FireCraft copy otherwise.
+    pub fn clipboard_image_size(&self) -> Option<(f32, f32)> {
+        // Native clipboard image (Win+Shift+S screenshot, browser Copy Image, etc.)
+        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+        {
+            if let Ok(mut cb) = arboard::Clipboard::new()
+                && let Ok(img) = cb.get_image()
+                && img.width > 0
+                && img.height > 0
+            {
+                return Some((img.width as f32, img.height as f32));
+            }
+        }
+        #[cfg(any(target_arch = "wasm32", test))]
+        {
+            let _ = ();
+        }
+        // Internal FireCraft copy: size of the bounding box of copied objects.
+        if !self.clipboard_set.is_empty() {
+            let mut lo = Vec2::splat(f32::MAX);
+            let mut hi = Vec2::splat(f32::MIN);
+            for obj in &self.clipboard_set {
+                if let Some((o_lo, o_hi)) = obj.bounds() {
+                    lo = lo.min(o_lo);
+                    hi = hi.max(o_hi);
+                }
+            }
+            if lo.x <= hi.x
+                && lo.y <= hi.y
+                && (hi.x - lo.x).abs() > 0.5
+                && (hi.y - lo.y).abs() > 0.5
+            {
+                return Some((hi.x - lo.x, hi.y - lo.y));
+            }
+        }
+        None
+    }
+
+    /// Open the New Document dialog, pre-sizing it to the clipboard image when one
+    /// is available. The caller should show the dialog after this returns.
+    pub fn open_new_document_dialog(&mut self) {
+        let clipboard_size = self.clipboard_image_size();
+        if let Some((w, h)) = clipboard_size {
+            self.new_doc_width = w.round().max(1.0);
+            self.new_doc_height = h.round().max(1.0);
+            self.clipboard_prefill = Some((w, h));
+            self.status = format!("New Document pre-sized to clipboard ({:.0}×{:.0} px)", w, h);
+        } else {
+            self.clipboard_prefill = None;
+        }
+        self.show_new_dialog = true;
+    }
+
     pub fn new_document(&mut self, width: f32, height: f32) {
         self.new_document_with_options(
             width,
@@ -3290,6 +3601,8 @@ impl FireCraft {
         self.redo.clear();
         self.textures.clear();
         self.current_path = None;
+        // Frame the new canvas to the window so a resized document is visible immediately.
+        self.pending_fit = true;
         self.status = format!("New document: {width:.0} × {height:.0} px @ {dpi} dpi");
     }
 
@@ -3310,11 +3623,41 @@ impl FireCraft {
     pub fn open_canvas_size_dialog(&mut self) {
         self.new_doc_width = self.doc.page().width;
         self.new_doc_height = self.doc.page().height;
+        self.canvas_size_original = (
+            self.doc.page().width.max(1.0),
+            self.doc.page().height.max(1.0),
+        );
         self.show_canvas_size_dialog = true;
     }
 
     pub fn resize_canvas(&mut self, width: f32, height: f32) {
+        self.resize_canvas_anchored(width, height, constants::CanvasAnchor::TOP_LEFT);
+    }
+
+    /// Resize the canvas keeping the chosen anchor point fixed (the
+    /// Canvas Size anchor). Objects translate by the residual so the anchor
+    /// point stays exactly in place; `TOP_LEFT` preserves top-left placement.
+    pub fn resize_canvas_anchored(
+        &mut self,
+        width: f32,
+        height: f32,
+        anchor: constants::CanvasAnchor,
+    ) {
         self.push_undo("Canvas Size");
+        let page = self.doc.page_mut();
+        let delta_w = width - page.width;
+        let delta_h = height - page.height;
+        let tx = delta_w * anchor.fx;
+        let ty = delta_h * anchor.fy;
+        if tx.abs() > 0.001 || ty.abs() > 0.001 {
+            let offset = Vec2::new(tx, ty);
+            for layer in &mut page.layers {
+                for obj in &mut layer.objects {
+                    obj.translate(offset);
+                }
+            }
+            page.sync_state();
+        }
         self.doc.width = width;
         self.doc.height = height;
         let page = self.doc.page_mut();
@@ -3426,6 +3769,8 @@ impl FireCraft {
         page.sync_state();
         self.doc.width = new_w;
         self.doc.height = new_h;
+        // Reframe the view to the fitted canvas so the result is visible immediately.
+        self.pending_fit = true;
         self.status = format!("Fit canvas to {new_w:.0} × {new_h:.0} px");
     }
 
@@ -3456,15 +3801,42 @@ impl FireCraft {
     }
 
     pub fn estimated_export_kb(&self) -> usize {
-        let pixels = (self.doc.page().width * self.doc.page().height) as usize;
+        // Preview estimate for the optimize panel: keyed off the Optimize dialog's format key.
+        self.estimated_kb_for(self.doc.optimize.format.as_str(), self.doc.optimize.quality)
+    }
+
+    /// Estimate for the export dialog, keyed off the file format chosen there so the
+    /// displayed size matches the format the user is about to save.
+    pub fn estimated_export_kb_for(&self, format: crate::formats::Format, quality: u8) -> usize {
+        let key = match format {
+            crate::formats::Format::Png => "PNG32",
+            crate::formats::Format::Jpeg => "JPEG - Better Quality",
+            crate::formats::Format::Gif | crate::formats::Format::Ico => "PNG8",
+            crate::formats::Format::WebP => "JPEG - Smaller File",
+            crate::formats::Format::Bmp | crate::formats::Format::Tiff => "PNG32",
+            crate::formats::Format::Svg | crate::formats::Format::Html => "SVG Vector",
+            crate::formats::Format::Avif
+            | crate::formats::Format::Heic
+            | crate::formats::Format::Psd
+            | crate::formats::Format::Ai => "PNG32",
+        };
+        self.estimated_kb_for(key, quality)
+    }
+
+    fn estimated_kb_for(&self, format_key: &str, quality: u8) -> usize {
+        // Rough sizing heuristic; scale each page dimension by the export scale.
+        let scale = self.file_dialog_export_scale as f32 / 100.0;
+        let (w, h) = (
+            self.doc.page().width * scale,
+            self.doc.page().height * scale,
+        );
+        let pixels = (w * h) as usize;
         let obj_factor = self.doc.total_objects_on_page().max(1) * 3;
-        let base = match self.doc.optimize.format.as_str() {
+        let base = match format_key {
             "PNG32" => pixels / 3200 + obj_factor,
             "PNG24" => pixels / 4000 + obj_factor,
             "PNG8" | "GIF WebSnap 128" => pixels / 7500 + obj_factor,
-            "JPEG - Better Quality" => {
-                (pixels / 6000) * (self.doc.optimize.quality as usize).max(10) / 80
-            }
+            "JPEG - Better Quality" => (pixels / 6000) * (quality as usize).max(10) / 80,
             "JPEG - Smaller File" => pixels / 11000,
             "SVG Vector" | "HTML5 + Images" => obj_factor.max(2),
             _ => pixels / 4500 + obj_factor,
@@ -3520,7 +3892,7 @@ impl FireCraft {
         self.status = format!("Created document from template: {title}");
     }
 
-    /// Populate the active page with a rich Fireworks CS6 vector + live-effect + web slice showcase.
+    /// Populate the active page with a rich vector + live-effect + web slice showcase.
     pub fn load_demo_showcase(&mut self) {
         self.push_undo("Load Demo Showcase");
         let (w, h) = (self.doc.page().width, self.doc.page().height);
@@ -3530,13 +3902,16 @@ impl FireCraft {
         self.selected_layer = 0;
         self.select_single(None);
         self.pending_fit = true;
-        self.status = "Loaded FireCraft Studio 1920×1080 Brand & Feature Showcase".to_string();
+        self.status = "Loaded FireCraft 1920×1080 Brand & Feature Showcase".to_string();
     }
 
     // ---- File Browser & I/O ------------------------------------------------
 
     pub fn begin_file_dialog(&mut self, mode: FileMode) {
         self.file_mode = mode;
+        self.file_dialog_export_quality = self.doc.optimize.quality;
+        self.file_dialog_export_transparent_bg = self.doc.page().transparent_bg;
+        self.file_dialog_export_scale = 100;
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
             self.show_file_dialog = false;
@@ -3570,6 +3945,7 @@ impl FireCraft {
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| self.file_dialog_dir.clone());
         self.set_file_dialog_dir(dir);
+        self.file_dialog_needs_position = true;
         self.show_file_dialog = true;
     }
 
@@ -3588,12 +3964,195 @@ impl FireCraft {
         self.file_dialog_entries = entries;
     }
 
+    /// Handle one validated host-initiated request. Every request type replies with a
+    /// correlated `requestId`; outcomes are also queued as typed notifications the shell
+    /// uses for restore (`opened`), autosave (`applied`), and save dialogs (`png`/`document`).
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub fn handle_host_request(
+        &mut self,
+        request: &crate::host_client::HostRequest,
+    ) -> crate::host_client::HostReply {
+        use crate::host_client::{HostNotification, HostReply, HostRequestType};
+        let request_id = request.request_id.as_deref();
+        match request.message_type {
+            HostRequestType::Ping => {
+                crate::queue_host_notification(HostNotification::ready());
+                HostReply::ok(request_id)
+            }
+            HostRequestType::OpenDocument => {
+                let Some(bytes) = request.document_bytes.as_ref() else {
+                    let error = "openDocument requires bytes";
+                    crate::queue_host_notification(HostNotification::opened(false, Some(error)));
+                    return HostReply::error(request_id, error);
+                };
+                match self.open_browser_file(FileMode::Open, "document.fw.png", bytes) {
+                    Ok(()) => {
+                        crate::queue_host_notification(HostNotification::opened(true, None));
+                        HostReply::ok(request_id)
+                    }
+                    Err(error) => {
+                        crate::queue_host_notification(HostNotification::opened(
+                            false,
+                            Some(&error),
+                        ));
+                        HostReply::error(request_id, error)
+                    }
+                }
+            }
+            HostRequestType::Apply => self.apply_host_request(request),
+            HostRequestType::ExportPng => {
+                match crate::formats::save_bytes(
+                    &self.doc,
+                    std::path::Path::new("firecraft-export.png"),
+                ) {
+                    Ok(bytes) => {
+                        crate::queue_host_notification(HostNotification::png(bytes.clone()));
+                        HostReply::ok_bytes(request_id, bytes)
+                    }
+                    Err(error) => HostReply::error(request_id, error),
+                }
+            }
+            HostRequestType::ExportDocument => {
+                match crate::formats::save_bytes(
+                    &self.doc,
+                    std::path::Path::new("firecraft-document.fw.png"),
+                ) {
+                    Ok(bytes) => {
+                        crate::queue_host_notification(HostNotification::document(bytes.clone()));
+                        HostReply::ok_bytes(request_id, bytes)
+                    }
+                    Err(error) => HostReply::error(request_id, error),
+                }
+            }
+        }
+    }
+
+    /// Apply a host-requested command and reply. `object.createPath` is the payload-aware
+    /// bridge command the WebOS probe drives; any other catalog command runs through the
+    /// canonical registry (same commands the CLI/MCP/palette use) and ignores the payload.
+    #[cfg(any(target_arch = "wasm32", test))]
+    fn apply_host_request(
+        &mut self,
+        request: &crate::host_client::HostRequest,
+    ) -> crate::host_client::HostReply {
+        use crate::host_client::{HostNotification, HostReply};
+        let request_id = request.request_id.as_deref();
+        let name = request.apply_name.as_deref().unwrap_or("");
+        let outcome: std::result::Result<String, String> = if name == "object.createPath" {
+            match request.apply_payload.as_ref() {
+                Some(payload) => self.create_path_from_payload(payload),
+                None => Err("object.createPath requires a payload".to_string()),
+            }
+        } else {
+            crate::mcp::execute_catalog_command(self, name)
+        };
+        match outcome {
+            Ok(_message) => {
+                crate::queue_host_notification(HostNotification::applied(true, None));
+                HostReply::ok(request_id)
+            }
+            Err(error) => {
+                crate::queue_host_notification(HostNotification::applied(false, Some(&error)));
+                HostReply::error(request_id, error)
+            }
+        }
+    }
+
+    /// Create an object from the WebOS `object.createPath` payload.
+    ///
+    /// Recognized fields: `kind` (`"rect"` | `"ellipse"`), `x`, `y`, `width`, `height`,
+    /// optional `corner_radius` (rect only), `page` (0-based index) and `layer`
+    /// (0-based index). `cell` is accepted for legacy forward compatibility and ignored.
+    #[cfg(any(target_arch = "wasm32", test))]
+    fn create_path_from_payload(&mut self, payload: &serde_json::Value) -> Result<String, String> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct PathCommandPayload {
+            kind: String,
+            x: f32,
+            y: f32,
+            width: f32,
+            height: f32,
+            #[serde(default)]
+            corner_radius: f32,
+            #[serde(default)]
+            page: Option<usize>,
+            #[serde(default)]
+            layer: Option<usize>,
+            #[serde(default)]
+            cell: Option<usize>, // legacy WebOS field; accepted, ignored
+        }
+
+        let payload: PathCommandPayload = serde_json::from_value(payload.clone())
+            .map_err(|e| format!("object.createPath: invalid payload: {e}"))?;
+        let _cell = payload.cell; // legacy field, accepted for forward compatibility and ignored
+
+        if !payload.x.is_finite() || !payload.y.is_finite() {
+            return Err("object.createPath: x and y must be finite".to_string());
+        }
+        if !payload.width.is_finite()
+            || !payload.height.is_finite()
+            || payload.width <= 0.0
+            || payload.height <= 0.0
+        {
+            return Err(
+                "object.createPath: width and height must be finite and positive".to_string(),
+            );
+        }
+        if let Some(page) = payload.page {
+            if page >= self.doc.pages.len() {
+                return Err(format!(
+                    "object.createPath: page {page} out of range (0..{})",
+                    self.doc.pages.len()
+                ));
+            }
+            self.doc.current_page = page;
+        }
+        let layer_count = self.doc.page().layers.len();
+        if let Some(layer) = payload.layer {
+            if layer >= layer_count {
+                return Err(format!(
+                    "object.createPath: layer {layer} out of range (0..{layer_count})"
+                ));
+            }
+            self.selected_layer = layer;
+        }
+
+        let lo = egui::Vec2::new(payload.x, payload.y);
+        let hi = egui::Vec2::new(payload.x + payload.width, payload.y + payload.height);
+        let kind = match payload.kind.as_str() {
+            "rect" => Shape::Rect {
+                min: lo,
+                max: hi,
+                corner_radius: payload.corner_radius.max(0.0),
+                filled: true,
+            },
+            "ellipse" => Shape::Ellipse {
+                center: (lo + hi) / 2.0,
+                radius: (hi - lo) / 2.0,
+                filled: true,
+            },
+            other => {
+                return Err(format!(
+                    "object.createPath: unsupported kind '{other}' (expected 'rect' or 'ellipse')"
+                ));
+            }
+        };
+        let obj = Obj::new(kind, Some(self.fill), None);
+        self.push_undo("Create host path");
+        self.push_object(obj);
+        Ok("created object".to_string())
+    }
+
     pub fn commit_file_dialog(&mut self) {
         if self.file_dialog_name.trim().is_empty() {
             self.status = "No file name given".to_string();
             return;
         }
         let path = self.file_dialog_dir.join(self.file_dialog_name.trim());
+        let export_quality = self.file_dialog_export_quality;
+        let export_transparent_bg = self.file_dialog_export_transparent_bg;
+        let export_scale = self.file_dialog_export_scale;
         let result = match self.file_mode {
             #[cfg(target_arch = "wasm32")]
             FileMode::Open | FileMode::Import => {
@@ -3602,7 +4161,12 @@ impl FireCraft {
             #[cfg(target_arch = "wasm32")]
             FileMode::Save => self.save_browser_file(&path, true),
             #[cfg(target_arch = "wasm32")]
-            FileMode::Export => self.save_browser_file(&path, false),
+            FileMode::Export => self.export_browser_file_with_options(
+                &path,
+                export_quality,
+                export_transparent_bg,
+                export_scale,
+            ),
             #[cfg(not(target_arch = "wasm32"))]
             FileMode::Open => self
                 .run_file_intent(FileIntent::Open(path.clone()))
@@ -3614,7 +4178,12 @@ impl FireCraft {
             #[cfg(not(target_arch = "wasm32"))]
             FileMode::Import => self.import_path(&path),
             #[cfg(not(target_arch = "wasm32"))]
-            FileMode::Export => self.export_to(&path),
+            FileMode::Export => self.export_to_with_options(
+                &path,
+                export_quality,
+                export_transparent_bg,
+                export_scale,
+            ),
         };
         if result.is_ok() {
             self.show_file_dialog = false;
@@ -4033,6 +4602,79 @@ impl FireCraft {
         };
     }
 
+    /// Builds the editor-context block sent with the prompt. Honest about what it
+    /// knows: Selection scope falls back to a document summary when nothing is
+    /// selected, and RAG/memory retrieval is not wired up — the context is purely
+    /// structural editor metadata, never fabricated retrieval results.
+    pub fn ai_context_summary(&self) -> String {
+        let page = self.doc.page();
+        let mut parts = Vec::new();
+        match self.ai_context_scope {
+            AiContextScope::Selection => {
+                if let Some(obj) = self.selected_object() {
+                    parts.push(format!(
+                        "Selection: {} ({}) at bounds {:?}, fill {:?}, stroke {:?}, opacity {:.0}%, {} live filter(s).",
+                        obj.name,
+                        obj.type_label(),
+                        obj.bounds(),
+                        obj.fill,
+                        obj.stroke,
+                        obj.opacity * 100.0,
+                        obj.effects.len()
+                    ));
+                } else {
+                    parts.push(format!(
+                        "No object selected. Document '{}' is {:.0}x{:.0} px at {} dpi with {} layer(s) and {} state(s).",
+                        self.doc.name,
+                        page.width,
+                        page.height,
+                        self.doc.dpi,
+                        page.layers.len(),
+                        page.states.len()
+                    ));
+                }
+            }
+            AiContextScope::Page => {
+                parts.push(format!(
+                    "Page '{}' — {:.0}x{:.0} px at {} ppi, {} layer(s), {} object(s), {} state(s), {} background.",
+                    self.doc.name,
+                    page.width,
+                    page.height,
+                    self.doc.dpi,
+                    page.layers.len(),
+                    self.doc.total_objects_on_page(),
+                    page.states.len(),
+                    if page.transparent_bg { "transparent" } else { "opaque" },
+                ));
+            }
+            AiContextScope::Document => {
+                parts.push(format!(
+                    "Document '{}' — page {:.0}x{:.0} px at {} ppi, {} layer(s), {} object(s), {} state(s).",
+                    self.doc.name,
+                    page.width,
+                    page.height,
+                    self.doc.dpi,
+                    page.layers.len(),
+                    self.doc.total_objects_on_page(),
+                    page.states.len(),
+                ));
+                let layer_names: Vec<&str> = page
+                    .layers
+                    .iter()
+                    .take(8)
+                    .map(|l| l.name.as_str())
+                    .collect();
+                if !layer_names.is_empty() {
+                    parts.push(format!("Layers: {}", layer_names.join(", ")));
+                }
+                if let Some(obj) = self.selected_object() {
+                    parts.push(format!("Selection: {} ({})", obj.name, obj.type_label()));
+                }
+            }
+        }
+        parts.join("\n")
+    }
+
     pub fn ai_key_present(&self) -> bool {
         !self.ai_key.trim().is_empty()
             || std::env::var("FIRECRAFT_AI_API_KEY")
@@ -4070,28 +4712,26 @@ impl FireCraft {
             return;
         }
         let model = self.ai_model.trim().to_string();
-        let context = match self.selected_object() {
-            Some(obj) => format!(
-                "Selection: {} ({}) at bounds {:?}, fill {:?}, stroke {:?}, opacity {:.0}%, {} live filter(s).",
-                obj.name,
-                obj.type_label(),
-                obj.bounds(),
-                obj.fill,
-                obj.stroke,
-                obj.opacity * 100.0,
-                obj.effects.len()
-            ),
-            None => format!(
-                "No object selected. Document '{}' is {:.0}x{:.0} px at {} dpi with {} layer(s) and {} state(s).",
-                self.doc.name,
-                self.doc.page().width,
-                self.doc.page().height,
-                self.doc.dpi,
-                self.doc.page().layers.len(),
-                self.doc.page().states.len()
-            ),
+        // Push the user turn up front so the transcript reflects the send even while
+        // the request is in flight; failures are recorded as an assistant-side note.
+        self.ai_chat_messages.push(AiChatTurn {
+            role: AiChatRole::User,
+            text: prompt.clone(),
+        });
+        if self.ai_chat_messages.len() > 40 {
+            let excess = self.ai_chat_messages.len() - 40;
+            self.ai_chat_messages.drain(0..excess);
+        }
+        let context = if self.ai_include_context {
+            self.ai_context_summary()
+        } else {
+            String::new()
         };
-        let user_content = format!("{prompt}\n\nEditor context:\n{context}");
+        let user_content = if context.is_empty() {
+            prompt
+        } else {
+            format!("{prompt}\n\nEditor context:\n{context}")
+        };
         let payload = format!(
             "{{\"model\":{},\"messages\":[{{\"role\":\"system\",\"content\":{}}},{{\"role\":\"user\",\"content\":{}}}]}}",
             json_escape(&model),
@@ -4157,17 +4797,41 @@ impl FireCraft {
         });
     }
 
+    pub fn clear_ai_chat(&mut self) {
+        self.ai_chat_messages.clear();
+        self.ai_prompt.clear();
+        self.ai_status = "Transcript cleared.".to_string();
+    }
+
+    /// Sends the current prompt through the configured endpoint and records the
+    /// transcript. Prompt text is consumed; failures surface as an assistant-side
+    /// error turn so the widget never shows a phantom success.
+    pub fn send_ai_chat_prompt(&mut self) {
+        if self.ai_prompt.trim().is_empty() {
+            self.ai_status = "Enter a question or instruction first.".to_string();
+            return;
+        }
+        self.start_ai_request();
+    }
+
     pub fn poll_ai(&mut self) {
         let Some(rx) = &self.ai_rx else {
             return;
         };
         match rx.try_recv() {
             Ok(Ok(text)) => {
-                self.ai_response = text;
+                self.ai_chat_messages.push(AiChatTurn {
+                    role: AiChatRole::Assistant,
+                    text,
+                });
                 self.ai_status = "Response received.".to_string();
                 self.ai_rx = None;
             }
             Ok(Err(err)) => {
+                self.ai_chat_messages.push(AiChatTurn {
+                    role: AiChatRole::Assistant,
+                    text: format!("[request failed] {err}"),
+                });
                 self.ai_status = err;
                 self.ai_rx = None;
             }
@@ -4234,10 +4898,7 @@ impl FireCraft {
         self.status = self.update_status.clone();
     }
 
-    pub fn open_update_release_page(&self) {
-        let url = self.update_release_url.as_deref().unwrap_or(
-            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest",
-        );
+    pub fn open_external_url(&self, url: &str) {
         #[cfg(target_os = "windows")]
         {
             let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
@@ -4254,16 +4915,42 @@ impl FireCraft {
         }
     }
 
+    pub fn open_update_release_page(&self) {
+        let url = self.update_release_url.as_deref().unwrap_or(
+            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest",
+        );
+        self.open_external_url(url);
+    }
+
     pub fn set_theme(&mut self, mode: ThemeMode) {
         self.theme_mode = mode;
-        self.palette = theme::resolve(mode);
+        self.palette = theme::resolve(mode, &self.custom_palette);
         self.status = format!("Theme: {}", mode.label());
+    }
+
+    /// Apply a tweaked custom palette to the app and switch to Custom mode.
+    pub fn apply_custom_palette(&mut self, palette: Palette) {
+        self.custom_palette = palette;
+        self.theme_mode = ThemeMode::Custom;
+        self.palette = palette;
+        self.status = "Theme: Custom".to_string();
     }
 }
 
 impl eframe::App for FireCraft {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         crate::layout::show(ui, self);
+        let ctx = ui.ctx().clone();
+        let now = ctx.input(|i| i.time);
+        crate::persistence::maybe_persist(self, now);
+        if crate::persistence::has_pending_changes(self, now) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&glow::Context>) {
+        // Flush the workspace snapshot once, at quit, so nothing is lost.
+        crate::persistence::save(self);
     }
 
     /// Keep the native backbuffer the same dark tone as the workspace. Without this the default
@@ -4420,7 +5107,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn initial_status_does_not_claim_complete_fireworks_feature_parity() {
+    fn initial_status_does_not_claim_complete_feature_parity() {
         let app = FireCraft::new(None);
         let wasm_shell = include_str!("../index.html");
 
@@ -4530,7 +5217,7 @@ mod tests {
         assert!(app.pen_nodes.is_empty());
         let obj = app.selected_object().expect("committed path is selected");
         match obj.kind {
-            Shape::Path { points, closed } => {
+            Shape::Path { points, closed, .. } => {
                 assert_eq!(points.len(), 3);
                 assert!(closed);
             }
@@ -4938,6 +5625,28 @@ mod tests {
     }
 
     #[test]
+    fn floating_group_rects_reports_unpinned_group_without_published_rects() {
+        // The canvas guard must see a freshly-unpinned window in the same frame it became
+        // floating, before the egui Area has published its rect back to
+        // `floating_window_rects` (which is empty the first frame).
+        let mut app = FireCraft::new(None);
+        let gid = app.panel_groups[0].id;
+        app.move_group_to_zone(gid, DockZone::Floating, Some(egui::pos2(120.0, 80.0)));
+        assert!(app.floating_window_rects.is_empty());
+        let rects = app.floating_group_rects();
+        assert_eq!(rects.len(), 1, "only the floating group is reported");
+        let r = rects[0];
+        assert_eq!(r.min, egui::pos2(120.0, 80.0));
+        assert!(r.width() >= 160.0 && r.height() >= 60.0);
+        assert!(r.contains(egui::pos2(130.0, 95.0)));
+        // A docked group must not leak into the fresh set.
+        assert!(!rects.iter().any(|r| r.min.x < 100.0));
+        // Pinned back to the dock, the group disappears from the fresh set.
+        app.move_group_to_zone(gid, DockZone::RightOuter, None);
+        assert!(app.floating_group_rects().is_empty());
+    }
+
+    #[test]
     fn select_all_and_delete_across_layers() {
         let mut app = FireCraft::new(None);
         app.insert_auto_shape(AutoShapeKind::RoundedRect);
@@ -5138,7 +5847,7 @@ mod tests {
         app.convert_selected_to_path();
         assert!(matches!(
             app.selected_object().unwrap().kind,
-            Shape::Path { ref points, closed: true } if points.len() == 16
+            Shape::Path { ref points, closed: true, .. } if points.len() == 16
         ));
 
         app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
@@ -5380,6 +6089,7 @@ mod tests {
             Shape::Path {
                 points: vec![Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)],
                 closed: false,
+                handles: vec![],
             },
             None,
             Some(Color32::BLACK),
@@ -5388,6 +6098,7 @@ mod tests {
             Shape::Path {
                 points: vec![Vec2::new(20.0, 0.0), Vec2::new(30.0, 0.0)],
                 closed: false,
+                handles: vec![],
             },
             None,
             Some(Color32::BLACK),
@@ -5397,7 +6108,7 @@ mod tests {
         app.combine_paths_op("join");
         assert_eq!(app.doc.total_objects_on_page(), 1);
         let joined = app.selected_object().unwrap();
-        if let Shape::Path { points, closed } = joined.kind {
+        if let Shape::Path { points, closed, .. } = joined.kind {
             assert!(!closed);
             assert_eq!(points.len(), 4);
             assert!((points[1] - Vec2::new(10.0, 0.0)).length() < 1e-3);
@@ -5409,6 +6120,7 @@ mod tests {
         app.doc.page_mut().layers[0].objects[0].kind = Shape::Path {
             points: (0..6).map(|i| Vec2::new(i as f32 * 10.0, 0.0)).collect(),
             closed: false,
+            handles: vec![],
         };
         app.select_single(Some(0));
         app.split_selected_path();
@@ -5427,6 +6139,7 @@ mod tests {
                 Shape::Path {
                     points: vec![Vec2::new(start, 0.0), Vec2::new(end, 0.0)],
                     closed: false,
+                    handles: vec![],
                 },
                 None,
                 Some(Color32::BLACK),
@@ -5437,7 +6150,7 @@ mod tests {
 
         app.combine_paths_op("join");
 
-        let Shape::Path { points, closed } = &app.selected_object().unwrap().kind else {
+        let Shape::Path { points, closed, .. } = &app.selected_object().unwrap().kind else {
             panic!("join should retain a single open path");
         };
         assert!(!closed);
@@ -5522,7 +6235,12 @@ mod tests {
         app.ai_rx = Some(rx);
         tx.send(Ok("Assistant answer.".to_string())).unwrap();
         app.poll_ai();
-        assert_eq!(app.ai_response, "Assistant answer.");
+        let assistant = app
+            .ai_chat_messages
+            .last()
+            .expect("assistant turn recorded");
+        assert_eq!(assistant.role, AiChatRole::Assistant);
+        assert_eq!(assistant.text, "Assistant answer.");
         assert_eq!(app.ai_status, "Response received.");
         assert!(app.ai_rx.is_none());
     }
@@ -5534,7 +6252,11 @@ mod tests {
         app.ai_rx = Some(rx);
         tx.send(Err("Request failed (401).".to_string())).unwrap();
         app.poll_ai();
-        assert!(app.ai_response.is_empty(), "no response on error");
+        let error_turn = app
+            .ai_chat_messages
+            .last()
+            .expect("error turn recorded so the widget shows it");
+        assert!(error_turn.text.contains("401"), "{}", error_turn.text);
         assert!(app.ai_status.contains("401"), "{}", app.ai_status);
         assert!(app.ai_rx.is_none());
     }
@@ -5843,5 +6565,180 @@ mod tests {
             "no content field means no fabricated answer"
         );
         assert_eq!(ai_extract_content("not json"), None);
+    }
+
+    // --- Host protocol: handle_host_request ---
+
+    fn host_request(
+        message_type: crate::host_client::HostRequestType,
+        bytes: Option<Vec<u8>>,
+    ) -> crate::host_client::HostRequest {
+        crate::host_client::HostRequest {
+            request_id: Some("req-1".to_string()),
+            message_type,
+            document_bytes: bytes,
+            apply_name: None,
+            apply_payload: None,
+        }
+    }
+
+    fn host_reply(
+        app: &mut FireCraft,
+        ty: crate::host_client::HostRequestType,
+        bytes: Option<Vec<u8>>,
+    ) -> crate::host_client::HostReply {
+        app.handle_host_request(&host_request(ty, bytes))
+    }
+
+    #[test]
+    fn host_ping_replies_ok_and_notifies_ready() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(&mut app, crate::host_client::HostRequestType::Ping, None);
+        assert!(reply.ok);
+        assert_eq!(reply.request_id.as_deref(), Some("req-1"));
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Ready
+            && n.ok == Some(true)));
+    }
+
+    #[test]
+    fn host_open_document_requires_bytes() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::OpenDocument,
+            None,
+        );
+        assert!(!reply.ok);
+        assert!(reply.error.unwrap().contains("bytes"));
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Opened
+            && n.ok == Some(false)));
+    }
+
+    #[test]
+    fn host_open_document_loads_document_and_replies_ok() {
+        let mut app = FireCraft::new(None);
+        let dir =
+            std::env::temp_dir().join(format!("firecraft-host-open-{}.fw.png", std::process::id()));
+        let bytes = crate::formats::save_bytes(&app.doc.clone(), &dir).expect("encode a document");
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::OpenDocument,
+            Some(bytes),
+        );
+        assert!(reply.ok, "{:?}", reply.error);
+        assert_eq!(reply.request_id.as_deref(), Some("req-1"));
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Opened
+            && n.ok == Some(true)));
+    }
+
+    #[test]
+    fn host_export_png_replies_with_png_bytes_and_notifies_png() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::ExportPng,
+            None,
+        );
+        assert!(reply.ok, "{:?}", reply.error);
+        let bytes = reply.bytes.expect("exportPng reply carries bytes");
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Png
+            && n.bytes.as_deref() == Some(&bytes[..])));
+    }
+
+    #[test]
+    fn host_export_document_replies_with_layered_png_and_notifies_document() {
+        let mut app = FireCraft::new(None);
+        let reply = host_reply(
+            &mut app,
+            crate::host_client::HostRequestType::ExportDocument,
+            None,
+        );
+        assert!(reply.ok, "{:?}", reply.error);
+        let bytes = reply.bytes.expect("exportDocument reply carries bytes");
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        assert!(
+            bytes.len() > 100,
+            "layered PNG carries an embedded project payload"
+        );
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Document
+            && n.bytes.as_deref() == Some(&bytes[..])));
+    }
+
+    fn apply_request(
+        apply_name: &str,
+        payload: serde_json::Value,
+    ) -> crate::host_client::HostRequest {
+        crate::host_client::HostRequest {
+            request_id: Some("req-1".to_string()),
+            message_type: crate::host_client::HostRequestType::Apply,
+            document_bytes: None,
+            apply_name: Some(apply_name.to_string()),
+            apply_payload: Some(payload),
+        }
+    }
+
+    #[test]
+    fn host_apply_create_path_creates_object_and_notifies_applied() {
+        let mut app = FireCraft::new(None);
+        let before = app.doc.page().layers[0].objects.len();
+        let request = apply_request(
+            "object.createPath",
+            serde_json::json!({"kind": "rect", "x": 10.0, "y": 10.0, "width": 40.0, "height": 20.0, "page": 0, "layer": 0, "cell": 0}),
+        );
+        let reply = app.handle_host_request(&request);
+        assert!(reply.ok, "{:?}", reply.error);
+        assert_eq!(app.doc.page().layers[0].objects.len(), before + 1);
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Applied
+            && n.ok == Some(true)));
+    }
+
+    #[test]
+    fn host_apply_rejects_bad_payload_and_notifies_failed_applied() {
+        let mut app = FireCraft::new(None);
+        let request = apply_request(
+            "object.createPath",
+            serde_json::json!({"kind": "triangle", "x": 0.0, "y": 0.0, "width": 10.0, "height": 10.0}),
+        );
+        let reply = app.handle_host_request(&request);
+        assert!(!reply.ok);
+        let notifications = crate::take_host_notifications();
+        assert!(notifications.iter().any(|n| n.message_type
+            == crate::host_client::HostNotificationType::Applied
+            && n.ok == Some(false)));
+    }
+
+    #[test]
+    fn host_apply_catalog_command_replies_ok() {
+        let mut app = FireCraft::new(None);
+        let request = apply_request("view.fitInWindow", serde_json::json!({}));
+        let reply = app.handle_host_request(&request);
+        assert!(reply.ok, "{:?}", reply.error);
+    }
+
+    #[test]
+    fn host_apply_requires_name() {
+        let mut app = FireCraft::new(None);
+        let request = crate::host_client::HostRequest {
+            request_id: Some("req-1".to_string()),
+            message_type: crate::host_client::HostRequestType::Apply,
+            document_bytes: None,
+            apply_name: None,
+            apply_payload: None,
+        };
+        let reply = app.handle_host_request(&request);
+        assert!(!reply.ok);
     }
 }

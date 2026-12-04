@@ -170,6 +170,158 @@ mod tests {
     }
 
     #[test]
+    fn canvas_pen_clicks_snap_anchors_and_close_one_path() {
+        let mut harness = Harness::new();
+        harness.app.set_tool(crate::app::Tool::Path);
+        harness.app.snap_to_grid = true;
+        harness.app.snap_to_guides = false;
+        harness.app.grid_size = 10.0;
+        let objects_before = harness.app.doc.total_objects_on_page();
+
+        for point in [
+            Pos2::new(535.0, 350.0),
+            Pos2::new(680.0, 350.0),
+            Pos2::new(635.0, 465.0),
+            Pos2::new(535.0, 350.0),
+        ] {
+            harness.click(1360.0, 860.0, point);
+        }
+
+        let selected = harness.app.selected_object().expect("Pen path is selected");
+        let Shape::Path { points, closed, .. } = &selected.kind else {
+            panic!("Pen clicks must create a Path, got {:?}", selected.kind);
+        };
+        assert!(closed, "clicking the first anchor must close the path");
+        assert_eq!(
+            points.len(),
+            3,
+            "closure must not append a duplicate anchor"
+        );
+        assert_eq!(
+            harness.app.doc.total_objects_on_page(),
+            objects_before + 1,
+            "one Pen gesture must create one object"
+        );
+        assert!(
+            points.iter().all(|point| {
+                let snapped = Vec2::new(
+                    (point.x / 10.0).round() * 10.0,
+                    (point.y / 10.0).round() * 10.0,
+                );
+                (*point - snapped).length() < 0.001
+            }),
+            "canvas Pen anchors must use the configured grid snap: {points:?}"
+        );
+    }
+
+    #[test]
+    fn canvas_pen_drag_creates_symmetric_cubic_handles_on_the_anchor() {
+        let mut harness = Harness::new();
+        harness.app.set_tool(crate::app::Tool::Path);
+        harness.click(1360.0, 860.0, Pos2::new(535.0, 350.0));
+
+        let anchor = Pos2::new(680.0, 350.0);
+        let handle = Pos2::new(710.0, 330.0);
+        harness.frame(1360.0, 860.0, vec![egui::Event::PointerMoved(anchor)]);
+        harness.frame(
+            1360.0,
+            860.0,
+            vec![egui::Event::PointerButton {
+                pos: anchor,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        harness.frame(1360.0, 860.0, vec![egui::Event::PointerMoved(handle)]);
+        harness.frame(
+            1360.0,
+            860.0,
+            vec![egui::Event::PointerButton {
+                pos: handle,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        harness.click(1360.0, 860.0, Pos2::new(630.0, 460.0));
+        harness.frame(
+            1360.0,
+            860.0,
+            vec![egui::Event::Key {
+                key: Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+
+        let selected = harness
+            .app
+            .selected_object()
+            .expect("finished path selected");
+        let Shape::Path {
+            points,
+            handles,
+            closed,
+        } = &selected.kind
+        else {
+            panic!("Pen drag should produce a vector path");
+        };
+        assert!(!closed);
+        assert_eq!(points.len(), 3);
+        assert_eq!(handles.len(), points.len(), "each anchor needs handle data");
+        assert!(handles[1].outgoing.length() > 1.0);
+        assert!(handles[1].incoming.length() > 1.0);
+        assert!(
+            (handles[1].incoming + handles[1].outgoing).length() < 0.001,
+            "a Pen drag should create aligned, symmetric handles"
+        );
+
+        let original_outgoing = handles[1].outgoing;
+        harness.app.set_tool(crate::app::Tool::Subselect);
+        let moved_handle = handle + Vec2::new(20.0, 10.0);
+        harness.frame(1360.0, 860.0, vec![egui::Event::PointerMoved(handle)]);
+        harness.frame(
+            1360.0,
+            860.0,
+            vec![egui::Event::PointerButton {
+                pos: handle,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        harness.frame(1360.0, 860.0, vec![egui::Event::PointerMoved(moved_handle)]);
+        harness.frame(
+            1360.0,
+            860.0,
+            vec![egui::Event::PointerButton {
+                pos: moved_handle,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        let Shape::Path { handles, .. } = &harness.app.selected_object().unwrap().kind else {
+            panic!("Subselection should preserve the path");
+        };
+        assert_ne!(handles[1].outgoing, original_outgoing);
+        let moved_outgoing = handles[1].outgoing;
+        harness.app.undo_action();
+        let Shape::Path { handles, .. } = &harness.app.selected_object().unwrap().kind else {
+            panic!("undo should preserve the path");
+        };
+        assert_eq!(handles[1].outgoing, original_outgoing);
+        harness.app.redo_action();
+        let Shape::Path { handles, .. } = &harness.app.selected_object().unwrap().kind else {
+            panic!("redo should preserve the path");
+        };
+        assert_eq!(handles[1].outgoing, moved_outgoing);
+    }
+
+    #[test]
     fn every_alt_mnemonic_opens_its_menu_and_escape_closes_it() {
         let menus = [
             (Key::F, 0),

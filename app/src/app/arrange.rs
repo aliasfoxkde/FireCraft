@@ -470,9 +470,20 @@ impl FireCraft {
                 reflect_pt(a);
                 reflect_pt(b);
             }
-            Shape::Path { points, .. } => {
+            Shape::Path {
+                points, handles, ..
+            } => {
                 for p in points.iter_mut() {
                     reflect_pt(p);
+                }
+                for handle in handles {
+                    if horizontal {
+                        handle.incoming.x = -handle.incoming.x;
+                        handle.outgoing.x = -handle.outgoing.x;
+                    } else {
+                        handle.incoming.y = -handle.incoming.y;
+                        handle.outgoing.y = -handle.outgoing.y;
+                    }
                 }
             }
             Shape::Bitmap {
@@ -619,9 +630,15 @@ impl FireCraft {
                 rotate(a);
                 rotate(b);
             }
-            Shape::Path { points, .. } => {
+            Shape::Path {
+                points, handles, ..
+            } => {
                 for p in points.iter_mut() {
                     rotate(p);
+                }
+                for handle in handles {
+                    handle.incoming = Vec2::new(handle.incoming.y, -handle.incoming.x);
+                    handle.outgoing = Vec2::new(handle.outgoing.y, -handle.outgoing.x);
                 }
             }
             Shape::Text { at, .. }

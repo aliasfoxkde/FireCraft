@@ -525,6 +525,11 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                                             app.clear_selection();
                                         }
                                     }
+                                    ui.separator();
+                                    if ui.button("(+) Add Page…").clicked() {
+                                        app.add_page();
+                                        ui.close();
+                                    }
                                 });
                         });
                     });

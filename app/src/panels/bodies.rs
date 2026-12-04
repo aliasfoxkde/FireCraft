@@ -1189,14 +1189,18 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
     let p = app.palette;
+    let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
+    let scope = app.ai_context_scope;
+
+    // Compact strip: status + primary Chat action + popup-menu overflow.
     ui.horizontal(|ui| {
+        ui.label(RichText::new("●").color(if configured { p.accent } else { p.text_dim }));
         ui.label(
             RichText::new("AI Assistant")
                 .small()
                 .strong()
                 .color(p.accent),
         );
-        let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
         ui.label(
             RichText::new(if configured {
                 "Configured"
@@ -1207,115 +1211,130 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             .color(if configured { p.text } else { p.text_dim }),
         );
         ui.separator();
-        ui.label(
-            RichText::new("MCP: firecraft mcp (stdio JSON-RPC 2.0)")
-                .small()
-                .color(p.text_dim),
-        );
-        if ui
-            .small_button("Copy MCP config")
-            .on_hover_text("Copy a client configuration for the FireCraft MCP stdio server")
-            .clicked()
-        {
-            app.ctx.copy_text(
-                r#"{"mcpServers":{"firecraft":{"command":"firecraft","args":["mcp"]}}}"#
-                    .to_string(),
-            );
-            app.status = "Copied FireCraft MCP client configuration".to_string();
+        let chat_label = if app.ai_chat_open {
+            "Hide Chat"
+        } else {
+            "AI Chat"
+        };
+        let chat_button =
+            egui::Button::new(RichText::new(chat_label).strong().color(p.accent_text))
+                .fill(p.accent)
+                .min_size(Vec2::new(84.0, 24.0));
+        if ui.add(chat_button).clicked() {
+            app.ai_chat_open = !app.ai_chat_open;
         }
-        if ui
-            .small_button(if app.show_ai_settings {
-                "Hide settings"
-            } else {
-                "Settings…"
-            })
-            .clicked()
-        {
-            app.show_ai_settings = !app.show_ai_settings;
-        }
+        egui::ComboBox::from_id_salt("ai_more_menu")
+            .width(216.0)
+            .selected_text("More ▾")
+            .show_ui(ui, |ui| {
+                ui.label(
+                    RichText::new("AI ASSISTANT")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
+                if ui.button("Configure endpoint…").clicked() {
+                    app.show_ai_settings = true;
+                    ui.close();
+                }
+                let model_display = if app.ai_model.trim().is_empty() {
+                    "Model: (not set)".to_string()
+                } else {
+                    format!("Model: {}", app.ai_model.trim())
+                };
+                ui.label(RichText::new(model_display).small().color(p.text_dim));
+                ui.separator();
+                ui.label(
+                    RichText::new("MCP SERVER")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
+                if ui.button("Copy client config").clicked() {
+                    app.ctx.copy_text(
+                        r#"{"mcpServers":{"firecraft":{"command":"firecraft","args":["mcp"]}}}"#
+                            .to_string(),
+                    );
+                    app.status = "Copied FireCraft MCP client configuration".to_string();
+                    ui.close();
+                }
+                if ui.button("Open MCP console…").clicked() {
+                    app.show_mcp_dialog = true;
+                    ui.close();
+                }
+                ui.label(
+                    RichText::new(format!("stdio · {}", crate::mcp::PROTOCOL_VERSION))
+                        .small()
+                        .color(p.text_dim),
+                );
+                ui.separator();
+                ui.label(
+                    RichText::new("MEMORY / RAG")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
+                let rag_active = app.ai_include_context;
+                if ui
+                    .selectable_label(rag_active, "Built-in document summary")
+                    .clicked()
+                {
+                    app.ai_include_context = true;
+                    ui.close();
+                }
+                if ui
+                    .selectable_label(!rag_active, "No context")
+                    .clicked()
+                {
+                    app.ai_include_context = false;
+                    ui.close();
+                }
+                ui.label(
+                    RichText::new("No external memory store is configured. Retrieval is structural (selection / page / document metadata), never fabricated search results.")
+                        .small()
+                        .color(p.text_dim),
+                );
+                ui.separator();
+                ui.label(
+                    RichText::new("CHAT")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
+                for s_val in crate::app::AiContextScope::ALL {
+                    let active = scope == *s_val;
+                    if ui
+                        .selectable_label(active, format!("Context: {}", s_val.label()))
+                        .clicked()
+                    {
+                        app.ai_context_scope = *s_val;
+                        ui.close();
+                    }
+                }
+                if ui.button("Clear transcript").clicked() {
+                    app.clear_ai_chat();
+                    ui.close();
+                }
+                if ui.button("Hide chat widget").clicked() {
+                    app.ai_chat_open = false;
+                    ui.close();
+                }
+            });
     });
 
-    if app.show_ai_settings {
-        Grid::new("ai_settings_grid")
-            .num_columns(2)
-            .spacing([6.0, 3.0])
-            .show(ui, |ui| {
-                ui.label(RichText::new("Endpoint:").small().color(p.text_dim));
-                ui.add(
-                    TextEdit::singleline(&mut app.ai_base_url)
-                        .desired_width(230.0)
-                        .hint_text("https://api.openai.com/v1"),
-                );
-                ui.end_row();
-                ui.label(RichText::new("Model:").small().color(p.text_dim));
-                ui.add(
-                    TextEdit::singleline(&mut app.ai_model)
-                        .desired_width(230.0)
-                        .hint_text("Provider chat model id"),
-                );
-                ui.end_row();
-                ui.label(RichText::new("API key:").small().color(p.text_dim));
-                ui.add(
-                    TextEdit::singleline(&mut app.ai_key)
-                        .password(true)
-                        .desired_width(230.0)
-                        .hint_text("or set FIRECRAFT_AI_API_KEY"),
-                );
-                ui.end_row();
-            });
-    }
-
+    // Second row: spinner/status + context chip.
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Prompt:").small().color(p.text_dim));
-        let can_run = app.ai_rx.is_none()
-            && app.ai_key_present()
-            && !app.ai_model.trim().is_empty()
-            && !app.ai_prompt.trim().is_empty();
-        if ui
-            .add_enabled(can_run, egui::Button::new("Ask about selection").small())
-            .on_hover_text(
-                "Send the prompt plus real selection/document context to the configured endpoint",
-            )
-            .clicked()
-        {
-            app.start_ai_request();
-        }
         if app.ai_rx.is_some() {
             ui.spinner();
         }
-        if ui
-            .add_enabled(
-                !app.ai_response.is_empty(),
-                egui::Button::new("Clear").small(),
-            )
-            .clicked()
-        {
-            app.ai_response.clear();
-            app.ai_status = "Response cleared.".to_string();
-        }
+        ui.label(
+            RichText::new(format!("Scope: {}", scope.label()))
+                .small()
+                .color(p.accent),
+        );
+        ui.separator();
         ui.label(RichText::new(&app.ai_status).small().color(p.text_dim));
     });
-    ui.add(
-        TextEdit::multiline(&mut app.ai_prompt)
-            .desired_rows(2)
-            .desired_width(f32::INFINITY)
-            .hint_text("Describe what you want to know or change…"),
-    );
-    if !app.ai_response.is_empty() {
-        egui::Frame::new()
-            .fill(p.well)
-            .stroke(Stroke::new(1.0, p.stroke))
-            .inner_margin(egui::Margin::same(4))
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt("ai_response_scroll")
-                    .max_height(90.0)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.label(RichText::new(&app.ai_response).small().color(p.text));
-                    });
-            });
-    }
 }
 
 /// Bottom-right dock group: Special Characters | Image Editing | Auto Shapes | Document Library | CSS/URL.
@@ -1601,7 +1620,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
     painter.text(
         pos2(title_bar.left() + 20.0, title_bar.top() + 58.0),
         Align2::LEFT_CENTER,
-        "Adobe® Fireworks® CS6 Parity · FireCraft Studio",
+        crate::product_copy::WELCOME_BANNER_LINE,
         FontId::proportional(12.5),
         p.banner_text,
     );
@@ -1751,7 +1770,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         if resp.clicked() {
             app.show_welcome = false;
             if idx == 0 {
-                app.show_new_dialog = true;
+                app.open_new_document_dialog();
             } else {
                 app.load_demo_showcase();
             }

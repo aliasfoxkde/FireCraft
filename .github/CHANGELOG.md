@@ -2,6 +2,35 @@
 
 All notable changes to **FireCraft** are documented in this file.
 
+## [0.3.14] — 2026-12-04
+
+Verified locally (native, `app/`, at the tagged commit): `cargo test` (280 + 12 + 5 + 10, 1 ignored; perf budget test
+`frame_time_with_500_objects_stays_within_budget_at_1920x1080` green — 2.4 s, under the 120 ms
+ceiling), `cargo clippy --all-targets -- -D warnings` exit 0, `cargo check --target
+wasm32-unknown-unknown` exit 0, `scripts/check-docs.sh` OK (172 files), `module-size.sh` OK,
+macOS plist template test OK, coverage gate OK (71.24% lines vs 67.61% floor), `cargo deny` OK
+(advisories/bans/licenses/sources), `cargo audit` shows only 13 allowlisted warnings (no hard
+vulnerabilities). `cargo fmt --all -- --check` clean (two pre-existing formatting diffs from the in-flight dialogs refactor were fixed in this release).
+
+### Fixed
+- **Widget-over-canvas selection:** the canvas guard now also consults state-derived fresh
+  floating-window rects (`FireCraft::floating_group_rects()`), not just the previous frame's
+  published `floating_window_rects`, so a freshly-unpinned floating window blocks canvas
+  gestures in its very first frame. Regression test
+  `floating_group_rects_reports_unpinned_group_without_published_rects`.
+- **First-frame canvas fit:** `FireCraft::new` sets `pending_fit` so the canvas opens fitted to
+  the window instead of at the hardcoded 0.50 zoom (one-frame fallback only).
+- **FireCraft ↔ WebOS host protocol** verified consistent on both sides (host pins every
+  inbound frame message to the app origin + exact iframe window + declared `'firecraft'`
+  marker; app validates `'webos-host'` envelopes in `host_client` and replies pinned to the
+  host origin, never `*`). No code change required this pass.
+
+### Known gaps (documented, not hidden)
+- Runtime Grid toggle in the deployed WASM build is unverified (no browser/desktop in this
+  session); the toggle code path is identical to desktop and the WASM check is clean.
+- End-to-end FireCraft package integration (manifests, package build, handshake, browser E2E)
+  is not started — tracked in Phase 54.11.
+
 ## [0.3.13] — 2026-11-28
 
 ### Changed

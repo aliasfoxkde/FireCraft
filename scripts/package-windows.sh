@@ -26,7 +26,10 @@ cp "$root/THIRD-PARTY-NOTICES.md" "$out/THIRD-PARTY-NOTICES.md"
 cp "$root/app/MECHANICS.md" "$out/MECHANICS.md"
 cp -R "$root/docs/." "$out/docs/"
 # Internal planning documents are not part of the user-facing bundle.
-rm -f "$out/docs/AUDIT.md" "$out/docs/PLAN.md" "$out/docs/TASKS.md" "$out/docs/PROGRESS.md"
+rm -rf "$out/docs/planning" "$out/docs/progress" "$out/docs/audits" "$out/docs/reports" \
+  "$out/docs/history" "$out/docs/tasks" "$out/docs/TASKS.md" "$out/docs/PROGRESS.md" \
+  "$out/docs/AUDITS.md" "$out/docs/REPORTS.md" "$out/docs/HISTORY.md" \
+  "$out/docs/RESEARCH.md" "$out/docs/PLANNING.md"
 
 # Stamp the bundle with the version it was built from.
 printf '%s\n' "$version" > "$out/VERSION"

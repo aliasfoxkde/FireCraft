@@ -18,7 +18,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{GUID, HSTRING, Interface};
 
-pub const APP_USER_MODEL_ID: &str = "FireCraft.Studio.Editor";
+pub const APP_USER_MODEL_ID: &str = "FireCraft.Editor";
 
 const CLSID_DESTINATION_LIST: GUID = GUID::from_u128(0x77f10cf0_3db5_4966_b520_b7c54fd35ed6);
 const CLSID_ENUMERABLE_OBJECT_COLLECTION: GUID =

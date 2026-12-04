@@ -15,19 +15,19 @@ Git history into this project or resume the former old-repo-first consolidation 
 port verified features into the current app architecture after compatibility, license, dependency
 and test review.
 
-Read the [experiment-first consolidation plan](docs/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md),
-[legacy migration register](docs/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md), and
-[agent handoff](docs/AGENT-HANDOFF-2026-11-26.md) before starting cross-repository work.
+Read the [experiment-first consolidation plan](docs/planning/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md),
+[legacy migration register](docs/history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md), and
+[agent handoff](docs/history/AGENT-HANDOFF-2026-11-26.md) before starting cross-repository work.
 
 ## Where the truth lives
 
 | Question | File |
 |----------|------|
 | What is open right now? | [docs/TASKS.md](docs/TASKS.md) |
-| Why this order, and what "done" means? | [docs/PLAN.md](docs/PLAN.md) |
-| What is actually measured? | [docs/AUDIT.md](docs/AUDIT.md) |
+| Why this order, and what "done" means? | [docs/PLAN.md](docs/planning/PLAN.md) |
+| What is actually measured? | [docs/audits/AUDIT-2026-11-25.md](docs/audits/AUDIT-2026-11-25.md) |
 | What changed, when? | [docs/PROGRESS.md](docs/PROGRESS.md) |
-| Completed polish pass and manual backlog | [ROADMAP.md](docs/ROADMAP.md) |
+| Completed polish pass and manual backlog | [ROADMAP.md](docs/planning/ROADMAP.md) |
 | Module map, seams, invariants | [docs/architecture.md](docs/architecture.md) |
 | Build, package, release | [docs/build-release.md](docs/build-release.md) |
 | Feature behavior and non-regression rules | [docs/features/](docs/features/) |
@@ -104,11 +104,10 @@ The local `cargo` is wrapped by a host admission gate: concurrent cargo invocati
 
 ## Known traps
 
-- `screenshots/` is read at compile time by `dialogs/mod.rs` (splash asset); moving or deleting it
-  breaks the build outside the crate. Fix is task 13.10.
-- `release.yml` hardcodes `v0.2.0` artifact names while `Cargo.toml` says `0.2.0` and `.github/CHANGELOG.md`
-  says `0.2.1`. Version is not single-sourced yet (task 13.2).
-- `app/index.html` and the inline HTML in `release.yml` are two copies of the web entry point
-  (task 13.7).
-- `docs/ROADMAP.md` marks phases complete while listing their verification as unchecked; treat unchecked
-  verify items as open defects, tracked in `docs/TASKS.md`.
+- Splash asset is embedded from `app/assets/splash.png`; moving or deleting it breaks the build.
+- Version lives only in `app/Cargo.toml`; `scripts/version.sh` derives artifact names. Never embed a
+  literal version in scripts, workflows, or docs — the docs gate enforces this.
+- The web entry point is `app/index.html`, copied by `release.yml`; the inline copy in `release.yml`
+  was removed (task 13.7). Keep it that way.
+- `docs/planning/ROADMAP.md` marks the polish pass complete while listing its verification as unchecked;
+  treat unchecked verify items as open defects, tracked in `docs/TASKS.md`.

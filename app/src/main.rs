@@ -14,12 +14,16 @@ mod formats;
 mod geometry;
 #[cfg(test)]
 mod harness;
+#[cfg(any(target_arch = "wasm32", test))]
+mod host_client;
 mod icons;
 mod layout;
 mod mcp;
 mod menus;
 mod page;
 mod panels;
+mod persistence;
+mod product_copy;
 #[cfg(windows)]
 mod shell_windows;
 mod theme;
@@ -116,7 +120,7 @@ fn main() {
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([window_size.0, window_size.1])
         .with_min_inner_size([960.0, 640.0])
-        .with_title("FireCraft - Open Source Raster and Vector Graphics Editor")
+        .with_title(format!("FireCraft — {}", product_copy::PRODUCT_TAGLINE))
         .with_app_id("firecraft.editor")
         .with_visible(true)
         .with_active(screenshot_path.is_none());
@@ -188,11 +192,30 @@ fn main() {
                     fc.show_welcome = false;
                     fc.show_find_replace = true;
                 }
+                Some("tools-floating") => {
+                    fc.show_welcome = false;
+                    fc.tools_zone = crate::app::ToolsDockMode::Floating;
+                }
+                Some("file-dialog") => {
+                    fc.show_welcome = false;
+                    fc.show_file_dialog = true;
+                    fc.file_mode = crate::app::FileMode::Open;
+                }
                 other => {
                     if let Some(s) = other {
-                        fc.status = format!("Unknown --state '{s}' (menu|flyout|find-replace)");
+                        fc.status = format!(
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog)"
+                        );
                     }
                 }
+            }
+            // Restore the previous session (layout + documents), unless the
+            // caller asked for a fresh document or a screenshot capture.
+            if !new_document && screenshot_path.is_none()
+                && crate::persistence::restore(&mut fc)
+            {
+                fc.show_welcome = false;
+                fc.status = "Restored previous session".to_string();
             }
             Ok(Box::new(fc))
         }),
@@ -204,9 +227,14 @@ fn main() {
 thread_local! {
     // WebRunner owns the resize observer and animation frame. Keep it alive for the page lifetime.
     static WEB_RUNNER: std::cell::RefCell<Option<eframe::WebRunner>> = const { std::cell::RefCell::new(None) };
-    static WEB_EGUI_CONTEXT: std::cell::RefCell<Option<eframe::egui::Context>> = const { std::cell::RefCell::new(None) };
     static BROWSER_PASTE_QUEUE: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     static BROWSER_FILE_QUEUE: std::cell::RefCell<Vec<(app::FileMode, String, Vec<u8>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    // Optional egui context used to wake the UI when a queued message arrives.
+    static WEB_EGUI_CONTEXT: std::cell::RefCell<Option<eframe::egui::Context>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Queue an asynchronous browser clipboard payload for consumption during the next UI frame.
@@ -235,6 +263,229 @@ pub(crate) fn queue_browser_file(mode: app::FileMode, name: String, bytes: Vec<u
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn take_browser_files() -> Vec<(app::FileMode, String, Vec<u8>)> {
     BROWSER_FILE_QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
+}
+
+// ---- WebOS host protocol glue (WASM only; desktop has no host) ----
+
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    /// Validated host-initiated requests queued since the previous frame.
+    static HOST_INBOX: std::cell::RefCell<Vec<host_client::HostRequest>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+thread_local! {
+    /// Fire-and-forget notifications queued since the previous frame.
+    static HOST_NOTIFICATIONS: std::cell::RefCell<Vec<host_client::HostNotification>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The host window this app runs against, or `None` in standalone mode.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn host_parent_window() -> Option<web_sys::Window> {
+    let window = web_sys::window()?;
+    let parent = window.parent().ok().flatten()?;
+    if parent == window {
+        return None;
+    }
+    Some(parent)
+}
+
+/// Queue a validated host request for the next frame to handle.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn queue_host_request(request: host_client::HostRequest) {
+    HOST_INBOX.with(|queue| queue.borrow_mut().push(request));
+    WEB_EGUI_CONTEXT.with(|ctx| {
+        if let Some(ctx) = ctx.borrow().as_ref() {
+            ctx.request_repaint();
+        }
+    });
+}
+
+/// Drain host requests queued since the previous frame.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn take_host_requests() -> Vec<host_client::HostRequest> {
+    HOST_INBOX.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
+}
+
+/// Queue a fire-and-forget notification the host should hear next frame.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn queue_host_notification(notification: host_client::HostNotification) {
+    HOST_NOTIFICATIONS.with(|queue| queue.borrow_mut().push(notification));
+}
+
+/// Drain queued host notifications.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn take_host_notifications() -> Vec<host_client::HostNotification> {
+    HOST_NOTIFICATIONS.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
+}
+
+/// The origin of the embedding host, used as the postMessage target. Refuses to
+/// send when the origin is unknown or opaque ("null") — the reply carries document
+/// bytes, so it must never leak to an unpinned origin.
+#[cfg(target_arch = "wasm32")]
+fn host_target_origin(parent: &web_sys::Window) -> Option<String> {
+    let location = parent.location();
+    let origin = location.origin().ok()?;
+    if origin.is_empty() || origin == "null" {
+        return None;
+    }
+    Some(origin)
+}
+
+/// Build a plain-object message for postMessage and tag it with the app source marker.
+#[cfg(target_arch = "wasm32")]
+fn host_message(fields: &[(&str, wasm_bindgen::JsValue)]) -> wasm_bindgen::JsValue {
+    let obj = js_sys::Object::new();
+    for (key, value) in fields {
+        let _ = js_sys::Reflect::set(&obj, &wasm_bindgen::JsValue::from_str(key), value);
+    }
+    obj.into()
+}
+
+/// Post a correlated reply to the host window (fire-and-forget).
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn post_host_reply(reply: &host_client::HostReply) {
+    let Some(parent) = host_parent_window() else {
+        return;
+    };
+    let mut fields: Vec<(&str, wasm_bindgen::JsValue)> = vec![
+        (
+            "source",
+            wasm_bindgen::JsValue::from_str(host_client::APP_SOURCE),
+        ),
+        ("ok", wasm_bindgen::JsValue::from(reply.ok)),
+    ];
+    if let Some(request_id) = &reply.request_id {
+        fields.push(("requestId", wasm_bindgen::JsValue::from_str(request_id)));
+    }
+    if let Some(error) = &reply.error {
+        fields.push(("error", wasm_bindgen::JsValue::from_str(error)));
+    }
+    if let Some(bytes) = &reply.bytes {
+        fields.push(("bytes", js_sys::Uint8Array::from(bytes.as_slice()).into()));
+    }
+    let Some(origin) = host_target_origin(&parent) else {
+        return;
+    };
+    let _ = parent.post_message(&host_message(&fields), &origin);
+}
+
+/// Post a fire-and-forget notification to the host window.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn post_host_notification(notification: &host_client::HostNotification) {
+    let Some(parent) = host_parent_window() else {
+        return;
+    };
+    let mut fields: Vec<(&str, wasm_bindgen::JsValue)> = vec![
+        (
+            "source",
+            wasm_bindgen::JsValue::from_str(host_client::APP_SOURCE),
+        ),
+        (
+            "type",
+            wasm_bindgen::JsValue::from_str(notification.message_type.as_str()),
+        ),
+    ];
+    if let Some(ok) = notification.ok {
+        fields.push(("ok", wasm_bindgen::JsValue::from(ok)));
+    }
+    if let Some(error) = &notification.error {
+        fields.push(("error", wasm_bindgen::JsValue::from_str(error)));
+    }
+    if let Some(bytes) = &notification.bytes {
+        fields.push(("bytes", js_sys::Uint8Array::from(bytes.as_slice()).into()));
+    }
+    let Some(origin) = host_target_origin(&parent) else {
+        return;
+    };
+    let _ = parent.post_message(&host_message(&fields), &origin);
+}
+
+/// Read a JS value as `serde_json::Value` (plain-object messages only).
+#[cfg(target_arch = "wasm32")]
+fn js_value_to_json(value: wasm_bindgen::JsValue) -> Option<serde_json::Value> {
+    let json = js_sys::JSON::stringify(&value).ok()?.as_string()?;
+    serde_json::from_str(&json).ok()
+}
+
+/// Install the parent-window message listener. The listener is only ever installed when a
+/// parent exists, and messages are accepted only when they come from that exact window.
+#[cfg(target_arch = "wasm32")]
+fn install_host_listener() {
+    use wasm_bindgen::{JsCast as _, closure::Closure};
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(parent) = host_parent_window() else {
+        return;
+    };
+    let on_message =
+        Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
+            // Only messages from the parent window may drive this app.
+            let Some(source) = event.source() else { return };
+            if source != parent.clone().into() {
+                return;
+            }
+            let data = event.data();
+            // Bare ArrayBuffer shorthand: "load these bytes as the document".
+            if data
+                .clone()
+                .dyn_into::<js_sys::ArrayBuffer>()
+                .ok()
+                .is_some()
+            {
+                let bytes = js_sys::Uint8Array::new(&data).to_vec();
+                if let Some(request) = host_client::HostRequest::open_document_shorthand(bytes) {
+                    queue_host_request(request);
+                }
+                return;
+            }
+            let Some(obj) = data.dyn_into::<js_sys::Object>().ok() else {
+                return;
+            };
+            let source_str = js_sys::Reflect::get(&obj, &"source".into())
+                .ok()
+                .and_then(|v| v.as_string())
+                .unwrap_or_default();
+            let request_id = js_sys::Reflect::get(&obj, &"requestId".into())
+                .ok()
+                .filter(|v| !v.is_undefined() && !v.is_null())
+                .and_then(|v| v.as_string());
+            let message_type = js_sys::Reflect::get(&obj, &"type".into())
+                .ok()
+                .and_then(|v| v.as_string())
+                .unwrap_or_default();
+            let document_bytes = js_sys::Reflect::get(&obj, &"bytes".into())
+                .ok()
+                .filter(|v| !v.is_undefined() && !v.is_null())
+                .map(|v| js_sys::Uint8Array::new(&v).to_vec());
+            let apply_name = js_sys::Reflect::get(&obj, &"name".into())
+                .ok()
+                .filter(|v| !v.is_undefined() && !v.is_null())
+                .and_then(|v| v.as_string());
+            let apply_payload = js_sys::Reflect::get(&obj, &"payload".into())
+                .ok()
+                .filter(|v| !v.is_undefined() && !v.is_null())
+                .and_then(|v| js_value_to_json(v));
+            let raw = host_client::RawHostMessage {
+                source: source_str,
+                request_id,
+                message_type,
+                document_bytes,
+                apply_name,
+                apply_payload,
+            };
+            if let Some(request) = host_client::parse_request(raw) {
+                queue_host_request(request);
+            }
+        });
+    if window
+        .add_event_listener_with_callback("message", on_message.as_ref().unchecked_ref())
+        .is_ok()
+    {
+        on_message.forget();
+    }
 }
 
 /// Open the browser's native file picker from a user initiated Open or Import command.
@@ -377,7 +628,14 @@ fn main() {
                     icons::install_phosphor_font(&cc.egui_ctx);
                     WEB_EGUI_CONTEXT.with(|ctx| ctx.replace(Some(cc.egui_ctx.clone())));
                     install_browser_image_paste(cc.egui_ctx.clone());
-                    Ok(Box::new(app::FireCraft::new(None)))
+                    install_beforeunload_guard();
+                    install_host_listener();
+                    let mut fc = app::FireCraft::new(None);
+                    if crate::persistence::restore(&mut fc) {
+                        fc.show_welcome = false;
+                        fc.status = "Restored previous session".to_string();
+                    }
+                    Ok(Box::new(fc))
                 }),
             )
             .await;
@@ -460,5 +718,38 @@ fn install_browser_image_paste(ctx: eframe::egui::Context) {
         .is_ok()
     {
         on_paste.forget();
+    }
+}
+
+/// Prompt to leave the page while unsaved work exists. Reads the
+/// `firecraft:dirty` flag that the persistence layer keeps honest.
+#[cfg(target_arch = "wasm32")]
+fn install_beforeunload_guard() {
+    use wasm_bindgen::{JsCast as _, closure::Closure};
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let dirty_window = window.clone();
+    let on_beforeunload = Closure::<dyn FnMut(web_sys::BeforeUnloadEvent)>::new(
+        move |event: web_sys::BeforeUnloadEvent| {
+            let dirty = dirty_window
+                .local_storage()
+                .ok()
+                .flatten()
+                .and_then(|store| store.get_item("firecraft:dirty").ok().flatten())
+                .map(|value| value == "1")
+                .unwrap_or(false);
+            if dirty {
+                event.prevent_default();
+                event.set_return_value("");
+            }
+        },
+    );
+    if window
+        .add_event_listener_with_callback("beforeunload", on_beforeunload.as_ref().unchecked_ref())
+        .is_ok()
+    {
+        on_beforeunload.forget();
     }
 }

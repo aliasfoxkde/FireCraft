@@ -11,14 +11,14 @@ in `CLAUDE.md` is authoritative for FireCraft implementation details.
 
 - **Canonical project:** this repository, `aliasfoxkde/FireCraft-CraftAnything-Experiment`, is the primary FireCraft application and development history.
 - **Legacy donor:** `aliasfoxkde/FireCraft` is a historical/reference source. Do not merge its history or treat its main branch as the destination. Port selected, verified behavior into this architecture only through reviewed changes.
-- **Direction and migration authorities:** [experiment-first consolidation plan](docs/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md), [legacy migration register](docs/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md), and [agent handoff](docs/AGENT-HANDOFF-2026-11-26.md).
+- **Direction and migration authorities:** [experiment-first consolidation plan](docs/planning/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md), [legacy migration register](docs/history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md), and [agent handoff](docs/history/AGENT-HANDOFF-2026-11-26.md).
 
 - FireCraft is a clean-room Rust/egui raster and vector graphics editor.
 - The application crate and Cargo commands live in `app/`.
 - Active work and checkboxes belong in [`docs/TASKS.md`](docs/TASKS.md); measured state
-  belongs in [`docs/AUDIT.md`](docs/AUDIT.md); architecture belongs in
+  belongs in [`docs/audits/AUDIT-2026-11-25.md`](docs/audits/AUDIT-2026-11-25.md); architecture belongs in
   [`docs/architecture.md`](docs/architecture.md) and [`docs/adr/`](docs/adr/).
-- Keep the user-facing product roadmap in [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md).
+- Keep the user-facing product roadmap in [`docs/planning/PRODUCT_ROADMAP.md`](docs/planning/PRODUCT_ROADMAP.md).
 - Use [`docs/README.md`](docs/README.md) as the documentation map; preserve the directory layout:
   project/architecture/usage material in `docs/`, GitHub community health files and the generated
   changelog in `.github/`.
@@ -55,7 +55,7 @@ in `CLAUDE.md` is authoritative for FireCraft implementation details.
    itself authorize publishing binaries or deploying a public site.
 10. Tie UI validation and docs to the same reproducible workflow. Before claiming an interface behavior
     works, record the scenario, build/version, platform, and evidence. A static screenshot proves
-    appearance only, not interaction. Follow the [documentation and workflow evidence process](docs/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md)
+    appearance only, not interaction. Follow the [documentation and workflow evidence process](docs/planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md)
     when changing UI behavior, tutorials, screenshots, or release docs.
 
 ## Finish each task with

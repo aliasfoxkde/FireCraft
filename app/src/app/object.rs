@@ -212,6 +212,7 @@ impl FireCraft {
                     c + Vec2::new(-70.0, 18.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             AutoShapeKind::Callout => Shape::Path {
                 points: vec![
@@ -224,6 +225,7 @@ impl FireCraft {
                     c + Vec2::new(-70.0, 25.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             AutoShapeKind::Cross => Shape::Path {
                 points: vec![
@@ -241,6 +243,7 @@ impl FireCraft {
                     c + Vec2::new(-20.0, -20.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             AutoShapeKind::LShape => Shape::Path {
                 points: vec![
@@ -252,6 +255,7 @@ impl FireCraft {
                     c + Vec2::new(-55.0, 55.0),
                 ],
                 closed: true,
+                handles: vec![],
             },
             AutoShapeKind::Spiral => {
                 let mut pts = Vec::new();
@@ -263,6 +267,7 @@ impl FireCraft {
                 Shape::Path {
                     points: pts,
                     closed: false,
+                    handles: vec![],
                 }
             }
             AutoShapeKind::Pie | AutoShapeKind::Donut => Shape::Ellipse {
@@ -369,7 +374,11 @@ impl FireCraft {
                 star_inner,
                 angle_rad,
             } => Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad),
-            Shape::Path { points, .. } => points.clone(),
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            } => crate::geometry::flatten_path(points, handles, *closed, 0.5),
             Shape::Line { a, b } => vec![*a, *b],
             _ => obj
                 .bounds()
@@ -534,6 +543,7 @@ impl FireCraft {
                 objs[first_idx].kind = Shape::Path {
                     points: joined,
                     closed: false,
+                    handles: vec![],
                 };
                 for &other_idx in indices[1..].iter().rev() {
                     objs.remove(other_idx);
@@ -559,6 +569,7 @@ impl FireCraft {
                 objs[first_idx].kind = Shape::Path {
                     points: acc_pts,
                     closed: true,
+                    handles: vec![],
                 };
                 for &other_idx in indices[1..].iter().rev() {
                     objs.remove(other_idx);
@@ -631,6 +642,7 @@ impl FireCraft {
                 Shape::Path {
                     points,
                     closed: true,
+                    handles: vec![],
                 }
             }
             Shape::Ellipse { center, radius, .. } => {
@@ -643,6 +655,7 @@ impl FireCraft {
                 Shape::Path {
                     points: pts,
                     closed: true,
+                    handles: vec![],
                 }
             }
             Shape::Polygon {
@@ -654,10 +667,12 @@ impl FireCraft {
             } => Shape::Path {
                 points: Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad),
                 closed: true,
+                handles: vec![],
             },
             Shape::Line { a, b } => Shape::Path {
                 points: vec![*a, *b],
                 closed: false,
+                handles: vec![],
             },
             Shape::Gradient { min, max, from, .. } => {
                 let lo = min.min(*max);
@@ -666,6 +681,7 @@ impl FireCraft {
                 Shape::Path {
                     points: vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
                     closed: true,
+                    handles: vec![],
                 }
             }
             Shape::Text { .. } => {
@@ -697,19 +713,29 @@ impl FireCraft {
             self.status = "Select a path to simplify".to_string();
             return;
         };
-        let Shape::Path { points, closed } = &obj.kind else {
+        let Shape::Path {
+            points,
+            closed,
+            handles,
+        } = &obj.kind
+        else {
             self.status = "Convert the selection to a path before simplifying".to_string();
             return;
         };
-        let simplified = simplify_polyline(points, *closed, TOLERANCE);
-        if simplified == *points {
+        let flattened = crate::geometry::flatten_path(points, handles, *closed, TOLERANCE * 0.5);
+        let simplified = simplify_polyline(&flattened, *closed, TOLERANCE);
+        if simplified == flattened {
             self.status = "Path is already within the simplify tolerance".to_string();
             return;
         }
         self.push_undo("Simplify Path");
         self.with_selected_mut(|obj| {
-            if let Shape::Path { points, .. } = &mut obj.kind {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
                 *points = simplified;
+                *handles = vec![];
             }
         });
         self.selected_path_nodes.clear();
@@ -720,23 +746,29 @@ impl FireCraft {
         let Some(obj) = self.selected_object() else {
             return;
         };
-        if let Shape::Path { points, .. } = &obj.kind
+        if let Shape::Path {
+            points, handles, ..
+        } = &obj.kind
             && points.len() >= 4
         {
             self.push_undo("Knife Split Path");
             let mid = points.len() / 2;
             let first_half = points[..=mid].to_vec();
             let second_half = points[mid..].to_vec();
+            let first_handles = handles.get(..=mid).unwrap_or_default().to_vec();
+            let second_handles = handles.get(mid..).unwrap_or_default().to_vec();
             self.with_selected_mut(|o| {
                 o.kind = Shape::Path {
                     points: first_half,
                     closed: false,
+                    handles: first_handles,
                 };
             });
             let mut second_obj = obj.clone();
             second_obj.kind = Shape::Path {
                 points: second_half,
                 closed: false,
+                handles: second_handles,
             };
             second_obj.name = "Split Path".to_string();
             self.push_object(second_obj);
@@ -749,7 +781,7 @@ impl FireCraft {
             self.status = "Select a path first".to_string();
             return;
         };
-        let Shape::Path { points, closed } = &obj.kind else {
+        let Shape::Path { points, closed, .. } = &obj.kind else {
             self.status = "Convert the selection to a path first".to_string();
             return;
         };
@@ -797,8 +829,15 @@ impl FireCraft {
         }
         self.push_undo("Reverse Path");
         self.with_selected_mut(|obj| {
-            if let Shape::Path { points, .. } = &mut obj.kind {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
                 points.reverse();
+                handles.reverse();
+                for handle in handles {
+                    std::mem::swap(&mut handle.incoming, &mut handle.outgoing);
+                }
             }
         });
         self.status = "Reversed path contour direction".to_string();
@@ -808,21 +847,67 @@ impl FireCraft {
         self.convert_selected_to_path();
         self.push_undo("Add Path Points");
         self.with_selected_mut(|obj| {
-            if let Shape::Path { points, closed } = &mut obj.kind
+            if let Shape::Path {
+                points,
+                closed,
+                handles,
+            } = &mut obj.kind
                 && points.len() >= 2
                 && points.len() < 128
             {
-                let mut next = Vec::with_capacity(points.len() * 2);
-                for i in 0..points.len() {
-                    let a = points[i];
-                    next.push(a);
-                    if i + 1 < points.len() {
-                        next.push((a + points[i + 1]) * 0.5);
-                    } else if *closed {
-                        next.push((a + points[0]) * 0.5);
-                    }
+                let original_points = points.clone();
+                let mut original_handles = handles.clone();
+                original_handles.resize(original_points.len(), PathHandles::default());
+                let segment_count = if *closed {
+                    original_points.len()
+                } else {
+                    original_points.len() - 1
+                };
+                let mut midpoints = Vec::with_capacity(segment_count);
+
+                // Split each cubic at t=0.5 using De Casteljau. This inserts one anchor per
+                // existing segment while retaining the exact curve, instead of flattening a
+                // curved path into hundreds of accidental anchors.
+                for index in 0..segment_count {
+                    let next = (index + 1) % original_points.len();
+                    let start = original_points[index];
+                    let end = original_points[next];
+                    let start_control = start + original_handles[index].outgoing;
+                    let end_control = end + original_handles[next].incoming;
+                    let first = (start + start_control) * 0.5;
+                    let middle_controls = (start_control + end_control) * 0.5;
+                    let last = (end_control + end) * 0.5;
+                    let left_middle = (first + middle_controls) * 0.5;
+                    let right_middle = (middle_controls + last) * 0.5;
+                    let anchor = (left_middle + right_middle) * 0.5;
+
+                    original_handles[index].outgoing = first - start;
+                    original_handles[next].incoming = last - end;
+                    midpoints.push((
+                        anchor,
+                        PathHandles {
+                            incoming: left_middle - anchor,
+                            outgoing: right_middle - anchor,
+                        },
+                    ));
                 }
-                *points = next;
+
+                let mut subdivided_points =
+                    Vec::with_capacity(original_points.len() + segment_count);
+                let mut subdivided_handles = Vec::with_capacity(subdivided_points.capacity());
+                for index in 0..segment_count {
+                    subdivided_points.push(original_points[index]);
+                    subdivided_handles.push(original_handles[index]);
+                    let (midpoint, midpoint_handles) = midpoints[index];
+                    subdivided_points.push(midpoint);
+                    subdivided_handles.push(midpoint_handles);
+                }
+                if !*closed {
+                    subdivided_points.push(*original_points.last().expect("path has anchors"));
+                    subdivided_handles.push(*original_handles.last().expect("handles resized"));
+                }
+                *points = subdivided_points;
+                *handles = subdivided_handles;
             }
         });
         self.status = "Subdivided path segments with new anchor points".to_string();
@@ -833,7 +918,7 @@ impl FireCraft {
             self.status = "Select a path and anchor point first".to_string();
             return;
         };
-        let Shape::Path { points, closed } = &obj.kind else {
+        let Shape::Path { points, closed, .. } = &obj.kind else {
             self.status = "Convert the selection to a path first".to_string();
             return;
         };
@@ -857,9 +942,15 @@ impl FireCraft {
         }
         self.push_undo("Delete Path Point");
         self.with_selected_mut(|obj| {
-            if let Shape::Path { points, .. } = &mut obj.kind {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
                 for index in selected.iter().rev() {
                     points.remove(*index);
+                    if *index < handles.len() {
+                        handles.remove(*index);
+                    }
                 }
             }
         });
@@ -1334,7 +1425,7 @@ mod tests {
         app.convert_selected_to_path();
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: true } if points.len() == 16
+            Shape::Path { points, closed: true, .. } if points.len() == 16
         ));
 
         app.push_object(Obj::new(
@@ -1349,7 +1440,7 @@ mod tests {
         app.convert_selected_to_path();
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: false } if points == &[Vec2::new(3.0, 7.0), Vec2::new(13.0, 17.0)]
+            Shape::Path { points, closed: false, .. } if points == &[Vec2::new(3.0, 7.0), Vec2::new(13.0, 17.0)]
         ));
 
         let from = Color32::from_rgb(12, 34, 56);
@@ -1388,6 +1479,7 @@ mod tests {
             Shape::Path {
                 points: points.clone(),
                 closed: true,
+                handles: vec![],
             },
             None,
             None,
@@ -1398,6 +1490,7 @@ mod tests {
         let Shape::Path {
             points: simplified,
             closed,
+            ..
         } = &app.selected_object().unwrap().kind
         else {
             panic!("simplifying a path must keep it a path");
@@ -1410,7 +1503,7 @@ mod tests {
         app.add_points_to_selected_path();
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: true } if points.len() == 8
+            Shape::Path { points, closed: true, .. } if points.len() == 8
         ));
         app.selected_path_nodes = vec![1];
         let deleted_anchor = match &app.selected_object().unwrap().kind {
@@ -1420,7 +1513,7 @@ mod tests {
         app.delete_point_from_selected_path();
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: true } if points.len() == 7 && !points.contains(&deleted_anchor)
+            Shape::Path { points, closed: true, .. } if points.len() == 7 && !points.contains(&deleted_anchor)
         ));
         app.snap_selected_to_pixel();
         let Shape::Path { points, .. } = &app.selected_object().unwrap().kind else {
@@ -1434,12 +1527,66 @@ mod tests {
     }
 
     #[test]
+    fn add_path_points_splits_cubic_segments_without_flattening_the_curve() {
+        let points = [Vec2::new(0.0, 0.0), Vec2::new(100.0, 0.0)];
+        let handles = [
+            PathHandles {
+                outgoing: Vec2::new(0.0, 100.0),
+                ..PathHandles::default()
+            },
+            PathHandles {
+                incoming: Vec2::new(0.0, 100.0),
+                ..PathHandles::default()
+            },
+        ];
+        let before = crate::geometry::flatten_path(&points, &handles, false, 0.1);
+        let mut app = FireCraft::new(None);
+        app.push_object(Obj::new(
+            Shape::Path {
+                points: points.to_vec(),
+                closed: false,
+                handles: handles.to_vec(),
+            },
+            None,
+            None,
+        ));
+        app.select_single(Some(0));
+        app.add_points_to_selected_path();
+
+        let Shape::Path {
+            points,
+            handles,
+            closed,
+        } = &app.selected_object().expect("path stays selected").kind
+        else {
+            panic!("subdivision must preserve the path type");
+        };
+        assert!(!closed);
+        assert_eq!(
+            points.len(),
+            3,
+            "one midpoint should be inserted per segment"
+        );
+        assert_eq!(handles.len(), points.len());
+        let after = crate::geometry::flatten_path(points, handles, false, 0.1);
+        for sample in before {
+            assert!(
+                after
+                    .iter()
+                    .any(|candidate| (*candidate - sample).length() <= 0.25),
+                "subdivision changed the curve near {sample:?}"
+            );
+        }
+    }
+
+    #[test]
     fn delete_point_keeps_closed_path_triangle_minimum() {
         let mut app = FireCraft::new(None);
         app.push_object(Obj::new(
             Shape::Path {
                 points: vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0)],
                 closed: true,
+                handles: vec![],
             },
             None,
             None,
@@ -1449,7 +1596,7 @@ mod tests {
         app.delete_point_from_selected_path();
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: true } if points.len() == 3
+            Shape::Path { points, closed: true, .. } if points.len() == 3
         ));
         assert_eq!(app.status, "A closed path needs at least 3 anchors");
     }
@@ -1461,6 +1608,7 @@ mod tests {
             Shape::Path {
                 points: vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0)],
                 closed: false,
+                handles: vec![],
             },
             None,
             None,
@@ -1486,6 +1634,7 @@ mod tests {
             Shape::Path {
                 points: original.clone(),
                 closed: false,
+                handles: vec![],
             },
             None,
             None,
@@ -1497,7 +1646,7 @@ mod tests {
 
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: false }
+            Shape::Path { points, closed: false, .. }
                 if points == &[original[0], original[2]]
         ));
         assert!(app.selected_path_nodes.is_empty());
@@ -1506,7 +1655,7 @@ mod tests {
         app.undo_action();
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: false } if points == &original
+            Shape::Path { points, closed: false, .. } if points == &original
         ));
     }
 
@@ -1521,6 +1670,7 @@ mod tests {
                     Vec2::new(20.0, 30.0),
                 ],
                 closed: false,
+                handles: vec![],
             },
             None,
             Some(Color32::BLACK),
@@ -1544,6 +1694,7 @@ mod tests {
             Shape::Path {
                 points: points.clone(),
                 closed: true,
+                handles: vec![],
             },
             None,
             Some(Color32::BLACK),
@@ -1552,7 +1703,7 @@ mod tests {
         app.round_selected_path_points(6.0);
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points: current, closed: true } if current == &points
+            Shape::Path { points: current, closed: true, .. } if current == &points
         ));
         assert!(app.status.contains("left unchanged"));
     }

@@ -1043,15 +1043,28 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
         })
         .collect();
 
+    let is_self_dragging = app.dragging_group == Some(group.id)
+        || app
+            .dragging_panel
+            .is_some_and(|tp| group.tabs.contains(&tp));
+    let outer_rect = ui.available_rect_before_wrap();
+
     egui::Frame::NONE
         .fill(p.panel)
         .stroke(Stroke::new(1.0, p.stroke))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::ZERO;
             let header_h = 22.0;
+            // Floating widgets: let the press fall through to the egui Area's own move widget
+            // so the whole window follows the pointer. Docked widgets keep click_and_drag so
+            // the header can drive the tear-off/merge drag flow.
             let (header_rect, header_resp) = ui.allocate_exact_size(
                 Vec2::new(ui.available_width(), header_h),
-                Sense::click_and_drag(),
+                if is_floating {
+                    Sense::hover()
+                } else {
+                    Sense::click_and_drag()
+                },
             );
             app.panel_title_rects.push((group.id, header_rect));
 
@@ -1083,26 +1096,32 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             {
                 g.collapsed = !g.collapsed;
             }
-            if header_resp.drag_started() {
+            // Floating widgets move via the egui Area's own drag; the ghost/tear-off flow is
+            // reserved for docked widgets.
+            if !is_floating && header_resp.drag_started() {
                 app.dragging_group = Some(group.id);
             }
             if header_resp.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             }
 
-            // Left collapse chevron. The header allocated click_and_drag first, so a
-            // plain `ui.interact` here would be shadowed; test the header response's
-            // click position against the chevron rect instead.
+            // Left collapse chevron. A dedicated interact rect on top of the header so the press
+            // never reaches the header (docked header would otherwise drag the group, and the
+            // header response's interact position cannot be used once the header stops sensing
+            // drags for floating widgets).
             let chev_r = Rect::from_min_size(header_rect.min, Vec2::new(18.0, header_h));
-            let chev_clicked = header_resp
-                .interact_pointer_pos()
-                .is_some_and(|pos| chev_r.contains(pos));
-            let chev_hover = header_resp.hovered()
-                && ui.input(|i| {
-                    i.pointer
-                        .hover_pos()
-                        .is_some_and(|pos| chev_r.contains(pos))
+            let chev_resp = ui
+                .interact(
+                    chev_r,
+                    ui.make_persistent_id(("pg_chev", group.id)),
+                    Sense::click(),
+                )
+                .on_hover_text(if group.collapsed {
+                    "Expand Panel"
+                } else {
+                    "Collapse Panel"
                 });
+            let chev_hover = chev_resp.hovered();
             ui.painter().text(
                 chev_r.center(),
                 Align2::CENTER_CENTER,
@@ -1110,8 +1129,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 FontId::proportional(11.0),
                 if chev_hover { p.accent } else { p.text_dim },
             );
-
-            if chev_clicked && let Some(g) = app.panel_groups.get_mut(group_idx) {
+            if chev_resp.clicked()
+                && let Some(g) = app.panel_groups.get_mut(group_idx)
+            {
                 g.collapsed = !g.collapsed;
             }
 
@@ -1376,6 +1396,26 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 }
             }
         });
+
+    // While this group is being dragged, dim and mark the source slot so it is obvious
+    // where the widget is coming from. The ghost drawn in the layout layer shows the copy.
+    if is_self_dragging {
+        let painter = ui.painter();
+        painter.rect_filled(outer_rect, 0.0, egui::Color32::from_black_alpha(150));
+        painter.rect_stroke(
+            outer_rect,
+            0.0,
+            Stroke::new(1.5, p.accent),
+            egui::StrokeKind::Inside,
+        );
+        painter.text(
+            outer_rect.center(),
+            Align2::CENTER_CENTER,
+            "Dragging…",
+            FontId::proportional(11.0),
+            p.accent,
+        );
+    }
 }
 
 #[cfg(test)]

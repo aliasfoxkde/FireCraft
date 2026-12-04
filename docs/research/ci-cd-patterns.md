@@ -49,7 +49,7 @@ The sibling uses different workspace structure, toolchain versions, package matr
 
 ### Phase A — Establish trustworthy green checks
 
-1. Capture current `main` SHA, required branch-protection checks, latest GitHub run IDs, open PR status, and GitForge health/runner build identity in `docs/AUDIT.md` or a dated report.
+1. Capture current `main` SHA, required branch-protection checks, latest GitHub run IDs, open PR status, and GitForge health/runner build identity in `docs/audits/AUDIT-2026-11-25.md` or a dated report.
 2. Make `scripts/ci-local.sh` strict in CI: require `cargo deny`, `cargo audit`, coverage tools and Aegis/pattern scan when the CI profile says they are mandatory; preserve a clearly labeled developer `--quick` profile.
 3. Add a lightweight workflow static-check job that validates Action SHA pins, shell syntax, workflow YAML, `.gitforge.yml` structure, and unresolved conflict markers.
 4. Add Aegis/pattern scan to CI for code and documentation changes. Baseline findings by content and document reviewed exceptions; do not disable rule classes to get green.

@@ -909,6 +909,7 @@ mod tests {
             Shape::Path {
                 points: vec![Vec2::new(10.0, 10.0), Vec2::new(80.0, 50.0)],
                 closed: false,
+                handles: vec![],
             },
             Shape::Text {
                 at: Vec2::new(20.0, 40.0),

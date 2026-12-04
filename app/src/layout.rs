@@ -15,6 +15,10 @@ use eframe::egui::{self, Key, RichText, Sense, Ui, Vec2};
 
 mod chrome;
 
+const FLOATING_TOOLS_OUTER_WIDTH: f32 = 60.0;
+const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
+const DOCKED_TOOLS_OUTER_WIDTH: f32 = 76.0;
+
 /// Draw the whole editor for one frame.
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
@@ -27,6 +31,20 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     #[cfg(target_arch = "wasm32")]
     for (mode, name, bytes) in crate::take_browser_files() {
         let _ = app.open_browser_file(mode, &name, &bytes);
+    }
+    #[cfg(target_arch = "wasm32")]
+    for request in crate::take_host_requests() {
+        let reply = app.handle_host_request(&request);
+        crate::post_host_reply(&reply);
+    }
+    #[cfg(target_arch = "wasm32")]
+    if !app.host_ready_sent {
+        app.host_ready_sent = true;
+        crate::queue_host_notification(crate::host_client::HostNotification::ready());
+    }
+    #[cfg(target_arch = "wasm32")]
+    for notification in crate::take_host_notifications() {
+        crate::post_host_notification(&notification);
     }
     if app.logo_tex.is_none() {
         app.logo_tex = FireCraft::load_logo(&ctx);
@@ -107,7 +125,11 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     // 5. Left/Right/Floating CS6 Tool Strip (with top grip bar to drag/float/snap + >> / << collapse)
     if app.show_tools_dock {
-        let tools_w = if app.tools_collapsed { 40.0 } else { 90.0 };
+        let tools_w = if app.tools_collapsed {
+            40.0
+        } else {
+            DOCKED_TOOLS_OUTER_WIDTH
+        };
         match app.tools_zone {
             crate::app::ToolsDockMode::Left => {
                 egui::Panel::left("tools")
@@ -188,9 +210,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .show(ui, |ui| right_dock(ui, app))
                 } else {
                     egui::Panel::right("dock")
-                        .default_size(275.0)
+                        .default_size(260.0)
                         .min_size(240.0)
-                        .max_size(360.0)
+                        .max_size(300.0)
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
@@ -214,9 +236,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .show(ui, |ui| right_dock(ui, app))
                 } else {
                     egui::Panel::left("dock_on_left")
-                        .default_size(275.0)
+                        .default_size(260.0)
                         .min_size(240.0)
-                        .max_size(360.0)
+                        .max_size(300.0)
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
@@ -232,7 +254,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 let dock_w = if app.right_dock_collapsed {
                     94.0
                 } else {
-                    268.0
+                    250.0
                 };
                 let max_h = (screen.height() - 160.0).max(260.0);
                 let resp = egui::Area::new(ui.make_persistent_id("floating_right_dock"))
@@ -299,23 +321,22 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         .frame(egui::Frame::new().fill(app.palette.bg))
         .show(ui, |ui| {
             chrome::document_tab_strip(ui, app);
-            if all_floating || (ctx.embed_viewports() && active_floating) {
+            // The placeholder only applies to native multi-monitor mode, where the canvas is
+            // rendered in an OS-level child viewport outside the main window. In embedded
+            // (WASM) mode the canvas is drawn as an egui Area inside this window, so the
+            // footer bar (Grid, Rulers, snap, resolution) must stay visible either way.
+            let native_floated = !ctx.embed_viewports() && (all_floating || active_floating);
+            if native_floated {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
                         ui.add_space(40.0);
                         ui.label(
-                            RichText::new(if ctx.embed_viewports() {
-                                "Canvas is in a movable window in this workspace"
-                            } else {
-                                "Canvas floated to external window (Multi-Monitor Mode)"
-                            })
-                            .size(14.0)
-                            .color(app.palette.text),
+                            RichText::new("Canvas floated to external window (Multi-Monitor Mode)")
+                                .size(14.0)
+                                .color(app.palette.text),
                         );
                         ui.add_space(8.0);
-                        if !ctx.embed_viewports()
-                            && ui.button("Dock All Canvases Back to Main Window").clicked()
-                        {
+                        if ui.button("Dock All Canvases Back to Main Window").clicked() {
                             app.floating_doc_tabs.clear();
                             app.status =
                                 "Docked floating canvas window(s) back to main window".to_string();
@@ -332,13 +353,23 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                             .inner_margin(egui::Margin::symmetric(8, 2)),
                     )
                     .show(ui, |ui| chrome::canvas_footer_bar(ui, app));
-                canvas::show(ui, app);
+                // In embedded mode the active canvas is already drawn in its floating Area;
+                // rendering it again here would duplicate it behind the window.
+                if !(ctx.embed_viewports() && active_floating) {
+                    canvas::show(ui, app);
+                }
             }
         });
 
     // 8. Floating CS6 Tools Palette (when undocked via its top grip bar)
     if app.show_tools_dock && app.tools_zone == crate::app::ToolsDockMode::Floating {
-        let tools_w = if app.tools_collapsed { 40.0 } else { 90.0 };
+        // Floating Area width is the content width; its frame adds margins and stroke.
+        // Docked rails retain their independent 76px outer width.
+        let tools_w = if app.tools_collapsed {
+            40.0
+        } else {
+            FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET
+        };
         let screen = ui.ctx().content_rect();
         let max_h = (screen.height() - 160.0).max(240.0);
         egui::Area::new(ui.make_persistent_id("floating_tools_palette"))
@@ -360,7 +391,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         ui.set_width(tools_w);
                         ui.set_max_height(max_h);
                         tools_top_bar(ui, app);
-                        tools_dock_contents(ui, app, "tools_scroll_floating");
+                        tools_floating_contents(ui, app, "tools_scroll_floating");
                     });
             });
     }
@@ -373,6 +404,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         .filter(|(_, g)| g.zone == crate::app::DockZone::Floating && !g.tabs.is_empty())
         .map(|(i, _)| i)
         .collect();
+    // Record the screen rects of every floating window (this pass) so the canvas can ignore
+    // presses that originate on them. Cleared every frame so stale rects never linger.
+    let mut floating_rects_this_frame: Vec<egui::Rect> = Vec::with_capacity(floating_indices.len());
     // Resolve stack geometry before drawing: each stacked group sits flush below its parent and
     // inherits the parent's width, so dragging the root moves the whole column as one unit.
     for _ in 0..app.panel_groups.len() {
@@ -412,28 +446,57 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 g.stack_parent.is_some(),
             )
         };
-        let area_resp = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
+        // Unstacked floating widgets are moved by the egui Area's own move widget: no
+        // current_pos is forced, so the area's own persisted state governs the position and
+        // follows the pointer directly. Stacked widgets stay pinned to the parent's computed
+        // fpos via current_pos.
+        let area = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
             .order(egui::Order::Middle)
-            .current_pos(fpos)
-            .movable(!stacked)
-            .show(ui.ctx(), |ui| {
-                ui.set_width(fwidth);
-                panels::panel_group_widget(ui, app, idx, true);
-            });
+            .movable(!stacked);
+        let area = if stacked {
+            area.current_pos(fpos)
+        } else {
+            area
+        };
+        let area_resp = area.show(ui.ctx(), |ui| {
+            ui.set_width(fwidth);
+            panels::panel_group_widget(ui, app, idx, true);
+        });
         let new_pos = area_resp.response.rect.min;
-        if !stacked && (new_pos - fpos).length() > 0.5 {
-            let est_h = if collapsed { 24.0 } else { fheight + 28.0 };
-            let snapped = app.snap_floating_pos(
-                gid,
-                new_pos,
-                Vec2::new(fwidth, est_h),
-                ui.ctx().content_rect(),
-            );
-            if let Some(g) = app.panel_groups.get_mut(idx) {
-                g.floating_pos = snapped;
+        floating_rects_this_frame.push(area_resp.response.rect);
+        if !stacked {
+            if area_resp.response.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            } else if area_resp.response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+            }
+            if area_resp.response.drag_stopped() {
+                // Drop completed: snap the final position, persist it to the group, and
+                // re-seed egui's area state so the widget stays exactly where it was dropped.
+                let est_h = if collapsed { 24.0 } else { fheight + 28.0 };
+                let snapped = app.snap_floating_pos(
+                    gid,
+                    new_pos,
+                    Vec2::new(fwidth, est_h),
+                    ui.ctx().content_rect(),
+                );
+                if let Some(g) = app.panel_groups.get_mut(idx) {
+                    g.floating_pos = snapped;
+                }
+                seed_floating_area_state(
+                    ui.ctx(),
+                    ui,
+                    gid,
+                    snapped,
+                    Vec2::new(fwidth, est_h),
+                    true,
+                );
             }
         }
     }
+    // Publish the rects for next frame's canvas guard; the current frame's canvas already read
+    // the previous list, which is the correct stable geometry.
+    app.floating_window_rects = floating_rects_this_frame;
 
     // 9. Resolve Dragging Panel Tab or Whole Group Drop (Group / Dock / Tear-off Floating)
     if let Some(dragged_gid) = app.dragging_group {
@@ -448,11 +511,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .map(|g| {
                     (
                         g.floating_width.clamp(180.0, 360.0),
-                        if g.collapsed {
-                            24.0
-                        } else {
-                            (g.body_height + 30.0).clamp(80.0, 420.0)
-                        },
+                        FireCraft::panel_group_height(g),
                         g.tabs.iter().map(|t| t.title().to_string()).collect(),
                     )
                 })
@@ -465,6 +524,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         }
         if released {
             app.dragging_group = None;
+            // egui persists the cursor icon across frames; the "grabbing" set during the drag
+            // must be explicitly reset here or the cursor stays "grabbing" after the drop.
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Default);
             if let Some(pos) = pointer_pos {
                 if let Some((target_gid, _)) = app
                     .panel_title_rects
@@ -495,16 +557,37 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.stack_group(dragged_gid, target_id, !drop_above);
                 } else {
+                    // Anchor the drop exactly where the ghost landed, at the same size.
+                    let (width, height, _) = app
+                        .panel_groups
+                        .iter()
+                        .find(|g| g.id == dragged_gid)
+                        .map(|g| {
+                            (
+                                g.floating_width.clamp(180.0, 360.0),
+                                FireCraft::panel_group_height(g),
+                                (),
+                            )
+                        })
+                        .unwrap_or((260.0, 160.0, ()));
                     let snapped = app.snap_floating_pos(
                         dragged_gid,
-                        pos - Vec2::new(110.0, 10.0),
-                        Vec2::new(250.0, 180.0),
+                        pos - Vec2::new(width * 0.5, 10.0),
+                        Vec2::new(width, height),
                         ui.ctx().content_rect(),
                     );
                     app.move_group_to_zone(
                         dragged_gid,
                         crate::app::DockZone::Floating,
                         Some(snapped),
+                    );
+                    seed_floating_area_state(
+                        ui.ctx(),
+                        ui,
+                        dragged_gid,
+                        snapped,
+                        Vec2::new(width, height),
+                        true,
                     );
                 }
             }
@@ -516,20 +599,19 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         let released = ui.input(|i| !i.pointer.primary_down());
         if !released && let Some(pos) = pointer_pos {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-            let width = app
-                .panel_groups
-                .iter()
-                .find(|g| g.tabs.contains(&dragged))
-                .map(|g| g.floating_width.clamp(180.0, 360.0))
-                .unwrap_or(260.0);
+            // Ghost matches the floating window the drop will produce, so the user
+            // sees the actual size of the widget being dragged.
+            let width = 274.0;
+            let height = (dragged.default_height() + 30.0).clamp(60.0, 480.0);
             let ghost_r = egui::Rect::from_min_size(
                 pos - Vec2::new(width * 0.5, 10.0),
-                Vec2::new(width, 170.0),
+                Vec2::new(width, height),
             );
             draw_widget_drag_ghost(ui, app, ghost_r, &[dragged.title().to_string()]);
         }
         if released {
             app.dragging_panel = None;
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Default);
             if let Some(pos) = pointer_pos {
                 if let Some((target_gid, _)) = app
                     .panel_title_rects
@@ -540,16 +622,46 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     app.group_panel_into(dragged, target_gid);
                 } else if right_inner_rect.is_some_and(|r| r.contains(pos)) {
                     app.ungroup_panel_to_floating(dragged, pos);
-                    if let Some(last_id) = app.panel_groups.last().map(|g| g.id) {
-                        app.move_group_to_zone(last_id, crate::app::DockZone::RightInner, None);
+                    // Locate the dragged panel's group by membership: a single-tab group is
+                    // reused in place, so `.last()` would resolve the wrong group.
+                    if let Some(gid) = app
+                        .panel_groups
+                        .iter()
+                        .find(|g| g.tabs.contains(&dragged))
+                        .map(|g| g.id)
+                    {
+                        app.move_group_to_zone(gid, crate::app::DockZone::RightInner, None);
                     }
                 } else if right_outer_rect.is_some_and(|r| r.contains(pos)) {
                     app.ungroup_panel_to_floating(dragged, pos);
-                    if let Some(last_id) = app.panel_groups.last().map(|g| g.id) {
-                        app.move_group_to_zone(last_id, crate::app::DockZone::RightOuter, None);
+                    if let Some(gid) = app
+                        .panel_groups
+                        .iter()
+                        .find(|g| g.tabs.contains(&dragged))
+                        .map(|g| g.id)
+                    {
+                        app.move_group_to_zone(gid, crate::app::DockZone::RightOuter, None);
                     }
                 } else {
-                    app.ungroup_panel_to_floating(dragged, pos - Vec2::new(110.0, 10.0));
+                    let anchor = pos - Vec2::new(274.0 * 0.5, 10.0);
+                    app.ungroup_panel_to_floating(dragged, anchor);
+                    // The unpinned panel may reuse its single-tab group or be placed in a
+                    // brand-new group; locate it by containing panel, not by position.
+                    if let Some(g) = app.panel_groups.iter().find(|g| {
+                        g.zone == crate::app::DockZone::Floating && g.tabs.contains(&dragged)
+                    }) {
+                        let new_gid = g.id;
+                        let new_h = FireCraft::panel_group_height(g);
+                        let new_pos = g.floating_pos;
+                        seed_floating_area_state(
+                            ui.ctx(),
+                            ui,
+                            new_gid,
+                            new_pos,
+                            Vec2::new(274.0, new_h),
+                            true,
+                        );
+                    }
                 }
             }
         }
@@ -562,6 +674,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::find_replace_dialog(app);
     dialogs::saved_commands_dialog(app);
     dialogs::quit_confirm_dialog(app);
+    dialogs::custom_theme_dialog(app);
+    dialogs::ai_chat_widget(app);
+    dialogs::ai_settings_dialog(app);
     // 10. Detached Floating Canvas Windows (Multi-Monitor Native OS Viewports)
     if ctx.embed_viewports() && !app.floating_doc_tabs.is_empty() {
         let floating = app.floating_doc_tabs.clone();
@@ -740,7 +855,11 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         });
-                    let tools_w = if app.tools_collapsed { 40.0 } else { 90.0 };
+                    let tools_w = if app.tools_collapsed {
+                        40.0
+                    } else {
+                        FLOATING_TOOLS_OUTER_WIDTH
+                    };
                     egui::Panel::left(("floating_doc_tools", idx))
                         .exact_size(tools_w)
                         .resizable(false)
@@ -751,7 +870,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         )
                         .show(vui, |ui| {
                             tools_top_bar(ui, app);
-                            tools_dock_contents(
+                            tools_floating_contents(
                                 ui,
                                 app,
                                 &format!("floating_doc_tools_scroll_{idx}"),
@@ -866,7 +985,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
         if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
-            app.show_new_dialog = true;
+            app.open_new_document_dialog();
         }
         if canvas::tool_button(ui, icons::Icon::Open, false, "Open Document (Ctrl+O)").clicked() {
             app.begin_file_dialog(FileMode::Open);
@@ -985,6 +1104,36 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         }
         ui.separator();
     });
+}
+
+/// Pre-seed egui's area state for a window that just became floating. Without this the first
+/// frame after unpin runs as a sizing pass (invisible and non-interactive), which is why the new
+/// window never responds on its first grab.
+fn seed_floating_area_state(
+    ctx: &egui::Context,
+    ui: &egui::Ui,
+    gid: u64,
+    pos: egui::Pos2,
+    size: egui::Vec2,
+    immediate: bool,
+) {
+    let id = ui.make_persistent_id(("floating_pg", gid));
+    let layer_id = egui::LayerId::new(egui::Order::Middle, id);
+    // An immediate seed (e.g. after a drag-release) must not fade in; it marks the area as
+    // fully visible so the drop lands exactly where the user let go of the widget.
+    let last_became_visible_at = if immediate {
+        Some(ctx.input(|i| i.time) - 1.0)
+    } else {
+        None
+    };
+    let state = egui::containers::AreaState {
+        pivot_pos: Some(pos),
+        pivot: egui::Align2::LEFT_TOP,
+        size: Some(size),
+        interactable: true,
+        last_became_visible_at,
+    };
+    ctx.memory_mut(|m| m.areas_mut().set_state(layer_id, state));
 }
 
 /// Full-widget drag preview: a translucent facsimile of the panel header, tabs, and body so the
@@ -1180,10 +1329,16 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
                 }
                 crate::app::ToolsDockMode::Floating => {
                     app.tools_floating_pos += delta;
-                    app.tools_floating_pos.x = app
-                        .tools_floating_pos
-                        .x
-                        .clamp(screen.left(), (screen.right() - 90.0).max(screen.left()));
+                    app.tools_floating_pos.x = app.tools_floating_pos.x.clamp(
+                        screen.left(),
+                        (screen.right()
+                            - if app.tools_collapsed {
+                                52.0
+                            } else {
+                                FLOATING_TOOLS_OUTER_WIDTH
+                            })
+                        .max(screen.left()),
+                    );
                     app.tools_floating_pos.y = app.tools_floating_pos.y.clamp(
                         screen.top() + 50.0,
                         (screen.bottom() - 120.0).max(screen.top() + 50.0),
@@ -1623,16 +1778,8 @@ fn right_dock(ui: &mut Ui, app: &mut FireCraft) {
 
 /// Scrolling tool sections plus an always-visible footer pinned to the bottom of the rail.
 fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
-    // The standard 30px footer fits a single-row color well. A narrow expanded
-    // rail needs a second row for its labeled action menu; a collapsed rail uses
-    // only the compact overflow menu and keeps the shorter footer.
-    let footer_min = if ui.available_width() < 48.0 {
-        30.0
-    } else if ui.available_width() < 110.0 {
-        54.0
-    } else {
-        30.0
-    };
+    // The one-row footer keeps the pinned color well and actions attached to the rail.
+    let footer_min = 30.0;
     let footer_h = ui.available_height().min(footer_min);
     let total_h = ui.available_height();
     let body_h = (total_h - footer_h).max(0.0);
@@ -1658,6 +1805,19 @@ fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
             panels::tools_panel_footer(ui, app);
         },
     );
+}
+
+/// A floating Tools palette wraps its content rather than inheriting the full height of the
+/// application viewport. Docked rails still fill their column; detached rails stop after the
+/// last tool and pinned color controls.
+fn tools_floating_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
+    egui::ScrollArea::vertical()
+        .id_salt(scroll_id)
+        .auto_shrink([false, true])
+        .max_height(520.0)
+        .show(ui, |ui| panels::tools_panel_body(ui, app));
+    ui.separator();
+    panels::tools_panel_footer(ui, app);
 }
 
 /// The bottom status bar + CS6 animation playback transport controls.
@@ -2139,7 +2299,7 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
         Some(Shortcut::SaveAs) => app.begin_file_dialog(FileMode::Save),
-        Some(Shortcut::New) => app.show_new_dialog = true,
+        Some(Shortcut::New) => app.open_new_document_dialog(),
         Some(Shortcut::Open) => app.begin_file_dialog(FileMode::Open),
         Some(Shortcut::CloseTab) => {
             if defer_close {
@@ -2308,4 +2468,67 @@ fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
         }
         std::process::exit(0);
     });
+}
+
+#[cfg(test)]
+mod floating_tools_tests {
+    use super::*;
+
+    #[test]
+    fn detached_tools_palette_wraps_its_content_instead_of_filling_the_viewport() {
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+        let mut app = FireCraft::new(None);
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(960.0, 800.0));
+        let mut floating_rect = None;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            },
+            |ui| {
+                let response = egui::Area::new(ui.make_persistent_id("floating_tools_height_test"))
+                    .order(egui::Order::Middle)
+                    .fixed_pos(egui::Pos2::new(12.0, 48.0))
+                    .show(ui.ctx(), |ui| {
+                        egui::Frame::new()
+                            .inner_margin(egui::Margin::symmetric(4, 3))
+                            .show(ui, |ui| {
+                                ui.set_width(
+                                    FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET,
+                                );
+                                tools_top_bar(ui, &mut app);
+                                tools_floating_contents(
+                                    ui,
+                                    &mut app,
+                                    "floating_tools_height_test_scroll",
+                                );
+                            });
+                    });
+                floating_rect = Some(response.response.rect);
+            },
+        );
+        output.textures_delta.clear();
+
+        let bounds = floating_rect.expect("floating palette should render");
+        assert!(
+            bounds.height() < 700.0,
+            "detached Tools palette should wrap its controls, got {bounds:?}"
+        );
+        assert!(
+            bounds.height() > 300.0,
+            "all tool groups should remain visible in the palette"
+        );
+        assert!(
+            (bounds.width() - FLOATING_TOOLS_OUTER_WIDTH).abs() <= 1.0,
+            "standalone Tools palette should be 60px outer width, got {bounds:?}"
+        );
+    }
+
+    #[test]
+    fn floating_document_tools_keep_a_52px_inner_rail_and_docked_width_is_unchanged() {
+        let floating_inner_width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
+        assert_eq!(floating_inner_width, 52.0);
+        assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 76.0);
+    }
 }

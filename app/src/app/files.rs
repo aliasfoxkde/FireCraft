@@ -55,6 +55,9 @@ impl FileOutcome {
 pub trait FileService: std::fmt::Debug {
     fn open(&self, path: &Path) -> Result<Document, String>;
     fn save(&self, doc: &Document, path: &Path) -> Result<(), String>;
+    /// Write already-encoded bytes to disk. Used by exports that need a scale or
+    /// transparency override; the plain `save` path keeps the original encoding.
+    fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String>;
 }
 
 #[derive(Debug, Default)]
@@ -66,6 +69,9 @@ impl FileService for FormatFileService {
     }
     fn save(&self, doc: &Document, path: &Path) -> Result<(), String> {
         crate::formats::save(doc, path)
+    }
+    fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+        std::fs::write(path, bytes).map_err(|e| format!("Could not write the file: {e}"))
     }
 }
 
@@ -142,6 +148,21 @@ impl FireCraft {
     }
 
     pub fn export_to(&mut self, path: &Path) -> Result<(), String> {
+        self.export_to_with_options(
+            path,
+            self.doc.optimize.quality,
+            self.doc.page().transparent_bg,
+            100,
+        )
+    }
+
+    pub fn export_to_with_options(
+        &mut self,
+        path: &Path,
+        quality: u8,
+        transparent_bg: bool,
+        scale_pct: u16,
+    ) -> Result<(), String> {
         let format = crate::formats::Format::from_path(path);
         if !format.writeable() {
             let msg = format!(
@@ -151,7 +172,16 @@ impl FireCraft {
             self.status = msg.clone();
             return Err(msg);
         }
-        self.file_io.save(&self.doc, path)?;
+        let mut export_doc = self.doc.clone();
+        export_doc.optimize.quality = quality.clamp(10, 100);
+        export_doc.page_mut().transparent_bg = transparent_bg;
+        let bytes = crate::formats::save_bytes_with_scale(
+            &export_doc,
+            path,
+            scale_pct.clamp(1, 400),
+            Some(&self.html_setup),
+        )?;
+        self.file_io.save_bytes_to_path(path, &bytes)?;
         self.status = format!("Exported {}", path.display());
         Ok(())
     }
@@ -256,12 +286,43 @@ impl FireCraft {
     /// Encodes a document and asks the browser to download the bytes.
     #[cfg(target_arch = "wasm32")]
     pub fn save_browser_file(&mut self, path: &Path, mark_clean: bool) -> Result<(), String> {
+        let doc = self.doc.clone();
+        self.download_browser_document(path, &doc, mark_clean, 100)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn export_browser_file_with_options(
+        &mut self,
+        path: &Path,
+        quality: u8,
+        transparent_bg: bool,
+        scale_pct: u16,
+    ) -> Result<(), String> {
+        let mut export_doc = self.doc.clone();
+        export_doc.optimize.quality = quality.clamp(10, 100);
+        export_doc.page_mut().transparent_bg = transparent_bg;
+        self.download_browser_document(path, &export_doc, false, scale_pct)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn download_browser_document(
+        &mut self,
+        path: &Path,
+        document: &Document,
+        mark_clean: bool,
+        scale_pct: u16,
+    ) -> Result<(), String> {
         let name = path
             .file_name()
             .and_then(|part| part.to_str())
             .ok_or_else(|| "Enter a valid file name".to_string())?;
         let format = crate::formats::Format::from_path(path);
-        let bytes = crate::formats::save_bytes(&self.doc, path)?;
+        let bytes = crate::formats::save_bytes_with_scale(
+            document,
+            path,
+            scale_pct.clamp(1, 400),
+            Some(&self.html_setup),
+        )?;
         let mime = match format {
             crate::formats::Format::Svg => "image/svg+xml",
             crate::formats::Format::Html => "text/html",
@@ -273,6 +334,13 @@ impl FireCraft {
             crate::formats::Format::Ico => "image/x-icon",
             _ => "image/png",
         };
+        // Embedded inside a host (WebOS): iframe downloads are unreliable and the
+        // shell owns the save dialog — signal exportPng and let it handle the save.
+        if crate::host_parent_window().is_some() && matches!(format, crate::formats::Format::Png) {
+            crate::queue_host_notification(crate::host_client::HostNotification::export_png());
+            self.status = format!("Exported {name}");
+            return Ok(());
+        }
         crate::download_browser_file(name, &bytes, mime)?;
         if mark_clean {
             self.doc.name = name.to_string();
@@ -506,6 +574,14 @@ mod tests {
             self.saved.borrow_mut().push(path.to_path_buf());
             Ok(())
         }
+        fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+            self.docs
+                .borrow_mut()
+                .insert(path.to_path_buf(), Document::new(1.0, 1.0));
+            let _ = bytes;
+            self.saved.borrow_mut().push(path.to_path_buf());
+            Ok(())
+        }
     }
 
     /// Rc wrapper so the test keeps a handle to the fake behind the box.
@@ -518,6 +594,9 @@ mod tests {
         }
         fn save(&self, doc: &Document, path: &Path) -> Result<(), String> {
             self.0.save(doc, path)
+        }
+        fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+            self.0.save_bytes_to_path(path, bytes)
         }
     }
 
@@ -601,6 +680,65 @@ mod tests {
         let bytes = std::fs::read(&path).unwrap();
         assert!(bytes.starts_with(b"\x89PNG"));
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn export_options_affect_the_export_without_mutating_document_settings() {
+        let mut app = FireCraft::new(None);
+        let path = temp("options.png");
+        app.doc.optimize.quality = 73;
+        app.doc.page_mut().transparent_bg = false;
+        app.doc.dirty = true;
+
+        app.export_to_with_options(&path, 42, true, 100).unwrap();
+
+        let bytes = std::fs::read(&path).unwrap();
+        let exported = image::load_from_memory(&bytes)
+            .expect("PNG export should decode")
+            .to_rgba8();
+        assert_eq!(exported.get_pixel(0, 0).0[3], 0);
+        assert_eq!(app.doc.optimize.quality, 73);
+        assert!(!app.doc.page().transparent_bg);
+        assert!(app.doc.dirty, "export should not mark the document clean");
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn jpeg_export_quality_changes_encoded_output() {
+        let mut app = FireCraft::new(None);
+        let low_path = temp("quality-low.jpg");
+        let high_path = temp("quality-high.jpg");
+
+        app.export_to_with_options(&low_path, 10, false, 100)
+            .unwrap();
+        app.export_to_with_options(&high_path, 100, false, 100)
+            .unwrap();
+
+        let low_quality = std::fs::read(&low_path).unwrap();
+        let high_quality = std::fs::read(&high_path).unwrap();
+        let low_dqt = low_quality
+            .windows(2)
+            .position(|pair| pair == [0xff, 0xdb])
+            .expect("low-quality JPEG should contain a quantization table");
+        let high_dqt = high_quality
+            .windows(2)
+            .position(|pair| pair == [0xff, 0xdb])
+            .expect("high-quality JPEG should contain a quantization table");
+        assert_ne!(
+            &low_quality[low_dqt..low_dqt + 69],
+            &high_quality[high_dqt..high_dqt + 69]
+        );
+        assert_eq!(
+            image::load_from_memory(&low_quality).unwrap().dimensions(),
+            (1920, 1080)
+        );
+        assert_eq!(
+            image::load_from_memory(&high_quality).unwrap().dimensions(),
+            (1920, 1080)
+        );
+        assert_eq!(app.doc.optimize.quality, 90);
+        std::fs::remove_file(low_path).ok();
+        std::fs::remove_file(high_path).ok();
     }
 
     #[test]

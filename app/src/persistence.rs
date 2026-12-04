@@ -1,0 +1,458 @@
+//! Workspace + document persistence.
+//!
+//! FireCraft keeps the window chrome (panel layout, docks, theme, grid/snap
+//! flags) and the open documents in an automatic snapshot, so a refresh or
+//! restart returns to where the user left off.
+//!
+//! Storage is per-target:
+//! - WASM: `localStorage` key `firecraft:workspace` (survives refresh; the
+//!   `beforeunload` save prompt reads `firecraft:dirty` from the same store).
+//! - Native: a JSON file under the platform config directory
+//!   (`~/.config/firecraft/workspace.json` on Linux,
+//!   `~/Library/Application Support/FireCraft/workspace.json` on macOS,
+//!   `%APPDATA%\FireCraft\workspace.json` on Windows).
+//!
+//! The snapshot deliberately stores no transient UI state (menus, dialogs,
+//! drags, splash). Documents larger than [`MAX_DOC_BYTES`] degrade to a
+//! workspace-only snapshot: a refresh still restores the layout, and the
+//! app status line names what was skipped.
+
+use serde::{Deserialize, Serialize};
+
+use crate::app::{FireCraft, PanelGroup, ToolsDockMode};
+use crate::doc::Document;
+use crate::theme::{Palette, ThemeMode};
+
+/// Bump when the snapshot shape changes; older snapshots are discarded.
+pub const SNAPSHOT_VERSION: u32 = 1;
+/// Cap on the JSON size of the documents section before a save degrades to
+/// workspace-only. Keeps us under localStorage's ~5 MB budget with headroom.
+pub const MAX_DOC_BYTES: usize = 4_500_000;
+#[cfg(target_arch = "wasm32")]
+const SNAPSHOT_KEY: &str = "firecraft:workspace";
+#[cfg(target_arch = "wasm32")]
+const DIRTY_KEY: &str = "firecraft:dirty";
+
+#[derive(Serialize, Deserialize)]
+struct WorkspaceSnapshot {
+    version: u32,
+    theme_mode: ThemeMode,
+    custom_palette: Palette,
+    panels: Vec<PanelGroup>,
+    next_panel_group_id: u64,
+    tools_zone: ToolsDockMode,
+    tools_collapsed: bool,
+    tools_floating_pos: egui::Pos2,
+    right_dock_collapsed: bool,
+    bottom_tab: usize,
+    bottom_collapsed: bool,
+    bottom_height: f32,
+    show_grid: bool,
+    show_rulers: bool,
+    show_guides: bool,
+    snap_to_grid: bool,
+    snap_to_objects: bool,
+    infinite_canvas: bool,
+    documents: Vec<Document>,
+    active_doc: usize,
+}
+
+/// Applies a snapshot to the app. Returns `Ok(false)` when the snapshot was
+/// discarded in full (version mismatch); partial application is never
+/// attempted.
+fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
+    app.theme_mode = snap.theme_mode;
+    app.custom_palette = snap.custom_palette;
+    app.palette = crate::theme::resolve(snap.theme_mode, &snap.custom_palette);
+    app.panel_groups = snap.panels.clone();
+    app.next_panel_group_id = snap.next_panel_group_id;
+    app.tools_zone = snap.tools_zone;
+    app.tools_collapsed = snap.tools_collapsed;
+    app.tools_floating_pos = snap.tools_floating_pos;
+    app.right_dock_collapsed = snap.right_dock_collapsed;
+    app.bottom_tab = snap.bottom_tab;
+    app.bottom_collapsed = snap.bottom_collapsed;
+    app.bottom_height = snap.bottom_height;
+    app.show_grid = snap.show_grid;
+    app.show_rulers = snap.show_rulers;
+    app.show_guides = snap.show_guides;
+    app.snap_to_grid = snap.snap_to_grid;
+    app.snap_to_objects = snap.snap_to_objects;
+    app.infinite_canvas = snap.infinite_canvas;
+
+    if snap.documents.is_empty() {
+        return;
+    }
+    app.open_docs = snap.documents.clone();
+    let active = snap.active_doc.min(app.open_docs.len().saturating_sub(1));
+    app.active_doc = active;
+    let active_doc = app.open_docs[active].clone();
+    app.doc = active_doc;
+    app.doc_tab_history = vec![active];
+    app.selected = None;
+    app.selected_set.clear();
+    app.selected_path_nodes.clear();
+    app.selected_extra_layers.clear();
+}
+
+/// Serialized workspace JSON (workspace + documents). Documents are dropped
+/// when they exceed [`MAX_DOC_BYTES`] so the snapshot stays inside
+/// localStorage's budget; that mode returns `documents_skipped = true`.
+fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
+    let workspace_json = serde_json::to_string(&WorkspaceSnapshot {
+        version: SNAPSHOT_VERSION,
+        theme_mode: app.theme_mode,
+        custom_palette: app.custom_palette,
+        panels: app.panel_groups.clone(),
+        next_panel_group_id: app.next_panel_group_id,
+        tools_zone: app.tools_zone,
+        tools_collapsed: app.tools_collapsed,
+        tools_floating_pos: app.tools_floating_pos,
+        right_dock_collapsed: app.right_dock_collapsed,
+        bottom_tab: app.bottom_tab,
+        bottom_collapsed: app.bottom_collapsed,
+        bottom_height: app.bottom_height,
+        show_grid: app.show_grid,
+        show_rulers: app.show_rulers,
+        show_guides: app.show_guides,
+        snap_to_grid: app.snap_to_grid,
+        snap_to_objects: app.snap_to_objects,
+        infinite_canvas: app.infinite_canvas,
+        documents: Vec::new(),
+        active_doc: 0,
+    })
+    .unwrap_or_default();
+
+    let full_json = serde_json::to_string(&WorkspaceSnapshot {
+        version: SNAPSHOT_VERSION,
+        theme_mode: app.theme_mode,
+        custom_palette: app.custom_palette,
+        panels: app.panel_groups.clone(),
+        next_panel_group_id: app.next_panel_group_id,
+        tools_zone: app.tools_zone,
+        tools_collapsed: app.tools_collapsed,
+        tools_floating_pos: app.tools_floating_pos,
+        right_dock_collapsed: app.right_dock_collapsed,
+        bottom_tab: app.bottom_tab,
+        bottom_collapsed: app.bottom_collapsed,
+        bottom_height: app.bottom_height,
+        show_grid: app.show_grid,
+        show_rulers: app.show_rulers,
+        show_guides: app.show_guides,
+        snap_to_grid: app.snap_to_grid,
+        snap_to_objects: app.snap_to_objects,
+        infinite_canvas: app.infinite_canvas,
+        documents: app.open_docs.clone(),
+        active_doc: app.active_doc,
+    })
+    .unwrap_or_default();
+
+    if full_json.len() <= MAX_DOC_BYTES {
+        return (full_json, false);
+    }
+    (workspace_json, true)
+}
+
+/// A cheap hash of the workspace-only fields (documents are excluded). Used to
+/// skip re-serializing / re-saving on frames where the layout did not change.
+pub fn workspace_sig(app: &FireCraft) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let workspace_json = serde_json::to_string(&WorkspaceSnapshot {
+        version: SNAPSHOT_VERSION,
+        theme_mode: app.theme_mode,
+        custom_palette: app.custom_palette,
+        panels: app.panel_groups.clone(),
+        next_panel_group_id: app.next_panel_group_id,
+        tools_zone: app.tools_zone,
+        tools_collapsed: app.tools_collapsed,
+        tools_floating_pos: app.tools_floating_pos,
+        right_dock_collapsed: app.right_dock_collapsed,
+        bottom_tab: app.bottom_tab,
+        bottom_collapsed: app.bottom_collapsed,
+        bottom_height: app.bottom_height,
+        show_grid: app.show_grid,
+        show_rulers: app.show_rulers,
+        show_guides: app.show_guides,
+        snap_to_grid: app.snap_to_grid,
+        snap_to_objects: app.snap_to_objects,
+        infinite_canvas: app.infinite_canvas,
+        documents: Vec::new(),
+        active_doc: 0,
+    })
+    .unwrap_or_default();
+    let mut h = std::hash::DefaultHasher::new();
+    workspace_json.hash(&mut h);
+    h.finish()
+}
+
+fn any_docs_dirty(app: &FireCraft) -> bool {
+    app.doc.dirty || app.open_docs.iter().any(|d| d.dirty)
+}
+
+/// Where the native snapshot lives.
+#[cfg(not(target_arch = "wasm32"))]
+fn native_storage_path() -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        let home = std::env::var_os("HOME")?;
+        Some(
+            std::path::PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("FireCraft")
+                .join("workspace.json"),
+        )
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let appdata = std::env::var_os("APPDATA")?;
+        Some(
+            std::path::PathBuf::from(appdata)
+                .join("FireCraft")
+                .join("workspace.json"),
+        )
+    }
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        let home = std::env::var_os("HOME")?;
+        Some(
+            std::path::PathBuf::from(home)
+                .join(".config")
+                .join("firecraft")
+                .join("workspace.json"),
+        )
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn read_stored() -> Option<String> {
+    let window = web_sys::window()?;
+    let storage = window.local_storage().ok()??;
+    storage.get_item(SNAPSHOT_KEY).ok()?
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn read_stored_from(path: &std::path::Path) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+fn write_stored(json: &str) -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let window =
+            web_sys::window().ok_or_else(|| "No browser window is available".to_string())?;
+        let storage = window
+            .local_storage()
+            .ok()
+            .flatten()
+            .ok_or_else(|| "localStorage unavailable".to_string())?;
+        storage
+            .set_item(SNAPSHOT_KEY, json)
+            .map_err(|e| format!("localStorage write failed: {e:?}"))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let path =
+            native_storage_path().ok_or_else(|| "No config directory available".to_string())?;
+        write_stored_to(&path, json)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn write_stored_to(path: &std::path::Path, json: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create config directory: {e}"))?;
+    }
+    std::fs::write(path, json).map_err(|e| format!("Could not write workspace snapshot: {e}"))
+}
+
+/// Browser-side `firecraft:dirty` flag read by the `beforeunload` save prompt.
+fn set_dirty_flag(dirty: bool) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        if let Some(window) = web_sys::window()
+            && let Ok(Some(storage)) = window.local_storage()
+            && let Ok(_) = storage.set_item(DIRTY_KEY, if dirty { "1" } else { "0" })
+        {
+            // nothing else to do: the listener polls the flag itself
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = dirty;
+    }
+}
+
+/// Push the browser save-prompt flag only when it changes.
+fn set_flag_once(app: &mut FireCraft, dirty: bool) {
+    if app.last_dirty_flag != dirty {
+        app.last_dirty_flag = dirty;
+        set_dirty_flag(dirty);
+    }
+}
+
+/// Load the persisted snapshot and apply it. Returns `true` when a snapshot
+/// was restored (documents may or may not have been included).
+pub fn restore(app: &mut FireCraft) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(raw) = read_stored() else {
+            return false;
+        };
+        let Ok(snap) = serde_json::from_str::<WorkspaceSnapshot>(&raw) else {
+            return false;
+        };
+        if snap.version != SNAPSHOT_VERSION {
+            return false;
+        }
+        apply(app, &snap);
+        set_flag_once(app, any_docs_dirty(app));
+        return true;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let Some(path) = native_storage_path() else {
+            return false;
+        };
+        restore_from(&path, app)
+    }
+}
+
+/// Restore from an explicit snapshot file. Used by tests and native startup.
+#[cfg(not(target_arch = "wasm32"))]
+fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
+    let Some(raw) = read_stored_from(path) else {
+        return false;
+    };
+    let Ok(snap) = serde_json::from_str::<WorkspaceSnapshot>(&raw) else {
+        return false;
+    };
+    if snap.version != SNAPSHOT_VERSION {
+        return false;
+    }
+    apply(app, &snap);
+    set_flag_once(app, any_docs_dirty(app));
+    true
+}
+
+/// Save the snapshot to storage. Returns `true` when a snapshot was written.
+pub fn save(app: &mut FireCraft) -> bool {
+    let (json, documents_skipped) = serialize_snapshot(app);
+    match write_stored(&json) {
+        Ok(()) => {
+            if documents_skipped {
+                app.status = format!(
+                    "Workspace auto-saved (documents skipped: {MAX_DOC_BYTES} byte limit reached)"
+                );
+            }
+            set_flag_once(app, any_docs_dirty(app));
+            true
+        }
+        Err(err) => {
+            app.status = format!("Auto-save failed: {err}");
+            false
+        }
+    }
+}
+
+/// Persist when something changed and the last save is older than the interval.
+/// Called once per UI frame; cheaply no-ops otherwise.
+pub fn maybe_persist(app: &mut FireCraft, now: f64) {
+    let ws_changed = workspace_sig(app) != app.last_workspace_sig;
+    let docs_dirty = any_docs_dirty(app);
+    set_flag_once(app, docs_dirty);
+    if !ws_changed && !docs_dirty {
+        return;
+    }
+    if now - app.last_persist < PERSIST_INTERVAL_SECONDS {
+        return;
+    }
+    app.last_persist = now;
+    app.last_workspace_sig = workspace_sig(app);
+    let _ = save(app);
+}
+
+/// Whether a save is still owed or the deferred check has not landed yet.
+/// Drives the periodic repaint so the app saves even without user interaction.
+pub fn has_pending_changes(app: &FireCraft, now: f64) -> bool {
+    workspace_sig(app) != app.last_workspace_sig
+        || (any_docs_dirty(app) && now - app.last_persist < PERSIST_INTERVAL_SECONDS * 4.0)
+}
+
+pub const PERSIST_INTERVAL_SECONDS: f64 = 2.5;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_path(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "firecraft-persist-test-{}-{}.json",
+            std::process::id(),
+            name
+        ))
+    }
+
+    #[test]
+    fn round_trip_restores_workspace_and_documents() {
+        let mut app = FireCraft::new(None);
+        app.set_theme(ThemeMode::Light);
+        app.show_grid = true;
+        app.panel_groups[0].tabs = vec![crate::app::PanelId::Layers, crate::app::PanelId::Pages];
+        app.panel_groups[0].active_tab = 1;
+
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+
+        let path = temp_path("round-trip");
+        write_stored_to(&path, &json).expect("write snapshot");
+        let raw = read_stored_from(&path).expect("snapshot was written");
+        let snap: WorkspaceSnapshot = serde_json::from_str(&raw).expect("snapshot parses");
+
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snap);
+
+        assert_eq!(restored.theme_mode, ThemeMode::Light);
+        assert!(restored.show_grid);
+        assert_eq!(restored.panel_groups[0].tabs.len(), 2);
+        assert_eq!(restored.panel_groups[0].active_tab, 1);
+        assert_eq!(restored.open_docs.len(), app.open_docs.len());
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn restore_returns_false_for_missing_file() {
+        let mut app = FireCraft::new(None);
+        let path = temp_path("missing");
+        assert!(read_stored_from(&path).is_none());
+        assert!(!restore_from(&path, &mut app));
+    }
+
+    #[test]
+    fn oversized_documents_degrade_to_workspace_only() {
+        let mut app = FireCraft::new(None);
+        for _ in 0..300 {
+            app.open_docs[0].pages[0].layers[0]
+                .objects
+                .push(crate::doc::Obj::new(
+                    crate::doc::Shape::Text {
+                        at: egui::vec2(10.0, 10.0),
+                        text: "placeholder text that fills up the json ".repeat(400),
+                        size: 16.0,
+                        bold: false,
+                        italic: false,
+                        font_family: "Sans-Serif".to_string(),
+                    },
+                    None,
+                    None,
+                ));
+        }
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(
+            skipped,
+            "oversized documents must degrade to workspace-only"
+        );
+        assert!(json.len() <= MAX_DOC_BYTES);
+    }
+}

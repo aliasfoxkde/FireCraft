@@ -7,10 +7,13 @@ This is the detailed inventory. The root README is intentionally shorter.
 - 10 CS6 menus with Alt mnemonics and arrow navigation.
 - Main toolbar, multi-document tabs, Original/Preview/2-Up/4-Up.
 - Collapsible, draggable, stackable, snapping panel groups; dual right dock and iconic mode.
-- Full-screen canvas (`Tab` / `F4`), light/dark/system themes, workspace presets.
+- Full-screen canvas (`Tab` / `F4`), workspace presets.
+- Themes: Dark / Light / System, plus a **Custom** mode with a live-tuning dialog (palette colors, background, text, accent) and serde-persisted palette.
 - Windows AppUserModelID and taskbar Jump List (recent documents, New Document, About).
 
 ## Canvas
+
+- **Canvas size & resolution** in px / mm / in / pt / %, with dpi-aware conversion and percent scale relative to the original size. New Document auto-fits the size to the clipboard image, and the canvas view is adjusted to match.
 
 - Page-clipped editing plus **god view** infinite canvas (see [Infinite Canvas](infinite-canvas.md)).
 - Rulers (px/in/cm/mm), grid, guides, smart snapping, selection handles, marquee/lasso/wand.
@@ -41,17 +44,25 @@ Intelligence.
 ## File and edit operations
 
 - Open/save/export PNG, JPEG, GIF, WebP, TIFF, BMP, ICO, SVG, HTML5.
+- **Export options:** raster scale (25–400%, Lanczos3 resampling), format picker that rewrites the filename extension, live estimated size, and an expanded export dialog. Format/scale choices are dialog-only — they never change the document state.
 - Layered `.fw.png` round-trip with out-of-page objects.
 - Find & Replace in text, names, fills, strokes, and any object color (see
   [Find & Replace](find-replace.md)).
 - In-app file browser with editable address bar and file-type dropdown (see
   [File Browser](file-browser.md)).
+- **Intelligence / AI chat**: compact status strip with an **AI Chat** button and a **More ▾** popup (endpoint config, MCP copy/console, context scope, memory/RAG). Floating resizable AI chat widget with transcript/prompt/context-scope/include-context toggle.
 - **Bridge process integration is unavailable.** The menu entry is disabled; use Open or the
   built-in file browser to access files.
-- Undo/redo, grouping, symbols, styles, path booleans, gradients, clipboard images/text.
+- Undo/redo, grouping, symbols, styles, path booleans, cubic vector paths (see
+  [Vector Paths](vector-paths.md)), gradients, clipboard images/text.
+- Current gradient behavior and limitations: [Gradients](gradients.md). Shape fills have two
+  editable endpoint colors and a draggable axis; standalone gradient objects have a linear/radial
+  switch. Multi-stop gradients and type selection for shape fills remain unimplemented.
 
-The Pen currently creates straight line segments and supports anchor editing. Bézier handles and
-curved Pen segments are not implemented yet.
+The Pen creates straight segments on clicks and symmetric cubic handles when an anchor is
+click-dragged. Subselection can move the resulting incoming/outgoing controls. Remaining path
+operations and platform workflows are still under verification; see [Vector Paths](vector-paths.md)
+for actual behavior and limits.
 
 ## Automation
 

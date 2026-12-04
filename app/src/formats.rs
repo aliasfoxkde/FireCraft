@@ -11,6 +11,8 @@ use std::path::Path;
 mod raster_effects;
 #[path = "formats/raster_shapes.rs"]
 mod raster_shapes;
+#[path = "formats/svg_paths.rs"]
+mod svg_paths;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
@@ -123,6 +125,18 @@ impl Format {
     pub fn writeable(self) -> bool {
         !matches!(self, Format::Avif | Format::Heic | Format::Psd | Format::Ai)
     }
+    /// Formats the editor can actually encode, in dialog display order.
+    pub const WRITEABLE: &'static [Format] = &[
+        Format::Png,
+        Format::Jpeg,
+        Format::Gif,
+        Format::WebP,
+        Format::Tiff,
+        Format::Bmp,
+        Format::Ico,
+        Format::Svg,
+        Format::Html,
+    ];
 }
 
 pub fn open(path: &Path) -> Result<Document, String> {
@@ -324,6 +338,7 @@ pub fn parse_svg_str(text: &str) -> Document {
                     Shape::Path {
                         points: pts,
                         closed: tag == "polygon",
+                        handles: vec![],
                     },
                     paint(&attrs),
                     stroke_col,
@@ -606,19 +621,38 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
                 op
             )
         }
-        Shape::Path { points, closed } => {
-            let pts: Vec<String> = points.iter().map(|p| format!("{},{}", p.x, p.y)).collect();
-            let tag = if *closed { "polygon" } else { "polyline" };
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
             let fill_attr = if *closed { fill.as_str() } else { "none" };
-            format!(
-                "<{} points=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
-                tag,
-                pts.join(" "),
-                fill_attr,
-                stroke,
-                width,
-                op
-            )
+            let has_curve = handles.iter().any(|handle| {
+                handle.incoming.length_sq() > f32::EPSILON
+                    || handle.outgoing.length_sq() > f32::EPSILON
+            });
+            if has_curve {
+                format!(
+                    "<path d=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
+                    svg_paths::path_svg_data(points, handles, *closed),
+                    fill_attr,
+                    stroke,
+                    width,
+                    op
+                )
+            } else {
+                let pts: Vec<String> = points.iter().map(|p| format!("{},{}", p.x, p.y)).collect();
+                let tag = if *closed { "polygon" } else { "polyline" };
+                format!(
+                    "<{} points=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
+                    tag,
+                    pts.join(" "),
+                    fill_attr,
+                    stroke,
+                    width,
+                    op
+                )
+            }
         }
         Shape::Text {
             at,
@@ -722,10 +756,6 @@ impl Default for HtmlExportOptions {
             export_doc_bg: true,
         }
     }
-}
-
-pub fn export_html(doc: &Document) -> String {
-    export_html_with_options(doc, &HtmlExportOptions::default())
 }
 
 pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> String {
@@ -1038,9 +1068,14 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 }
             }
         }
-        Shape::Path { points, closed } => {
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
+            let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.25);
             if *closed && (obj.gradient.is_some() || obj.fill.is_some()) {
-                raster_shapes::fill_simple_polygon(img, points, |x, y| match obj.gradient {
+                raster_shapes::fill_simple_polygon(img, &path_points, |x, y| match obj.gradient {
                     Some(g) => gradient_color(g, x as f32, y as f32),
                     None => {
                         let c = obj.fill.expect("checked above");
@@ -1050,14 +1085,14 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
             }
             if let Some(c) = obj.stroke {
                 let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
-                for w in points.windows(2) {
+                for w in path_points.windows(2) {
                     draw_line_px(img, to_px(w[0]), to_px(w[1]), color);
                 }
-                if *closed && points.len() > 2 {
+                if *closed && path_points.len() > 2 {
                     draw_line_px(
                         img,
-                        to_px(points[points.len() - 1]),
-                        to_px(points[0]),
+                        to_px(path_points[path_points.len() - 1]),
+                        to_px(path_points[0]),
                         color,
                     );
                 }
@@ -1220,6 +1255,19 @@ pub fn save(doc: &Document, path: &Path) -> Result<(), String> {
 
 /// Encodes a document without touching the filesystem. Used by browser downloads and tests.
 pub fn save_bytes(doc: &Document, path: &Path) -> Result<Vec<u8>, String> {
+    save_bytes_with_scale(doc, path, 100, None)
+}
+
+/// Encodes a document with an explicit percentage scale.
+/// Scaling applies to raster output only; SVG/HTML are vector-ish and ignore it.
+/// Callers toggle transparency by setting `doc.page_mut().transparent_bg` first.
+/// `html_opts` overrides the HTML markup/overlays; `None` uses the plain defaults.
+pub fn save_bytes_with_scale(
+    doc: &Document,
+    path: &Path,
+    scale_pct: u16,
+    html_opts: Option<&HtmlExportOptions>,
+) -> Result<Vec<u8>, String> {
     let format = Format::from_output_path(path)?;
     if !format.writeable() {
         return Err(format!(
@@ -1227,11 +1275,20 @@ pub fn save_bytes(doc: &Document, path: &Path) -> Result<Vec<u8>, String> {
             format.label()
         ));
     }
+    let default_html_opts = HtmlExportOptions::default();
+    let html_opts = html_opts.unwrap_or(&default_html_opts);
     match format {
         Format::Svg => Ok(export_svg(doc).into_bytes()),
-        Format::Html => Ok(export_html(doc).into_bytes()),
+        Format::Html => Ok(export_html_with_options(doc, html_opts).into_bytes()),
         _ => {
-            let img = rasterize(doc);
+            let mut img = rasterize(doc);
+            if scale_pct != 100 && scale_pct > 0 {
+                let sw = ((img.width() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+                let sh = ((img.height() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+                img = image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Lanczos3);
+            }
+            // Transparent-background exports are handled by the caller, which sets
+            // `transparent_bg` on the cloned document before this function is called.
             // ICO entries are limited to 256x256; scale down instead of failing on a normal page.
             let img = if format == Format::Ico && (img.width() > 256 || img.height() > 256) {
                 let scale = (256.0 / img.width() as f32).min(256.0 / img.height() as f32);
@@ -1264,9 +1321,18 @@ pub fn save_bytes(doc: &Document, path: &Path) -> Result<Vec<u8>, String> {
                 Format::Jpeg | Format::Bmp => image::DynamicImage::ImageRgb8(dyn_img.to_rgb8()),
                 _ => image::DynamicImage::ImageRgba8(dyn_img.to_rgba8()),
             };
-            raster
-                .write_to(&mut output, image_format)
+            if format == Format::Jpeg {
+                image::codecs::jpeg::JpegEncoder::new_with_quality(
+                    &mut output,
+                    doc.optimize.quality.clamp(1, 100),
+                )
+                .encode_image(&raster)
                 .map_err(|e| format!("Could not encode the file: {e}"))?;
+            } else {
+                raster
+                    .write_to(&mut output, image_format)
+                    .map_err(|e| format!("Could not encode the file: {e}"))?;
+            }
             let mut bytes = output.into_inner();
             // A `.fw.png` is a normal page-bounded PNG plus an embedded, versioned project
             // payload. Reopening it restores layers, states, symbols, styles, and objects that
@@ -1527,436 +1593,5 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Golden-file comparison. Normalization is limited to line endings and trailing whitespace,
-    /// so real output changes still fail. Regenerate intentionally with `UPDATE_GOLDEN=1 cargo test`.
-    fn normalized(text: &str) -> String {
-        let mut out: String = text
-            .lines()
-            .map(str::trim_end)
-            .collect::<Vec<_>>()
-            .join("\n");
-        out.push('\n');
-        out
-    }
-
-    fn golden_doc() -> Document {
-        let mut doc = Document::new(64.0, 48.0);
-        let rect = Obj::new(
-            Shape::Rect {
-                min: Vec2::new(4.0, 4.0),
-                max: Vec2::new(60.0, 44.0),
-                corner_radius: 3.0,
-                filled: true,
-            },
-            Some(Color32::from_rgb(232, 163, 61)),
-            Some(Color32::from_rgb(20, 20, 20)),
-        );
-        doc.page_mut().layers[0].objects.push(rect);
-        doc
-    }
-
-    fn assert_golden(name: &str, actual: &str) {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/golden")
-            .join(name);
-        if std::env::var_os("UPDATE_GOLDEN").is_some() {
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, normalized(actual)).unwrap();
-        }
-        let expected = std::fs::read_to_string(&path).unwrap_or_else(|e| {
-            panic!(
-                "golden {} unreadable ({e}); set UPDATE_GOLDEN=1",
-                path.display()
-            )
-        });
-        assert_eq!(
-            normalized(actual),
-            normalized(&expected),
-            "{} drifted",
-            path.display()
-        );
-    }
-
-    #[test]
-    fn svg_and_html_output_match_their_golden_files() {
-        let doc = golden_doc();
-        assert_golden("simple.svg", &export_svg(&doc));
-        assert_golden("simple.html", &export_html(&doc));
-    }
-
-    #[test]
-    fn png_output_matches_the_golden_file() {
-        let dir = std::env::temp_dir().join(format!("firecraft-golden-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let out = dir.join("simple.png");
-        save(&golden_doc(), &out).expect("save png");
-        let actual = std::fs::read(&out).unwrap();
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/simple.png");
-        if std::env::var_os("UPDATE_GOLDEN").is_some() {
-            std::fs::write(&path, &actual).unwrap();
-        }
-        let expected = std::fs::read(&path).unwrap_or_else(|e| {
-            panic!(
-                "golden {} unreadable ({e}); set UPDATE_GOLDEN=1",
-                path.display()
-            )
-        });
-        assert_eq!(
-            actual, expected,
-            "PNG encoding drifted; regenerate intentionally"
-        );
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn ico_export_scales_a_full_page_down_to_256() {
-        let doc = Document::new(1920.0, 1080.0);
-        let path = std::env::temp_dir().join(format!("firecraft-ico-{}.ico", std::process::id()));
-        save(&doc, &path).expect("ico export of a full page");
-        let img = image::open(&path).expect("read back the ico");
-        assert_eq!(img.width(), 256, "ico entries cap at 256 px");
-        assert!(img.height() <= 256);
-        std::fs::remove_file(&path).ok();
-    }
-
-    #[test]
-    fn exporting_an_unwriteable_format_explains_the_choice() {
-        let doc = Document::new(100.0, 100.0);
-        let err = save(&doc, Path::new("/tmp/firecraft-x.avif")).unwrap_err();
-        assert!(err.contains("cannot write AVIF"), "{err}");
-        assert!(
-            err.contains("PNG"),
-            "the error should name a working format: {err}"
-        );
-    }
-
-    #[test]
-    fn saving_into_a_missing_directory_reports_the_io_error() {
-        let doc = Document::new(10.0, 10.0);
-        let err = save(&doc, Path::new("/nonexistent-firecraft-dir/out.png")).unwrap_err();
-        assert!(err.starts_with("Could not write the file:"), "{err}");
-    }
-
-    #[test]
-    fn opening_a_corrupt_png_is_an_error_not_a_panic() {
-        let path =
-            std::env::temp_dir().join(format!("firecraft-corrupt-{}.png", std::process::id()));
-        std::fs::write(&path, b"not a png").unwrap();
-        let err = open(&path).unwrap_err();
-        assert!(!err.is_empty());
-        std::fs::remove_file(&path).ok();
-    }
-
-    #[test]
-    fn svg_and_html_escape_user_text() {
-        let mut doc = Document::new(120.0, 80.0);
-        let mut obj = Obj::new(
-            Shape::Text {
-                at: Vec2::new(8.0, 8.0),
-                text: "<b>& \"quoted\"</b>".to_string(),
-                size: 12.0,
-                bold: false,
-                italic: false,
-                font_family: "Inter".to_string(),
-            },
-            Some(Color32::WHITE),
-            None,
-        );
-        obj.name = "A & B <strip>".to_string();
-        doc.page_mut().layers[0].objects.push(obj);
-
-        let svg = export_svg(&doc);
-        assert!(
-            svg.contains("&lt;b&gt;&amp;"),
-            "svg text is not escaped: {svg:.400}"
-        );
-        let html = export_html(&doc);
-        assert!(
-            html.contains("&lt;b&gt;&amp;"),
-            "html text is not escaped: {html:.400}"
-        );
-    }
-
-    #[test]
-    fn svg_roundtrip_and_css_export() {
-        let mut doc = Document::new(400.0, 300.0);
-        let mut rect = Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 15.0),
-                max: Vec2::new(110.0, 95.0),
-                corner_radius: 8.0,
-                filled: true,
-            },
-            Some(Color32::from_rgb(232, 163, 61)),
-            Some(Color32::from_rgb(20, 20, 20)),
-        );
-        rect.effects.push(LiveEffect::DropShadow {
-            distance: 4.0,
-            angle_deg: 45.0,
-            blur: 6.0,
-            color: Color32::BLACK,
-            enabled: true,
-        });
-        let css = generate_css_for_object(&rect);
-        assert!(css.contains("border-radius: 8px;"));
-        assert!(css.contains("box-shadow:"));
-
-        doc.page_mut().layers[0].objects.push(rect);
-        let svg = export_svg(&doc);
-        assert!(svg.contains("<rect"));
-        assert!(svg.contains("rx=\"8\""));
-
-        let parsed = parse_svg_str(&svg);
-        assert_eq!(parsed.width, 400.0);
-        assert!(!parsed.page().layers[0].objects.is_empty());
-
-        let html = export_html(&doc);
-        assert!(html.contains("<!DOCTYPE html>"));
-        assert!(html.contains("<svg"));
-    }
-
-    #[test]
-    fn svg_export_preserves_the_object_gradient_axis() {
-        let mut doc = Document::new(160.0, 120.0);
-        let mut rect = Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 15.0),
-                max: Vec2::new(110.0, 95.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::BLACK),
-            None,
-        );
-        let mut gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-        gradient.start_pos = Vec2::new(0.0, 0.5);
-        gradient.end_pos = Vec2::new(1.0, 0.5);
-        rect.gradient = Some(gradient);
-        doc.page_mut().layers[0].objects.push(rect);
-
-        let svg = export_svg(&doc);
-        assert!(svg.contains(
-            "<linearGradient id=\"obj_grad_0\" gradientUnits=\"userSpaceOnUse\" x1=\"10\" y1=\"55\" x2=\"110\" y2=\"55\">"
-        ));
-        assert!(svg.contains("fill=\"url(#obj_grad_0)\""));
-        assert!(svg.contains("stop-color=\"#000000\""));
-        assert!(svg.contains("stop-color=\"#FFFFFF\""));
-
-        let html = export_html(&doc);
-        assert!(html.contains("obj_grad_0"));
-        assert!(html.contains("x1=\"10\" y1=\"55\" x2=\"110\" y2=\"55\""));
-    }
-
-    #[test]
-    fn svg_export_gradient_ids_are_unique_across_layers() {
-        let gradient_rect = || {
-            let mut rect = Obj::new(
-                Shape::Rect {
-                    min: Vec2::ZERO,
-                    max: Vec2::new(10.0, 10.0),
-                    corner_radius: 0.0,
-                    filled: true,
-                },
-                Some(Color32::BLACK),
-                None,
-            );
-            rect.gradient = Some(GradientFill::new(Color32::BLACK, Color32::WHITE));
-            rect
-        };
-        let mut doc = Document::new(20.0, 20.0);
-        doc.page_mut().layers[0].objects.push(gradient_rect());
-        let mut second_layer = crate::doc::Layer::new("Second");
-        second_layer.objects.push(gradient_rect());
-        doc.page_mut().layers.push(second_layer);
-
-        let svg = export_svg(&doc);
-        assert!(svg.contains("id=\"obj_grad_0\""));
-        assert!(svg.contains("id=\"obj_grad_1\""));
-    }
-
-    #[test]
-    fn layered_fw_png_roundtrip_preserves_out_of_page_objects() {
-        let mut doc = Document::new(64.0, 48.0);
-        doc.page_mut().layers[0].objects.push(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(200.0, 200.0),
-                max: Vec2::new(260.0, 240.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::from_rgb(12, 34, 56)),
-            None,
-        ));
-        doc.file_path = None;
-        let path = std::env::temp_dir().join(format!(
-            "firecraft_layered_test_{}.fw.png",
-            std::process::id()
-        ));
-        save(&doc, &path).expect("layered save");
-        let loaded = open(&path).expect("layered open");
-        assert_eq!(loaded.page().layers[0].objects.len(), 1);
-        assert_eq!(loaded.page().layers.len(), doc.page().layers.len());
-        let obj = &loaded.page().layers[0].objects[0];
-        let (lo, _) = obj.bounds().expect("bounds");
-        assert!(lo.x >= 200.0);
-        let _ = std::fs::remove_file(path);
-    }
-
-    #[test]
-    fn browser_safe_bytes_preserve_layered_documents_and_decode_svg() {
-        let mut source = Document::new(64.0, 48.0);
-        source.page_mut().layers[0].objects.push(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(200.0, 200.0),
-                max: Vec2::new(260.0, 240.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::from_rgb(12, 34, 56)),
-            None,
-        ));
-        let project_path = Path::new("scene.fw.png");
-        let project_bytes = save_bytes(&source, project_path).expect("encode layered project");
-        let loaded = open_bytes(project_path, &project_bytes).expect("decode layered project");
-        assert_eq!(loaded.page().layers[0].objects.len(), 1);
-        assert!(loaded.file_path.is_none());
-        assert!(!loaded.dirty);
-
-        let svg_path = Path::new("shape.svg");
-        let svg_bytes = save_bytes(&source, svg_path).expect("encode svg");
-        let svg = open_bytes(svg_path, &svg_bytes).expect("decode svg");
-        assert!(!svg.page().layers[0].objects.is_empty());
-        assert_eq!(svg.name, "shape.svg");
-    }
-
-    #[test]
-    fn output_format_rejects_unknown_and_missing_extensions() {
-        assert!(
-            Format::from_output_path(Path::new("artwork.xyz"))
-                .unwrap_err()
-                .contains("Unsupported output extension: .xyz")
-        );
-        assert!(
-            Format::from_output_path(Path::new("artwork"))
-                .unwrap_err()
-                .contains("Unsupported output extension")
-        );
-        assert_eq!(
-            Format::from_output_path(Path::new("artwork.JPEG")).unwrap(),
-            Format::Jpeg
-        );
-    }
-
-    #[test]
-    fn rasterize_produces_expected_dimensions() {
-        let mut doc = Document::new(64.0, 48.0);
-        doc.page_mut().layers[0].objects.push(Obj::new(
-            Shape::Ellipse {
-                center: Vec2::new(32.0, 24.0),
-                radius: Vec2::new(12.0, 10.0),
-                filled: true,
-            },
-            Some(Color32::from_rgb(255, 0, 0)),
-            None,
-        ));
-        let img = rasterize(&doc);
-        assert_eq!(img.dimensions(), (64, 48));
-        assert_eq!(*img.get_pixel(32, 24), image::Rgba([255, 0, 0, 255]));
-    }
-
-    #[test]
-    fn raster_export_renders_enabled_drop_shadow_outside_object_bounds() {
-        let mut doc = Document::new(24.0, 24.0);
-        doc.page_mut().transparent_bg = true;
-        let mut rect = Obj::new(
-            Shape::Rect {
-                min: Vec2::new(5.0, 5.0),
-                max: Vec2::new(9.0, 9.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::from_rgb(240, 20, 10)),
-            None,
-        );
-        rect.effects.push(LiveEffect::DropShadow {
-            distance: 4.0,
-            angle_deg: 90.0,
-            blur: 1.0,
-            color: Color32::from_black_alpha(200),
-            enabled: false,
-        });
-        doc.page_mut().layers[0].objects.push(rect);
-
-        let disabled_image = rasterize(&doc);
-        assert_eq!(disabled_image.get_pixel(7, 12).0[3], 0);
-        if let LiveEffect::DropShadow { enabled, .. } =
-            &mut doc.page_mut().layers[0].objects[0].effects[0]
-        {
-            *enabled = true;
-        } else {
-            panic!("expected the drop shadow effect");
-        }
-
-        let image = rasterize(&doc);
-        assert_eq!(image.get_pixel(7, 7).0, [240, 20, 10, 255]);
-        assert!(
-            image.get_pixel(7, 12).0[3] > 0,
-            "the enabled shadow should be visible below the object's bounds"
-        );
-        assert!(
-            image.get_pixel(7, 14).0[3] > 0,
-            "the blur radius should produce a soft alpha falloff beyond the shadow body"
-        );
-    }
-
-    #[test]
-    fn raster_export_uses_the_editable_gradient_axis() {
-        let mut doc = Document::new(11.0, 5.0);
-        let mut rect = Obj::new(
-            Shape::Rect {
-                min: Vec2::ZERO,
-                max: Vec2::new(10.0, 4.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::BLACK),
-            None,
-        );
-        let mut gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-        gradient.start_pos = Vec2::new(0.0, 0.5);
-        gradient.end_pos = Vec2::new(1.0, 0.5);
-        rect.gradient = Some(gradient);
-        doc.page_mut().layers[0].objects.push(rect);
-
-        let image = rasterize(&doc);
-        assert_eq!(image.get_pixel(0, 2).0, [0, 0, 0, 255]);
-        assert_eq!(image.get_pixel(10, 2).0, [255, 255, 255, 255]);
-        assert_eq!(image.get_pixel(5, 2).0, [128, 128, 128, 255]);
-    }
-
-    #[test]
-    fn raster_export_respects_scaled_bitmap_display_bounds() {
-        let mut doc = Document::new(4.0, 2.0);
-        doc.page_mut().transparent_bg = true;
-        let mut bitmap = Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: vec![255, 0, 0, 255, 0, 0, 255, 255],
-                size: Vec2::new(2.0, 1.0),
-                pixel_size: Vec2::new(2.0, 1.0),
-            },
-            None,
-            None,
-        );
-        bitmap.set_bounds(Vec2::ZERO, Vec2::new(4.0, 2.0));
-        doc.page_mut().layers[0].objects.push(bitmap);
-
-        let image = rasterize(&doc);
-
-        assert_eq!(image.dimensions(), (4, 2));
-        assert_ne!(*image.get_pixel(3, 1), image::Rgba([0, 0, 0, 0]));
-    }
-}
+#[path = "formats/tests.rs"]
+mod tests;

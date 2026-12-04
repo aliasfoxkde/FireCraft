@@ -1,7 +1,7 @@
 # Workflow evidence receipt
 
 Copy this form for a real workflow run and save it as
-`docs/testing/<workflow-id>-<date>.md`. Use the stable ID from the
+`docs/reports/<workflow-id>-<date>.md`. Use the stable ID from the
 [workflow catalog](../workflows/README.md). Keep one receipt per build and platform so a later
 release cannot silently inherit an older pass.
 

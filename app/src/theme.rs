@@ -7,11 +7,15 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Visuals};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum ThemeMode {
     Dark,
     Light,
     System,
+    /// User-tweaked palette picked from the custom theme editor.
+    Custom,
 }
 
 impl ThemeMode {
@@ -20,6 +24,7 @@ impl ThemeMode {
             ThemeMode::Dark => "Dark (CS6 Charcoal)",
             ThemeMode::Light => "Light (CS6 Classic)",
             ThemeMode::System => "System Theme",
+            ThemeMode::Custom => "Custom",
         }
     }
 
@@ -29,11 +34,12 @@ impl ThemeMode {
             ThemeMode::Dark => "Theme: Dark",
             ThemeMode::Light => "Theme: Light",
             ThemeMode::System => "Theme: Auto",
+            ThemeMode::Custom => "Theme: Custom",
         }
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Palette {
     pub bg: Color32,
     pub panel: Color32,
@@ -149,7 +155,7 @@ pub fn system_is_light() -> bool {
     })
 }
 
-pub fn resolve(mode: ThemeMode) -> Palette {
+pub fn resolve(mode: ThemeMode, custom: &Palette) -> Palette {
     match mode {
         ThemeMode::Dark => DARK,
         ThemeMode::Light => LIGHT,
@@ -160,6 +166,7 @@ pub fn resolve(mode: ThemeMode) -> Palette {
                 DARK
             }
         }
+        ThemeMode::Custom => *custom,
     }
 }
 
