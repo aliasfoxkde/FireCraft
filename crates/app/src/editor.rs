@@ -5897,16 +5897,23 @@ mod tests {
 }
 #[cfg(not(feature = "native"))]
 impl Editor {
-    pub fn open(_bytes: &[u8]) -> Result<Self, engine::EngineError> {
-        Err(engine::EngineError::InvalidState {
-            name: "open".into(),
-            detail: "use load_document_bytes instead".into(),
-        })
+    /// Opens `.fw.png` bytes through the same full read path as native,
+    /// via the wasm-clean `io::fireworks` module.
+    pub fn open(bytes: &[u8]) -> Result<Self, engine::EngineError> {
+        let loaded = io::fireworks::open(bytes).map_err(|error| engine::EngineError::Io {
+            path: "<bytes>".to_owned(),
+            detail: error.0,
+        })?;
+        Ok(Self::wrap(loaded.document, loaded.unknown, loaded.chunks))
     }
+
+    /// Canonical `.fw.png` bytes, the same writer as native.
     pub fn save(&self) -> Result<Vec<u8>, engine::EngineError> {
-        Err(engine::EngineError::InvalidState {
-            name: "save".into(),
-            detail: "documents saved through wasm bridge".into(),
+        io::fireworks::save(self.session.document(), &self.unknown, &self.chunks).map_err(|error| {
+            engine::EngineError::Io {
+                path: "<bytes>".to_owned(),
+                detail: error.0,
+            }
         })
     }
 }

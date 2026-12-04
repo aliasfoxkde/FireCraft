@@ -1532,16 +1532,33 @@ fn smoke_bridge(staged: &[PathBuf]) -> Result<(), String> {
     // One virtual-time budget covers bundle load + wasm init + the
     // four-hop round trip; the verdict lands in the dumped DOM.
     let url = format!("http://{}/__smoke", server.addr);
+    // Chromium's WebGL init crashes or hangs forever without a working
+    // X display (CI containers, containers with stale displays).
+    // xvfb-run always brings up a fresh, working X server, so wrap the
+    // browser in one whenever it is on PATH — stale DISPLAY values
+    // must not shadow the fresh server.
+    let browser = browser.to_string_lossy().into_owned();
+    let args: Vec<String> = [
+        "--headless=new",
+        "--no-sandbox",
+        "--enable-unsafe-swiftshader",
+        "--virtual-time-budget=60000",
+        "--dump-dom",
+        &url,
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    let (cmd, cmd_args): (String, Vec<String>) = if on_path("xvfb-run") {
+        let mut a = vec!["-a".to_owned(), browser];
+        a.extend(args.iter().cloned());
+        ("xvfb-run".to_owned(), a)
+    } else {
+        (browser, args)
+    };
     let output = spawned_with_timeout(
-        browser.to_string_lossy().as_ref(),
-        &[
-            "--headless=new",
-            "--no-sandbox",
-            "--enable-unsafe-swiftshader",
-            "--virtual-time-budget=60000",
-            "--dump-dom",
-            &url,
-        ],
+        &cmd,
+        &cmd_args.iter().map(String::as_str).collect::<Vec<_>>(),
     )?;
     let dom = strip_script_bodies(&String::from_utf8_lossy(&output.stdout));
     // The verdict must appear OUTSIDE the page's own script source:
@@ -3141,4 +3158,11 @@ mod manifest_tests {
             "web/index.html must declare the Trunk rust asset with data-wasm-opt=\"z\""
         );
     }
+}
+
+/// Whether `name` is on PATH.
+fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH")
+        .map(|paths| std::env::split_paths(&paths).any(|dir| dir.join(name).is_file()))
+        .unwrap_or(false)
 }

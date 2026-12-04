@@ -1063,10 +1063,16 @@ impl Shell {
         }
         #[cfg(not(feature = "native"))]
         {
-            return Err(engine::EngineError::InvalidState {
-                name: "load".into(),
-                detail: "documents require native build".into(),
-            });
+            // Fireworks PNGs open through the wasm-clean read path;
+            // plain raster import stays native-only (the browser
+            // stub refuses honestly).
+            let editor = Editor::open(bytes)?;
+            self.raster = None;
+            self.raster_scale = 1.0;
+            self.editor = editor;
+            self.view = View::default();
+            self.status = "opened document".to_owned();
+            Ok(())
         }
     }
 

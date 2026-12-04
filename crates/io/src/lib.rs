@@ -12,6 +12,7 @@
 
 pub mod bmp;
 pub mod expv;
+pub mod fireworks;
 pub mod gif;
 pub mod jpeg;
 pub mod png;

@@ -898,6 +898,7 @@ dependencies = [
  "compose",
  "doc",
  "filters",
+ "flate2",
  "fwpng",
  "geom",
  "gif",
