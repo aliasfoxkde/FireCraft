@@ -233,18 +233,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let press_origin = ui.input(|i| i.pointer.press_origin());
     // A press that originated on a floating window must not select or move canvas objects
     // underneath, so the origin is only valid when it lands on the canvas and outside every
-    // floating window recorded from the previous frame.
+    // floating window. The previous-frame published rect list misses a window that became
+    // floating this frame, so the state-derived fresh rects are consulted too.
+    let mut floating_rects: Vec<egui::Rect> = app.floating_window_rects.clone();
+    floating_rects.extend(app.floating_group_rects());
     let press_origin_over_canvas = press_origin
-        .map(|o| rect.contains(o) && !app.floating_window_rects.iter().any(|r| r.contains(o)))
+        .map(|o| rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)))
         .unwrap_or(false);
     let gesture_allowed = !pressed || press_origin_over_canvas;
     let canvas_pointer_active =
         canvas_resp.hovered() || app.drag.is_some() || (pressed && press_origin_over_canvas);
     let pen_handle_drag_active = app.tool == Tool::Path && app.pen_drag_anchor.is_some();
-    let over_floating_window = app
-        .floating_window_rects
-        .iter()
-        .any(|r| r.contains(pointer_pos));
+    let over_floating_window = floating_rects.iter().any(|r| r.contains(pointer_pos));
     let over_canvas = (gesture_allowed
         && ((canvas_pointer_active && rect.contains(pointer_pos)) || pen_handle_drag_active))
         && !over_floating_window

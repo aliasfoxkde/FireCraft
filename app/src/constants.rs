@@ -55,9 +55,6 @@ pub const RESOLUTION_PRESETS: &[(&str, f32, f32)] = &[
 /// Default brush size in pixels. Cited from `0x402070`.
 pub const BRUSH_SIZE_DEFAULT: f32 = 5.0;
 
-/// Preset zoom levels as fractions (6% to 6400%, matching Fireworks CS6 View > Magnification).
-/// Cited from `sub_9aa430` at `0x9aa430`.
-
 /// Fireworks-style 9-way canvas anchor. The chosen anchor point stays fixed
 /// when the canvas is resized; objects translate by the residual so that the
 /// anchor point remains in place. `fx`/`fy` are fractions across the canvas.
@@ -83,7 +80,6 @@ impl CanvasAnchor {
     ];
     pub const TOP_LEFT: CanvasAnchor = CanvasAnchor { fx: 0.0, fy: 0.0 };
     pub const CENTER: CanvasAnchor = CanvasAnchor { fx: 0.5, fy: 0.5 };
-    pub const BOTTOM_RIGHT: CanvasAnchor = CanvasAnchor { fx: 1.0, fy: 1.0 };
 
     pub fn label(self) -> &'static str {
         match (self.fx, self.fy) {
@@ -168,6 +164,8 @@ impl CanvasSizeUnit {
     }
 }
 
+/// Preset zoom levels as fractions (6% to 6400%, matching Fireworks CS6 View > Magnification).
+/// Cited from `sub_9aa430` at `0x9aa430`.
 pub const ZOOM_PRESETS: &[f32] = &[
     0.06, 0.12, 0.25, 0.33, 0.50, 0.66, 1.0, 1.5, 2.0, 3.0, 4.0, 8.0, 16.0, 32.0, 64.0,
 ];

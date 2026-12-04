@@ -131,7 +131,7 @@ fi
 
 # Exercise the packaged executable, not only the pre-bundle input.
 packaged="$app/Contents/MacOS/FireCraft"
-"$packaged" --version | grep -F "firecraft $version " >/dev/null
+"$packaged" --version | grep -F "FireCraft $version " >/dev/null
 command_count="$("$packaged" list-commands | wc -l | tr -d ' ')"
 [[ "$command_count" -ge 60 ]] || {
   echo "packaged binary listed only $command_count commands" >&2
@@ -154,7 +154,7 @@ mkdir -p "$mountpoint"
 hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mountpoint" "$dmg_path"
 mounted_app="$mountpoint/FireCraft.app/Contents/MacOS/FireCraft"
 [[ -x "$mounted_app" ]] || { echo "DMG is missing the app executable" >&2; exit 1; }
-"$mounted_app" --version | grep -F "firecraft $version " >/dev/null
+"$mounted_app" --version | grep -F "FireCraft $version " >/dev/null
 hdiutil detach -quiet "$mountpoint"
 
 (

@@ -1,0 +1,644 @@
+use super::{dialog_footer_rule, dialog_header, primary_button};
+use crate::app::FireCraft;
+use crate::constants;
+use eframe::egui::{self, Color32, RichText, Vec2};
+
+/// The Fireworks CS6 New Document dialog.
+pub fn new_document_dialog(app: &mut FireCraft) {
+    if !app.show_new_dialog {
+        return;
+    }
+    let mut open = app.show_new_dialog;
+    let mut close_now = false;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("New Document")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(430.0)
+        .default_pos(center - Vec2::new(215.0, 190.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "New Document",
+                "Set up the canvas and color space. Presets are editable before creation.",
+            );
+            if let Some((cw, ch)) = app.clipboard_prefill {
+                ui.label(
+                    RichText::new(format!(
+                        "Pre-sized to clipboard image ({:.0}×{:.0} px) — the canvas will fit to it when created.",
+                        cw, ch
+                    ))
+                    .small()
+                    .color(app.palette.accent),
+                );
+                ui.add_space(4.0);
+            }
+            let bytes = (app.new_doc_width * app.new_doc_height * 4.0) / (1024.0 * 1024.0);
+            ui.label(
+                RichText::new(format!(
+                    "Canvas Size: {bytes:.2}M ({:.0}×{:.0} @ {} ppi)",
+                    app.new_doc_width, app.new_doc_height, app.new_doc_dpi
+                ))
+                .small()
+                .color(app.palette.text_dim),
+            );
+            ui.add_space(4.0);
+            egui::Grid::new("new_doc_grid")
+                .num_columns(3)
+                .spacing([10.0, 6.0])
+                .show(ui, |ui| {
+                    ui.label("Preset Size:");
+                    let current_preset =
+                        format!("{:.0}×{:.0} px", app.new_doc_width, app.new_doc_height);
+                    egui::ComboBox::from_id_salt("new_doc_size_preset_combo")
+                        .width(175.0)
+                        .selected_text(current_preset)
+                        .show_ui(ui, |ui| {
+                            for &(label, w, h) in constants::RESOLUTION_PRESETS {
+                                let active = (app.new_doc_width - w).abs() < 0.5
+                                    && (app.new_doc_height - h).abs() < 0.5;
+                                if ui.selectable_label(active, label).clicked() {
+                                    app.new_doc_width = w;
+                                    app.new_doc_height = h;
+                                }
+                            }
+                        });
+                    ui.label("");
+                    ui.end_row();
+
+                    ui.label("Width:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.new_doc_width)
+                            .speed(2.0)
+                            .range(1.0..=16384.0),
+                    );
+                    ui.label("Pixels");
+                    ui.end_row();
+
+                    ui.label("Height:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.new_doc_height)
+                            .speed(2.0)
+                            .range(1.0..=16384.0),
+                    );
+                    ui.label("Pixels");
+                    ui.end_row();
+
+                    ui.label("Resolution:");
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::DragValue::new(&mut app.new_doc_dpi)
+                                .speed(1.0)
+                                .range(36..=1200),
+                        );
+                        egui::ComboBox::from_id_salt("new_doc_dpi_preset_combo")
+                            .width(90.0)
+                            .selected_text(format!("{} ppi", app.new_doc_dpi))
+                            .show_ui(ui, |ui| {
+                                for &dpi in constants::DPI_PRESETS {
+                                    if ui
+                                        .selectable_label(
+                                            app.new_doc_dpi == dpi,
+                                            format!("{dpi} Pixels/Inch"),
+                                        )
+                                        .clicked()
+                                    {
+                                        app.new_doc_dpi = dpi;
+                                    }
+                                }
+                            });
+                    });
+                    ui.label("Pixels/Inch");
+                    ui.end_row();
+                });
+
+            ui.separator();
+            ui.label(RichText::new("Canvas color").strong());
+            ui.horizontal(|ui| {
+                if ui
+                    .radio(
+                        !app.new_doc_transparent && app.new_doc_bg == [1.0, 1.0, 1.0],
+                        "White",
+                    )
+                    .clicked()
+                {
+                    app.new_doc_transparent = false;
+                    app.new_doc_bg = [1.0, 1.0, 1.0];
+                }
+                if ui.radio(app.new_doc_transparent, "Transparent").clicked() {
+                    app.new_doc_transparent = true;
+                }
+                if ui
+                    .radio(
+                        !app.new_doc_transparent && app.new_doc_bg != [1.0, 1.0, 1.0],
+                        "Custom:",
+                    )
+                    .clicked()
+                {
+                    app.new_doc_transparent = false;
+                }
+                if ui.color_edit_button_rgb(&mut app.new_doc_bg).changed() {
+                    app.new_doc_transparent = false;
+                }
+            });
+
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Template: Web Hero").clicked() {
+                    app.create_template_document(
+                        "Web Hero Banner",
+                        app.new_doc_width.max(800.0),
+                        app.new_doc_height.max(600.0),
+                    );
+                    close_now = true;
+                }
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "Create") {
+                        let w = app.new_doc_width.max(1.0);
+                        let h = app.new_doc_height.max(1.0);
+                        let bg = Color32::from_rgb(
+                            (app.new_doc_bg[0] * 255.0) as u8,
+                            (app.new_doc_bg[1] * 255.0) as u8,
+                            (app.new_doc_bg[2] * 255.0) as u8,
+                        );
+                        app.new_document_with_options(
+                            w,
+                            h,
+                            app.new_doc_dpi,
+                            bg,
+                            app.new_doc_transparent,
+                        );
+                        app.clipboard_prefill = None;
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    app.show_new_dialog = open && !close_now;
+}
+
+/// Canvas Size & Resolution dialog (Modify > Canvas > Canvas Size).
+pub fn canvas_size_dialog(app: &mut FireCraft) {
+    if !app.show_canvas_size_dialog {
+        return;
+    }
+    let mut open = app.show_canvas_size_dialog;
+    let mut close_now = false;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("Canvas Size & Resolution")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(560.0)
+        .default_pos(center - Vec2::new(280.0, 170.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Canvas Size & Resolution",
+                "Resize the canvas, pick an anchor (objects stay put), and lock proportions — without scaling artwork.",
+            );
+            ui.horizontal(|ui| {
+                ui.label("Preset:");
+                egui::ComboBox::from_id_salt("canvas_size_preset_combo")
+                    .width(185.0)
+                    .selected_text(format!(
+                        "{:.0}×{:.0} px",
+                        app.new_doc_width, app.new_doc_height
+                    ))
+                    .show_ui(ui, |ui| {
+                        for &(label, w, h) in constants::RESOLUTION_PRESETS {
+                            let active = (app.new_doc_width - w).abs() < 0.5
+                                && (app.new_doc_height - h).abs() < 0.5;
+                            if ui.selectable_label(active, label).clicked() {
+                                app.new_doc_width = w;
+                                app.new_doc_height = h;
+                            }
+                        }
+                    });
+            });
+            let dpi = app.doc.dpi as f32;
+            let (orig_w, orig_h) = app.canvas_size_original;
+            let unit_suffix = format!(" {}", app.canvas_unit.label());
+            let mut disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
+            let mut disp_h = app.canvas_unit.display(app.new_doc_height, dpi, orig_h);
+            let (disp_min, disp_max) = match app.canvas_unit {
+                constants::CanvasSizeUnit::Inches => (0.5, 500.0),
+                constants::CanvasSizeUnit::Percent => (1.0, 4000.0),
+                _ => (1.0, 10000.0),
+            };
+            let prev_w_px = app.new_doc_width;
+            let prev_h_px = app.new_doc_height;
+            let aspect = (prev_h_px / prev_w_px.max(1.0)).max(0.01);
+            let mut width_resp = None;
+            let mut height_resp = None;
+            ui.horizontal(|ui| {
+                ui.label("Width:");
+                width_resp = Some(ui.add(
+                    egui::DragValue::new(&mut disp_w)
+                        .speed(2.0)
+                        .range(disp_min..=disp_max)
+                        .suffix(unit_suffix.as_str()),
+                ));
+                ui.label("Height:");
+                height_resp = Some(ui.add(
+                    egui::DragValue::new(&mut disp_h)
+                        .speed(2.0)
+                        .range(disp_min..=disp_max)
+                        .suffix(unit_suffix.as_str()),
+                ));
+            });
+            app.new_doc_width = app.canvas_unit.to_px(disp_w, dpi, orig_w).max(1.0);
+            app.new_doc_height = app.canvas_unit.to_px(disp_h, dpi, orig_h).max(1.0);
+            let width_changed = width_resp.map(|r| r.changed()).unwrap_or(false);
+            let height_changed = height_resp.map(|r| r.changed()).unwrap_or(false);
+            if app.canvas_constrain {
+                if width_changed && (app.new_doc_width - prev_w_px).abs() > 0.001 {
+                    app.new_doc_height = (app.new_doc_width * aspect).max(1.0);
+                } else if height_changed && (app.new_doc_height - prev_h_px).abs() > 0.001 {
+                    app.new_doc_width = (app.new_doc_height / aspect).max(1.0);
+                }
+            }
+            ui.horizontal(|ui| {
+                ui.label("Anchor:");
+                for (cell_idx, anchor) in constants::CanvasAnchor::ALL.iter().enumerate() {
+                    let selected = *anchor == app.canvas_anchor;
+                    let glyph = match cell_idx {
+                        0 => "\u{2196}", 1 => "\u{2191}", 2 => "\u{2197}",
+                        3 => "\u{2190}", 4 => "\u{25c9}", 5 => "\u{2192}",
+                        6 => "\u{2199}", 7 => "\u{2193}", 8 => "\u{2198}",
+                        _ => "?",
+                    };
+                    let btn = egui::Button::new(RichText::new(glyph).small())
+                        .fill(if selected { p.accent } else { p.panel_alt })
+                        .min_size(Vec2::new(26.0, 22.0));
+                    if ui
+                        .add(btn)
+                        .on_hover_text(format!("Anchor: {} (keeps this point fixed)", anchor.label()))
+                        .clicked()
+                    {
+                        app.canvas_anchor = *anchor;
+                    }
+                }
+                ui.add_space(6.0);
+                ui.checkbox(&mut app.canvas_constrain, "Constrain proportions");
+            });
+            ui.label(
+                RichText::new(format!(
+                    "Anchor: {}  ·  {}",
+                    app.canvas_anchor.label(),
+                    if app.canvas_constrain { "locked proportions" } else { "free proportions" },
+                ))
+                .small()
+                .color(p.text_dim),
+            );
+            ui.horizontal(|ui| {
+                ui.label("Units:");
+                egui::ComboBox::from_id_salt("canvas_size_unit_combo")
+                    .width(100.0)
+                    .selected_text(app.canvas_unit.label())
+                    .show_ui(ui, |ui| {
+                        for u in constants::CanvasSizeUnit::ALL {
+                            if ui
+                                .selectable_label(app.canvas_unit == *u, u.label())
+                                .clicked()
+                            {
+                                app.canvas_unit = *u;
+                            }
+                        }
+                    });
+                ui.label("Resolution:");
+                ui.add(
+                    egui::DragValue::new(&mut app.doc.dpi)
+                        .speed(5.0)
+                        .range(36..=1200)
+                        .suffix(" ppi"),
+                );
+                egui::ComboBox::from_id_salt("canvas_size_dpi_combo")
+                    .width(90.0)
+                    .selected_text("Presets")
+                    .show_ui(ui, |ui| {
+                        for &dpi in constants::DPI_PRESETS {
+                            if ui
+                                .selectable_label(app.doc.dpi == dpi, format!("{dpi} ppi"))
+                                .clicked()
+                            {
+                                app.doc.dpi = dpi;
+                            }
+                        }
+                    });
+            });
+            // Physical size + computed pixel size, shown once under the inputs.
+            let mm_w = app.new_doc_width * 25.4 / app.doc.dpi as f32;
+            let mm_h = app.new_doc_height * 25.4 / app.doc.dpi as f32;
+            let in_w = app.new_doc_width / app.doc.dpi as f32;
+            let in_h = app.new_doc_height / app.doc.dpi as f32;
+            ui.label(
+                RichText::new(format!(
+                    "≈ {mm_w:.1} × {mm_h:.1} mm  ·  {in_w:.2} × {in_h:.2} in  ·  {:.0} × {:.0} px @ {} ppi",
+                    app.new_doc_width, app.new_doc_height, app.doc.dpi
+                ))
+                .small()
+                .color(p.text_dim),
+            );
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Fit to Objects").clicked() {
+                    app.fit_canvas_to_contents();
+                    close_now = true;
+                }
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "Apply") {
+                        app.resize_canvas_anchored(
+                            app.new_doc_width.max(1.0),
+                            app.new_doc_height.max(1.0),
+                            app.canvas_anchor,
+                        );
+                        // Reframe the view to the resized canvas so the result is visible.
+                        app.pending_fit = true;
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    app.show_canvas_size_dialog = open && !close_now;
+}
+
+/// HTML Setup dialog (File > HTML Setup…).
+pub fn html_setup_dialog(app: &mut FireCraft) {
+    if !app.show_html_setup_dialog {
+        return;
+    }
+    let mut open = app.show_html_setup_dialog;
+    let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("HTML Setup")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(440.0)
+        .default_pos(center - Vec2::new(220.0, 180.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "HTML Setup",
+                "Choose the markup style and web overlays included in HTML export.",
+            );
+            ui.horizontal(|ui| {
+                ui.label("HTML Style:");
+                let style_label = match app.html_setup.style {
+                    crate::formats::HtmlStyle::Html5 => "HTML5 Semantic",
+                    crate::formats::HtmlStyle::Xhtml1 => "XHTML 1.0 Transitional",
+                    crate::formats::HtmlStyle::CssGrid => "HTML5 + CSS Grid",
+                };
+                egui::ComboBox::from_id_salt("html_setup_style_combo")
+                    .width(190.0)
+                    .selected_text(style_label)
+                    .show_ui(ui, |ui| {
+                        for (st, lbl) in [
+                            (crate::formats::HtmlStyle::Html5, "HTML5 Semantic"),
+                            (crate::formats::HtmlStyle::Xhtml1, "XHTML 1.0 Transitional"),
+                            (crate::formats::HtmlStyle::CssGrid, "HTML5 + CSS Grid"),
+                        ] {
+                            if ui
+                                .selectable_label(app.html_setup.style == st, lbl)
+                                .clicked()
+                            {
+                                app.html_setup.style = st;
+                            }
+                        }
+                    });
+            });
+            ui.horizontal(|ui| {
+                ui.label("Extension:");
+                egui::ComboBox::from_id_salt("html_setup_ext_combo")
+                    .width(90.0)
+                    .selected_text(app.html_setup.extension)
+                    .show_ui(ui, |ui| {
+                        for ext in [".html", ".htm"] {
+                            if ui
+                                .selectable_label(app.html_setup.extension == ext, ext)
+                                .clicked()
+                            {
+                                app.html_setup.extension = ext;
+                            }
+                        }
+                    });
+            });
+            ui.checkbox(
+                &mut app.html_setup.include_slices,
+                "Include Slices & Hotspots",
+            );
+            ui.checkbox(
+                &mut app.html_setup.center_in_browser,
+                "Center Stage in Browser",
+            );
+            ui.checkbox(
+                &mut app.html_setup.include_viewport_meta,
+                "Include Responsive Viewport Meta",
+            );
+            ui.checkbox(
+                &mut app.html_setup.export_doc_bg,
+                "Export Document Background Color",
+            );
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Preview in Browser (F12)").clicked() {
+                    app.preview_in_browser();
+                    close_now = true;
+                }
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "OK") {
+                        app.status = "Updated HTML Setup options".to_string();
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    app.show_html_setup_dialog = open && !close_now;
+}
+
+/// Page Setup dialog (File > Page Setup…).
+pub fn page_setup_dialog(app: &mut FireCraft) {
+    if !app.show_page_setup_dialog {
+        return;
+    }
+    let mut open = app.show_page_setup_dialog;
+    let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("Page Setup")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(440.0)
+        .default_pos(center - Vec2::new(220.0, 180.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Page Setup",
+                "Print layout, margins, and guide output. These settings do not resize the canvas.",
+            );
+            ui.horizontal(|ui| {
+                ui.label("Paper Size:");
+                egui::ComboBox::from_id_salt("page_setup_paper_combo")
+                    .width(195.0)
+                    .selected_text(app.page_setup.paper.label())
+                    .show_ui(ui, |ui| {
+                        for paper in [
+                            crate::app::PaperSize::Letter,
+                            crate::app::PaperSize::A4,
+                            crate::app::PaperSize::Legal,
+                            crate::app::PaperSize::Tabloid,
+                        ] {
+                            if ui
+                                .selectable_label(app.page_setup.paper == paper, paper.label())
+                                .clicked()
+                            {
+                                app.page_setup.paper = paper;
+                            }
+                        }
+                    });
+            });
+            ui.horizontal(|ui| {
+                ui.label("Orientation:");
+                ui.radio_value(&mut app.page_setup.landscape, false, "Portrait");
+                ui.radio_value(&mut app.page_setup.landscape, true, "Landscape");
+            });
+            ui.horizontal(|ui| {
+                ui.label("Margins:");
+                ui.add(
+                    egui::DragValue::new(&mut app.page_setup.margin_in)
+                        .speed(0.05)
+                        .range(0.0..=3.0)
+                        .suffix(" in"),
+                );
+            });
+            ui.checkbox(&mut app.page_setup.fit_to_page, "Fit Artwork to Page");
+            if !app.page_setup.fit_to_page {
+                ui.horizontal(|ui| {
+                    ui.label("Scale:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.page_setup.scale_pct)
+                            .speed(1.0)
+                            .range(10.0..=400.0)
+                            .suffix("%"),
+                    );
+                });
+            }
+            ui.checkbox(
+                &mut app.page_setup.print_guides_slices,
+                "Print Guides & Slice Overlays",
+            );
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Print…").clicked() {
+                    app.print_document();
+                    close_now = true;
+                }
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "OK") {
+                        app.status =
+                            format!("Page Setup updated ({})", app.page_setup.paper.label());
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    app.show_page_setup_dialog = open && !close_now;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{html_setup_dialog, page_setup_dialog};
+    use crate::app::FireCraft;
+    use eframe::egui::{self, Vec2};
+
+    fn press_key(app: &mut FireCraft, key: egui::Key) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(1200.0, 800.0),
+            )),
+            time: Some(3.0),
+            events: vec![egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let ctx = app.ctx.clone();
+        let mut output = ctx.run_ui(input, |_| match key {
+            egui::Key::Escape if app.show_html_setup_dialog => html_setup_dialog(app),
+            egui::Key::Escape if app.show_page_setup_dialog => page_setup_dialog(app),
+            _ => html_setup_dialog(app),
+        });
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn escape_closes_html_setup_without_changing_export_preferences() {
+        let mut app = FireCraft::new(None);
+        let original = app.html_setup.clone();
+        app.show_html_setup_dialog = true;
+
+        press_key(&mut app, egui::Key::Escape);
+
+        assert!(!app.show_html_setup_dialog);
+        assert_eq!(app.html_setup.style, original.style);
+        assert_eq!(app.html_setup.extension, original.extension);
+        assert_eq!(app.html_setup.include_slices, original.include_slices);
+        assert_eq!(app.html_setup.center_in_browser, original.center_in_browser);
+        assert_eq!(
+            app.html_setup.include_viewport_meta,
+            original.include_viewport_meta
+        );
+        assert_eq!(app.html_setup.export_doc_bg, original.export_doc_bg);
+    }
+
+    #[test]
+    fn escape_closes_page_setup_without_changing_print_preferences() {
+        let mut app = FireCraft::new(None);
+        let original = app.page_setup.clone();
+        app.show_page_setup_dialog = true;
+
+        press_key(&mut app, egui::Key::Escape);
+
+        assert!(!app.show_page_setup_dialog);
+        assert_eq!(app.page_setup.paper, original.paper);
+        assert_eq!(app.page_setup.landscape, original.landscape);
+        assert_eq!(app.page_setup.margin_in, original.margin_in);
+        assert_eq!(app.page_setup.fit_to_page, original.fit_to_page);
+        assert_eq!(app.page_setup.scale_pct, original.scale_pct);
+        assert_eq!(
+            app.page_setup.print_guides_slices,
+            original.print_guides_slices
+        );
+    }
+}

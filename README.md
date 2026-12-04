@@ -1,5 +1,7 @@
 # FireCraft
 
+[![Featured in Awesome REA](https://img.shields.io/badge/Featured%20in-Awesome%20REA-f0b429)](https://github.com/AIshihzong/awesome-reverse-engineer-anything)
+
 **FireCraft — Open Source Raster and Vector Graphics Editor.** A clean-room, modern reimagining of Adobe Fireworks CS6, built in Rust with egui/eframe. It combines raster and vector editing, web graphics, animation states, live effects, MCP automation, and a portable desktop workflow.
 
 > FireCraft is not affiliated with Adobe. It contains no Adobe code.

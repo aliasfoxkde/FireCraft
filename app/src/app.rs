@@ -1,5 +1,5 @@
 //! The application state, tool & pointer interaction, live effects,
-//! multi-document tab controller, and Fireworks CS6 editing commands.
+//! multi-document tab controller, and editing commands.
 
 use crate::canvas::{self, TextureCache};
 use crate::colors;
@@ -81,8 +81,8 @@ impl AiContextScope {
     }
 }
 
-/// Find & Replace can operate on text/object names or on the color channels Fireworks retrofit
-/// tools depend on (flat fills, gradient stops, strokes, and live-effect colors).
+/// Find & Replace can operate on text/object names or on the color channels
+/// the editing tools depend on (flat fills, gradient stops, strokes, and live-effect colors).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FindReplaceMode {
     Text,
@@ -109,7 +109,7 @@ impl FindReplaceMode {
     }
 }
 
-/// Canvas view mode (CS6 top document bar: Original | Preview | 2-Up | 4-Up).
+/// Canvas view mode (top document bar: Original | Preview | 2-Up | 4-Up).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CanvasViewMode {
     Original,
@@ -571,7 +571,7 @@ pub struct FireCraft {
     /// Screen rects of floating panel windows recorded by the previous frame;
     /// used by the canvas to ignore presses aimed at a floating window.
     pub floating_window_rects: Vec<egui::Rect>,
-    /// Open CS6 tool-group flyout: flattened group index and screen anchor.
+    /// Open tool-group flyout: flattened group index and screen anchor.
     pub tool_flyout: Option<(usize, egui::Pos2)>,
     /// Nodes placed by the Pen tool before the path is committed.
     pub pen_nodes: Vec<Vec2>,
@@ -612,8 +612,9 @@ pub struct FireCraft {
     pub space_mode: String,
     pub alt_hand_pan: bool,
     pub canvas_size: Vec2,
-    /// Set when a view should be fitted once the canvas rect is known. Fitting at load time
-    /// used a stale/zero canvas size, so a demo opened at 960 px kept the 1360 px zoom.
+    /// Set when a view should be fitted once the canvas rect is known. Consumed at the top of
+    /// the next canvas frame, after `canvas_size` is set to the live rect, so the fit always
+    /// uses the real available size. Also set on launch so the canvas opens fitted.
     pub pending_fit: bool,
     pub cursor_doc_pos: Option<Vec2>,
     pub brush_size: f32,
@@ -700,6 +701,7 @@ pub struct FireCraft {
     pub show_welcome: bool,
     pub dont_show_welcome_again: bool,
     /// Host protocol: the app has announced itself ready to the WebOS shell.
+    #[cfg(target_arch = "wasm32")]
     pub host_ready_sent: bool,
 }
 
@@ -709,7 +711,9 @@ impl FireCraft {
         let custom_palette = theme::DARK;
         let palette = theme::resolve(theme_mode, &custom_palette);
         let mut initial_doc = Document::new(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
-        initial_doc.zoom = 0.50; // Fit 1920x1080 comfortably in the initial viewport
+        // Pre-first-frame fallback zoom; the first canvas frame fits the page to the live
+        // canvas rect via `pending_fit` (set below), so this is only seen for one frame.
+        initial_doc.zoom = 0.50;
         let mut app = Self {
             ctx: Context::default(),
             file_io: Box::new(files::FormatFileService),
@@ -772,7 +776,7 @@ impl FireCraft {
             panels_toggle_rect: None,
             full_screen_canvas: false,
             window_fullscreen: false,
-            // Expanded Mode is CS6's default workspace: one right dock with five
+            // Expanded Mode is the default workspace: one right dock with five
             // stacked tab-groups, the full main toolbar, and the Properties inspector.
             panel_groups: Self::default_panel_groups(),
             next_panel_group_id: 100,
@@ -821,7 +825,7 @@ impl FireCraft {
             snap_to_objects: true,
             show_guides: true,
             show_slices: true,
-            pending_fit: false,
+            pending_fit: true,
             infinite_canvas: false,
             onion_skin: false,
             align_to_canvas: false,
@@ -914,6 +918,7 @@ impl FireCraft {
             ai_include_context: true,
             show_welcome: false,
             dont_show_welcome_again: false,
+            #[cfg(target_arch = "wasm32")]
             host_ready_sent: false,
         };
         app.create_default_button_symbol();
@@ -1006,8 +1011,8 @@ impl FireCraft {
         ]
     }
 
-    pub fn cs6_dual_column_groups() -> Vec<PanelGroup> {
-        // Exact dual-column right dock from screenshots/Fireworks_Layout_Design.jpg
+    pub fn dual_column_groups() -> Vec<PanelGroup> {
+        // Exact dual-column right dock
         vec![
             // Inner Right Column
             PanelGroup {
@@ -1101,9 +1106,9 @@ impl FireCraft {
         ]
     }
 
-    pub fn cs6_all_panels_floating_groups() -> Vec<PanelGroup> {
-        // Exact multi-column snapped floating panels from screenshots/Fireworks-All_Window_Panels.jpg
-        let mut groups = Self::cs6_dual_column_groups();
+    pub fn all_panels_floating_groups() -> Vec<PanelGroup> {
+        // Exact multi-column snapped floating panels
+        let mut groups = Self::dual_column_groups();
         let floating_specs: &[(u64, PanelId, f32, f32, f32)] = &[
             (21, PanelId::ColorMixer, 290.0, 68.0, 128.0),
             (22, PanelId::Info, 290.0, 224.0, 96.0),
@@ -1152,9 +1157,9 @@ impl FireCraft {
                 self.show_bottom_inspector = true;
                 self.bottom_collapsed = false;
                 self.panel_groups = Self::default_panel_groups();
-                self.status = "Workspace set to CS6 Expanded Mode (Single Right Dock)".to_string();
+                self.status = "Workspace set to Expanded Mode (Single Right Dock)".to_string();
             }
-            "CS6 Dual-Column" => {
+            "Dual-Column" => {
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
@@ -1165,9 +1170,9 @@ impl FireCraft {
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
                 self.bottom_collapsed = false;
-                self.panel_groups = Self::cs6_dual_column_groups();
+                self.panel_groups = Self::dual_column_groups();
                 self.status =
-                    "Workspace set to CS6 Dual-Column Dock (Swatches/Color/Align + Optimize/Path/Layers)"
+                    "Workspace set to Dual-Column Dock (Swatches/Color/Align + Optimize/Path/Layers)"
                         .to_string();
             }
             "All Panels Floating" => {
@@ -1179,9 +1184,9 @@ impl FireCraft {
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
                 self.show_welcome = false;
-                self.panel_groups = Self::cs6_all_panels_floating_groups();
+                self.panel_groups = Self::all_panels_floating_groups();
                 self.status =
-                    "Opened all CS6 Window Panels (drag headers to snap, drag tabs to group, or click 📌 to dock)"
+                    "Opened all Window Panels (drag headers to snap, drag tabs to group, or click 📌 to dock)"
                         .to_string();
             }
             "Iconic Mode" => {
@@ -1512,7 +1517,7 @@ impl FireCraft {
     }
 
     /// Magnetically snaps a floating panel window (`group_id`) within 12px of other floating windows
-    /// or the canvas/dock edges (`screenshots/Fireworks-All_Window_Panels.jpg`).
+    /// or the canvas/dock edges.
     pub fn panel_group_height(group: &PanelGroup) -> f32 {
         crate::panels::geometry::group_height(group.collapsed, group.body_height)
     }
@@ -1615,6 +1620,29 @@ impl FireCraft {
             .collect();
         crate::panels::geometry::snap_pos(pos, size, bounds, &others)
     }
+    /// Freshly computed rectangles for every floating panel group, derived from app state
+    /// rather than the published previous-frame list. Used by the canvas guard so a freshly
+    /// unpinned window blocks canvas gestures in its very first frame, before the egui Area
+    /// that draws it has published its rect back to `floating_window_rects`.
+    pub fn floating_group_rects(&self) -> Vec<egui::Rect> {
+        self.panel_groups
+            .iter()
+            .filter(|g| g.zone == DockZone::Floating && !g.tabs.is_empty())
+            .map(|g| {
+                let collapsed = g.collapsed;
+                let fwidth = g.floating_width.max(160.0);
+                let fheight = if collapsed {
+                    24.0
+                } else {
+                    g.body_height + 28.0
+                };
+                egui::Rect::from_min_size(
+                    g.floating_pos,
+                    egui::Vec2::new(fwidth, fheight.max(60.0)),
+                )
+            })
+            .collect()
+    }
 
     pub fn selected_object(&self) -> Option<Obj> {
         let idx = self.selected?;
@@ -1652,6 +1680,52 @@ impl FireCraft {
         self.selected_set.clear();
         self.selected_path_nodes.clear();
         self.selected_extra_layers.clear();
+    }
+
+    /// Replace the selection with the picked `(layer, index)` objects, keeping any existing
+    /// selection when `union` is set. Objects in the primary layer land in `selected_set`;
+    /// the rest land in `selected_extra_layers`. When the primary layer ends up with no
+    /// picks, it is switched to the first extra layer so `selected` stays meaningful.
+    fn set_picked_selection(&mut self, picked: &[(usize, usize)], union: bool) {
+        let mut primary: Vec<usize> = Vec::new();
+        let mut extras: Vec<(usize, usize)> = Vec::new();
+        if union {
+            primary.extend(self.selected_set.iter().copied());
+            extras.extend(self.selected_extra_layers.iter().copied());
+        }
+        let primary_layer = self.selected_layer;
+        for &(li, oi) in picked {
+            if li == primary_layer {
+                if !primary.contains(&oi) {
+                    primary.push(oi);
+                }
+            } else {
+                let key = (li, oi);
+                if !extras.contains(&key) {
+                    extras.push(key);
+                }
+            }
+        }
+        // Rebalance: with no picks in the primary layer, make the first extra layer the
+        // primary so `selected` and primary-object interactions stay meaningful.
+        if primary.is_empty() && !extras.is_empty() {
+            let first_li = extras[0].0;
+            let mut new_primary = Vec::new();
+            let mut new_extras = Vec::new();
+            for (li, oi) in extras {
+                if li == first_li {
+                    new_primary.push(oi);
+                } else {
+                    new_extras.push((li, oi));
+                }
+            }
+            extras = new_extras;
+            primary = new_primary;
+            self.selected_layer = first_li;
+        }
+        self.selected_set = primary;
+        self.selected_extra_layers = extras;
+        self.selected = self.selected_set.last().copied();
     }
 
     pub fn push_object(&mut self, obj: Obj) -> usize {
@@ -2075,7 +2149,7 @@ impl FireCraft {
         };
     }
 
-    /// Font families present in the active document, plus the CS6 built-in choices.
+    /// Font families present in the active document, plus the built-in choices.
     /// Menus use this instead of a fixed list so imported and edited documents surface
     /// the fonts they actually contain.
     pub fn text_font_families(&self) -> Vec<String> {
@@ -2098,7 +2172,7 @@ impl FireCraft {
     }
 
     /// Text sizes used by the active document, ordered and de-duplicated, followed by
-    /// CS6's common preset ladder. The menu marks the selected text's size.
+    /// The common preset ladder. The menu marks the selected text's size.
     pub fn text_sizes(&self) -> Vec<f32> {
         let mut sizes = Vec::new();
         for layer in &self.doc.page().layers {
@@ -2301,14 +2375,48 @@ impl FireCraft {
                 let hit = canvas::hit_test(self, raw_doc_pos);
                 match hit {
                     Some((layer, index)) => {
-                        if shift || ctrl {
+                        if (shift || ctrl) && !alt {
+                            // Compose the multi-selection across layers without starting a
+                            // move drag: shift/ctrl+click toggles membership in place.
                             if self.selected_layer != layer {
-                                self.selected_layer = layer;
-                                self.select_single(Some(index));
+                                // Cross-layer toggle: add/remove in the extras, never collapse.
+                                let existing = self
+                                    .selected_extra_layers
+                                    .iter()
+                                    .position(|&(li, oi)| li == layer && oi == index);
+                                if let Some(pos) = existing {
+                                    self.selected_extra_layers.remove(pos);
+                                } else {
+                                    self.selected_extra_layers.push((layer, index));
+                                }
+                                // Promote the first extra layer to primary when the primary
+                                // layer holds no picks.
+                                if self.selected_set.is_empty()
+                                    && !self.selected_extra_layers.is_empty()
+                                {
+                                    let first_li = self.selected_extra_layers[0].0;
+                                    let mut new_primary = Vec::new();
+                                    let mut new_extras = Vec::new();
+                                    for (li, oi) in self.selected_extra_layers.drain(..) {
+                                        if li == first_li {
+                                            new_primary.push(oi);
+                                        } else {
+                                            new_extras.push((li, oi));
+                                        }
+                                    }
+                                    self.selected_extra_layers = new_extras;
+                                    self.selected_set = new_primary;
+                                    self.selected_layer = first_li;
+                                }
+                                self.selected = self.selected_set.last().copied();
                             } else {
                                 self.toggle_select(index);
                             }
-                            self.status = format!("{} object(s) selected", self.selected_set.len());
+                            self.status = format!(
+                                "{} object(s) selected",
+                                self.selected_set.len() + self.selected_extra_layers.len()
+                            );
+                            return;
                         } else if !self.is_selected(index) || self.selected_layer != layer {
                             self.selected_layer = layer;
                             self.select_single(Some(index));
@@ -3128,15 +3236,14 @@ impl FireCraft {
         }
         match drag.kind {
             DragKind::Lasso => {
-                let mut picked_set = if shift {
-                    self.selected_set.clone()
-                } else {
-                    Vec::new()
-                };
+                let mut picked: Vec<(usize, usize)> = Vec::new();
                 if drag.path.len() >= 3 {
                     let page = self.doc.page();
-                    if let Some(layer) = page.layers.get(self.selected_layer) {
-                        for (index, obj) in layer.objects.iter().enumerate() {
+                    for (li, layer) in page.layers.iter().enumerate() {
+                        if !layer.visible || layer.locked {
+                            continue;
+                        }
+                        for (oi, obj) in layer.objects.iter().enumerate() {
                             if !obj.visible || obj.locked {
                                 continue;
                             }
@@ -3144,24 +3251,19 @@ impl FireCraft {
                                 let center = (a + b) * 0.5;
                                 let corners =
                                     [center, a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
-                                if corners.iter().any(|&pt| point_in_polygon(pt, &drag.path))
-                                    && !picked_set.contains(&index)
-                                {
-                                    picked_set.push(index);
+                                if corners.iter().any(|&pt| point_in_polygon(pt, &drag.path)) {
+                                    picked.push((li, oi));
                                 }
                             }
                         }
                     }
                 } else if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    self.selected_layer = layer;
-                    if !picked_set.contains(&index) {
-                        picked_set.push(index);
-                    }
+                    picked.push((layer, index));
                 }
-                self.selected = picked_set.last().copied();
-                self.selected_set = picked_set;
-                self.status = if !self.selected_set.is_empty() {
-                    format!("Lasso selected {} object(s)", self.selected_set.len())
+                self.set_picked_selection(&picked, shift);
+                let total = self.selected_set.len() + self.selected_extra_layers.len();
+                self.status = if total > 0 {
+                    format!("Lasso selected {total} object(s)")
                 } else {
                     "Lasso: no objects inside loop".to_string()
                 };
@@ -3173,17 +3275,12 @@ impl FireCraft {
                     self.crop_canvas_to_rect(lo, hi);
                     return;
                 }
-                let mut picked_set = if shift {
-                    self.selected_set.clone()
-                } else {
-                    Vec::new()
-                };
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
                 let oval = self.tool == Tool::OvalMarquee;
-                if oval && !is_box {
+                let mut picked: Vec<(usize, usize)> = Vec::new();
+                if !is_box {
                     if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                        self.selected_layer = layer;
-                        picked_set.push(index);
+                        picked.push((layer, index));
                     }
                 } else {
                     let center = (lo + hi) * 0.5;
@@ -3193,8 +3290,11 @@ impl FireCraft {
                         d.x * d.x + d.y * d.y <= 1.0
                     };
                     let page = self.doc.page();
-                    if let Some(layer) = page.layers.get(self.selected_layer) {
-                        for (index, obj) in layer.objects.iter().enumerate() {
+                    for (li, layer) in page.layers.iter().enumerate() {
+                        if !layer.visible || layer.locked {
+                            continue;
+                        }
+                        for (oi, obj) in layer.objects.iter().enumerate() {
                             if !obj.visible || obj.locked {
                                 continue;
                             }
@@ -3213,25 +3313,16 @@ impl FireCraft {
                                     b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y
                                 };
                                 if hit {
-                                    if !picked_set.contains(&index) {
-                                        picked_set.push(index);
-                                    }
-                                    if !is_box {
-                                        break;
-                                    }
+                                    picked.push((li, oi));
                                 }
                             }
                         }
                     }
                 }
-                self.selected = picked_set.last().copied();
-                self.selected_set = picked_set;
-                self.status = if !self.selected_set.is_empty() {
-                    format!(
-                        "{} selected {} object(s)",
-                        self.tool.name(),
-                        self.selected_set.len()
-                    )
+                self.set_picked_selection(&picked, shift);
+                let total = self.selected_set.len() + self.selected_extra_layers.len();
+                self.status = if total > 0 {
+                    format!("{} selected {} object(s)", self.tool.name(), total)
                 } else {
                     "Nothing selected".to_string()
                 };
@@ -3543,7 +3634,7 @@ impl FireCraft {
         self.resize_canvas_anchored(width, height, constants::CanvasAnchor::TOP_LEFT);
     }
 
-    /// Resize the canvas keeping the chosen anchor point fixed (Fireworks
+    /// Resize the canvas keeping the chosen anchor point fixed (the
     /// Canvas Size anchor). Objects translate by the residual so the anchor
     /// point stays exactly in place; `TOP_LEFT` preserves top-left placement.
     pub fn resize_canvas_anchored(
@@ -3801,7 +3892,7 @@ impl FireCraft {
         self.status = format!("Created document from template: {title}");
     }
 
-    /// Populate the active page with a rich Fireworks CS6 vector + live-effect + web slice showcase.
+    /// Populate the active page with a rich vector + live-effect + web slice showcase.
     pub fn load_demo_showcase(&mut self) {
         self.push_undo("Load Demo Showcase");
         let (w, h) = (self.doc.page().width, self.doc.page().height);
@@ -3994,6 +4085,7 @@ impl FireCraft {
 
         let payload: PathCommandPayload = serde_json::from_value(payload.clone())
             .map_err(|e| format!("object.createPath: invalid payload: {e}"))?;
+        let _cell = payload.cell; // legacy field, accepted for forward compatibility and ignored
 
         if !payload.x.is_finite() || !payload.y.is_finite() {
             return Err("object.createPath: x and y must be finite".to_string());
@@ -5015,7 +5107,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn initial_status_does_not_claim_complete_fireworks_feature_parity() {
+    fn initial_status_does_not_claim_complete_feature_parity() {
         let app = FireCraft::new(None);
         let wasm_shell = include_str!("../index.html");
 
@@ -5530,6 +5622,28 @@ mod tests {
         assert!(app.show_right_dock);
         assert!(app.show_bottom_inspector);
         assert!(app.show_main_toolbar);
+    }
+
+    #[test]
+    fn floating_group_rects_reports_unpinned_group_without_published_rects() {
+        // The canvas guard must see a freshly-unpinned window in the same frame it became
+        // floating, before the egui Area has published its rect back to
+        // `floating_window_rects` (which is empty the first frame).
+        let mut app = FireCraft::new(None);
+        let gid = app.panel_groups[0].id;
+        app.move_group_to_zone(gid, DockZone::Floating, Some(egui::pos2(120.0, 80.0)));
+        assert!(app.floating_window_rects.is_empty());
+        let rects = app.floating_group_rects();
+        assert_eq!(rects.len(), 1, "only the floating group is reported");
+        let r = rects[0];
+        assert_eq!(r.min, egui::pos2(120.0, 80.0));
+        assert!(r.width() >= 160.0 && r.height() >= 60.0);
+        assert!(r.contains(egui::pos2(130.0, 95.0)));
+        // A docked group must not leak into the fresh set.
+        assert!(!rects.iter().any(|r| r.min.x < 100.0));
+        // Pinned back to the dock, the group disappears from the fresh set.
+        app.move_group_to_zone(gid, DockZone::RightOuter, None);
+        assert!(app.floating_group_rects().is_empty());
     }
 
     #[test]

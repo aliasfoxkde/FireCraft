@@ -240,3 +240,22 @@ Implement a secure, locally installed WASM application runtime in WebOS, with Fi
 **Shared (Phase 4) — not started:** coordinated protocol/manifest changes, end-to-end package integration, staged release pipeline. Remaining work is tracked in `docs/TASKS.md` Phase 54 (54.11) and the WebOS planning documents.
 
 **Honest bottom line:** the FireCraft working tree is verified green locally but uncommitted; the two agents' branches carry their respective work; the end-to-end package integration and staged release remain open. Nothing in this log claims hosted CI, browser runtime behavior, or a release that has not been produced and checked.
+
+---
+
+## Progress log — 2026-12-03 (second systematic pass)
+
+**Agent 1 (FireCraft) — verified green locally, working tree uncommitted:**
+
+- Phase 1/3 hardening: widget-over-canvas selection guard now also consults state-derived fresh floating rects (`FireCraft::floating_group_rects()`), so a freshly-unpinned floating window blocks canvas gestures in its very first frame, before the Area publishes its rect back to `floating_window_rects`. Regression test `floating_group_rects_reports_unpinned_group_without_published_rects` added (unpinned group is reported, docked groups excluded, rect disappears once re-docked). `canvas.rs` clamps `pending_fit` to the live canvas rect.
+- Launch fix: `FireCraft::new` now sets `pending_fit: true` (with the old hardcoded `initial_doc.zoom = 0.50` corrected to a one-frame fallback) so the canvas opens fitted to the window instead of at a fixed zoom.
+- Verified (native, `app/` dir): `cargo test` — 280 + 12 + 5 + 10 (1 ignored) green incl. the new regression; `cargo clippy --all-targets -- -D warnings` — exit 0; `cargo check --target wasm32-unknown-unknown` — exit 0. `cargo fmt --check` reports two pre-existing diffs in `layout.rs`/`panels/mod.rs` from the in-flight dialogs refactor (left untouched; not introduced by this pass).
+
+**Agent 2 (WebOS, `ArtCraft-WebOs`) — security fix verified:**
+
+- `webos/src/shell/EmbedFrame.jsx`: type-less correlated replies carrying bytes are now normalized through `appBytePayload()` before any action; invalid/oversized payloads are dropped. `webos/tests/shell-low-branches.test.jsx` gained 3 regression tests; `webos/tests/os-bridge.test.js` gained an assertion. Full WebOS suite green (1496/1496, up from 1493). No commits/pushes in either repo.
+
+**Shared (Phase 4) — protocol coordination verified, package integration not started:**
+
+- The FireCraft ↔ WebOS protocol is consistent on both sides: host→app envelopes carry `source: 'webos-host'` + `requestId` (FireCraft validates marker/type/ids/bytes in `host_client::parse_request`); app→host replies/notifications carry `source: 'firecraft'`, gated host-side by `event.origin === app origin` + `event.source === the exact iframe window` + declared marker; both directions refuse to send when the origin cannot be pinned (never `*`).
+- Not done: the end-to-end package integration (manifest formats, end-to-end package build, handshake, browser E2E) remains open, tracked in `docs/TASKS.md` Phase 54 (54.11). Runtime Grid toggle in a browser remains unverified (code paths sound, `cargo check --target wasm32-unknown-unknown` clean; deployed Pages bundle not refreshed from this repo).

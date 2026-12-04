@@ -446,26 +446,51 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 g.stack_parent.is_some(),
             )
         };
-        let area_resp = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
+        // Unstacked floating widgets are moved by the egui Area's own move widget: no
+        // current_pos is forced, so the area's own persisted state governs the position and
+        // follows the pointer directly. Stacked widgets stay pinned to the parent's computed
+        // fpos via current_pos.
+        let area = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
             .order(egui::Order::Middle)
-            .current_pos(fpos)
-            .movable(!stacked)
-            .show(ui.ctx(), |ui| {
-                ui.set_width(fwidth);
-                panels::panel_group_widget(ui, app, idx, true);
-            });
+            .movable(!stacked);
+        let area = if stacked {
+            area.current_pos(fpos)
+        } else {
+            area
+        };
+        let area_resp = area.show(ui.ctx(), |ui| {
+            ui.set_width(fwidth);
+            panels::panel_group_widget(ui, app, idx, true);
+        });
         let new_pos = area_resp.response.rect.min;
         floating_rects_this_frame.push(area_resp.response.rect);
-        if !stacked && (new_pos - fpos).length() > 0.5 {
-            let est_h = if collapsed { 24.0 } else { fheight + 28.0 };
-            let snapped = app.snap_floating_pos(
-                gid,
-                new_pos,
-                Vec2::new(fwidth, est_h),
-                ui.ctx().content_rect(),
-            );
-            if let Some(g) = app.panel_groups.get_mut(idx) {
-                g.floating_pos = snapped;
+        if !stacked {
+            if area_resp.response.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            } else if area_resp.response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+            }
+            if area_resp.response.drag_stopped() {
+                // Drop completed: snap the final position, persist it to the group, and
+                // re-seed egui's area state so the widget stays exactly where it was dropped.
+                let est_h = if collapsed { 24.0 } else { fheight + 28.0 };
+                let snapped = app.snap_floating_pos(
+                    gid,
+                    new_pos,
+                    Vec2::new(fwidth, est_h),
+                    ui.ctx().content_rect(),
+                );
+                if let Some(g) = app.panel_groups.get_mut(idx) {
+                    g.floating_pos = snapped;
+                }
+                seed_floating_area_state(
+                    ui.ctx(),
+                    ui,
+                    gid,
+                    snapped,
+                    Vec2::new(fwidth, est_h),
+                    true,
+                );
             }
         }
     }
@@ -562,6 +587,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         dragged_gid,
                         snapped,
                         Vec2::new(width, height),
+                        true,
                     );
                 }
             }
@@ -633,6 +659,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                             new_gid,
                             new_pos,
                             Vec2::new(274.0, new_h),
+                            true,
                         );
                     }
                 }
@@ -1088,15 +1115,23 @@ fn seed_floating_area_state(
     gid: u64,
     pos: egui::Pos2,
     size: egui::Vec2,
+    immediate: bool,
 ) {
     let id = ui.make_persistent_id(("floating_pg", gid));
     let layer_id = egui::LayerId::new(egui::Order::Middle, id);
+    // An immediate seed (e.g. after a drag-release) must not fade in; it marks the area as
+    // fully visible so the drop lands exactly where the user let go of the widget.
+    let last_became_visible_at = if immediate {
+        Some(ctx.input(|i| i.time) - 1.0)
+    } else {
+        None
+    };
     let state = egui::containers::AreaState {
         pivot_pos: Some(pos),
         pivot: egui::Align2::LEFT_TOP,
         size: Some(size),
         interactable: true,
-        last_became_visible_at: None,
+        last_became_visible_at,
     };
     ctx.memory_mut(|m| m.areas_mut().set_state(layer_id, state));
 }

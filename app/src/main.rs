@@ -14,6 +14,7 @@ mod formats;
 mod geometry;
 #[cfg(test)]
 mod harness;
+#[cfg(any(target_arch = "wasm32", test))]
 mod host_client;
 mod icons;
 mod layout;
@@ -230,7 +231,7 @@ thread_local! {
     static BROWSER_FILE_QUEUE: std::cell::RefCell<Vec<(app::FileMode, String, Vec<u8>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(target_arch = "wasm32")]
 thread_local! {
     // Optional egui context used to wake the UI when a queued message arrives.
     static WEB_EGUI_CONTEXT: std::cell::RefCell<Option<eframe::egui::Context>> = const { std::cell::RefCell::new(None) };
@@ -266,10 +267,14 @@ pub(crate) fn take_browser_files() -> Vec<(app::FileMode, String, Vec<u8>)> {
 
 // ---- WebOS host protocol glue (WASM only; desktop has no host) ----
 
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(target_arch = "wasm32")]
 thread_local! {
     /// Validated host-initiated requests queued since the previous frame.
     static HOST_INBOX: std::cell::RefCell<Vec<host_client::HostRequest>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+thread_local! {
     /// Fire-and-forget notifications queued since the previous frame.
     static HOST_NOTIFICATIONS: std::cell::RefCell<Vec<host_client::HostNotification>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -286,7 +291,7 @@ pub(crate) fn host_parent_window() -> Option<web_sys::Window> {
 }
 
 /// Queue a validated host request for the next frame to handle.
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn queue_host_request(request: host_client::HostRequest) {
     HOST_INBOX.with(|queue| queue.borrow_mut().push(request));
     WEB_EGUI_CONTEXT.with(|ctx| {
@@ -297,7 +302,7 @@ pub(crate) fn queue_host_request(request: host_client::HostRequest) {
 }
 
 /// Drain host requests queued since the previous frame.
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn take_host_requests() -> Vec<host_client::HostRequest> {
     HOST_INBOX.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
 }
@@ -307,10 +312,6 @@ pub(crate) fn take_host_requests() -> Vec<host_client::HostRequest> {
 pub(crate) fn queue_host_notification(notification: host_client::HostNotification) {
     HOST_NOTIFICATIONS.with(|queue| queue.borrow_mut().push(notification));
 }
-
-/// Desktop/native without tests: no host — keep the app compiling without WASM glue.
-#[cfg(not(any(target_arch = "wasm32", test)))]
-pub(crate) fn queue_host_notification(_notification: host_client::HostNotification) {}
 
 /// Drain queued host notifications.
 #[cfg(any(target_arch = "wasm32", test))]

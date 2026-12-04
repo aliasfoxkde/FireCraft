@@ -18,6 +18,7 @@
 //!   shell turns into a save dialog via its onExportRequest callback).
 
 /// Source marker the app sets on every outbound message.
+#[cfg(target_arch = "wasm32")]
 pub const APP_SOURCE: &str = "firecraft";
 /// Source marker the host sets on every host-initiated message.
 pub const HOST_SOURCE: &str = "webos-host";
@@ -47,6 +48,7 @@ pub enum HostRequestType {
 
 impl HostRequestType {
     /// All types the app knows how to handle, for exhaustive tests.
+    #[cfg(test)]
     pub const ALL: &'static [HostRequestType] = &[
         HostRequestType::OpenDocument,
         HostRequestType::Apply,
@@ -55,6 +57,7 @@ impl HostRequestType {
         HostRequestType::Ping,
     ];
 
+    #[cfg(test)]
     pub fn as_str(self) -> &'static str {
         match self {
             HostRequestType::OpenDocument => "openDocument",
@@ -74,11 +77,6 @@ impl HostRequestType {
             "ping" => HostRequestType::Ping,
             _ => return None,
         })
-    }
-
-    /// Whether this type may carry document bytes.
-    pub fn carries_bytes(self) -> bool {
-        matches!(self, HostRequestType::OpenDocument)
     }
 }
 
@@ -275,6 +273,7 @@ pub enum HostNotificationType {
 }
 
 impl HostNotificationType {
+    #[cfg(test)]
     pub const ALL: &'static [HostNotificationType] = &[
         HostNotificationType::Ready,
         HostNotificationType::Opened,
@@ -295,6 +294,7 @@ impl HostNotificationType {
         }
     }
 
+    #[cfg(test)]
     pub fn from_str(s: &str) -> Option<Self> {
         Some(match s {
             "ready" => HostNotificationType::Ready,
@@ -397,7 +397,7 @@ mod tests {
         assert_eq!(req.message_type, HostRequestType::OpenDocument);
         assert_eq!(req.document_bytes.as_deref(), Some(&[1u8, 2, 3][..]));
 
-        let mut raw = mk_raw("openDocument");
+        let raw = mk_raw("openDocument");
         assert!(
             parse_request(raw).is_none(),
             "openDocument without bytes must refuse"
@@ -429,7 +429,7 @@ mod tests {
         assert_eq!(req.apply_name.as_deref(), Some("object.createPath"));
         assert!(req.apply_payload.is_some());
 
-        let mut raw = mk_raw("apply");
+        let raw = mk_raw("apply");
         assert!(
             parse_request(raw).is_none(),
             "apply without a name must refuse"
@@ -489,7 +489,7 @@ mod tests {
         raw.source = "evil".to_string();
         assert!(parse_request(raw).is_none());
 
-        let mut raw = mk_raw("destroy");
+        let raw = mk_raw("destroy");
         assert!(parse_request(raw).is_none());
     }
 
