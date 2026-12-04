@@ -10,3 +10,8 @@ html[data-color-scheme="light"] .eyebrow,html[data-color-scheme="light"] .featur
 @media(max-width:850px) and (prefers-color-scheme:light){html[data-theme="system"] .nav{background:#f6f3ee}}
 .hero .eyebrow{letter-spacing:.7px;font-size:11px;line-height:1.5;max-width:100%}html[data-color-scheme="light"] .nav{background:#f6f3ee}
 html[data-color-scheme="light"] .button-quiet{color:#30343a;border-color:#82858d}
+
+/* Full-width GitHub release details */
+.download-section{grid-template-columns:1fr;gap:36px}
+.download-section .download-heading{max-width:680px}
+.download-section .release-top h3{font-size:28px}
