@@ -1305,3 +1305,21 @@ Current version: **0.3.15**.
 ### Chores
 
 - **release**: stamp v0.3.15, regenerate changelog, release notes disclaimer (05e2d4e3)
+
+## Unreleased
+
+### Fixes
+
+- **assets**: repair corrupt image binaries stripped from main, refresh screenshots section (e0c175fc)
+
+### Documentation
+
+- update release references to v0.3.14, fix published-release claims (5ef20b79)
+- add stat badges (CI, release, license, localization, REA, Discord) and v0.3.15 status (225c0b6b)
+- carry over CraftAnything research docs + pin-project-lite fix (91192ff7)
+- handoff for the FireCraft -> ArtCraft WebOS migration (88a7242c)
+- record 54.11 re-check findings (host.html contract, E2E gap) (3d170c24)
+
+### Chores
+
+- regenerate icon survey, scripts report, fuzz lockfile (8379cdd8)
