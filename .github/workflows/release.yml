@@ -433,10 +433,23 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ steps.mode.outputs.release_tag }}
         run: |
           set -euo pipefail
           mkdir -p dist/web
           unzip -q "artifacts/firecraft-web-${VERSION}.zip" -d dist/web
-          test -s dist/web/firecraft_bg.wasm || test -s dist/web/*.wasm
-          npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web
+          test -s dist/web/*.wasm
+          npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web --branch=main
+          # Resolve the live URL for the deployment this run just cut.
+          # Pages' per-hash deployment URL is the only stable record of
+          # what is live; write it into the draft release's notes so
+          # every release carries the link for fast testing.
+          url=$(curl -fsS "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/firecraft-web/deployments?per_page=10&sort_by=created_on:desc" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            | jq -r '[.result[] | select(.environment == "production")] | .[0].url // ""')
+          if [ -z "$url" ]; then echo "::error::no production deployment URL returned by the Pages API"; exit 1; fi
+          { cat "docs/releases/${TAG}.md"; echo; echo "**Live (hash-keyed):** <${url}>"; } > /tmp/release-body.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/release-body.md
+          echo "live URL: $url"

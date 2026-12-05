@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.3.0**.
+Current version: **0.3.15**.
 
 ## 0.3.0
 
@@ -1081,11 +1081,11 @@ Current version: **0.3.0**.
 - wip(app,web): localStorage session persistence (21.1 partial) (7014638)
 - Web file doors complete, dist gate verified, session close (#4) (7c82997)
 - Initial commit (498f8c9)
-
-## Unreleased
+## 0.3.15
 
 ### Features
 
+- **release**: wire the Cloudflare Pages deploy and ship v0.3.0 notes (7c40a980)
 - **web**: make the document door real in the wasm bundle (bffe82b2)
 - **docs**: publish searchable documentation site (#58) (11968d41)
 - add editable gradient direction (#32) (ff564a0a)
@@ -1184,6 +1184,7 @@ Current version: **0.3.0**.
 
 ### Documentation
 
+- record the CraftAnything experiment merge state (9218df34)
 - record v0.3.11 release verification (#72) (4b65b17a)
 - reconcile repository state after PR 66 (2a243a16)
 - reconcile current audit and release receipts (#64) (dc9f2950)
@@ -1244,6 +1245,8 @@ Current version: **0.3.0**.
 
 ### Continuous Integration
 
+- accept composite action refs in pin validator (e5235f85)
+- **pages**: deploy the merged editor to GitHub Pages on every main push (48001f69)
 - bake offline GitForge toolchain image (#38) (87089407)
 
 ### Build
@@ -1258,6 +1261,7 @@ Current version: **0.3.0**.
 
 ### Chores
 
+- **release**: stamp v0.3.1, regenerate changelog, release notes disclaimer (014345e2)
 - **workspace**: exclude standalone app/ crate from workspace (30319c6c)
 - bless aegis baseline for merged audit-trail files (19bfe7d9)
 - docs audit cleanup — stale claims, links, keybindings, release refs (323c0609)
@@ -1292,3 +1296,5 @@ Current version: **0.3.0**.
 - polish(ui): apply CS6 chrome spacing, tool-group cycling, and arrange icon accents (54a33e44)
 - Improved layout and design (ea3f1a13)
 - Improved layout and design (09af54bb)
+
+## Unreleased
