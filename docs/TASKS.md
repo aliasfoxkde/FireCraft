@@ -179,7 +179,7 @@ progress:
 | 19.1–19.5 canvas competence | Transform handles, path nodes, gradient editor, command palette, guides/grid/snap; [NEXT.md](NEXT.md). |
 | 19.6 menu wiring campaign | Batches 1–17 landed; current census on this branch is 2 inert rows of 302 (pinned total `menus::tests::menu_item_total_is_pinned`, ceiling `menus::tests::inert_count_never_rises`). Remaining rows are feature work or evidence-gated, not an active burn-down. |
 | 19b path nodes and wasm budget | Path node add/delete and dated wasm ceiling re-pin recorded in [Progress](PROGRESS.md). |
-| v0.2.5 release tag | `v0.2.5` exists; see [release notes](releases/v0.2.5.md). The live deployment uses a different manifest from the current local distribution. |
+| v0.3.14 release tag | `v0.3.14` exists; see [releases/v0.3.0.md](releases/v0.3.0.md) and the release notes regenerated for v0.3.5–v0.3.14. The live deployment uses a different manifest from the current local distribution. |
 
 
 ## Closed (this board's lifetime)

@@ -33,7 +33,7 @@ The goal is not to reproduce Adobe's code or redistribute its assets. The goal i
 
 ## Project status
 
-<strong>Latest published release: <a href="https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.3.15">v0.3.15</a> · 5 December 2026</strong>
+<strong>Latest published release: <a href="https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.3.14">v0.3.14</a> · 5 December 2026</strong>
 
 The workspace version is 0.3.15. Development continues beyond that release: the active roadmap includes editor reachability, daily-driver canvas workflows, and a dedicated CS6-inspired shell-fidelity campaign. FireCraft is functional software under active development—not yet a feature-complete replacement for every Fireworks CS6 workflow.
 
@@ -113,7 +113,7 @@ The dark-mode image is original vector artwork — a mock-up of the shell, not a
     </td>
     <td align="center" valign="top" width="25%">
       <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><strong>⬇ Download</strong></a><br>
-      <sub>Latest release — Linux archives, DEB, Web bundle, SBOM</sub>
+      <sub>Latest release — Linux, macOS, Windows, Web bundle, DEB, AppImage, Flatpak</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <a href="https://aliasfoxkde.github.io/FireCraft/documentation/"><strong>📖 Documentation</strong></a><br>
@@ -128,7 +128,7 @@ The dark-mode image is original vector artwork — a mock-up of the shell, not a
 
 ### Download a release
 
-Use the [latest GitHub release](https://github.com/aliasfoxkde/FireCraft/releases/latest) for published binaries and the WebAssembly bundle. The v0.3.15 release includes Linux x86_64 desktop and CLI archives, a Debian package, a web bundle, and a SBOM/provenance/manifest set. Other platform packaging scripts are available in the repository, but a build recipe is not the same as a tested, published binary.
+Use the [latest GitHub release](https://github.com/aliasfoxkde/FireCraft/releases/latest) for published binaries and the WebAssembly bundle. The v0.3.14 release includes Linux x86_64 desktop and CLI archives, a Debian package, macOS and Windows packages, an AppImage, an AppImage-adjacent Flatpak, and the WebAssembly/web bundle, with release manifests and checksums. Other platform packaging scripts are available in the repository, but a build recipe is not the same as a tested, published binary.
 
 ### Build from source
 

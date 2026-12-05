@@ -1,8 +1,8 @@
 # Project Status
 
-**Snapshot reviewed:** 2026-11-11\
-**Source:** `main` at `b61f198`\
-**Latest published release:** [v0.2.5](https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.2.5) (2026-11-03)
+**Snapshot reviewed:** 2026-12-05\
+**Source:** `main` at `4a3369ac`\
+**Latest published release:** [v0.3.14](https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.3.14) (2026-12-05)
 
 FireCraft is a functional Rust graphics editor with a shared document engine and command registry across the desktop GUI, WebAssembly app, CLI, scripting host, and MCP server. The current source is newer than the latest published release; do not assume the hosted app contains every change on `main`.
 
@@ -18,7 +18,7 @@ FireCraft is a functional Rust graphics editor with a shared document engine and
 | Phase 20 | 20.1–20.7 all landed; Optimize/timeline in [PR #118](https://github.com/aliasfoxkde/FireCraft/pull/118), mask stack in [PR #113](https://github.com/aliasfoxkde/FireCraft/pull/113) with both [issue #114](https://github.com/aliasfoxkde/FireCraft/issues/114) follow-ups closed 2026-11-19 (mask sampling at the mask's own resolution; two-row panel screenshot) |
 | Phase 21 | User-facing modern deliverables landed in the 2026-11-11 train |
 | Phase 22 | Partial: core panel/tool/context surfaces landed; remaining inspector and chrome details are tracked |
-| Published artifacts | Linux x86_64 GUI/CLI archives, DEB, and web bundle in v0.2.5 |
+| Published artifacts | Linux, macOS, Windows, Web bundle, DEB, AppImage, Flatpak and release manifests/checksums in v0.3.14 |
 | Other native formats | Recipes exist, but Windows, macOS, AppImage and Flatpak need target-native build/install/launch receipts before being called supported |
 
 ## Deployment and release
