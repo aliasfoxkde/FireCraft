@@ -239,8 +239,10 @@ And as always, organize and document everything accordingly.
 
 ---
 
-## Status (2026-11-30) — first systematic pass
+## Status (2026-12-04) — handoff & migration pass
 
-Done and verified locally (working tree, uncommitted): theme dropdown + Custom theme editor, expanded export options (scale/format/size), Intelligence strip + AI Chat widget + popup menus (context scope/MCP/memory), px/mm/in/pt/% canvas units, widget-drag fixes (hide original, cursor reset, select-through), GitHub link, clipboard-fit New Document, unpin-cursor fix, "(+) Add Page…", broken WASM build repaired (3 compile errors), WebOS iframe origin-pinning fix. See `docs/audits/AUDIT-2026-11-30.md`, Phase 54 of `docs/TASKS.md`, and `docs/planning/FIRECRAFT_IMPLIMENTATION.md` (progress log).
+Done and verified natively, all released as `v0.3.14` (2026-12-04, workflow run 47319220900): theme dropdown + Custom theme editor, expanded export options (scale/format/size), Intelligence strip + AI Chat widget + popup menus (context scope/MCP/memory), px/mm/in/pt/% canvas units, widget-drag fixes (hide original, cursor reset, select-through), GitHub link, clipboard-fit New Document, unpin-cursor fix, "(+) Add Page…", broken WASM build repaired, WebOS iframe origin-pinning fix. Phase 54 is merged to `main` via #77; docs audit cleanup (PR #83) merged; PR #84 closed as redundant. Handoff: `docs/history/AGENT-HANDOFF-2026-12-04.md`. Planning-log: `docs/planning/FIRECRAFT_IMPLIMENTATION.md` (progress log — 2026-12-04).
 
-Still open: browser/WASM runtime verification (Grid toggle, widget drag, AI chat widget, clipboard-fit, canvas-size dialogs), CI/hosted gates, the shared WebOS host package/handshake (end-to-end FireCraft package integration), staged release pipeline, AppImage/Flatpak/CI packaging work, PR/branch cleanup, and full Fireworks-parity menu audit (see Phase 53.6/53.7 for the remaining matrix).
+Still open: browser/WASM runtime verification (Grid toggle, widget drag, AI chat widget, clipboard-fit, canvas-size dialogs), the shared WebOS host package/handshake (end-to-end FireCraft package integration — Phase 54 / 54.11), autonomous support pipeline, staged delivery/rollback, AppImage/Flatpak/CI packaging work, PR/branch cleanup (#80, #82 open), and full Fireworks-parity menu audit (Phase 53.6/53.7 remaining matrix).
+
+Earlier passes: 2026-11-30 (first systematic pass — see `docs/audits/AUDIT-2026-11-30.md`, Phase 54 of `docs/TASKS.md`) and 2026-12-03 (second pass — widget-drag hardening, launch fix; see the implementation plan progress log).

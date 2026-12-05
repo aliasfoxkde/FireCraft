@@ -2,6 +2,11 @@
 
 Status: **this polish pass is complete; open work has moved.**
 
+> **2026-12-04 — WebOS migration handoff.** Phase 54 is done (54.1–54.10 via PR #77, released
+> as `v0.3.14`); the shared FireCraft ↔ WebOS host protocol is verified consistent both sides;
+> the end-to-end package integration (54.11) and browser/WASM runtime verification remain open.
+> Full state, migration path and honest gaps: [`docs/history/AGENT-HANDOFF-2026-12-04.md`](../history/AGENT-HANDOFF-2026-12-04.md).
+
 This file is the record of the CS6 polish pass: what was built, and which checks could not be run
 without a Windows desktop. The unchecked `Verify` items below are carried as tasks in
 [`TASKS.md`](../TASKS.md) (Phase 16/18) — they close with automated proof, not another manual

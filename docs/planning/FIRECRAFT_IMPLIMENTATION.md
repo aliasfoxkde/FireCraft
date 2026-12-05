@@ -259,3 +259,45 @@ Implement a secure, locally installed WASM application runtime in WebOS, with Fi
 
 - The FireCraft ↔ WebOS protocol is consistent on both sides: host→app envelopes carry `source: 'webos-host'` + `requestId` (FireCraft validates marker/type/ids/bytes in `host_client::parse_request`); app→host replies/notifications carry `source: 'firecraft'`, gated host-side by `event.origin === app origin` + `event.source === the exact iframe window` + declared marker; both directions refuse to send when the origin cannot be pinned (never `*`).
 - Not done: the end-to-end package integration (manifest formats, end-to-end package build, handshake, browser E2E) remains open, tracked in `docs/TASKS.md` Phase 54 (54.11). Runtime Grid toggle in a browser remains unverified (code paths sound, `cargo check --target wasm32-unknown-unknown` clean; deployed Pages bundle not refreshed from this repo).
+
+---
+
+## Progress log — 2026-12-04 (third systematic pass)
+
+
+**Agent 1 (FireCraft) — verified green locally, released, handoff written:**
+
+- Phase 2/3 closure: all Phase 54 items 54.1–54.10 are implemented, tested, and natively
+  green; the phase is merged to `main` via PR #77 and released as `v0.3.14` (2026-12-04).
+- Phase 8 (consolidate & document): PR #83 (docs audit cleanup) merged; branch consolidation
+  completed (local main advanced to origin/main; PR #84 closed as redundant — zero delta vs
+  main, Phase 54 already in main via #77); stale `release/prepare-v0.3.*` branches left in
+  place (tags reference them).
+- 54.11 re-check (2026-12-04): the upstream WebOS `host.html` smoke fixture (shipped in the
+  v0.2.3 release zip) posts without the `source: 'webos-host'` marker to target origin `*` —
+  the app refuses it by design, so the handshake never greens. Working-tree fix applied in the
+  (git-ignored) `apps/firecraft/` cache of `ArtCraft-WebOs` (marker + pinned origin +
+  origin/source gate on replies + regenerated MANIFEST.sha256). The fixture file is a
+  git-ignored cache, so the fix must still be baked into the upstream zip by its release
+  pipeline. The `__FIXTURE_B64__` placeholder is unfilled — browser E2E is not verifiable here.
+- Verified: fmt/clippy/test (280+12+5+10)/wasm-check green; coverage 71.24% vs 67.61% floor;
+  docs gate OK (174 files). `v0.3.14` release workflow green (quality → Linux → macOS →
+  WASM → Windows → publish → Pages). Release: https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/tag/v0.3.14
+
+**Agent 2 (WebOS, `ArtCraft-WebOs`) — security fix verified, packages open:**
+
+- Iframe `postMessage` origin/source/marker gating + payload normalization (2026-12-03)
+  verified; full suite green (1496/1496). Not re-audited this session: quality defects,
+  CI/release validation, package validation, runtime, lifecycle, FireCraft integration.
+
+**Shared (Phase 4) — protocol coordination verified, package integration NOT started:**
+
+- FireCraft ↔ WebOS protocol consistent on both sides (2026-12-03); host client side done
+  and tested. Remaining for 54.11: manifest formats, end-to-end package build, handshake
+  fixture (valid fixture document), browser E2E, compatibility matrix.
+- Not done: autonomous support pipeline (step 6), staged delivery (step 7).
+
+**Honest bottom line:** FireCraft is released and green; the end-to-end FireCraft package
+integration into ArtCraft WebOS is open and gated on the upstream fixture fix + E2E. The
+handoff document (`docs/history/AGENT-HANDOFF-2026-12-04.md`) records the full state, the
+migration path and all honest gaps.
