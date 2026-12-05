@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "site/**"
       - "scripts/version.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -52,9 +53,20 @@ jobs:
           test -s dist/wasm/index.html
           test -s dist/wasm/firecraft.js
           test -s dist/wasm/firecraft_bg.wasm
+      - name: Stage the Pages site (landing at /, app at /app)
+        run: |
+          set -euo pipefail
+          staging=pages-staging
+          rm -rf "$staging"
+          mkdir -p "$staging/app"
+          cp -r site/. "$staging/"
+          cp -r app/dist/wasm/. "$staging/app/"
+          test -s "$staging/index.html"
+          test -s "$staging/app/index.html"
+          test -s "$staging/app/firecraft_bg.wasm"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
-          path: app/dist/wasm
+          path: pages-staging
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
         id: deployment
       - name: Verify the deployed bundle
@@ -64,9 +76,16 @@ jobs:
           set -euo pipefail
           base="${PAGE_URL%/}"
           version="$(scripts/version.sh)"
+          # Landing page at the root
           curl --fail --silent --show-error "$base/" > /dev/null
-          curl --fail --silent --show-error "$base/BUILD-INFO.txt" \
-            | grep -Fx "FireCraft $version"
           curl --fail --silent --show-error "$base/index.html" > /dev/null
-          curl --fail --silent --show-error "$base/firecraft_bg.wasm" > /dev/null
-          curl --fail --silent --show-error "$base/favicon.png" > /dev/null
+          curl --fail --silent --show-error "$base/styles.css" > /dev/null
+          curl --fail --silent --show-error "$base/extensions.html" > /dev/null
+          curl --fail --silent --show-error "$base/app/" > /dev/null
+          # The web application lives under /app
+          curl --fail --silent --show-error "$base/app/index.html" > /dev/null
+          curl --fail --silent --show-error "$base/app/firecraft.js" > /dev/null
+          curl --fail --silent --show-error "$base/app/firecraft_bg.wasm" > /dev/null
+          curl --fail --silent --show-error "$base/app/favicon.png" > /dev/null
+          curl --fail --silent --show-error "$base/app/BUILD-INFO.txt" \
+            | grep -Fx "FireCraft $version"
