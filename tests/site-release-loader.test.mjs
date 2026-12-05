@@ -35,7 +35,7 @@ test("marketing page points to the canonical product, demos, and docs", async ()
   const app = await readFile(new URL("../site/app.js", import.meta.url), "utf8");
   assert.match(html, /FireCraft - Open Source Raster and Vector Graphics Editor/);
   assert.match(html, /FireCraft-CraftAnything-Experiment\/releases\/latest/);
-  assert.match(html, /wasm-review-v0-3-5\.firecraft-web\.pages\.dev/);
+  assert.match(html, /href="\.\/app\/"/);
   assert.match(html, /artcraft-webos\.pages\.dev/);
   assert.match(html, /FireCraft-CraftAnything-Experiment\/wiki/);
   assert.match(html, /extensions\.html/);
@@ -73,15 +73,18 @@ test("published pages reference existing local assets and sitemap routes", async
     const html = await readFile(pageUrl, "utf8");
     for (const [, reference] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (/^(?:#|https?:|mailto:|data:|javascript:)/i.test(reference)) continue;
+      // /app/ is staged by the Pages workflow at deploy time, not committed.
+      if (reference === "./app/" || reference === "./app") continue;
       const target = new URL(reference, pageUrl);
       await access(target);
     }
   }
   const sitemap = await readFile(new URL("../site/sitemap.xml", import.meta.url), "utf8");
   const robots = await readFile(new URL("../site/robots.txt", import.meta.url), "utf8");
-  assert.match(sitemap, /marketing-review\.firecraft-web\.pages\.dev\//);
-  assert.match(sitemap, /marketing-review\.firecraft-web\.pages\.dev\/extensions\.html/);
-  assert.match(robots, /Sitemap: https:\/\/marketing-review\.firecraft-web\.pages\.dev\/sitemap\.xml/);
+  assert.match(sitemap, /aliasfoxkde\.github\.io\/FireCraft\//);
+  assert.match(sitemap, /aliasfoxkde\.github\.io\/FireCraft\/app\//);
+  assert.match(sitemap, /aliasfoxkde\.github\.io\/FireCraft\/extensions\.html/);
+  assert.match(robots, /Sitemap: https:\/\/aliasfoxkde\.github\.io\/FireCraft\/sitemap\.xml/);
   assert.doesNotMatch(sitemap, /features\.html|downloads\.html|gallery\.html/);
 });
 
