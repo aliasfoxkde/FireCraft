@@ -1297,4 +1297,11 @@ Current version: **0.3.15**.
 - Improved layout and design (ea3f1a13)
 - Improved layout and design (09af54bb)
 
-## Unreleased
+### Continuous Integration
+
+- **pages**: serve the web app from /app, landing page at the root (bf4284a9)
+- accept composite action refs in pin validator (3acae437)
+
+### Chores
+
+- **release**: stamp v0.3.15, regenerate changelog, release notes disclaimer (05e2d4e3)

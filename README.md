@@ -71,15 +71,23 @@ Some of these items are partially implemented or still planned. The authoritativ
 
 ## Screenshots
 
-The images below are views of the application: the first is a repository screenshot, the second a vector mock-up of the dark theme. They are point-in-time views; consult the roadmap for current implementation status.
+Quick links: [Open the live app](https://aliasfoxkde.github.io/FireCraft/app/) · [Browse the documentation site](https://aliasfoxkde.github.io/FireCraft/documentation/) · [ArtCraft WebOS](https://artcraft-webos.pages.dev/) · [GitHub release](https://github.com/aliasfoxkde/FireCraft/releases/latest)
+
+Side by side: FireCraft and the companion ArtCraft WebOS.
+
+| FireCraft | ArtCraft WebOS |
+| :---: | :---: |
+| ![FireCraft workspace with the flame emblem open and the Optimize and Layers panels docked](docs/testing/evidence/hero-workspace.png) | ![ArtCraft WebOS desktop](docs/img/screenshots/artcraft-webos-desktop.png) |
+
+*FireCraft: flame emblem, docked Optimize and Layers panels. WebOS: the desktop shell with its app grid and window chrome. Screenshots prove appearance, not interaction — see the [workflow evidence process](docs/planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).*
+
+**FireCraft app capture** — a 1280×800 frame of the shell with a vector object selected, taken from the optimized web bundle. It is evidence for that build and state, not a general parity claim — see the [screenshot audit](docs/tasks/T22-screenshot-ui.md) for the captures, measurements, and their limits.
 
 <p align="center">
   <img src="docs/img/app-main.png" alt="FireCraft application workspace" width="960" />
 </p>
 
-The first capture is a 1280×800 frame of the current shell with a vector object selected, taken from the optimized web bundle built on 2026-11-04. It is evidence for that build and state, not a general parity claim — see the [screenshot audit](docs/tasks/T22-screenshot-ui.md) for the captures, measurements, and their limits.
-
-The dark theme, with the FireCraft flame mark under edit and its path nodes live:
+**Dark theme mock-up** — the FireCraft flame mark under edit with live path nodes on a transparent canvas:
 
 <p align="center">
   <img src="docs/img/app-preview-dark.svg" alt="FireCraft in dark mode: the Tools panel down the left edge, the flame mark selected on a transparent 800×600 canvas with live path nodes on its outline, and the Optimize panel showing a PNG-24 preview at 100% quality." width="960" />
