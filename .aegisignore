@@ -83,3 +83,8 @@ plan/
 
 # Playwright CLI session captures — generated per run, git-ignored.
 .playwright-cli/
+
+# Investigation audit trail (machine-written journal + evidence + unknowns).
+# Carries hex ids, base64 screenshots, and timestamps that trip the
+# numeric-PII rules every run; a baseline can never stick to it.
+investigation.cany/
