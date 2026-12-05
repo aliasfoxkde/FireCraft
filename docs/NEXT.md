@@ -877,7 +877,7 @@ scope, so no license path is attempted.
 | Fact | Value |
 |---|---|
 | Live site | <https://firecraft-web.pages.dev> (manifest differs from local dist; deployed revision unknown) |
-| Latest release | v0.3.14 (2026-12-05); workspace stamps at 0.3.15 |
+| Latest release | v0.3.14 (2026-12-05); workspace stamps at 0.3.16 |
 | Coverage floors | 81.1% lines / 78.7% functions (rising-only; `xtask/src/coverage.rs`) |
 | CI image | `firecraft-ci-rust:1` — rebuild + re-ship when ANY lockfile moves |
 | GitForge API | 127.0.0.1:42780, bearer via `~/.config/gitforge/mkinney-credentials.env` |
