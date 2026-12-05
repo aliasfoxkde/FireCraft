@@ -83,8 +83,7 @@ jobs:
         if: >-
           github.event_name != 'pull_request' ||
           github.event.pull_request.head.repo.full_name == github.repository
-        uses: >-
-          actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52
         with:
           file: app/target/cobertura.xml
           language: Rust

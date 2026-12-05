@@ -26,15 +26,13 @@ jobs:
 
       - name: Initialize CodeQL
         # v4
-        uses: >-
-          github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
         with:
           languages: rust
           build-mode: none
 
       - name: Run CodeQL analysis
         # v4
-        uses: >-
-          github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
         with:
           category: /language:rust
