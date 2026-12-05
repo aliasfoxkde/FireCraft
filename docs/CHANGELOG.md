@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.3.15**.
+Current version: **0.3.16**.
 
 ## 0.3.0
 
@@ -1305,11 +1305,16 @@ Current version: **0.3.15**.
 ### Chores
 
 - **release**: stamp v0.3.15, regenerate changelog, release notes disclaimer (05e2d4e3)
+## 0.3.16
 
-## Unreleased
+### Features
+
+- merge CraftAnything experiment + release wiring + Pages deploy (#196) (445a10d0)
+- **site**: make GitHub release panel full width (#194) (4a3369ac)
 
 ### Fixes
 
+- **release**: floor the DEB libc6 at 2.36 per decision 0077 (244a24ee)
 - **assets**: repair corrupt image binaries stripped from main, refresh screenshots section (e0c175fc)
 
 ### Documentation
@@ -1323,3 +1328,5 @@ Current version: **0.3.15**.
 ### Chores
 
 - regenerate icon survey, scripts report, fuzz lockfile (8379cdd8)
+
+## Unreleased

@@ -11,7 +11,7 @@
 
 <!-- coderabbit-ai-generated-section:v1:96efdab11c7df4b57fb72854f016b25100c7ae63868aab068c0acecdf0dbaf8c -->
 
-- **Release:** `v0.3.14` is the latest published tag; workspace stamps at 0.3.15; `main` carries the
+- **Release:** `v0.3.14` is the latest published tag; workspace stamps at 0.3.16; `main` carries the
   shell-lineage train (#107) and the post-train dependency work
   (#117) beyond it. The live Pages deployment was measured on
   2026-11-11: its trunk asset name and wasm digest match neither the

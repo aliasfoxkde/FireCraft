@@ -35,7 +35,7 @@ The goal is not to reproduce Adobe's code or redistribute its assets. The goal i
 
 <strong>Latest published release: <a href="https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.3.14">v0.3.14</a> · 5 December 2026</strong>
 
-The workspace version is 0.3.15. Development continues beyond that release: the active roadmap includes editor reachability, daily-driver canvas workflows, and a dedicated CS6-inspired shell-fidelity campaign. FireCraft is functional software under active development—not yet a feature-complete replacement for every Fireworks CS6 workflow.
+The workspace version is 0.3.16. Development continues beyond that release: the active roadmap includes editor reachability, daily-driver canvas workflows, and a dedicated CS6-inspired shell-fidelity campaign. FireCraft is functional software under active development—not yet a feature-complete replacement for every Fireworks CS6 workflow.
 
 The current documented engine surface includes **257 registered commands** and a CS6 DOM parity matrix of **268 carried, 3 partial (evidence-gated), and 0 missing**. These figures describe the engine/DOM surface, not complete GUI parity: some commands are available through the command palette or automation surfaces before they have a corresponding menu or polished inspector workflow.
 

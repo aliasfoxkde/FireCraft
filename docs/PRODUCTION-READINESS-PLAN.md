@@ -71,7 +71,7 @@ are authoritative for task and platform status.
 
 - **Canonical source:** `main` at `23f872e0` on 2026-11-16. The latest
   published version is `v0.3.14` (2026-12-05); the source tree is stamped
-  at 0.3.15 and has advanced beyond that tag.
+  at 0.3.16 and has advanced beyond that tag.
 - **Editor surface:** 257 registered engine commands; all 257 are bound
   in the CS6-visible shell surface (100%, latest measurement 2026-11-16).
   The generated DOM matrix is 268 carried / 3 partial / 0 missing of 356 verbs.
