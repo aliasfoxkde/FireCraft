@@ -11,6 +11,20 @@ those seams explicit; avoid adding another “misc” module that reaches into a
 | `app.rs` | `FireCraft` application state, tool routing, editing commands, document tabs, session ownership | Platform shell code, dialog layout |
 | `app/files.rs` | File/session intents (`New`, `Open`, `Save`, `CloseTab`, `Quit`), save/dirty choreography and close gating | Dialog widgets, platform shell code |
 | `app/find_replace.rs` | Match semantics for text and color modes, Find Next selection, replacement side effects | Dialog widgets, layout |
+| `app/arrange.rs` | Arrange commands: align, distribute, space, match size, flip, rotate, scale, z-order | Direct document mutation outside the command seam |
+| `app/edit.rs` | Edit commands: undo/redo history, deletion, duplication, grouping, clipboard, selection sets | Direct canvas rendering |
+| `app/object.rs` | Object commands: paths/booleans, symbols, styles, auto-shapes, slices, filters, flatten | Direct document model ownership |
+| `host_client.rs` | FireCraft ↔ WebOS host protocol: inbound/outbound messages, origin/type/id validation | UI, platform shell |
+| `menus.rs` | Top-level menu/dropdown definitions and actions | Panel bodies, canvas code |
+| `layout/chrome.rs` | Workspace chrome: document tab strip, canvas footer | Main window layout |
+| `panels/bodies.rs` | Panel render bodies (registered with the PANELS table) | Registry metadata, layout geometry |
+| `panels/tabs.rs` | Pages/States/Layers and related tab bodies | Panel chrome, document model |
+| `panels/geometry.rs` | Pure panel-group height/snap/stack helpers | UI, state |
+| `product_copy.rs` | User-facing product labels (branding contract) | Logic, rendering |
+| `harness.rs` | Headless frame harness (`egui::Context::run_ui`) for tests | Production code |
+
+Support modules intentionally not listed (`colors.rs`, `constants.rs`, `geometry.rs`, `icons.rs`, `page.rs`, `main.rs`) are pure or single-responsibility modules with a single owner; they are not owned by seams.
+| `persistence.rs` | Workspace + document snapshots: per-target storage (native config dir, WASM localStorage), autosave/restore | Dialogs, rendering |
 | `doc.rs` | Serialized `Document`, `Page`, `Layer`, `Obj`, `Shape`, styles, effects, snapshots | UI state, OS paths |
 | `canvas.rs` | Viewport painting, page/god-view rendering, hit testing, canvas context menu | Dialog state, panel tabs |
 | `layout.rs` | Top-level frame, menu/toolbar/status composition, docks, shortcuts, floating canvases | Individual panel bodies, file browser |
@@ -97,7 +111,7 @@ These are ordered by payoff, not by aesthetics:
    orchestration still share a large file. Continue extracting command bodies behind request /
    outcome seams; `app/files.rs` is the first slice. Keep `FireCraft` as the state owner.
 2. **`layout.rs` chrome composition.** Extract menu bar, document tab strip, and canvas footer
-   into `layout/chrome.rs`; keep dock geometry and shortcuts in `layout/mod.rs`.
+   into `layout/chrome.rs`; keep dock geometry and shortcuts in `layout.rs`.
 3. **Panel registry — started.** `panels/mod.rs` now owns a `PANELS` descriptor registry with
    titles, default heights, and render entry points; Properties and Color Mixer bodies are split
    out. Once drag/resize gestures are covered by tests, move the remaining bodies behind the same

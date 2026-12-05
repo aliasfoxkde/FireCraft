@@ -1,6 +1,6 @@
 # History
 
-Historical records: dated handoffs, migration registers, and prior snapshots. These are **dated evidence**, not current-state claims — for the present state read the [current audit](audits/AUDIT-2026-11-28.md) and [progress log](PROGRESS.md).
+Historical records: dated handoffs, migration registers, and prior snapshots. These are **dated evidence**, not current-state claims — for the present state read the [current audit](audits/AUDIT-2026-11-30.md) and [progress log](PROGRESS.md).
 
 | Document | What it is |
 |----------|-----------|

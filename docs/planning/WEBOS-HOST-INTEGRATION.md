@@ -1,12 +1,12 @@
 # FireCraft ↔ ArtCraft WebOS Host Integration Contract
 
-**Status:** Proposed protocol contract; implementation not yet present in FireCraft main
-**Prepared:** 2026-11-27
+**Status:** Contract draft for the host side; the FireCraft client implementation exists (`app/src/host_client.rs`) — typed request/reply envelopes with origin, type and request-ID validation — but end-to-end host integration is unverified and no host-side runtime exists yet.
+**Prepared:** 2026-11-27 · **Updated:** 2026-12-04
 **FireCraft repository:** aliasfoxkde/FireCraft-CraftAnything-Experiment
 **Host repository:** aliasfoxkde/ArtCraft-WebOS
 **Related plans:** [Quality & WebOS Roadmap](QUALITY-AND-WEBOS-ROADMAP-2026-11-27.md) · [WebOS Package Runtime Handoff](https://github.com/aliasfoxkde/ArtCraft-WebOS/blob/docs/firecraft-wasm-package-runtime-roadmap-2026-11-27/docs/planning/FIRECRAFT-WASM-PACKAGE-AND-RUNTIME-HANDOFF-2026-11-27.md)
 
-This contract describes a proposed boundary between FireCraft's Rust/WASM editor and a WebOS host. It is not an implementation claim. The host remains a separate project; this file defines what a future FireCraft adapter could expect from that host and what it must never assume. No matching host protocol implementation exists in the current FireCraft source. Treat this as a draft: coordinate and version it with the host project before implementation or advertising support.
+This contract describes the boundary between FireCraft's Rust/WASM editor and a WebOS host. The FireCraft client half is implemented and tested in `app/src/host_client.rs`; the WebOS host side is still a proposed contract, not an implementation. The host remains a separate project; this file defines what the host may assume from FireCraft and what FireCraft must never assume. Treat the host side as a draft: coordinate and version it with the host project before claiming verified integration.
 
 ---
 

@@ -16,7 +16,7 @@ Build the image on the Docker host used by the GitForge runner:
 
 The script builds `firecraft-ci-rust:4` by default. Image 3 was built for
 Cargo lock SHA `27a923efe41aa380a23c452c86b921dbf38b23a698878b5473a9d64500756bdd`.
-Image 4 records the v0.3.5 lock SHA
+Image 4 (dated historical) records the v0.3.5 lock SHA
 `76d7fb62c41c6939bc86debc39b2f7270a3f2e98f744e570db4bee1f89201432`. It uses a pinned
 linux/amd64 Rust base image and a minimal context containing the app manifest,
 lockfile, the real `src/main.rs` Cargo target marker, and Dockerfile. The source

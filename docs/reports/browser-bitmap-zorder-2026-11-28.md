@@ -21,7 +21,7 @@
 
 This is one end-to-end z-order scenario. It does not establish all bitmap cache lifecycle behavior,
 cross-document/page operations, duplicate, flatten, delete/add, undo/redo combinations, or native
-Windows/macOS rendering. Those remain in task [37.6](../TASKS.md#phase-37), alongside the existing
+Windows/macOS rendering. Those remain in task [37.6](../tasks/phase-37-tool-navigation.md), alongside the existing
 renderer-level texture-identity regressions.
 
 ## Evidence

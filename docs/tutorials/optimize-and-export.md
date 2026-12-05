@@ -8,7 +8,7 @@ controls (palette size for GIF, quality for JPEG).
 
 ## Image Preview
 
-**Ctrl+Alt+X** opens the Image Preview dialog: a side-by-side before/after
+**Ctrl+Shift+X** opens the Image Preview dialog: a side-by-side before/after
 with the projected file size, so you can tune quality before committing.
 
 ## Slices and hotspots

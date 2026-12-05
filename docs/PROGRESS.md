@@ -4,7 +4,7 @@ Newest first. Entries are grouped by date in [`progress/`](progress/); each file
 
 | Date | Entries | Receipt |
 |------|---------|---------|
-| 2026-12-04 | 1 | [progress/2026-12-04.md](progress/2026-12-04.md) |
+| 2026-12-04 | 3 | [progress/2026-12-04.md](progress/2026-12-04.md) |
 | 2026-12-03 | 2 | [progress/2026-12-03.md](progress/2026-12-03.md) |
 | 2026-12-01 | 1 | [progress/2026-12-01.md](progress/2026-12-01.md) |
 | 2026-11-30 | 3 | [progress/2026-11-30.md](progress/2026-11-30.md) |

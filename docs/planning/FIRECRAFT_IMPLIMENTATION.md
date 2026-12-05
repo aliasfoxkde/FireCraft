@@ -18,7 +18,7 @@
 
 \- `docs/TASKS.md`
 
-\- `docs/PRODUCT\_ROADMAP.md`
+\- `docs/planning/PRODUCT_ROADMAP.md`
 
 
 

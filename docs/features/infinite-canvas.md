@@ -2,7 +2,7 @@
 
 ## What it is
 
-The **∞ Canvas** toggle switches the canvas from a page-clipped editing view to an
+The **Show All** toggle switches the canvas from a page-clipped editing view to an
 editing-only **god view**:
 
 - the page background extends across the entire viewport;
@@ -15,9 +15,8 @@ This is a visualization/editing mode, not a change to the document size or expor
 
 ## Toggle
 
-- Canvas footer: **∞ Canvas**
+- Canvas footer: **Show All**
 - `Ctrl+Shift+F`
-- Command palette: “Infinite Canvas” / god-view entries
 
 ## Invariants
 

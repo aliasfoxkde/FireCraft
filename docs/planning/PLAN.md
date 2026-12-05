@@ -1,10 +1,12 @@
 # Plan — from "compiles and looks right" to "proven and shippable"
 
-Inputs: [AUDIT.md](../audits/AUDIT-2026-11-25.md) (measured baseline, findings F-01…F-18), [ROADMAP.md](ROADMAP.md)
+Inputs: [AUDIT.md](../audits/AUDIT-2026-11-30.md) (current measured state; findings F-01…F-18 below were captured in the 2026-11-25 baseline), [ROADMAP.md](ROADMAP.md)
 (completed polish pass and its open manual checks), [IMPROVEMENTS.md](IMPROVEMENTS.md)
 (untriaged user reports), [architecture.md](../architecture.md) (seams), [adr/](../adr) (decisions).
 The current architecture candidate ranking and dependency audit are in
 [ARCHITECTURE-REVIEW-2026-11-27.md](../audits/ARCHITECTURE-REVIEW-2026-11-27.md).
+
+> **Superseded (2026-12-04):** this is the 2026-11-27 execution map, kept as a dated receipt. The current release is v0.3.14 (published 2026-12-04); the live task ledger is `TASKS.md` and the current measured state is in [`AUDIT-2026-11-30.md`](../audits/AUDIT-2026-11-30.md). The v0.3.6 targets and coverage numbers below are historical claims, not current measurements.
 
 ## Current execution map — 2026-11-27
 

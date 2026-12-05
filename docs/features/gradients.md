@@ -41,5 +41,5 @@ to switch its shape between linear and radial rendering.
 - The live browser pass verified visible editing only. Save/reopen and every export format still
   need end-to-end visual comparison.
 
-See [Canvas Tools and Effects Plan](../planning/CANVAS-TOOLS-AND-EFFECTS-PLAN.md) and task [37.3](../TASKS.md#phase-37)
+See [Canvas Tools and Effects Plan](../planning/CANVAS-TOOLS-AND-EFFECTS-PLAN.md) and task [37.3](../tasks/phase-37-tool-navigation.md)
 for the planned multi-stop model and acceptance criteria.

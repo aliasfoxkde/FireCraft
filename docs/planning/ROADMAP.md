@@ -5,7 +5,7 @@ Status: **this polish pass is complete; open work has moved.**
 This file is the record of the CS6 polish pass: what was built, and which checks could not be run
 without a Windows desktop. The unchecked `Verify` items below are carried as tasks in
 [`TASKS.md`](../TASKS.md) (Phase 16/18) — they close with automated proof, not another manual
-sweep. New work goes to `TASKS.md`; measured state is in [`AUDIT.md`](../audits/AUDIT-2026-11-25.md) and
+sweep. New work goes to `TASKS.md`; measured state is in [`AUDIT.md`](../audits/AUDIT-2026-11-30.md) and
 the ordering rationale in [`PLAN.md`](PLAN.md).
 
 Every item lists the outcome and how it will be verified. Items were worked in ID order unless a

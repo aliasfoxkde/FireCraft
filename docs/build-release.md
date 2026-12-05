@@ -114,7 +114,9 @@ This limitation is not equivalent to native macOS runtime acceptance.
 
 The WASM ZIP is built from the same tag and the workflow deploys that directory to GitHub Pages and
 to the existing `firecraft-web` Cloudflare Pages project under a versioned review branch such as
-`wasm-review-v0-3-8`. The Cloudflare job checks the release source marker, HTTP status, MIME type, and
+`wasm-review-v0-3-14`. The current example names the pattern, not a live URL; the latest
+published tag is v0.3.14 (2026-12-04) — check the release receipt for the live Pages review URL.
+The Cloudflare job checks the release source marker, HTTP status, MIME type, and
 byte-for-byte identity of the build marker, JavaScript, WASM, and favicon. This is a review deployment;
 it does not replace the production Pages branch. Each tag keeps a separate preview URL, so rollback
 for review is to share the prior accepted preview URL (for example, `wasm-review-v0-3-5`) while the

@@ -2,8 +2,8 @@
 
 Shortcut dispatch is gated on text-field focus: when you are typing in a text
 box, these bindings are suppressed. `Esc` always closes dialogs and menus
-first. The authoritative table is `app/src/layout.rs` (`shortcut_table`) and is
-tested in `app/src/harness.rs`.
+first. The authoritative table is the shortcut `match` in `app/src/layout.rs`
+(`shortcuts_with_deferred_close`) and is tested in `app/src/harness.rs`.
 
 ## Tools
 
@@ -65,7 +65,7 @@ right-click the button.
 | Ctrl+0 or Insert | Fit in window |
 | Ctrl+1 / Ctrl+2 / Ctrl+5 | Zoom 100% / 200% / 50% |
 | Ctrl+= or Ctrl+- (or bare + / -) | Zoom in / out |
-| Ctrl+R / Ctrl+G | Rulers / Grid |
+| Ctrl+Alt+R / Ctrl+Alt+G | Rulers / Grid |
 | Ctrl+; | Guides |
 | Ctrl+Shift+F | Infinite canvas (god view) |
 | [ / ] | Brush size down / up |
@@ -80,10 +80,11 @@ right-click the button.
 | F3 (Ctrl+) | Properties dock |
 | F5 | Pages |
 | F6 | Optimize (Shift+F10 History) |
-| F7 | Document Library (Shift+F7 CSS/URL) |
-| F9 | Swatches (Shift+F9 Color Mixer) |
-| F11 (Shift+) | Styles |
+| F7 | Document Library (Ctrl+F7 CSS) |
+| Ctrl+F9 | Swatches (Shift+F9 Color Mixer) |
+| Ctrl+F11 | Styles |
 | F12 (Shift+Alt+) | Info |
+| Ctrl+Alt+I | Intelligence |
 
 ## Canvas and selection
 
@@ -93,9 +94,9 @@ right-click the button.
 | Ctrl+Left / Ctrl+Right | Cycle selection backward / forward |
 | Ctrl+J / Ctrl+Shift+J | Join / split paths |
 | Ctrl+E | Flatten selection to bitmap |
-| Ctrl+L | Lock/unlock selection |
+| Ctrl+Alt+L | Lock/unlock selection |
 | Ctrl+B / Ctrl+I | Bold / italic (text) |
-| Ctrl+Alt+X | Image preview (Optimize panel) |
+| Ctrl+Shift+X | Image preview (Optimize panel) |
 | Ctrl+Alt+F | Fit canvas to contents |
 | X | Swap fill & stroke |
 | D | Default colors |

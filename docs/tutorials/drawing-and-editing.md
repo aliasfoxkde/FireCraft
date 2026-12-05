@@ -39,7 +39,7 @@ widths/heights.
 
 The **Layers** panel (F2) lists layers per page. Objects live on the active
 layer; drag rows to reorder z-order, or use **Ctrl+Up/Down** on the canvas.
-The eye column toggles visibility, the padlock locks (**Ctrl+L** on
+The eye column toggles visibility, the padlock locks (**Ctrl+Alt+L** on the
 selection).
 
 ## Undo

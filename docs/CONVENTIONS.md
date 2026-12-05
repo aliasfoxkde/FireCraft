@@ -16,7 +16,7 @@ document; when in doubt, match the existing pattern.
   - `docs/reports/` — verification receipts.
   - `docs/research/` — reference audits and triage notes.
   - `docs/testing/` — evidence and the workflow-evidence template.
-  - `docs/features/`, `docs/tutorials/`, `docs/reference/` — behavior, how-to, and lookup pages.
+  - `docs/features/`, `docs/tutorials/` — behavior, how-to, and lookup pages.
   - `docs/adr/` — architecture decisions.
   - `docs/progress/` — dated progress receipts.
 - **`.github/`** — community health files (`CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`,

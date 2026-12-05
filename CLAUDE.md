@@ -25,7 +25,7 @@ Read the [experiment-first consolidation plan](docs/planning/PRIMARY-REPO-RESET-
 |----------|------|
 | What is open right now? | [docs/TASKS.md](docs/TASKS.md) |
 | Why this order, and what "done" means? | [docs/PLAN.md](docs/planning/PLAN.md) |
-| What is actually measured? | [docs/audits/AUDIT-2026-11-25.md](docs/audits/AUDIT-2026-11-25.md) |
+| What is actually measured? | [docs/audits/AUDIT-2026-11-30.md](docs/audits/AUDIT-2026-11-30.md) |
 | What changed, when? | [docs/PROGRESS.md](docs/PROGRESS.md) |
 | Completed polish pass and manual backlog | [ROADMAP.md](docs/planning/ROADMAP.md) |
 | Module map, seams, invariants | [docs/architecture.md](docs/architecture.md) |

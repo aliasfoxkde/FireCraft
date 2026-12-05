@@ -16,7 +16,7 @@ in `CLAUDE.md` is authoritative for FireCraft implementation details.
 - FireCraft is a clean-room Rust/egui raster and vector graphics editor.
 - The application crate and Cargo commands live in `app/`.
 - Active work and checkboxes belong in [`docs/TASKS.md`](docs/TASKS.md); measured state
-  belongs in [`docs/audits/AUDIT-2026-11-25.md`](docs/audits/AUDIT-2026-11-25.md); architecture belongs in
+  belongs in [`docs/audits/AUDIT-2026-11-30.md`](docs/audits/AUDIT-2026-11-30.md); architecture belongs in
   [`docs/architecture.md`](docs/architecture.md) and [`docs/adr/`](docs/adr/).
 - Keep the user-facing product roadmap in [`docs/planning/PRODUCT_ROADMAP.md`](docs/planning/PRODUCT_ROADMAP.md).
 - Use [`docs/README.md`](docs/README.md) as the documentation map; preserve the directory layout:

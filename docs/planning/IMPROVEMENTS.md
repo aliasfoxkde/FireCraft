@@ -12,8 +12,8 @@ Raw user reports and design notes, now split by status. Open items have IDs and 
 | I-03 | `Ctrl`/mouse-wheel should zoom, `Shift`+scroll pan horizontally, plain scroll pan vertically, `Alt`+scroll hand-pan | Implemented in `canvas.rs` scroll handling. |
 | I-04 | Upper-left corner shows an Fw icon instead of Fc | Toolbar branding uses the FireCraft mark. |
 | I-05 | Improve branding / header label | Showcase page, title bar and About use FireCraft branding. |
-| I-06 | `Alt+F` should open the File menu with arrow navigation | Alt+letter mnemonics dispatch `Shortcut::OpenMenu` (layout.rs ~1700); arrows move within (nav_delta) and across menus, Enter/Space activate, Escape closes (menus.rs ~218). |
-| I-07 | `Tab` should toggle Preview / full-screen canvas mode | `(Key::Tab, no mods) => Shortcut::ToggleFullScreenCanvas` (layout.rs ~1739). |
+| I-06 | `Alt+F` should open the File menu with arrow navigation | Alt+letter mnemonics dispatch `Shortcut::OpenMenu` (layout.rs ~2094); arrows move within (nav_delta) and across menus, Enter/Space activate, Escape closes (menus.rs ~218). |
+| I-07 | `Tab` should toggle Preview / full-screen canvas mode | `(Key::Tab, no mods) => Shortcut::ToggleFullScreenCanvas` (layout.rs ~2118). |
 | I-08a | Properties/panel-group collapse chevron dead on single click | Fixed 2026-11-25: header drag-sense shadowed the chevron interact; detection now via header `interact_pointer_pos()` vs chevron rect (panels/mod.rs). |
 
 ## Open

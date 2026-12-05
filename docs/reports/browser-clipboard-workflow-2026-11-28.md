@@ -57,5 +57,5 @@ canvas/layer/status result confirms the image was inserted, not merely that Ctrl
   clipboard permission granted. It does not prove copying from an arbitrary external desktop app
   into the browser, permission-denied behavior, text paste, OS clipboard behavior in native builds,
   focus isolation inside every text field, or large/malformed clipboard payload handling.
-- Full remaining scope stays open in task [32.1](../TASKS.md#phase-32) and workflow
+- Full remaining scope stays open in task [32.1](../tasks/phase-32-ui-fit-dialogs-clipboard-and-web-performance-follow-up.md) and workflow
   `FC-WF-CLIPBOARD-WEB-01`.
