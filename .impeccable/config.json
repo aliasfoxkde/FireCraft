@@ -20,6 +20,34 @@
         ],
         "createdAt": "2026-11-26T17:14:19.899Z",
         "reason": "Codex: false positive for this branch; impeccable context reports site/extensions.html does not exist and git tree contains no such page"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "app/index.html"
+        ],
+        "createdAt": "2026-11-27T02:58:34.440Z",
+        "reason": "False positive: the startup error uses #f3f3f3 on #282828, measured contrast ratio 13.29:1, above WCAG AA and AAA thresholds."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "output/playwright/wasm/index.html",
+          "output/release-v0.3.1/cloudflare-site/index.html"
+        ],
+        "createdAt": "2026-11-27T14:58:04.697Z",
+        "reason": "Agent: these are historical generated v0.3.1 release/Playwright snapshots retained for audit. Their old canvas fallback lacks the foreground styling now present in app/index.html; do not use generated snapshots as current source or a regression signal."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "output/review-a7f0b06/unpacked/docs\\site\\index.html"
+        ],
+        "createdAt": "2026-11-28T22:44:28.652Z",
+        "reason": "Agent: the detector cannot resolve the Windows ZIP backslash-path stylesheet after Linux extraction, so it reports all text as 16px; tracked docs/site/site.css sets h1 up to 4.5rem and section h2 to 1.55rem."
       }
     ]
   }
