@@ -423,9 +423,20 @@ jobs:
           # be tested directly instead of asserted on here.
           bash packaging/release-assets.sh create "$TAG" release-assets.zlist "$notes" "$MODE"
 
-      # Uncomment to also deploy to Cloudflare Pages on every tag push.
-      # Requires CLOUDFLARE_API_TOKEN in repo secrets.
-      # - name: Deploy to Cloudflare Pages
-      #   env:
-      #     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      #   run: wrangler pages deploy dist/web --project-name firecraft-web
+      # Deploy the exact built web bundle to Cloudflare Pages. Production
+      # tag pushes only (a rehearsal run must not publish to the live
+      # site); the bundle comes from the artifact hand-off, not from a
+      # fresh build, so what Pages serves is byte-identical to the release
+      # asset. Requires CLOUDFLARE_API_TOKEN in repo secrets.
+      - name: Deploy to Cloudflare Pages (production tag pushes only)
+        if: steps.mode.outputs.mode == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/web
+          unzip -q "artifacts/firecraft-web-${VERSION}.zip" -d dist/web
+          test -s dist/web/firecraft_bg.wasm || test -s dist/web/*.wasm
+          npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web
