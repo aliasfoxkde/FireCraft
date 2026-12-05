@@ -2,7 +2,7 @@
 
 ## Choose a way to use FireCraft
 
-- **Browser:** open the [FireCraft web app](https://firecraft-web.pages.dev). The latest published release is v0.2.5; current `main` may contain newer work not yet published.
+- **Browser:** open the [FireCraft web app](https://firecraft-web.pages.dev). The latest published release is v0.3.14; current `main` may contain newer work not yet published.
 - **Desktop:** the current published native release includes Linux x86_64 desktop and CLI archives plus a Debian package. Other packaging scripts are not proof of a published, tested binary. Check [Release Status](Project-Status) before selecting a platform.
 - **Command line:** build or install `firecraft-cli` to inspect, convert, import, export, batch-process or script documents.
 

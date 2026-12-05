@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://marketing-review.firecraft-web.pages.dev/sitemap.xml
+Sitemap: https://aliasfoxkde.github.io/FireCraft/sitemap.xml

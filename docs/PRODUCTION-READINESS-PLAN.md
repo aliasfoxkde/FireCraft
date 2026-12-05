@@ -70,8 +70,8 @@ before each session. The current live task ledger and release artifact matrix
 are authoritative for task and platform status.
 
 - **Canonical source:** `main` at `23f872e0` on 2026-11-16. The latest
-  published version remains `v0.2.5` (2026-11-03); the source tree has
-  advanced beyond that tag.
+  published version is `v0.3.14` (2026-12-05); the source tree is stamped
+  at 0.3.15 and has advanced beyond that tag.
 - **Editor surface:** 257 registered engine commands; all 257 are bound
   in the CS6-visible shell surface (100%, latest measurement 2026-11-16).
   The generated DOM matrix is 268 carried / 3 partial / 0 missing of 356 verbs.
@@ -98,7 +98,7 @@ are authoritative for task and platform status.
   difference. Republish from the canonical release artifact is pending
   (T18).
 - **Release certification:** Linux x86_64 desktop/CLI archives, DEB and
-  the web bundle have published receipts for v0.2.5. Off-fleet Windows,
+  the web bundle have published receipts for v0.3.14. Off-fleet Windows,
   macOS, AppImage and Flatpak recipes are not target-native release
   receipts. No target may be called certified without build, install,
   launch, functional smoke and publication evidence. See

@@ -1,0 +1,1303 @@
+//! Left tool palette: CS6's six tool categories, grouped tools with flyout triangles,
+//! Auto Shape controls, and the pinned color/display footer.
+
+use super::*;
+
+#[derive(Clone, Copy)]
+struct ToolSpec {
+    icon: icons::Icon,
+    tool: Tool,
+    tip: &'static str,
+}
+
+struct ToolGroup {
+    name: &'static str,
+    members: &'static [ToolSpec],
+}
+
+impl ToolGroup {
+    fn leader(&self) -> ToolSpec {
+        self.members[0]
+    }
+
+    fn displayed(&self, active: Tool) -> ToolSpec {
+        self.members
+            .iter()
+            .copied()
+            .find(|spec| spec.tool == active)
+            .unwrap_or_else(|| self.leader())
+    }
+
+    fn contains(&self, tool: Tool) -> bool {
+        self.members.iter().any(|spec| spec.tool == tool)
+    }
+}
+
+struct ToolSection {
+    name: &'static str,
+    groups: &'static [ToolGroup],
+}
+
+const fn spec(icon: icons::Icon, tool: Tool, tip: &'static str) -> ToolSpec {
+    ToolSpec { icon, tool, tip }
+}
+
+static SECTIONS: &[ToolSection] = &[
+    ToolSection {
+        name: "SELECT",
+        groups: &[
+            ToolGroup {
+                name: "Pointer",
+                members: &[spec(
+                    icons::Icon::Select,
+                    Tool::Select,
+                    "Pointer (V) — select and move",
+                )],
+            },
+            ToolGroup {
+                name: "Subselection",
+                members: &[spec(
+                    icons::Icon::Subselect,
+                    Tool::Subselect,
+                    "Subselection (A) — edit path nodes",
+                )],
+            },
+            ToolGroup {
+                name: "Transform",
+                members: &[spec(
+                    icons::Icon::Scale,
+                    Tool::Scale,
+                    "Scale / Transform (Q)",
+                )],
+            },
+            ToolGroup {
+                name: "Crop",
+                members: &[spec(
+                    icons::Icon::Crop,
+                    Tool::Crop,
+                    "Crop (C) — drag to crop the canvas",
+                )],
+            },
+            ToolGroup {
+                name: "Marquee",
+                members: &[
+                    spec(icons::Icon::Marquee, Tool::Marquee, "Marquee Select (M)"),
+                    spec(icons::Icon::Marquee, Tool::OvalMarquee, "Oval Marquee"),
+                ],
+            },
+            ToolGroup {
+                name: "Lasso",
+                members: &[spec(icons::Icon::Lasso, Tool::Lasso, "Lasso Select (L)")],
+            },
+            ToolGroup {
+                name: "Magic Wand",
+                members: &[spec(icons::Icon::Wand, Tool::Wand, "Magic Wand (W)")],
+            },
+        ],
+    },
+    ToolSection {
+        name: "BITMAP",
+        groups: &[
+            ToolGroup {
+                name: "Brush",
+                members: &[spec(icons::Icon::Brush, Tool::Brush, "Brush (B)")],
+            },
+            ToolGroup {
+                name: "Pencil",
+                members: &[spec(icons::Icon::Pencil, Tool::Pencil, "Pencil (B)")],
+            },
+            ToolGroup {
+                name: "Eraser",
+                members: &[spec(icons::Icon::Eraser, Tool::Eraser, "Eraser (E)")],
+            },
+            ToolGroup {
+                name: "Retouch",
+                members: &[
+                    spec(icons::Icon::Blur, Tool::Blur, "Blur"),
+                    spec(icons::Icon::Sharpen, Tool::Sharpen, "Sharpen"),
+                    spec(icons::Icon::Dodge, Tool::Dodge, "Dodge — lighten"),
+                    spec(icons::Icon::Burn, Tool::Burn, "Burn — darken"),
+                ],
+            },
+            ToolGroup {
+                name: "Rubber Stamp",
+                members: &[
+                    spec(
+                        icons::Icon::Stamp,
+                        Tool::Stamp,
+                        "Rubber Stamp (S) — duplicate at cursor",
+                    ),
+                    spec(
+                        icons::Icon::Fill,
+                        Tool::ReplaceColor,
+                        "Replace Color — click a fill to find/replace it",
+                    ),
+                    spec(
+                        icons::Icon::Eye,
+                        Tool::RedEye,
+                        "Red Eye Removal — correct red-dominant pixels",
+                    ),
+                ],
+            },
+        ],
+    },
+    ToolSection {
+        name: "VECTOR",
+        groups: &[
+            ToolGroup {
+                name: "Line",
+                members: &[spec(icons::Icon::Line, Tool::Line, "Line (N)")],
+            },
+            ToolGroup {
+                name: "Pen",
+                members: &[
+                    spec(
+                        icons::Icon::Pen,
+                        Tool::Path,
+                        "Pen (P) — click points; double-click or Enter finishes",
+                    ),
+                    spec(
+                        icons::Icon::Pencil,
+                        Tool::Freeform,
+                        "Freeform Path (F) — draw with the current stroke",
+                    ),
+                ],
+            },
+            ToolGroup {
+                name: "Auto Shapes",
+                members: &[
+                    spec(icons::Icon::Rectangle, Tool::Rectangle, "Rectangle (U)"),
+                    spec(icons::Icon::Rounded, Tool::RoundedRect, "Rounded Rectangle"),
+                    spec(icons::Icon::Ellipse, Tool::Ellipse, "Ellipse"),
+                    spec(icons::Icon::Polygon, Tool::Polygon, "Polygon Auto Shape"),
+                    spec(icons::Icon::Star, Tool::Star, "Star Auto Shape"),
+                ],
+            },
+            ToolGroup {
+                name: "Text",
+                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
+            },
+            ToolGroup {
+                name: "Knife",
+                members: &[spec(
+                    icons::Icon::Knife,
+                    Tool::Knife,
+                    "Knife — split the selected path",
+                )],
+            },
+        ],
+    },
+    ToolSection {
+        name: "WEB",
+        groups: &[ToolGroup {
+            name: "Web Objects",
+            members: &[
+                spec(icons::Icon::Slice, Tool::Slice, "Rectangle Slice (K)"),
+                spec(icons::Icon::Hotspot, Tool::Hotspot, "Rectangle Hotspot (J)"),
+            ],
+        }],
+    },
+    ToolSection {
+        name: "COLORS",
+        groups: &[
+            ToolGroup {
+                name: "Color Picker",
+                members: &[spec(
+                    icons::Icon::Picker,
+                    Tool::Picker,
+                    "Color Picker / Eyedropper (I)",
+                )],
+            },
+            ToolGroup {
+                name: "Paint Bucket",
+                members: &[spec(icons::Icon::Fill, Tool::Fill, "Paint Bucket (G)")],
+            },
+            ToolGroup {
+                name: "Gradient",
+                members: &[spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)")],
+            },
+        ],
+    },
+    ToolSection {
+        name: "VIEW",
+        groups: &[
+            ToolGroup {
+                name: "Hand",
+                members: &[spec(icons::Icon::Hand, Tool::Hand, "Hand (H) — pan")],
+            },
+            ToolGroup {
+                name: "Zoom",
+                members: &[spec(
+                    icons::Icon::Zoom,
+                    Tool::Zoom,
+                    "Zoom (Z) — click to zoom in, Alt+click out",
+                )],
+            },
+            ToolGroup {
+                name: "Fit",
+                members: &[spec(icons::Icon::Fit, Tool::Fit, "Fit in Window (Ctrl+0)")],
+            },
+        ],
+    },
+];
+
+fn all_groups() -> Vec<&'static ToolGroup> {
+    SECTIONS
+        .iter()
+        .flat_map(|section| section.groups.iter())
+        .collect()
+}
+
+fn palette_tool_button(
+    ui: &mut Ui,
+    spec: ToolSpec,
+    active: bool,
+    flyout: bool,
+    compact: bool,
+) -> (egui::Response, egui::Rect) {
+    let p = ui.visuals().clone();
+    let side = if compact { 20.0 } else { 24.0 };
+    let size = Vec2::new(side, side);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    if ui.is_rect_visible(rect) {
+        if active {
+            ui.painter()
+                .rect_filled(rect, 2.0, p.selection.bg_fill.gamma_multiply(0.38));
+            ui.painter().rect_stroke(
+                rect,
+                2.0,
+                Stroke::new(1.0, p.selection.stroke.color),
+                egui::StrokeKind::Inside,
+            );
+        } else if response.hovered() {
+            ui.painter()
+                .rect_filled(rect, 2.0, p.widgets.hovered.bg_fill);
+            ui.painter().rect_stroke(
+                rect,
+                2.0,
+                Stroke::new(1.0, p.widgets.hovered.bg_stroke.color),
+                egui::StrokeKind::Inside,
+            );
+        }
+        let color = if active {
+            Color32::WHITE
+        } else {
+            p.text_color()
+        };
+        icons::draw(ui.painter(), rect, spec.icon, color, 1.35);
+        // CS6's small corner triangle marks a group leader. It is also the click target
+        // that opens the flyout, so the grouping is visible rather than a hidden gesture.
+        if flyout {
+            let a = pos2(rect.right() - 10.0, rect.bottom() - 1.5);
+            ui.painter().add(egui::Shape::convex_polygon(
+                vec![a, pos2(a.x + 8.0, a.y), pos2(a.x + 8.0, a.y - 8.0)],
+                p.selection.stroke.color,
+                Stroke::NONE,
+            ));
+        }
+    }
+    (response, rect)
+}
+
+fn flyout_corner_hit(rect: Rect, pointer: egui::Pos2) -> bool {
+    // Keep the hit region proportional to the button: 10px covered the center of the
+    // compact 20px button, while 12px covered the center of the regular 24px button.
+    // The 40% region retains the painted corner target without stealing the main glyph.
+    let corner_hit_size = (rect.width().min(rect.height()) * 0.4).clamp(8.0, 10.0);
+    pointer.x >= rect.right() - corner_hit_size && pointer.y >= rect.bottom() - corner_hit_size
+}
+
+fn tool_has_vector_options(tool: Tool) -> bool {
+    matches!(tool, Tool::Polygon | Tool::Star)
+}
+
+fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
+    let p = app.palette;
+    ui.add_space(if compact { 1.0 } else { 2.0 });
+    let mut sides = app.polygon_sides;
+    let mut percent = app.star_ratio * 100.0;
+    if compact {
+        // One narrow row keeps the Auto Shape controls visible without pushing the
+        // Colors and View categories out of a 960x640 dock.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+            ui.label(RichText::new("S").small().color(p.text_dim));
+            ui.add(
+                egui::DragValue::new(&mut sides)
+                    .speed(1.0)
+                    .range(3..=24)
+                    .max_decimals(0),
+            )
+            .on_hover_text("Polygon / Star point count");
+            if app.tool == Tool::Star {
+                ui.label(RichText::new("★").small().color(p.text_dim));
+                ui.add(
+                    egui::DragValue::new(&mut percent)
+                        .speed(1.0)
+                        .range(10.0..=100.0)
+                        .suffix("%")
+                        .max_decimals(0),
+                )
+                .on_hover_text("Star inner radius percentage");
+            }
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(if app.tool == Tool::Star {
+                    "Points"
+                } else {
+                    "Sides"
+                })
+                .small()
+                .color(p.text_dim),
+            );
+            ui.add(
+                egui::DragValue::new(&mut sides)
+                    .speed(1.0)
+                    .range(3..=24)
+                    .max_decimals(0),
+            )
+            .on_hover_text("Polygon / Star point count");
+        });
+        if app.tool == Tool::Star {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Inner").small().color(p.text_dim));
+                ui.add(
+                    egui::DragValue::new(&mut percent)
+                        .speed(1.0)
+                        .range(10.0..=100.0)
+                        .suffix("%")
+                        .max_decimals(0),
+                )
+                .on_hover_text("Star inner radius as a percentage of the outer radius");
+            });
+        }
+        ui.label(RichText::new("Drag to draw").small().color(p.text_dim))
+            .on_hover_text("Drag a shape on canvas; the amber diamond adjusts it.");
+    }
+    app.polygon_sides = sides;
+    app.star_ratio = percent / 100.0;
+}
+
+pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let width = ui.available_width();
+    let narrow = tool_categories_are_abbreviated(width);
+    let compact = width < 76.0;
+    let columns = tool_grid_columns(width);
+    let mut open_flyout: Option<(usize, egui::Pos2)> = None;
+    let mut flat_index = 0usize;
+
+    for section in SECTIONS {
+        // CS6 labels each compact tool family on the rail; keep the label visible
+        // so the palette reads as grouped tools instead of an unlabeled icon grid.
+        ui.add_space(if compact { 1.0 } else { 3.0 });
+        let band_h = if compact { 12.0 } else { 14.0 };
+        let (band, response) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
+        response.on_hover_text(section_hover_text(section.name));
+        ui.painter()
+            .rect_filled(band, 0.0, p.panel_alt.gamma_multiply(0.38));
+        let title = section_title(section.name, narrow);
+        ui.painter().text(
+            pos2(band.left() + 4.0, band.center().y),
+            egui::Align2::LEFT_CENTER,
+            title,
+            egui::FontId::proportional(9.5),
+            p.text_dim,
+        );
+        ui.painter().line_segment(
+            [
+                pos2(band.left(), band.bottom()),
+                pos2(band.right(), band.bottom()),
+            ],
+            Stroke::new(1.0, p.stroke.gamma_multiply(0.35)),
+        );
+
+        let mut cells: Vec<Option<&ToolGroup>> = section.groups.iter().map(Some).collect();
+        // Fill the grid row-major so the reading order matches CS6's left-to-right flow.
+        let rows = cells.len().div_ceil(columns);
+        for _ in cells.len()..rows * columns {
+            cells.push(None);
+        }
+        for row in cells.chunks(columns) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+                for group in row {
+                    let Some(group) = group else {
+                        continue;
+                    };
+                    let group_index = flat_index;
+                    flat_index += 1;
+                    let shown = group.displayed(app.tool);
+                    let active = group.contains(app.tool);
+                    let flyout = group.members.len() > 1;
+                    let (response, rect) =
+                        palette_tool_button(ui, shown, active, flyout, compact);
+                    let tip = if flyout {
+                        format!(
+                            "{} — {} tools. Click the corner triangle or right-click for the group.",
+                            group.name,
+                            group.members.len()
+                        )
+                    } else {
+                        format!("{} · {}", shown.tip, group.name)
+                    };
+                    let response = response.on_hover_text(tip);
+                    let corner_click = response
+                        .interact_pointer_pos()
+                        .is_some_and(|pos| flyout_corner_hit(rect, pos));
+                    if response.clicked() {
+                        if flyout && corner_click {
+                            open_flyout = Some((
+                                group_index,
+                                pos2(rect.right() + 2.0, rect.top() - 2.0),
+                            ));
+                        } else if shown.tool == Tool::Fit {
+                            app.fit_in_window();
+                        } else {
+                            app.set_tool(shown.tool);
+                            app.status = format!("{} selected", shown.tool.name());
+                        }
+                    }
+                    if flyout && response.secondary_clicked() {
+                        open_flyout =
+                            Some((group_index, pos2(rect.right() + 2.0, rect.top() - 2.0)));
+                    }
+                }
+            });
+        }
+        if section.name == "VECTOR" && tool_has_vector_options(app.tool) {
+            vector_options(ui, app, compact);
+        }
+    }
+
+    let opened_now = open_flyout.is_some();
+    if let Some(open) = open_flyout {
+        app.tool_flyout = Some(open);
+    }
+    tool_group_flyout(ui, app, opened_now);
+}
+
+fn tool_categories_are_abbreviated(width: f32) -> bool {
+    width < 48.0
+}
+
+fn tool_grid_columns(width: f32) -> usize {
+    if tool_categories_are_abbreviated(width) {
+        1
+    } else {
+        2
+    }
+}
+
+fn section_title(section: &str, narrow: bool) -> &'static str {
+    match (section, narrow) {
+        ("SELECT", true) => "SEL",
+        ("BITMAP", true) => "BMP",
+        ("VECTOR", true) => "VEC",
+        ("WEB", true) => "WEB",
+        ("COLORS", true) => "CLR",
+        ("VIEW", true) => "VIEW",
+        ("SELECT", false) => "Select",
+        ("BITMAP", false) => "Bitmap",
+        ("VECTOR", false) => "Vector",
+        ("WEB", false) => "Web",
+        ("COLORS", false) => "Colors",
+        ("VIEW", false) => "View",
+        _ => "Tools",
+    }
+}
+
+fn section_hover_text(section: &str) -> &'static str {
+    match section {
+        "SELECT" => "Selection tools",
+        "BITMAP" => "Bitmap tools",
+        "VECTOR" => "Vector tools",
+        "WEB" => "Web tools",
+        "COLORS" => "Color tools",
+        "VIEW" => "View tools",
+        _ => "Tools",
+    }
+}
+
+/// The open group flyout. It is anchored beside the tool strip and lists every member with
+/// its shortcut, including members hidden behind the leader button.
+fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
+    if app.tool_flyout.is_none() {
+        return;
+    }
+    let groups = all_groups();
+    let Some(&(group_index, anchor)) = app.tool_flyout.as_ref() else {
+        return;
+    };
+    let Some(group) = groups.get(group_index).copied() else {
+        app.tool_flyout = None;
+        return;
+    };
+    let p = app.palette;
+    let mut chosen = None;
+    let mut close = false;
+    let area = egui::Area::new(ui.make_persistent_id("tool_group_flyout"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(anchor)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style())
+                .fill(p.panel)
+                .stroke(Stroke::new(1.0, p.accent))
+                .show(ui, |ui| {
+                    ui.set_min_width(188.0);
+                    ui.label(RichText::new(group.name).small().strong().color(p.text_dim));
+                    ui.separator();
+                    for spec in group.members {
+                        let selected = app.tool == spec.tool;
+                        ui.horizontal(|ui| {
+                            let (icon_rect, _) =
+                                ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+                            icons::draw(ui.painter(), icon_rect, spec.icon, p.text, 1.25);
+                            let response = ui
+                                .selectable_label(selected, spec.tool.name())
+                                .on_hover_text(spec.tip);
+                            if response.clicked() {
+                                chosen = Some(spec.tool);
+                            }
+                        });
+                    }
+                });
+        });
+    if let Some(tool) = chosen {
+        app.set_tool(tool);
+        app.status = format!("{} selected from {} group", tool.name(), group.name);
+        close = true;
+    } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        close = true;
+    } else if !opened_now
+        && let Some(pointer) = ui.ctx().pointer_interact_pos()
+        && ui.input(|i| i.pointer.any_click())
+        && !area.response.rect.contains(pointer)
+    {
+        close = true;
+    }
+    if close {
+        app.tool_flyout = None;
+    }
+}
+
+/// CS6's pinned color well: a fill-over-stroke swatch pair with swap/default/no-fill and
+/// full-screen mini controls beside it. One row, icon-sized, so the rail never loses space.
+pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    ui.painter().line_segment(
+        [
+            ui.available_rect_before_wrap().left_bottom(),
+            ui.available_rect_before_wrap().right_bottom(),
+        ],
+        Stroke::new(1.0, p.stroke),
+    );
+    let width = ui.available_width();
+    // A 52px floating-canvas rail needs the complete footer in one menu control.
+    let compact = width < 56.0;
+    let narrow = width < 110.0;
+
+    if compact {
+        ui.menu_button("⋯", |ui| {
+            color_wells(ui, app, p);
+            ui.separator();
+            color_and_view_actions(ui, app);
+        })
+        .response
+        .on_hover_text("Fill, stroke, and canvas actions");
+        return;
+    }
+
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+        color_wells(ui, app, p);
+        if narrow {
+            ui.menu_button("⋯", |ui| color_and_view_actions(ui, app))
+                .response
+                .on_hover_text("Fill, stroke, and canvas actions");
+        } else {
+            for (icon, tip, action) in [
+                (icons::Icon::Swap, "Swap Fill & Stroke (X)", 0u8),
+                (icons::Icon::SquareHalf, "Default Colors (D)", 1),
+                (icons::Icon::DropSlash, "No Fill on Selection", 2),
+                (icons::Icon::CornersOut, "Full-Screen Canvas (Tab / F4)", 3),
+            ] {
+                let (rect, response) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+                if response.hovered() {
+                    ui.painter().rect_filled(rect, 2.0, p.panel_alt);
+                }
+                icons::draw(ui.painter(), rect.shrink(1.0), icon, p.text, 1.1);
+                if response.on_hover_text(tip).clicked() {
+                    apply_color_view_action(app, action);
+                }
+            }
+        }
+    });
+}
+
+fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
+    let chip = 16.0f32;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
+        // Overlapping fill-over-stroke pair like CS6's color well.
+        let (fill_rect, fill_resp) = ui.allocate_exact_size(Vec2::splat(chip), Sense::click());
+        let stroke_rect = Rect::from_min_size(
+            pos2(fill_rect.right() - 6.0, fill_rect.bottom() - 6.0),
+            Vec2::splat(chip),
+        );
+        let stroke_resp = ui
+            .allocate_rect(stroke_rect, Sense::click())
+            .on_hover_text("Stroke Color — click to edit");
+        let painter = ui.painter();
+        painter.rect_stroke(
+            fill_rect,
+            1.0,
+            Stroke::new(1.0, p.stroke),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_filled(fill_rect.shrink(2.5), 0.0, app.fill);
+        painter.rect_stroke(
+            stroke_rect,
+            1.0,
+            Stroke::new(1.0, p.stroke),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_filled(stroke_rect.shrink(2.5), 0.0, app.stroke);
+        if fill_resp.clicked() {
+            app.begin_fill_edit();
+        }
+        if stroke_resp.clicked() {
+            app.begin_stroke_edit();
+        }
+        fill_resp.on_hover_text("Fill Color — click to edit");
+        stroke_resp.on_hover_text("Stroke Color — click to edit");
+    });
+}
+
+fn color_and_view_actions(ui: &mut Ui, app: &mut FireCraft) {
+    for (label, action) in [
+        ("Swap Fill & Stroke (X)", 0),
+        ("Default Colors (D)", 1),
+        ("No Fill on Selection", 2),
+        ("Full-Screen Canvas (Tab / F4)", 3),
+    ] {
+        if ui.button(label).clicked() {
+            apply_color_view_action(app, action);
+            ui.close();
+        }
+    }
+}
+
+fn apply_color_view_action(app: &mut FireCraft, action: u8) {
+    match action {
+        0 => std::mem::swap(&mut app.fill, &mut app.stroke),
+        1 => {
+            app.fill = Color32::WHITE;
+            app.stroke = Color32::BLACK;
+        }
+        2 => app.set_selected_fill(None),
+        _ => app.toggle_full_screen_canvas(),
+    }
+}
+
+impl FireCraft {
+    fn begin_fill_edit(&mut self) {
+        self.set_selected_fill(Some(self.fill));
+    }
+    fn begin_stroke_edit(&mut self) {
+        self.set_selected_stroke(Some(self.stroke));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_are_cs6s_six_in_order() {
+        let names: Vec<&str> = SECTIONS.iter().map(|section| section.name).collect();
+        assert_eq!(
+            names,
+            ["SELECT", "BITMAP", "VECTOR", "WEB", "COLORS", "VIEW"]
+        );
+    }
+
+    #[test]
+    fn pencil_picker_bucket_and_gradient_have_direct_visible_tool_buttons() {
+        let groups = all_groups();
+        for tool in [Tool::Pencil, Tool::Picker, Tool::Fill, Tool::Gradient] {
+            let matches: Vec<_> = groups.iter().filter(|group| group.contains(tool)).collect();
+            assert_eq!(matches.len(), 1, "{} must be represented once", tool.name());
+            assert_eq!(
+                matches[0].members.len(),
+                1,
+                "{} must not be hidden",
+                tool.name()
+            );
+        }
+        assert_eq!(Tool::Picker.name(), "Color Picker");
+    }
+
+    #[test]
+    fn narrow_category_labels_fit_the_collapsed_tools_rail() {
+        let ctx = egui::Context::default();
+        let mut too_wide = Vec::new();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(32.0, 640.0),
+            )),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let available_width = ui.available_width();
+            for section in SECTIONS {
+                let label = section_title(section.name, true);
+                let galley = ui.painter().layout_no_wrap(
+                    label.to_string(),
+                    egui::FontId::proportional(9.5),
+                    Color32::WHITE,
+                );
+                if galley.size().x > available_width - 8.0 {
+                    too_wide.push((label, galley.size().x, available_width));
+                }
+            }
+        });
+        output.textures_delta.clear();
+        assert!(
+            too_wide.is_empty(),
+            "collapsed labels overflow: {too_wide:?}"
+        );
+        assert_eq!(section_title("COLORS", true), "CLR");
+        assert_eq!(section_title("COLORS", false), "Colors");
+        assert_eq!(section_hover_text("COLORS"), "Color tools");
+    }
+
+    #[test]
+    fn floating_canvas_inner_width_keeps_two_columns_and_full_category_names() {
+        let width = 52.0;
+        assert_eq!(tool_grid_columns(width), 2);
+        assert!(!tool_categories_are_abbreviated(width));
+        let labels: Vec<_> = SECTIONS
+            .iter()
+            .map(|section| section_title(section.name, false))
+            .collect();
+        assert_eq!(
+            labels,
+            ["Select", "Bitmap", "Vector", "Web", "Colors", "View"]
+        );
+
+        let ctx = egui::Context::default();
+        let mut app = FireCraft::new(None);
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(width, 760.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                ui.set_max_width(width);
+                tools_panel_body(ui, &mut app);
+            },
+        );
+        for label in labels {
+            assert!(
+                output
+                    .shapes
+                    .iter()
+                    .any(|clipped| shape_contains_text(&clipped.shape, label)),
+                "52px floating rail should render full category label {label}"
+            );
+        }
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn collapsed_category_band_shows_its_full_name_on_hover() {
+        let ctx = egui::Context::default();
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            ctx.style_mut_of(theme, |style| {
+                style.interaction.tooltip_delay = 0.0;
+                style.interaction.show_tooltips_only_when_still = false;
+            });
+        }
+        let mut app = FireCraft::new(None);
+        let input = |time, events| egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(400.0, 640.0),
+            )),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input(0.0, Vec::new()), |ui| {
+            ui.set_max_width(40.0);
+            tools_panel_body(ui, &mut app)
+        });
+        let pointer = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "SEL"))
+            .expect("the collapsed SELECT band should be painted");
+        output.textures_delta.clear();
+
+        let mut output = ctx.run_ui(input(0.1, vec![egui::Event::PointerMoved(pointer)]), |ui| {
+            ui.set_max_width(40.0);
+            tools_panel_body(ui, &mut app)
+        });
+        output.textures_delta.clear();
+        let mut output = ctx.run_ui(input(1.2, Vec::new()), |ui| {
+            ui.set_max_width(40.0);
+            tools_panel_body(ui, &mut app)
+        });
+        let saw_full_category_name = output
+            .shapes
+            .iter()
+            .any(|clipped| shape_contains_text(&clipped.shape, "Selection tools"));
+        output.textures_delta.clear();
+
+        assert!(
+            saw_full_category_name,
+            "hovering the collapsed SEL band must reveal its full category name"
+        );
+    }
+
+    fn shape_contains_text(shape: &egui::Shape, expected: &str) -> bool {
+        match shape {
+            egui::Shape::Text(text) => text.galley.job.text == expected,
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .any(|shape| shape_contains_text(shape, expected)),
+            _ => false,
+        }
+    }
+
+    fn shape_text_center(shape: &egui::Shape, expected: &str) -> Option<egui::Pos2> {
+        match shape {
+            egui::Shape::Text(text) if text.galley.job.text == expected => {
+                Some(text.visual_bounding_rect().center())
+            }
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .find_map(|shape| shape_text_center(shape, expected)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn footer_controls_fit_the_collapsed_tools_rail() {
+        let ctx = egui::Context::default();
+        let mut app = FireCraft::new(None);
+        let width = 32.0;
+        let mut content_rect = Rect::NOTHING;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(width, 44.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                tools_panel_footer(ui, &mut app);
+                content_rect = ui.min_rect();
+            },
+        );
+        output.textures_delta.clear();
+
+        assert!(
+            content_rect.max.x <= width,
+            "collapsed footer content extends to x={} in a {}px rail",
+            content_rect.max.x,
+            width
+        );
+    }
+
+    #[test]
+    fn footer_actions_fit_the_narrow_expanded_tools_rail() {
+        let ctx = egui::Context::default();
+        let mut app = FireCraft::new(None);
+        let width = 68.0;
+        let mut content_rect = Rect::NOTHING;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(width, 70.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                tools_panel_footer(ui, &mut app);
+                content_rect = ui.min_rect();
+            },
+        );
+        let has_overflow_button = output
+            .shapes
+            .iter()
+            .any(|clipped| shape_contains_text(&clipped.shape, "⋯"));
+        output.textures_delta.clear();
+
+        assert!(
+            content_rect.max.x <= width,
+            "narrow footer content extends to x={} in a {}px rail",
+            content_rect.max.x,
+            width
+        );
+        assert!(
+            has_overflow_button,
+            "the narrow footer must render its actions overflow control"
+        );
+    }
+
+    #[test]
+    fn footer_wells_and_overflow_control_remain_inside_both_rail_widths() {
+        let ctx = egui::Context::default();
+        let fill = Color32::from_rgb(17, 89, 143);
+        let stroke = Color32::from_rgb(199, 23, 71);
+        let mut app = FireCraft::new(None);
+        app.fill = fill;
+        app.stroke = stroke;
+
+        // A 40px collapsed dock has 32px after its horizontal frame margins. An expanded
+        // 90px dock has 82px of content. Color wells stay directly visible in the expanded
+        // rail; the collapsed rail exposes them from its overflow menu instead.
+        for width in [32.0, 52.0, 68.0] {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        Vec2::new(960.0, 240.0),
+                    )),
+                    ..Default::default()
+                },
+                |ui| {
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(width, 44.0),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| tools_panel_footer(ui, &mut app),
+                    );
+                },
+            );
+
+            let overflow = output
+                .shapes
+                .iter()
+                .find_map(|clipped| shape_text_rect(&clipped.shape, "⋯"))
+                .expect("collapsed and expanded rails keep the footer overflow control visible");
+            assert!(
+                overflow.min.x >= 0.0 && overflow.max.x <= width,
+                "footer overflow control at {overflow:?} escapes a {width}px rail"
+            );
+
+            if width >= 60.0 {
+                for color in [fill, stroke] {
+                    let well = output
+                        .shapes
+                        .iter()
+                        .find_map(|clipped| shape_rect_with_fill(&clipped.shape, color))
+                        .expect("both current color wells remain visible in the expanded rail");
+                    assert!(
+                        well.min.x >= 0.0 && well.max.x <= width,
+                        "color well at {well:?} escapes a {width}px rail"
+                    );
+                }
+            } else {
+                for color in [fill, stroke] {
+                    assert!(
+                        output.shapes.iter().all(|clipped| shape_rect_with_fill(
+                            &clipped.shape,
+                            color
+                        )
+                        .is_none()),
+                        "compact {width}px rail should put color well {color:?} in the overflow menu"
+                    );
+                }
+            }
+            output.textures_delta.clear();
+        }
+    }
+
+    #[test]
+    fn collapsed_footer_overflow_menu_keeps_actions_interactive() {
+        let ctx = egui::Context::default();
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            ctx.style_mut_of(theme, |style| {
+                style.interaction.tooltip_delay = 0.0;
+                style.interaction.show_tooltips_only_when_still = false;
+            });
+        }
+        let mut app = FireCraft::new(None);
+        app.fill = Color32::from_rgb(17, 89, 143);
+        app.stroke = Color32::from_rgb(199, 23, 71);
+
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 0.0, Vec::new());
+        let overflow = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "⋯"))
+            .expect("collapsed rail renders its overflow control");
+        output.textures_delta.clear();
+
+        footer_frame(
+            &ctx,
+            &mut app,
+            32.0,
+            0.5,
+            vec![egui::Event::PointerMoved(overflow)],
+        );
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 0.9, Vec::new());
+        assert!(
+            output.shapes.iter().any(|clipped| shape_contains_text(
+                &clipped.shape,
+                "Fill, stroke, and canvas actions"
+            )),
+            "the compact overflow control explains what is inside"
+        );
+        output.textures_delta.clear();
+
+        let output = click_footer(&ctx, &mut app, 32.0, 1.2, overflow);
+        let swap_action = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "Swap Fill & Stroke (X)"))
+            .expect("opening the collapsed overflow control exposes the color actions");
+        assert!(
+            output.shapes.iter().any(|clipped| shape_contains_text(
+                &clipped.shape,
+                "Full-Screen Canvas (Tab / F4)"
+            )),
+            "the compact menu retains the full-screen action"
+        );
+
+        let fill_before = app.fill;
+        let stroke_before = app.stroke;
+        let _output = click_footer(&ctx, &mut app, 32.0, 2.0, swap_action);
+        assert_eq!(app.fill, stroke_before, "overflow swap action is reachable");
+        assert_eq!(app.stroke, fill_before, "overflow swap action is reachable");
+    }
+
+    #[test]
+    fn collapsed_footer_menu_keeps_fill_and_stroke_wells_clickable() {
+        let ctx = egui::Context::default();
+        let mut app = FireCraft::new(None);
+        app.load_demo_showcase();
+        app.select_single(Some(0));
+        let fill = Color32::from_rgb(17, 89, 143);
+        let stroke = Color32::from_rgb(199, 23, 71);
+        app.fill = fill;
+        app.stroke = stroke;
+
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 0.0, Vec::new());
+        let overflow = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_text_center(&clipped.shape, "⋯"))
+            .expect("collapsed rail renders its overflow control");
+        output.textures_delta.clear();
+
+        let _output = click_footer(&ctx, &mut app, 32.0, 1.0, overflow);
+        // egui fades popup contents in. Wait through the animation so the swatch paints
+        // with its configured Color32 and the test locates the actual hit target.
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 1.5, Vec::new());
+        let fill_well = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_rect_with_fill(&clipped.shape, fill))
+            .expect("opening overflow exposes the Fill Color well")
+            .center();
+        output.textures_delta.clear();
+
+        let mut output = click_footer(&ctx, &mut app, 32.0, 2.0, fill_well);
+        assert_eq!(
+            app.selected_object().and_then(|object| object.fill),
+            Some(fill),
+            "clicking the compact Fill Color well applies the active fill"
+        );
+        output.textures_delta.clear();
+
+        let _output = click_footer(&ctx, &mut app, 32.0, 3.0, overflow);
+        let mut output = footer_frame(&ctx, &mut app, 32.0, 3.5, Vec::new());
+        let stroke_well = output
+            .shapes
+            .iter()
+            .find_map(|clipped| shape_rect_with_fill(&clipped.shape, stroke))
+            .expect("the open overflow retains the Stroke Color well")
+            .center();
+        output.textures_delta.clear();
+
+        let _output = click_footer(&ctx, &mut app, 32.0, 4.0, stroke_well);
+        assert_eq!(
+            app.selected_object().and_then(|object| object.stroke),
+            Some(stroke),
+            "clicking the compact Stroke Color well applies the active stroke"
+        );
+    }
+
+    fn footer_frame(
+        ctx: &egui::Context,
+        app: &mut FireCraft,
+        width: f32,
+        time: f64,
+        events: Vec<egui::Event>,
+    ) -> egui::FullOutput {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(960.0, 240.0),
+                )),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                ui.allocate_ui_with_layout(
+                    Vec2::new(width, 44.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| tools_panel_footer(ui, app),
+                );
+            },
+        );
+        output.textures_delta.clear();
+        output
+    }
+
+    fn click_footer(
+        ctx: &egui::Context,
+        app: &mut FireCraft,
+        width: f32,
+        time: f64,
+        pos: egui::Pos2,
+    ) -> egui::FullOutput {
+        footer_frame(ctx, app, width, time, vec![egui::Event::PointerMoved(pos)]);
+        footer_frame(
+            ctx,
+            app,
+            width,
+            time + 0.1,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        footer_frame(
+            ctx,
+            app,
+            width,
+            time + 0.2,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        footer_frame(ctx, app, width, time + 0.3, Vec::new())
+    }
+
+    fn shape_text_rect(shape: &egui::Shape, expected: &str) -> Option<Rect> {
+        match shape {
+            egui::Shape::Text(text) if text.galley.job.text == expected => {
+                Some(text.visual_bounding_rect())
+            }
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .find_map(|shape| shape_text_rect(shape, expected)),
+            _ => None,
+        }
+    }
+
+    fn shape_rect_with_fill(shape: &egui::Shape, fill: Color32) -> Option<Rect> {
+        match shape {
+            egui::Shape::Rect(rect) if rect.fill == fill => Some(rect.rect),
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .find_map(|shape| shape_rect_with_fill(shape, fill)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn every_tool_appears_once_and_groups_resolve_the_active_member() {
+        let mut seen = Vec::new();
+        for group in all_groups() {
+            assert!(!group.members.is_empty());
+            for member in group.members {
+                assert!(
+                    !seen.contains(&member.tool),
+                    "{} appears in more than one tool group",
+                    member.tool.name()
+                );
+                seen.push(member.tool);
+            }
+            for member in group.members {
+                assert_eq!(group.displayed(member.tool).tool, member.tool);
+            }
+        }
+    }
+
+    #[test]
+    fn auto_shapes_group_exposes_the_dynamic_shape_tools() {
+        let group = all_groups()
+            .into_iter()
+            .find(|group| group.name == "Auto Shapes")
+            .expect("Auto Shapes group");
+        for tool in [
+            Tool::Rectangle,
+            Tool::RoundedRect,
+            Tool::Ellipse,
+            Tool::Polygon,
+            Tool::Star,
+        ] {
+            assert!(group.contains(tool), "{} missing", tool.name());
+        }
+    }
+
+    #[test]
+    fn grouped_tool_center_selects_tool_and_corner_opens_flyout() {
+        for side in [20.0, 24.0] {
+            let icon = Rect::from_min_size(egui::Pos2::ZERO, Vec2::splat(side));
+            assert!(
+                !flyout_corner_hit(icon, icon.center()),
+                "the main tool glyph must remain a direct tool-selection target at {side}px"
+            );
+            assert!(
+                flyout_corner_hit(icon, pos2(icon.right() - 3.0, icon.bottom() - 3.0)),
+                "the visible corner triangle must open the grouped-tool flyout at {side}px"
+            );
+        }
+    }
+
+    #[test]
+    fn vector_tool_options_are_scoped_to_polygon_and_star() {
+        for tool in [Tool::Polygon, Tool::Star] {
+            assert!(
+                tool_has_vector_options(tool),
+                "{} needs its shape controls",
+                tool.name()
+            );
+        }
+        for tool in [Tool::Select, Tool::Path, Tool::Rectangle, Tool::Line] {
+            assert!(
+                !tool_has_vector_options(tool),
+                "{} should not reserve space for polygon/star controls",
+                tool.name()
+            );
+        }
+    }
+}

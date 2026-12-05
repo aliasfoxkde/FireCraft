@@ -11,6 +11,14 @@
     <a href="docs/PRODUCT-UX-ROADMAP.md">Product and UX plan</a> ·
     <a href="docs/FEATURES.md">Feature list</a>
   </p>
+  <p>
+    <a href="https://github.com/aliasfoxkde/FireCraft/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/aliasfoxkde/FireCraft/actions/workflows/ci.yml/badge.svg" /></a>
+    <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/aliasfoxkde/FireCraft?label=release&color=blue" /></a>
+    <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/aliasfoxkde/FireCraft" /></a>
+    <img alt="Localization" src="https://img.shields.io/badge/localization-English-lightgrey" />
+    <a href="https://github.com/AIshihzong/awesome-reverse-engineer-anything"><img alt="Featured in Awesome REA" src="https://img.shields.io/badge/Featured%20in-Awesome%20REA-f0b429" /></a>
+    <a href="https://discord.gg/firecraft"><img alt="Discord" src="https://img.shields.io/badge/Discord-invite-7289DA" /></a>
+  </p>
 </div>
 
 ---
@@ -25,9 +33,9 @@ The goal is not to reproduce Adobe's code or redistribute its assets. The goal i
 
 ## Project status
 
-<strong>Latest published release: <a href="https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.2.5">v0.2.5</a> · 3 November 2026</strong>
+<strong>Latest published release: <a href="https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.3.14">v0.3.14</a> · 5 December 2026</strong>
 
-The workspace version is 0.2.5. Development continues beyond that release: the active roadmap includes editor reachability, daily-driver canvas workflows, and a dedicated CS6-inspired shell-fidelity campaign. FireCraft is functional software under active development—not yet a feature-complete replacement for every Fireworks CS6 workflow.
+The workspace version is 0.3.15. Development continues beyond that release: the active roadmap includes editor reachability, daily-driver canvas workflows, and a dedicated CS6-inspired shell-fidelity campaign. FireCraft is functional software under active development—not yet a feature-complete replacement for every Fireworks CS6 workflow.
 
 The current documented engine surface includes **257 registered commands** and a CS6 DOM parity matrix of **268 carried, 3 partial (evidence-gated), and 0 missing**. These figures describe the engine/DOM surface, not complete GUI parity: some commands are available through the command palette or automation surfaces before they have a corresponding menu or polished inspector workflow.
 
@@ -71,15 +79,23 @@ Some of these items are partially implemented or still planned. The authoritativ
 
 ## Screenshots
 
-The images below are views of the application: the first is a repository screenshot, the second a vector mock-up of the dark theme. They are point-in-time views; consult the roadmap for current implementation status.
+Quick links: [Open the live app](https://aliasfoxkde.github.io/FireCraft/app/) · [Browse the documentation site](https://aliasfoxkde.github.io/FireCraft/documentation/) · [ArtCraft WebOS](https://artcraft-webos.pages.dev/) · [GitHub release](https://github.com/aliasfoxkde/FireCraft/releases/latest)
+
+Side by side: FireCraft and the companion ArtCraft WebOS.
+
+| FireCraft | ArtCraft WebOS |
+| :---: | :---: |
+| ![FireCraft workspace with the flame emblem open and the Optimize and Layers panels docked](docs/testing/evidence/hero-workspace.png) | ![ArtCraft WebOS desktop](docs/img/screenshots/artcraft-webos-desktop.png) |
+
+*FireCraft: flame emblem, docked Optimize and Layers panels. WebOS: the desktop shell with its app grid and window chrome. Screenshots prove appearance, not interaction — see the [workflow evidence process](docs/planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md).*
+
+**FireCraft app capture** — a 1280×800 frame of the shell with a vector object selected, taken from the optimized web bundle. It is evidence for that build and state, not a general parity claim — see the [screenshot audit](docs/tasks/T22-screenshot-ui.md) for the captures, measurements, and their limits.
 
 <p align="center">
   <img src="docs/img/app-main.png" alt="FireCraft application workspace" width="960" />
 </p>
 
-The first capture is a 1280×800 frame of the current shell with a vector object selected, taken from the optimized web bundle built on 2026-11-04. It is evidence for that build and state, not a general parity claim — see the [screenshot audit](docs/tasks/T22-screenshot-ui.md) for the captures, measurements, and their limits.
-
-The dark theme, with the FireCraft flame mark under edit and its path nodes live:
+**Dark theme mock-up** — the FireCraft flame mark under edit with live path nodes on a transparent canvas:
 
 <p align="center">
   <img src="docs/img/app-preview-dark.svg" alt="FireCraft in dark mode: the Tools panel down the left edge, the flame mark selected on a transparent 800×600 canvas with live path nodes on its outline, and the Optimize panel showing a PNG-24 preview at 100% quality." width="960" />
@@ -89,9 +105,30 @@ The dark-mode image is original vector artwork — a mock-up of the shell, not a
 
 ## Get started
 
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%">
+      <a href="https://aliasfoxkde.github.io/FireCraft/app/"><strong>▶ Try the live app</strong></a><br>
+      <sub>Editor in your browser — the same WASM build as the native shell</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><strong>⬇ Download</strong></a><br>
+      <sub>Latest release — Linux, macOS, Windows, Web bundle, DEB, AppImage, Flatpak</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <a href="https://aliasfoxkde.github.io/FireCraft/documentation/"><strong>📖 Documentation</strong></a><br>
+      <sub>Searchable guide — tutorials, feature references, roadmap</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <a href="https://github.com/aliasfoxkde/FireCraft"><strong>⌨ View source</strong></a><br>
+      <sub>Rust + egui/eframe, 17 workspace crates + standalone app</sub>
+    </td>
+  </tr>
+</table>
+
 ### Download a release
 
-Use the [latest GitHub release](https://github.com/aliasfoxkde/FireCraft/releases/latest) for published binaries and the WebAssembly bundle. The v0.2.5 release includes Linux x86_64 desktop and CLI archives, a Debian package, and a web bundle. Other platform packaging scripts are available in the repository, but a build recipe is not the same as a tested, published binary.
+Use the [latest GitHub release](https://github.com/aliasfoxkde/FireCraft/releases/latest) for published binaries and the WebAssembly bundle. The v0.3.14 release includes Linux x86_64 desktop and CLI archives, a Debian package, macOS and Windows packages, an AppImage, an AppImage-adjacent Flatpak, and the WebAssembly/web bundle, with release manifests and checksums. Other platform packaging scripts are available in the repository, but a build recipe is not the same as a tested, published binary.
 
 ### Build from source
 

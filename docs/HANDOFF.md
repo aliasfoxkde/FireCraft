@@ -20,7 +20,7 @@
 ## 1. State snapshot (2026-11-26; `integration/firecraft-1.0` PR #189 over `origin/main` `4ff8f786`)
 
 - **Consolidated 1.0 integration & CS6 Studio UI:** Active integration work lives on `integration/firecraft-1.0` (PR `#189`). See [docs/PLAN.md](PLAN.md), [docs/integration/2026-11-26-code-ui-audit.md](integration/2026-11-26-code-ui-audit.md), and [docs/integration/2026-11-26-ui-gap-matrix.md](integration/2026-11-26-ui-gap-matrix.md). The full CS6 Studio chrome (`theme.rs`, `vector_icons.rs`, `chrome.rs`, `demo.rs`, `welcome_overlay.rs`, stacked right dock + Iconic Mode, and 7 real engine-wired panels replacing stubs) is integrated over FireCraft's 17-crate engine while preserving `panels.snapshot`, 257/257 command reachability, clean-room boundaries, and WASM support.
-- **Source and release:** canonical `origin/main` is `4ff8f786`. The latest published release remains `v0.2.5` (2026-11-03); current source has moved beyond that tag. See [PROGRESS.md](PROGRESS.md) for dated build, CI and deployment receipts.
+- **Source and release:** canonical `origin/main` is `4ff8f786`. The latest published release is `v0.3.14` (2026-12-05); current source is stamped at 0.3.15. See [PROGRESS.md](PROGRESS.md) for dated build, CI and deployment receipts.
 - **Engine and parity:** 257 registered commands; the CS6 DOM matrix is
   268 carried / 3 partial / 0 missing of 356 verbs. The latest
   shell-reachability measurement is **257/257 = 100%** (2026-11-16,
@@ -515,4 +515,4 @@ The product expansion roadmap is strategic, not a live task list. `TASKS.md` rem
 
 Before implementation, read [FIRECRAFT-1.0-END-TO-END-EXECUTION-AND-RELEASE-CLOSEOUT.md](planning/FIRECRAFT-1.0-END-TO-END-EXECUTION-AND-RELEASE-CLOSEOUT.md). It adds the exact local CraftAnything experiment location, preservation/audit procedure, staged UI integration, README/wiki/contributor refactor, full Windows/macOS/Linux/WASM package matrix, GitHub draft-first release process, issue/PR/branch closeout and final 1.0 certification.
 
-The experiment path /nas/Temp/repo/FireCraft-CraftAnything-Experiment was not accessible in the plan-authoring environment. Inspect it directly on the owner's machine before deciding what to import. The owner-requested full release scope also requires formal reconciliation with decisions 0075 and 0070. Do not infer installed/published/certified states from packaging recipes.
+The experiment is merged into FireCraft (branch `feat/merge-upstream-experiment`, 2026-12-05); the standalone `app/` tree carries the CS6 shell and builds with `cargo build --release --target wasm32-unknown-unknown` from `app/`. The merge also pushed tags v0.3.5–v0.3.14 and created the corresponding releases with improved notes; v0.3.14 is the latest. The owner-requested full release scope also requires formal reconciliation with decisions 0075 and 0070. Do not infer installed/published/certified states from packaging recipes.

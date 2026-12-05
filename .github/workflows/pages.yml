@@ -1,0 +1,91 @@
+---
+name: Deploy latest app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "site/**"
+      - "scripts/version.sh"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy the merged editor to GitHub Pages
+    runs-on: ubuntu-22.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8  # v1
+        with:
+          toolchain: 1.100.0
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
+        with:
+          workspaces: app
+      - name: Install wasm-bindgen-cli
+        run: cargo install wasm-bindgen-cli --locked --version 0.2.130
+      - name: Build the editor WASM bundle
+        working-directory: app
+        run: |
+          set -euo pipefail
+          version="$(../scripts/version.sh)"
+          cargo build --locked --release --target wasm32-unknown-unknown
+          rm -rf dist/wasm
+          mkdir -p dist/wasm
+          wasm-bindgen --out-dir dist/wasm --target web --no-typescript \
+            target/wasm32-unknown-unknown/release/firecraft.wasm
+          cp favicon.png index.html dist/wasm/
+          printf 'FireCraft %s\nsource: %s\n' "$version" "$(git rev-parse HEAD)" > dist/wasm/BUILD-INFO.txt
+          test -s dist/wasm/index.html
+          test -s dist/wasm/firecraft.js
+          test -s dist/wasm/firecraft_bg.wasm
+      - name: Stage the Pages site (landing at /, app at /app)
+        run: |
+          set -euo pipefail
+          staging=pages-staging
+          rm -rf "$staging"
+          mkdir -p "$staging/app"
+          cp -r site/. "$staging/"
+          cp -r app/dist/wasm/. "$staging/app/"
+          test -s "$staging/index.html"
+          test -s "$staging/app/index.html"
+          test -s "$staging/app/firecraft_bg.wasm"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: pages-staging
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        id: deployment
+      - name: Verify the deployed bundle
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="${PAGE_URL%/}"
+          version="$(scripts/version.sh)"
+          # Landing page at the root
+          curl --fail --silent --show-error "$base/" > /dev/null
+          curl --fail --silent --show-error "$base/index.html" > /dev/null
+          curl --fail --silent --show-error "$base/styles.css" > /dev/null
+          curl --fail --silent --show-error "$base/extensions.html" > /dev/null
+          curl --fail --silent --show-error "$base/app/" > /dev/null
+          # The web application lives under /app
+          curl --fail --silent --show-error "$base/app/index.html" > /dev/null
+          curl --fail --silent --show-error "$base/app/firecraft.js" > /dev/null
+          curl --fail --silent --show-error "$base/app/firecraft_bg.wasm" > /dev/null
+          curl --fail --silent --show-error "$base/app/favicon.png" > /dev/null
+          curl --fail --silent --show-error "$base/app/BUILD-INFO.txt" \
+            | grep -Fx "FireCraft $version"

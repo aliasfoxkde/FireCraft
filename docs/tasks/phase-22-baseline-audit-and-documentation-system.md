@@ -1,0 +1,11 @@
+# Phase 22 — Baseline audit and documentation system
+
+- [x] **22.1** Add [`PRODUCT_ROADMAP.md`](../planning/PRODUCT_ROADMAP.md) with implemented foundations, sequenced future scope, exit criteria, and user-request traceability.
+- [x] **22.2** Add [`AGENTS.md`](../../AGENTS.md) as a provider-neutral repository guide aligned with `CLAUDE.md`.
+- [x] **22.3** Research sibling FireCraft and requested reference projects; document transferable practices and licensing/compatibility limits in [`research/reference-projects.md`](../research/reference-projects.md).
+- [x] **22.4** Compare current GitHub Actions and sibling CI/release controls in [`research/ci-cd-patterns.md`](../research/ci-cd-patterns.md).
+- [x] **22.5** Preserve the architecture review and top seam recommendations in [`architecture-review-2026-11-26.md`](../audits/architecture-review-2026-11-26.md); top seam is pointer gesture routing in `app.rs`.
+- [x] **22.6** Add dated audit snapshots with actual Aegis/test/lint/coverage/E2E/GitForge/GitHub results and explicit limits. *(Historical evidence: [`AUDIT-2026-11-26.md`](../audits/AUDIT-2026-11-26.md); current evidence: [`AUDIT-2026-11-28.md`](../audits/AUDIT-2026-11-28.md). Each distinguishes reruns from earlier coverage and remote-run evidence.)*
+- [x] **22.7** Reconcile current PRs, branches, issues, workflow runs, and audit docs; do not close or merge without evidence. *(Verified after PR #66 merged as `4da8530`: zero open PRs/issues, all required hosted checks passed on exact head `781442a`, the feature branch is deleted, and the six retained release branches are enumerated with their historical purpose in [`AUDIT-2026-11-28.md`](../audits/AUDIT-2026-11-28.md). The working tree is clean. Local GitForge remains degraded/273 commits behind, so its validation is explicitly not claimed.)*
+- [ ] **22.8** Publish local tutorial documents to the GitHub Wiki and verify the Help/README links point to the canonical version.
+- [ ] **22.9** Measure code coverage using the pinned project toolchain; track the user's aspirational 99% target separately for Rust line/function coverage, testable behavior, documentation links/claims, and accessibility criteria. Define denominators and exclusions before setting CI ratchets; do not claim 99% until each result is reproducible.

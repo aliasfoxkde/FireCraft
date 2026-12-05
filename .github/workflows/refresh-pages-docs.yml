@@ -1,0 +1,111 @@
+---
+name: Refresh GitHub Pages documentation
+
+on:  # yamllint disable-line rule:truthy
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: >-
+          Exact published tag whose WebAssembly app stays at the GitHub Pages
+          /app path (for example v0.3.8)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Rebuild docs beside the published editor
+    runs-on: ubuntu-22.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+      - name: Fetch and verify the exact release WebAssembly bundle
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a release tag like v0.3.8" >&2
+            exit 1
+          fi
+          version="${RELEASE_TAG#v}"
+          test "$version" = "$(scripts/version.sh)"
+          published_tag="$(gh release view "$RELEASE_TAG" \
+            --json tagName,isDraft,isPrerelease \
+            --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')"
+          test "$published_tag" = "$RELEASE_TAG"
+          staging=pages-staging
+          mkdir -p "$RUNNER_TEMP/firecraft-release" "$staging/app"
+          gh release download "$RELEASE_TAG" \
+            --pattern "firecraft-v${version}-wasm32-web.zip" \
+            --pattern SOURCE-SHA.txt \
+            --pattern SHA256SUMS.txt \
+            --dir "$RUNNER_TEMP/firecraft-release"
+          wasm_zip="firecraft-v${version}-wasm32-web.zip"
+          expected_zip_sha="$(awk -v name="$wasm_zip" '$2 == name { print $1 }' \
+            "$RUNNER_TEMP/firecraft-release/SHA256SUMS.txt")"
+          test -n "$expected_zip_sha"
+          printf '%s  %s\n' "$expected_zip_sha" \
+            "$RUNNER_TEMP/firecraft-release/$wasm_zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/firecraft-release/$wasm_zip" \
+            -d "$staging/app"
+          expected_sha="$(cat "$RUNNER_TEMP/firecraft-release/SOURCE-SHA.txt")"
+          grep -Fx "FireCraft $version" "$staging/app/BUILD-INFO.txt"
+          grep -Fx "source: $expected_sha" "$staging/app/BUILD-INFO.txt"
+          test -s "$staging/app/firecraft.js"
+          test -s "$staging/app/firecraft_bg.wasm"
+      - name: Rebuild documentation from current main
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/firecraft-docs-build"
+          "$RUNNER_TEMP/firecraft-docs-build/bin/python" -m pip install \
+            --disable-pip-version-check --requirement docs/site/requirements.txt
+          "$RUNNER_TEMP/firecraft-docs-build/bin/python" docs/site/test_build.py
+          staging=pages-staging
+          "$RUNNER_TEMP/firecraft-docs-build/bin/python" docs/site/build.py \
+            --output "$staging/app/documentation"
+          test -s "$staging/app/documentation/index.html"
+          test -s "$staging/app/documentation/catalog.json"
+      - name: Stage the Pages site (landing at /, app at /app)
+        run: |
+          set -euo pipefail
+          cp -r site/. pages-staging/
+          test -s pages-staging/index.html
+          test -s pages-staging/app/index.html
+          test -s pages-staging/app/firecraft_bg.wasm
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: pages-staging
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        id: deployment
+      - name: Verify the deployed editor and refreshed documentation
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          base="${PAGE_URL%/}"
+          version="${RELEASE_TAG#v}"
+          marker="$(curl --fail --silent --show-error "$base/app/BUILD-INFO.txt")"
+          grep -Fx "FireCraft $version" <<<"$marker"
+          for path in / /index.html /extensions.html \
+            /app/ /app/index.html /app/firecraft.js \
+            /app/firecraft_bg.wasm /app/favicon.png \
+            /app/documentation/ /app/documentation/catalog.json; do
+            curl --fail --silent --show-error --output /dev/null "$base$path"
+          done

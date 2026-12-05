@@ -1,0 +1,8 @@
+# Phase 24 — Help, search, and accessible workflow
+
+- [ ] **24.1** Add Help screens for keybindings, formats, tools, panels, tutorials, troubleshooting, accessibility, and changelog.
+- [ ] **24.2** Expand palette search to commands, tools, panels, documents, layers, pages, states, styles, and help; add aliases, fuzzy search, and ranking tests.
+- [ ] **24.3** Benchmark catalogue search at realistic scale before exploring opt-in semantic search; preserve offline/private baseline search.
+- [ ] **24.4** Conduct CS6 menu and options census; document available/partial/unavailable semantics and remove misleading inert controls. *(Partial 2026-11-28: v0.3.12 headed-browser verification confirmed the unavailable Bridge entry is disabled and inert. Wine CLI smoke exposed false “CS6 Parity” labels in CLI version output, About, Welcome and the sample design; the current branch replaces these with accurate product wording and has copy-contract tests. Local exact-branch WASM/browser validation and strict Clippy/full Rust suite pass; hosted checks, tagged-build verification and the wider menu/options census remain open. See the [v0.3.13 live hill-climb receipt](../reports/browser-release-v0.3.13-hill-climb-2026-11-28.md) and [local branch retest](../reports/browser-fix-product-copy-claims-2026-11-28.md).)*
+- [ ] **24.5** Audit pop-out canvases, keyboard focus transfer, Tab mode switching, drag/drop, workspace persistence, and per-platform behavior.
+- [ ] **24.6** Complete criterion-level WCAG 2.1 AA/AAA assessment, remediation backlog, reduced-motion behavior, and real screen-reader/manual checks. No blanket conformance claim without evidence.

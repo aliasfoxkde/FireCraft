@@ -9,7 +9,7 @@ Prebuilt artifacts serve both purposes. Embedding in ArtCraft WebOS is one use c
 
 ## Standalone product distribution
 
-The latest published release is v0.2.5. Its verified published set includes Linux x86_64 desktop and CLI archives, a Debian package and the WebAssembly/web bundle. Other packaging recipes are not stable binaries until built, installed, launched and functionally tested on the target platform.
+The latest published release is v0.3.14. Its verified published set includes Linux, macOS and Windows packages, Linux x86_64 archives, a Debian package, an AppImage, a Flatpak, the WebAssembly/web bundle, and release manifests and checksums. Other packaging recipes are not stable binaries until built, installed, launched and functionally tested on the target platform.
 
 The long-term target matrix includes Windows (x64/ARM64 subject to native verification), macOS (universal or architecture-specific DMG), Linux DEB/RPM/AppImage/Flatpak/Arch/tar.gz, BSD, browser/PWA, CLI/MCP, source and SDK distributions. Android and other mobile targets remain native-feasibility workstreams. Every asset needs a build receipt and target-native verification; a recipe or cross-compile is not a support claim.
 

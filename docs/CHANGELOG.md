@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.3.0**.
+Current version: **0.3.15**.
 
 ## 0.3.0
 
@@ -1081,5 +1081,245 @@ Current version: **0.3.0**.
 - wip(app,web): localStorage session persistence (21.1 partial) (7014638)
 - Web file doors complete, dist gate verified, session close (#4) (7c82997)
 - Initial commit (498f8c9)
+## 0.3.15
+
+### Features
+
+- **release**: wire the Cloudflare Pages deploy and ship v0.3.0 notes (7c40a980)
+- **web**: make the document door real in the wasm bundle (bffe82b2)
+- **docs**: publish searchable documentation site (#58) (11968d41)
+- add editable gradient direction (#32) (ff564a0a)
+- polish FireCraft UI and prepare v0.3.0 release (#7) (768a83db)
+- **ui**: rework Tools palette to CS6 layout, fix panel collapse toggles (7e0a972a)
+- **app**: introduce FileService seam for headless file flows (053bd00f)
+- **ui**: polish showcase rendering and extract the demo module (534b4060)
+- **ui**: polish CS6 workspace and document tab navigation (3133c872)
+- **canvas**: add god view and complete CS6 review polish (5adce40e)
+- **ui**: complete CS6 polish pass and review build (507eeb61)
+- **colors**: add CS6 Swatch Matrix, HEX/RGB, Opacity %, and Transparent picker (cad4ac88)
+- **snap**: enable Smart Guides & object/canvas snapping by default (b60a7c84)
+- **drop**: support dragging and dropping images, SVGs, and docs into FireCraft (90707ada)
+- **dialogs**: open File Open/Save/Import/Export in a native OS window (c9ae2d21)
+- **tabs**: add live drag-to-swap reordering, ghost preview, and context move (14c8e3b1)
+- **styles**: add CS6 style libraries, gradient/effect thumbnail grid, and delete (7573b556)
+- **file**: add Preview in Browser, HTML Setup, Page Setup, Print, and Open Recent (70bcf3aa)
+- **ui**: implement CS6 Iconic Mode 36px strip and flyout popovers (601e90db)
+- **ui**: double-click collapse and drag/snap for Tools & Panel dock bars (3d94142a)
+- **ui**: render vector icons in all tool flyout menu options (773a1b95)
+- **ui**: support floating multi-monitor OS canvas windows (a37e5b4f)
+- **ui**: add CS6 collapsible/draggable tools & iconic dock strip and polish tool icons (745b15aa)
+- **tabs**: prompt Save / Don't Save / Cancel when closing dirty document tabs (f4202c5b)
+- **update**: add Help -> Check for Updates dialog & GitHub Releases updater (3c46a515)
+- **icons,menus**: upgrade Cut/Copy/Paste icons and wire Paste Attributes in Edit menu (d998e617)
+- **demo**: modernize 1920x1080 FireCraft Studio marketing showcase with stylized multi-layer vector flame emblem (c54aa1aa)
+- **ui,context-menu**: unify CS6 font scale and expand right-click menu with Undo/Redo, Paste Attributes, Snap To Pixel, Flatten, Combine Paths, Align & Insert (8be595f5)
+- **mcp**: add JSON inputSchema definitions and firecraft.runScript tool from FireCraft (403f8d65)
+- **tools,icons**: widen left toolbar, left-clickable flyout arrows, and upgrade CS6 tool icons (e2263abd)
+- **path**: real 2D polygon boolean geometry for Combine Paths (union, intersect, crop, punch, join) (44f36c9f)
+- **dialogs**: expand Import/Export options with type filters, quality slider, transparent BG & size estimate (3ce37fc5)
+- **tools**: add CS6 flyout triangle badges and variation menus on left tool strip (4c0e116c)
+- **text,footer**: inline blinking TextEdit on canvas & CS6 Canvas Footer Bar with transport, resolution & scale (96c3a14e)
+- **shapes**: dynamic CS6 amber diamond control handles for Rounded Rectangle & Star (f6be9b6a)
+- **context-menu**: full CS6 dynamic contextual right-click menu with aligned shortcuts (a4428bb6)
+- **dialogs,theme**: refactor file browser with Quick Places, breadcrumbs, filter, sizes & polish popup spacing (2b43a667)
+- **rulers**: support Pixels, Imperial (in), and Metric (cm/mm) with fractional sub-ticks (4f44dd9a)
+- **window**: separate F11 true OS window fullscreen (with header button) from Tab/F4 full canvas (8620fe71)
+- **panels**: lock panel group height across tab switches and support whole-group drag/dock/snap (d88d0c98)
+- **icons**: upgrade toolbar vector icons with dual-tone CS6 accents (a05cba1e)
+- **defaults**: default to System/Auto theme and standard CS6 Dual-Column layout (2e9f5ecb)
+- **palette**: expand Ctrl+K Command Palette with panels, filters, widgets, object search & inline find/replace (403bd343)
+- **splash**: add animated semi-transparent CS6 launch splash with FireCraft Flame Tech Logo (53a03294)
+- **keymap**: add F11 shortcut for full-screen canvas toggle (a7cfbc54)
+- **ui**: dynamic CS6 panel grouping, floating/snapping, Insert fit, Path audit (8ecb35d9)
+- **keyboard**: add Alt+mnemonic menu navigation, Tab/F4 full-screen canvas toggle, and full CS6 shortcut table (c78b2326)
+- **app**: fix clipboard paste, add CS6 welcome splash, and Ctrl/Shift/Alt scroll navigation (35ebb52b)
+- **ui**: redesign Align and Path panels and polish CS6 dock, toolbar, and tabs (c34fad5e)
+- **app**: add MCP server, CLI, right-click menu, multi-select, 1080p@144ppi default, and crisp CS6 chrome (64cb8ecf)
+- **app**: complete Fireworks CS6 workspace, tools, panels, live effects, and export (e750e654)
+- **app**: add FireCraft application source and mechanics sheet (12b53eb0)
+
+### Fixes
+
+- **release**: floor the DEB libc6 at 2.36 per decision 0077 (cb5072a4)
+- remove false Fireworks parity claims (#75) (04a2d77e)
+- disable unavailable Bridge menu entry (#73) (b68c9ceb)
+- prevent right dock tab label clipping (#70) (25a0fca2)
+- **wasm**: show splash after editor startup (#66) (4da85303)
+- **tools**: keep compact rail controls in bounds (#63) (83268df5)
+- **path**: preserve valid open contour anchors (#62) (7af68987)
+- render and hit-test concave paths correctly (#57) (15979dc9)
+- render drop shadows in raster exports (#45) (48d5d4b7)
+- join path segments by endpoint proximity (#36) (95e61f64)
+- preserve editable gradient axes in SVG (#34) (f775b8d7)
+- respect hidden layers when erasing bitmaps (#22) (b494b721)
+- **wasm**: restore browser image paste (#18) (284e00a5)
+- **release**: set Flatpak bundle branch to stable (#12) (e415a333)
+- **release**: skip unsupported Flatpak AppStream compose (#11) (6c2eb9c9)
+- **release**: install Flatpak metadata composer (#10) (8b2e28f0)
+- **release**: install ripgrep for Linux packaging (#9) (16af25f6)
+- **ui**: dock header label, mixer height, header icons and escape handling (4621c565)
+- **rasterize**: render real transparent glyphs/shapes in Flatten Selection (39a529eb)
+- **text,path**: eliminate duplicate inline text view and fix Convert to Path (3015352f)
+- **clipboard**: allow Ctrl+V image paste when egui emits empty Event::Paste (03df4c28)
+- **tools**: implement freehand Lasso, Magic Wand color-match, drag Gradient, and hit Knife (77dc4367)
+- **workspace**: route header dropdown presets through apply_workspace_preset (ef4b9fce)
+- **canvas**: use PointingHand cursor for middle-click/Hand pan and remove floating square badge (88db5f82)
+- **panels**: assign unique id_salt to all panel ScrollAreas and push_id panel bodies to eliminate egui ID clashes (6c2c79b2)
+- **keymap**: handle Escape globally to close menus, popups, and dialogs even when TextEdit focused (544410c7)
+- **dialogs**: make Save/Open/Import/Export file browser movable, resizable and responsive (b3dfbc29)
+- **transform**: fix Flip Horizontal/Vertical geometry reflection for Bitmaps, Polygons, Paths, Text & Groups (af40a043)
+- **selection**: Ctrl+A selects unlocked visible objects across all layers & deletes all (02eb781e)
+- **keymap**: consume Tab and surrender widget focus for instant full-screen toggle (bd38030b)
+- **ui**: fix canvas right-click context menu clamping/trigger and refine dock padding (992acde4)
+- **ui,window**: persistence/centering, separate splash, header drag, canvas occlusion, MenuNav & theme alignment (f8883874)
+- **canvas**: handle egui::InputState::zoom_delta() for Ctrl+Scroll and pinch zoom (b08b5219)
+- **keymap**: remove unreachable F11 arm (323368a2)
+- **branding**: replace Fw mark with Fc + embedded FireCraft flame icon in menu bar, window icon, and splash (7cfc1ffa)
+- **app**: restore a compiling editor and correct filter and selection geometry (f9ca3a1c)
+
+### Performance
+
+- **ui**: cache CS6 theme visuals and remove per-frame page/state clones (8a3923aa)
+- **theme**: cache system_is_light() with OnceLock and CREATE_NO_WINDOW (6c7ed990)
+
+### Documentation
+
+- record the CraftAnything experiment merge state (9218df34)
+- record v0.3.11 release verification (#72) (4b65b17a)
+- reconcile repository state after PR 66 (2a243a16)
+- reconcile current audit and release receipts (#64) (dc9f2950)
+- refine documentation site visual direction (#61) (712e6218)
+- record v0.3.8 publication and refresh Pages docs (#60) (77e9fcb1)
+- record final branch inventory (#56) (cd881488)
+- record PR 54 cleanup completion (#55) (2affffe7)
+- consolidate WebOS and support planning (#54) (2a4cc24f)
+- record v0.3.7 release status (#53) (d57e55d1)
+- record v0.3.6 release and audit receipts (#50) (2eadba25)
+- record raster export fix and review receipt (#46) (3dfe2809)
+- record merged save-all coverage receipt (#44) (14ae8c5e)
+- record marketing preview and branch audit (#41) (8c0d6925)
+- record v0.3.5 audit and follow-up plan (#40) (141e2560)
+- record merged SVG gradient parity checks (#35) (5d65027f)
+- close gradient direction review receipt (#33) (a9de1575)
+- record TDD audit trail (d1de98a1)
+- refresh exact-head coverage receipt (81aa2fcc)
+- record v0.3.4 release receipts (#25) (cd10b299)
+- correct coverage receipt metrics (#24) (359fc4a3)
+- record v0.3.3 release review evidence (#21) (458564c1)
+- **repo**: record protected release branch (#17) (eefe45b7)
+- **release**: record v0.3.1 assets and deployments (#16) (a5d8fbfb)
+- reset FireCraft roadmap around experiment repository (#14) (62e004c3)
+- reconcile task list — mark 16.3, disposition ROADMAP 2.6/3.3/11.5, block 8.3/9.4 (dab457c2)
+- **18.1**: close IMPROVEMENTS triage; mark I-06/I-07/I-08a fixed (3a099739)
+- record audit, phased plan, and task tracker (ec590fa8)
+- **readme**: document 21 CS6 panels, floating/snapping, Insert fit, and 15 tests (19681f53)
+- **checks**: add per-round verification screenshots (4e9e0460)
+- **reference**: add Fireworks CS6 reference imagery and reverse-engineering ledger (51a82c9c)
+
+### Tests
+
+- cover save-all quit with untitled documents (#43) (33ad3132)
+- verify bitmap flatten pixels and undo (#42) (141a5d1a)
+- cover eraser locked targets (#29) (0d750798)
+- cover bitmap flatten cache identity (#28) (620c6b3f)
+- verify bitmap cache across document lifecycle (#27) (ebf33ae2)
+- cover bitmap texture identity through reorder rendering (#26) (20f24fde)
+- **18.8**: style and live-filter coverage; close ROADMAP 4.5 (ec1cafcd)
+- **16.3,16.8),feat(app**: panel state suite, gui-suite script, --state capture flag (3827ae0e)
+- **16.2,16.4,16.6,16.7**: harness tests for shell, gestures, menus, dialogs (f5b81ff7)
+- **18.3,18.7,19.6**: layout proof, frame-time budget, reproducible build (6e9d7cba)
+- **18.4**: add Intelligence panel path tests and A11Y checklist (95040de2)
+- add CLI, MCP, formats, theme and file-intent coverage (0236593f)
+
+### Refactoring
+
+- **panels**: move panel bodies behind the PANELS registry seam (7487430f)
+- **layout**: extract document tabs, footer and bottom dock to chrome.rs (5d240bbb)
+- **app**: extract arrange, edit and object command modules (91d90c57)
+
+### Style
+
+- **ui**: make bottom Properties Inspector taller and resizable (1ccac3b1)
+- **ui**: polish dual-tone CS6 icons, tab strip, and header controls (14bce7dc)
+- **layout**: compact CS6 dock header strip and tune dual-column panel heights (0e0ff30b)
+
+### Continuous Integration
+
+- accept composite action refs in pin validator (e5235f85)
+- **pages**: deploy the merged editor to GitHub Pages on every main push (48001f69)
+- bake offline GitForge toolchain image (#38) (87089407)
+
+### Build
+
+- **deps**: bump actions/deploy-pages from 4.0.5 to 5.0.1 (#78) (90df73f9)
+- **deps**: bump taiki-e/install-action from 2.90.10 to 2.90.11 (#79) (18d4481f)
+- **deps**: bump actions/upload-artifact from 4.6.2 to 7.0.2 (#4) (7a6138b9)
+- **deps**: bump actions/upload-pages-artifact from 3.0.1 to 5.0.0 (#3) (ef6f2d0f)
+- **deps**: bump actions/checkout from 4.4.0 to 7.0.1 (#2) (6f7c5c5a)
+- **deps**: bump actions/download-artifact from 4.3.0 to 8.0.2 (#1) (fb9f2313)
+- **release**: add v0.2.0 Windows x64 + WebAssembly (WASM) build targets and CI/CD workflows (76b50987)
+
+### Chores
+
+- **release**: stamp v0.3.1, regenerate changelog, release notes disclaimer (014345e2)
+- **workspace**: exclude standalone app/ crate from workspace (30319c6c)
+- bless aegis baseline for merged audit-trail files (19bfe7d9)
+- docs audit cleanup — stale claims, links, keybindings, release refs (323c0609)
+- **release**: prepare FireCraft v0.3.8 docs publication (#59) (9f1dbe13)
+- **release**: prepare FireCraft v0.3.6 (#48) (c3edaa68)
+- **release**: prepare FireCraft v0.3.4 (#23) (c73ea44e)
+- **ci**: enforce module size budget and record the Phase 20 deferral ADR (5a0f4aaa)
+- **ci**: add coverage, deny policy, lint policy and unified gate script (e5bb7ff6)
+- **repo**: single-source version, license, assets and docs gate (2b1c3ded)
+- **cleanup**: ignore inbox/ and screenshot scratch, checkpoint audit trail (ce77ef81)
+- **ci,docs**: add GitHub Actions CI workflow and CHANGELOG.md (6ca05c31)
+- **app**: set windows_subsystem = windows on release builds to suppress console popup (0fe29f20)
+- **repo**: establish FireCraft baseline and repository hygiene rules (07afd8af)
+
+### Other
+
+- Add cubic path editing and repair editor interactions (#77) (83ff7615)
+- release: 0.3.0 release prep — stamps, changelog, coverage gate (afaa8636)
+- release: prepare v0.3.13 (#76) (01aac06d)
+- release: prepare v0.3.12 (#74) (11007200)
+- release: prepare FireCraft v0.3.11 review build (#71) (324a6fdb)
+- release: FireCraft v0.3.10 grouped tool fix (#69) (35eb1941)
+- release: prepare FireCraft 0.3.9 review build (69366992)
+- Fix browser file workflows, path export, and undo shortcuts (#65) (faee526b)
+- Fix canvas paste, floating Tools, and prepare v0.3.7 (#52) (5bfdcfdc)
+- Remove external DTD from macOS plist (#51) (908ba4ca)
+- Release: prepare FireCraft v0.3.5 (#39) (bec0b65f)
+- Prepare FireCraft v0.3.3 release (918ca8dd)
+- Stabilize canvas raster tools and bitmap identity (263c2730)
+- release: prepare FireCraft v0.3.1 (#15) (3efe9c1c)
+- Improve editor workflows and WASM startup reliability (#13) (00b1fd0e)
+- polish(ui): apply CS6 chrome spacing, tool-group cycling, and arrange icon accents (54a33e44)
+- Improved layout and design (ea3f1a13)
+- Improved layout and design (09af54bb)
+
+### Continuous Integration
+
+- **pages**: serve the web app from /app, landing page at the root (bf4284a9)
+- accept composite action refs in pin validator (3acae437)
+
+### Chores
+
+- **release**: stamp v0.3.15, regenerate changelog, release notes disclaimer (05e2d4e3)
 
 ## Unreleased
+
+### Fixes
+
+- **assets**: repair corrupt image binaries stripped from main, refresh screenshots section (e0c175fc)
+
+### Documentation
+
+- update release references to v0.3.14, fix published-release claims (5ef20b79)
+- add stat badges (CI, release, license, localization, REA, Discord) and v0.3.15 status (225c0b6b)
+- carry over CraftAnything research docs + pin-project-lite fix (91192ff7)
+- handoff for the FireCraft -> ArtCraft WebOS migration (88a7242c)
+- record 54.11 re-check findings (host.html contract, E2E gap) (3d170c24)
+
+### Chores
+
+- regenerate icon survey, scripts report, fuzz lockfile (8379cdd8)

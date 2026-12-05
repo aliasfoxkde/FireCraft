@@ -26,7 +26,7 @@ from pathlib import Path
 
 USES_RE = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)\s*(?:#.*)?$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-ACTION_RE = re.compile(r"^(?P<repo>[\w.\-]+/[\w.\-]+)@(?P<ref>.+)$")
+ACTION_RE = re.compile(r"^(?P<repo>[\w.\-]+/[\w.\-]+(?:/[\w.\-]+)*)@(?P<ref>.+)$")
 
 
 def action_ref(line: str) -> str | None:
