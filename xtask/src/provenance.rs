@@ -255,11 +255,19 @@ fn check_predicate(statement: &serde_json::Value) -> Result<(), String> {
 /// `expected_subjects` is the set of published asset names the release
 /// is expected to attest to; every one of them must be covered, and
 /// nothing outside them may be.
+///
+/// `specs` is the release's published-asset table. A subject with a
+/// matching entry is resolved through its recorded `rel_path` — the
+/// staging directories (`native/`, `web/`, `source/`, …) can carry
+/// files whose basenames collide with the published assets, so the
+/// whole-tree basename index is only a fallback for subjects the table
+/// does not name.
 fn verify_statement(
     root: &Path,
     statement: &serde_json::Value,
     expected_source_sha: Option<&str>,
     expected_subjects: Option<&[String]>,
+    specs: &[dist::ArtifactSpec],
 ) -> Result<(), String> {
     check_predicate(statement)?;
     let subjects = read_subjects(statement)?;
@@ -290,16 +298,27 @@ fn verify_statement(
             }
         }
     }
-    let index = index_by_basename(root)?;
+    let mut basename_index: Option<BTreeMap<String, PathBuf>> = None;
     for subject in &subjects {
-        let path = index.get(&subject.name).ok_or_else(|| {
-            format!(
-                "the statement attests to {}, which is not in {}",
-                subject.name,
-                root.display()
-            )
-        })?;
-        let actual = dist::sha256_hex_file(path)?;
+        let path = match specs.iter().find(|spec| spec.name == subject.name) {
+            Some(spec) => root.join(&spec.rel_path),
+            None => {
+                if basename_index.is_none() {
+                    basename_index = Some(index_by_basename(root)?);
+                }
+                basename_index
+                    .as_ref()
+                    .and_then(|index| index.get(&subject.name).cloned())
+                    .ok_or_else(|| {
+                        format!(
+                            "the statement attests to {}, which is not in {}",
+                            subject.name,
+                            root.display()
+                        )
+                    })?
+            }
+        };
+        let actual = dist::sha256_hex_file(&path)?;
         if actual != subject.digest {
             return Err(format!(
                 "digest mismatch for {}: the statement records {}, the file hashes to {actual}",
@@ -377,7 +396,14 @@ pub fn verify() -> Result<(), String> {
         serde_json::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))?;
     let ctx = dist::manifest_context(&version)?;
     let expected = expected_subject_names(&version);
-    verify_statement(&out, &statement, Some(&ctx.source_sha), Some(&expected))?;
+    let specs = dist::release_specs(&version);
+    verify_statement(
+        &out,
+        &statement,
+        Some(&ctx.source_sha),
+        Some(&expected),
+        &specs,
+    )?;
     eprintln!(
         "[xtask] dist verify-provenance: {} artifact(s) verified against {}",
         expected.len(),
@@ -451,7 +477,7 @@ mod provenance_tests {
         let digest = dist::sha256_hex_file(&file).unwrap();
         let statement = build_statement(&[subject("firecraft.tar.gz", &digest)], &context());
         let expected = vec!["firecraft.tar.gz".to_owned()];
-        verify_statement(&dir, &statement, None, Some(&expected)).unwrap();
+        verify_statement(&dir, &statement, None, Some(&expected), &[]).unwrap();
     }
 
     #[test]
@@ -463,7 +489,7 @@ mod provenance_tests {
         let statement = build_statement(&[subject("firecraft.tar.gz", &digest)], &context());
         std::fs::write(&file, b"tampered").unwrap();
         let expected = vec!["firecraft.tar.gz".to_owned()];
-        let error = verify_statement(&dir, &statement, None, Some(&expected)).unwrap_err();
+        let error = verify_statement(&dir, &statement, None, Some(&expected), &[]).unwrap_err();
         assert!(error.contains("digest mismatch"), "{error}");
     }
 
@@ -478,7 +504,7 @@ mod provenance_tests {
             "firecraft.tar.gz".to_owned(),
             "firecraft-cli.tar.gz".to_owned(),
         ];
-        let error = verify_statement(&dir, &statement, None, Some(&expected)).unwrap_err();
+        let error = verify_statement(&dir, &statement, None, Some(&expected), &[]).unwrap_err();
         assert!(error.contains("no subject covers"), "{error}");
     }
 
@@ -494,6 +520,7 @@ mod provenance_tests {
             &statement,
             Some("ffffffffffffffffffffffffffffffffffffffff"),
             None,
+            &[],
         )
         .unwrap_err();
         assert!(error.contains("this build is"), "{error}");
@@ -508,7 +535,7 @@ mod provenance_tests {
         let mut statement = build_statement(&[subject("firecraft.tar.gz", &digest)], &context());
         statement["predicate"]["buildDefinition"]["externalParameters"]["source"]["digest"] =
             serde_json::json!({});
-        let error = verify_statement(&dir, &statement, None, None).unwrap_err();
+        let error = verify_statement(&dir, &statement, None, None, &[]).unwrap_err();
         assert!(error.contains("no source revision"), "{error}");
     }
 
@@ -521,7 +548,7 @@ mod provenance_tests {
         let mut statement = build_statement(&[subject("firecraft.tar.gz", &digest)], &context());
         statement["predicate"]["runDetails"]["builder"]["id"] =
             serde_json::json!("https://example");
-        let error = verify_statement(&dir, &statement, None, None).unwrap_err();
+        let error = verify_statement(&dir, &statement, None, None, &[]).unwrap_err();
         assert!(error.contains("another builder"), "{error}");
     }
 
@@ -533,7 +560,7 @@ mod provenance_tests {
         let mut statement =
             build_statement(&[subject("firecraft.tar.gz", PAYLOAD_DIGEST)], &context());
         statement["subject"][0]["digest"] = serde_json::json!({});
-        let error = verify_statement(&dir, &statement, None, None).unwrap_err();
+        let error = verify_statement(&dir, &statement, None, None, &[]).unwrap_err();
         assert!(error.contains("no SHA-256 digest"), "{error}");
     }
 
