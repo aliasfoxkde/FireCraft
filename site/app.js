@@ -47,7 +47,11 @@ function renderDownloadGroup(group, groupAssets) {
   card.className = "download-card";
   const icon = document.createElement("span");
   icon.className = "download-icon";
-  icon.innerHTML = GROUP_ICONS[group] || GROUP_ICONS["Release asset"];
+  const iconImage = document.createElement("img");
+  iconImage.className = "download-icon-img";
+  iconImage.alt = "";
+  iconImage.src = `data:image/svg+xml;utf8,${encodeURIComponent(GROUP_ICONS[group] || GROUP_ICONS["Release asset"])}`;
+  icon.append(iconImage);
   const name = document.createElement("b");
   name.className = "download-name";
   name.textContent = group === "Web / WASM" ? "Web app (WASM)" : group === "CLI" ? "Command line" : group;
