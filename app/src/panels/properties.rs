@@ -750,21 +750,29 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     });
                 });
                 ui.separator();
-                if matches!(app.tool, Tool::Brush | Tool::Pencil | Tool::Eraser) {
+                if matches!(
+                    app.tool,
+                    Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp
+                ) {
                     ui.horizontal(|ui| {
-                        let size_label = if app.tool == Tool::Eraser {
-                            "Eraser Size:"
-                        } else {
-                            "Brush Size:"
+                        let size_label = match app.tool {
+                            Tool::Eraser => "Eraser Size:",
+                            Tool::Stamp => "Stamp Size:",
+                            _ => "Brush Size:",
                         };
                         ui.label(RichText::new(size_label).small().color(p.text_dim));
                         ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
                     });
-                    if app.tool == Tool::Eraser {
+                    if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Stamp) {
+                        let feather = if app.tool == Tool::Eraser {
+                            &mut app.eraser_feather
+                        } else {
+                            &mut app.brush_feather
+                        };
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("Feather:").small().color(p.text_dim));
                             ui.add(
-                                egui::Slider::new(&mut app.eraser_feather, 0.0..=1.0)
+                                egui::Slider::new(feather, 0.0..=1.0)
                                     .custom_formatter(|value, _| format!("{:.0}%", value * 100.0))
                                     .custom_parser(|text| {
                                         text.trim_end_matches('%')
@@ -774,6 +782,44 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     }),
                             );
                         });
+                    }
+                    if app.tool == Tool::Brush {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Opacity:").small().color(p.text_dim));
+                            ui.add(
+                                egui::Slider::new(&mut app.brush_opacity, 0.05..=1.0)
+                                    .custom_formatter(|value, _| format!("{:.0}%", value * 100.0))
+                                    .custom_parser(|text| {
+                                        text.trim_end_matches('%')
+                                            .parse::<f64>()
+                                            .ok()
+                                            .map(|value| value / 100.0)
+                                    }),
+                            );
+                        });
+                    }
+                    if matches!(app.tool, Tool::Brush | Tool::Eraser) {
+                        let shape = if app.tool == Tool::Eraser {
+                            &mut app.eraser_shape
+                        } else {
+                            &mut app.brush_shape
+                        };
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Tip Shape:").small().color(p.text_dim));
+                            ui.selectable_value(shape, crate::app::BrushShape::Round, "Round");
+                            ui.selectable_value(shape, crate::app::BrushShape::Square, "Square");
+                        });
+                    }
+                    if app.tool == Tool::Stamp {
+                        let hint = if let Some(src) = app.stamp_source {
+                            format!(
+                                "Source: ({:.0}, {:.0}) — Alt+Click to resample",
+                                src.x, src.y
+                            )
+                        } else {
+                            "Alt+Click on a bitmap to set clone source".to_string()
+                        };
+                        ui.label(RichText::new(hint).small().color(p.text_dim));
                     }
                 }
             });

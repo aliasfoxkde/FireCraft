@@ -387,26 +387,73 @@ impl FireCraft {
         }
     }
 
-    fn join_contours(mut contours: Vec<Vec<Vec2>>) -> Vec<Vec2> {
-        contours.retain(|points| points.len() >= 2);
+    fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
+        match &obj.kind {
+            Shape::Path {
+                points, handles, ..
+            } => {
+                let mut h = handles.clone();
+                if h.len() != points.len() {
+                    h.resize(points.len(), crate::doc::PathHandles::default());
+                }
+                (points.clone(), h)
+            }
+            _ => {
+                let pts = Self::obj_to_polygon_points(obj);
+                let h = vec![crate::doc::PathHandles::default(); pts.len()];
+                (pts, h)
+            }
+        }
+    }
+
+    fn join_contours_with_handles(
+        mut contours: Vec<(Vec<Vec2>, Vec<crate::doc::PathHandles>)>,
+    ) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
+        contours.retain(|(points, _)| points.len() >= 2);
         if contours.len() < 2 {
             return contours.pop().unwrap_or_default();
         }
+        let reverse_contour = |(pts, handles): &mut (Vec<Vec2>, Vec<crate::doc::PathHandles>)| {
+            pts.reverse();
+            handles.reverse();
+            for h in handles.iter_mut() {
+                std::mem::swap(&mut h.incoming, &mut h.outgoing);
+            }
+        };
+        let append_contour =
+            |joined_pts: &mut Vec<Vec2>,
+             joined_h: &mut Vec<crate::doc::PathHandles>,
+             mut pts: Vec<Vec2>,
+             mut handles: Vec<crate::doc::PathHandles>| {
+                if let (Some(tail), Some(head)) = (joined_pts.last(), pts.first())
+                    && (*tail - *head).length() < 0.01
+                {
+                    if let (Some(jh), Some(nh)) = (joined_h.last_mut(), handles.first()) {
+                        jh.outgoing = nh.outgoing;
+                    }
+                    pts.remove(0);
+                    if !handles.is_empty() {
+                        handles.remove(0);
+                    }
+                }
+                joined_pts.extend(pts);
+                joined_h.extend(handles);
+            };
 
         let mut closest_pair: Option<(f32, usize, usize, bool, bool)> = None;
         for first in 0..contours.len() {
             for second in first + 1..contours.len() {
                 for reverse_first in [false, true] {
                     let first_endpoint = if reverse_first {
-                        contours[first][0]
+                        contours[first].0[0]
                     } else {
-                        *contours[first].last().unwrap()
+                        *contours[first].0.last().unwrap()
                     };
                     for reverse_second in [false, true] {
                         let second_endpoint = if reverse_second {
-                            *contours[second].last().unwrap()
+                            *contours[second].0.last().unwrap()
                         } else {
-                            contours[second][0]
+                            contours[second].0[0]
                         };
                         let candidate = (
                             (first_endpoint - second_endpoint).length(),
@@ -434,20 +481,21 @@ impl FireCraft {
         }
 
         let (_, first, second, reverse_first, reverse_second) = closest_pair.unwrap();
-        let mut joined = contours.remove(first);
+        let mut first_c = contours.remove(first);
         if reverse_first {
-            joined.reverse();
+            reverse_contour(&mut first_c);
         }
-        let mut next = contours.remove(second - 1);
+        let mut next_c = contours.remove(second - 1);
         if reverse_second {
-            next.reverse();
+            reverse_contour(&mut next_c);
         }
-        Self::append_join_contour(&mut joined, next);
+        let (mut joined_pts, mut joined_h) = first_c;
+        append_contour(&mut joined_pts, &mut joined_h, next_c.0, next_c.1);
 
         while !contours.is_empty() {
-            let tail = *joined.last().unwrap();
+            let tail = *joined_pts.last().unwrap();
             let mut closest: Option<(f32, usize, bool)> = None;
-            for (index, points) in contours.iter().enumerate() {
+            for (index, (points, _)) in contours.iter().enumerate() {
                 for reverse in [false, true] {
                     let head = if reverse {
                         *points.last().unwrap()
@@ -469,22 +517,13 @@ impl FireCraft {
                 }
             }
             let (_, index, reverse) = closest.unwrap();
-            let mut next = contours.remove(index);
+            let mut next_c = contours.remove(index);
             if reverse {
-                next.reverse();
+                reverse_contour(&mut next_c);
             }
-            Self::append_join_contour(&mut joined, next);
+            append_contour(&mut joined_pts, &mut joined_h, next_c.0, next_c.1);
         }
-        joined
-    }
-
-    fn append_join_contour(joined: &mut Vec<Vec2>, mut points: Vec<Vec2>) {
-        if let (Some(tail), Some(head)) = (joined.last(), points.first())
-            && (*tail - *head).length() < 0.01
-        {
-            points.remove(0);
-        }
-        joined.extend(points);
+        (joined_pts, joined_h)
     }
 
     pub fn combine_paths_op(&mut self, op: &str) {
@@ -508,6 +547,20 @@ impl FireCraft {
         if indices.len() == 1 {
             self.convert_selected_to_path();
             if op == "join" {
+                let len = self
+                    .selected_object()
+                    .and_then(|o| match &o.kind {
+                        Shape::Path { points, .. } => Some(points.len()),
+                        _ => None,
+                    })
+                    .unwrap_or(0);
+                if len < 3 {
+                    self.undo.pop();
+                    self.status =
+                        "Join Paths needs at least 3 anchors to close a single path, or select 2+ paths"
+                            .to_string();
+                    return;
+                }
                 self.with_selected_mut(|obj| {
                     if let Shape::Path { closed, .. } = &mut obj.kind {
                         *closed = true;
@@ -531,19 +584,26 @@ impl FireCraft {
 
         let mut failure: Option<String> = None;
         if op == "join" {
-            let joined = Self::join_contours(
+            let (joined, joined_handles) = Self::join_contours_with_handles(
                 indices
                     .iter()
-                    .map(|&idx| Self::obj_to_polygon_points(&objs[idx]))
+                    .map(|&idx| Self::obj_to_path_with_handles(&objs[idx]))
                     .collect(),
             );
             if joined.len() < 2 {
                 failure = Some("Join needs at least one path with two points".to_string());
             } else {
+                let has_nonzero_handle = joined_handles
+                    .iter()
+                    .any(|h| h.incoming != Vec2::ZERO || h.outgoing != Vec2::ZERO);
                 objs[first_idx].kind = Shape::Path {
                     points: joined,
                     closed: false,
-                    handles: vec![],
+                    handles: if has_nonzero_handle {
+                        joined_handles
+                    } else {
+                        vec![]
+                    },
                 };
                 for &other_idx in indices[1..].iter().rev() {
                     objs.remove(other_idx);
@@ -774,6 +834,122 @@ impl FireCraft {
             self.push_object(second_obj);
             self.status = "Split path into two contiguous contours".to_string();
         }
+    }
+
+    /// Slices the selected object (or topmost object crossed by `a..b`) into two pieces along the
+    /// infinite line through `a -> b`.
+    pub fn knife_cut_along_segment(&mut self, a: Vec2, b: Vec2) {
+        let dir = b - a;
+        if dir.length_sq() < 1.0 {
+            return;
+        }
+        let layer = self.selected_layer;
+        let seg_lo = a.min(b);
+        let seg_hi = a.max(b);
+        let target_idx = self.selected.or_else(|| {
+            self.doc.page().layers.get(layer).and_then(|l| {
+                l.objects.iter().rposition(|o| {
+                    o.visible
+                        && !o.locked
+                        && o.bounds().is_some_and(|(lo, hi)| {
+                            hi.x >= seg_lo.x
+                                && lo.x <= seg_hi.x
+                                && hi.y >= seg_lo.y
+                                && lo.y <= seg_hi.y
+                        })
+                })
+            })
+        });
+        let Some(idx) = target_idx else {
+            self.status = "Knife: drag across an object to cut it".to_string();
+            return;
+        };
+        let Some(orig) = self
+            .doc
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(idx))
+            .cloned()
+        else {
+            return;
+        };
+
+        let is_open_path = matches!(
+            orig.kind,
+            Shape::Path { closed: false, .. } | Shape::Line { .. }
+        );
+        if is_open_path {
+            let pts = Self::obj_to_polygon_points(&orig);
+            let mut hit: Option<(usize, Vec2)> = None;
+            for i in 0..pts.len().saturating_sub(1) {
+                if let Some(ip) = segment_intersection(a, b, pts[i], pts[i + 1]) {
+                    hit = Some((i, ip));
+                    break;
+                }
+            }
+            let Some((seg_i, ip)) = hit else {
+                self.status = "Knife line did not cross the path".to_string();
+                return;
+            };
+            self.push_undo("Knife Cut");
+            let mut left = pts[..=seg_i].to_vec();
+            left.push(ip);
+            let mut right = vec![ip];
+            right.extend_from_slice(&pts[seg_i + 1..]);
+            let mut second = orig.clone();
+            second.name = format!("{} (Cut)", orig.name);
+            second.kind = Shape::Path {
+                points: right,
+                closed: false,
+                handles: vec![],
+            };
+            if let Some(l) = self.doc.page_mut().layers.get_mut(layer) {
+                l.objects[idx].kind = Shape::Path {
+                    points: left,
+                    closed: false,
+                    handles: vec![],
+                };
+                l.objects.insert(idx + 1, second);
+            }
+            self.select_single(Some(idx));
+            self.doc.page_mut().sync_state();
+            self.textures.clear();
+            self.status = "Knife cut path into 2 segments".to_string();
+            return;
+        }
+
+        let poly = Self::obj_to_polygon_points(&orig);
+        if poly.len() < 3 {
+            self.status = "Knife: object cannot be cut".to_string();
+            return;
+        }
+        let left = clip_polygon_halfplane(&poly, a, b, true);
+        let right = clip_polygon_halfplane(&poly, a, b, false);
+        if left.len() < 3 || right.len() < 3 {
+            self.status = "Knife line must cross completely through the object".to_string();
+            return;
+        }
+        self.push_undo("Knife Cut");
+        let mut second = orig.clone();
+        second.name = format!("{} (Cut)", orig.name);
+        second.kind = Shape::Path {
+            points: right,
+            closed: true,
+            handles: vec![],
+        };
+        if let Some(l) = self.doc.page_mut().layers.get_mut(layer) {
+            l.objects[idx].kind = Shape::Path {
+                points: left,
+                closed: true,
+                handles: vec![],
+            };
+            l.objects.insert(idx + 1, second);
+        }
+        self.select_single(Some(idx));
+        self.doc.page_mut().sync_state();
+        self.textures.clear();
+        self.status = "Knife cut object into 2 pieces".to_string();
     }
 
     pub fn toggle_selected_path_closed(&mut self) {
@@ -1247,6 +1423,52 @@ impl FireCraft {
         self.show_guides = true;
         self.status = "Added 3×3 rule-of-thirds guides".to_string();
     }
+}
+
+fn segment_intersection(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) -> Option<Vec2> {
+    let r = a2 - a1;
+    let s = b2 - b1;
+    let denom = r.x * s.y - r.y * s.x;
+    if denom.abs() < 1e-6 {
+        return None;
+    }
+    let diff = b1 - a1;
+    let t = (diff.x * s.y - diff.y * s.x) / denom;
+    let u = (diff.x * r.y - diff.y * r.x) / denom;
+    if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
+        Some(a1 + r * t)
+    } else {
+        None
+    }
+}
+
+fn clip_polygon_halfplane(poly: &[Vec2], a: Vec2, b: Vec2, keep_left: bool) -> Vec<Vec2> {
+    if poly.len() < 3 {
+        return Vec::new();
+    }
+    let side = |p: Vec2| -> f32 {
+        let cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        if keep_left { cross } else { -cross }
+    };
+    let mut out = Vec::with_capacity(poly.len() + 2);
+    let mut prev = *poly.last().unwrap();
+    let mut prev_d = side(prev);
+    for &cur in poly {
+        let cur_d = side(cur);
+        if cur_d >= -1e-4 {
+            if prev_d < -1e-4 {
+                let t = prev_d / (prev_d - cur_d);
+                out.push(prev + (cur - prev) * t);
+            }
+            out.push(cur);
+        } else if prev_d >= -1e-4 {
+            let t = prev_d / (prev_d - cur_d);
+            out.push(prev + (cur - prev) * t);
+        }
+        prev = cur;
+        prev_d = cur_d;
+    }
+    out
 }
 
 /// Simplify a linear contour while keeping every retained anchor within the given
@@ -1785,6 +2007,98 @@ mod tests {
             let obj = &state.layers[0].objects[1];
             assert!((obj.bounds().unwrap().0.x - (10.0 + (step + 1) as f32 * 36.0)).abs() < 0.001);
             assert!((obj.opacity - (1.0 - (step + 1) as f32 * 0.18)).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn knife_cut_slices_rectangle_into_two_closed_halves() {
+        let mut app = FireCraft::new(None);
+        let idx = rect(&mut app, Vec2::new(10.0, 10.0), Vec2::new(110.0, 110.0));
+        app.select_single(Some(idx));
+        let before_count = app.doc.page().layers[0].objects.len();
+
+        app.knife_cut_along_segment(Vec2::new(60.0, 0.0), Vec2::new(60.0, 120.0));
+
+        assert_eq!(app.doc.page().layers[0].objects.len(), before_count + 1);
+        assert!(app.status.contains("Knife cut object into 2 pieces"));
+    }
+
+    #[test]
+    fn knife_cut_slices_open_path_into_two_segments() {
+        let mut app = FireCraft::new(None);
+        let idx = app.push_object(Obj::new(
+            Shape::Path {
+                points: vec![Vec2::new(0.0, 50.0), Vec2::new(100.0, 50.0)],
+                closed: false,
+                handles: vec![],
+            },
+            None,
+            Some(Color32::WHITE),
+        ));
+        app.select_single(Some(idx));
+        let before_count = app.doc.page().layers[0].objects.len();
+
+        app.knife_cut_along_segment(Vec2::new(50.0, 0.0), Vec2::new(50.0, 100.0));
+
+        assert_eq!(app.doc.page().layers[0].objects.len(), before_count + 1);
+        assert!(app.status.contains("Knife cut path into 2 segments"));
+    }
+
+    #[test]
+    fn join_paths_preserves_bezier_handles_and_rejects_two_point_close() {
+        let mut app = FireCraft::new(None);
+        let two_pt = app.push_object(Obj::new(
+            Shape::Path {
+                points: vec![Vec2::ZERO, Vec2::new(40.0, 0.0)],
+                closed: false,
+                handles: vec![],
+            },
+            None,
+            Some(Color32::WHITE),
+        ));
+        app.select_single(Some(two_pt));
+        app.combine_paths_op("join");
+        assert!(matches!(
+            &app.selected_object().unwrap().kind,
+            Shape::Path { closed: false, .. }
+        ));
+
+        let mut app2 = FireCraft::new(None);
+        let h1 = crate::doc::PathHandles {
+            incoming: Vec2::new(-5.0, 0.0),
+            outgoing: Vec2::new(5.0, 0.0),
+        };
+        let a = app2.push_object(Obj::new(
+            Shape::Path {
+                points: vec![Vec2::new(0.0, 0.0), Vec2::new(20.0, 0.0)],
+                closed: false,
+                handles: vec![h1, crate::doc::PathHandles::default()],
+            },
+            None,
+            Some(Color32::WHITE),
+        ));
+        let b = app2.push_object(Obj::new(
+            Shape::Path {
+                points: vec![Vec2::new(25.0, 0.0), Vec2::new(50.0, 0.0)],
+                closed: false,
+                handles: vec![crate::doc::PathHandles::default(), h1],
+            },
+            None,
+            Some(Color32::WHITE),
+        ));
+        app2.selected = Some(a);
+        app2.selected_set = vec![a, b];
+        app2.combine_paths_op("join");
+        let joined = &app2.selected_object().unwrap().kind;
+        match joined {
+            Shape::Path {
+                handles, points, ..
+            } => {
+                assert_eq!(points.len(), 4);
+                assert_eq!(handles.len(), 4);
+                assert_eq!(handles[0].outgoing, Vec2::new(5.0, 0.0));
+            }
+            _ => panic!("expected joined Path"),
         }
     }
 }

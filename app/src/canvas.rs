@@ -248,6 +248,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let over_canvas = (gesture_allowed
         && ((canvas_pointer_active && rect.contains(pointer_pos)) || pen_handle_drag_active))
         && !over_floating_window
+        && app.context_menu_pos.is_none()
         && !app.show_welcome
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
@@ -563,10 +564,51 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .iter()
                     .map(|p| to_screen(origin, zoom, *p))
                     .collect();
-                painter.add(egui::Shape::line(
-                    pts,
-                    Stroke::new((app.brush_size * zoom).max(1.0), app.fill),
-                ));
+                if app.tool == Tool::Eraser {
+                    let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
+                    painter.add(egui::Shape::line(
+                        pts,
+                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
+                    ));
+                    if let Some(cur) = drag.path.last() {
+                        let c = to_screen(origin, zoom, *cur);
+                        let r = (app.brush_size * 0.5 * zoom).max(2.0);
+                        match app.eraser_shape {
+                            crate::app::BrushShape::Round => {
+                                painter.circle_stroke(
+                                    c,
+                                    r,
+                                    Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
+                                );
+                            }
+                            crate::app::BrushShape::Square => {
+                                painter.rect_stroke(
+                                    Rect::from_center_size(c, Vec2::splat(r * 2.0)),
+                                    0.0,
+                                    Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
+                                    egui::StrokeKind::Middle,
+                                );
+                            }
+                        }
+                    }
+                } else {
+                    let preview_color = if app.tool == Tool::Brush {
+                        app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
+                    } else {
+                        app.fill
+                    };
+                    painter.add(egui::Shape::line(
+                        pts,
+                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
+                    ));
+                }
+            }
+            DragKind::KnifeCut => {
+                let a = to_screen(origin, zoom, drag.start);
+                let b = to_screen(origin, zoom, drag.current);
+                painter.line_segment([a, b], Stroke::new(1.5, Color32::from_rgb(255, 90, 90)));
+                painter.circle_filled(a, 3.0, Color32::from_rgb(255, 90, 90));
+                painter.circle_filled(b, 3.0, Color32::from_rgb(255, 90, 90));
             }
             _ => {}
         }
