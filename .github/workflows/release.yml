@@ -2,7 +2,7 @@
 #
 # What it does:
 #   1. Builds native artifacts (desktop tar.gz, CLI tar.gz, DEB)
-#   2. Builds the optimized web bundle and ZIP
+#   2. Builds the merged CS6 editor web bundle (app/) and ZIP
 #   3. Builds a clean-extract-verified source archive
 #   4. Generates a CycloneDX 1.5 SBOM
 #   5. Generates release-wide SHA-256 checksums
@@ -11,11 +11,15 @@
 #   8. Validates all 10 assets and creates a draft GitHub Release
 #
 # What it does NOT do (operator handles):
-#   - Bumping versions (8 stamps in Cargo.toml files)
+#   - Bumping versions (the app/Cargo.toml stamp)
 #   - Running `xtask changelog`
 #   - Tagging and pushing
-#   - Cloudflare Pages deployment
 #   - Publishing the draft release
+#
+# The Cloudflare Pages deploy of the release bundle (review branch +
+# production) happens inside the release job — production tag pushes
+# only — and the draft release notes carry both the live and the
+# review-preview links for fast testing.
 #
 # Setup: ensure `CLOUDFLARE_API_TOKEN` is set in repo secrets for
 # `wrangler pages deploy` if the deploy step is uncommented below.
@@ -112,23 +116,12 @@ jobs:
       - name: Install wasm32 target
         run: rustup target add wasm32-unknown-unknown
 
-      - name: Install trunk
-        # `dist --web` shells out to `trunk build --release`; without it
-        # the web bundle step dies with "trunk not on PATH".
-        run: cargo install trunk --locked
-
-      - name: Verify headless Chrome
-        # ubuntu-24.04 runner images provide Google Chrome. Ubuntu's
-        # chromium-browser package is only a Snap-transition package.
-        run: |
-          if command -v google-chrome-stable >/dev/null 2>&1; then
-            google-chrome-stable --version
-          elif command -v google-chrome >/dev/null 2>&1; then
-            google-chrome --version
-          else
-            echo "::error::headless Chrome is required for the dist --web bridge smoke"
-            exit 1
-          fi
+      - name: Install wasm-bindgen-cli
+        # The release web bundle is the merged CS6 editor in app/, built
+        # the same way as the pages deploy: cargo + wasm-bindgen, no
+        # trunk and no headless Chrome (the xtask --web bridge smoke
+        # belongs to the legacy web/ bundle, not this release path).
+        run: cargo install wasm-bindgen-cli --locked --version 0.2.130
 
       - name: Build native artifacts (Debian 12 glibc)
         # The native artifacts must link against the glibc of the platform
@@ -176,18 +169,25 @@ jobs:
               /dist/firecraft_*.deb "" /fixtures/composed.fw.png
           '
 
-      - name: Stamp web version.json
-        # The wasm bundle's version.json is copied verbatim from
-        # web/ by trunk; overwrite it in the tag's checkout so the
-        # release bundle always carries the release's own build info.
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
+      - name: Build the app web bundle
+        # The release web artifact is the merged CS6 editor in app/ (the
+        # same bundle the Pages deploy ships), not the legacy xtask
+        # dist/web path. BUILD-INFO.txt carries the version and source
+        # revision; it is grepped at verify time, so it is written here.
+        working-directory: app
         run: |
-          printf '{"version": "%s", "commit": "%s", "build": "%s"}\n' \
-            "$VERSION" "${{ github.sha }}" "$(date +%F)" > web/version.json
-
-      - name: Build web bundle
-        run: cargo run --quiet --package xtask -- dist --web
+          set -euo pipefail
+          version="$(../scripts/version.sh)"
+          cargo build --locked --release --target wasm32-unknown-unknown
+          rm -rf dist/wasm
+          mkdir -p dist/wasm
+          wasm-bindgen --out-dir dist/wasm --target web --no-typescript \
+            target/wasm32-unknown-unknown/release/firecraft.wasm
+          cp favicon.png index.html dist/wasm/
+          printf 'FireCraft %s\nsource: %s\n' "$version" "$(git rev-parse HEAD)" > dist/wasm/BUILD-INFO.txt
+          test -s dist/wasm/index.html
+          test -s dist/wasm/firecraft.js
+          test -s dist/wasm/firecraft_bg.wasm
 
       - name: Build source archive
         # git archive of the checkout's HEAD (the tag SHA), verified by
@@ -205,9 +205,9 @@ jobs:
           # The zip name must match the checksum step's path exactly —
           # the artifacts are named by the version they carry, without
           # the tag's "v" prefix.
-          cd dist/web
-          zip -qr "../firecraft-web-${VERSION}.zip" .
-          cd ../..
+          cd app/dist/wasm
+          zip -qr "../../dist/firecraft-web-${VERSION}.zip" .
+          cd ../../..
 
       - name: Generate checksums
         run: |
@@ -456,9 +456,9 @@ jobs:
           npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web --branch=main
           review_url="https://${review_branch}.firecraft-web.pages.dev/"
           for url in "$review_url" "https://firecraft-web.pages.dev/"; do
-            served_version=$(curl -fsSL "${url}version.json" | jq -r .version)
-            if [ "$served_version" != "$VERSION" ]; then
-              echo "::error::${url}version.json carries ${served_version}, not ${VERSION}"
+            served_info=$(curl -fsSL "${url}BUILD-INFO.txt")
+            if ! echo "$served_info" | grep -Fx "FireCraft $VERSION" >/dev/null; then
+              echo "::error::${url}BUILD-INFO.txt does not carry FireCraft $VERSION"
               exit 1
             fi
           done
