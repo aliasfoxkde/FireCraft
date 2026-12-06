@@ -4446,3 +4446,16 @@ reported), the climb board's S12 cell, the compiler pin (wasm job 1.100.0 vs
 - Added the real workspace screenshot (docs/img/screenshot-preview.png, site/assets/) to the README and the landing page, with honest captions ("IN PROGRESS" → "LIVE"; "A VECTOR FOX" → "THE FLAME MARK").
 - Landing page: hero/release CTAs open the live app (aliasfoxkde.github.io/FireCraft/app/) with downloads as a side action; nav carries the App link; release assets now group by OS under icon cards (Windows/macOS/Linux/Web · WASM/CLI), checksums and source archives excluded; Linux files nest under one card; release-note/h3 text wraps instead of overflowing.
 - Tests: tests/site-release-loader.test.mjs rewritten for the main-repo canonical URLs and the new categorizeAsset contract (Linux group, checksum/source exclusion, CLI group); 6/6 pass. `cargo check -p app --offline` clean (13.6s).
+
+## 2026-12-06 — v0.3.16 release publish + merged-editor WASM deploy
+- Published the v0.3.16 draft release (id 470993283): set draft=false, name="v0.3.16". Release is now the latest release (v0.3.14 was Latest).
+- Verified the published release assets: RELEASE_SHA256.txt downloadable; asset digests shipped with the release.
+- Built app/ at the release tag (main worktree build = f62124d9 source changed logo/favicon; built in a detached worktree at v0.3.16 = 49e1ebfa, wasm-bindgen --target web --no-typescript).
+- Deployed the merged CS6 editor bundle to Cloudflare Pages: wasm-review-v0-3-16 (hash fd2ce286) and production main (hash 5e49d8ff). Both URLs now serve "FireCraft 0.3.16, source: 49e1ebfa" with HTTP 200; BUILD-INFO.txt verified on both.
+- Updated the published release notes Live URL from the stale trunk-bundle hash (d0a21543) to 5e49d8ff; Review preview URL unchanged.
+- Note: firecraft-web.pages.dev serves app/ (merged CS6 shell) as the release notes claim; the legacy trunk-bundle path still exists under web/ and xtask dist --web.
+- Found and fixed the branding-gate failure on PR #209: icon-survey doc was stale after the flame re-render; regenerated docs/planning/generated/icon-resources-survey.md (013af075).
+- Release workflow updated to build the app/ web bundle (app/ Cargo + wasm-bindgen, BUILD-INFO.txt) — the same artifact the Pages deploy ships — and committed with the devlog entry.
+- 2026-12-06 — branding re-render fix (34c4192f): the flame SVG carried vector-editor chrome (Bézier anchors, curve handles); replaced with the flame path + gradient only and re-rendered all PNGs/ICO via cairosvg (magick MSVG is broken). README/site alt text corrected. Branding PR #209 already open with the fixed commit (head 34c4192f).
+- Also unlinked the FireCraft-CraftAnything-Experiment upstream remote from this repo (manual reference only).
+- Browser-relay verification of the live app timed out twice (60s and 120s opens); curl-based verification (index.html, firecraft.js, wasm, BUILD-INFO.txt, 200s) is green. Visual check left to the operator.
