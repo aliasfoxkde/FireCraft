@@ -1753,6 +1753,7 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
     }
     egui::ScrollArea::vertical()
         .id_salt(("dock_scroll", zone as u8))
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
             for idx in indices {
                 panels::panel_group_widget(ui, app, idx, false);

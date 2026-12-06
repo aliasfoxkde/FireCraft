@@ -1699,19 +1699,24 @@ fn draw_rulers(
         }
     };
 
+    let h_painter = painter.with_clip_rect(strip_h);
     let start_x = ((rect.left() - origin.x) / (step_px * zoom)).floor() as i64;
     let end_x = ((rect.right() - origin.x) / (step_px * zoom)).ceil() as i64;
     for i in start_x..=end_x {
         let x = origin.x + i as f32 * step_px * zoom;
         if x >= strip_h.left() + RULER && x <= strip_h.right() {
-            painter.vline(x, strip_h.top()..=strip_h.bottom(), major_line);
-            painter.text(
-                pos2(x + 2.0, strip_h.top() + 1.0),
-                Align2::LEFT_TOP,
-                fmt_val(i as f32 * unit_step),
-                FontId::proportional(8.5),
-                palette.text_dim,
-            );
+            h_painter.vline(x, strip_h.top()..=strip_h.bottom(), major_line);
+            let label = fmt_val(i as f32 * unit_step);
+            // Skip tick labels that would clip against the right edge of the ruler strip.
+            if x + 2.0 + (label.len() as f32 * 5.2) <= strip_h.right() - 2.0 {
+                h_painter.text(
+                    pos2(x + 2.0, strip_h.top() + 1.0),
+                    Align2::LEFT_TOP,
+                    label,
+                    FontId::proportional(8.5),
+                    palette.text_dim,
+                );
+            }
         }
         // Fractional sub-ticks
         if step_px * zoom >= 24.0 {
@@ -1727,7 +1732,7 @@ fn draw_rulers(
                 } else {
                     4.0
                 };
-                painter.vline(
+                h_painter.vline(
                     sx,
                     (strip_h.bottom() - tick_h)..=strip_h.bottom(),
                     minor_line,
@@ -1736,19 +1741,22 @@ fn draw_rulers(
         }
     }
 
+    let v_painter = painter.with_clip_rect(strip_v);
     let start_y = ((rect.top() - origin.y) / (step_px * zoom)).floor() as i64;
     let end_y = ((rect.bottom() - origin.y) / (step_px * zoom)).ceil() as i64;
     for i in start_y..=end_y {
         let y = origin.y + i as f32 * step_px * zoom;
         if y >= strip_v.top() + RULER && y <= strip_v.bottom() {
-            painter.hline(strip_v.left()..=strip_v.right(), y, major_line);
-            painter.text(
-                pos2(strip_v.left() + 2.0, y + 1.0),
-                Align2::LEFT_TOP,
-                fmt_val(i as f32 * unit_step),
-                FontId::proportional(8.0),
-                palette.text_dim,
-            );
+            v_painter.hline(strip_v.left()..=strip_v.right(), y, major_line);
+            if y + 10.0 <= strip_v.bottom() - 2.0 {
+                v_painter.text(
+                    pos2(strip_v.left() + 2.0, y + 1.0),
+                    Align2::LEFT_TOP,
+                    fmt_val(i as f32 * unit_step),
+                    FontId::proportional(8.0),
+                    palette.text_dim,
+                );
+            }
         }
         if step_px * zoom >= 24.0 {
             for s in 1..subs {
