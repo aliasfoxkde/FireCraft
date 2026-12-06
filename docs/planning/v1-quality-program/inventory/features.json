@@ -1,0 +1,797 @@
+{
+  "schema_version": 1,
+  "features": [
+    {
+      "id": "TOOL-SELECT",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Select",
+      "defects": []
+    },
+    {
+      "id": "TOOL-SUBSELECT",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Subselect",
+      "defects": []
+    },
+    {
+      "id": "TOOL-SCALE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Scale",
+      "defects": []
+    },
+    {
+      "id": "TOOL-MARQUEE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Marquee",
+      "defects": []
+    },
+    {
+      "id": "TOOL-OVALMARQUEE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::OvalMarquee",
+      "defects": []
+    },
+    {
+      "id": "TOOL-LASSO",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Lasso",
+      "defects": []
+    },
+    {
+      "id": "TOOL-WAND",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Wand",
+      "defects": []
+    },
+    {
+      "id": "TOOL-CROP",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Crop",
+      "defects": []
+    },
+    {
+      "id": "TOOL-HAND",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Hand",
+      "defects": []
+    },
+    {
+      "id": "TOOL-ZOOM",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Zoom",
+      "defects": []
+    },
+    {
+      "id": "TOOL-FIT",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Fit",
+      "defects": []
+    },
+    {
+      "id": "TOOL-BRUSH",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Brush",
+      "defects": []
+    },
+    {
+      "id": "TOOL-PENCIL",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Pencil",
+      "defects": []
+    },
+    {
+      "id": "TOOL-ERASER",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Eraser",
+      "defects": []
+    },
+    {
+      "id": "TOOL-BLUR",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Blur",
+      "defects": []
+    },
+    {
+      "id": "TOOL-SHARPEN",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Sharpen",
+      "defects": []
+    },
+    {
+      "id": "TOOL-DODGE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Dodge",
+      "defects": []
+    },
+    {
+      "id": "TOOL-BURN",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Burn",
+      "defects": []
+    },
+    {
+      "id": "TOOL-STAMP",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Stamp",
+      "defects": []
+    },
+    {
+      "id": "TOOL-REPLACECOLOR",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::ReplaceColor",
+      "defects": []
+    },
+    {
+      "id": "TOOL-REDEYE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::RedEye",
+      "defects": []
+    },
+    {
+      "id": "TOOL-LINE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Line",
+      "defects": []
+    },
+    {
+      "id": "TOOL-RECTANGLE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Rectangle",
+      "defects": []
+    },
+    {
+      "id": "TOOL-ROUNDEDRECT",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::RoundedRect",
+      "defects": []
+    },
+    {
+      "id": "TOOL-ELLIPSE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Ellipse",
+      "defects": []
+    },
+    {
+      "id": "TOOL-POLYGON",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Polygon",
+      "defects": []
+    },
+    {
+      "id": "TOOL-STAR",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Star",
+      "defects": []
+    },
+    {
+      "id": "TOOL-PATH",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Path",
+      "defects": []
+    },
+    {
+      "id": "TOOL-FREEFORM",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Freeform",
+      "defects": []
+    },
+    {
+      "id": "TOOL-KNIFE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Knife",
+      "defects": []
+    },
+    {
+      "id": "TOOL-TEXT",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Text",
+      "defects": []
+    },
+    {
+      "id": "TOOL-SLICE",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Slice",
+      "defects": []
+    },
+    {
+      "id": "TOOL-HOTSPOT",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Hotspot",
+      "defects": []
+    },
+    {
+      "id": "TOOL-PICKER",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Picker",
+      "defects": []
+    },
+    {
+      "id": "TOOL-FILL",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Fill",
+      "defects": []
+    },
+    {
+      "id": "TOOL-GRADIENT",
+      "family": "tools",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::Tool::Gradient",
+      "defects": []
+    },
+    {
+      "id": "PANEL-OPTIMIZE",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Optimize",
+      "defects": []
+    },
+    {
+      "id": "PANEL-HISTORY",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::History",
+      "defects": []
+    },
+    {
+      "id": "PANEL-ALIGN",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Align",
+      "defects": []
+    },
+    {
+      "id": "PANEL-PATH",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Path",
+      "defects": []
+    },
+    {
+      "id": "PANEL-PAGES",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Pages",
+      "defects": []
+    },
+    {
+      "id": "PANEL-STATES",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::States",
+      "defects": []
+    },
+    {
+      "id": "PANEL-LAYERS",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Layers",
+      "defects": []
+    },
+    {
+      "id": "PANEL-STYLES",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Styles",
+      "defects": []
+    },
+    {
+      "id": "PANEL-COLORPALETTE",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::ColorPalette",
+      "defects": []
+    },
+    {
+      "id": "PANEL-COLORMIXER",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::ColorMixer",
+      "defects": []
+    },
+    {
+      "id": "PANEL-SWATCHES",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Swatches",
+      "defects": []
+    },
+    {
+      "id": "PANEL-INFO",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Info",
+      "defects": []
+    },
+    {
+      "id": "PANEL-SPECIALCHARS",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::SpecialChars",
+      "defects": []
+    },
+    {
+      "id": "PANEL-IMAGEEDITING",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::ImageEditing",
+      "defects": []
+    },
+    {
+      "id": "PANEL-AUTOSHAPES",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::AutoShapes",
+      "defects": []
+    },
+    {
+      "id": "PANEL-AUTOSHAPEPROPS",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::AutoShapeProps",
+      "defects": []
+    },
+    {
+      "id": "PANEL-DOCUMENTLIBRARY",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::DocumentLibrary",
+      "defects": []
+    },
+    {
+      "id": "PANEL-COMMONLIBRARY",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::CommonLibrary",
+      "defects": []
+    },
+    {
+      "id": "PANEL-CSSPROPERTIES",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::CssProperties",
+      "defects": []
+    },
+    {
+      "id": "PANEL-URL",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Url",
+      "defects": []
+    },
+    {
+      "id": "PANEL-BEHAVIORS",
+      "family": "panels",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/app.rs::PanelId::Behaviors",
+      "defects": []
+    },
+    {
+      "id": "MENU-FILE",
+      "family": "menus",
+      "priority": "P0",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::File",
+      "defects": []
+    },
+    {
+      "id": "MENU-EDIT",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Edit",
+      "defects": []
+    },
+    {
+      "id": "MENU-VIEW",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::View",
+      "defects": []
+    },
+    {
+      "id": "MENU-SELECT",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Select",
+      "defects": []
+    },
+    {
+      "id": "MENU-MODIFY",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Modify",
+      "defects": []
+    },
+    {
+      "id": "MENU-TEXT",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Text",
+      "defects": []
+    },
+    {
+      "id": "MENU-COMMANDS",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Commands",
+      "defects": []
+    },
+    {
+      "id": "MENU-FILTERS",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Filters",
+      "defects": []
+    },
+    {
+      "id": "MENU-WINDOW",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Window",
+      "defects": []
+    },
+    {
+      "id": "MENU-HELP",
+      "family": "menus",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/menus.rs::MENU_TITLES::Help",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-ABOUT_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::about_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-AI_CHAT_WIDGET",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::ai_chat_widget",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-AI_SETTINGS_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::ai_settings_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-CANVAS_SIZE_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::canvas_size_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-COMMAND_PALETTE_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::command_palette_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-CUSTOM_THEME_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::custom_theme_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-HTML_SETUP_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::html_setup_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-NEW_DOCUMENT_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::new_document_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-PAGE_SETUP_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::page_setup_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-QUIT_CONFIRM_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::quit_confirm_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-SAVED_COMMANDS_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::saved_commands_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-STARTUP_SPLASH",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::startup_splash",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-UNSAVED_CHANGES_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::unsaved_changes_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-UPDATE_DIALOG",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::update_dialog",
+      "defects": []
+    },
+    {
+      "id": "DIALOG-WELCOME_OVERLAY",
+      "family": "dialogs",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/dialogs/mod.rs::welcome_overlay",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-PNG",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Png",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-JPEG",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Jpeg",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-GIF",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Gif",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-WEBP",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::WebP",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-TIFF",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Tiff",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-BMP",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Bmp",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-ICO",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Ico",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-SVG",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Svg",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-HTML",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Html",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-AVIF",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Avif",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-HEIC",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Heic",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-PSD",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Psd",
+      "defects": []
+    },
+    {
+      "id": "FORMAT-AI",
+      "family": "formats",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/formats.rs::Format::Ai",
+      "defects": []
+    },
+    {
+      "id": "CHROME-GITHUB-ICON",
+      "family": "chrome",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/layout/chrome.rs",
+      "defects": []
+    },
+    {
+      "id": "CHROME-FC-BADGE",
+      "family": "chrome",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/layout/chrome.rs",
+      "defects": []
+    },
+    {
+      "id": "CHROME-TOOL-PALETTE-SPACING",
+      "family": "chrome",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/panels/tools.rs",
+      "defects": []
+    },
+    {
+      "id": "CHROME-MOBILE-VERSION-SWITCHER",
+      "family": "chrome",
+      "priority": "P1",
+      "status": "UNAUDITED",
+      "source_ref": "app/src/layout/chrome.rs",
+      "defects": []
+    }
+  ]
+}
