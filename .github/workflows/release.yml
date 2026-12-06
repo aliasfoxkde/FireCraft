@@ -176,6 +176,16 @@ jobs:
               /dist/firecraft_*.deb "" /fixtures/composed.fw.png
           '
 
+      - name: Stamp web version.json
+        # The wasm bundle's version.json is copied verbatim from
+        # web/ by trunk; overwrite it in the tag's checkout so the
+        # release bundle always carries the release's own build info.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          printf '{"version": "%s", "commit": "%s", "build": "%s"}\n' \
+            "$VERSION" "${{ github.sha }}" "$(date +%F)" > web/version.json
+
       - name: Build web bundle
         run: cargo run --quiet --package xtask -- dist --web
 
@@ -441,7 +451,17 @@ jobs:
           mkdir -p dist/web
           unzip -q "artifacts/firecraft-web-${VERSION}.zip" -d dist/web
           test -s dist/web/*.wasm
+          review_branch="wasm-review-v$(echo "$VERSION" | tr '.' '-')"
+          npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web --branch="$review_branch"
           npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web --branch=main
+          review_url="https://${review_branch}.firecraft-web.pages.dev/"
+          for url in "$review_url" "https://firecraft-web.pages.dev/"; do
+            served_version=$(curl -fsSL "${url}version.json" | jq -r .version)
+            if [ "$served_version" != "$VERSION" ]; then
+              echo "::error::${url}version.json carries ${served_version}, not ${VERSION}"
+              exit 1
+            fi
+          done
           # Resolve the live URL for the deployment this run just cut.
           # Pages' per-hash deployment URL is the only stable record of
           # what is live; write it into the draft release's notes so
@@ -450,6 +470,7 @@ jobs:
             -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             | jq -r '[.result[] | select(.environment == "production")] | .[0].url // ""')
           if [ -z "$url" ]; then echo "::error::no production deployment URL returned by the Pages API"; exit 1; fi
-          { cat "docs/releases/${TAG}.md"; echo; echo "**Live (hash-keyed):** <${url}>"; } > /tmp/release-body.md
+          { cat "docs/releases/${TAG}.md"; echo; echo "**Live (hash-keyed):** <${url}>"; echo "**Review preview:** <${review_url}>"; } > /tmp/release-body.md
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/release-body.md
+          echo "review preview: $review_url"
           echo "live URL: $url"
