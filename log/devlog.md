@@ -4423,3 +4423,26 @@ reported), the climb board's S12 cell, the compiler pin (wasm job 1.100.0 vs
 - Red/green: site test initially failed on obsolete `firecraft-site`; final suite 10/10 pass. `actionlint` and `git diff --check` pass.
 - Manually deployed the first preview to `https://marketing-review-v0-3-5.firecraft-web.pages.dev`; landing page, extensions page, CSS and logo return HTTP 200. Production app branch was not changed.
 - Added the already verified deployment credential as the GitHub Actions secret after the first post-merge run showed that secret was missing. Follow-up workflow PR will verify the stable preview deployment path.
+
+## 2026-12-06 — review-preview release pipeline fix (v0.3.16 re-cut)
+- Root cause of the broken release: `release.yml` only deployed the
+  production Pages branch, so the versioned review preview branch 404'd;
+  `web/version.json` was stale (0.2.5) inside the shipped bundle.
+- ci(release): deploy the web bundle to `wasm-review-v<version>` in
+  addition to main, verify both URLs serve the release version, stamp
+  web/version.json in the tag checkout, and carry both links in the
+  draft release body (Live hash-keyed + Review preview).
+- v0.3.16 re-cut: deleted the stale draft release and tag (never
+  published), re-tagged at merged main (49e1ebfa), pushed tag; workflow
+  succeeded; the draft release now carries both links and the review
+  preview serves version 0.3.16 (commit 49e1ebfa, 2026-12-06).
+- PRs #207 (release.yml fix) and #208 (notes bullet) merged via rebase.
+- CodeQL "Analyze Rust" is failing on main/all branches (systemic); not
+  caused by this change. The `gate` check passes.
+
+## 2026-12-06 — branding re-render + landing-page refresh (v0.3.16 prep)
+- Cleaned the approved brand SVG (red-background render, transparent drop via connected red components, crop to content) and re-rendered all transparent icon exports: README/site mark (512), favicons (128), app assets (512/128),hicolor 256, embedded app logo (256).
+- Deleted `assets/branding/firecraft-approved-master.png`; README/ATTRIBUTION now point at the SVG source.
+- Added the real workspace screenshot (docs/img/screenshot-preview.png, site/assets/) to the README and the landing page, with honest captions ("IN PROGRESS" → "LIVE"; "A VECTOR FOX" → "THE FLAME MARK").
+- Landing page: hero/release CTAs open the live app (aliasfoxkde.github.io/FireCraft/app/) with downloads as a side action; nav carries the App link; release assets now group by OS under icon cards (Windows/macOS/Linux/Web · WASM/CLI), checksums and source archives excluded; Linux files nest under one card; release-note/h3 text wraps instead of overflowing.
+- Tests: tests/site-release-loader.test.mjs rewritten for the main-repo canonical URLs and the new categorizeAsset contract (Linux group, checksum/source exclusion, CLI group); 6/6 pass. `cargo check -p app --offline` clean (13.6s).
