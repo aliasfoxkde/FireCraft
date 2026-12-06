@@ -227,12 +227,12 @@ The GUI and automation interfaces are intended to drive the same engine commands
 
 ## Brand and assets
 
-FireCraft uses the approved flame artwork as its single visual identity. The same supplied image—with its red-to-orange flame gradient, blue Bézier nodes and handles, gradient-direction indicator, and transparent background—is reused throughout the project. The README, website, favicon, and desktop application icon use identical artwork; there are no separately redrawn logo variants.
+FireCraft uses the approved flame artwork as its single visual identity. The same red-to-orange flame gradient on a transparent background is reused throughout the project. The README, website, favicon, and desktop application icon use identical artwork; there are no separately redrawn logo variants.
 
-The canonical vector artwork is stored at [`assets/branding/firecraft-brand-study.svg`](assets/branding/firecraft-brand-study.svg) (designed in Adobe Illustrator). The README, website, favicon, and desktop application icons are transparent exports rendered from that same SVG — one source, no separately redrawn variants.
+The canonical vector artwork is stored at [`assets/branding/firecraft-brand-study.svg`](assets/branding/firecraft-brand-study.svg) — a single red-to-orange flame path. The README, website, favicon, and desktop application icons are transparent exports rendered from that same SVG — one source, no separately redrawn variants.
 
 <p align="center">
-  <img src="docs/img/logo.png" alt="The approved FireCraft flame artwork shown in vector-editing mode, with Bézier nodes, curve handles, and gradient direction controls" width="256" />
+  <img src="docs/img/logo.png" alt="FireCraft flame mark" width="256" />
 </p>
 
 Third-party assets must retain their license notices and be recorded in [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md). FireCraft's source is licensed under Apache-2.0.
