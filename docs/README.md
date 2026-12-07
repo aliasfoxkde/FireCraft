@@ -1,5 +1,10 @@
 # FireCraft documentation
 
+> **Canonical entry points (reconciled 2026-12-07):**
+> - **End-user docs:** [`site/documentation/`](../site/documentation/index.html) · [Tutorials](wiki/Tutorials.md) · [Published Wiki](https://github.com/aliasfoxkde/FireCraft/wiki) · [SDK (`sdk/`)](../sdk/README.md)
+> - **Engineering & status:** [`../AGENTS.md`](../AGENTS.md) · [Task Board](TASKS.md) · [Architecture & Quality Report (2026-12-07)](audits/ARCHITECTURE-AND-QUALITY-REPORT-2026-12-07.md)
+> - **Historical planning:** `PLAN.md`, `POST-MVP-*.md`, and `history/` are kept as archive context; [`TASKS.md`](TASKS.md) and [`NEXT.md`](NEXT.md) are the live ledgers.
+
 This page is the documentation map. Start with the overview that matches your goal, then follow its links into the detailed reference.
 
 ## Choose a path
