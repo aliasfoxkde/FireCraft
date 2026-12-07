@@ -233,8 +233,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 } else {
                     egui::Panel::right("dock")
                         .default_size(260.0)
-                        .min_size(240.0)
-                        .max_size(300.0)
+                        .min_size(210.0)
+                        .max_size(540.0)
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
@@ -243,6 +243,21 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         )
                         .show(ui, |ui| right_dock(ui, app))
                 };
+                if !app.right_dock_collapsed
+                    && ui.input(|i| {
+                        i.pointer
+                            .button_double_clicked(egui::PointerButton::Primary)
+                    })
+                    && ui.ctx().pointer_latest_pos().is_some_and(|pos| {
+                        (pos.x - resp.response.rect.left()).abs() <= 6.0
+                            && resp.response.rect.y_range().contains(pos.y)
+                    })
+                {
+                    ui.ctx().memory_mut(|m| {
+                        m.data
+                            .remove::<egui::containers::panel::PanelState>(resp.response.id)
+                    });
+                }
                 right_outer_rect = Some(resp.response.rect);
             }
             crate::app::ToolsDockMode::Left => {
@@ -259,8 +274,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 } else {
                     egui::Panel::left("dock_on_left")
                         .default_size(260.0)
-                        .min_size(240.0)
-                        .max_size(300.0)
+                        .min_size(210.0)
+                        .max_size(540.0)
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
@@ -269,6 +284,21 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         )
                         .show(ui, |ui| right_dock(ui, app))
                 };
+                if !app.right_dock_collapsed
+                    && ui.input(|i| {
+                        i.pointer
+                            .button_double_clicked(egui::PointerButton::Primary)
+                    })
+                    && ui.ctx().pointer_latest_pos().is_some_and(|pos| {
+                        (pos.x - resp.response.rect.right()).abs() <= 6.0
+                            && resp.response.rect.y_range().contains(pos.y)
+                    })
+                {
+                    ui.ctx().memory_mut(|m| {
+                        m.data
+                            .remove::<egui::containers::panel::PanelState>(resp.response.id)
+                    });
+                }
                 right_outer_rect = Some(resp.response.rect);
             }
             crate::app::ToolsDockMode::Floating => {
@@ -526,23 +556,35 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         let released = ui.input(|i| !i.pointer.primary_down());
         if !released && let Some(pos) = pointer_pos {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-            let (width, height, titles) = app
+            let (width, height, titles, active_panel) = app
                 .panel_groups
                 .iter()
                 .find(|g| g.id == dragged_gid)
                 .map(|g| {
+                    let active = g
+                        .tabs
+                        .get(g.active_tab)
+                        .copied()
+                        .or_else(|| g.tabs.first().copied())
+                        .unwrap_or(crate::app::PanelId::Layers);
                     (
                         g.floating_width.clamp(180.0, 360.0),
                         FireCraft::panel_group_height(g),
                         g.tabs.iter().map(|t| t.title().to_string()).collect(),
+                        active,
                     )
                 })
-                .unwrap_or((260.0, 160.0, vec!["Panel".to_string()]));
+                .unwrap_or((
+                    260.0,
+                    160.0,
+                    vec!["Panel".to_string()],
+                    crate::app::PanelId::Layers,
+                ));
             let ghost_r = egui::Rect::from_min_size(
                 pos - Vec2::new(width * 0.5, 10.0),
                 Vec2::new(width, height),
             );
-            draw_widget_drag_ghost(ui, app, ghost_r, &titles);
+            draw_widget_drag_ghost(ui, app, ghost_r, &titles, active_panel);
         }
         if released {
             app.dragging_group = None;
@@ -629,7 +671,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 pos - Vec2::new(width * 0.5, 10.0),
                 Vec2::new(width, height),
             );
-            draw_widget_drag_ghost(ui, app, ghost_r, &[dragged.title().to_string()]);
+            draw_widget_drag_ghost(ui, app, ghost_r, &[dragged.title().to_string()], dragged);
         }
         if released {
             app.dragging_panel = None;
@@ -1158,78 +1200,80 @@ fn seed_floating_area_state(
     ctx.memory_mut(|m| m.areas_mut().set_state(layer_id, state));
 }
 
-/// Full-widget drag preview: a translucent facsimile of the panel header, tabs, and body so the
-/// user sees the whole object moving, while the real window stays in place until drop.
-fn draw_widget_drag_ghost(ui: &Ui, app: &FireCraft, rect: egui::Rect, titles: &[String]) {
+/// Live dragged panel preview: renders the real panel header (clipped tabs) and live panel body
+/// under the cursor while dragging so the user sees the actual widget moving.
+fn draw_widget_drag_ghost(
+    ui: &Ui,
+    app: &mut FireCraft,
+    rect: egui::Rect,
+    titles: &[String],
+    active_panel: crate::app::PanelId,
+) {
     let p = app.palette;
-    let fg = ui.ctx().layer_painter(egui::LayerId::new(
-        egui::Order::Tooltip,
-        ui.make_persistent_id("widget_drag_ghost"),
-    ));
-    fg.rect_filled(
-        rect.translate(Vec2::new(3.0, 4.0)),
-        2.0,
-        egui::Color32::from_black_alpha(70),
-    );
-    fg.rect_filled(rect, 2.0, p.panel.gamma_multiply(0.93));
-    fg.rect_stroke(
-        rect,
-        2.0,
-        egui::Stroke::new(1.5, p.accent),
-        egui::StrokeKind::Inside,
-    );
-    let header = egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 22.0));
-    fg.rect_filled(header, 2.0, p.panel_alt.gamma_multiply(0.96));
-    fg.line_segment(
-        [header.left_bottom(), header.right_bottom()],
-        egui::Stroke::new(1.0, p.stroke),
-    );
-    let mut x = header.left() + 8.0;
-    for (i, title) in titles.iter().take(4).enumerate() {
-        let tw = (title.len() as f32 * 5.4 + 12.0).min(96.0);
-        let tab_r = egui::Rect::from_min_size(
-            egui::pos2(x, header.top() + 2.0),
-            Vec2::new(tw, header.height() - 3.0),
-        );
-        if i == 0 {
-            fg.rect_filled(tab_r, 0.0, p.panel);
-            fg.line_segment(
-                [tab_r.left_top(), tab_r.right_top()],
-                egui::Stroke::new(1.5, p.accent),
-            );
-        }
-        fg.text(
-            tab_r.center(),
-            egui::Align2::CENTER_CENTER,
-            title,
-            egui::FontId::proportional(10.0),
-            if i == 0 { p.text } else { p.text_dim },
-        );
-        x += tw + 2.0;
-    }
-    let body = rect.shrink2(Vec2::new(4.0, 0.0));
-    let body_top = header.bottom() + 6.0;
-    if rect.height() > 48.0 {
-        for row in 0..4 {
-            let y = body_top + row as f32 * 15.0;
-            if y > rect.bottom() - 10.0 {
-                break;
-            }
-            let w = (body.width() * (0.8 - row as f32 * 0.12)).max(40.0);
-            fg.rect_filled(
-                egui::Rect::from_min_size(egui::pos2(body.left() + 6.0, y), Vec2::new(w, 7.0)),
-                0.0,
-                p.well.gamma_multiply(0.85),
-            );
-        }
-        fg.text(
-            egui::pos2(rect.center().x, rect.bottom() - 12.0),
-            egui::Align2::CENTER_CENTER,
-            "Drop on a tab bar to group · edge to dock · elsewhere to float",
-            egui::FontId::proportional(9.5),
-            p.text_dim,
-        );
-    }
+    egui::Area::new(ui.make_persistent_id("widget_drag_live_preview"))
+        .interactable(false)
+        .order(egui::Order::Tooltip)
+        .fixed_pos(rect.min)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::new()
+                .fill(p.panel)
+                .stroke(egui::Stroke::new(1.5, p.accent))
+                .show(ui, |ui| {
+                    ui.set_min_size(rect.size());
+                    ui.set_max_size(rect.size());
+                    ui.spacing_mut().item_spacing = Vec2::ZERO;
+                    let (header, _) =
+                        ui.allocate_exact_size(Vec2::new(rect.width(), 22.0), egui::Sense::hover());
+                    let h_painter = ui.painter().with_clip_rect(header);
+                    h_painter.rect_filled(header, 0.0, p.panel_alt);
+                    h_painter.line_segment(
+                        [header.left_bottom(), header.right_bottom()],
+                        egui::Stroke::new(1.0, p.stroke),
+                    );
+                    let mut x = header.left() + 8.0;
+                    for (i, title) in titles.iter().take(4).enumerate() {
+                        let avail = (header.right() - 6.0 - x).max(0.0);
+                        if avail < 24.0 {
+                            break;
+                        }
+                        let tw = (title.len() as f32 * 5.6 + 12.0).min(88.0).min(avail);
+                        let tab_r = egui::Rect::from_min_size(
+                            egui::pos2(x, header.top() + 2.0),
+                            Vec2::new(tw, header.height() - 3.0),
+                        );
+                        if i == 0 {
+                            h_painter.rect_filled(tab_r, 0.0, p.panel);
+                            h_painter.line_segment(
+                                [tab_r.left_top(), tab_r.right_top()],
+                                egui::Stroke::new(1.5, p.accent),
+                            );
+                        }
+                        h_painter.text(
+                            tab_r.center(),
+                            egui::Align2::CENTER_CENTER,
+                            title,
+                            egui::FontId::proportional(10.0),
+                            if i == 0 { p.text } else { p.text_dim },
+                        );
+                        x += tw + 2.0;
+                    }
+                    let body_h = (rect.height() - 24.0).max(36.0);
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(rect.width(), body_h),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            ui.set_clip_rect(ui.available_rect_before_wrap());
+                            egui::Frame::NONE
+                                .inner_margin(egui::Margin::symmetric(8, 6))
+                                .show(ui, |ui| {
+                                    ui.push_id(("drag_live_body", active_panel), |ui| {
+                                        panels::render_panel_by_id(ui, app, active_panel);
+                                    });
+                                });
+                        },
+                    );
+                });
+        });
 }
 
 fn panel_mini_icon(id: crate::app::PanelId) -> icons::Icon {

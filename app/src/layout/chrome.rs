@@ -547,8 +547,10 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
 
     if !collapsed {
         // Slim resize grip owned by the app so the height survives content re-measurement.
-        let (grip, grip_resp) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), 4.0), Sense::drag());
+        let (grip, grip_resp) = ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), 4.0),
+            Sense::click_and_drag(),
+        );
         if grip_resp.hovered() || grip_resp.dragged() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
             ui.painter().line_segment(
@@ -556,12 +558,15 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
                 egui::Stroke::new(1.0, palette.accent),
             );
         }
+        if grip_resp.double_clicked() {
+            app.bottom_height = 128.0;
+        }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
             app.bottom_height = (app.bottom_height - dy).clamp(118.0, 340.0);
             ui.ctx().request_repaint();
         }
-        grip_resp.on_hover_text("Drag to resize the Properties inspector");
+        grip_resp.on_hover_text("Drag to resize · double-click to reset height");
     }
 
     let (toggle, _collapse_rect) = panels::panel_collapsible(

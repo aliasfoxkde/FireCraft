@@ -25,13 +25,14 @@
 
 | Section | Document | Summary |
 |---|---|---|
-| **Getting Started** | [Usage Guide](docs/USAGE.md) | Launch, keyboard shortcuts, CLI, browser bridge, MCP |
+| **Getting Started** | [Usage Guide](docs/USAGE.md) · [Tutorials](docs/tutorials/getting-started.md) | Launch, keyboard shortcuts, CLI, browser bridge, MCP |
+| **Wiki** | [FireCraft Wiki](https://github.com/aliasfoxkde/FireCraft/wiki) | Community guides, workflows, format notes, and troubleshooting |
 | **Features** | [Features](docs/FEATURES.md) | Vector, raster, live effects, formats, scripting, web export |
-| **Project Status** | [Project Status](docs/PROJECT-STATUS.md) | `v0.3.16` release status, live URLs, and capabilities |
+| **Project Status** | [Project Status](docs/PROJECT-STATUS.md) · [Changelog](docs/CHANGELOG.md) | Release status, live URLs, capabilities, and history |
 | **UI &amp; Parity** | [Current UI &amp; Parity Work](docs/UI-AND-PARITY-WORK.md) · [CS6 Parity](docs/CS6-PARITY.md) | Active v1 fit-and-finish audit, panels, tools, and 9/10 rubric |
-| **Architecture** | [Architecture](docs/architecture.md) | 17-crate L0–L7 engine, `app/` shell, WASM &amp; automation |
+| **Architecture** | [Architecture](docs/architecture.md) · [Toolchains](docs/TOOLCHAINS.md) | 17-crate L0–L7 engine, `app/` shell, WASM &amp; native packaging |
 | **Brand &amp; Assets** | [Brand, Assets &amp; Marketing Kit](docs/BRAND-AND-ASSETS.md) | Flame mark, `Fc` tile, color tokens, and media guidelines |
-| **Tasks &amp; Roadmap** | [Task Board](docs/TASKS.md) · [Public Roadmap](docs/PUBLIC-ROADMAP.md) | Authoritative live task ledger and product direction |
+| **Tasks &amp; Contributing** | [Task Board](docs/TASKS.md) · [Public Roadmap](docs/PUBLIC-ROADMAP.md) · [Contributing](CONTRIBUTING.md) | Authoritative live task ledger, roadmap, and dev setup |
 
 ---
 

@@ -521,11 +521,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                 ui.separator();
 
-                // Column 3: CS6 Live Filters (+) stack
+                // Column 3: CS6 Live Filters recessed list box with [+] / [-] and per-row popover
                 ui.vertical(|ui| {
+                    ui.set_min_width(248.0);
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Filters:").small().strong());
-                        ui.menu_button("+ Add", |ui| {
+                        ui.menu_button(" + ", |ui| {
                             if ui.button("Drop Shadow").clicked() {
                                 app.add_live_effect(LiveEffect::DropShadow {
                                     distance: 5.0,
@@ -536,11 +537,29 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 });
                                 ui.close();
                             }
+                            if ui.button("Inner Shadow").clicked() {
+                                app.add_live_effect(LiveEffect::InnerShadow {
+                                    distance: 4.0,
+                                    blur: 4.0,
+                                    color: Color32::from_black_alpha(140),
+                                    enabled: true,
+                                });
+                                ui.close();
+                            }
                             if ui.button("Outer Glow").clicked() {
                                 app.add_live_effect(LiveEffect::Glow {
                                     radius: 6.0,
                                     color: Color32::from_rgba_unmultiplied(232, 163, 61, 180),
                                     inner: false,
+                                    enabled: true,
+                                });
+                                ui.close();
+                            }
+                            if ui.button("Inner Glow").clicked() {
+                                app.add_live_effect(LiveEffect::Glow {
+                                    radius: 6.0,
+                                    color: Color32::from_rgba_unmultiplied(255, 255, 255, 160),
+                                    inner: true,
                                     enabled: true,
                                 });
                                 ui.close();
@@ -561,158 +580,249 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 });
                                 ui.close();
                             }
+                            if ui.button("Hue / Saturation / Brightness").clicked() {
+                                app.add_live_effect(LiveEffect::ColorAdjust {
+                                    brightness: 0.0,
+                                    contrast: 10.0,
+                                    saturation: 0.0,
+                                    enabled: true,
+                                });
+                                ui.close();
+                            }
                         });
-                        if !obj.effects.is_empty() && ui.small_button("- Clear").clicked() {
+                        if ui
+                            .add_enabled(!obj.effects.is_empty(), egui::Button::new(" - ").small())
+                            .on_hover_text("Remove all live filters")
+                            .clicked()
+                        {
                             app.clear_live_effects();
                         }
                     });
-                    ui.horizontal_wrapped(|ui| {
-                        if obj.effects.is_empty() {
-                            ui.label(
-                                RichText::new("(No live filters applied)")
-                                    .small()
-                                    .color(p.text_dim),
-                            );
-                        } else {
-                            for (ei, eff) in obj.effects.iter().enumerate() {
-                                ui.horizontal(|ui| {
-                                    let mut enabled = eff.is_enabled();
-                                    if ui.checkbox(&mut enabled, eff.label()).changed() {
-                                        app.toggle_live_effect(ei, enabled);
+                    egui::Frame::new()
+                        .fill(p.well)
+                        .stroke(Stroke::new(1.0, p.stroke))
+                        .inner_margin(egui::Margin::symmetric(6, 4))
+                        .show(ui, |ui| {
+                            ui.set_min_width(240.0);
+                            egui::ScrollArea::vertical()
+                                .id_salt("prop_filters_list_scroll")
+                                .max_height(60.0)
+                                .show(ui, |ui| {
+                                    if obj.effects.is_empty() {
+                                        ui.label(
+                                            RichText::new("No live filters applied")
+                                                .small()
+                                                .color(p.text_dim),
+                                        );
+                                    } else {
+                                        let mut remove_idx: Option<usize> = None;
+                                        for (ei, eff) in obj.effects.iter().enumerate() {
+                                            ui.horizontal(|ui| {
+                                                let mut enabled = eff.is_enabled();
+                                                if ui.checkbox(&mut enabled, eff.label()).changed()
+                                                {
+                                                    app.toggle_live_effect(ei, enabled);
+                                                }
+                                                ui.label(
+                                                    RichText::new(eff.summary())
+                                                        .small()
+                                                        .color(p.text_dim),
+                                                );
+                                                ui.with_layout(
+                                                    egui::Layout::right_to_left(
+                                                        egui::Align::Center,
+                                                    ),
+                                                    |ui| {
+                                                        if ui
+                                                            .small_button("×")
+                                                            .on_hover_text("Remove filter")
+                                                            .clicked()
+                                                        {
+                                                            remove_idx = Some(ei);
+                                                        }
+                                                        ui.menu_button("⚙", |ui| {
+                                                            let mut edited = eff.clone();
+                                                            let mut changed = false;
+                                                            match &mut edited {
+                                                                LiveEffect::DropShadow {
+                                                                    distance,
+                                                                    angle_deg,
+                                                                    blur,
+                                                                    color,
+                                                                    ..
+                                                                } => {
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                distance,
+                                                                                0.0..=80.0,
+                                                                            )
+                                                                            .text("Distance"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                angle_deg,
+                                                                                0.0..=360.0,
+                                                                            )
+                                                                            .text("Angle"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                blur,
+                                                                                0.0..=40.0,
+                                                                            )
+                                                                            .text("Blur"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .color_edit_button_srgba(
+                                                                            color,
+                                                                        )
+                                                                        .changed();
+                                                                }
+                                                                LiveEffect::InnerShadow {
+                                                                    distance,
+                                                                    blur,
+                                                                    color,
+                                                                    ..
+                                                                } => {
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                distance,
+                                                                                0.0..=40.0,
+                                                                            )
+                                                                            .text("Distance"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                blur,
+                                                                                0.0..=40.0,
+                                                                            )
+                                                                            .text("Blur"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .color_edit_button_srgba(
+                                                                            color,
+                                                                        )
+                                                                        .changed();
+                                                                }
+                                                                LiveEffect::Glow {
+                                                                    radius,
+                                                                    color,
+                                                                    ..
+                                                                } => {
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                radius,
+                                                                                0.0..=60.0,
+                                                                            )
+                                                                            .text("Radius"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .color_edit_button_srgba(
+                                                                            color,
+                                                                        )
+                                                                        .changed();
+                                                                }
+                                                                LiveEffect::Bevel {
+                                                                    width,
+                                                                    highlight,
+                                                                    shadow,
+                                                                    ..
+                                                                } => {
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                width,
+                                                                                0.0..=24.0,
+                                                                            )
+                                                                            .text("Width"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .color_edit_button_srgba(
+                                                                            highlight,
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .color_edit_button_srgba(
+                                                                            shadow,
+                                                                        )
+                                                                        .changed();
+                                                                }
+                                                                LiveEffect::GaussianBlur {
+                                                                    radius,
+                                                                    ..
+                                                                } => {
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                radius,
+                                                                                0.0..=40.0,
+                                                                            )
+                                                                            .text("Radius"),
+                                                                        )
+                                                                        .changed();
+                                                                }
+                                                                LiveEffect::ColorAdjust {
+                                                                    brightness,
+                                                                    contrast,
+                                                                    saturation,
+                                                                    ..
+                                                                } => {
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                brightness,
+                                                                                -100.0..=100.0,
+                                                                            )
+                                                                            .text("Brightness"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                contrast,
+                                                                                -100.0..=100.0,
+                                                                            )
+                                                                            .text("Contrast"),
+                                                                        )
+                                                                        .changed();
+                                                                    changed |= ui
+                                                                        .add(
+                                                                            egui::Slider::new(
+                                                                                saturation,
+                                                                                -100.0..=100.0,
+                                                                            )
+                                                                            .text("Saturation"),
+                                                                        )
+                                                                        .changed();
+                                                                }
+                                                            }
+                                                            if changed {
+                                                                app.update_live_effect(ei, edited);
+                                                            }
+                                                        });
+                                                    },
+                                                );
+                                            });
+                                        }
+                                        if let Some(ri) = remove_idx {
+                                            app.remove_live_effect(ri);
+                                        }
                                     }
-                                    ui.label(
-                                        RichText::new(eff.summary()).small().color(p.text_dim),
-                                    );
                                 });
-                                egui::CollapsingHeader::new("Filter Settings")
-                                    .id_salt(("live-filter", ei))
-                                    .show(ui, |ui| {
-                                        let mut edited = eff.clone();
-                                        let mut changed = false;
-                                        match &mut edited {
-                                            LiveEffect::DropShadow {
-                                                distance,
-                                                angle_deg,
-                                                blur,
-                                                color,
-                                                ..
-                                            } => {
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(distance, 0.0..=80.0)
-                                                            .text("Distance"),
-                                                    )
-                                                    .changed();
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(angle_deg, 0.0..=360.0)
-                                                            .text("Angle"),
-                                                    )
-                                                    .changed();
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(blur, 0.0..=40.0)
-                                                            .text("Blur"),
-                                                    )
-                                                    .changed();
-                                                changed |=
-                                                    ui.color_edit_button_srgba(color).changed();
-                                            }
-                                            LiveEffect::InnerShadow {
-                                                distance,
-                                                blur,
-                                                color,
-                                                ..
-                                            } => {
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(distance, 0.0..=40.0)
-                                                            .text("Distance"),
-                                                    )
-                                                    .changed();
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(blur, 0.0..=40.0)
-                                                            .text("Blur"),
-                                                    )
-                                                    .changed();
-                                                changed |=
-                                                    ui.color_edit_button_srgba(color).changed();
-                                            }
-                                            LiveEffect::Glow { radius, color, .. } => {
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(radius, 0.0..=60.0)
-                                                            .text("Radius"),
-                                                    )
-                                                    .changed();
-                                                changed |=
-                                                    ui.color_edit_button_srgba(color).changed();
-                                            }
-                                            LiveEffect::Bevel {
-                                                width,
-                                                highlight,
-                                                shadow,
-                                                ..
-                                            } => {
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(width, 0.0..=24.0)
-                                                            .text("Width"),
-                                                    )
-                                                    .changed();
-                                                changed |=
-                                                    ui.color_edit_button_srgba(highlight).changed();
-                                                changed |=
-                                                    ui.color_edit_button_srgba(shadow).changed();
-                                            }
-                                            LiveEffect::GaussianBlur { radius, .. } => {
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(radius, 0.0..=40.0)
-                                                            .text("Radius"),
-                                                    )
-                                                    .changed();
-                                            }
-                                            LiveEffect::ColorAdjust {
-                                                brightness,
-                                                contrast,
-                                                saturation,
-                                                ..
-                                            } => {
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(
-                                                            brightness,
-                                                            -100.0..=100.0,
-                                                        )
-                                                        .text("Brightness"),
-                                                    )
-                                                    .changed();
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(contrast, -100.0..=100.0)
-                                                            .text("Contrast"),
-                                                    )
-                                                    .changed();
-                                                changed |= ui
-                                                    .add(
-                                                        egui::Slider::new(
-                                                            saturation,
-                                                            -100.0..=100.0,
-                                                        )
-                                                        .text("Saturation"),
-                                                    )
-                                                    .changed();
-                                            }
-                                        }
-                                        if changed {
-                                            app.update_live_effect(ei, edited);
-                                        }
-                                    });
-                            }
-                        }
-                    });
+                        });
                 });
             });
         }
@@ -1147,7 +1257,7 @@ mod tests {
         click_text(&ctx, &mut app, "+ Gradient");
         assert!(app.selected_object().unwrap().gradient.is_some());
 
-        click_text(&ctx, &mut app, "+ Add");
+        click_text(&ctx, &mut app, " + ");
         click_text(&ctx, &mut app, "Gaussian Blur");
         let selected = app.selected_object().unwrap();
         assert!(matches!(
@@ -1162,7 +1272,7 @@ mod tests {
             [LiveEffect::GaussianBlur { enabled: false, .. }]
         ));
 
-        click_text(&ctx, &mut app, "- Clear");
+        click_text(&ctx, &mut app, " - ");
         assert!(app.selected_object().unwrap().effects.is_empty());
     }
 

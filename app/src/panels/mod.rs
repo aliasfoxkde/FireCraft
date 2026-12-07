@@ -1135,18 +1135,14 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 g.collapsed = !g.collapsed;
             }
 
-            // Right-side header controls
-            let ctrl_w = 56.0;
+            // Right-side header controls: Panel Options menu (`≡`) + Close (`×`).
+            let ctrl_w = 38.0;
             let close_r = Rect::from_min_size(
                 pos2(header_rect.right() - 18.0, header_rect.top()),
                 Vec2::new(18.0, header_h),
             );
             let menu_r = Rect::from_min_size(
                 pos2(header_rect.right() - 36.0, header_rect.top()),
-                Vec2::new(18.0, header_h),
-            );
-            let dock_r = Rect::from_min_size(
-                pos2(header_rect.right() - 54.0, header_rect.top()),
                 Vec2::new(18.0, header_h),
             );
 
@@ -1167,36 +1163,6 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 .clicked()
             {
                 app.close_panel(active_panel);
-            }
-
-            ui.painter().text(
-                dock_r.center(),
-                Align2::CENTER_CENTER,
-                if is_floating { "📌" } else { "⧉" },
-                FontId::proportional(10.0),
-                p.text_dim,
-            );
-            if ui
-                .interact(
-                    dock_r,
-                    ui.make_persistent_id(("pg_dock", group.id)),
-                    Sense::click(),
-                )
-                .on_hover_text(if is_floating {
-                    "Pin to Right Dock"
-                } else {
-                    "Undock to Floating Window"
-                })
-                .clicked()
-            {
-                if is_floating {
-                    app.move_group_to_zone(group.id, DockZone::RightOuter, None);
-                } else {
-                    app.ungroup_panel_to_floating(
-                        active_panel,
-                        header_rect.left_top() - Vec2::new(260.0, 0.0),
-                    );
-                }
             }
 
             // Panel Options menu button
@@ -1381,13 +1347,20 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     },
                 );
 
-                // Bottom resize splitter bar
-                let (split_r, split_resp) =
-                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 5.0), Sense::drag());
+                // Bottom resize splitter bar (double-click to restore default height)
+                let (split_r, split_resp) = ui.allocate_exact_size(
+                    Vec2::new(ui.available_width(), 5.0),
+                    Sense::click_and_drag(),
+                );
                 ui.painter()
                     .rect_filled(split_r, 0.0, p.stroke.gamma_multiply(0.55));
                 if split_resp.hovered() || split_resp.dragged() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+                }
+                if split_resp.double_clicked()
+                    && let Some(g) = app.panel_groups.get_mut(group_idx)
+                {
+                    g.body_height = crate::app::FireCraft::panel_group_height(g);
                 }
                 if split_resp.dragged()
                     && let Some(g) = app.panel_groups.get_mut(group_idx)
@@ -1397,23 +1370,13 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             }
         });
 
-    // While this group is being dragged, dim and mark the source slot so it is obvious
-    // where the widget is coming from. The ghost drawn in the layout layer shows the copy.
+    // Subtle accent border on the source slot during drag (no greyed-out overlay).
     if is_self_dragging {
-        let painter = ui.painter();
-        painter.rect_filled(outer_rect, 0.0, egui::Color32::from_black_alpha(150));
-        painter.rect_stroke(
+        ui.painter().rect_stroke(
             outer_rect,
             0.0,
             Stroke::new(1.5, p.accent),
             egui::StrokeKind::Inside,
-        );
-        painter.text(
-            outer_rect.center(),
-            Align2::CENTER_CENTER,
-            "Dragging…",
-            FontId::proportional(11.0),
-            p.accent,
         );
     }
 }
