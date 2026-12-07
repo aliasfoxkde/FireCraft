@@ -2042,6 +2042,30 @@ impl FireCraft {
         });
     }
 
+    pub fn set_selected_slice_details(
+        &mut self,
+        new_url: String,
+        new_alt: String,
+        new_target: String,
+        new_format: String,
+    ) {
+        self.with_selected_mut(|obj| {
+            if let Shape::Slice {
+                url,
+                alt,
+                target,
+                format,
+                ..
+            } = &mut obj.kind
+            {
+                *url = new_url;
+                *alt = new_alt;
+                *target = new_target;
+                *format = new_format;
+            }
+        });
+    }
+
     pub fn set_selected_gradient_radial(&mut self, is_radial: bool) {
         self.with_selected_mut(|obj| {
             if let Shape::Gradient { radial, .. } = &mut obj.kind {

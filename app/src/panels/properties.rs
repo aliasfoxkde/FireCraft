@@ -368,20 +368,77 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 app.toggle_selected_text_italic();
                             }
                         }
-                        Shape::Slice { url, alt, .. } => {
-                            ui.label(RichText::new("Link URL:").small().color(p.text_dim));
+                        Shape::Slice {
+                            url,
+                            alt,
+                            target,
+                            format,
+                            is_hotspot,
+                            ..
+                        } => {
                             let mut u_edit = url.clone();
                             let mut a_edit = alt.clone();
+                            let mut t_edit = target.clone();
+                            let mut f_edit = format.clone();
                             let mut sl_changed = false;
+                            if *is_hotspot {
+                                ui.label(RichText::new("Shape: Rectangle").small().color(p.text));
+                            } else {
+                                ui.label(RichText::new("Export:").small().color(p.text_dim));
+                                egui::ComboBox::from_id_salt("prop_slice_format")
+                                    .width(86.0)
+                                    .selected_text(if f_edit.is_empty() {
+                                        "PNG 32"
+                                    } else {
+                                        f_edit.as_str()
+                                    })
+                                    .show_ui(ui, |ui| {
+                                        for fmt in [
+                                            "PNG 32", "PNG 24", "PNG 8", "JPEG", "GIF", "WebP",
+                                            "SVG",
+                                        ] {
+                                            if ui.selectable_label(f_edit == fmt, fmt).clicked() {
+                                                f_edit = fmt.to_string();
+                                                sl_changed = true;
+                                            }
+                                        }
+                                    });
+                            }
+                            ui.label(RichText::new("Link:").small().color(p.text_dim));
                             sl_changed |= ui
-                                .add(TextEdit::singleline(&mut u_edit).desired_width(140.0))
+                                .add(TextEdit::singleline(&mut u_edit).desired_width(136.0))
                                 .changed();
                             ui.label(RichText::new("Alt:").small().color(p.text_dim));
                             sl_changed |= ui
-                                .add(TextEdit::singleline(&mut a_edit).desired_width(100.0))
+                                .add(TextEdit::singleline(&mut a_edit).desired_width(96.0))
                                 .changed();
+                            ui.label(RichText::new("Target:").small().color(p.text_dim));
+                            egui::ComboBox::from_id_salt("prop_slice_target")
+                                .width(72.0)
+                                .selected_text(if t_edit.is_empty() {
+                                    "(None)"
+                                } else {
+                                    t_edit.as_str()
+                                })
+                                .show_ui(ui, |ui| {
+                                    for (val, lbl) in [
+                                        ("", "(None)"),
+                                        ("_self", "_self"),
+                                        ("_blank", "_blank"),
+                                        ("_parent", "_parent"),
+                                        ("_top", "_top"),
+                                    ] {
+                                        if ui.selectable_label(t_edit == val, lbl).clicked() {
+                                            t_edit = val.to_string();
+                                            sl_changed = true;
+                                        }
+                                    }
+                                });
+                            if ui.small_button("Behaviors…").clicked() {
+                                app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                            }
                             if sl_changed {
-                                app.set_selected_slice_meta(u_edit, a_edit);
+                                app.set_selected_slice_details(u_edit, a_edit, t_edit, f_edit);
                             }
                         }
                         Shape::Gradient { radial, .. } => {

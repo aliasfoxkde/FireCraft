@@ -189,13 +189,20 @@ static SECTIONS: &[ToolSection] = &[
     },
     ToolSection {
         name: "WEB",
-        groups: &[ToolGroup {
-            name: "Web Objects",
-            members: &[
-                spec(icons::Icon::Slice, Tool::Slice, "Rectangle Slice (K)"),
-                spec(icons::Icon::Hotspot, Tool::Hotspot, "Rectangle Hotspot (J)"),
-            ],
-        }],
+        groups: &[
+            ToolGroup {
+                name: "Slice",
+                members: &[spec(icons::Icon::Slice, Tool::Slice, "Rectangle Slice (K)")],
+            },
+            ToolGroup {
+                name: "Hotspot",
+                members: &[spec(
+                    icons::Icon::Hotspot,
+                    Tool::Hotspot,
+                    "Rectangle Hotspot (J)",
+                )],
+            },
+        ],
     },
     ToolSection {
         name: "COLORS",
@@ -471,6 +478,50 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         }
         if section.name == "VECTOR" && tool_has_vector_options(app.tool) {
             vector_options(ui, app, compact);
+        }
+        if section.name == "WEB" {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+                let side = if compact { 20.0 } else { 24.0 };
+                if ui
+                    .add_sized(
+                        [side, side],
+                        egui::Button::new(egui::RichText::new("⊘").size(11.0).color(
+                            if !app.show_slices {
+                                app.palette.accent
+                            } else {
+                                app.palette.text_dim
+                            },
+                        ))
+                        .selected(!app.show_slices)
+                        .corner_radius(2.0),
+                    )
+                    .on_hover_text("Hide Slices and Hotspots")
+                    .clicked()
+                {
+                    app.show_slices = false;
+                    app.status = "Slices and Hotspots hidden".to_string();
+                }
+                if ui
+                    .add_sized(
+                        [side, side],
+                        egui::Button::new(egui::RichText::new("⊞").size(11.0).color(
+                            if app.show_slices {
+                                app.palette.accent
+                            } else {
+                                app.palette.text_dim
+                            },
+                        ))
+                        .selected(app.show_slices)
+                        .corner_radius(2.0),
+                    )
+                    .on_hover_text("Show Slices and Hotspots")
+                    .clicked()
+                {
+                    app.show_slices = true;
+                    app.status = "Slices and Hotspots visible".to_string();
+                }
+            });
         }
     }
 
