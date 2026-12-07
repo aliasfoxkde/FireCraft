@@ -836,7 +836,7 @@ mod tests {
             Obj::new(
                 Shape::Bitmap {
                     at: Vec2::ZERO,
-                    pixels: rgba.to_vec(),
+                    pixels: rgba.to_vec().into(),
                     size: Vec2::splat(1.0),
                     pixel_size: Vec2::splat(1.0),
                 },
@@ -937,7 +937,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::new(10.0, 20.0),
-                pixels: vec![255; 4 * 2 * 4],
+                pixels: vec![255; 4 * 2 * 4].into(),
                 size: Vec2::new(4.0, 2.0),
                 pixel_size: Vec2::new(4.0, 2.0),
             },
@@ -983,7 +983,7 @@ mod tests {
             Shape::Bitmap {
                 at: Vec2::new(4.0, 8.0),
                 size: Vec2::new(2.0, 2.0),
-                pixels: vec![1, 0, 0, 255, 2, 0, 0, 255, 3, 0, 0, 255, 4, 0, 0, 255],
+                pixels: vec![1, 0, 0, 255, 2, 0, 0, 255, 3, 0, 0, 255, 4, 0, 0, 255].into(),
                 pixel_size: Vec2::new(2.0, 2.0),
             },
             None,

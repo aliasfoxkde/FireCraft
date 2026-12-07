@@ -204,7 +204,7 @@ fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
     let mut obj = Obj::new(
         Shape::Bitmap {
             at: Vec2::new(0.0, 0.0),
-            pixels: rgba.into_raw(),
+            pixels: rgba.into_raw().into(),
             size: Vec2::new(w as f32, h as f32),
             pixel_size: Vec2::new(w as f32, h as f32),
         },
@@ -1167,7 +1167,7 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
             let src = image::RgbaImage::from_raw(
                 source_size.x.max(1.0) as u32,
                 source_size.y.max(1.0) as u32,
-                pixels.clone(),
+                pixels.to_vec(),
             )
             .unwrap_or_else(|| image::RgbaImage::new(1, 1));
             let display_size = (

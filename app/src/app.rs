@@ -1826,6 +1826,13 @@ impl FireCraft {
         None
     }
 
+    pub fn bitmap_texture_key(pixels: &[u8], w: usize, h: usize) -> (u64, usize, usize) {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        pixels.hash(&mut hasher);
+        (hasher.finish(), w, h)
+    }
+
     pub fn bitmap_texture(
         ctx: &Context,
         textures: &mut TextureCache,
@@ -1840,11 +1847,8 @@ impl FireCraft {
         // The canvas renderer takes a document snapshot before drawing. Vec addresses therefore
         // change every frame, while object indices change on reorder. Content identity survives
         // both. Hashing also invalidates the texture when bitmap pixels change in place.
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        pixels.hash(&mut hasher);
-        let identity = hasher.finish();
-        let key = (identity, w, h);
+        let key = Self::bitmap_texture_key(pixels, w, h);
+        let identity = key.0;
         if let Some(tex) = textures.get(&key) {
             return Some(tex.clone());
         }
@@ -2839,6 +2843,7 @@ impl FireCraft {
         let radius_x = (radius * px_per_doc_x).ceil() as isize;
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
         let mut changed = false;
+        let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
         for y in (center_y.floor() as isize - radius_y).max(0)
             ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
         {
@@ -2872,7 +2877,7 @@ impl FireCraft {
         }
         if changed {
             page.sync_state();
-            self.textures.clear();
+            self.textures.remove(&old_key);
         }
         changed
     }
@@ -2898,7 +2903,7 @@ impl FireCraft {
         let mut obj = Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: vec![0u8; pw * ph * 4],
+                pixels: vec![0u8; pw * ph * 4].into(),
                 size: Vec2::new(pw as f32, ph as f32),
                 pixel_size: Vec2::new(pw as f32, ph as f32),
             },
@@ -3160,6 +3165,7 @@ impl FireCraft {
             return;
         }
         let original = pixels.clone();
+        let old_key = Self::bitmap_texture_key(&original, w, rows);
         for i in 0..count {
             match filter_tool {
                 Tool::Blur => {
@@ -3232,7 +3238,7 @@ impl FireCraft {
             }
         }
         self.doc.page_mut().sync_state();
-        self.textures.clear();
+        self.textures.remove(&old_key);
         self.status = format!("{} applied", filter_tool.name());
     }
 
@@ -4627,7 +4633,7 @@ impl FireCraft {
                         Shape::Bitmap {
                             at: Vec2::new(40.0, 40.0),
                             size: Vec2::new(w as f32, h as f32),
-                            pixels: rgba.into_raw(),
+                            pixels: rgba.into_raw().into(),
                             pixel_size: Vec2::new(w as f32, h as f32),
                         },
                         None,
@@ -6321,7 +6327,7 @@ mod tests {
             let mut obj = Obj::new(
                 Shape::Bitmap {
                     at,
-                    pixels: rgba.repeat(16),
+                    pixels: rgba.repeat(16).into(),
                     size: Vec2::splat(4.0),
                     pixel_size: Vec2::splat(4.0),
                 },
@@ -6711,7 +6717,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(32 * 32),
+                pixels: [255, 80, 20, 255].repeat(32 * 32).into(),
                 size: Vec2::splat(32.0),
                 pixel_size: Vec2::splat(32.0),
             },
@@ -6746,7 +6752,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(8 * 8),
+                pixels: [255, 80, 20, 255].repeat(8 * 8).into(),
                 size: Vec2::splat(8.0),
                 pixel_size: Vec2::splat(8.0),
             },
@@ -6785,7 +6791,7 @@ mod tests {
             let index = app.push_object(Obj::new(
                 Shape::Bitmap {
                     at: Vec2::ZERO,
-                    pixels: [255, 80, 20, 255].repeat(8 * 8),
+                    pixels: [255, 80, 20, 255].repeat(8 * 8).into(),
                     size: Vec2::splat(8.0),
                     pixel_size: Vec2::splat(8.0),
                 },
@@ -6863,7 +6869,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(32 * 32),
+                pixels: [255, 80, 20, 255].repeat(32 * 32).into(),
                 size: Vec2::splat(32.0),
                 pixel_size: Vec2::splat(32.0),
             },
@@ -6892,7 +6898,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [200, 120, 40, 255].repeat(32 * 8),
+                pixels: [200, 120, 40, 255].repeat(32 * 8).into(),
                 size: Vec2::new(32.0, 8.0),
                 pixel_size: Vec2::new(32.0, 8.0),
             },
@@ -7216,7 +7222,7 @@ mod tests {
         let bmp = Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: std::mem::take(&mut pixels),
+                pixels: std::mem::take(&mut pixels).into(),
                 size: Vec2::new(20.0, 20.0),
                 pixel_size: Vec2::new(20.0, 20.0),
             },
@@ -7254,7 +7260,7 @@ mod tests {
         let bmp = Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels,
+                pixels: pixels.into(),
                 size: Vec2::new(40.0, 40.0),
                 pixel_size: Vec2::new(40.0, 40.0),
             },

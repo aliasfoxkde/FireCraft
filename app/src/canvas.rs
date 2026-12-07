@@ -3188,7 +3188,7 @@ mod tests {
             Obj::new(
                 Shape::Bitmap {
                     at,
-                    pixels: rgba.to_vec(),
+                    pixels: rgba.to_vec().into(),
                     size: Vec2::splat(10.0),
                     pixel_size: Vec2::splat(1.0),
                 },
@@ -3249,7 +3249,7 @@ mod tests {
             Obj::new(
                 Shape::Bitmap {
                     at,
-                    pixels: rgba.to_vec(),
+                    pixels: rgba.to_vec().into(),
                     size: Vec2::splat(10.0),
                     pixel_size: Vec2::splat(1.0),
                 },
@@ -3359,7 +3359,7 @@ mod tests {
             Obj::new(
                 Shape::Bitmap {
                     at,
-                    pixels: rgba.to_vec(),
+                    pixels: rgba.to_vec().into(),
                     size: Vec2::splat(10.0),
                     pixel_size: Vec2::splat(1.0),
                 },
@@ -3482,7 +3482,7 @@ mod tests {
             (
                 Shape::Bitmap {
                     at: Vec2::new(10.0, 10.0),
-                    pixels: vec![],
+                    pixels: vec![].into(),
                     size: Vec2::splat(20.0),
                     pixel_size: Vec2::splat(20.0),
                 },

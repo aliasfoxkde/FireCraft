@@ -416,7 +416,7 @@ fn raster_export_respects_scaled_bitmap_display_bounds() {
     let mut bitmap = Obj::new(
         Shape::Bitmap {
             at: Vec2::ZERO,
-            pixels: vec![255, 0, 0, 255, 0, 0, 255, 255],
+            pixels: vec![255, 0, 0, 255, 0, 0, 255, 255].into(),
             size: Vec2::new(2.0, 1.0),
             pixel_size: Vec2::new(2.0, 1.0),
         },
