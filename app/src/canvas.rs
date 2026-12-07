@@ -863,7 +863,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     let p = app.palette;
     let screen = ui.ctx().content_rect();
-    let est_h = if has_sel { 440.0 } else { 290.0 };
+    let est_h = if has_sel { 360.0 } else { 260.0 };
     let clamped_pos = pos2(
         menu_pos
             .x
@@ -938,22 +938,50 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             app.ungroup_selected();
                             close_menu = true;
                         }
-                        if ctx_menu_row(ui, p, true, "Bring to Front", "Ctrl+Shift+↑") {
-                            app.reorder_selected(true);
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Bring Forward", "Ctrl+↑") {
-                            app.reorder_selected_step(true);
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Send Backward", "Ctrl+↓") {
-                            app.reorder_selected_step(false);
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Send to Back", "Ctrl+Shift+↓") {
-                            app.reorder_selected(false);
-                            close_menu = true;
-                        }
+                        ui.menu_button("  Arrange  ▸", |ui| {
+                            if ui.button("Bring to Front (Ctrl+Shift+↑)").clicked() {
+                                app.reorder_selected(true);
+                                close_menu = true;
+                                ui.close();
+                            }
+                            if ui.button("Bring Forward (Ctrl+↑)").clicked() {
+                                app.reorder_selected_step(true);
+                                close_menu = true;
+                                ui.close();
+                            }
+                            if ui.button("Send Backward (Ctrl+↓)").clicked() {
+                                app.reorder_selected_step(false);
+                                close_menu = true;
+                                ui.close();
+                            }
+                            if ui.button("Send to Back (Ctrl+Shift+↓)").clicked() {
+                                app.reorder_selected(false);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        });
+                        ui.menu_button("  Transform  ▸", |ui| {
+                            if ui.button("Rotate 90° CW (Ctrl+9)").clicked() {
+                                app.rotate_90();
+                                close_menu = true;
+                                ui.close();
+                            }
+                            if ui.button("Rotate 90° CCW (Ctrl+7)").clicked() {
+                                app.rotate_ccw_90();
+                                close_menu = true;
+                                ui.close();
+                            }
+                            if ui.button("Flip Horizontal").clicked() {
+                                app.flip_horizontal();
+                                close_menu = true;
+                                ui.close();
+                            }
+                            if ui.button("Flip Vertical").clicked() {
+                                app.flip_vertical();
+                                close_menu = true;
+                                ui.close();
+                            }
+                        });
                         ui.separator();
                         if is_text {
                             if ctx_menu_row(ui, p, true, "Toggle Bold", "Ctrl+B") {
@@ -965,14 +993,20 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 close_menu = true;
                             }
                         } else if is_bitmap {
-                            if ctx_menu_row(ui, p, true, "Sharpen Bitmap", "") {
-                                app.run_bitmap_filter(Tool::Sharpen);
-                                close_menu = true;
-                            }
-                            if ctx_menu_row(ui, p, true, "Blur Bitmap", "") {
-                                app.run_bitmap_filter(Tool::Blur);
-                                close_menu = true;
-                            }
+                            ui.menu_button("  Bitmap Filter  ▸", |ui| {
+                                for (tool, lbl) in [
+                                    (Tool::Sharpen, "Sharpen Bitmap"),
+                                    (Tool::Blur, "Blur Bitmap"),
+                                    (Tool::Dodge, "Dodge (+15%)"),
+                                    (Tool::Burn, "Burn (-15%)"),
+                                ] {
+                                    if ui.button(lbl).clicked() {
+                                        app.run_bitmap_filter(tool);
+                                        close_menu = true;
+                                        ui.close();
+                                    }
+                                }
+                            });
                         } else if is_slice {
                             if ctx_menu_row(ui, p, true, "Assign URL…", "") {
                                 app.focus_or_open_panel(crate::app::PanelId::Url);
@@ -982,18 +1016,6 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 app.focus_or_open_panel(crate::app::PanelId::Behaviors);
                                 close_menu = true;
                             }
-                        }
-                        if ctx_menu_row(ui, p, true, "Flip Horizontal", "") {
-                            app.flip_horizontal();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Flip Vertical", "") {
-                            app.flip_vertical();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Rotate 90° CW", "") {
-                            app.rotate_90();
-                            close_menu = true;
                         }
                         ui.separator();
                         if is_path && ctx_menu_row(ui, p, true, "Edit Path Points (Subselect)", "A")
