@@ -216,6 +216,16 @@ impl FontCatalog {
     #[cfg(not(target_arch = "wasm32"))]
     #[allow(dead_code)]
     pub fn load_font_file(&mut self, path: &Path) -> Result<String, String> {
+        const MAX_FONT_FILE_BYTES: u64 = 16 * 1024 * 1024;
+        let meta = std::fs::metadata(path)
+            .map_err(|e| format!("Failed to stat font file {}: {e}", path.display()))?;
+        if meta.len() > MAX_FONT_FILE_BYTES {
+            return Err(format!(
+                "Font file {} exceeds {} MiB limit",
+                path.display(),
+                MAX_FONT_FILE_BYTES / (1024 * 1024)
+            ));
+        }
         let bytes = std::fs::read(path)
             .map_err(|e| format!("Failed to read font file {}: {e}", path.display()))?;
         let stem = path.file_stem().and_then(|s| s.to_str());
@@ -290,6 +300,7 @@ impl FontCatalog {
         if let Some(entry) = self.entries.get_mut(family)
             && !entry.loaded
             && let Some(path) = &entry.path
+            && std::fs::metadata(path).is_ok_and(|m| m.len() <= 16 * 1024 * 1024)
             && let Ok(bytes) = std::fs::read(path)
         {
             self.custom_bytes.insert(family.to_string(), bytes);
