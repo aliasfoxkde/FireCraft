@@ -31,7 +31,7 @@ pub const MENU_TITLES: [(&str, usize); 10] = [
 ];
 
 fn is_compact_header(available_width: f32) -> bool {
-    available_width < 900.0
+    available_width < 1220.0
 }
 
 struct MenuNav {
@@ -1619,9 +1619,9 @@ mod tests {
 
     #[test]
     fn header_compacts_before_its_controls_can_clip_the_cs6_menus() {
-        assert!(is_compact_header(899.0));
+        assert!(is_compact_header(960.0));
         assert!(is_compact_header(800.0));
-        assert!(!is_compact_header(900.0));
+        assert!(!is_compact_header(1220.0));
         assert!(!is_compact_header(1360.0));
         assert_eq!(MENU_TITLES.len(), 10);
         assert_eq!(MENU_TITLES.last().map(|menu| menu.0), Some("Help"));

@@ -1544,7 +1544,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                                 egui::ScrollArea::vertical()
                                     .id_salt(("pg_scroll", group.id, active_panel))
                                     .scroll_bar_visibility(
-                                        egui::scroll_area::ScrollBarVisibility::AlwaysVisible,
+                                        egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded,
                                     )
                                     .auto_shrink([false, false])
                                     .max_height((body_h - 12.0).max(40.0))
@@ -1570,7 +1570,11 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 if split_resp.double_clicked()
                     && let Some(g) = app.panel_groups.get_mut(group_idx)
                 {
-                    g.body_height = crate::app::FireCraft::panel_group_height(g);
+                    g.body_height = g
+                        .tabs
+                        .get(g.active_tab)
+                        .copied()
+                        .map_or(160.0, |t| t.default_height());
                 }
                 if split_resp.dragged()
                     && let Some(g) = app.panel_groups.get_mut(group_idx)

@@ -9,14 +9,14 @@ use super::*;
 pub fn properties_panel(ui: &mut Ui, app: &mut FireCraft) {
     // The inspector dock can be as short as 118 px; without a scroll area the second
     // property row was painted past the panel edge and vanished under the frame.
-    egui::ScrollArea::vertical()
+    egui::ScrollArea::both()
         .auto_shrink([false, false])
         .show(ui, |ui| properties_body(ui, app));
 }
 
 fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    if app.selected_set.len() >= 2 {
+    if app.selected_set.len() + app.selected_extra_layers.len() >= 2 {
         let primary = app.selected_object();
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
@@ -986,23 +986,24 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     app.tool,
                     Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp
                 ) {
-                    ui.horizontal(|ui| {
-                        let size_label = match app.tool {
-                            Tool::Eraser => "Eraser Size:",
-                            Tool::Stamp => "Stamp Size:",
-                            _ => "Brush Size:",
-                        };
-                        ui.label(RichText::new(size_label).small().color(p.text_dim));
-                        ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
-                    });
-                    if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Stamp) {
-                        let feather = if app.tool == Tool::Eraser {
-                            &mut app.eraser_feather
-                        } else {
-                            &mut app.brush_feather
-                        };
+                    ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new("Feather:").small().color(p.text_dim));
+                            let size_label = match app.tool {
+                                Tool::Eraser => "Eraser Size:",
+                                Tool::Stamp => "Stamp Size:",
+                                _ => "Brush Size:",
+                            };
+                            ui.label(RichText::new(size_label).small().color(p.text_dim));
+                            ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
+                        });
+                        if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Stamp) {
+                            let feather = if app.tool == Tool::Eraser {
+                                &mut app.eraser_feather
+                            } else {
+                                &mut app.brush_feather
+                            };
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Feather:").small().color(p.text_dim));
                             ui.add(
                                 egui::Slider::new(feather, 0.0..=1.0)
                                     .custom_formatter(|value, _| format!("{:.0}%", value * 100.0))
@@ -1052,7 +1053,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             "Alt+Click on a bitmap to set clone source".to_string()
                         };
                         ui.label(RichText::new(hint).small().color(p.text_dim));
-                    }
+                        }
+                    });
                 }
             });
         }
