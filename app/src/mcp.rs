@@ -105,6 +105,14 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("align.centerVertical", "Align selection to vertical center"),
     ("align.bottom", "Align selection to bottom edge"),
     (
+        "align.centerCanvas",
+        "Center selection horizontally and vertically on canvas",
+    ),
+    (
+        "align.centerBoth",
+        "Center selection horizontally and vertically",
+    ),
+    (
         "autoshape.roundedRect",
         "Insert Rounded Rectangle Auto Shape",
     ),
@@ -305,6 +313,14 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
         }
         "align.bottom" => {
             app.align_selected_to_canvas("bottom");
+            Ok(app.status.clone())
+        }
+        "align.centerCanvas" => {
+            app.align_selected_to_canvas("center_canvas");
+            Ok(app.status.clone())
+        }
+        "align.centerBoth" => {
+            app.align_selected_to_canvas("center_both");
             Ok(app.status.clone())
         }
         "autoshape.roundedRect" => {

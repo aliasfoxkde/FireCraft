@@ -1152,20 +1152,23 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
                 .add_enabled(has_sel, egui::Button::new("Center on Canvas"))
                 .clicked()
             {
-                let prev = app.align_to_canvas;
-                app.align_to_canvas = true;
-                app.align_selected_to_canvas("center_h");
-                app.align_selected_to_canvas("center_v");
-                app.align_to_canvas = prev;
+                app.align_selected_to_canvas("center_canvas");
+                ui.close();
+            }
+            if ui
+                .add_enabled(has_sel, egui::Button::new("Center Both Axes"))
+                .clicked()
+            {
+                app.align_selected_to_canvas("center_both");
                 ui.close();
             }
             ui.separator();
             for (label, mode) in [
                 ("Align Left", "left"),
-                ("Center Horizontally", "center_h"),
+                ("Center Horizontally", "center_x"),
                 ("Align Right", "right"),
                 ("Align Top", "top"),
-                ("Center Vertically", "center_v"),
+                ("Center Vertically", "center_y"),
                 ("Align Bottom", "bottom"),
             ] {
                 if mode == "top" {
