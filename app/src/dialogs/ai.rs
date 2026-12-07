@@ -11,7 +11,11 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
     let mut close_now = false;
     let p = app.palette;
     let center = app.ctx.content_rect().center();
-    let mut custom = app.custom_palette;
+    let draft_id = egui::Id::unique("custom_theme_draft");
+    let mut custom = app
+        .ctx
+        .data(|d| d.get_temp::<crate::theme::Palette>(draft_id))
+        .unwrap_or(app.custom_palette);
     egui::Window::new("Custom Theme")
         .open(&mut open)
         .collapsible(false)
@@ -65,16 +69,22 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
                 if ui.button("Reset to Light").clicked() {
                     custom = crate::theme::LIGHT;
                 }
-                ui.separator();
-                if ui.button("Cancel").clicked() {
-                    close_now = true;
-                }
-                if primary_button(ui, p, "Apply") {
-                    app.apply_custom_palette(custom);
-                    close_now = true;
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "Apply") {
+                        app.apply_custom_palette(custom);
+                        close_now = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close_now = true;
+                    }
+                });
             });
         });
+    if !open || close_now {
+        app.ctx.data_mut(|d| d.remove::<crate::theme::Palette>(draft_id));
+    } else {
+        app.ctx.data_mut(|d| d.insert_temp(draft_id, custom));
+    }
     app.show_custom_theme_dialog = open && !close_now;
 }
 
@@ -264,6 +274,17 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
     let center = app.ctx.content_rect().center();
     let p = app.palette;
     let mut close_now = false;
+    let draft_id = egui::Id::unique("ai_settings_draft");
+    let (mut url_draft, mut model_draft, mut key_draft) = app
+        .ctx
+        .data(|d| d.get_temp::<(String, String, String)>(draft_id))
+        .unwrap_or_else(|| {
+            (
+                app.ai_base_url.clone(),
+                app.ai_model.clone(),
+                app.ai_key.clone(),
+            )
+        });
     egui::Window::new("AI Assistant — Endpoint & Key")
         .open(&mut open)
         .collapsible(false)
@@ -283,19 +304,19 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                 .spacing([6.0, 4.0])
                 .show(ui, |ui| {
                     ui.label(RichText::new("Endpoint:").small().color(p.text_dim));
-                    ui.add(egui::TextEdit::singleline(&mut app.ai_base_url).desired_width(f32::INFINITY));
+                    ui.add(egui::TextEdit::singleline(&mut url_draft).desired_width(f32::INFINITY));
                     ui.end_row();
                     ui.label(RichText::new("Model:").small().color(p.text_dim));
-                    ui.add(egui::TextEdit::singleline(&mut app.ai_model).desired_width(f32::INFINITY));
+                    ui.add(egui::TextEdit::singleline(&mut model_draft).desired_width(f32::INFINITY));
                     ui.end_row();
                     ui.label(RichText::new("Key:").small().color(p.text_dim));
                     let key_response = ui.add(
-                        egui::TextEdit::singleline(&mut app.ai_key)
+                        egui::TextEdit::singleline(&mut key_draft)
                             .password(true)
                             .desired_width(f32::INFINITY),
                     );
                     if key_response.lost_focus()
-                        && app.ai_key.trim().is_empty()
+                        && key_draft.trim().is_empty()
                         && std::env::var("FIRECRAFT_AI_API_KEY").map(|k| !k.trim().is_empty()).unwrap_or(false)
                     {
                         app.ai_status = "Using FIRECRAFT_AI_API_KEY from environment.".to_string();
@@ -311,16 +332,31 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Test request").clicked() {
+                    app.ai_base_url = url_draft.clone();
+                    app.ai_model = model_draft.clone();
+                    app.ai_key = key_draft.clone();
+                    if app.ai_prompt.trim().is_empty() {
+                        app.ai_prompt = "Reply with OK.".to_string();
+                    }
                     app.send_ai_chat_prompt();
                 }
-                ui.separator();
-                if ui.button("Cancel").clicked() {
-                    close_now = true;
-                }
-                if primary_button(ui, p, "Done") {
-                    close_now = true;
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "Done") {
+                        app.ai_base_url = url_draft.clone();
+                        app.ai_model = model_draft.clone();
+                        app.ai_key = key_draft.clone();
+                        close_now = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close_now = true;
+                    }
+                });
             });
         });
+    if !open || close_now {
+        app.ctx.data_mut(|d| d.remove::<(String, String, String)>(draft_id));
+    } else {
+        app.ctx.data_mut(|d| d.insert_temp(draft_id, (url_draft, model_draft, key_draft)));
+    }
     app.show_ai_settings = open && !close_now;
 }

@@ -197,9 +197,9 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             if !app.file_dialog_filter.is_empty() && ui.small_button("×").clicked() {
                 app.file_dialog_filter.clear();
             }
-            ui.separator();
-            ui.label(RichText::new("File type:").small().color(p.text_dim));
             if is_read {
+                ui.separator();
+                ui.label(RichText::new("File type:").small().color(p.text_dim));
                 let options = [
                     "All supported files",
                     "FireCraft layered (.fw.png)",
@@ -216,26 +216,6 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                         for (i, label) in options.iter().enumerate() {
                             if ui.selectable_label(idx == i, *label).clicked() {
                                 app.file_dialog_type_filter = i;
-                            }
-                        }
-                    });
-            } else {
-                let formats = save_formats();
-                let current =
-                    crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
-                egui::ComboBox::from_id_salt("file_browser_save_type")
-                    .width(205.0)
-                    .selected_text(format!("{} (.{})", current.label(), current.extension()))
-                    .show_ui(ui, |ui| {
-                        for fmt in formats {
-                            if ui
-                                .selectable_label(
-                                    current == fmt,
-                                    format!("{} (.{})", fmt.label(), fmt.extension()),
-                                )
-                                .clicked()
-                            {
-                                set_file_extension(app, fmt);
                             }
                         }
                     });
@@ -604,17 +584,8 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                             .clicked()
                             && *f != format
                         {
-                            let stem = std::path::Path::new(app.file_dialog_name.trim())
-                                .file_stem()
-                                .and_then(|s| s.to_str())
-                                .map(|s| s.to_string())
-                                .unwrap_or_default();
-                            let stem = if stem.is_empty() {
-                                "firecraft-export".to_string()
-                            } else {
-                                stem
-                            };
-                            app.file_dialog_name = format!("{}.{}", stem, f.extension());
+                            let stem = strip_export_stem(&app.file_dialog_name);
+                            app.file_dialog_name = format!("{stem}.{}", f.extension());
                         }
                     }
                 });
@@ -830,28 +801,25 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
     }
 }
 
-fn save_formats() -> [crate::formats::Format; 9] {
-    use crate::formats::Format;
-    [
-        Format::Png,
-        Format::Jpeg,
-        Format::Gif,
-        Format::WebP,
-        Format::Svg,
-        Format::Html,
-        Format::Tiff,
-        Format::Bmp,
-        Format::Ico,
-    ]
-}
-
-fn set_file_extension(app: &mut FireCraft, fmt: crate::formats::Format) {
-    let stem = std::path::Path::new(&app.file_dialog_name)
+fn strip_export_stem(name: &str) -> String {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return "firecraft-export".to_string();
+    }
+    if trimmed.len() >= 7 && trimmed[trimmed.len() - 7..].eq_ignore_ascii_case(".fw.png") {
+        let base = &trimmed[..trimmed.len() - 7];
+        return if base.is_empty() {
+            "firecraft-export".to_string()
+        } else {
+            base.to_string()
+        };
+    }
+    std::path::Path::new(trimmed)
         .file_stem()
         .and_then(|s| s.to_str())
         .filter(|s| !s.is_empty())
-        .unwrap_or("untitled");
-    app.file_dialog_name = format!("{stem}.{}", fmt.extension());
+        .unwrap_or("firecraft-export")
+        .to_string()
 }
 
 fn file_passes_filter(app: &FireCraft, entry: &std::path::Path, ext: &str) -> bool {
@@ -1301,21 +1269,13 @@ mod tests {
     }
 
     #[test]
-    fn save_type_selection_replaces_the_extension_and_handles_empty_names() {
-        let mut app = app();
-        app.doc.optimize.format = "PNG32".into();
-        app.file_dialog_name = "poster.jpeg".into();
-        set_file_extension(&mut app, Format::Png);
-        assert_eq!(app.file_dialog_name, "poster.png");
-        assert_eq!(app.doc.optimize.format, "PNG32");
-
-        app.file_dialog_name.clear();
-        set_file_extension(&mut app, Format::Svg);
-        assert_eq!(app.file_dialog_name, "untitled.svg");
-
-        assert_eq!(save_formats().len(), 9);
-        assert!(save_formats().contains(&Format::WebP));
-        assert!(save_formats().contains(&Format::Ico));
+    fn export_stem_strips_fw_png_and_handles_empty_names() {
+        assert_eq!(strip_export_stem("poster.fw.png"), "poster");
+        assert_eq!(strip_export_stem("poster.FW.PNG"), "poster");
+        assert_eq!(strip_export_stem("poster.jpeg"), "poster");
+        assert_eq!(strip_export_stem("  "), "firecraft-export");
+        assert!(crate::formats::Format::WRITEABLE.contains(&Format::WebP));
+        assert!(crate::formats::Format::WRITEABLE.contains(&Format::Ico));
     }
 
     #[test]

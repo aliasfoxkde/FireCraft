@@ -1192,7 +1192,7 @@ impl FireCraft {
                 self.panel_groups = Self::default_panel_groups();
                 self.status = "Workspace set to Expanded Mode (Single Right Dock)".to_string();
             }
-            "Dual-Column" => {
+            "CS6 Dual-Column" | "Dual-Column" => {
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
@@ -4132,14 +4132,31 @@ impl FireCraft {
 
     pub fn save_all_documents(&mut self) {
         self.sync_active_doc_slot();
-        if self.current_path.is_some() {
-            self.save_current();
-        } else {
+        let mut saved = 0usize;
+        let mut first_untitled: Option<usize> = None;
+        for idx in 0..self.open_docs.len() {
+            if !self.open_docs[idx].dirty {
+                continue;
+            }
+            if let Some(path) = self.open_docs[idx].file_path.clone() {
+                if self.file_io.save(&self.open_docs[idx], &path).is_ok() {
+                    self.open_docs[idx].dirty = false;
+                    if idx == self.active_doc {
+                        self.doc.dirty = false;
+                    }
+                    saved += 1;
+                }
+            } else if first_untitled.is_none() {
+                first_untitled = Some(idx);
+            }
+        }
+        if let Some(idx) = first_untitled {
+            self.switch_document_tab(idx);
             self.begin_file_dialog(FileMode::Save);
         }
         let clean_count = self.open_docs.iter().filter(|d| !d.dirty).count();
         self.status = format!(
-            "Saved active document ({clean_count}/{} open tabs clean)",
+            "Saved {saved} document(s) ({clean_count}/{} open tabs clean)",
             self.open_docs.len()
         );
     }
@@ -4338,15 +4355,30 @@ impl FireCraft {
         }
         self.file_dialog_name = match mode {
             FileMode::Open | FileMode::Import => String::new(),
-            FileMode::Save | FileMode::Export => self
+            FileMode::Save => self
+                .current_path
+                .as_ref()
+                .and_then(|p| p.file_name())
+                .map(|n| {
+                    let s = n.to_string_lossy();
+                    if s.to_ascii_lowercase().ends_with(".fw.png") {
+                        s.to_string()
+                    } else {
+                        let stem = std::path::Path::new(s.as_ref())
+                            .file_stem()
+                            .and_then(|st| st.to_str())
+                            .filter(|st| !st.is_empty())
+                            .unwrap_or("untitled");
+                        format!("{stem}.fw.png")
+                    }
+                })
+                .unwrap_or_else(|| self.doc.name.clone()),
+            FileMode::Export => self
                 .current_path
                 .as_ref()
                 .and_then(|p| p.file_name())
                 .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| match mode {
-                    FileMode::Export => "export.png".to_string(),
-                    _ => self.doc.name.clone(),
-                }),
+                .unwrap_or_else(|| "export.png".to_string()),
         };
         let dir = self
             .current_path

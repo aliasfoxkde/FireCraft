@@ -218,6 +218,34 @@ impl FireCraft {
         }
     }
 
+    /// Reloads the active document from its saved `current_path` in-place without opening a
+    /// duplicate tab.
+    pub fn revert_active_document(&mut self) {
+        let Some(path) = self.current_path.clone() else {
+            self.status = "Document has not been saved yet".to_string();
+            return;
+        };
+        match self.file_io.open(&path) {
+            Ok(mut doc) => {
+                doc.file_path = Some(path.clone());
+                doc.dirty = false;
+                if self.active_doc < self.open_docs.len() {
+                    self.open_docs[self.active_doc] = doc.clone();
+                }
+                self.doc = doc;
+                self.clear_selection();
+                self.selected_layer = 0;
+                self.undo.clear();
+                self.redo.clear();
+                self.textures.clear();
+                self.status = format!("Reverted {}", path.display());
+            }
+            Err(e) => {
+                self.status = format!("Could not revert: {e}");
+            }
+        }
+    }
+
     /// Opens or imports bytes supplied by a browser file picker or drag-and-drop event.
     #[cfg(any(target_arch = "wasm32", test))]
     pub fn open_browser_file(

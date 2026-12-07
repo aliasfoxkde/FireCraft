@@ -2055,10 +2055,16 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
             || app.show_find_replace
             || app.show_new_dialog
             || app.show_canvas_size_dialog
+            || app.show_html_setup_dialog
+            || app.show_page_setup_dialog
+            || app.show_custom_theme_dialog
+            || app.show_ai_settings
+            || app.ai_chat_open
             || app.show_commands_dialog
             || app.show_mcp_dialog
             || app.show_about_dialog
             || app.show_update_dialog
+            || app.show_quit_confirm
             || app.pending_close_tab.is_some()
             || app.show_file_dialog
             || app.show_welcome;
@@ -2068,11 +2074,20 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
         app.show_find_replace = false;
         app.show_new_dialog = false;
         app.show_canvas_size_dialog = false;
+        app.show_html_setup_dialog = false;
+        app.show_page_setup_dialog = false;
+        app.show_custom_theme_dialog = false;
+        app.show_ai_settings = false;
+        app.ai_chat_open = false;
         app.show_commands_dialog = false;
         app.show_mcp_dialog = false;
         app.show_about_dialog = false;
         app.show_update_dialog = false;
+        app.show_quit_confirm = false;
         app.pending_close_tab = None;
+        app.pending_close_after_save = None;
+        app.pending_close_tabs.clear();
+        app.pending_quit_after_save = false;
         app.show_file_dialog = false;
         app.show_welcome = false;
         if !closed_popup {
@@ -2269,9 +2284,13 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
                         (Key::I, true, true, false) => Some(Shortcut::SelectInverse),
                         (Key::G, true, false, false) => Some(Shortcut::Group),
                         (Key::G, true, true, false) => Some(Shortcut::Ungroup),
-                        (Key::K | Key::P, true, _, false) => Some(Shortcut::CommandPalette),
+                        (Key::K, true, _, false) | (Key::P, true, false, false) => {
+                            Some(Shortcut::CommandPalette)
+                        }
                         (Key::C, true, false, false) => Some(Shortcut::Copy),
-                        (Key::C, true, false, true) => Some(Shortcut::CopyCss),
+                        (Key::C, true, true, false) | (Key::C, true, false, true) => {
+                            Some(Shortcut::CopyCss)
+                        }
                         (Key::X, true, false, false) => Some(Shortcut::Cut),
                         (Key::V, true, _, false) => Some(Shortcut::Paste(None)),
                         (Key::D, true, false, _) => Some(Shortcut::Duplicate),
