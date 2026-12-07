@@ -7,6 +7,7 @@ use super::*;
 /// Optimize panel (CS6 top-right tab 0): export format, palette, quality, dither, matte, size estimate.
 pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let before_opt = app.doc.optimize.clone();
     Grid::new("optimize_grid")
         .num_columns(2)
         .spacing([8.0, 4.0])
@@ -93,6 +94,10 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
     });
+
+    if app.doc.optimize != before_opt {
+        app.doc.dirty = true;
+    }
 
     ui.horizontal(|ui| {
         let kb = app.estimated_export_kb();
