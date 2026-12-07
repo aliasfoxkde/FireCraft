@@ -392,16 +392,16 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     for section in SECTIONS {
         // CS6 labels each compact tool family on the rail; keep the label visible
         // so the palette reads as grouped tools instead of an unlabeled icon grid.
-        ui.add_space(if compact { 1.0 } else { 3.0 });
-        let band_h = if compact { 12.0 } else { 14.0 };
+        ui.add_space(if compact { 2.0 } else { 5.0 });
+        let band_h = if compact { 14.0 } else { 17.0 };
         let (band, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
         response.on_hover_text(section_hover_text(section.name));
         ui.painter()
-            .rect_filled(band, 0.0, p.panel_alt.gamma_multiply(0.38));
+            .rect_filled(band, 2.0, p.panel_alt.gamma_multiply(0.45));
         let title = section_title(section.name, narrow);
         ui.painter().text(
-            pos2(band.left() + 4.0, band.center().y),
+            pos2(band.left() + 5.0, band.center().y),
             egui::Align2::LEFT_CENTER,
             title,
             egui::FontId::proportional(9.5),
@@ -412,8 +412,9 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 pos2(band.left(), band.bottom()),
                 pos2(band.right(), band.bottom()),
             ],
-            Stroke::new(1.0, p.stroke.gamma_multiply(0.35)),
+            Stroke::new(1.0, p.stroke.gamma_multiply(0.40)),
         );
+        ui.add_space(if compact { 1.0 } else { 2.0 });
 
         let mut cells: Vec<Option<&ToolGroup>> = section.groups.iter().map(Some).collect();
         // Fill the grid row-major so the reading order matches CS6's left-to-right flow.
@@ -423,7 +424,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         }
         for row in cells.chunks(columns) {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+                ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
                 for group in row {
                     let Some(group) = group else {
                         continue;

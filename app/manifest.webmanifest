@@ -1,0 +1,25 @@
+{
+  "name": "FireCraft — Raster & Vector Graphics Editor",
+  "short_name": "FireCraft",
+  "description": "Open source raster, vector, and web graphics editor inspired by Adobe Fireworks.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#282828",
+  "theme_color": "#282828",
+  "icons": [
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -538,9 +538,9 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
-    const TABS: &[&str] = &["◊ Properties", "Symbol Properties", "Intelligence"];
-    let current = app.bottom_tab.min(TABS.len() - 1);
-    let mut tab = current;
+    // Fireworks CS6 bottom dock is dedicated to the context-sensitive Property Inspector.
+    const TABS: &[&str] = &["◊ Properties"];
+    let mut tab = 0usize;
     let palette = app.palette;
     let collapsed = app.bottom_collapsed;
 
@@ -576,32 +576,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         },
         collapsed,
         |ui| {
-            if current == 0 {
-                panels::properties_panel(ui, app);
-            } else if current == 1 {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("Symbol Library Instances:")
-                            .small()
-                            .color(palette.text_dim),
-                    );
-                    if ui
-                        .small_button("Convert Selection to Symbol (F8)")
-                        .clicked()
-                    {
-                        app.convert_selection_to_symbol();
-                    }
-                    ui.label(
-                        RichText::new(format!(
-                            "{} symbol definition(s) in current document",
-                            app.doc.symbols.len()
-                        ))
-                        .small(),
-                    );
-                });
-            } else {
-                panels::intelligence_panel(ui, app);
-            }
+            panels::properties_panel(ui, app);
         },
     );
     #[cfg(test)]

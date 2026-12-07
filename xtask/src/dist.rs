@@ -1860,6 +1860,12 @@ pub(crate) fn release_specs(version: &str) -> Vec<ArtifactSpec> {
             target: "x86_64-unknown-linux-gnu",
         },
         ArtifactSpec {
+            name: format!("FireCraft-{version}-x86_64.AppImage"),
+            rel_path: format!("native/FireCraft-{version}-x86_64.AppImage"),
+            format: "appimage",
+            target: "x86_64-unknown-linux-gnu",
+        },
+        ArtifactSpec {
             name: "MANIFEST.sha256".to_owned(),
             rel_path: "native/MANIFEST.sha256".to_owned(),
             format: "sha256",

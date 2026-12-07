@@ -1238,10 +1238,10 @@ fn blend(dst: image::Rgba<u8>, src: image::Rgba<u8>) -> image::Rgba<u8> {
         return image::Rgba::<u8>([0, 0, 0, 0]);
     }
     let mut out = [0u8; 4];
-    for i in 0..3 {
+    for (i, ch) in out.iter_mut().enumerate().take(3) {
         let s = src.0[i] as f32 / 255.0;
         let d = dst.0[i] as f32 / 255.0;
-        out[i] = (((s * sa + d * da * (1.0 - sa)) / out_a) * 255.0).round() as u8;
+        *ch = (((s * sa + d * da * (1.0 - sa)) / out_a) * 255.0).round() as u8;
     }
     out[3] = (out_a * 255.0).round() as u8;
     image::Rgba::<u8>(out)

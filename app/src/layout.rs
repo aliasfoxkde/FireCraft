@@ -49,6 +49,28 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     if app.logo_tex.is_none() {
         app.logo_tex = FireCraft::load_logo(&ctx);
     }
+    let vp_size = ctx.content_rect().size();
+    if vp_size.x > 0.0 && vp_size.y > 0.0 {
+        if !app.viewport_preset_initialized {
+            app.viewport_preset_initialized = true;
+            app.last_viewport_size = Some(vp_size);
+            if vp_size.x < 600.0 {
+                app.apply_workspace_preset("Mobile Mode");
+            } else if vp_size.x < 860.0 {
+                app.apply_workspace_preset("Tablet Mode");
+            } else {
+                app.pending_fit = true;
+            }
+        } else if let Some(prev) = app.last_viewport_size {
+            let orientation_flipped = (prev.x >= prev.y) != (vp_size.x >= vp_size.y);
+            let resized_significantly = (vp_size.x - prev.x).abs() > prev.x * 0.15
+                || (vp_size.y - prev.y).abs() > prev.y * 0.15;
+            if orientation_flipped || resized_significantly {
+                app.last_viewport_size = Some(vp_size);
+                app.pending_fit = true;
+            }
+        }
+    }
     let theme_id = ui.make_persistent_id("applied_theme_mode");
     let last_theme = ctx.data(|d| d.get_temp::<crate::theme::ThemeMode>(theme_id));
     if last_theme != Some(app.theme_mode) {
@@ -1753,6 +1775,7 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
     }
     egui::ScrollArea::vertical()
         .id_salt(("dock_scroll", zone as u8))
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
             for idx in indices {
                 panels::panel_group_widget(ui, app, idx, false);
@@ -2402,10 +2425,12 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
             app.status = format!("Brush size: {:.0} px", app.brush_size);
         }
         Some(Shortcut::FocusIntelligence) => {
-            app.show_bottom_inspector = true;
-            app.bottom_collapsed = false;
-            app.bottom_tab = 2;
-            app.status = "Opened Intelligence inspector".to_string();
+            app.ai_chat_open = !app.ai_chat_open;
+            app.status = if app.ai_chat_open {
+                "Opened AI Chat".to_string()
+            } else {
+                "Closed AI Chat".to_string()
+            };
         }
         Some(Shortcut::InfiniteCanvas) => {
             app.infinite_canvas = !app.infinite_canvas;

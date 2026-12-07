@@ -2,7 +2,7 @@
 #
 # What it does:
 #   1. Builds native artifacts (desktop tar.gz, CLI tar.gz, DEB)
-#   2. Builds the optimized web bundle and ZIP
+#   2. Builds the merged CS6 editor web bundle (app/) and ZIP
 #   3. Builds a clean-extract-verified source archive
 #   4. Generates a CycloneDX 1.5 SBOM
 #   5. Generates release-wide SHA-256 checksums
@@ -11,11 +11,15 @@
 #   8. Validates all 10 assets and creates a draft GitHub Release
 #
 # What it does NOT do (operator handles):
-#   - Bumping versions (8 stamps in Cargo.toml files)
+#   - Bumping versions (the app/Cargo.toml stamp)
 #   - Running `xtask changelog`
 #   - Tagging and pushing
-#   - Cloudflare Pages deployment
 #   - Publishing the draft release
+#
+# The Cloudflare Pages deploy of the release bundle (review branch +
+# production) happens inside the release job — production tag pushes
+# only — and the draft release notes carry both the live and the
+# review-preview links for fast testing.
 #
 # Setup: ensure `CLOUDFLARE_API_TOKEN` is set in repo secrets for
 # `wrangler pages deploy` if the deploy step is uncommented below.
@@ -112,23 +116,12 @@ jobs:
       - name: Install wasm32 target
         run: rustup target add wasm32-unknown-unknown
 
-      - name: Install trunk
-        # `dist --web` shells out to `trunk build --release`; without it
-        # the web bundle step dies with "trunk not on PATH".
-        run: cargo install trunk --locked
-
-      - name: Verify headless Chrome
-        # ubuntu-24.04 runner images provide Google Chrome. Ubuntu's
-        # chromium-browser package is only a Snap-transition package.
-        run: |
-          if command -v google-chrome-stable >/dev/null 2>&1; then
-            google-chrome-stable --version
-          elif command -v google-chrome >/dev/null 2>&1; then
-            google-chrome --version
-          else
-            echo "::error::headless Chrome is required for the dist --web bridge smoke"
-            exit 1
-          fi
+      - name: Install wasm-bindgen-cli
+        # The release web bundle is the merged CS6 editor in app/, built
+        # the same way as the pages deploy: cargo + wasm-bindgen, no
+        # trunk and no headless Chrome (the xtask --web bridge smoke
+        # belongs to the legacy web/ bundle, not this release path).
+        run: cargo install wasm-bindgen-cli --locked --version 0.2.130
 
       - name: Build native artifacts (Debian 12 glibc)
         # The native artifacts must link against the glibc of the platform
@@ -176,18 +169,42 @@ jobs:
               /dist/firecraft_*.deb "" /fixtures/composed.fw.png
           '
 
-      - name: Stamp web version.json
-        # The wasm bundle's version.json is copied verbatim from
-        # web/ by trunk; overwrite it in the tag's checkout so the
-        # release bundle always carries the release's own build info.
+      - name: Build AppImage (x86_64)
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
-          printf '{"version": "%s", "commit": "%s", "build": "%s"}\n' \
-            "$VERSION" "${{ github.sha }}" "$(date +%F)" > web/version.json
+          set -euo pipefail
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq --no-install-recommends \
+            libxkbcommon-x11-0 libxkbcommon0 libwayland-egl1 libwayland-cursor0 libegl1 desktop-file-utils >/dev/null
+          mkdir -p dist/tools dist/native
+          curl -fsSL -o dist/tools/linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x dist/tools/linuxdeploy-x86_64.AppImage
+          LINUXDEPLOY="$PWD/dist/tools/linuxdeploy-x86_64.AppImage" bash packaging/build-appimage.sh
+          mv -f "FireCraft-${VERSION}-x86_64.AppImage" "dist/native/FireCraft-${VERSION}-x86_64.AppImage"
+          test -s "dist/native/FireCraft-${VERSION}-x86_64.AppImage"
 
-      - name: Build web bundle
-        run: cargo run --quiet --package xtask -- dist --web
+      - name: Build the app web bundle
+        # The release web artifact is the merged CS6 editor in app/ (the
+        # same bundle the Pages deploy ships), not the legacy xtask
+        # dist/web path. BUILD-INFO.txt carries the version and source
+        # revision; it is grepped at verify time, so it is written here.
+        working-directory: app
+        run: |
+          set -euo pipefail
+          version="$(../scripts/version.sh)"
+          cargo build --locked --release --target wasm32-unknown-unknown
+          rm -rf dist/wasm
+          mkdir -p dist/wasm
+          wasm-bindgen --out-dir dist/wasm --target web --no-typescript \
+            target/wasm32-unknown-unknown/release/firecraft.wasm
+          cp favicon.png index.html manifest.webmanifest sw.js dist/wasm/
+          printf 'FireCraft %s\nsource: %s\n' "$version" "$(git rev-parse HEAD)" > dist/wasm/BUILD-INFO.txt
+          test -s dist/wasm/index.html
+          test -s dist/wasm/firecraft.js
+          test -s dist/wasm/firecraft_bg.wasm
 
       - name: Build source archive
         # git archive of the checkout's HEAD (the tag SHA), verified by
@@ -205,9 +222,9 @@ jobs:
           # The zip name must match the checksum step's path exactly —
           # the artifacts are named by the version they carry, without
           # the tag's "v" prefix.
-          cd dist/web
-          zip -qr "../firecraft-web-${VERSION}.zip" .
-          cd ../..
+          cd app/dist/wasm
+          zip -qr "../../dist/firecraft-web-${VERSION}.zip" .
+          cd ../../..
 
       - name: Generate checksums
         run: |
@@ -220,6 +237,7 @@ jobs:
             sha256sum "dist/native/firecraft-${VERSION}-linux-x86_64.tar.gz"
             sha256sum "dist/native/firecraft-cli-${VERSION}-linux-x86_64.tar.gz"
             sha256sum "dist/native/firecraft_${VERSION}_amd64.deb"
+            sha256sum "dist/native/FireCraft-${VERSION}-x86_64.AppImage"
             sha256sum "dist/firecraft-web-${VERSION}.zip"
             sha256sum "dist/source/firecraft-${VERSION}-source.tar.gz"
             sha256sum "dist/sbom/firecraft-${VERSION}-sbom.cdx.json"
@@ -279,6 +297,7 @@ jobs:
             dist/native/firecraft-*.tar.gz
             dist/native/firecraft-cli-*.tar.gz
             dist/native/firecraft_*.deb
+            dist/native/FireCraft-*.AppImage
             dist/native/MANIFEST.sha256
             dist/firecraft-web-*.zip
             dist/source/firecraft-*-source.tar.gz
@@ -293,10 +312,74 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  build-windows:
+    name: build Windows archive
+    runs-on: windows-latest
+    needs: [build]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: 1.99.1
+
+      - name: Build Windows release binaries
+        shell: pwsh
+        run: |
+          cargo build --manifest-path app/Cargo.toml --locked --release
+          $v = "${{ needs.build.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist/windows | Out-Null
+          Copy-Item app/target/release/firecraft.exe dist/windows/firecraft.exe
+          Compress-Archive -Path dist/windows/firecraft.exe,LICENSE,NOTICE -DestinationPath "dist/firecraft-$v-windows-x86_64.zip" -Force
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: dist/firecraft-*-windows-x86_64.zip
+          retention-days: 5
+          if-no-files-found: error
+
+  build-macos:
+    name: build macOS archive
+    runs-on: macos-latest
+    needs: [build]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: 1.99.1
+
+      - name: Build macOS release binary
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cargo build --manifest-path app/Cargo.toml --locked --release
+          mkdir -p "dist/firecraft-${VERSION}-macos"
+          cp app/target/release/firecraft LICENSE NOTICE "dist/firecraft-${VERSION}-macos/"
+          tar -czf "dist/firecraft-${VERSION}-macos-arm64.tar.gz" -C dist "firecraft-${VERSION}-macos"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: dist/firecraft-*-macos-arm64.tar.gz
+          retention-days: 5
+          if-no-files-found: error
+
   release:
     name: create draft release
     runs-on: ubuntu-24.04
-    needs: [build]
+    needs: [build, build-windows, build-macos]
     # `gh release create` writes a release (and its assets) — the one
     # place this workflow needs more than read.
     permissions:
@@ -433,6 +516,21 @@ jobs:
           # be tested directly instead of asserted on here.
           bash packaging/release-assets.sh create "$TAG" release-assets.zlist "$notes" "$MODE"
 
+      - name: Download & attach cross-platform archives
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.mode.outputs.release_tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p extra-artifacts
+          gh run download "${{ github.run_id }}" --name release-windows --dir extra-artifacts
+          gh run download "${{ github.run_id }}" --name release-macos --dir extra-artifacts
+          gh release upload "$TAG" \
+            "extra-artifacts/firecraft-${VERSION}-windows-x86_64.zip" \
+            "extra-artifacts/firecraft-${VERSION}-macos-arm64.tar.gz" \
+            --clobber
+
       # Deploy the exact built web bundle to Cloudflare Pages. Production
       # tag pushes only (a rehearsal run must not publish to the live
       # site); the bundle comes from the artifact hand-off, not from a
@@ -456,9 +554,9 @@ jobs:
           npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web --branch=main
           review_url="https://${review_branch}.firecraft-web.pages.dev/"
           for url in "$review_url" "https://firecraft-web.pages.dev/"; do
-            served_version=$(curl -fsSL "${url}version.json" | jq -r .version)
-            if [ "$served_version" != "$VERSION" ]; then
-              echo "::error::${url}version.json carries ${served_version}, not ${VERSION}"
+            served_info=$(curl -fsSL "${url}BUILD-INFO.txt")
+            if ! echo "$served_info" | grep -Fx "FireCraft $VERSION" >/dev/null; then
+              echo "::error::${url}BUILD-INFO.txt does not carry FireCraft $VERSION"
               exit 1
             fi
           done

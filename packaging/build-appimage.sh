@@ -33,7 +33,7 @@ version() {
 }
 
 readonly VERSION="$(version)"
-readonly OUT="firecraft-${VERSION}-linux-x86_64.AppImage"
+readonly OUT="FireCraft-${VERSION}-x86_64.AppImage"
 
 echo "==> preflight"
 # The desktop entry and the icon are a pair: linuxdeploy resolves
@@ -72,6 +72,44 @@ mkdir -p "${STAGE}/usr/share/icons/hicolor/256x256/apps"
 install -m 644 "${ICON_SOURCE}" \
     "${STAGE}/usr/share/icons/hicolor/256x256/apps/firecraft.png"
 
+# Bundle dlopen'd windowing/XKB libraries that ldd does not see (fixes AppImageHub
+# "Library libxkbcommon-x11.so could not be loaded" on minimal Linux/Xvfb hosts).
+mkdir -p "${STAGE}/usr/lib"
+bundle_dlopen_lib() {
+    local soname="$1"
+    local base="${soname%.so*}.so"
+    local found
+    found="$(ldconfig -p 2>/dev/null | awk -v n="${soname}" '$1 == n && $0 ~ /x86-64/ { print $NF; exit }')"
+    if [ -z "${found}" ]; then
+        found="$(ldconfig -p 2>/dev/null | awk -v n="${base}" '$1 ~ ("^" n) && $0 ~ /x86-64/ { print $NF; exit }')"
+    fi
+    if [ -n "${found}" ] && [ -f "${found}" ]; then
+        cp -L "${found}" "${STAGE}/usr/lib/$(basename "${found}")"
+        if [ "$(basename "${found}")" != "${base}" ] && [ ! -e "${STAGE}/usr/lib/${base}" ]; then
+            ln -sf "$(basename "${found}")" "${STAGE}/usr/lib/${base}"
+        fi
+    fi
+}
+for lib in \
+    libxkbcommon-x11.so.0 \
+    libxkbcommon.so.0 \
+    libwayland-client.so.0 \
+    libwayland-egl.so.1 \
+    libwayland-cursor.so.0 \
+    libEGL.so.1; do
+    bundle_dlopen_lib "${lib}"
+done
+
+# Ensure AppRun prepends usr/lib so dlopen("libxkbcommon-x11.so") resolves inside the AppImage.
+cat > "${STAGE}/AppRun" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH:-}"
+exec "${HERE}/usr/bin/firecraft" "$@"
+EOF
+chmod 755 "${STAGE}/AppRun"
+
 # Icon ships in-tree at assets/icons/hicolor/256x256/apps/firecraft.png —
 # an original work drawn for this repo (see docs/ATTRIBUTION.md), not a
 # copy from the reference install. linuxdeploy hard-requires an Icon=
@@ -84,8 +122,11 @@ cd dist/appimage-stage
 "${LINUXDEPLOY}" \
     --appdir . \
     --desktop-file usr/share/applications/firecraft.desktop \
+    --custom-apprun AppRun \
     --output appimage
-mv -f FireCraft_"${VERSION}"-x86_64.AppImage "../${OUT}"
+mv -f FireCraft-"${VERSION}"-x86_64.AppImage "../${OUT}" 2>/dev/null || \
+    mv -f FireCraft_"${VERSION}"-x86_64.AppImage "../${OUT}" 2>/dev/null || \
+    mv -f FireCraft*.AppImage "../${OUT}"
 cd ../..
 
 echo "==> ${OUT}: $(sha256sum "${OUT}")"

@@ -102,12 +102,17 @@ pub fn about_dialog(app: &mut FireCraft) {
                             .strong()
                             .color(p.text),
                     );
+                    let os_label = if std::env::consts::OS.is_empty() {
+                        "web"
+                    } else {
+                        std::env::consts::OS
+                    };
                     ui.label(
                         RichText::new(format!(
                             "{} · v{} · {}",
                             crate::product_copy::ABOUT_VERSION_LABEL,
                             env!("CARGO_PKG_VERSION"),
-                            std::env::consts::OS
+                            os_label
                         ))
                         .small()
                         .color(p.accent),

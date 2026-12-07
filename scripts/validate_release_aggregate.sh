@@ -66,6 +66,7 @@ expected=(
   "firecraft-${version}-linux-x86_64.tar.gz"
   "firecraft-cli-${version}-linux-x86_64.tar.gz"
   "firecraft_${version}_amd64.deb"
+  "FireCraft-${version}-x86_64.AppImage"
   "firecraft-web-${version}.zip"
   "firecraft-${version}-source.tar.gz"
   "firecraft-${version}-sbom.cdx.json"

@@ -1877,4 +1877,125 @@ mod tests {
             "Show All should be a reachable control at 960x640"
         );
     }
+
+    #[test]
+    fn canvas_context_menu_top_level_and_submenu_items_work() {
+        let mut harness = Harness::new();
+        // Put a single small rect on a clean layer so (140, 140) is guaranteed empty canvas.
+        for layer in &mut harness.app.doc.page_mut().layers {
+            layer.objects.clear();
+        }
+        harness.app.selected_layer = 0;
+        harness
+            .app
+            .insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
+        harness.app.clear_selection();
+        harness.app.doc.zoom = 1.0;
+
+        // 1. Right-click empty canvas area at (140, 140)
+        let menu_origin = Pos2::new(140.0, 140.0);
+        harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(menu_origin)]);
+        harness.frame(
+            1280.0,
+            800.0,
+            vec![egui::Event::PointerButton {
+                pos: menu_origin,
+                button: egui::PointerButton::Secondary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        harness.frame(
+            1280.0,
+            800.0,
+            vec![egui::Event::PointerButton {
+                pos: menu_origin,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        assert!(
+            harness.app.context_menu_pos.is_some(),
+            "right-click on canvas should open context menu"
+        );
+        assert!(
+            harness.app.selected_set.is_empty(),
+            "right-click on empty canvas should not select any object"
+        );
+
+        let area_id = egui::Id::NULL.with("cs6_canvas_context_menu");
+        let area_rect = egui::containers::AreaState::load(&harness.ctx, area_id)
+            .expect("context menu area should exist")
+            .rect();
+
+        // Empty-canvas CS6 menu:
+        // Paste (22), Show All (22), sep (6), Magnification > (18), Select All (22)...
+        let select_all_pos = Pos2::new(area_rect.center().x, area_rect.top() + 86.0);
+        harness.click(1280.0, 800.0, select_all_pos);
+        assert_eq!(
+            harness.app.selected_set.len(),
+            1,
+            "clicking Select All in context menu should select the rect (rect={:?}, status={:?})",
+            area_rect,
+            harness.app.status
+        );
+        assert!(
+            harness.app.context_menu_pos.is_none(),
+            "clicking context menu item should close menu"
+        );
+
+        // 2. Test empty-canvas submenu interaction: Magnification -> Fit All
+        harness.app.clear_selection();
+        harness.app.doc.zoom = 1.0;
+        harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(menu_origin)]);
+        harness.frame(
+            1280.0,
+            800.0,
+            vec![egui::Event::PointerButton {
+                pos: menu_origin,
+                button: egui::PointerButton::Secondary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        harness.frame(
+            1280.0,
+            800.0,
+            vec![egui::Event::PointerButton {
+                pos: menu_origin,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        assert!(harness.app.context_menu_pos.is_some());
+        let area_rect = egui::containers::AreaState::load(&harness.ctx, area_id)
+            .expect("context menu area should exist")
+            .rect();
+
+        // Hover "Magnification  ▸" at y = area_rect.top() + 62.0 to open its submenu to the right
+        let mag_pos = Pos2::new(area_rect.left() + 60.0, area_rect.top() + 62.0);
+        harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(mag_pos)]);
+        harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(mag_pos)]);
+        assert!(
+            harness.app.context_menu_pos.is_some(),
+            "hovering Magnification submenu button should keep context menu open (area_rect={area_rect:?}, mag_pos={mag_pos:?}, status={:?})",
+            harness.app.status
+        );
+
+        // Click "Fit All" inside the Magnification submenu popup (opens to the right of area_rect)
+        let fit_all_pos = Pos2::new(area_rect.right() + 40.0, area_rect.top() + 84.0);
+        harness.click(1280.0, 800.0, fit_all_pos);
+        assert!(
+            (harness.app.doc.zoom - 1.0).abs() > 0.01,
+            "clicking Fit All in Magnification submenu should change zoom (zoom={}, menu={:?})",
+            harness.app.doc.zoom,
+            harness.app.context_menu_pos
+        );
+        assert!(
+            harness.app.context_menu_pos.is_none(),
+            "clicking submenu item should close context menu"
+        );
+    }
 }
