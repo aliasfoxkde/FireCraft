@@ -781,6 +781,7 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
     let page = doc.page();
     let svg = export_svg(doc);
     let mut hotspots = String::new();
+    let mut has_behaviors = false;
     if opts.include_slices {
         for layer in &page.layers {
             for obj in &layer.objects {
@@ -790,6 +791,8 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
                     url,
                     alt,
                     target,
+                    hotspot_shape,
+                    behaviors,
                     ..
                 } = &obj.kind
                 {
@@ -801,20 +804,46 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
                     } else {
                         target.as_str()
                     };
+                    let radius_css = if *hotspot_shape == crate::doc::HotspotShape::Circle {
+                        "border-radius:50%;"
+                    } else {
+                        ""
+                    };
+                    let mut events_attr = String::new();
+                    for b in behaviors {
+                        has_behaviors = true;
+                        let attr = if b.event.eq_ignore_ascii_case("onClick") {
+                            "onclick"
+                        } else {
+                            "onmouseover"
+                        };
+                        let act = b.action.replace('"', "&quot;");
+                        let info = b.info.replace('"', "&quot;");
+                        events_attr.push_str(&format!(
+                            " {attr}=\"fwBehavior(this,'{act}','{info}')\""
+                        ));
+                    }
                     hotspots.push_str(&format!(
-                        "    <a class=\"fw-slice\" href=\"{}\" target=\"{}\" title=\"{}\" style=\"left:{:.0}px;top:{:.0}px;width:{:.0}px;height:{:.0}px;\"></a>\n",
+                        "    <a class=\"fw-slice\" href=\"{}\" target=\"{}\" title=\"{}\" style=\"left:{:.0}px;top:{:.0}px;width:{:.0}px;height:{:.0}px;{}\"{}></a>\n",
                         href,
                         tgt,
                         alt.replace('"', "&quot;"),
                         lo.x,
                         lo.y,
                         (hi.x - lo.x).max(1.0),
-                        (hi.y - lo.y).max(1.0)
+                        (hi.y - lo.y).max(1.0),
+                        radius_css,
+                        events_attr
                     ));
                 }
             }
         }
     }
+    let behavior_script = if has_behaviors {
+        "  <script>\n    function fwBehavior(el, action, info) {\n      if (action === 'Set Text of Status Bar') { window.status = info; }\n      else if (action === 'Swap Image' || action === 'Simple Rollover') { el.dataset.fwState = info; }\n      else if (action === 'Pop-up Menu') { el.setAttribute('aria-expanded', 'true'); }\n    }\n  </script>\n"
+    } else {
+        ""
+    };
     let doctype = match opts.style {
         HtmlStyle::Xhtml1 => {
             "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">"
@@ -846,7 +875,7 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
         HtmlStyle::Html5 | HtmlStyle::Xhtml1 => "",
     };
     format!(
-        "{doctype}\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">{viewport}\n  <title>{}</title>\n  <style>\n    body {{ margin: 0; background: {body_bg}; {body_layout} font-family: sans-serif; }}\n    .fw-stage {{ position: relative; {stage_display} width: {:.0}px; height: {:.0}px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }}\n    .fw-slice {{ position: absolute; display: block; text-decoration: none; }}\n  </style>\n</head>\n<body>\n  <div class=\"fw-stage\">\n{}\n{}  </div>\n</body>\n</html>\n",
+        "{doctype}\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">{viewport}\n  <title>{}</title>\n  <style>\n    body {{ margin: 0; background: {body_bg}; {body_layout} font-family: sans-serif; }}\n    .fw-stage {{ position: relative; {stage_display} width: {:.0}px; height: {:.0}px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }}\n    .fw-slice {{ position: absolute; display: block; text-decoration: none; }}\n  </style>\n</head>\n<body>\n  <div class=\"fw-stage\">\n{}\n{}  </div>\n{behavior_script}</body>\n</html>\n",
         doc.name, page.width, page.height, svg, hotspots
     )
 }
@@ -985,10 +1014,105 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
             }
             let combined_alpha =
                 ((layer.opacity * obj.opacity).clamp(0.0, 1.0) * 255.0).round() as u8;
-            draw_obj(&mut img, obj, combined_alpha);
+            let eff_mode = if obj.blend_mode != crate::doc::BlendMode::Normal {
+                obj.blend_mode
+            } else {
+                layer.blend_mode
+            };
+            let has_color_adjust = obj.effects.iter().any(|e| {
+                matches!(
+                    e,
+                    LiveEffect::ColorAdjust { enabled: true, .. }
+                )
+            });
+            if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
+                draw_obj(&mut img, obj, combined_alpha);
+            } else {
+                let mut temp = image::RgbaImage::from_pixel(w, h, image::Rgba([0, 0, 0, 0]));
+                draw_obj(&mut temp, obj, combined_alpha);
+                if has_color_adjust {
+                    for eff in &obj.effects {
+                        if let LiveEffect::ColorAdjust {
+                            brightness,
+                            contrast,
+                            saturation,
+                            enabled: true,
+                        } = eff
+                        {
+                            for px in temp.pixels_mut() {
+                                if px[3] == 0 {
+                                    continue;
+                                }
+                                let mut r = px[0] as f32 / 255.0;
+                                let mut g = px[1] as f32 / 255.0;
+                                let mut b = px[2] as f32 / 255.0;
+                                let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                                let sat = (1.0 + *saturation).max(0.0);
+                                r = lum + (r - lum) * sat;
+                                g = lum + (g - lum) * sat;
+                                b = lum + (b - lum) * sat;
+                                let con = (1.0 + *contrast).max(0.05);
+                                r = (r - 0.5) * con + 0.5 + *brightness;
+                                g = (g - 0.5) * con + 0.5 + *brightness;
+                                b = (b - 0.5) * con + 0.5 + *brightness;
+                                px[0] = (r.clamp(0.0, 1.0) * 255.0).round() as u8;
+                                px[1] = (g.clamp(0.0, 1.0) * 255.0).round() as u8;
+                                px[2] = (b.clamp(0.0, 1.0) * 255.0).round() as u8;
+                            }
+                        }
+                    }
+                }
+                for (dst, src) in img.pixels_mut().zip(temp.pixels()) {
+                    if src[3] == 0 {
+                        continue;
+                    }
+                    *dst = blend_with_mode(*dst, *src, eff_mode);
+                }
+            }
         }
     }
     img
+}
+
+fn blend_with_mode(
+    dst: image::Rgba<u8>,
+    src: image::Rgba<u8>,
+    mode: crate::doc::BlendMode,
+) -> image::Rgba<u8> {
+    let sa = src[3] as f32 / 255.0;
+    let da = dst[3] as f32 / 255.0;
+    let out_a = sa + da * (1.0 - sa);
+    if out_a <= 0.0 {
+        return image::Rgba([0, 0, 0, 0]);
+    }
+    let ch = |dc: u8, sc: u8| -> u8 {
+        let d = dc as f32 / 255.0;
+        let s = sc as f32 / 255.0;
+        let b = match mode {
+            crate::doc::BlendMode::Normal => s,
+            crate::doc::BlendMode::Multiply => d * s,
+            crate::doc::BlendMode::Screen => 1.0 - (1.0 - d) * (1.0 - s),
+            crate::doc::BlendMode::Overlay => {
+                if d < 0.5 {
+                    2.0 * d * s
+                } else {
+                    1.0 - 2.0 * (1.0 - d) * (1.0 - s)
+                }
+            }
+            crate::doc::BlendMode::Darken => d.min(s),
+            crate::doc::BlendMode::Lighten => d.max(s),
+            crate::doc::BlendMode::Difference => (d - s).abs(),
+        };
+        let blended = (1.0 - da) * s + da * b;
+        let comp = ((sa * blended + da * (1.0 - sa) * d) / out_a).clamp(0.0, 1.0);
+        (comp * 255.0).round() as u8
+    };
+    image::Rgba([
+        ch(dst[0], src[0]),
+        ch(dst[1], src[1]),
+        ch(dst[2], src[2]),
+        (out_a * 255.0).round().clamp(0.0, 255.0) as u8,
+    ])
 }
 
 fn draw_obj(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {

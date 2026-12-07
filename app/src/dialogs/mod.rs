@@ -18,14 +18,17 @@ mod mcp_cli;
 mod setup;
 mod splash;
 
-pub use about::{about_dialog, update_dialog};
+pub use about::{about_dialog, keyboard_shortcuts_dialog, update_dialog};
 pub use ai::{ai_chat_widget, ai_settings_dialog, custom_theme_dialog};
 pub use commands::{command_palette_dialog, saved_commands_dialog};
 pub use confirm::{quit_confirm_dialog, unsaved_changes_dialog};
 pub use file_browser::file_dialog;
 pub use find_replace::find_replace_dialog;
 pub use mcp_cli::mcp_cli_dialog;
-pub use setup::{canvas_size_dialog, html_setup_dialog, new_document_dialog, page_setup_dialog};
+pub use setup::{
+    canvas_size_dialog, html_setup_dialog, image_preview_dialog, image_size_dialog,
+    new_document_dialog, page_setup_dialog, preferences_dialog,
+};
 pub use splash::{startup_splash, welcome_overlay};
 
 /// Shared dialog header: a compact accent rule, title, and one-line explanation. Keeping this in

@@ -990,7 +990,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             app.open_canvas_size_dialog();
                         }
                         if ui.button("Image Size…").clicked() {
-                            app.open_canvas_size_dialog();
+                            app.open_image_size_dialog();
                         }
                         if ui.button("Fit Canvas").clicked() {
                             app.fit_canvas_to_contents();
