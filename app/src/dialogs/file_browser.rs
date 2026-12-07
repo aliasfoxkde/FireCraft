@@ -14,9 +14,12 @@ pub fn file_dialog(app: &mut FireCraft) {
     if !app.show_file_dialog {
         return;
     }
-    // Operation-specific labels live on the primary action and location row below. A stable
-    // window title keeps Open, Import, Save, and Export on the same shared geometry.
-    let title = "File Browser";
+    let title = match app.file_mode {
+        FileMode::Open => "Open Document",
+        FileMode::Import => "Import Image or Vector",
+        FileMode::Save => "Save Document As",
+        FileMode::Export => "Export Artwork",
+    };
     if app.file_dialog_address.is_empty() {
         app.file_dialog_address = app.file_dialog_dir.display().to_string();
     }
@@ -96,6 +99,26 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
     let p = app.palette;
     let is_read = matches!(app.file_mode, FileMode::Open | FileMode::Import);
     let mut confirm_now = false;
+
+    let (hdr_title, hdr_subtitle) = match app.file_mode {
+        FileMode::Open => (
+            "Open Document",
+            "Open an editable Fireworks PNG (.fw.png), raster image, or vector file in a new tab.",
+        ),
+        FileMode::Import => (
+            "Import Image or Vector",
+            "Place an external image or vector onto the active layer of the current canvas.",
+        ),
+        FileMode::Save => (
+            "Save Document As",
+            "Save the full editable document. Use .fw.png to preserve all layers, vectors, and effects.",
+        ),
+        FileMode::Export => (
+            "Export Artwork",
+            "Export flattened images, SVG vectors, or sliced HTML/CSS for web, mobile, and print.",
+        ),
+    };
+    dialog_header(ui, p, hdr_title, hdr_subtitle);
 
     if !cfg!(target_arch = "wasm32") {
         // Address bar: editable, Enter/Go navigates, Up and Refresh are always available.
@@ -226,37 +249,18 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             });
         });
         ui.add_space(4.0);
-    } else {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Format:").small().color(p.text_dim));
-            let formats = save_formats();
-            let current =
-                crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
-            egui::ComboBox::from_id_salt("browser_save_type")
-                .width(205.0)
-                .selected_text(format!("{} (.{})", current.label(), current.extension()))
-                .show_ui(ui, |ui| {
-                    for fmt in formats {
-                        if ui
-                            .selectable_label(
-                                current == fmt,
-                                format!("{} (.{})", fmt.label(), fmt.extension()),
-                            )
-                            .clicked()
-                        {
-                            set_file_extension(app, fmt);
-                        }
-                    }
-                });
-        });
-        ui.add_space(4.0);
     }
 
     // Quick Places rail + dense, column-aligned file list. `horizontal_top` fills all
     // remaining height by design, which pushed the filename/actions below the window.
     // Allocate the list's actual height so those persistent actions stay in the dialog.
     if !cfg!(target_arch = "wasm32") {
-        let list_h = (ui.available_height() - 190.0).clamp(80.0, 320.0);
+        let reserve = if app.file_mode == FileMode::Export {
+            270.0
+        } else {
+            215.0
+        };
+        let list_h = (ui.available_height() - reserve).clamp(48.0, 300.0);
         let file_list_h = 19.0 + list_h;
         ui.allocate_ui_with_layout(
             Vec2::new(ui.available_width(), file_list_h),
@@ -264,61 +268,66 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             |ui| {
                 ui.vertical(|ui| {
                     ui.set_width(158.0);
-                    ui.label(RichText::new("PLACES").small().strong().color(p.accent));
-                    ui.add_space(2.0);
-                    if let Ok(home) =
-                        std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME"))
-                    {
-                        let hp = std::path::PathBuf::from(home);
-                        for (lbl, sub) in [
-                            ("Home", ""),
-                            ("Desktop", "Desktop"),
-                            ("Documents", "Documents"),
-                            ("Pictures", "Pictures"),
-                            ("Downloads", "Downloads"),
-                        ] {
-                            let target = if sub.is_empty() {
-                                hp.clone()
-                            } else {
-                                hp.join(sub)
-                            };
-                            if target.exists() {
-                                let selected = app.file_dialog_dir == target;
-                                if ui
-                                    .add_sized(
-                                        [ui.available_width(), 21.0],
-                                        egui::Button::new(RichText::new(lbl).small())
-                                            .selected(selected)
-                                            .frame(selected),
-                                    )
-                                    .clicked()
-                                {
-                                    app.set_file_dialog_dir(target);
+                    egui::ScrollArea::vertical()
+                        .id_salt("file_places_scroll")
+                        .max_height(file_list_h)
+                        .show(ui, |ui| {
+                            ui.label(RichText::new("PLACES").small().strong().color(p.accent));
+                            ui.add_space(2.0);
+                            if let Ok(home) =
+                                std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME"))
+                            {
+                                let hp = std::path::PathBuf::from(home);
+                                for (lbl, sub) in [
+                                    ("Home", ""),
+                                    ("Desktop", "Desktop"),
+                                    ("Documents", "Documents"),
+                                    ("Pictures", "Pictures"),
+                                    ("Downloads", "Downloads"),
+                                ] {
+                                    let target = if sub.is_empty() {
+                                        hp.clone()
+                                    } else {
+                                        hp.join(sub)
+                                    };
+                                    if target.exists() {
+                                        let selected = app.file_dialog_dir == target;
+                                        if ui
+                                            .add_sized(
+                                                [ui.available_width(), 21.0],
+                                                egui::Button::new(RichText::new(lbl).small())
+                                                    .selected(selected)
+                                                    .frame(selected),
+                                            )
+                                            .clicked()
+                                        {
+                                            app.set_file_dialog_dir(target);
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                    if let Ok(cwd) = std::env::current_dir()
-                        && ui
-                            .add_sized(
-                                [ui.available_width(), 21.0],
-                                egui::Button::new(RichText::new("Workspace").small())
-                                    .selected(app.file_dialog_dir == cwd)
-                                    .frame(app.file_dialog_dir == cwd),
-                            )
-                            .clicked()
-                    {
-                        app.set_file_dialog_dir(cwd);
-                    }
-                    ui.add_space(6.0);
-                    ui.label(RichText::new("TIP").small().strong().color(p.accent));
-                    ui.label(
-                        RichText::new(
-                            "Double-click a file to open it. The address bar accepts full paths.",
-                        )
-                        .small()
-                        .color(p.text_dim),
-                    );
+                            if let Ok(cwd) = std::env::current_dir()
+                                && ui
+                                    .add_sized(
+                                        [ui.available_width(), 21.0],
+                                        egui::Button::new(RichText::new("Workspace").small())
+                                            .selected(app.file_dialog_dir == cwd)
+                                            .frame(app.file_dialog_dir == cwd),
+                                    )
+                                    .clicked()
+                            {
+                                app.set_file_dialog_dir(cwd);
+                            }
+                            ui.add_space(6.0);
+                            ui.label(RichText::new("TIP").small().strong().color(p.accent));
+                            ui.label(
+                                RichText::new(
+                                    "Double-click a file to open it. The address bar accepts full paths.",
+                                )
+                                .small()
+                                .color(p.text_dim),
+                            );
+                        });
                 });
 
                 ui.separator();
@@ -493,27 +502,108 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         );
     }
 
-    ui.add_space(3.0);
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("File name:").strong());
-        let name_edit = ui.add(
-            egui::TextEdit::singleline(&mut app.file_dialog_name).desired_width(f32::INFINITY),
-        );
-        if name_edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            confirm_now = true;
-        }
-    });
+    ui.add_space(4.0);
+    let show_name_input = !(cfg!(target_arch = "wasm32") && is_read);
+    if show_name_input {
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                Vec2::new(96.0, 20.0),
+                egui::Label::new(RichText::new("File name:").strong()),
+            );
+            let name_edit = ui.add(
+                egui::TextEdit::singleline(&mut app.file_dialog_name).desired_width(f32::INFINITY),
+            );
+            if name_edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                confirm_now = true;
+            }
+        });
+    } else {
+        egui::Frame::new()
+            .fill(p.well)
+            .stroke(egui::Stroke::new(1.0, p.stroke))
+            .inner_margin(egui::Margin::same(8))
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new(if app.file_mode == FileMode::Open {
+                        "Click \"Choose File…\" below to pick a file from your computer, or drag and drop a file directly onto the canvas."
+                    } else {
+                        "Click \"Choose File…\" below to import an image or vector onto the current layer, or drag and drop onto the canvas."
+                    })
+                    .color(p.text),
+                );
+            });
+        ui.add_space(4.0);
+    }
+
+    if app.file_mode == FileMode::Save {
+        let (save_ext, save_note) = if app.file_dialog_name.to_ascii_lowercase().ends_with(".fw.png") {
+            (
+                "Fireworks Layered PNG (.fw.png)",
+                "Preserves all pages, layers, editable vectors, text, slices, and live filters.",
+            )
+        } else if app.file_dialog_name.to_ascii_lowercase().ends_with(".svg") {
+            (
+                "Scalable Vector (.svg)",
+                "Saves vector paths and shapes as standard editable SVG.",
+            )
+        } else {
+            (
+                "Standard PNG (.png)",
+                "Lossless RGBA PNG with embedded FireCraft layer metadata.",
+            )
+        };
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                Vec2::new(96.0, 20.0),
+                egui::Label::new(RichText::new("Save as type:").small().color(p.text_dim)),
+            );
+            egui::ComboBox::from_id_salt("save_format_combo")
+                .width(240.0)
+                .selected_text(save_ext)
+                .show_ui(ui, |ui| {
+                    for (lbl, ext) in [
+                        ("Fireworks Layered PNG (.fw.png) — editable", ".fw.png"),
+                        ("Standard PNG (.png) — lossless RGBA", ".png"),
+                        ("Scalable Vector (.svg) — vector paths", ".svg"),
+                    ] {
+                        if ui.selectable_label(save_ext.starts_with(&lbl[..12]), lbl).clicked() {
+                            let raw = app.file_dialog_name.trim();
+                            let base = raw
+                                .strip_suffix(".fw.png")
+                                .or_else(|| raw.strip_suffix(".png"))
+                                .or_else(|| raw.strip_suffix(".svg"))
+                                .unwrap_or(raw);
+                            let base = if base.is_empty() { "untitled" } else { base };
+                            app.file_dialog_name = format!("{base}{ext}");
+                        }
+                    }
+                });
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(101.0);
+            ui.label(RichText::new(save_note).small().color(p.text_dim));
+        });
+    }
     if app.file_mode == FileMode::Export {
         let format = crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
         // Format picker: choosing a format rewrites the filename extension to match.
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Format").small().strong().color(p.text));
+            ui.add_sized(
+                Vec2::new(96.0, 20.0),
+                egui::Label::new(RichText::new("Export format:").small().strong().color(p.text)),
+            );
             egui::ComboBox::from_id_salt("export_format_combo")
-                .width(110.0)
-                .selected_text(format.label())
+                .width(240.0)
+                .selected_text(format!("{} (.{})", format.label(), format.extension()))
                 .show_ui(ui, |ui| {
                     for f in crate::formats::Format::WRITEABLE {
-                        if ui.selectable_label(format == *f, f.label()).clicked() && *f != format {
+                        let item_label = format!("{} (.{})", f.label(), f.extension());
+                        if ui
+                            .selectable_label(format == *f, item_label)
+                            .on_hover_text(f.purpose())
+                            .clicked()
+                            && *f != format
+                        {
                             let stem = std::path::Path::new(app.file_dialog_name.trim())
                                 .file_stem()
                                 .and_then(|s| s.to_str())
@@ -530,12 +620,16 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 });
             ui.label(
                 RichText::new(format!(
-                    "· ~{} KB",
+                    "Est. ~{} KB",
                     app.estimated_export_kb_for(format, app.file_dialog_export_quality)
                 ))
                 .small()
                 .color(p.accent),
             );
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(101.0);
+            ui.label(RichText::new(format.purpose()).small().color(p.text_dim));
         });
         let is_raster = !matches!(
             format,
@@ -544,7 +638,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         // Scale row: raster exports can be re-encoded at a different size.
         if is_raster {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Scale").small().color(p.text_dim));
+                ui.add_sized(
+                    Vec2::new(96.0, 20.0),
+                    egui::Label::new(RichText::new("Scale:").small().color(p.text_dim)),
+                );
                 ui.add(
                     egui::Slider::new(&mut app.file_dialog_export_scale, 25..=400)
                         .step_by(25.0)
@@ -566,6 +663,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         }
         if is_raster {
             ui.horizontal(|ui| {
+                ui.add_sized(
+                    Vec2::new(96.0, 20.0),
+                    egui::Label::new(RichText::new("Options:").small().color(p.text_dim)),
+                );
                 // Quality applies to JPEG and WebP.
                 if matches!(
                     format,
@@ -590,22 +691,25 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                         &mut app.file_dialog_export_transparent_bg,
                         "Transparent background",
                     );
-                    ui.separator();
                 }
                 if format == crate::formats::Format::Ico {
+                    ui.separator();
                     ui.label(
-                        RichText::new("ICO entries max 256×256 — rescaled automatically")
+                        RichText::new("ICO max 256×256 px")
                             .small()
                             .color(p.text_dim),
                     );
                 }
             });
         } else if format == crate::formats::Format::Svg {
-            ui.label(
-                RichText::new("Vector: scales losslessly to any size")
-                    .small()
-                    .color(p.text_dim),
-            );
+            ui.horizontal(|ui| {
+                ui.add_space(101.0);
+                ui.label(
+                    RichText::new("Vector: scales losslessly to any size.")
+                        .small()
+                        .color(p.text_dim),
+                );
+            });
         } else {
             // HTML: mirrors the File > HTML Setup choices.
             let style_label = match app.html_setup.style {
@@ -614,9 +718,12 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 crate::formats::HtmlStyle::CssGrid => "HTML5 + CSS Grid",
             };
             ui.horizontal(|ui| {
-                ui.label(RichText::new("HTML style").small().color(p.text_dim));
+                ui.add_sized(
+                    Vec2::new(96.0, 20.0),
+                    egui::Label::new(RichText::new("HTML style:").small().color(p.text_dim)),
+                );
                 egui::ComboBox::from_id_salt("export_html_style_combo")
-                    .width(170.0)
+                    .width(200.0)
                     .selected_text(style_label)
                     .show_ui(ui, |ui| {
                         for (st, lbl) in [
@@ -633,52 +740,82 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                         }
                     });
             });
-            ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut app.html_setup.include_slices, "Include slices");
-                ui.checkbox(&mut app.html_setup.include_viewport_meta, "Viewport meta");
-                ui.checkbox(&mut app.html_setup.center_in_browser, "Center in browser");
-                ui.checkbox(&mut app.html_setup.export_doc_bg, "Page background");
+            ui.horizontal(|ui| {
+                ui.add_space(101.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.checkbox(&mut app.html_setup.include_slices, "Include slices");
+                    ui.checkbox(&mut app.html_setup.include_viewport_meta, "Viewport meta");
+                    ui.checkbox(&mut app.html_setup.center_in_browser, "Center in browser");
+                    ui.checkbox(&mut app.html_setup.export_doc_bg, "Page background");
+                });
             });
         }
-        ui.label(
-            RichText::new(format!(
-                "Estimated size: ~{} KB",
-                app.estimated_export_kb_for(format, app.file_dialog_export_quality)
-            ))
-            .small()
-            .color(p.accent),
-        );
+        ui.add_space(2.0);
+    } else if is_read {
+        egui::Grid::new("supported_formats_guide")
+            .num_columns(2)
+            .spacing([10.0, 3.0])
+            .show(ui, |ui| {
+                ui.label(RichText::new("Document:").small().strong().color(p.text_dim));
+                ui.label(RichText::new(".fw.png (Fireworks/FireCraft layered PNG)").small().color(p.text_dim));
+                ui.end_row();
+                ui.label(RichText::new("Raster:").small().strong().color(p.text_dim));
+                ui.label(
+                    RichText::new(".png, .jpg/.jpeg, .webp, .gif, .bmp, .tif/.tiff, .ico, .psd")
+                        .small()
+                        .color(p.text_dim),
+                );
+                ui.end_row();
+                ui.label(RichText::new("Vector:").small().strong().color(p.text_dim));
+                ui.label(RichText::new(".svg (editable vector paths & text)").small().color(p.text_dim));
+                ui.end_row();
+            });
     }
 
     let mut commit_clicked = false;
     let mut cancel_clicked = false;
     dialog_footer_rule(ui, p);
     ui.horizontal(|ui| {
-        let action = match app.file_mode {
-            FileMode::Open => "Open",
-            FileMode::Import => "Import",
-            FileMode::Save => "Save",
-            FileMode::Export => "Export",
-        };
-        let action_button = egui::Button::new(RichText::new(action).strong().color(p.accent_text))
-            .fill(p.accent)
-            .stroke(egui::Stroke::new(1.0, p.selection));
-        if ui.add_sized(Vec2::new(80.0, 24.0), action_button).clicked() {
-            commit_clicked = true;
-        }
-        if ui.button("Cancel").clicked() {
-            cancel_clicked = true;
-        }
+        ui.label(
+            RichText::new(if is_read {
+                ".fw.png preserves pages, layers & off-page objects."
+            } else if app.file_mode == FileMode::Save {
+                "Tip: choose .fw.png to keep all layers editable."
+            } else {
+                "Tip: use PNG32/WebP for alpha transparency."
+            })
+            .small()
+            .color(p.text_dim),
+        );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(
-                RichText::new(if is_read {
-                    "Layered .fw.png files reopen with pages, layers and off-page objects intact."
-                } else {
-                    "PNG preserves live layers; other formats flatten to the page."
-                })
-                .small()
-                .color(p.text_dim),
-            );
+            let action = match app.file_mode {
+                FileMode::Open => {
+                    if cfg!(target_arch = "wasm32") {
+                        "Choose File…"
+                    } else {
+                        "Open"
+                    }
+                }
+                FileMode::Import => {
+                    if cfg!(target_arch = "wasm32") {
+                        "Choose File…"
+                    } else {
+                        "Import"
+                    }
+                }
+                FileMode::Save => "Save",
+                FileMode::Export => "Export",
+            };
+            let action_button =
+                egui::Button::new(RichText::new(action).strong().color(p.accent_text))
+                    .fill(p.accent)
+                    .stroke(egui::Stroke::new(1.0, p.selection));
+            if ui.add_sized(Vec2::new(96.0, 24.0), action_button).clicked() {
+                commit_clicked = true;
+            }
+            if ui.add_sized(Vec2::new(72.0, 24.0), egui::Button::new("Cancel")).clicked() {
+                cancel_clicked = true;
+            }
         });
     });
 

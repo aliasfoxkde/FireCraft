@@ -444,16 +444,20 @@ impl FireCraft {
         for first in 0..contours.len() {
             for second in first + 1..contours.len() {
                 for reverse_first in [false, true] {
-                    let first_endpoint = if reverse_first {
-                        contours[first].0[0]
+                    let Some(first_endpoint) = (if reverse_first {
+                        contours[first].0.first().copied()
                     } else {
-                        *contours[first].0.last().unwrap()
+                        contours[first].0.last().copied()
+                    }) else {
+                        continue;
                     };
                     for reverse_second in [false, true] {
-                        let second_endpoint = if reverse_second {
-                            *contours[second].0.last().unwrap()
+                        let Some(second_endpoint) = (if reverse_second {
+                            contours[second].0.last().copied()
                         } else {
-                            contours[second].0[0]
+                            contours[second].0.first().copied()
+                        }) else {
+                            continue;
                         };
                         let candidate = (
                             (first_endpoint - second_endpoint).length(),
@@ -480,7 +484,9 @@ impl FireCraft {
             }
         }
 
-        let (_, first, second, reverse_first, reverse_second) = closest_pair.unwrap();
+        let Some((_, first, second, reverse_first, reverse_second)) = closest_pair else {
+            return (Vec::new(), Vec::new());
+        };
         let mut first_c = contours.remove(first);
         if reverse_first {
             reverse_contour(&mut first_c);
@@ -493,14 +499,18 @@ impl FireCraft {
         append_contour(&mut joined_pts, &mut joined_h, next_c.0, next_c.1);
 
         while !contours.is_empty() {
-            let tail = *joined_pts.last().unwrap();
+            let Some(tail) = joined_pts.last().copied() else {
+                break;
+            };
             let mut closest: Option<(f32, usize, bool)> = None;
             for (index, (points, _)) in contours.iter().enumerate() {
                 for reverse in [false, true] {
-                    let head = if reverse {
-                        *points.last().unwrap()
+                    let Some(head) = (if reverse {
+                        points.last().copied()
                     } else {
-                        points[0]
+                        points.first().copied()
+                    }) else {
+                        continue;
                     };
                     let candidate = ((tail - head).length(), index, reverse);
                     let is_better = closest.is_none_or(|best| {
@@ -516,7 +526,9 @@ impl FireCraft {
                     }
                 }
             }
-            let (_, index, reverse) = closest.unwrap();
+            let Some((_, index, reverse)) = closest else {
+                break;
+            };
             let mut next_c = contours.remove(index);
             if reverse {
                 reverse_contour(&mut next_c);
@@ -1451,7 +1463,9 @@ fn clip_polygon_halfplane(poly: &[Vec2], a: Vec2, b: Vec2, keep_left: bool) -> V
         if keep_left { cross } else { -cross }
     };
     let mut out = Vec::with_capacity(poly.len() + 2);
-    let mut prev = *poly.last().unwrap();
+    let Some(mut prev) = poly.last().copied() else {
+        return Vec::new();
+    };
     let mut prev_d = side(prev);
     for &cur in poly {
         let cur_d = side(cur);

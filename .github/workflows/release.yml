@@ -327,7 +327,7 @@ jobs:
         with:
           toolchain: 1.99.1
 
-      - name: Build Windows release binaries
+      - name: Build Windows release binaries and installers
         shell: pwsh
         run: |
           cargo build --manifest-path app/Cargo.toml --locked --release
@@ -335,12 +335,18 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist/windows | Out-Null
           Copy-Item app/target/release/firecraft.exe dist/windows/firecraft.exe
           Compress-Archive -Path dist/windows/firecraft.exe,LICENSE,NOTICE -DestinationPath "dist/firecraft-$v-windows-x86_64.zip" -Force
+          if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
+            dotnet tool install --global wix --version 5.0.2
+          }
+          wix build packaging/windows/firecraft.wxs -d "Version=$v" -o "dist/FireCraft-$v-x86_64.msi"
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
-          path: dist/firecraft-*-windows-x86_64.zip
+          path: |
+            dist/firecraft-*-windows-x86_64.zip
+            dist/FireCraft-*-x86_64.msi
           retention-days: 5
           if-no-files-found: error
 
@@ -528,6 +534,7 @@ jobs:
           gh run download "${{ github.run_id }}" --name release-macos --dir extra-artifacts
           gh release upload "$TAG" \
             "extra-artifacts/firecraft-${VERSION}-windows-x86_64.zip" \
+            "extra-artifacts/FireCraft-${VERSION}-x86_64.msi" \
             "extra-artifacts/firecraft-${VERSION}-macos-arm64.tar.gz" \
             --clobber
 

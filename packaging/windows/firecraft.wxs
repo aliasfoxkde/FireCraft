@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="FireCraft"
+    Manufacturer="FireCraft Contributors"
+    Version="$(var.Version)"
+    UpgradeCode="8A7C3D42-5E19-4F02-9B14-6D3E8F2C1A09"
+    Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of FireCraft is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="FireCraft">
+        <Component Id="MainExecutable" Guid="B41E8A29-3C7F-4D88-A16B-9E20C5F341D2">
+          <File Id="FireCraftExe" Source="dist\windows\firecraft.exe" KeyPath="yes" />
+          <File Id="LicenseFile" Source="LICENSE" />
+          <File Id="NoticeFile" Source="NOTICE" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="D93F1B52-6A04-4C91-8E37-2F4A7B1C9D03">
+        <Shortcut
+          Id="FireCraftStartShortcut"
+          Name="FireCraft"
+          Description="Open Source Raster and Vector Graphics Editor"
+          Target="[INSTALLFOLDER]firecraft.exe"
+          WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue
+          Root="HKCU"
+          Key="Software\FireCraft\Installed"
+          Name="installed"
+          Type="integer"
+          Value="1"
+          KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="FireCraft" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+</Wix>

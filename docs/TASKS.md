@@ -1,13 +1,9 @@
 # FireCraft — Live task board
 
-> **GPT-6-Luna Execution Handoff (2026-11-26):** Active step-by-step phased roadmap covering PR `#189` closeout, full **Phosphor Icons** unification, remaining CS6 UI polish (`T29`), WASM/binary size optimization + modular folders (`examples/`, `libraries/`, `extensions/`, lazy `modules/`, `T31`), marketing site/docs/wiki, OS taskbar launchers (`T30`), and `v1.0.0` release engineering lives in [`docs/planning/luna/README.md`](planning/luna/README.md) and [`docs/planning/luna/PROGRESS.md`](planning/luna/PROGRESS.md).
-
-> **Live ledger.** Reconciled against `main` at `b61f198` on 2026-11-11,
-> after the shell-lineage train (#107) and the release-engineering train
-> (#108, merged into the train as `1884c04`) landed, plus the post-train
-> dependency work (#117, #120). Use [`NEXT.md`](NEXT.md)
-> for phase detail and [`tasks/`](tasks/) for task tickets. Historical plans
-> and session notes are not current status sources.
+> **Live ledger (reconciled 2026-12-07 against `main` @ `db65f50`):**
+> - **Completed & merged:** CS6 Properties & Web Slicing revamp (`PR #211`), Release pipeline fix (`PR #212` — AppImage + WASM/PWA + Windows + macOS), `CowPixels` + dirty-key texture cache (`PR #213`), Maintainability audit (`PR #214`), `wasm32` Pages deploy (`PR #218`), `99/99 PASS` v1 feature audit (`PR #219`), Repeat Last (`Ctrl+Shift+Y`) + CLI/MCP parity + Python/Node SDKs + OS/dynamic Font Catalog + `/documentation/` (`PR #221`).
+> - **Latest Engineering & Architecture Audit:** [`docs/audits/ARCHITECTURE-AND-QUALITY-REPORT-2026-12-07.md`](audits/ARCHITECTURE-AND-QUALITY-REPORT-2026-12-07.md) (5 architectural deepening candidates + 2-axis code review + 20-issue triage).
+> - **Historical planning/handoff note:** References to `PR #189` / `b61f198` / `FireCraft-CraftAnything-Experiment` below are historical pre-merge context; `main` in `aliasfoxkde/FireCraft` is the single active codebase. Use [`NEXT.md`](NEXT.md) for phase detail and [`tasks/`](tasks/) for task tickets.
 >
 > Working document (not a historical record). Canonical planning:
 > [`PLANNING.md`](PLANNING.md) + [`planning/firecraft/ROADMAP.md`](planning/firecraft/ROADMAP.md).

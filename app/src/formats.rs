@@ -104,6 +104,25 @@ impl Format {
         }
     }
 
+    /// Human-readable description of what the extension is best used for.
+    pub fn purpose(self) -> &'static str {
+        match self {
+            Format::Png => "PNG (.fw.png / .png) — lossless raster; .fw.png keeps live layers & pages",
+            Format::Jpeg => "JPEG (.jpg) — compressed photo raster (flattened, opaque)",
+            Format::Gif => "GIF (.gif) — 256-color indexed web & animated raster",
+            Format::WebP => "WebP (.webp) — modern web raster with transparency",
+            Format::Tiff => "TIFF (.tiff) — lossless print & archival raster",
+            Format::Bmp => "BMP (.bmp) — uncompressed Windows bitmap",
+            Format::Ico => "ICO (.ico) — Windows app icon (auto-scaled ≤256×256)",
+            Format::Svg => "SVG (.svg) — resolution-independent vector artwork",
+            Format::Html => "HTML5 (.html) — exported web slices, links & table/CSS layout",
+            Format::Avif => "AVIF (.avif) — modern compressed image (decode roadmap)",
+            Format::Heic => "HEIC (.heic) — Apple photo container (import)",
+            Format::Psd => "PSD (.psd) — Photoshop layered document (import)",
+            Format::Ai => "AI (.ai) — Adobe Illustrator vector/PDF (import)",
+        }
+    }
+
     pub fn extension(self) -> &'static str {
         match self {
             Format::Png => "png",

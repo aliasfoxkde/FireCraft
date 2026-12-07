@@ -251,29 +251,95 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     // that menu instead of immediately toggling it closed.
     let initial_open = app.active_menu;
     ui.horizontal(|ui| {
-        // CS6-inspired stylistic "Fc" brand tile (echoing Fireworks CS6's iconic "Fw" badge).
+        // Greyscale beveled CS6-inspired "Fc" brand tile with sculpted geometric monogram.
         let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
         {
             let painter = ui.painter();
-            let bg = if fc_resp.hovered() {
-                Color32::from_rgb(255, 204, 48)
+            let top = if fc_resp.hovered() {
+                Color32::from_rgb(98, 102, 110)
             } else {
-                Color32::from_rgb(242, 183, 5)
+                Color32::from_rgb(76, 80, 88)
             };
-            painter.rect_filled(fc_rect, 3.0, bg);
+            let bot = if fc_resp.hovered() {
+                Color32::from_rgb(46, 49, 56)
+            } else {
+                Color32::from_rgb(34, 37, 42)
+            };
+            painter.rect_filled(
+                fc_rect.translate(Vec2::new(0.0, 1.0)),
+                2.5,
+                Color32::from_black_alpha(110),
+            );
+            let bands = 10usize;
+            let bh = fc_rect.height() / bands as f32;
+            for b in 0..bands {
+                let t = (b as f32 + 0.5) / bands as f32;
+                let c = Color32::from_rgb(
+                    (top.r() as f32 * (1.0 - t) + bot.r() as f32 * t) as u8,
+                    (top.g() as f32 * (1.0 - t) + bot.g() as f32 * t) as u8,
+                    (top.b() as f32 * (1.0 - t) + bot.b() as f32 * t) as u8,
+                );
+                let rounding = if b == 0 {
+                    egui::CornerRadius { nw: 2, ne: 2, sw: 0, se: 0 }
+                } else if b + 1 == bands {
+                    egui::CornerRadius { nw: 0, ne: 0, sw: 2, se: 2 }
+                } else {
+                    egui::CornerRadius::ZERO
+                };
+                painter.rect_filled(
+                    Rect::from_min_size(
+                        pos2(fc_rect.left(), fc_rect.top() + b as f32 * bh),
+                        Vec2::new(fc_rect.width(), bh + 0.5),
+                    ),
+                    rounding,
+                    c,
+                );
+            }
             painter.rect_stroke(
-                fc_rect,
-                3.0,
-                Stroke::new(1.0, Color32::from_rgb(176, 122, 0)),
+                fc_rect.shrink(1.0),
+                1.5,
+                Stroke::new(1.0, Color32::from_white_alpha(48)),
                 egui::StrokeKind::Inside,
             );
-            painter.text(
-                pos2(fc_rect.center().x, fc_rect.center().y - 0.5),
-                Align2::CENTER_CENTER,
-                "Fc",
-                FontId::new(12.5, egui::FontFamily::Proportional),
-                Color32::from_rgb(24, 22, 18),
+            painter.rect_stroke(
+                fc_rect,
+                2.5,
+                Stroke::new(1.0, Color32::from_rgb(18, 20, 24)),
+                egui::StrokeKind::Inside,
             );
+            // Sculpted geometric "Fc" monogram with 1px engraved drop shadow.
+            let cx = fc_rect.center().x;
+            let cy = fc_rect.center().y;
+            for (dx, dy, col) in [
+                (0.6, 0.8, Color32::from_rgb(14, 16, 20)),
+                (0.0, 0.0, Color32::from_rgb(235, 238, 243)),
+            ] {
+                let st = Stroke::new(1.85, col);
+                // Stylized 'F'
+                painter.line_segment(
+                    [pos2(cx - 6.0 + dx, cy - 4.5 + dy), pos2(cx - 6.0 + dx, cy + 4.8 + dy)],
+                    st,
+                );
+                painter.line_segment(
+                    [pos2(cx - 6.8 + dx, cy - 4.5 + dy), pos2(cx - 0.6 + dx, cy - 4.5 + dy)],
+                    st,
+                );
+                painter.line_segment(
+                    [pos2(cx - 6.0 + dx, cy - 0.1 + dy), pos2(cx - 1.6 + dx, cy - 0.1 + dy)],
+                    Stroke::new(1.65, col),
+                );
+                // Stylized 'c'
+                let c_pts = [
+                    pos2(cx + 6.5 + dx, cy - 1.5 + dy),
+                    pos2(cx + 4.4 + dx, cy - 2.4 + dy),
+                    pos2(cx + 2.0 + dx, cy - 1.4 + dy),
+                    pos2(cx + 1.4 + dx, cy + 1.2 + dy),
+                    pos2(cx + 2.2 + dx, cy + 3.6 + dy),
+                    pos2(cx + 4.5 + dx, cy + 4.4 + dy),
+                    pos2(cx + 6.6 + dx, cy + 3.3 + dy),
+                ];
+                painter.add(egui::Shape::line(c_pts.to_vec(), Stroke::new(1.75, col)));
+            }
         }
         if fc_resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -527,15 +593,23 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 .color(p.accent),
                         );
                         ui.separator();
+                        let cur_ver = env!("CARGO_PKG_VERSION");
                         for (label, url) in [
-                            ("v0.3.16 (Latest — Pages)", "https://firecraft-web.pages.dev/"),
-                            ("v0.3.16 (GitHub Pages)", "https://aliasfoxkde.github.io/FireCraft/app/"),
-                            ("v0.3.16 (Review Preview)", "https://wasm-review-v0-3-16.firecraft-web.pages.dev/"),
-                            ("v0.3.14 (Experiment)", "https://aliasfoxkde.github.io/FireCraft-CraftAnything-Experiment/"),
-                            ("All Releases…", "https://github.com/aliasfoxkde/FireCraft/releases"),
+                            (
+                                format!("v{cur_ver} (Latest — Pages)"),
+                                "https://firecraft-web.pages.dev/".to_string(),
+                            ),
+                            (
+                                format!("v{cur_ver} (GitHub Pages)"),
+                                "https://aliasfoxkde.github.io/FireCraft/app/".to_string(),
+                            ),
+                            (
+                                "All Releases…".to_string(),
+                                "https://github.com/aliasfoxkde/FireCraft/releases".to_string(),
+                            ),
                         ] {
-                            if ui.button(label).clicked() {
-                                app.navigate_or_open_version(url);
+                            if ui.button(&label).clicked() {
+                                app.navigate_or_open_version(&url);
                                 ui.close();
                             }
                         }
@@ -551,19 +625,14 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
 
             // Icon-only GitHub repository link with accessible label and tooltip.
-            let (gh_rect, gh) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+            let (gh_rect, gh) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
             if ui.is_rect_visible(gh_rect) {
                 let painter = ui.painter();
-                if gh.hovered() {
-                    painter.rect_filled(gh_rect, 2.0, p.well);
-                    painter.rect_stroke(
-                        gh_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                }
                 let c = gh_rect.center();
+                if gh.hovered() {
+                    painter.circle_filled(c, 9.5, p.well);
+                    painter.circle_stroke(c, 9.5, Stroke::new(1.0, p.accent));
+                }
                 let fg = if gh.hovered() { p.text } else { p.text_dim };
                 // Clean vector Octocat/GitHub mark silhouette: outer badge circle + inner head & ears
                 painter.circle_stroke(c, 7.2, Stroke::new(1.3, fg));

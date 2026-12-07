@@ -722,8 +722,9 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     };
 
     let text_h = (size * zoom).clamp(11.0, 72.0);
+    let line_count = text.split('\n').count().max(1);
     let screen_pos = to_screen(origin, zoom, at);
-    let area_pos = pos2(screen_pos.x, screen_pos.y - text_h);
+    let area_pos = pos2(screen_pos.x, screen_pos.y - text_h * line_count as f32);
     let mut finish = ui.input(|i| {
         i.key_pressed(egui::Key::Escape) || (i.modifiers.ctrl && i.key_pressed(egui::Key::Enter))
     });
@@ -733,12 +734,13 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
                 .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, app.palette.accent))
-                .inner_margin(egui::Margin::symmetric(3, 1))
+                .stroke(Stroke::new(1.0, app.palette.accent.gamma_multiply(0.8)))
+                .inner_margin(egui::Margin::same(0))
                 .show(ui, |ui| {
                     let te = egui::TextEdit::multiline(&mut text)
                         .font(FontId::proportional(text_h))
                         .text_color(fill)
+                        .hint_text("Type text…")
                         .frame(egui::Frame::NONE)
                         .desired_width(260.0)
                         .desired_rows(1);
