@@ -2425,10 +2425,12 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
             app.status = format!("Brush size: {:.0} px", app.brush_size);
         }
         Some(Shortcut::FocusIntelligence) => {
-            app.show_bottom_inspector = true;
-            app.bottom_collapsed = false;
-            app.bottom_tab = 2;
-            app.status = "Opened Intelligence inspector".to_string();
+            app.ai_chat_open = !app.ai_chat_open;
+            app.status = if app.ai_chat_open {
+                "Opened AI Chat".to_string()
+            } else {
+                "Closed AI Chat".to_string()
+            };
         }
         Some(Shortcut::InfiniteCanvas) => {
             app.infinite_canvas = !app.infinite_canvas;

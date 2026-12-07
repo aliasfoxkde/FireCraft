@@ -1221,14 +1221,14 @@ impl FireCraft {
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
-                self.tools_collapsed = false;
+                self.tools_collapsed = true;
                 self.tools_zone = ToolsDockMode::Left;
                 self.show_right_dock = true;
                 self.right_dock_collapsed = true;
                 self.right_dock_zone = ToolsDockMode::Right;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
+                self.bottom_collapsed = true;
                 self.panel_groups = Self::default_panel_groups();
                 self.status =
                     "Workspace set to Iconic Mode (click any dock icon to open flyout, or << to expand)"
@@ -1238,14 +1238,14 @@ impl FireCraft {
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
-                self.tools_collapsed = false;
+                self.tools_collapsed = true;
                 self.tools_zone = ToolsDockMode::Left;
                 self.show_right_dock = true;
                 self.right_dock_collapsed = true;
                 self.right_dock_zone = ToolsDockMode::Right;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
+                self.bottom_collapsed = true;
                 self.panel_groups = Self::default_panel_groups();
                 self.status =
                     "Workspace set to Iconic Mode With Panel Names (click any row or << to expand)"
