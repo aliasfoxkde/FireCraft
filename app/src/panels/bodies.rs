@@ -1052,18 +1052,46 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                         for (idx, preset) in styles.iter().enumerate() {
                             let (rect, resp) =
-                                ui.allocate_exact_size(Vec2::splat(34.0), Sense::click());
+                                ui.allocate_exact_size(Vec2::new(38.0, 34.0), Sense::click());
                             let painter = ui.painter();
                             let is_sel = app.selected_style_idx == Some(idx);
 
-                            // Outer CS6 thumbnail frame
-                            painter.rect_filled(rect, 0.0, Color32::WHITE);
-                            let inner = rect.shrink(2.0);
-                            let top_c = preset.fill.unwrap_or(Color32::from_rgb(76, 80, 88));
-                            let bot_c = preset.gradient_end.unwrap_or(top_c);
+                            // Subtle CS6 swatch cell backdrop
+                            painter.rect_filled(rect, 3.0, p.panel_alt);
+                            let inner = rect.shrink(4.0);
+                            let top_c = preset.fill.unwrap_or(Color32::from_rgb(88, 94, 104));
+                            let bot_c = preset.gradient_end.unwrap_or_else(|| {
+                                Color32::from_rgb(
+                                    top_c.r().saturating_sub(24),
+                                    top_c.g().saturating_sub(24),
+                                    top_c.b().saturating_sub(24),
+                                )
+                            });
 
-                            // Multi-band vertical gradient preview (chrome/gloss/plastic)
-                            let bands = 6usize;
+                            // Soft outer shadow or glow behind the rounded style capsule
+                            for eff in &preset.effects {
+                                match eff {
+                                    crate::doc::LiveEffect::DropShadow { .. } => {
+                                        painter.rect_filled(
+                                            inner.translate(Vec2::new(1.5, 1.8)),
+                                            5.0,
+                                            Color32::from_black_alpha(125),
+                                        );
+                                    }
+                                    crate::doc::LiveEffect::Glow { color, .. } => {
+                                        painter.rect_stroke(
+                                            inner.expand(1.5),
+                                            6.0,
+                                            Stroke::new(2.0, color.gamma_multiply(0.7)),
+                                            egui::StrokeKind::Outside,
+                                        );
+                                    }
+                                    _ => {}
+                                }
+                            }
+
+                            // Smooth 16-band gradient inside rounded capsule
+                            let bands = 16usize;
                             let band_h = inner.height() / bands as f32;
                             for b in 0..bands {
                                 let t = (b as f32 + 0.5) / bands as f32;
@@ -1073,77 +1101,67 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     (top_c.b() as f32 * (1.0 - t) + bot_c.b() as f32 * t) as u8;
                                 let al =
                                     (top_c.a() as f32 * (1.0 - t) + bot_c.a() as f32 * t) as u8;
+                                let rounding = if b == 0 {
+                                    egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }
+                                } else if b + 1 == bands {
+                                    egui::CornerRadius { nw: 0, ne: 0, sw: 5, se: 5 }
+                                } else {
+                                    egui::CornerRadius::ZERO
+                                };
                                 painter.rect_filled(
                                     Rect::from_min_size(
                                         pos2(inner.left(), inner.top() + b as f32 * band_h),
-                                        Vec2::new(inner.width(), band_h + 0.6),
+                                        Vec2::new(inner.width(), band_h + 0.5),
                                     ),
-                                    0.0,
+                                    rounding,
                                     Color32::from_rgba_unmultiplied(r, g, bl, al),
                                 );
                             }
 
-                            // Effect indicators (Bevel highlight / Glow / DropShadow / InnerShadow)
+                            // Bevel / InnerShadow / specular highlight
                             for eff in &preset.effects {
                                 match eff {
                                     crate::doc::LiveEffect::Bevel { .. } => {
-                                        painter.line_segment(
-                                            [
-                                                pos2(inner.left() + 1.0, inner.top() + 1.5),
-                                                pos2(inner.right() - 1.0, inner.top() + 1.5),
-                                            ],
-                                            Stroke::new(1.5, Color32::from_white_alpha(150)),
+                                        let sheen = Rect::from_min_max(
+                                            pos2(inner.left() + 2.0, inner.top() + 1.5),
+                                            pos2(inner.right() - 2.0, inner.center().y),
+                                        );
+                                        painter.rect_filled(
+                                            sheen,
+                                            3.0,
+                                            Color32::from_white_alpha(52),
                                         );
                                         painter.line_segment(
                                             [
-                                                pos2(inner.left() + 1.0, inner.bottom() - 1.5),
-                                                pos2(inner.right() - 1.0, inner.bottom() - 1.5),
+                                                pos2(inner.left() + 3.0, inner.bottom() - 1.5),
+                                                pos2(inner.right() - 3.0, inner.bottom() - 1.5),
                                             ],
-                                            Stroke::new(1.5, Color32::from_black_alpha(150)),
-                                        );
-                                    }
-                                    crate::doc::LiveEffect::Glow { color, .. } => {
-                                        painter.rect_stroke(
-                                            inner.shrink(1.5),
-                                            1.0,
-                                            Stroke::new(1.5, *color),
-                                            egui::StrokeKind::Inside,
-                                        );
-                                    }
-                                    crate::doc::LiveEffect::DropShadow { .. } => {
-                                        painter.line_segment(
-                                            [
-                                                pos2(inner.left() + 2.0, inner.bottom() - 0.5),
-                                                pos2(inner.right(), inner.bottom() - 0.5),
-                                            ],
-                                            Stroke::new(2.0, Color32::from_black_alpha(120)),
+                                            Stroke::new(1.2, Color32::from_black_alpha(120)),
                                         );
                                     }
                                     crate::doc::LiveEffect::InnerShadow { color, .. } => {
-                                        painter.line_segment(
-                                            [
-                                                pos2(inner.left() + 1.0, inner.top() + 1.5),
-                                                pos2(inner.right() - 1.0, inner.top() + 1.5),
-                                            ],
-                                            Stroke::new(1.5, *color),
+                                        painter.rect_stroke(
+                                            inner.shrink(1.0),
+                                            4.0,
+                                            Stroke::new(1.4, color.gamma_multiply(0.8)),
+                                            egui::StrokeKind::Inside,
                                         );
                                     }
-                                    crate::doc::LiveEffect::GaussianBlur { .. }
-                                    | crate::doc::LiveEffect::ColorAdjust { .. } => {}
+                                    _ => {}
                                 }
                             }
 
                             if let Some(st) = preset.stroke {
                                 painter.rect_stroke(
                                     inner,
-                                    0.0,
-                                    Stroke::new(preset.stroke_width.clamp(1.0, 2.5), st),
+                                    5.0,
+                                    Stroke::new(preset.stroke_width.clamp(1.0, 2.2), st),
                                     egui::StrokeKind::Inside,
                                 );
                             }
                             painter.rect_stroke(
                                 rect,
-                                0.0,
+                                3.0,
                                 Stroke::new(
                                     if is_sel { 1.5 } else { 1.0 },
                                     if is_sel {

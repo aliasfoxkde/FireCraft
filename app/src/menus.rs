@@ -251,28 +251,72 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     // that menu instead of immediately toggling it closed.
     let initial_open = app.active_menu;
     ui.horizontal(|ui| {
-        // CS6-inspired stylistic "Fc" brand tile (echoing Fireworks CS6's iconic "Fw" badge).
-        let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
+        // Greyscale beveled CS6-inspired "Fc" brand tile with depth and stylized lettering.
+        let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(26.0, 20.0), Sense::click());
         {
             let painter = ui.painter();
-            let bg = if fc_resp.hovered() {
-                Color32::from_rgb(255, 204, 48)
+            let top = if fc_resp.hovered() {
+                Color32::from_rgb(96, 100, 110)
             } else {
-                Color32::from_rgb(242, 183, 5)
+                Color32::from_rgb(76, 80, 88)
             };
-            painter.rect_filled(fc_rect, 3.0, bg);
+            let bot = if fc_resp.hovered() {
+                Color32::from_rgb(48, 51, 58)
+            } else {
+                Color32::from_rgb(36, 39, 45)
+            };
+            painter.rect_filled(fc_rect.translate(Vec2::new(0.0, 1.0)), 3.5, Color32::from_black_alpha(95));
+            let bands = 10usize;
+            let bh = fc_rect.height() / bands as f32;
+            for b in 0..bands {
+                let t = (b as f32 + 0.5) / bands as f32;
+                let c = Color32::from_rgb(
+                    (top.r() as f32 * (1.0 - t) + bot.r() as f32 * t) as u8,
+                    (top.g() as f32 * (1.0 - t) + bot.g() as f32 * t) as u8,
+                    (top.b() as f32 * (1.0 - t) + bot.b() as f32 * t) as u8,
+                );
+                let rounding = if b == 0 {
+                    egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }
+                } else if b + 1 == bands {
+                    egui::CornerRadius { nw: 0, ne: 0, sw: 3, se: 3 }
+                } else {
+                    egui::CornerRadius::ZERO
+                };
+                painter.rect_filled(
+                    Rect::from_min_size(
+                        pos2(fc_rect.left(), fc_rect.top() + b as f32 * bh),
+                        Vec2::new(fc_rect.width(), bh + 0.5),
+                    ),
+                    rounding,
+                    c,
+                );
+            }
+            painter.line_segment(
+                [
+                    pos2(fc_rect.left() + 2.0, fc_rect.top() + 1.0),
+                    pos2(fc_rect.right() - 2.0, fc_rect.top() + 1.0),
+                ],
+                Stroke::new(1.0, Color32::from_white_alpha(70)),
+            );
             painter.rect_stroke(
                 fc_rect,
-                3.0,
-                Stroke::new(1.0, Color32::from_rgb(176, 122, 0)),
+                3.5,
+                Stroke::new(1.0, Color32::from_rgb(20, 22, 26)),
                 egui::StrokeKind::Inside,
+            );
+            painter.text(
+                pos2(fc_rect.center().x + 0.5, fc_rect.center().y + 0.5),
+                Align2::CENTER_CENTER,
+                "Fc",
+                FontId::new(13.0, egui::FontFamily::Proportional),
+                Color32::from_rgb(16, 18, 22),
             );
             painter.text(
                 pos2(fc_rect.center().x, fc_rect.center().y - 0.5),
                 Align2::CENTER_CENTER,
                 "Fc",
-                FontId::new(12.5, egui::FontFamily::Proportional),
-                Color32::from_rgb(24, 22, 18),
+                FontId::new(13.0, egui::FontFamily::Proportional),
+                Color32::from_rgb(236, 238, 242),
             );
         }
         if fc_resp
@@ -554,16 +598,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             let (gh_rect, gh) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
             if ui.is_rect_visible(gh_rect) {
                 let painter = ui.painter();
-                if gh.hovered() {
-                    painter.rect_filled(gh_rect, 2.0, p.well);
-                    painter.rect_stroke(
-                        gh_rect,
-                        2.0,
-                        Stroke::new(1.0, p.stroke),
-                        egui::StrokeKind::Inside,
-                    );
-                }
                 let c = gh_rect.center();
+                if gh.hovered() {
+                    painter.circle_filled(c, 9.5, p.well);
+                    painter.circle_stroke(c, 9.5, Stroke::new(1.0, p.accent));
+                }
                 let fg = if gh.hovered() { p.text } else { p.text_dim };
                 // Clean vector Octocat/GitHub mark silhouette: outer badge circle + inner head & ears
                 painter.circle_stroke(c, 7.2, Stroke::new(1.3, fg));
