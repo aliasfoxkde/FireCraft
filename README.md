@@ -28,11 +28,11 @@
 | **Getting Started** | [Usage Guide](docs/USAGE.md) · [Tutorials](docs/tutorials/getting-started.md) | Launch, keyboard shortcuts, CLI, browser bridge, MCP |
 | **Wiki** | [FireCraft Wiki](https://github.com/aliasfoxkde/FireCraft/wiki) | Community guides, workflows, format notes, and troubleshooting |
 | **Features** | [Features](docs/FEATURES.md) | Vector, raster, live effects, formats, scripting, web export |
-| **Project Status** | [Project Status](docs/PROJECT-STATUS.md) · [Changelog](docs/CHANGELOG.md) | Release status, live URLs, capabilities, and history |
-| **UI &amp; Parity** | [Current UI &amp; Parity Work](docs/UI-AND-PARITY-WORK.md) · [CS6 Parity](docs/CS6-PARITY.md) | Active v1 fit-and-finish audit, panels, tools, and 9/10 rubric |
+| **Project Status** | [Tasks](docs/TASKS.md) · [Changelog](docs/CHANGELOG.md) | Active atomic work waves, release status, and history |
+| **UI &amp; Parity** | [Audit &amp; Atomic Tasks](docs/AUDIT-AND-ATOMIC-TASKS.md) · [CS6 Parity](docs/CS6-PARITY.md) | Source-backed CS6 audit, P0/P1/P2 defects, and 9/10 rubric |
 | **Architecture** | [Architecture](docs/architecture.md) · [Toolchains](docs/TOOLCHAINS.md) | 17-crate L0–L7 engine, `app/` shell, WASM &amp; native packaging |
 | **Brand &amp; Assets** | [Brand, Assets &amp; Marketing Kit](docs/BRAND-AND-ASSETS.md) | Flame mark, `Fc` tile, color tokens, and media guidelines |
-| **Tasks &amp; Contributing** | [Task Board](docs/TASKS.md) · [Public Roadmap](docs/PUBLIC-ROADMAP.md) · [Contributing](CONTRIBUTING.md) | Authoritative live task ledger, roadmap, and dev setup |
+| **Tasks &amp; Contributing** | [Task Board](docs/TASKS.md) · [Repository Rules](AGENTS.md) · [Contributing](.github/CONTRIBUTING.md) | Authoritative live task ledger and dev setup |
 
 ---
 
@@ -107,7 +107,7 @@ See [`docs/USAGE.md`](docs/USAGE.md) for the complete CLI, shortcut, browser-bri
 
 | [FireCraft Web App](https://aliasfoxkde.github.io/FireCraft/app/) | [ArtCraft WebOS](https://artcraft-webos.pages.dev/) |
 | :---: | :---: |
-| [![FireCraft workspace](docs/testing/evidence/hero-workspace.png)](https://aliasfoxkde.github.io/FireCraft/app/) | [![ArtCraft WebOS desktop](docs/img/screenshots/artcraft-webos-desktop.png)](https://artcraft-webos.pages.dev/) |
+| [![FireCraft workspace](docs/img/app-main.png)](https://aliasfoxkde.github.io/FireCraft/app/) | [![ArtCraft WebOS desktop](docs/img/screenshots/artcraft-webos-desktop.png)](https://artcraft-webos.pages.dev/) |
 
 *Left: **FireCraft Web App** running the CS6-inspired studio workspace (tool palette, canvas, docked Optimize &amp; Layers panels). Right: **ArtCraft WebOS** hosting FireCraft inside the browser desktop shell.*
 
@@ -121,11 +121,11 @@ See [`docs/USAGE.md`](docs/USAGE.md) for the complete CLI, shortcut, browser-bri
 | [Documentation Map](docs/README.md) | Complete repository documentation index |
 | [Tutorials](docs/wiki/Tutorials.md) | Keyboard-oriented walkthroughs |
 | [Keyboard Shortcuts](docs/SHORTCUTS.md) | Generated shortcut reference |
-| [Next / Roadmap](docs/NEXT.md) · [Post-MVP Roadmap](docs/POST-MVP-ROADMAP.md) | Phase criteria and future roadmap |
-| [Product &amp; UX Roadmap](docs/PRODUCT-UX-ROADMAP.md) | Phased UX and command-discovery plan |
+| [Task Board](docs/TASKS.md) · [Audit &amp; Atomic Tasks](docs/AUDIT-AND-ATOMIC-TASKS.md) | Active waves and source-backed CS6 defect catalog |
+| [Quality Program](docs/planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) | v1 9/10 per-feature quality bar |
 | [Releasing](docs/RELEASING.md) · [Toolchains](docs/TOOLCHAINS.md) | Packaging recipes and release procedures |
 | [WebOS Embedding](docs/WEBOS.md) | Browser `postMessage` bridge contract |
-| [Engineering Handoff](docs/HANDOFF.md) · [Repository Rules](AGENTS.md) | Clean-room policy and contributor workflow |
+| [Repository Rules](AGENTS.md) · [Claude Guide](CLAUDE.md) | Clean-room policy and contributor workflow |
 | [Attribution](docs/ATTRIBUTION.md) | Third-party assets and license ledger |
 
 </details>

@@ -64,14 +64,14 @@ bank-routing-number	./docs/tasks/T27-19-draft-release-test-tag.md	f56a84c068b5f3
 bank-routing-number	./xtask/src/aegis.rs	1004a585bc60d363038c5889d022bd6f58278338fe66f97483316133e316f41a	1
 # The GitForge API row names the credential file that holds the bearer
 # token; the row contains no token.
-bearer-token-url	./docs/NEXT.md	e2c69d19c5b81831c31fa61fe8fd0b18ce2c7ae21cf1062aadcb8e67b49daf34	1
+bearer-token-url	./docs/archive/legacy-plans/NEXT.md	e2c69d19c5b81831c31fa61fe8fd0b18ce2c7ae21cf1062aadcb8e67b49daf34	1
 bearer-token-url	./xtask/src/aegis.rs	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	1
 # Individually adjudicated as a false positive; see decision 0074.
 bitcoin-address	./xtask/schema/cyclonedx-bom-1.5.schema.json	16f6ee48f07ca0a2c3f5ebad9e3912853b26412bb37eb0653282afbf3c684fec	1
 # Individually adjudicated as a false positive; see decision 0074.
 content-security-policy	./site/_headers	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
 # Individually adjudicated as a false positive; see decision 0074.
-cors-misconfiguration	./docs/tasks/phase-48-concave-path-geometry-regression.md	4020c19f3a9383a1cdeeae376feb510fa6e405608b74d7765315c836ae7295cd	1
+cors-misconfiguration	./docs/archive/tasks/phase-48-concave-path-geometry-regression.md	4020c19f3a9383a1cdeeae376feb510fa6e405608b74d7765315c836ae7295cd	1
 cors-misconfiguration	./xtask/schema/cyclonedx-bom-1.5.schema.json	b20c31b1e0dc6e8c5dfc6e27866b862c895a4a54f0b7aac7e2a1ef736d893ff1	1
 # A glyph-position golden value (27.345314025878906); its digit run
 # matches the Amex shape, and it is a float literal, not a card number.
@@ -96,11 +96,11 @@ credit-card-visa	./scripts/ci_refresh_stale_crates-selftest.sh	e92b90d3f5a1714a0
 # the climb plan's export-parity document uses as its example: a file
 # name that carries a scale marker before its extension, not a mailbox.
 email-address	./app/src/panels/mod.rs	2616826d952b2729a53c387ced150611060fe24d73681ca235d5f68b8a528e45	1
-email-address	./docs/climb/P4-export-parity.md	70de8b1cfdc1e34390ce5cb5567686e31d0a9c728604c4435dc42878291dfa8d	1
-email-address	./docs/integration/2026-11-26-phase0-baseline.md	40702c8ad0d70e6e30527168b755a11388a794bbc1765ac681a64c1625d6b7c9	1
-email-address	./docs/integration/2026-11-26-phase0-baseline.md	795f1b9707957e5ff3335ba0e0ba245c09ff49a4cc6a95ece94ff730e1388beb	1
-email-address	./docs/integration/2026-11-26-phase0-baseline.md	d4a76b1a87d69404820d6d0e0a32d9eed048f118441b1d4694ccb9a3344e87d8	1
-email-address	./docs/integration/2026-11-26-phase0-baseline.md	ec972f58eccbb9061a4184e341b890adb9f1d86ae292d3a8fe2a71f87ffa2ca0	1
+email-address	./docs/archive/climb/P4-export-parity.md	70de8b1cfdc1e34390ce5cb5567686e31d0a9c728604c4435dc42878291dfa8d	1
+email-address	./docs/archive/integration/2026-11-26-phase0-baseline.md	40702c8ad0d70e6e30527168b755a11388a794bbc1765ac681a64c1625d6b7c9	1
+email-address	./docs/archive/integration/2026-11-26-phase0-baseline.md	795f1b9707957e5ff3335ba0e0ba245c09ff49a4cc6a95ece94ff730e1388beb	1
+email-address	./docs/archive/integration/2026-11-26-phase0-baseline.md	d4a76b1a87d69404820d6d0e0a32d9eed048f118441b1d4694ccb9a3344e87d8	1
+email-address	./docs/archive/integration/2026-11-26-phase0-baseline.md	ec972f58eccbb9061a4184e341b890adb9f1d86ae292d3a8fe2a71f87ffa2ca0	1
 email-address	./docs/research/pattern-scan-triage.md	2616826d952b2729a53c387ced150611060fe24d73681ca235d5f68b8a528e45	1
 email-address	./packaging/macos/make-iconset.swift	067c072fe2d9f192813e752a34bae7b82c5a4fdf614811e8739cfad77d35f89a	1
 email-address	./packaging/macos/make-iconset.swift	0b16b1a94710d7e50e77d570aff8c7b91a5da59f7d4249654797ff25363ceb88	1
@@ -118,7 +118,7 @@ eval-usage	./crates/scripting/src/widget.rs	a475ee49c7acce90b0c9124fcaaf388999e9
 eval-usage	./crates/vector/src/boolean.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	2
 eval-usage	./crates/vector/src/offset.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	1
 eval-usage	./crates/vector/src/tests.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	4
-eval-usage	./docs/SESSIONS.md	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	1
+eval-usage	./docs/archive/legacy-plans/SESSIONS.md	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	1
 eval-usage	./docs/decisions/0083-aegis-rebless-parity-matrix.md	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	1
 eval-usage	./docs/decisions/0084-aegis-rebless-slice-hotspot.md	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	1
 eval-usage	./xtask/src/aegis.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d52a855d24c2d97deb	3
@@ -154,8 +154,7 @@ hardcoded-username	./.agents/skills/improve-codebase-architecture/SKILL.md	302ea
 hardcoded-username	./scripts/package-linux.sh	582af9a8045b784a673f7770bc9ada65f374708f3fe3cc62e45c14f7761cfef6	1
 hardcoded-username	./scripts/package-linux.sh	bf87fa85a2247162ec3d4dd256d9624fee5c3d0df1cfeff5c882ad091a7c377d	1
 # Individually adjudicated as a false positive; see decision 0074.
-indian-aadhaar	./.audit/firecraft-run-2026-11-27.tsv	17aecbbba9647a5a015b81f680732739ce6d3333fade1f8e9a9cd1fdae9e55bf	1
-indian-aadhaar	./docs/progress/2026-11-27.md	17aecbbba9647a5a015b81f680732739ce6d3333fade1f8e9a9cd1fdae9e55bf	2
+indian-aadhaar	./docs/archive/progress/2026-11-27.md	17aecbbba9647a5a015b81f680732739ce6d3333fade1f8e9a9cd1fdae9e55bf	2
 # Matches the build metadata of a Cargo.lock version string
 # (0.6.0+11769913).
 international-phone	./Cargo.lock	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
@@ -167,7 +166,7 @@ missing-security-headers	./site/_headers	9697d0ac11f539825ff0975513363525068f1a1
 # The rule's regex is JavaScript-shaped (open / fs. / readFile, then
 # user / input / query) and fires on English prose; this repository has
 # no server-side file read.
-path-traversal	./docs/HANDOFF.md	8a69ab888f99a99e70366c051f330d9512cabc8d710f849e6eeb0de25711be66	1
+path-traversal	./docs/archive/legacy-plans/HANDOFF.md	8a69ab888f99a99e70366c051f330d9512cabc8d710f849e6eeb0de25711be66	1
 path-traversal	./docs/planning/generated/scorecard.md	d24059df4850652d14de7bcd5b2d806833567be8055cdc8f60cdc0005bd96de4	1
 path-traversal	./xtask/src/status.rs	d24059df4850652d14de7bcd5b2d806833567be8055cdc8f60cdc0005bd96de4	1
 # Matches the word "pan" in pan-zoom, hand-pan and two-finger pan
@@ -177,7 +176,6 @@ path-traversal	./xtask/src/status.rs	d24059df4850652d14de7bcd5b2d806833567be8055
 # that adjudication, and in decision 0074's table of adjudicated classes
 # and the rule identifiers quoted by the Aegis adjudication tickets; the
 # five credit-card-* rules stay armed.
-pci-cardholder-data	./.audit/aegis-v0.3.5-summary.json	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./.github/CHANGELOG.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./.github/CHANGELOG.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/app.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
@@ -194,33 +192,33 @@ pci-cardholder-data	./crates/app/src/menus.rs	00e37ffae0562ab6818d8f4f97457ac5f9
 pci-cardholder-data	./crates/app/src/shell/canvas_ui.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./crates/app/src/shell/constants.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./crates/app/src/shell/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/NEXT.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/SESSIONS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	5
-pci-cardholder-data	./docs/SESSIONS.md	e6205bc8ab80302276cc2b94e571d9aeafa567c0517146ac4396a4f6a8cead1a	1
+pci-cardholder-data	./docs/archive/legacy-plans/NEXT.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/archive/legacy-plans/SESSIONS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	5
+pci-cardholder-data	./docs/archive/legacy-plans/SESSIONS.md	e6205bc8ab80302276cc2b94e571d9aeafa567c0517146ac4396a4f6a8cead1a	1
 pci-cardholder-data	./docs/audits/AUDIT-2026-11-27.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	2
-pci-cardholder-data	./docs/climb/P7-modern-features.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./docs/archive/climb/P7-modern-features.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/decisions/0083-aegis-rebless-parity-matrix.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/decisions/0084-aegis-rebless-slice-hotspot.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./docs/features/infinite-canvas.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./docs/planning/IMPROVEMENTS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/planning/firecraft/M12-parity-release.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
-pci-cardholder-data	./docs/planning/firecraft/M13-deep-re-shell-parity.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/planning/firecraft/M15-tool-surface.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/planning/firecraft/M5-editor-shell.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/planning/firecraft/ROADMAP.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./docs/archive/planning/firecraft/M12-parity-release.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
+pci-cardholder-data	./docs/archive/planning/firecraft/M13-deep-re-shell-parity.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/archive/planning/firecraft/M15-tool-surface.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/archive/planning/firecraft/M5-editor-shell.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/archive/planning/firecraft/ROADMAP.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./docs/planning/generated/parity.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./docs/planning/generated/scorecard.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
-pci-cardholder-data	./docs/progress/2026-11-28.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
-pci-cardholder-data	./docs/reports/browser-fix-product-copy-claims-2026-11-28.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/archive/progress/2026-11-28.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./docs/archive/reports/browser-fix-product-copy-claims-2026-11-28.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/research/android-feasibility.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/research/fw-code-notes.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/research/fw-ui-evidence.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./docs/research/graphics-software-reference-catalog.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/tasks/T22-screenshot-ui.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/archive/tasks/T22-screenshot-ui.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	7c84e9e401dade7b4eb1539d1c1d3072ece79aa89418712b802340f871614197	2
-pci-cardholder-data	./docs/tasks/phase-41-post-release-correctness-and-audit-closure.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/archive/tasks/phase-41-post-release-correctness-and-audit-closure.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/tutorials/keybindings.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./docs/tutorials/keybindings.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	2
 pci-cardholder-data	./xtask/src/aegis.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
@@ -231,15 +229,14 @@ pci-cardholder-data	./xtask/src/status.rs	00e37ffae0562ab6818d8f4f97457ac5f96797
 # Matches any 10-digit run: u32::MAX, the i32::MAX wrap constant the
 # retouch filter documents (2147484160), CRC and chunk values, observed
 # PNG value ranges.
-phone-number	./.audit/decisions.tsv	d07487e46643c2ef52fb3656b3c56d30e1fef500211428edac0a664173daa2fa	1
 phone-number	./crates/doc/src/model.rs	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./crates/engine/src/catalog/retouch.rs	748fed306ccd4b6085713b6163c116c0efe758606b9d6cca947d0b782975fd6f	2
 phone-number	./crates/io/src/bmp.rs	972dcafa6fb4c2c88bce752fca4ab18c6bd88599330a4ad9813915b05bfbe76d	1
 phone-number	./crates/io/src/expv.rs	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./crates/io/src/gif.rs	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./crates/scripting/src/widget.rs	33c64e1da9ef98568745ca988c8867d9fb7d6b548fb6668e4482ed565027a05f	1
-phone-number	./docs/SESSIONS.md	89461177fb9cf018f8f04ab3c920b60f882219e1b7cf53fbf66c8fa6a82e1add	1
-phone-number	./docs/SESSIONS.md	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
+phone-number	./docs/archive/legacy-plans/SESSIONS.md	89461177fb9cf018f8f04ab3c920b60f882219e1b7cf53fbf66c8fa6a82e1add	1
+phone-number	./docs/archive/legacy-plans/SESSIONS.md	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./docs/audits/AUDIT-2026-11-28.md	2aa3a25af114b096c312ea21dc55d550ea623b15f28104499a723666c3ee623d	1
 phone-number	./docs/decisions/0010-expv-export-options.md	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./docs/decisions/0083-aegis-rebless-parity-matrix.md	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
@@ -256,7 +253,7 @@ phone-number	./docs/research/fireworks-png-nodes.md	f83e39c0ea6003e6777a7c158434
 phone-number	./xtask/schema/cyclonedx-bom-1.5.schema.json	669e3fa526ea7f5625d28bfaf40a753fb8937ed3acef7387d6184e3711ed8c18	1
 phone-number	./xtask/src/aegis.rs	748fed306ccd4b6085713b6163c116c0efe758606b9d6cca947d0b782975fd6f	1
 # The same JavaScript-shaped regex, seen by the hardening rule.
-security-hardening-path-traversal	./docs/PLANNING.md	8970fe80e5b5b5afefbcb8f72dbd3ec6561a516a7b9364ec2518217dd2fc7298	1
+security-hardening-path-traversal	./docs/archive/legacy-plans/PLANNING.md	8970fe80e5b5b5afefbcb8f72dbd3ec6561a516a7b9364ec2518217dd2fc7298	1
 # The same two fixtures, seen by the hardening rule.
 security-hardening-xml-external-entity	./crates/io/tests/svgimport.rs	f6cfc5faea5abe6ee5bd8667967edfc5cbe43d95f0f04d7a560afb01613823d5	2
 security-hardening-xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8393ba62a45c0e769c79cf070a16c1858d49	1
@@ -265,11 +262,11 @@ security-hardening-xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7d
 # This repository runs no SQL.
 sql-query	./crates/app/src/toolstrip.rs	16c94413c298ee4768003b9702628830fe05264871353e66519d3b9da09287fb	1
 sql-query	./crates/app/src/toolstrip.rs	4d14086f6fc14ba218ff162d47249f7a7dc132e9220f1abf87862c704f54142d	1
-sql-query	./docs/SESSIONS.md	6ba454ee08d4ce45364f6e849176079be5c628c2e176eb31ae1671451b5c401a	1
+sql-query	./docs/archive/legacy-plans/SESSIONS.md	6ba454ee08d4ce45364f6e849176079be5c628c2e176eb31ae1671451b5c401a	1
 sql-query	./docs/research/fw-ui-evidence.md	4d14086f6fc14ba218ff162d47249f7a7dc132e9220f1abf87862c704f54142d	1
 sql-query	./docs/research/fw-ui-evidence.md	d7a39f416c7b9033673d6c465a646be64ce568f0dba2e02ce3906aa37f351e11	1
 sql-query	./docs/research/fw-ui-evidence.md	fbfaf459bf28ef75433705459453e22c20a8057f2a19f57a93e1660db5c3e0e7	1
-sql-query	./docs/tasks/T22-screenshot-ui.md	6ba454ee08d4ce45364f6e849176079be5c628c2e176eb31ae1671451b5c401a	1
+sql-query	./docs/archive/tasks/T22-screenshot-ui.md	6ba454ee08d4ce45364f6e849176079be5c628c2e176eb31ae1671451b5c401a	1
 # Matches the same 9-digit observed value range in the PNG node
 # dictionary and the GitHub release, asset, run and check identifiers
 # quoted in the release receipts; this repository holds no
@@ -311,30 +308,29 @@ ssrf	./xtask/src/aegis.rs	02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5a
 # installer's self-test binds to serve its tarball, and the loopback
 # bind quoted by the Aegis adjudication tickets; the workspace has no
 # HTTP client dependency.
-ssrf-localhost	./.audit/firecraft-run-2026-11-27.tsv	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
-ssrf-localhost	./docs/NEXT.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/PLANNING.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
-ssrf-localhost	./docs/SESSIONS.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/SESSIONS.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
+ssrf-localhost	./docs/archive/legacy-plans/NEXT.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/legacy-plans/PLANNING.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
+ssrf-localhost	./docs/archive/legacy-plans/SESSIONS.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/legacy-plans/SESSIONS.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./docs/SITE-DEPLOYMENT.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/audits/AUDIT-2026-11-27.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/decisions/0074-aegis-content-keyed-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/decisions/0083-aegis-rebless-parity-matrix.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
-ssrf-localhost	./docs/integration/2026-11-26-phase0-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
+ssrf-localhost	./docs/archive/integration/2026-11-26-phase0-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/release/EXECUTION-BOARD.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	4
-ssrf-localhost	./docs/reports/browser-clipboard-current-head-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-clipboard-current-head-2026-11-28.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
-ssrf-localhost	./docs/reports/browser-clipboard-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-cubic-path-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-export-options-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-file-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-pen-handle-preview-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-popout-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-splash-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-tab-canvas-mode-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/reports/browser-tool-hit-area-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-clipboard-current-head-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-clipboard-current-head-2026-11-28.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
+ssrf-localhost	./docs/archive/reports/browser-clipboard-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-cubic-path-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-export-options-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-file-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-pen-handle-preview-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-popout-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-splash-workflow-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-tab-canvas-mode-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/archive/reports/browser-tool-hit-area-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./docs/research/photocraft-vectorcraft-reference-audit-2026-11-30.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/tasks/T22-screenshot-ui.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
+ssrf-localhost	./docs/archive/tasks/T22-screenshot-ui.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/tasks/T27-12-adjudicate-aegis-findings.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./docs/tasks/T27-12-adjudicate-aegis-findings.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	7
 ssrf-localhost	./docs/tasks/T27-24-pr8-remaining-findings.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	5
@@ -346,7 +342,7 @@ ssrf-localhost	./xtask/src/aegis.rs	49960de5880e8c687434170f6476605b8fe4aeb9a286
 ssrf-localhost	./xtask/src/dist.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 # A comment quoting a V8 crash dump observed in CI; it documents a
 # failure, and the build prints nothing.
-stack-trace-exposure	./docs/PRODUCTION-READINESS-PLAN.md	d26fba73fb8604b0c99010d648d66379756ada54983b96b6dbffcf0626cf0b1a	1
+stack-trace-exposure	./docs/archive/legacy-plans/PRODUCTION-READINESS-PLAN.md	d26fba73fb8604b0c99010d648d66379756ada54983b96b6dbffcf0626cf0b1a	1
 stack-trace-exposure	./docs/decisions/0090-wasm-bundle-size-policy.md	d26fba73fb8604b0c99010d648d66379756ada54983b96b6dbffcf0626cf0b1a	1
 stack-trace-exposure	./infrastructure/docker/ci-rust.Dockerfile	17ee41935f062dffb434b86c2a8d432567df47fc5988eb4cf2bbae1b690e4747	1
 # Individually adjudicated as a false positive; see decision 0074.
@@ -376,22 +372,6 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # assessment and by the decision and ticket that record the Aegis scan
 # defect (19041, 22621, 26100, 37710) are build identifiers, not postal
 # data. This repository holds no postal data.
-zip-code	./.audit/aegis-c1ae70e-summary.json	2aa5af88df394cba1faca9d8108446b3e88b9c7db571d90785264c6239d56ed8	1
-zip-code	./.audit/aegis-c1ae70e-summary.json	6d25a3c61295b556f84ad3032f2e8daa6093064f184baee4eccf0b009b590276	1
-zip-code	./.audit/aegis-c1ae70e-summary.json	70f16ccd0a86d6aa28a7acdd3395a163d8f013a0644da10148206747171cb31a	1
-zip-code	./.audit/aegis-c1ae70e-summary.json	ccf5182d7b4471592dee84d2016582ad55eeda87c790cb251b31bcbd8878ca2c	1
-zip-code	./.audit/aegis-c1ae70e-summary.json	d304b81d23d61f3fcb5b298a34468cd181c08c880d1729037ea462b49036a7dd	1
-zip-code	./.audit/aegis-v0.3.5-summary.json	0871c8a3bfa762bb93a4fbbae71907b0f037f402f4234ae067279fca644dc09a	1
-zip-code	./.audit/aegis-v0.3.5-summary.json	2aa5af88df394cba1faca9d8108446b3e88b9c7db571d90785264c6239d56ed8	1
-zip-code	./.audit/aegis-v0.3.5-summary.json	8f4af53dfe390fd75183edbd4d5873c136f3c11419371c3e93f6e792964e7472	1
-zip-code	./.audit/aegis-v0.3.5-summary.json	b55b06e7571a86f3b94bef857b2ee26c0215629cf086747683b1c98323b44afe	1
-zip-code	./.audit/aegis-v0.3.5-summary.json	f18e73476a46192884537118d5a93564f8301a347e7b447af4cec00f3fb6059b	1
-zip-code	./.audit/decisions.tsv	9ddff7e7f21000ac8a8bf11b01b108605e9b60c1ee60e7adc92859a0d96722a5	1
-zip-code	./.audit/decisions.tsv	d3d64843022420dc7dc2862b235e38ed08e77ab37be23ea65d851b8b2b037901	1
-zip-code	./.audit/firecraft-run-2026-11-27.tsv	08ec0f46e99f0ab0aeccf2648808968dcca6edced5f414415f610bde75123376	1
-zip-code	./.audit/firecraft-run-2026-11-27.tsv	9488401a6b5c9c970e7551dd10398282abc4de1a9189d343ab028c1937be9014	1
-zip-code	./.audit/firecraft-run-2026-11-27.tsv	9ddff7e7f21000ac8a8bf11b01b108605e9b60c1ee60e7adc92859a0d96722a5	1
-zip-code	./.audit/firecraft-run-2026-11-27.tsv	d3d64843022420dc7dc2862b235e38ed08e77ab37be23ea65d851b8b2b037901	1
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
 zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
 zip-code	./app/src/dialogs/setup.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
@@ -742,23 +722,23 @@ zip-code	./docs/CS6-PARITY.md	f9471241f2374b2a5289fcf4e0a9002aabd11525f4ac87deaa
 zip-code	./docs/CS6-PARITY.md	fc86a70159f9843695bc28d0ebb606aac2f6200627e945ac06a517c3946b923f	1
 zip-code	./docs/CS6-PARITY.md	fec32d6024e177ac05e94de175bfccd84ec3d389034f6f57067fb167302534b6	6
 zip-code	./docs/CS6-PARITY.md	ffdfd59d08e67eeff2569e91641bb6adb12fc0bf42ef8f0f2c197ed14369f10d	1
-zip-code	./docs/HANDOFF.md	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
-zip-code	./docs/NEXT.md	d3d64843022420dc7dc2862b235e38ed08e77ab37be23ea65d851b8b2b037901	1
-zip-code	./docs/NEXT.md	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
-zip-code	./docs/NEXT.md	dabf5c8b9082180e7d7ae1ee52a9417fc76be7e3e80aed2a8f3cccf1cd1c162d	1
-zip-code	./docs/NEXT.md	e95e07198fbc2a3fac954c1e20f99ff404edbc4a9bcc08f0ef575f1b58121ac5	1
-zip-code	./docs/NEXT.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
-zip-code	./docs/NEXT.md	fec32d6024e177ac05e94de175bfccd84ec3d389034f6f57067fb167302534b6	1
-zip-code	./docs/PLANNING.md	0f255ec16482c343fd099ba9668863778be40dc166a6856b1d470e0bc97cc6fd	1
-zip-code	./docs/PLANNING.md	3e6d8748577115dd136761901582abce3093fbb973a08c35be9efe6781fb4f4d	1
-zip-code	./docs/PLANNING.md	9766638817ec53c323baa6aaa5f8d10a6105299553621601c5e71d0c47b10e5b	3
-zip-code	./docs/PLANNING.md	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	1
-zip-code	./docs/SESSIONS.md	265f10e1bf87701b7aa597c197b6a25b0984777f3443a289d7a92aedd31fddcf	1
-zip-code	./docs/SESSIONS.md	83b3224c2c14989480197312705ae919167e8e9a9af552b83b44834a3ba960ae	1
-zip-code	./docs/SESSIONS.md	dabf5c8b9082180e7d7ae1ee52a9417fc76be7e3e80aed2a8f3cccf1cd1c162d	2
-zip-code	./docs/SESSIONS.md	e95e07198fbc2a3fac954c1e20f99ff404edbc4a9bcc08f0ef575f1b58121ac5	2
-zip-code	./docs/SESSIONS.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	4
-zip-code	./docs/SESSIONS.md	fec32d6024e177ac05e94de175bfccd84ec3d389034f6f57067fb167302534b6	3
+zip-code	./docs/archive/legacy-plans/HANDOFF.md	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
+zip-code	./docs/archive/legacy-plans/NEXT.md	d3d64843022420dc7dc2862b235e38ed08e77ab37be23ea65d851b8b2b037901	1
+zip-code	./docs/archive/legacy-plans/NEXT.md	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
+zip-code	./docs/archive/legacy-plans/NEXT.md	dabf5c8b9082180e7d7ae1ee52a9417fc76be7e3e80aed2a8f3cccf1cd1c162d	1
+zip-code	./docs/archive/legacy-plans/NEXT.md	e95e07198fbc2a3fac954c1e20f99ff404edbc4a9bcc08f0ef575f1b58121ac5	1
+zip-code	./docs/archive/legacy-plans/NEXT.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
+zip-code	./docs/archive/legacy-plans/NEXT.md	fec32d6024e177ac05e94de175bfccd84ec3d389034f6f57067fb167302534b6	1
+zip-code	./docs/archive/legacy-plans/PLANNING.md	0f255ec16482c343fd099ba9668863778be40dc166a6856b1d470e0bc97cc6fd	1
+zip-code	./docs/archive/legacy-plans/PLANNING.md	3e6d8748577115dd136761901582abce3093fbb973a08c35be9efe6781fb4f4d	1
+zip-code	./docs/archive/legacy-plans/PLANNING.md	9766638817ec53c323baa6aaa5f8d10a6105299553621601c5e71d0c47b10e5b	3
+zip-code	./docs/archive/legacy-plans/PLANNING.md	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	1
+zip-code	./docs/archive/legacy-plans/SESSIONS.md	265f10e1bf87701b7aa597c197b6a25b0984777f3443a289d7a92aedd31fddcf	1
+zip-code	./docs/archive/legacy-plans/SESSIONS.md	83b3224c2c14989480197312705ae919167e8e9a9af552b83b44834a3ba960ae	1
+zip-code	./docs/archive/legacy-plans/SESSIONS.md	dabf5c8b9082180e7d7ae1ee52a9417fc76be7e3e80aed2a8f3cccf1cd1c162d	2
+zip-code	./docs/archive/legacy-plans/SESSIONS.md	e95e07198fbc2a3fac954c1e20f99ff404edbc4a9bcc08f0ef575f1b58121ac5	2
+zip-code	./docs/archive/legacy-plans/SESSIONS.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	4
+zip-code	./docs/archive/legacy-plans/SESSIONS.md	fec32d6024e177ac05e94de175bfccd84ec3d389034f6f57067fb167302534b6	3
 zip-code	./docs/TASKS.md	dabf5c8b9082180e7d7ae1ee52a9417fc76be7e3e80aed2a8f3cccf1cd1c162d	1
 zip-code	./docs/TASKS.md	e95e07198fbc2a3fac954c1e20f99ff404edbc4a9bcc08f0ef575f1b58121ac5	1
 zip-code	./docs/TASKS.md	fec32d6024e177ac05e94de175bfccd84ec3d389034f6f57067fb167302534b6	1
@@ -793,12 +773,12 @@ zip-code	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	
 zip-code	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	8f0287fed25004a3261c7953e4c8286dd2f639c21b55323b7c931781c6f6abcb	1
 zip-code	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	b3cb7d030fce5d1824bae203e63a8455fbf0b817f8b5d9a2174c704179204471	1
 zip-code	./docs/img/app-preview-dark.svg	16b024b09ebcb9d66f6a9968858d7e01081e51a14a4922edf3c8e3c2009c0000	1
-zip-code	./docs/integration/2026-11-26-phase0-baseline.md	9ddff7e7f21000ac8a8bf11b01b108605e9b60c1ee60e7adc92859a0d96722a5	1
-zip-code	./docs/planning/firecraft/M8-import-export.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	2
-zip-code	./docs/planning/firecraft/M9-scripting.md	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
-zip-code	./docs/planning/firecraft/M9-scripting.md	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
-zip-code	./docs/planning/firecraft/M9-scripting.md	9766638817ec53c323baa6aaa5f8d10a6105299553621601c5e71d0c47b10e5b	1
-zip-code	./docs/planning/firecraft/M9-scripting.md	e27c72fe629f258a871404eed323c0cf57a7a26c19dc8d5a6ac90770241af8f5	1
+zip-code	./docs/archive/integration/2026-11-26-phase0-baseline.md	9ddff7e7f21000ac8a8bf11b01b108605e9b60c1ee60e7adc92859a0d96722a5	1
+zip-code	./docs/archive/planning/firecraft/M8-import-export.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	2
+zip-code	./docs/archive/planning/firecraft/M9-scripting.md	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
+zip-code	./docs/archive/planning/firecraft/M9-scripting.md	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
+zip-code	./docs/archive/planning/firecraft/M9-scripting.md	9766638817ec53c323baa6aaa5f8d10a6105299553621601c5e71d0c47b10e5b	1
+zip-code	./docs/archive/planning/firecraft/M9-scripting.md	e27c72fe629f258a871404eed323c0cf57a7a26c19dc8d5a6ac90770241af8f5	1
 zip-code	./docs/planning/generated/parity.md	0eaa217986d49cd21dd15615c9531ffa6e1fe7e4f3a869748f4810aadb3d5ba9	1
 zip-code	./docs/planning/generated/parity.md	15c6c15ecd64a425cf7d303534d6d887a808657fc67e11539710261583a601b6	1
 zip-code	./docs/planning/generated/parity.md	4ee52d03cbc44abc7a23fc95dc65938048511ec718ae6dcacb180b6e4a7580eb	1

@@ -5,7 +5,7 @@
       "id": "TOOL-SELECT",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SELECT.json",
       "source_ref": "app/src/app.rs::Tool::Select",
       "defects": []
@@ -14,7 +14,7 @@
       "id": "TOOL-SUBSELECT",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Subselect",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SUBSELECT.json"
@@ -23,7 +23,7 @@
       "id": "TOOL-SCALE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Scale",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SCALE.json"
@@ -32,7 +32,7 @@
       "id": "TOOL-MARQUEE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Marquee",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-MARQUEE.json"
@@ -41,7 +41,7 @@
       "id": "TOOL-OVALMARQUEE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::OvalMarquee",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-OVALMARQUEE.json"
@@ -50,7 +50,7 @@
       "id": "TOOL-LASSO",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Lasso",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-LASSO.json"
@@ -59,7 +59,7 @@
       "id": "TOOL-WAND",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Wand",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-WAND.json"
@@ -68,7 +68,7 @@
       "id": "TOOL-CROP",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Crop",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-CROP.json"
@@ -77,7 +77,7 @@
       "id": "TOOL-HAND",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Hand",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-HAND.json"
@@ -86,7 +86,7 @@
       "id": "TOOL-ZOOM",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Zoom",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ZOOM.json"
@@ -95,7 +95,7 @@
       "id": "TOOL-FIT",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Fit",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-FIT.json"
@@ -104,7 +104,7 @@
       "id": "TOOL-BRUSH",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Brush",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-BRUSH.json"
@@ -113,7 +113,7 @@
       "id": "TOOL-PENCIL",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Pencil",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-PENCIL.json"
@@ -122,7 +122,7 @@
       "id": "TOOL-ERASER",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Eraser",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ERASER.json"
@@ -131,7 +131,7 @@
       "id": "TOOL-BLUR",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Blur",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-BLUR.json"
@@ -140,7 +140,7 @@
       "id": "TOOL-SHARPEN",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Sharpen",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SHARPEN.json"
@@ -149,7 +149,7 @@
       "id": "TOOL-DODGE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Dodge",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-DODGE.json"
@@ -158,7 +158,7 @@
       "id": "TOOL-BURN",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Burn",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-BURN.json"
@@ -167,7 +167,7 @@
       "id": "TOOL-STAMP",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Stamp",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-STAMP.json"
@@ -176,7 +176,7 @@
       "id": "TOOL-REPLACECOLOR",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::ReplaceColor",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-REPLACECOLOR.json"
@@ -185,7 +185,7 @@
       "id": "TOOL-REDEYE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::RedEye",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-REDEYE.json"
@@ -194,7 +194,7 @@
       "id": "TOOL-LINE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Line",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-LINE.json"
@@ -203,7 +203,7 @@
       "id": "TOOL-RECTANGLE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Rectangle",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-RECTANGLE.json"
@@ -212,7 +212,7 @@
       "id": "TOOL-ROUNDEDRECT",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::RoundedRect",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ROUNDEDRECT.json"
@@ -221,7 +221,7 @@
       "id": "TOOL-ELLIPSE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Ellipse",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ELLIPSE.json"
@@ -230,7 +230,7 @@
       "id": "TOOL-POLYGON",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Polygon",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-POLYGON.json"
@@ -239,7 +239,7 @@
       "id": "TOOL-STAR",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Star",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-STAR.json"
@@ -248,7 +248,7 @@
       "id": "TOOL-PATH",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Path",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-PATH.json"
@@ -257,7 +257,7 @@
       "id": "TOOL-FREEFORM",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Freeform",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-FREEFORM.json"
@@ -266,7 +266,7 @@
       "id": "TOOL-KNIFE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Knife",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-KNIFE.json"
@@ -275,7 +275,7 @@
       "id": "TOOL-TEXT",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Text",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-TEXT.json"
@@ -284,7 +284,7 @@
       "id": "TOOL-SLICE",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Slice",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SLICE.json"
@@ -293,7 +293,7 @@
       "id": "TOOL-HOTSPOT",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Hotspot",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-HOTSPOT.json"
@@ -302,7 +302,7 @@
       "id": "TOOL-PICKER",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Picker",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-PICKER.json"
@@ -311,7 +311,7 @@
       "id": "TOOL-FILL",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Fill",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-FILL.json"
@@ -320,7 +320,7 @@
       "id": "TOOL-GRADIENT",
       "family": "tools",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::Tool::Gradient",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-GRADIENT.json"
@@ -329,7 +329,7 @@
       "id": "PANEL-OPTIMIZE",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Optimize",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-OPTIMIZE.json"
@@ -338,7 +338,7 @@
       "id": "PANEL-HISTORY",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::History",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-HISTORY.json"
@@ -347,7 +347,7 @@
       "id": "PANEL-ALIGN",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Align",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-ALIGN.json"
@@ -356,7 +356,7 @@
       "id": "PANEL-PATH",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Path",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-PATH.json"
@@ -365,7 +365,7 @@
       "id": "PANEL-PAGES",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Pages",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-PAGES.json"
@@ -374,7 +374,7 @@
       "id": "PANEL-STATES",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::States",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-STATES.json"
@@ -383,7 +383,7 @@
       "id": "PANEL-LAYERS",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Layers",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-LAYERS.json"
@@ -392,7 +392,7 @@
       "id": "PANEL-STYLES",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Styles",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-STYLES.json"
@@ -401,7 +401,7 @@
       "id": "PANEL-COLORPALETTE",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::ColorPalette",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-COLORPALETTE.json"
@@ -410,7 +410,7 @@
       "id": "PANEL-COLORMIXER",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::ColorMixer",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-COLORMIXER.json"
@@ -419,7 +419,7 @@
       "id": "PANEL-SWATCHES",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Swatches",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-SWATCHES.json"
@@ -428,7 +428,7 @@
       "id": "PANEL-INFO",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Info",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-INFO.json"
@@ -437,7 +437,7 @@
       "id": "PANEL-SPECIALCHARS",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::SpecialChars",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-SPECIALCHARS.json"
@@ -446,7 +446,7 @@
       "id": "PANEL-IMAGEEDITING",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::ImageEditing",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-IMAGEEDITING.json"
@@ -455,7 +455,7 @@
       "id": "PANEL-AUTOSHAPES",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::AutoShapes",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-AUTOSHAPES.json"
@@ -464,7 +464,7 @@
       "id": "PANEL-AUTOSHAPEPROPS",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::AutoShapeProps",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-AUTOSHAPEPROPS.json"
@@ -473,7 +473,7 @@
       "id": "PANEL-DOCUMENTLIBRARY",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::DocumentLibrary",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-DOCUMENTLIBRARY.json"
@@ -482,7 +482,7 @@
       "id": "PANEL-COMMONLIBRARY",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::CommonLibrary",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-COMMONLIBRARY.json"
@@ -491,7 +491,7 @@
       "id": "PANEL-CSSPROPERTIES",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::CssProperties",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-CSSPROPERTIES.json"
@@ -500,7 +500,7 @@
       "id": "PANEL-URL",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Url",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-URL.json"
@@ -509,7 +509,7 @@
       "id": "PANEL-BEHAVIORS",
       "family": "panels",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/app.rs::PanelId::Behaviors",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/PANEL-BEHAVIORS.json"
@@ -518,7 +518,7 @@
       "id": "MENU-FILE",
       "family": "menus",
       "priority": "P0",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::File",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-FILE.json"
@@ -527,7 +527,7 @@
       "id": "MENU-EDIT",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Edit",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-EDIT.json"
@@ -536,7 +536,7 @@
       "id": "MENU-VIEW",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::View",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-VIEW.json"
@@ -545,7 +545,7 @@
       "id": "MENU-SELECT",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Select",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-SELECT.json"
@@ -554,7 +554,7 @@
       "id": "MENU-MODIFY",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Modify",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-MODIFY.json"
@@ -563,7 +563,7 @@
       "id": "MENU-TEXT",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Text",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-TEXT.json"
@@ -572,7 +572,7 @@
       "id": "MENU-COMMANDS",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Commands",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-COMMANDS.json"
@@ -581,7 +581,7 @@
       "id": "MENU-FILTERS",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Filters",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-FILTERS.json"
@@ -590,7 +590,7 @@
       "id": "MENU-WINDOW",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Window",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-WINDOW.json"
@@ -599,7 +599,7 @@
       "id": "MENU-HELP",
       "family": "menus",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Help",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/MENU-HELP.json"
@@ -608,7 +608,7 @@
       "id": "DIALOG-ABOUT_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::about_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-ABOUT_DIALOG.json"
@@ -617,7 +617,7 @@
       "id": "DIALOG-AI_CHAT_WIDGET",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::ai_chat_widget",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-AI_CHAT_WIDGET.json"
@@ -626,7 +626,7 @@
       "id": "DIALOG-AI_SETTINGS_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::ai_settings_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-AI_SETTINGS_DIALOG.json"
@@ -635,7 +635,7 @@
       "id": "DIALOG-CANVAS_SIZE_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::canvas_size_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-CANVAS_SIZE_DIALOG.json"
@@ -644,7 +644,7 @@
       "id": "DIALOG-COMMAND_PALETTE_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::command_palette_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-COMMAND_PALETTE_DIALOG.json"
@@ -653,7 +653,7 @@
       "id": "DIALOG-CUSTOM_THEME_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::custom_theme_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-CUSTOM_THEME_DIALOG.json"
@@ -662,7 +662,7 @@
       "id": "DIALOG-HTML_SETUP_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::html_setup_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-HTML_SETUP_DIALOG.json"
@@ -671,7 +671,7 @@
       "id": "DIALOG-NEW_DOCUMENT_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::new_document_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-NEW_DOCUMENT_DIALOG.json"
@@ -680,7 +680,7 @@
       "id": "DIALOG-PAGE_SETUP_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::page_setup_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-PAGE_SETUP_DIALOG.json"
@@ -689,7 +689,7 @@
       "id": "DIALOG-QUIT_CONFIRM_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::quit_confirm_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-QUIT_CONFIRM_DIALOG.json"
@@ -698,7 +698,7 @@
       "id": "DIALOG-SAVED_COMMANDS_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::saved_commands_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-SAVED_COMMANDS_DIALOG.json"
@@ -707,7 +707,7 @@
       "id": "DIALOG-STARTUP_SPLASH",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::startup_splash",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-STARTUP_SPLASH.json"
@@ -716,7 +716,7 @@
       "id": "DIALOG-UNSAVED_CHANGES_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::unsaved_changes_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-UNSAVED_CHANGES_DIALOG.json"
@@ -725,7 +725,7 @@
       "id": "DIALOG-UPDATE_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::update_dialog",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-UPDATE_DIALOG.json"
@@ -734,7 +734,7 @@
       "id": "DIALOG-WELCOME_OVERLAY",
       "family": "dialogs",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/dialogs/mod.rs::welcome_overlay",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-WELCOME_OVERLAY.json"
@@ -743,7 +743,7 @@
       "id": "FORMAT-PNG",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Png",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-PNG.json"
@@ -752,7 +752,7 @@
       "id": "FORMAT-JPEG",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Jpeg",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-JPEG.json"
@@ -761,7 +761,7 @@
       "id": "FORMAT-GIF",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Gif",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-GIF.json"
@@ -770,7 +770,7 @@
       "id": "FORMAT-WEBP",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::WebP",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-WEBP.json"
@@ -779,7 +779,7 @@
       "id": "FORMAT-TIFF",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Tiff",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-TIFF.json"
@@ -788,7 +788,7 @@
       "id": "FORMAT-BMP",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Bmp",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-BMP.json"
@@ -797,7 +797,7 @@
       "id": "FORMAT-ICO",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Ico",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-ICO.json"
@@ -806,7 +806,7 @@
       "id": "FORMAT-SVG",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Svg",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-SVG.json"
@@ -815,7 +815,7 @@
       "id": "FORMAT-HTML",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Html",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-HTML.json"
@@ -824,7 +824,7 @@
       "id": "FORMAT-AVIF",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Avif",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-AVIF.json"
@@ -833,7 +833,7 @@
       "id": "FORMAT-HEIC",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Heic",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-HEIC.json"
@@ -842,7 +842,7 @@
       "id": "FORMAT-PSD",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Psd",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-PSD.json"
@@ -851,7 +851,7 @@
       "id": "FORMAT-AI",
       "family": "formats",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/formats.rs::Format::Ai",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-AI.json"
@@ -860,7 +860,7 @@
       "id": "CHROME-GITHUB-ICON",
       "family": "chrome",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/layout/chrome.rs",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/CHROME-GITHUB-ICON.json"
@@ -869,8 +869,8 @@
       "id": "CHROME-FC-BADGE",
       "family": "chrome",
       "priority": "P1",
-      "status": "PASS",
-      "source_ref": "app/src/layout/chrome.rs",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
+      "source_ref": "app/src/menus.rs",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/CHROME-FC-BADGE.json"
     },
@@ -878,7 +878,7 @@
       "id": "CHROME-TOOL-PALETTE-SPACING",
       "family": "chrome",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/panels/tools.rs",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/CHROME-TOOL-PALETTE-SPACING.json"
@@ -887,7 +887,7 @@
       "id": "CHROME-MOBILE-VERSION-SWITCHER",
       "family": "chrome",
       "priority": "P1",
-      "status": "PASS",
+      "status": "UNVERIFIED_NEEDS_AUDIT",
       "source_ref": "app/src/layout/chrome.rs",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/CHROME-MOBILE-VERSION-SWITCHER.json"
