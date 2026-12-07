@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.3.16**.
+Current version: **0.3.17**.
 
 ## 0.3.0
 
@@ -1330,3 +1330,92 @@ Current version: **0.3.16**.
 - regenerate icon survey, scripts report, fuzz lockfile (8379cdd8)
 
 ## Unreleased
+
+### Features
+
+- **ui**: visual Auto Shapes, Common Library cards, Color Harmonies & Optimize presets (#220) (89ccd15)
+- **app,sdk,fonts**: Repeat Last shortcut, CLI/MCP parity, lightweight SDK & font catalog (#221) (db65f50)
+- **ui**: align Document & Symbol Properties inspector with Fireworks CS6 (#211) (d79b7b1)
+- merge CraftAnything experiment + release wiring + Pages deploy (#196) (445a10d)
+- **site**: make GitHub release panel full width (#194) (4a3369a)
+- **site**: refresh FireCraft marketing site (#190) (fc3f22b)
+- FireCraft 1.0 integration (CI pins, #186/#187/dev-roadmap consolidation) (#189) (5a5a1b2)
+- **release**: the matrix runs, the workflow rehearses end to end, and the ledger says so (#177) (66ce5e6)
+- **xtask**: the toolchain pin is a gate, not a convention #179 (365c8bc)
+- **xtask**: the icon pack is surveyed and measured (#154) (a8a59b3)
+- **shell**: the CS6 panel header row and the measured chrome palette (#153) (702ad24)
+- **app**: the four alternative keymap sets override the CS6 table (#165) (c716bf0)
+- **app,engine**: the mask stack — model, persistence, fold, and level panel (#113) (bb5a01f)
+- **shell**: close the measured reachability gap in the shell's panels (#143) (78abb53)
+- **app,cli**: the history rewind is a command every surface can name (#122) (1ac3dbc)
+- **app**: the panels dock left or right, and remember where (#128) (54b9f10)
+- **animation**: play the states on their own delays (#133) (f364900)
+- **ci**: a Cargo cache directory per job (#129) (592d91e)
+
+### Fixes
+
+- **audit**: hardening, metainfo URL fix, and architecture/issue audit report (#234) (6cfea06)
+- **app**: import wasm_bindgen::JsCast for wasm32 builds (#218) (5bee80e)
+- **release**: add AppImage, Windows, macOS, PWA assets, and unwrap release notes (#212) (0abf24f)
+- **app**: v1 fit-and-finish tool fixes, chrome polish, and deterministic audit (#210) (f900c1f)
+- **pages**: install wasm32 target explicitly before the WASM build (#206) (aa29999)
+- **dist**: resolve provenance subjects via the release spec table (#205) (1dd5465)
+- **app**: regenerate app/Cargo.lock for 0.3.16 (#204) (d0a5310)
+- **release**: floor the DEB libc6 at 2.36 per decision 0077 (244a24e)
+- **site**: deploy marketing review branch safely (#191) (fdc0e28)
+- **compose,app**: sample masks at their own resolution and style the stack panel #180 (6c68c9e)
+- **app**: a plotted path belongs to the tool that plotted it (d3e45cf)
+- **ci**: the secret scan runs on doc changes (#172) (7bcf28f)
+- **app**: the preview shows the document you are looking at (#155) (c26adff)
+- audit remediation 2026-11-13 (9a82cc3)
+- **ci**: the repository pins the toolchain it measures with (#166) (0547fb6)
+- **app**: the Vector Path tool reshapes a node without leaking the gesture (#168) (79fe275)
+- **release**: audit the off-fleet packaging recipes and fix their defects (#134) (7c711be)
+
+### Performance
+
+- **doc**: CowPixels O(1) undo snapshots (152x faster) + dirty texture invalidation (#213) (f653dd8)
+
+### Documentation
+
+- **audit**: record v1 quality audit receipts for all 99 features (#219) (ee6edf8)
+- **audit**: maintainability report + fix optimize_panel dirty tracking (F-06) (#214) (11673de)
+- **release**: note review-preview branch deploy in v0.3.16 notes (3c89f23)
+- expand FireCraft 1.0 execution and full release closeout plan (#188) (1958abf)
+- expand FireCraft roadmap and Cloudflare Pages site plan (#182) (4ff8f78)
+- **release**: close T27-23, T27-24 and T27-62 in the ledger (#175) (b573d99)
+- **release**: the maintainer approves the MVP v1 release scope (#174) (6b25c94)
+- **handoff**: the CI runbook names the Aegis leg and the real job count (#173) (5ae7b91)
+- **release**: the dryrun cleanup and the two ARM64 verdicts (#170) (f1a45be)
+- **release**: reconcile the execution board with its 61 tickets (#167) (5d3e694)
+- **ledger**: wave-2 closeout — snapshots to post-#150 state, stale quotes repaired #151 (23fe963)
+- **ledger**: wave closeout — floor re-pinned to 96.89%, snapshots to post-wave state (#148) (44aa546)
+- the coverage measurement is toolchain-bound, and 85 carried commands are unbound (#142) (ddf19fb)
+- **changelog**: restore the nine squash rows the pre-merge regeneration never saw (#145) (98053ce)
+
+### Tests
+
+- **app**: the Optimize preview is the export, byte for byte (#156) (978215e)
+- **app**: the web panels dispatch their commands (#152) (02b9cec)
+
+### Continuous Integration
+
+- **release**: deploy and verify the review-preview branch, carry both links in release notes (49e1ebf)
+
+### Build
+
+- **deps**: bump windows from 0.62.2 to 0.101.0 in /app (#203) (51f481c)
+- **deps**: bump cloudflare/wrangler-action from 3.15.0 to 4.1.3 (#201) (8743469)
+- **deps**: bump actions/cache from 4.3.0 to 6.1.0 (#200) (b26f340)
+- **deps**: bump actions/checkout from 4.4.0 to 7.0.1 (#199) (1031054)
+- **deps**: bump taiki-e/install-action from 2.90.11 to 2.90.12 (#198) (bbf6467)
+- **deps**: bump actions/upload-artifact from 4.6.2 to 7.0.2 (#197) (7b97f09)
+- **release**: the board and its tickets must agree; the coverage gate prints its inputs; the altimeter measures the scoreboard (#149) (1536f58)
+
+### Other
+
+- brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f)
+- release: 0.3.0 release prep — stamps, changelog, coverage gate (afaa863)
+- The last eight verbs reach their named surfaces #150 (23f872e)
+- brand: use the approved flame artwork consistently (#144) (ad3fc65)
+- brand: retire the fox motif from the published artwork (#132) (96444dc)
