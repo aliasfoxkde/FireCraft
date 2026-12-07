@@ -178,113 +178,169 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 });
 
                 if let Some((lo, hi)) = obj.bounds() {
+                    let orig_w = (hi.x - lo.x).max(1.0);
+                    let orig_h = (hi.y - lo.y).max(1.0);
                     let mut x = lo.x;
                     let mut y = lo.y;
-                    let mut w = (hi.x - lo.x).max(1.0);
-                    let mut h = (hi.y - lo.y).max(1.0);
-                    let mut geom_changed = false;
-                    // CS6 2×2 W/H and X/Y stacked columns
-                    Grid::new("prop_wh_xy_grid")
-                        .num_columns(4)
-                        .spacing([4.0, 2.0])
-                        .show(ui, |ui| {
-                            ui.label(RichText::new("W:").small().color(p.text_dim));
-                            geom_changed |= ui
-                                .add(egui::DragValue::new(&mut w).speed(1.0).range(1.0..=16384.0))
-                                .changed();
-                            ui.label(RichText::new("X:").small().color(p.text_dim));
-                            geom_changed |=
-                                ui.add(egui::DragValue::new(&mut x).speed(1.0)).changed();
-                            ui.end_row();
+                    let mut w = orig_w;
+                    let mut h = orig_h;
+                    let mut w_changed = false;
+                    let mut h_changed = false;
+                    let mut pos_changed = false;
+                    // CS6 2×2 W/H and X/Y stacked columns + Aspect Lock
+                    ui.horizontal(|ui| {
+                        Grid::new("prop_wh_xy_grid")
+                            .num_columns(4)
+                            .spacing([4.0, 2.0])
+                            .show(ui, |ui| {
+                                ui.label(RichText::new("W:").small().color(p.text_dim));
+                                let w_resp = ui
+                                    .add(egui::DragValue::new(&mut w).speed(1.0).range(1.0..=16384.0));
+                                if w_resp.drag_started() || w_resp.gained_focus() {
+                                    app.push_undo("Resize Object");
+                                }
+                                w_changed = w_resp.changed();
+                                ui.label(RichText::new("X:").small().color(p.text_dim));
+                                let x_resp = ui.add(egui::DragValue::new(&mut x).speed(1.0));
+                                if x_resp.drag_started() || x_resp.gained_focus() {
+                                    app.push_undo("Move Object");
+                                }
+                                pos_changed |= x_resp.changed();
+                                ui.end_row();
 
-                            ui.label(RichText::new("H:").small().color(p.text_dim));
-                            geom_changed |= ui
-                                .add(egui::DragValue::new(&mut h).speed(1.0).range(1.0..=16384.0))
-                                .changed();
-                            ui.label(RichText::new("Y:").small().color(p.text_dim));
-                            geom_changed |=
-                                ui.add(egui::DragValue::new(&mut y).speed(1.0)).changed();
-                            ui.end_row();
-                        });
-                    if geom_changed {
+                                ui.label(RichText::new("H:").small().color(p.text_dim));
+                                let h_resp = ui
+                                    .add(egui::DragValue::new(&mut h).speed(1.0).range(1.0..=16384.0));
+                                if h_resp.drag_started() || h_resp.gained_focus() {
+                                    app.push_undo("Resize Object");
+                                }
+                                h_changed = h_resp.changed();
+                                ui.label(RichText::new("Y:").small().color(p.text_dim));
+                                let y_resp = ui.add(egui::DragValue::new(&mut y).speed(1.0));
+                                if y_resp.drag_started() || y_resp.gained_focus() {
+                                    app.push_undo("Move Object");
+                                }
+                                pos_changed |= y_resp.changed();
+                                ui.end_row();
+                            });
+                        let lock_label = if app.prop_aspect_lock { "Lock" } else { "Free" };
+                        if ui
+                            .selectable_label(app.prop_aspect_lock, RichText::new(lock_label).small())
+                            .on_hover_text("Constrain Width/Height aspect ratio")
+                            .clicked()
+                        {
+                            app.prop_aspect_lock = !app.prop_aspect_lock;
+                        }
+                    });
+                    if w_changed && app.prop_aspect_lock {
+                        h = (w * (orig_h / orig_w)).max(1.0);
+                    } else if h_changed && app.prop_aspect_lock {
+                        w = (h * (orig_w / orig_h)).max(1.0);
+                    }
+                    if w_changed || h_changed || pos_changed {
                         app.set_selected_bounds(Vec2::new(x, y), Vec2::new(x + w, y + h));
                     }
                 }
 
                 ui.separator();
 
-                // Column 2: Fill, Stroke, Stroke Width, Opacity & Shape-specific parameters
+                let is_bitmap_or_slice =
+                    matches!(obj.kind, Shape::Bitmap { .. } | Shape::Slice { .. });
+
+                // Column 2: Fill, Stroke, Stroke Width, Opacity, Blend & Shape-specific parameters
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Fill:").small().color(p.text_dim));
-                        let mut has_fill = obj.fill.is_some();
-                        if ui.checkbox(&mut has_fill, "").changed() {
-                            if has_fill {
-                                app.set_selected_fill(Some(app.fill));
-                            } else {
-                                app.set_selected_fill(None);
+                        if !is_bitmap_or_slice {
+                            ui.label(RichText::new("Fill:").small().color(p.text_dim));
+                            let mut has_fill = obj.fill.is_some();
+                            if ui.checkbox(&mut has_fill, "").changed() {
+                                if has_fill {
+                                    app.set_selected_fill(Some(app.fill));
+                                } else {
+                                    app.set_selected_fill(None);
+                                }
                             }
-                        }
-                        let mut fc = obj.fill.unwrap_or(app.fill);
-                        let mut has_fill = obj.fill.is_some();
-                        if cs6_color_button(
-                            ui,
-                            "prop_obj_fill_swatch",
-                            p,
-                            &mut fc,
-                            Some(&mut has_fill),
-                        ) {
-                            if has_fill {
-                                app.fill = fc;
-                                app.set_selected_fill(Some(fc));
-                            } else {
-                                app.set_selected_fill(None);
+                            let mut fc = obj.fill.unwrap_or(app.fill);
+                            let mut has_fill = obj.fill.is_some();
+                            if cs6_color_button(
+                                ui,
+                                "prop_obj_fill_swatch",
+                                p,
+                                &mut fc,
+                                Some(&mut has_fill),
+                            ) {
+                                if has_fill {
+                                    app.fill = fc;
+                                    app.set_selected_fill(Some(fc));
+                                } else {
+                                    app.set_selected_fill(None);
+                                }
                             }
-                        }
 
-                        ui.label(RichText::new("Stroke:").small().color(p.text_dim));
-                        let mut sc = obj.stroke.unwrap_or(app.stroke);
-                        let mut has_stroke = obj.stroke.is_some();
-                        if cs6_color_button(
-                            ui,
-                            "prop_obj_stroke_swatch",
-                            p,
-                            &mut sc,
-                            Some(&mut has_stroke),
-                        ) {
-                            if has_stroke {
-                                app.stroke = sc;
-                                app.set_selected_stroke(Some(sc));
-                            } else {
-                                app.set_selected_stroke(None);
+                            ui.label(RichText::new("Stroke:").small().color(p.text_dim));
+                            let mut sc = obj.stroke.unwrap_or(app.stroke);
+                            let mut has_stroke = obj.stroke.is_some();
+                            if cs6_color_button(
+                                ui,
+                                "prop_obj_stroke_swatch",
+                                p,
+                                &mut sc,
+                                Some(&mut has_stroke),
+                            ) {
+                                if has_stroke {
+                                    app.stroke = sc;
+                                    app.set_selected_stroke(Some(sc));
+                                } else {
+                                    app.set_selected_stroke(None);
+                                }
                             }
-                        }
-                        let mut width = obj.width;
-                        if ui
-                            .add(
-                                egui::DragValue::new(&mut width)
-                                    .speed(0.5)
-                                    .range(0.0..=64.0)
-                                    .suffix(" px"),
-                            )
-                            .on_hover_text("Stroke Width")
-                            .changed()
-                        {
-                            app.set_selected_width(width);
+                            let mut width = obj.width;
+                            let w_resp = ui
+                                .add(
+                                    egui::DragValue::new(&mut width)
+                                        .speed(0.5)
+                                        .range(0.0..=64.0)
+                                        .suffix(" px"),
+                                )
+                                .on_hover_text("Stroke Width");
+                            if w_resp.drag_started() || w_resp.gained_focus() {
+                                app.push_undo("Edit Stroke Width");
+                            }
+                            if w_resp.changed() {
+                                app.set_selected_width(width);
+                            }
                         }
 
                         ui.label(RichText::new("Opacity:").small().color(p.text_dim));
                         let mut op = obj.opacity * 100.0;
-                        if ui
-                            .add(
-                                egui::DragValue::new(&mut op)
-                                    .speed(1.0)
-                                    .range(0.0..=100.0)
-                                    .suffix("%"),
-                            )
-                            .changed()
-                        {
+                        let op_resp = ui.add(
+                            egui::DragValue::new(&mut op)
+                                .speed(1.0)
+                                .range(0.0..=100.0)
+                                .suffix("%"),
+                        );
+                        if op_resp.drag_started() || op_resp.gained_focus() {
+                            app.push_undo("Edit Opacity");
+                        }
+                        if op_resp.changed() {
                             app.set_selected_opacity(op / 100.0);
+                        }
+
+                        if !matches!(obj.kind, Shape::Slice { .. }) {
+                            ui.label(RichText::new("Blend:").small().color(p.text_dim));
+                            egui::ComboBox::from_id_salt("prop_blend_mode")
+                                .width(92.0)
+                                .selected_text(obj.blend_mode.label())
+                                .show_ui(ui, |ui| {
+                                    for mode in BlendMode::ALL {
+                                        if ui
+                                            .selectable_label(obj.blend_mode == mode, mode.label())
+                                            .clicked()
+                                        {
+                                            app.set_selected_blend_mode(mode);
+                                        }
+                                    }
+                                });
                         }
                     });
 
@@ -422,44 +478,78 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             target,
                             format,
                             is_hotspot,
+                            hotspot_shape,
                             ..
                         } => {
                             let mut u_edit = url.clone();
                             let mut a_edit = alt.clone();
                             let mut t_edit = target.clone();
-                            let mut f_edit = format.clone();
+                            let mut f_edit = match format.as_str() {
+                                "PNG 32" => "PNG32".to_string(),
+                                "PNG 24" => "PNG24".to_string(),
+                                "PNG 8" => "PNG8".to_string(),
+                                "" => "PNG32".to_string(),
+                                _ => format.clone(),
+                            };
                             let mut sl_changed = false;
                             if *is_hotspot {
-                                ui.label(RichText::new("Shape: Rectangle").small().color(p.text));
+                                ui.label(RichText::new("Shape:").small().color(p.text_dim));
+                                egui::ComboBox::from_id_salt("prop_hotspot_shape")
+                                    .width(86.0)
+                                    .selected_text(hotspot_shape.label())
+                                    .show_ui(ui, |ui| {
+                                        for hs in crate::doc::HotspotShape::ALL {
+                                            if ui
+                                                .selectable_label(*hotspot_shape == hs, hs.label())
+                                                .clicked()
+                                            {
+                                                app.set_selected_hotspot_shape(hs);
+                                            }
+                                        }
+                                    });
                             } else {
                                 ui.label(RichText::new("Export:").small().color(p.text_dim));
+                                let display_fmt = match f_edit.as_str() {
+                                    "PNG32" => "PNG 32",
+                                    "PNG24" => "PNG 24",
+                                    "PNG8" => "PNG 8",
+                                    other => other,
+                                };
                                 egui::ComboBox::from_id_salt("prop_slice_format")
                                     .width(86.0)
-                                    .selected_text(if f_edit.is_empty() {
-                                        "PNG 32"
-                                    } else {
-                                        f_edit.as_str()
-                                    })
+                                    .selected_text(display_fmt)
                                     .show_ui(ui, |ui| {
-                                        for fmt in [
-                                            "PNG 32", "PNG 24", "PNG 8", "JPEG", "GIF", "WebP",
-                                            "SVG",
+                                        for (val, lbl) in [
+                                            ("PNG32", "PNG 32"),
+                                            ("PNG24", "PNG 24"),
+                                            ("PNG8", "PNG 8"),
+                                            ("JPEG", "JPEG"),
+                                            ("GIF", "GIF"),
+                                            ("WebP", "WebP"),
+                                            ("SVG", "SVG"),
                                         ] {
-                                            if ui.selectable_label(f_edit == fmt, fmt).clicked() {
-                                                f_edit = fmt.to_string();
+                                            if ui.selectable_label(f_edit == val, lbl).clicked() {
+                                                app.push_undo("Change Slice Format");
+                                                f_edit = val.to_string();
                                                 sl_changed = true;
                                             }
                                         }
                                     });
                             }
                             ui.label(RichText::new("Link:").small().color(p.text_dim));
-                            sl_changed |= ui
-                                .add(TextEdit::singleline(&mut u_edit).desired_width(136.0))
-                                .changed();
+                            let u_resp =
+                                ui.add(TextEdit::singleline(&mut u_edit).desired_width(136.0));
+                            if u_resp.gained_focus() {
+                                app.push_undo("Edit Slice Link");
+                            }
+                            sl_changed |= u_resp.changed();
                             ui.label(RichText::new("Alt:").small().color(p.text_dim));
-                            sl_changed |= ui
-                                .add(TextEdit::singleline(&mut a_edit).desired_width(96.0))
-                                .changed();
+                            let a_resp =
+                                ui.add(TextEdit::singleline(&mut a_edit).desired_width(96.0));
+                            if a_resp.gained_focus() {
+                                app.push_undo("Edit Slice Alt");
+                            }
+                            sl_changed |= a_resp.changed();
                             ui.label(RichText::new("Target:").small().color(p.text_dim));
                             egui::ComboBox::from_id_salt("prop_slice_target")
                                 .width(72.0)
@@ -477,6 +567,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         ("_top", "_top"),
                                     ] {
                                         if ui.selectable_label(t_edit == val, lbl).clicked() {
+                                            app.push_undo("Change Slice Target");
                                             t_edit = val.to_string();
                                             sl_changed = true;
                                         }
@@ -511,60 +602,48 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     .small()
                                     .color(p.text_dim),
                             );
-                            ui.label(RichText::new("Blend:").small().color(p.text_dim));
-                            egui::ComboBox::from_id_salt("prop_blend_mode")
-                                .width(96.0)
-                                .selected_text(obj.blend_mode.label())
-                                .show_ui(ui, |ui| {
-                                    for mode in BlendMode::ALL {
-                                        if ui
-                                            .selectable_label(obj.blend_mode == mode, mode.label())
-                                            .clicked()
-                                        {
-                                            app.set_selected_blend_mode(mode);
-                                        }
-                                    }
-                                });
                         }
                     });
 
                     // Gradient fill editor (styles with gradient_end create these automatically).
-                    ui.horizontal(|ui| {
-                        if let Some(g) = obj.gradient {
-                            ui.label(RichText::new("Gradient:").small().color(p.text_dim));
-                            let mut start = g.start;
-                            let mut end = g.end;
-                            let mut changed = false;
-                            if cs6_color_button(ui, "prop_grad_start", p, &mut start, None) {
-                                changed = true;
-                            }
-                            ui.label(RichText::new("→").small().color(p.text_dim));
-                            if cs6_color_button(ui, "prop_grad_end", p, &mut end, None) {
-                                changed = true;
-                            }
-                            if changed {
-                                let mut gradient = g;
-                                gradient.start = start;
-                                gradient.end = end;
-                                app.set_selected_gradient(Some(gradient));
-                            }
-                            if ui
-                                .small_button("Remove")
-                                .on_hover_text("Switch back to a flat fill")
+                    if !is_bitmap_or_slice {
+                        ui.horizontal(|ui| {
+                            if let Some(g) = obj.gradient {
+                                ui.label(RichText::new("Gradient:").small().color(p.text_dim));
+                                let mut start = g.start;
+                                let mut end = g.end;
+                                let mut changed = false;
+                                if cs6_color_button(ui, "prop_grad_start", p, &mut start, None) {
+                                    changed = true;
+                                }
+                                ui.label(RichText::new("→").small().color(p.text_dim));
+                                if cs6_color_button(ui, "prop_grad_end", p, &mut end, None) {
+                                    changed = true;
+                                }
+                                if changed {
+                                    let mut gradient = g;
+                                    gradient.start = start;
+                                    gradient.end = end;
+                                    app.set_selected_gradient(Some(gradient));
+                                }
+                                if ui
+                                    .small_button("Remove")
+                                    .on_hover_text("Switch back to a flat fill")
+                                    .clicked()
+                                {
+                                    app.set_selected_gradient(None);
+                                }
+                            } else if ui
+                                .small_button("+ Gradient")
+                                .on_hover_text("Use a linear start→end gradient as this object's fill")
                                 .clicked()
                             {
-                                app.set_selected_gradient(None);
+                                let start = obj.fill.unwrap_or(app.fill);
+                                let end = obj.stroke.unwrap_or(app.stroke);
+                                app.set_selected_gradient(Some(GradientFill::new(start, end)));
                             }
-                        } else if ui
-                            .small_button("+ Gradient")
-                            .on_hover_text("Use a linear start→end gradient as this object's fill")
-                            .clicked()
-                        {
-                            let start = obj.fill.unwrap_or(app.fill);
-                            let end = obj.stroke.unwrap_or(app.stroke);
-                            app.set_selected_gradient(Some(GradientFill::new(start, end)));
-                        }
-                    });
+                        });
+                    }
                 });
 
                 ui.separator();
@@ -1261,6 +1340,8 @@ mod tests {
                 target: "_blank".to_owned(),
                 format: "png".to_owned(),
                 is_hotspot: false,
+                hotspot_shape: crate::doc::HotspotShape::Rectangle,
+                behaviors: Vec::new(),
             },
             Shape::Gradient {
                 min: Vec2::new(10.0, 10.0),

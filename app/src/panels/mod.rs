@@ -122,7 +122,7 @@ fn panel_impl(
                 // Keep the collapse affordance left of the tabs, matching the dock/tool strip
                 // direction language (open points right, collapsed points down).
                 let chev_r =
-                    Rect::from_min_size(pos2(bar.left() + 3.0, bar.top() + 3.0), Vec2::splat(14.0));
+                    Rect::from_min_size(pos2(bar.left() + 8.0, bar.top() + 3.0), Vec2::splat(14.0));
                 collapse_rect = chev_r;
                 let chev_resp = ui.interact(
                     chev_r,
@@ -182,7 +182,7 @@ fn panel_impl(
             } else {
                 let mut x = tabs_x;
                 for (i, t) in tabs.iter().enumerate() {
-                    let w = (10.0 + t.len() as f32 * 5.2).min(88.0);
+                    let w = (12.0 + t.len() as f32 * 5.6).min(132.0);
                     let r = Rect::from_min_size(pos2(x, bar.top() + 1.0), Vec2::new(w, 19.0));
                     let response = ui.interact(
                         r,
@@ -1173,6 +1173,27 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let selected_slice_behaviors = app
+        .selected
+        .and_then(|idx| {
+            app.doc
+                .page()
+                .layers
+                .get(app.selected_layer)
+                .and_then(|l| l.objects.get(idx))
+        })
+        .and_then(|obj| match &obj.kind {
+            crate::doc::Shape::Slice { behaviors, .. } => Some(behaviors.clone()),
+            _ => None,
+        });
+    let Some(behaviors) = selected_slice_behaviors else {
+        ui.label(
+            RichText::new("Select a Web Slice or Hotspot to attach behaviors.")
+                .small()
+                .color(p.text_dim),
+        );
+        return;
+    };
     ui.horizontal(|ui| {
         ui.menu_button("+ Add", |ui| {
             for (ev, act, info) in [
@@ -1183,7 +1204,7 @@ pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ("onMouseOver", "Set Text of Status Bar", "Ready"),
             ] {
                 if ui.button(act).clicked() {
-                    app.behaviors.push(crate::app::WebBehavior {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
                         event: ev.to_string(),
                         action: act.to_string(),
                         info: info.to_string(),
@@ -1192,23 +1213,29 @@ pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
                 }
             }
         });
-        if ui.button("- Remove").clicked() && !app.behaviors.is_empty() {
-            app.behaviors.pop();
+        if ui
+            .add_enabled(!behaviors.is_empty(), egui::Button::new("- Remove"))
+            .clicked()
+        {
+            app.remove_selected_slice_behavior(None);
         }
     });
     ui.separator();
-    if app.behaviors.is_empty() {
+    if behaviors.is_empty() {
         ui.label(
             RichText::new("No web behaviors attached.")
                 .small()
                 .color(p.text_dim),
         );
     } else {
-        for b in &app.behaviors {
+        for (idx, b) in behaviors.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&b.event).small().color(p.accent));
                 ui.label(RichText::new(&b.action).small());
                 ui.label(RichText::new(&b.info).small().color(p.text_dim));
+                if ui.small_button("×").on_hover_text("Remove behavior").clicked() {
+                    app.remove_selected_slice_behavior(Some(idx));
+                }
             });
         }
     }

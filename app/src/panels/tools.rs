@@ -295,10 +295,10 @@ fn palette_tool_button(
         // CS6's small corner triangle marks a group leader. It is also the click target
         // that opens the flyout, so the grouping is visible rather than a hidden gesture.
         if flyout {
-            let a = pos2(rect.right() - 10.0, rect.bottom() - 1.5);
+            let a = pos2(rect.right() - 6.0, rect.bottom() - 1.5);
             ui.painter().add(egui::Shape::convex_polygon(
-                vec![a, pos2(a.x + 8.0, a.y), pos2(a.x + 8.0, a.y - 8.0)],
-                p.selection.stroke.color,
+                vec![a, pos2(a.x + 4.5, a.y), pos2(a.x + 4.5, a.y - 4.5)],
+                p.weak_text_color(),
                 Stroke::NONE,
             ));
         }
@@ -307,10 +307,7 @@ fn palette_tool_button(
 }
 
 fn flyout_corner_hit(rect: Rect, pointer: egui::Pos2) -> bool {
-    // Keep the hit region proportional to the button: 10px covered the center of the
-    // compact 20px button, while 12px covered the center of the regular 24px button.
-    // The 40% region retains the painted corner target without stealing the main glyph.
-    let corner_hit_size = (rect.width().min(rect.height()) * 0.4).clamp(8.0, 10.0);
+    let corner_hit_size = (rect.width().min(rect.height()) * 0.32).clamp(6.0, 7.0);
     pointer.x >= rect.right() - corner_hit_size && pointer.y >= rect.bottom() - corner_hit_size
 }
 
@@ -391,7 +388,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let width = ui.available_width();
     let narrow = tool_categories_are_abbreviated(width);
-    let compact = width < 76.0;
+    let compact = width < 58.0;
     let columns = tool_grid_columns(width);
     let mut open_flyout: Option<(usize, egui::Pos2)> = None;
     let mut flat_index = 0usize;
@@ -456,11 +453,16 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     let corner_click = response
                         .interact_pointer_pos()
                         .is_some_and(|pos| flyout_corner_hit(rect, pos));
+                    let flyout_x = if rect.right() + 190.0 > ui.ctx().content_rect().right() {
+                        (rect.left() - 190.0).max(4.0)
+                    } else {
+                        rect.right() + 2.0
+                    };
                     if response.clicked() {
                         if flyout && corner_click {
                             open_flyout = Some((
                                 group_index,
-                                pos2(rect.right() + 2.0, rect.top() - 2.0),
+                                pos2(flyout_x, rect.top() - 2.0),
                             ));
                         } else if shown.tool == Tool::Fit {
                             app.fit_in_window();
@@ -470,8 +472,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     }
                     if flyout && response.secondary_clicked() {
-                        open_flyout =
-                            Some((group_index, pos2(rect.right() + 2.0, rect.top() - 2.0)));
+                        open_flyout = Some((group_index, pos2(flyout_x, rect.top() - 2.0)));
                     }
                 }
             });
@@ -480,9 +481,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
             vector_options(ui, app, compact);
         }
         if section.name == "WEB" {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
-                let side = if compact { 20.0 } else { 24.0 };
+            let web_layout = |ui: &mut Ui, app: &mut FireCraft, side: f32| {
                 if ui
                     .add_sized(
                         [side, side],
@@ -521,7 +520,19 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     app.show_slices = true;
                     app.status = "Slices and Hotspots visible".to_string();
                 }
-            });
+            };
+            let side = if compact { 20.0 } else { 24.0 };
+            if columns == 1 {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+                    web_layout(ui, app, side);
+                });
+            } else {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+                    web_layout(ui, app, side);
+                });
+            }
         }
     }
 
@@ -642,8 +653,8 @@ pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     ui.painter().line_segment(
         [
-            ui.available_rect_before_wrap().left_bottom(),
-            ui.available_rect_before_wrap().right_bottom(),
+            ui.available_rect_before_wrap().left_top(),
+            ui.available_rect_before_wrap().right_top(),
         ],
         Stroke::new(1.0, p.stroke),
     );
@@ -700,17 +711,8 @@ fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
             pos2(fill_rect.right() - 6.0, fill_rect.bottom() - 6.0),
             Vec2::splat(chip),
         );
-        let stroke_resp = ui
-            .allocate_rect(stroke_rect, Sense::click())
-            .on_hover_text("Stroke Color — click to edit");
+        let stroke_resp = ui.allocate_rect(stroke_rect, Sense::click());
         let painter = ui.painter();
-        painter.rect_stroke(
-            fill_rect,
-            1.0,
-            Stroke::new(1.0, p.stroke),
-            egui::StrokeKind::Inside,
-        );
-        painter.rect_filled(fill_rect.shrink(2.5), 0.0, app.fill);
         painter.rect_stroke(
             stroke_rect,
             1.0,
@@ -718,14 +720,47 @@ fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
             egui::StrokeKind::Inside,
         );
         painter.rect_filled(stroke_rect.shrink(2.5), 0.0, app.stroke);
+        painter.rect_stroke(
+            fill_rect,
+            1.0,
+            Stroke::new(1.0, p.stroke),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_filled(fill_rect.shrink(2.5), 0.0, app.fill);
         if fill_resp.clicked() {
             app.begin_fill_edit();
         }
         if stroke_resp.clicked() {
             app.begin_stroke_edit();
         }
-        fill_resp.on_hover_text("Fill Color — click to edit");
-        stroke_resp.on_hover_text("Stroke Color — click to edit");
+        let mut fill_pop_color = app.fill;
+        egui::Popup::from_toggle_button_response(&fill_resp).show(|ui| {
+            ui.set_min_width(180.0);
+            ui.label(egui::RichText::new("Fill Color").small().strong());
+            if egui::color_picker::color_picker_color32(
+                ui,
+                &mut fill_pop_color,
+                egui::color_picker::Alpha::OnlyBlend,
+            ) {
+                app.fill = fill_pop_color;
+                app.set_selected_fill(Some(fill_pop_color));
+            }
+        });
+        let mut stroke_pop_color = app.stroke;
+        egui::Popup::from_toggle_button_response(&stroke_resp).show(|ui| {
+            ui.set_min_width(180.0);
+            ui.label(egui::RichText::new("Stroke Color").small().strong());
+            if egui::color_picker::color_picker_color32(
+                ui,
+                &mut stroke_pop_color,
+                egui::color_picker::Alpha::OnlyBlend,
+            ) {
+                app.stroke = stroke_pop_color;
+                app.set_selected_stroke(Some(stroke_pop_color));
+            }
+        });
+        fill_resp.on_hover_text("Fill Color — click to pick");
+        stroke_resp.on_hover_text("Stroke Color — click to pick");
     });
 }
 

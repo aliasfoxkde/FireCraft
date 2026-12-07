@@ -4,18 +4,28 @@
   <p><strong>Open Source Raster, Vector &amp; Web Graphics Editor</strong></p>
   <p>An independent, clean-room Rust editor inspired by Adobe Fireworks CS6 — running natively on Windows, Linux, macOS, and in the browser via WebAssembly &amp; PWA.</p>
   <p>
-    <a href="https://aliasfoxkde.github.io/FireCraft/app/"><strong>▶ Launch Web App</strong></a> ·
-    <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><strong>⬇ Downloads</strong></a> ·
-    <a href="docs/USAGE.md"><strong>📖 Usage</strong></a> ·
-    <a href="docs/FEATURES.md"><strong>✨ Features</strong></a> ·
-    <a href="docs/PROJECT-STATUS.md"><strong>📊 Project Status</strong></a> ·
-    <a href="docs/UI-AND-PARITY-WORK.md"><strong>🎨 UI &amp; Parity</strong></a>
+    <a href="https://aliasfoxkde.github.io/FireCraft/app/"><strong>Launch Web App</strong></a> ·
+    <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><strong>Downloads</strong></a> ·
+    <a href="docs/USAGE.md"><strong>Usage</strong></a> ·
+    <a href="docs/FEATURES.md"><strong>Features</strong></a> ·
+    <a href="docs/TASKS.md"><strong>Tasks</strong></a> ·
+    <a href="docs/AUDIT-AND-ATOMIC-TASKS.md"><strong>UI &amp; Parity</strong></a>
   </p>
   <p>
     <a href="https://github.com/aliasfoxkde/FireCraft/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/aliasfoxkde/FireCraft/actions/workflows/ci.yml/badge.svg" /></a>
     <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/aliasfoxkde/FireCraft?label=release&color=blue" /></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/aliasfoxkde/FireCraft" /></a>
-    <a href="https://discord.gg/firecraft"><img alt="Discord" src="https://img.shields.io/badge/Discord-invite-7289DA" /></a>
+    <a href="https://discord.gg/8uqdfdCc7"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?logo=discord&logoColor=white" /></a>
+    <a href="https://github.com/AIshihzong/awesome-reverse-engineer-anything"><img alt="Featured in Awesome REA" src="https://img.shields.io/badge/Featured%20in-Awesome%20REA-f0b429" /></a>
+  </p>
+  <p>
+    <img alt="Rust" src="https://img.shields.io/badge/Rust-2024%20Pure%20Rust-000000?logo=rust" />
+    <img alt="WebAssembly" src="https://img.shields.io/badge/WebAssembly-WASM%20%2B%20PWA-654FF0?logo=webassembly&logoColor=white" />
+    <img alt="Platforms" src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Web-2F5D8A" />
+    <img alt="MCP Ready" src="https://img.shields.io/badge/Automation-CLI%20%2B%20MCP%20%2B%20Python%2FNode%20SDK-3A72A8" />
+  </p>
+  <p>
+    <code>rust</code> · <code>egui</code> · <code>wasm</code> · <code>vector-graphics</code> · <code>bitmap-editor</code> · <code>adobe-fireworks</code> · <code>clean-room</code> · <code>mcp</code> · <code>artcraft</code> · <code>storytold</code>
   </p>
 </div>
 
@@ -41,20 +51,20 @@
 <table>
   <tr>
     <td align="center" valign="top" width="25%">
-      <a href="https://aliasfoxkde.github.io/FireCraft/app/"><strong>▶ FireCraft Web App</strong></a><br>
+      <a href="https://aliasfoxkde.github.io/FireCraft/app/"><strong>FireCraft Web App</strong></a><br>
       <sub>Run in browser (WASM + PWA installable)</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><strong>⬇ Download Release</strong></a><br>
+      <a href="https://github.com/aliasfoxkde/FireCraft/releases/latest"><strong>Download Release</strong></a><br>
       <sub>Linux, macOS, Windows &amp; Web bundle</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <a href="https://aliasfoxkde.github.io/FireCraft/documentation/"><strong>📖 Docs &amp; Tutorials</strong></a><br>
+      <a href="https://aliasfoxkde.github.io/FireCraft/documentation/"><strong>Docs &amp; Tutorials</strong></a><br>
       <sub>Walkthroughs, shortcuts &amp; API reference</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <a href="https://github.com/aliasfoxkde/FireCraft/issues/new/choose"><strong>🐛 Feedback &amp; Issues</strong></a><br>
-      <sub>Report bugs or request features</sub>
+      <a href="https://discord.gg/8uqdfdCc7"><strong>Community Discord</strong></a><br>
+      <sub>Support, showcase &amp; contributor chat</sub>
     </td>
   </tr>
 </table>
@@ -105,11 +115,20 @@ See [`docs/USAGE.md`](docs/USAGE.md) for the complete CLI, shortcut, browser-bri
 
 ## Live Preview
 
-| [FireCraft Web App](https://aliasfoxkde.github.io/FireCraft/app/) | [ArtCraft WebOS](https://artcraft-webos.pages.dev/) |
+| [FireCraft Web App](https://aliasfoxkde.github.io/FireCraft/app/) | [ArtCraft WebOS](https://artcraft-webos.pages.dev/) \| [GitHub](https://github.com/aliasfoxkde/ArtCraft-WebOS) |
 | :---: | :---: |
-| [![FireCraft workspace](docs/img/app-main.png)](https://aliasfoxkde.github.io/FireCraft/app/) | [![ArtCraft WebOS desktop](docs/img/screenshots/artcraft-webos-desktop.png)](https://artcraft-webos.pages.dev/) |
+| [![FireCraft Web App](docs/img/firecraft-webapp-preview.png)](https://aliasfoxkde.github.io/FireCraft/app/) | [![ArtCraft WebOS desktop](docs/img/screenshots/artcraft-webos-desktop.png)](https://artcraft-webos.pages.dev/) |
 
-*Left: **FireCraft Web App** running the CS6-inspired studio workspace (tool palette, canvas, docked Optimize &amp; Layers panels). Right: **ArtCraft WebOS** hosting FireCraft inside the browser desktop shell.*
+*Left: **FireCraft Web App** running the CS6-inspired studio workspace (`v0.3.17` WASM). Right: **ArtCraft WebOS** hosting FireCraft inside the browser desktop shell.*
+
+---
+
+## Author & Related Ecosystem
+
+| [More Projects by @aliasfoxkde](https://github.com/aliasfoxkde) | [StoryTold / ArtCraft Organization](https://github.com/storytold) |
+| :---: | :---: |
+| [![aliasfoxkde GitHub profile](docs/img/aliasfoxkde-profile.png)](https://github.com/aliasfoxkde) | [![StoryTold GitHub organization](docs/img/storytold-org.png)](https://github.com/storytold) |
+| **@aliasfoxkde** — Local-first AI infrastructure, deterministic developer tools (`Amortyx`, `OpenCodifier`, `GitForge`, `Aegis`), and open-source graphics apps. [View all projects](https://github.com/aliasfoxkde?tab=repositories). | **StoryTold / ArtCraft** — Clean-room creative tools and engines (`photocraft`, `figcraft`, `craft-anything`) whose architecture and discipline FireCraft builds upon. [Explore StoryTold](https://github.com/storytold). |
 
 ---
 

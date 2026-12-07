@@ -311,6 +311,8 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
             target: "_blank".to_string(),
             format: "PNG32".to_string(),
             is_hotspot: false,
+            hotspot_shape: crate::doc::HotspotShape::Rectangle,
+            behaviors: Vec::new(),
         },
         None,
         None,

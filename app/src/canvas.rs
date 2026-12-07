@@ -269,7 +269,46 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
     if over_canvas {
-        let doc_pos: Vec2 = (pointer_pos - origin.to_pos2()) / zoom;
+        let pointer_pane_rect = match app.view_mode {
+            CanvasViewMode::TwoUp => {
+                let half_w = rect.width() * 0.5;
+                if pointer_pos.x >= rect.min.x + half_w {
+                    Rect::from_min_size(
+                        pos2(rect.min.x + half_w + 1.0, rect.min.y),
+                        Vec2::new(half_w - 1.0, rect.height()),
+                    )
+                } else {
+                    Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, rect.height()))
+                }
+            }
+            CanvasViewMode::FourUp => {
+                let half_w = rect.width() * 0.5;
+                let half_h = rect.height() * 0.5;
+                let right = pointer_pos.x >= rect.min.x + half_w;
+                let bottom = pointer_pos.y >= rect.min.y + half_h;
+                match (right, bottom) {
+                    (false, false) => {
+                        Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, half_h - 1.0))
+                    }
+                    (true, false) => Rect::from_min_size(
+                        pos2(rect.min.x + half_w + 1.0, rect.min.y),
+                        Vec2::new(half_w - 1.0, half_h - 1.0),
+                    ),
+                    (false, true) => Rect::from_min_size(
+                        pos2(rect.min.x, rect.min.y + half_h + 1.0),
+                        Vec2::new(half_w - 1.0, half_h - 1.0),
+                    ),
+                    (true, true) => Rect::from_min_size(
+                        pos2(rect.min.x + half_w + 1.0, rect.min.y + half_h + 1.0),
+                        Vec2::new(half_w - 1.0, half_h - 1.0),
+                    ),
+                }
+            }
+            CanvasViewMode::Original | CanvasViewMode::Preview => rect,
+        };
+        let pointer_origin: Vec2 =
+            (pointer_pane_rect.center() - page_size / 2.0 + app.doc.pan).to_vec2();
+        let doc_pos: Vec2 = (pointer_pos - pointer_origin.to_pos2()) / zoom;
         app.cursor_doc_pos = Some(doc_pos);
 
         let hand_mode_active =
@@ -292,7 +331,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         } else {
             if pressed {
                 app.context_menu_pos = None;
-                if app.tool == Tool::Path {
+                if app.inline_text_edit_obj.is_some() {
+                    app.inline_text_edit_obj = None;
+                } else if app.tool == Tool::Path {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
                     // symmetric Bézier handle; a double-click commits the open contour.
                     if canvas_resp.double_clicked() {
@@ -557,16 +598,16 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ));
                     }
                     Tool::Slice | Tool::Hotspot => {
-                        let col = if app.tool == Tool::Slice {
-                            app.palette.slice_overlay
+                        let (col, border) = if app.tool == Tool::Slice {
+                            (app.palette.slice_overlay, Color32::from_rgb(0, 230, 120))
                         } else {
-                            app.palette.hotspot_overlay
+                            (app.palette.hotspot_overlay, Color32::from_rgb(0, 195, 255))
                         };
                         painter.rect_filled(sel, 0.0, col);
                         painter.rect_stroke(
                             sel,
                             0.0,
-                            Stroke::new(1.2, Color32::from_rgb(0, 230, 120)),
+                            Stroke::new(1.2, border),
                             egui::StrokeKind::Middle,
                         );
                     }
@@ -1025,14 +1066,29 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     });
                 } else if is_slice {
                     if ctx_menu_row(ui, p, true, "Add Swap Image Behavior…", "") {
+                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                            event: "onMouseOver".to_string(),
+                            action: "Swap Image".to_string(),
+                            info: "State 2".to_string(),
+                        });
                         app.focus_or_open_panel(crate::app::PanelId::Behaviors);
                         close_menu = true;
                     }
                     if ctx_menu_row(ui, p, true, "Add Status Bar Message…", "") {
+                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                            event: "onMouseOver".to_string(),
+                            action: "Set Text of Status Bar".to_string(),
+                            info: "Ready".to_string(),
+                        });
                         app.focus_or_open_panel(crate::app::PanelId::Behaviors);
                         close_menu = true;
                     }
                     if ctx_menu_row(ui, p, true, "Add Pop-up Menu…", "") {
+                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                            event: "onClick".to_string(),
+                            action: "Pop-up Menu".to_string(),
+                            info: "Nav Menu".to_string(),
+                        });
                         app.focus_or_open_panel(crate::app::PanelId::Behaviors);
                         close_menu = true;
                     }
@@ -2457,13 +2513,27 @@ fn draw_obj(
                     };
                     let tab_font = FontId::proportional(9.5);
                     let label =
-                        elide_to_width(painter, label, &tab_font, (r.width() - 8.0).max(24.0));
-                    painter.text(
-                        pos2(r.left() + 4.0, r.top() + 3.0),
-                        Align2::LEFT_TOP,
+                        elide_to_width(painter, label, &tab_font, (r.width() - 12.0).max(24.0));
+                    let galley = painter.layout_no_wrap(
                         label,
-                        tab_font,
-                        Color32::from_rgba_unmultiplied(15, 24, 18, 195),
+                        tab_font.clone(),
+                        Color32::from_rgb(16, 24, 18),
+                    );
+                    let pill_w = (galley.size().x + 8.0).min(r.width() - 2.0);
+                    let pill = Rect::from_min_size(
+                        pos2(r.left() + 1.0, r.top() + 1.0),
+                        Vec2::new(pill_w, 13.0),
+                    );
+                    let pill_bg = if *is_hotspot {
+                        Color32::from_rgb(66, 184, 240)
+                    } else {
+                        Color32::from_rgb(98, 216, 90)
+                    };
+                    painter.rect_filled(pill, 0.0, pill_bg);
+                    painter.galley(
+                        pos2(pill.left() + 4.0, pill.top() + 1.5),
+                        galley,
+                        Color32::from_rgb(16, 24, 18),
                     );
                 }
                 if app.selected_layer == layer_index && app.is_selected(obj_index) {
@@ -3593,6 +3663,8 @@ mod tests {
                     target: String::new(),
                     format: String::new(),
                     is_hotspot: false,
+                    hotspot_shape: crate::doc::HotspotShape::Rectangle,
+                    behaviors: Vec::new(),
                 },
                 Vec2::new(20.0, 20.0),
             ),
