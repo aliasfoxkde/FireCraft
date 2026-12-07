@@ -733,6 +733,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     dialogs::new_document_dialog(app);
     dialogs::canvas_size_dialog(app);
+    dialogs::image_size_dialog(app);
+    dialogs::preferences_dialog(app);
+    dialogs::image_preview_dialog(app);
+    dialogs::keyboard_shortcuts_dialog(app);
     dialogs::html_setup_dialog(app);
     dialogs::page_setup_dialog(app);
     dialogs::find_replace_dialog(app);
@@ -1972,6 +1976,7 @@ enum Shortcut {
     TogglePropertiesDock,
     FocusRightPanel(usize, usize),
     HelpDialog,
+    Preferences,
     Undo,
     Redo,
     RepeatLastAction,
@@ -2055,6 +2060,10 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
             || app.show_find_replace
             || app.show_new_dialog
             || app.show_canvas_size_dialog
+            || app.show_image_size_dialog
+            || app.show_preferences_dialog
+            || app.show_image_preview_dialog
+            || app.show_shortcuts_dialog
             || app.show_html_setup_dialog
             || app.show_page_setup_dialog
             || app.show_custom_theme_dialog
@@ -2074,6 +2083,10 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
         app.show_find_replace = false;
         app.show_new_dialog = false;
         app.show_canvas_size_dialog = false;
+        app.show_image_size_dialog = false;
+        app.show_preferences_dialog = false;
+        app.show_image_preview_dialog = false;
+        app.show_shortcuts_dialog = false;
         app.show_html_setup_dialog = false;
         app.show_page_setup_dialog = false;
         app.show_custom_theme_dialog = false;
@@ -2296,6 +2309,7 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
                         (Key::D, true, false, _) => Some(Shortcut::Duplicate),
                         (Key::D, true, true, false) => Some(Shortcut::Clone),
                         (Key::F, true, false, false) => Some(Shortcut::Find),
+                        (Key::U, true, false, false) => Some(Shortcut::Preferences),
                         (Key::F, true, false, true) => Some(Shortcut::FitCanvas),
 
                         // View & Magnification
@@ -2423,7 +2437,8 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
                 _ => app.library_tab = tab,
             }
         }
-        Some(Shortcut::HelpDialog) => app.show_about_dialog = !app.show_about_dialog,
+        Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),
+        Some(Shortcut::Preferences) => app.open_preferences_dialog(),
         Some(Shortcut::Undo) => app.undo_action(),
         Some(Shortcut::Redo) => app.redo_action(),
         Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
@@ -2446,11 +2461,7 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
         Some(Shortcut::Import) => app.begin_file_dialog(FileMode::Import),
         Some(Shortcut::Export) => app.begin_file_dialog(FileMode::Export),
         Some(Shortcut::ImagePreview) => {
-            app.view_mode = if app.view_mode == CanvasViewMode::TwoUp {
-                CanvasViewMode::Original
-            } else {
-                CanvasViewMode::TwoUp
-            };
+            app.open_image_preview_dialog();
         }
         Some(Shortcut::SelectAll) => app.select_all(),
         Some(Shortcut::Deselect) => {

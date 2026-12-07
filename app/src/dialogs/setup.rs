@@ -571,6 +571,281 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
     app.show_page_setup_dialog = open && !close_now;
 }
 
+/// Image Size dialog (Modify > Canvas > Image Size…): scales objects proportionally and
+/// optionally resamples bitmaps.
+pub fn image_size_dialog(app: &mut FireCraft) {
+    if !app.show_image_size_dialog {
+        return;
+    }
+    let mut open = app.show_image_size_dialog;
+    let mut close_now = false;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("Image Size")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(480.0)
+        .default_pos(center - Vec2::new(240.0, 160.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Image Size",
+                "Scale document dimensions and artwork together (with optional bitmap resampling).",
+            );
+            let (orig_w, orig_h) = app.canvas_size_original;
+            let aspect = (orig_h / orig_w.max(1.0)).max(0.01);
+            let mut w = app.new_doc_width;
+            let mut h = app.new_doc_height;
+            let mut w_changed = false;
+            let mut h_changed = false;
+            egui::Grid::new("image_size_grid")
+                .num_columns(2)
+                .spacing([12.0, 8.0])
+                .show(ui, |ui| {
+                    ui.label("Width:");
+                    w_changed = ui
+                        .add(
+                            egui::DragValue::new(&mut w)
+                                .speed(2.0)
+                                .range(1.0..=16_384.0)
+                                .suffix(" px"),
+                        )
+                        .changed();
+                    ui.end_row();
+                    ui.label("Height:");
+                    h_changed = ui
+                        .add(
+                            egui::DragValue::new(&mut h)
+                                .speed(2.0)
+                                .range(1.0..=16_384.0)
+                                .suffix(" px"),
+                        )
+                        .changed();
+                    ui.end_row();
+                    ui.label("Resolution:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.new_doc_dpi)
+                            .speed(1.0)
+                            .range(36..=1200)
+                            .suffix(" ppi"),
+                    );
+                    ui.end_row();
+                });
+            if app.canvas_constrain {
+                if w_changed {
+                    h = (w * aspect).max(1.0);
+                } else if h_changed {
+                    w = (h / aspect).max(1.0);
+                }
+            }
+            app.new_doc_width = w.max(1.0);
+            app.new_doc_height = h.max(1.0);
+            ui.add_space(6.0);
+            ui.checkbox(&mut app.canvas_constrain, "Constrain Proportions");
+            ui.checkbox(&mut app.image_size_resample, "Resample Bitmaps (Bilinear)");
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "OK") {
+                        app.apply_image_size(
+                            app.new_doc_width,
+                            app.new_doc_height,
+                            app.new_doc_dpi,
+                            app.image_size_resample,
+                        );
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    app.show_image_size_dialog = open && !close_now;
+}
+
+/// Application Preferences dialog (Edit > Preferences… / Ctrl+U).
+pub fn preferences_dialog(app: &mut FireCraft) {
+    if !app.show_preferences_dialog {
+        return;
+    }
+    let mut open = app.show_preferences_dialog;
+    let mut close_now = false;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("Preferences")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(500.0)
+        .default_pos(center - Vec2::new(250.0, 170.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Preferences",
+                "Workspace appearance, snapping, and grid defaults.",
+            );
+            egui::Grid::new("prefs_grid")
+                .num_columns(2)
+                .spacing([12.0, 8.0])
+                .show(ui, |ui| {
+                    ui.label("UI Theme:");
+                    egui::ComboBox::from_id_salt("prefs_theme_combo")
+                        .width(180.0)
+                        .selected_text(app.prefs_draft_theme.label())
+                        .show_ui(ui, |ui| {
+                            for mode in [
+                                crate::theme::ThemeMode::Dark,
+                                crate::theme::ThemeMode::Light,
+                                crate::theme::ThemeMode::System,
+                                crate::theme::ThemeMode::Custom,
+                            ] {
+                                if ui
+                                    .selectable_label(app.prefs_draft_theme == mode, mode.label())
+                                    .clicked()
+                                {
+                                    app.prefs_draft_theme = mode;
+                                }
+                            }
+                        });
+                    ui.end_row();
+                    ui.label("Grid Spacing:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.prefs_draft_grid)
+                            .speed(1.0)
+                            .range(4.0..=256.0)
+                            .suffix(" px"),
+                    );
+                    ui.end_row();
+                });
+            ui.add_space(6.0);
+            ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
+            ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
+            ui.checkbox(&mut app.prefs_draft_snap_objects, "Smart Guides (Snap to Objects)");
+            ui.checkbox(&mut app.prefs_draft_align_canvas, "Align Selection Relative to Canvas");
+            ui.add_space(4.0);
+            if ui.button("Customize Theme Colors…").clicked() {
+                app.show_custom_theme_dialog = true;
+            }
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "OK") {
+                        app.set_theme(app.prefs_draft_theme);
+                        app.grid_size = app.prefs_draft_grid.clamp(4.0, 256.0);
+                        app.snap_to_grid = app.prefs_draft_snap_grid;
+                        app.snap_to_guides = app.prefs_draft_snap_guides;
+                        app.snap_to_objects = app.prefs_draft_snap_objects;
+                        app.align_to_canvas = app.prefs_draft_align_canvas;
+                        app.status = "Preferences saved".to_string();
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    app.show_preferences_dialog = open && !close_now;
+}
+
+/// Interactive Image Preview dialog (File > Image Preview… / Ctrl+Shift+X).
+pub fn image_preview_dialog(app: &mut FireCraft) {
+    if !app.show_image_preview_dialog {
+        return;
+    }
+    let mut open = app.show_image_preview_dialog;
+    let mut close_now = false;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("Image Preview")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .movable(true)
+        .default_width(500.0)
+        .default_pos(center - Vec2::new(250.0, 175.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Image Preview & Export Settings",
+                "Configure optimization format, quality, and export scale.",
+            );
+            egui::Grid::new("image_preview_grid")
+                .num_columns(2)
+                .spacing([12.0, 8.0])
+                .show(ui, |ui| {
+                    ui.label("Format:");
+                    egui::ComboBox::from_id_salt("img_preview_format_combo")
+                        .width(150.0)
+                        .selected_text(&app.preview_draft_format)
+                        .show_ui(ui, |ui| {
+                            for fmt in ["PNG32", "PNG24", "PNG8", "JPEG", "GIF", "WebP", "SVG"] {
+                                if ui
+                                    .selectable_label(app.preview_draft_format == fmt, fmt)
+                                    .clicked()
+                                {
+                                    app.preview_draft_format = fmt.to_string();
+                                }
+                            }
+                        });
+                    ui.end_row();
+                    ui.label("Quality:");
+                    ui.add(egui::Slider::new(&mut app.preview_draft_quality, 1..=100).suffix("%"));
+                    ui.end_row();
+                    ui.label("Export Scale:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.preview_draft_scale)
+                            .speed(1.0)
+                            .range(10.0..=400.0)
+                            .suffix("%"),
+                    );
+                    ui.end_row();
+                });
+            let est_kb = app.estimated_export_kb();
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(format!(
+                    "Estimated Size ({}, {}%): ~{} KB",
+                    app.preview_draft_format, app.preview_draft_quality, est_kb
+                ))
+                .small()
+                .color(p.text_dim),
+            );
+            dialog_footer_rule(ui, p);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    close_now = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if primary_button(ui, p, "Export…") {
+                        app.doc.optimize.format = app.preview_draft_format.clone();
+                        app.doc.optimize.quality = app.preview_draft_quality;
+                        app.begin_file_dialog(crate::app::FileMode::Export);
+                        close_now = true;
+                    }
+                    if ui.button("Apply").clicked() {
+                        app.doc.optimize.format = app.preview_draft_format.clone();
+                        app.doc.optimize.quality = app.preview_draft_quality;
+                        app.view_mode = crate::app::CanvasViewMode::TwoUp;
+                        app.status = format!(
+                            "Image Preview updated ({} @ {}%)",
+                            app.doc.optimize.format, app.doc.optimize.quality
+                        );
+                        close_now = true;
+                    }
+                });
+            });
+        });
+    app.show_image_preview_dialog = open && !close_now;
+}
+
 #[cfg(test)]
 mod tests {
     use super::{html_setup_dialog, page_setup_dialog};

@@ -431,3 +431,55 @@ fn raster_export_respects_scaled_bitmap_display_bounds() {
     assert_eq!(image.dimensions(), (4, 2));
     assert_ne!(*image.get_pixel(3, 1), image::Rgba([0, 0, 0, 0]));
 }
+
+#[test]
+fn html_export_emits_slice_behaviors_and_circle_hotspot() {
+    let mut doc = Document::new(200.0, 100.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Slice {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(60.0, 60.0),
+            url: "https://example.test".to_string(),
+            alt: "Hotspot".to_string(),
+            target: "_blank".to_string(),
+            format: "PNG32".to_string(),
+            is_hotspot: true,
+            hotspot_shape: crate::doc::HotspotShape::Circle,
+            behaviors: vec![crate::doc::WebBehavior {
+                event: "onClick".to_string(),
+                action: "Pop-up Menu".to_string(),
+                info: "Nav Menu".to_string(),
+            }],
+        },
+        None,
+        None,
+    ));
+    let html = export_html_with_options(&doc, &HtmlExportOptions::default());
+    assert!(html.contains("border-radius:50%;"));
+    assert!(html.contains("onclick=\"fwBehavior(this,'Pop-up Menu','Nav Menu')\""));
+    assert!(html.contains("function fwBehavior(el, action, info)"));
+}
+
+#[test]
+fn raster_export_applies_blend_mode_and_color_adjust() {
+    let mut doc = Document::new(4.0, 4.0);
+    doc.page_mut().bg_color = Color32::WHITE;
+    doc.page_mut().transparent_bg = false;
+    let mut obj = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(4.0, 4.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(200, 100, 50)),
+        None,
+    );
+    obj.blend_mode = crate::doc::BlendMode::Difference;
+    doc.page_mut().layers[0].objects.push(obj);
+
+    let img = rasterize(&doc);
+    let px = *img.get_pixel(2, 2);
+    // Difference against white (255,255,255) yields (55, 155, 205)
+    assert_eq!(px, image::Rgba([55, 155, 205, 255]));
+}

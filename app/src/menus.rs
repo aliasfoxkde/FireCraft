@@ -831,9 +831,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Export…", "Ctrl+Shift+R") {
         app.begin_file_dialog(FileMode::Export);
     }
-    if nav.row(ui, p, true, "Image Preview (2-Up)…", "Ctrl+Shift+X") {
-        app.view_mode = CanvasViewMode::TwoUp;
-        app.status = "2-Up Image Preview enabled".to_string();
+    if nav.row(ui, p, true, "Image Preview…", "Ctrl+Shift+X") {
+        app.open_image_preview_dialog();
     }
     if nav.row(ui, p, true, "Image Preview (4-Up)…", "") {
         app.view_mode = CanvasViewMode::FourUp;
@@ -966,7 +965,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.crop_canvas_to_rect(lo, hi);
     }
     if nav.row(ui, p, true, "Keyboard Shortcuts…", "F1") {
-        app.show_about_dialog = true;
+        app.open_shortcuts_dialog();
     }
 }
 
@@ -1103,6 +1102,11 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         .is_some_and(|o| matches!(o.kind, crate::doc::Shape::Group { .. }));
 
     ui.menu_button("    Canvas  ▸", |ui| {
+        if ui.button("Image Size…").clicked() {
+            app.open_image_size_dialog();
+            nav.closed = true;
+            ui.close();
+        }
         if ui.button("Canvas Size…").clicked() {
             app.open_canvas_size_dialog();
             nav.closed = true;
@@ -1592,7 +1596,7 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
     if nav.row(ui, p, true, "FireCraft Help & Keyboard Shortcuts…", "F1") {
-        app.show_about_dialog = true;
+        app.open_shortcuts_dialog();
     }
     if nav.row(ui, p, true, "Welcome Screen…", "") {
         app.show_welcome = true;

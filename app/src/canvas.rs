@@ -1266,8 +1266,8 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                 }
                 ui.separator();
                 ui.menu_button("  Modify Canvas  ▸", |ui| {
-                    if ui.button("Image Size…  (Ctrl+J)").clicked() {
-                        app.open_canvas_size_dialog();
+                    if ui.button("Image Size…").clicked() {
+                        app.open_image_size_dialog();
                         close_menu = true;
                         ui.close();
                     }
@@ -1339,11 +1339,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
                 if ctx_menu_row(ui, p, true, "Image Preview…", "Ctrl+Shift+X") {
-                    app.view_mode = if app.view_mode == CanvasViewMode::TwoUp {
-                        CanvasViewMode::Original
-                    } else {
-                        CanvasViewMode::TwoUp
-                    };
+                    app.open_image_preview_dialog();
                     close_menu = true;
                 }
                 ui.separator();
@@ -1492,7 +1488,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
                 ui.separator();
                 if ctx_menu_row(ui, p, true, "Preferences…", "Ctrl+U") {
-                    app.show_custom_theme_dialog = true;
+                    app.open_preferences_dialog();
                     close_menu = true;
                 }
                 if ctx_menu_row(
@@ -2237,10 +2233,41 @@ fn draw_obj(
     preview_mode: bool,
 ) {
     let (layer_index, obj_index) = key;
-    let fill = obj.fill.map(|c| c.gamma_multiply(alpha));
+    let adjust_color = |mut c: Color32| -> Color32 {
+        for eff in &obj.effects {
+            if let LiveEffect::ColorAdjust {
+                brightness,
+                contrast,
+                saturation,
+                enabled: true,
+            } = eff
+            {
+                let mut r = c.r() as f32 / 255.0;
+                let mut g = c.g() as f32 / 255.0;
+                let mut b = c.b() as f32 / 255.0;
+                let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                let sat = (1.0 + *saturation).max(0.0);
+                r = lum + (r - lum) * sat;
+                g = lum + (g - lum) * sat;
+                b = lum + (b - lum) * sat;
+                let con = (1.0 + *contrast).max(0.05);
+                r = (r - 0.5) * con + 0.5 + *brightness;
+                g = (g - 0.5) * con + 0.5 + *brightness;
+                b = (b - 0.5) * con + 0.5 + *brightness;
+                c = Color32::from_rgba_unmultiplied(
+                    (r.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (g.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (b.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    c.a(),
+                );
+            }
+        }
+        c
+    };
+    let fill = obj.fill.map(|c| adjust_color(c).gamma_multiply(alpha));
     let stroke = obj
         .stroke
-        .map(|c| c.gamma_multiply(alpha))
+        .map(|c| adjust_color(c).gamma_multiply(alpha))
         .unwrap_or(Color32::TRANSPARENT);
     let sw = (obj.width * zoom).max(0.6);
 
@@ -2279,6 +2306,16 @@ fn draw_obj(
                         let expand = (s as f32 / steps as f32) * radius * zoom * 0.6;
                         let c = color.gamma_multiply(alpha * 0.35);
                         paint_silhouette(painter, obj, origin, zoom, c, expand, Vec2::ZERO);
+                    }
+                }
+                LiveEffect::GaussianBlur { radius, .. } => {
+                    if let Some(blur_fill) = fill {
+                        let steps = (*radius * 0.5).ceil().clamp(2.0, 5.0) as i32;
+                        for s in (1..=steps).rev() {
+                            let expand = (s as f32 / steps as f32) * radius * zoom * 0.45;
+                            let c = blur_fill.gamma_multiply(0.22 / steps as f32);
+                            paint_silhouette(painter, obj, origin, zoom, c, expand, Vec2::ZERO);
+                        }
                     }
                 }
                 _ => {}
@@ -2600,37 +2637,136 @@ fn draw_obj(
             if !eff.is_enabled() {
                 continue;
             }
-            if let LiveEffect::Bevel {
-                width,
-                highlight,
-                shadow,
-                ..
-            } = eff
-            {
-                let bw = (*width * zoom).max(1.0);
-                painter.line_segment(
-                    [base_rect.left_top(), base_rect.right_top()],
-                    Stroke::new(bw, *highlight),
-                );
-                painter.line_segment(
-                    [base_rect.left_top(), base_rect.left_bottom()],
-                    Stroke::new(bw, *highlight),
-                );
-                painter.line_segment(
-                    [base_rect.left_bottom(), base_rect.right_bottom()],
-                    Stroke::new(bw, *shadow),
-                );
-                painter.line_segment(
-                    [base_rect.right_top(), base_rect.right_bottom()],
-                    Stroke::new(bw, *shadow),
-                );
+            match eff {
+                LiveEffect::InnerShadow {
+                    distance,
+                    blur,
+                    color,
+                    ..
+                } => {
+                    let band = ((*distance + *blur * 0.5) * zoom).clamp(1.0, base_rect.width().min(base_rect.height()) * 0.35);
+                    let inset_c = color.gamma_multiply(alpha * 0.55);
+                    match &obj.kind {
+                        Shape::Ellipse { .. } => {
+                            painter.circle_stroke(
+                                base_rect.center(),
+                                (base_rect.width().min(base_rect.height()) * 0.5 - band * 0.5).max(1.0),
+                                Stroke::new(band, inset_c),
+                            );
+                        }
+                        Shape::Rect { corner_radius, .. } => {
+                            let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
+                            painter.rect_stroke(
+                                base_rect.shrink(band * 0.5),
+                                cr,
+                                Stroke::new(band, inset_c),
+                                egui::StrokeKind::Middle,
+                            );
+                        }
+                        _ => {
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.right_top()],
+                                Stroke::new(band, inset_c),
+                            );
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.left_bottom()],
+                                Stroke::new(band, inset_c),
+                            );
+                        }
+                    }
+                }
+                LiveEffect::Glow {
+                    radius,
+                    color,
+                    inner: true,
+                    ..
+                } => {
+                    let bw = (*radius * zoom * 0.5).clamp(1.0, base_rect.width().min(base_rect.height()) * 0.3);
+                    let glow_c = color.gamma_multiply(alpha * 0.45);
+                    match &obj.kind {
+                        Shape::Ellipse { .. } => {
+                            painter.circle_stroke(
+                                base_rect.center(),
+                                (base_rect.width().min(base_rect.height()) * 0.5 - bw * 0.5).max(1.0),
+                                Stroke::new(bw, glow_c),
+                            );
+                        }
+                        Shape::Rect { corner_radius, .. } => {
+                            let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
+                            painter.rect_stroke(
+                                base_rect.shrink(bw * 0.5),
+                                cr,
+                                Stroke::new(bw, glow_c),
+                                egui::StrokeKind::Middle,
+                            );
+                        }
+                        _ => {
+                            painter.rect_stroke(
+                                base_rect.shrink(bw * 0.5),
+                                0.0,
+                                Stroke::new(bw, glow_c),
+                                egui::StrokeKind::Middle,
+                            );
+                        }
+                    }
+                }
+                LiveEffect::Bevel {
+                    width,
+                    highlight,
+                    shadow,
+                    ..
+                } => {
+                    let bw = (*width * zoom).max(1.0);
+                    let hl = highlight.gamma_multiply(alpha);
+                    let sh = shadow.gamma_multiply(alpha);
+                    match &obj.kind {
+                        Shape::Ellipse { .. } => {
+                            let c = base_rect.center();
+                            let rx = (base_rect.width() * 0.5 - bw * 0.5).max(1.0);
+                            let ry = (base_rect.height() * 0.5 - bw * 0.5).max(1.0);
+                            let segs = 24;
+                            for i in 0..segs {
+                                let t0 = (i as f32 / segs as f32) * std::f32::consts::TAU;
+                                let t1 = ((i + 1) as f32 / segs as f32) * std::f32::consts::TAU;
+                                let p0 = pos2(c.x + rx * t0.cos(), c.y + ry * t0.sin());
+                                let p1 = pos2(c.x + rx * t1.cos(), c.y + ry * t1.sin());
+                                let mid = (t0 + t1) * 0.5;
+                                let col = if mid.cos() + mid.sin() < 0.0 { hl } else { sh };
+                                painter.line_segment([p0, p1], Stroke::new(bw, col));
+                            }
+                        }
+                        Shape::Polygon {
+                            center,
+                            radius,
+                            sides,
+                            star_inner,
+                            angle_rad,
+                        } => {
+                            let verts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                            for i in 0..verts.len() {
+                                let v0 = to_screen(origin, zoom, verts[i]);
+                                let v1 = to_screen(origin, zoom, verts[(i + 1) % verts.len()]);
+                                let d = v1 - v0;
+                                let col = if -d.y + d.x > 0.0 { hl } else { sh };
+                                painter.line_segment([v0, v1], Stroke::new(bw, col));
+                            }
+                        }
+                        _ => {
+                            painter.line_segment([base_rect.left_top(), base_rect.right_top()], Stroke::new(bw, hl));
+                            painter.line_segment([base_rect.left_top(), base_rect.left_bottom()], Stroke::new(bw, hl));
+                            painter.line_segment([base_rect.left_bottom(), base_rect.right_bottom()], Stroke::new(bw, sh));
+                            painter.line_segment([base_rect.right_top(), base_rect.right_bottom()], Stroke::new(bw, sh));
+                        }
+                    }
+                }
+                _ => {}
             }
         }
     }
 
     // Selection handles (8-point resize box for every selected object in `selected_set`)
     if !preview_mode
-        && matches!(app.tool, Tool::Select | Tool::Subselect | Tool::Scale)
+        && matches!(app.tool, Tool::Select | Tool::Scale)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
             || app
                 .selected_extra_layers

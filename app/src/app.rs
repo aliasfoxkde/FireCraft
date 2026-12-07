@@ -643,6 +643,21 @@ pub struct FireCraft {
     pub recent_files: Vec<PathBuf>,
     pub show_new_dialog: bool,
     pub show_canvas_size_dialog: bool,
+    pub show_image_size_dialog: bool,
+    pub image_size_resample: bool,
+    pub show_preferences_dialog: bool,
+    pub prefs_draft_theme: ThemeMode,
+    pub prefs_draft_grid: f32,
+    pub prefs_draft_snap_grid: bool,
+    pub prefs_draft_snap_guides: bool,
+    pub prefs_draft_snap_objects: bool,
+    pub prefs_draft_align_canvas: bool,
+    pub show_image_preview_dialog: bool,
+    pub preview_draft_format: String,
+    pub preview_draft_quality: u8,
+    pub preview_draft_scale: f32,
+    pub show_shortcuts_dialog: bool,
+    pub shortcuts_filter: String,
     pub show_html_setup_dialog: bool,
     pub show_page_setup_dialog: bool,
     pub html_setup: crate::formats::HtmlExportOptions,
@@ -860,6 +875,21 @@ impl FireCraft {
             recent_files: Vec::new(),
             show_new_dialog: false,
             show_canvas_size_dialog: false,
+            show_image_size_dialog: false,
+            image_size_resample: true,
+            show_preferences_dialog: false,
+            prefs_draft_theme: ThemeMode::Dark,
+            prefs_draft_grid: 20.0,
+            prefs_draft_snap_grid: true,
+            prefs_draft_snap_guides: true,
+            prefs_draft_snap_objects: true,
+            prefs_draft_align_canvas: false,
+            show_image_preview_dialog: false,
+            preview_draft_format: "PNG32".to_string(),
+            preview_draft_quality: 85,
+            preview_draft_scale: 100.0,
+            show_shortcuts_dialog: false,
+            shortcuts_filter: String::new(),
             show_html_setup_dialog: false,
             show_page_setup_dialog: false,
             html_setup: crate::formats::HtmlExportOptions::default(),
@@ -4146,6 +4176,104 @@ impl FireCraft {
         self.show_canvas_size_dialog = true;
     }
 
+    pub fn open_image_size_dialog(&mut self) {
+        self.new_doc_width = self.doc.page().width;
+        self.new_doc_height = self.doc.page().height;
+        self.canvas_size_original = (
+            self.doc.page().width.max(1.0),
+            self.doc.page().height.max(1.0),
+        );
+        self.new_doc_dpi = self.doc.dpi;
+        self.image_size_resample = true;
+        self.show_image_size_dialog = true;
+    }
+
+    pub fn apply_image_size(&mut self, new_w: f32, new_h: f32, new_dpi: u32, resample: bool) {
+        let new_w = new_w.max(1.0);
+        let new_h = new_h.max(1.0);
+        let new_dpi = new_dpi.clamp(36, 1200);
+        self.push_undo("Image Size");
+        let page = self.doc.page_mut();
+        let sx = new_w / page.width.max(1.0);
+        let sy = new_h / page.height.max(1.0);
+        for layer in &mut page.layers {
+            for obj in &mut layer.objects {
+                if let Some((lo, hi)) = obj.bounds() {
+                    obj.set_bounds(
+                        Vec2::new(lo.x * sx, lo.y * sy),
+                        Vec2::new(hi.x * sx, hi.y * sy),
+                    );
+                }
+                if resample
+                    && let Shape::Bitmap {
+                        pixels,
+                        size,
+                        pixel_size,
+                        ..
+                    } = &mut obj.kind
+                {
+                    let src_w = if pixel_size.x >= 1.0 {
+                        pixel_size.x
+                    } else {
+                        size.x
+                    }
+                    .max(1.0)
+                    .round() as usize;
+                    let src_h = if pixel_size.y >= 1.0 {
+                        pixel_size.y
+                    } else {
+                        size.y
+                    }
+                    .max(1.0)
+                    .round() as usize;
+                    let dst_w = ((src_w as f32 * sx).round() as usize).clamp(1, 8192);
+                    let dst_h = ((src_h as f32 * sy).round() as usize).clamp(1, 8192);
+                    if src_w > 0
+                        && src_h > 0
+                        && pixels.len() == src_w.saturating_mul(src_h).saturating_mul(4)
+                        && (dst_w != src_w || dst_h != src_h)
+                    {
+                        let resampled = resample_rgba_bilinear(pixels, src_w, src_h, dst_w, dst_h);
+                        *pixels = resampled.into();
+                        *pixel_size = Vec2::new(dst_w as f32, dst_h as f32);
+                    }
+                }
+            }
+        }
+        page.width = new_w;
+        page.height = new_h;
+        page.sync_state();
+        self.doc.dpi = new_dpi;
+        self.doc.dirty = true;
+        self.textures.clear();
+        self.status = format!(
+            "Image resized to {:.0}×{:.0} px @ {} DPI",
+            new_w, new_h, new_dpi
+        );
+    }
+
+    pub fn open_preferences_dialog(&mut self) {
+        self.prefs_draft_theme = self.theme_mode;
+        self.prefs_draft_grid = self.grid_size;
+        self.prefs_draft_snap_grid = self.snap_to_grid;
+        self.prefs_draft_snap_guides = self.snap_to_guides;
+        self.prefs_draft_snap_objects = self.snap_to_objects;
+        self.prefs_draft_align_canvas = self.align_to_canvas;
+        self.show_preferences_dialog = true;
+    }
+
+    pub fn open_image_preview_dialog(&mut self) {
+        self.preview_draft_format = self.doc.optimize.format.clone();
+        self.preview_draft_quality = self.doc.optimize.quality;
+        self.preview_draft_scale = 100.0;
+        self.show_image_preview_dialog = true;
+    }
+
+    pub fn open_shortcuts_dialog(&mut self) {
+        self.shortcuts_filter.clear();
+        self.show_shortcuts_dialog = true;
+    }
+
     pub fn resize_canvas(&mut self, width: f32, height: f32) {
         self.resize_canvas_anchored(width, height, constants::CanvasAnchor::TOP_LEFT);
     }
@@ -5650,6 +5778,41 @@ fn json_escape(s: &str) -> String {
         }
     }
     out.push('"');
+    out
+}
+
+fn resample_rgba_bilinear(
+    src: &[u8],
+    src_w: usize,
+    src_h: usize,
+    dst_w: usize,
+    dst_h: usize,
+) -> Vec<u8> {
+    let mut out = vec![0u8; dst_w * dst_h * 4];
+    for dy in 0..dst_h {
+        let sy = ((dy as f32 + 0.5) * src_h as f32 / dst_h as f32 - 0.5)
+            .clamp(0.0, (src_h.saturating_sub(1)) as f32);
+        let y0 = sy.floor() as usize;
+        let y1 = (y0 + 1).min(src_h - 1);
+        let fy = sy - y0 as f32;
+        for dx in 0..dst_w {
+            let sx = ((dx as f32 + 0.5) * src_w as f32 / dst_w as f32 - 0.5)
+                .clamp(0.0, (src_w.saturating_sub(1)) as f32);
+            let x0 = sx.floor() as usize;
+            let x1 = (x0 + 1).min(src_w - 1);
+            let fx = sx - x0 as f32;
+            let i00 = (y0 * src_w + x0) * 4;
+            let i10 = (y0 * src_w + x1) * 4;
+            let i01 = (y1 * src_w + x0) * 4;
+            let i11 = (y1 * src_w + x1) * 4;
+            let dst = (dy * dst_w + dx) * 4;
+            for c in 0..4 {
+                let top = src[i00 + c] as f32 * (1.0 - fx) + src[i10 + c] as f32 * fx;
+                let bot = src[i01 + c] as f32 * (1.0 - fx) + src[i11 + c] as f32 * fx;
+                out[dst + c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
     out
 }
 
@@ -7755,5 +7918,50 @@ mod tests {
             _ => panic!("expected hotspot"),
         };
         assert_eq!(shape_after, HotspotShape::Circle);
+    }
+
+    #[test]
+    fn image_size_scales_objects_and_resamples_bitmaps_with_undo() {
+        let mut app = FireCraft::new(None);
+        app.doc = Document::new(100.0, 100.0);
+        let r_idx = app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(10.0, 10.0),
+                max: Vec2::new(50.0, 50.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::RED),
+            None,
+        ));
+        let b_idx = app.push_object(Obj::new(
+            Shape::Bitmap {
+                at: Vec2::new(0.0, 0.0),
+                pixels: vec![255; 2 * 2 * 4].into(),
+                size: Vec2::new(10.0, 10.0),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        ));
+
+        app.apply_image_size(200.0, 200.0, 144, true);
+        assert_eq!(app.doc.page().width, 200.0);
+        assert_eq!(app.doc.dpi, 144);
+        assert_eq!(
+            app.doc.page().layers[0].objects[r_idx].bounds(),
+            Some((Vec2::new(20.0, 20.0), Vec2::new(100.0, 100.0)))
+        );
+        assert_eq!(
+            app.doc.page().layers[0].objects[b_idx].bitmap_pixel_size(),
+            Some(Vec2::new(4.0, 4.0))
+        );
+
+        app.undo_action();
+        assert_eq!(app.doc.page().width, 100.0);
+        assert_eq!(
+            app.doc.page().layers[0].objects[b_idx].bitmap_pixel_size(),
+            Some(Vec2::new(2.0, 2.0))
+        );
     }
 }

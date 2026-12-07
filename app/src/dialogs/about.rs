@@ -196,3 +196,91 @@ pub fn about_dialog(app: &mut FireCraft) {
         });
     app.show_about_dialog = open && !close_now;
 }
+
+/// Searchable Keyboard Shortcuts reference modal (Help > Keyboard Shortcuts… / F1).
+pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
+    if !app.show_shortcuts_dialog {
+        return;
+    }
+    let mut open = app.show_shortcuts_dialog;
+    let mut close_now = false;
+    let p = app.palette;
+    let center = app.ctx.content_rect().center();
+    egui::Window::new("Keyboard Shortcuts")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(true)
+        .movable(true)
+        .default_width(560.0)
+        .default_height(420.0)
+        .default_pos(center - Vec2::new(280.0, 210.0))
+        .show(&app.ctx.clone(), |ui| {
+            dialog_header(
+                ui,
+                p,
+                "Keyboard Shortcuts",
+                "Complete FireCraft CS6-aligned shortcut reference.",
+            );
+            ui.horizontal(|ui| {
+                ui.label("Filter:");
+                ui.add(
+                    egui::TextEdit::singleline(&mut app.shortcuts_filter)
+                        .desired_width(240.0)
+                        .hint_text("Type key or command…"),
+                );
+            });
+            ui.add_space(6.0);
+            let q = app.shortcuts_filter.trim().to_ascii_lowercase();
+            let entries = [
+                ("File", "Ctrl+N / Ctrl+O / Ctrl+S", "New / Open / Save"),
+                ("File", "Ctrl+Shift+S / Ctrl+R", "Save As / Import"),
+                ("File", "Ctrl+Shift+R / Ctrl+Shift+X", "Export / Image Preview"),
+                ("File", "F12 / Ctrl+Q", "Preview in Browser / Exit"),
+                ("Edit", "Ctrl+Z / Ctrl+Y", "Undo / Redo"),
+                ("Edit", "Ctrl+X / Ctrl+C / Ctrl+V", "Cut / Copy / Paste"),
+                ("Edit", "Ctrl+Shift+C / Ctrl+D", "Copy CSS / Clone"),
+                ("Edit", "Ctrl+U / Ctrl+F", "Preferences / Find & Replace"),
+                ("Select", "Ctrl+A / Ctrl+Shift+D", "Select All / Deselect"),
+                ("Select", "Ctrl+Shift+I", "Select Inverse"),
+                ("View", "Ctrl+0 / Ctrl+1 / Ctrl+2 / Ctrl+5", "Fit / 100% / 200% / 50%"),
+                ("View", "Ctrl+Shift+R / Ctrl+Shift+G", "Rulers / Grid"),
+                ("View", "Ctrl+; / Tab / F4", "Guides / Full-Screen Canvas"),
+                ("Modify", "Ctrl+G / Ctrl+Shift+G", "Group / Ungroup"),
+                ("Modify", "Ctrl+J / Ctrl+Shift+J", "Join Paths / Split Paths"),
+                ("Modify", "Ctrl+Alt+E / Ctrl+Shift+P", "Flatten Layers / Convert to Path"),
+                ("Panels", "F2 / Shift+F2 / F6", "Layers / States / Optimize"),
+                ("Panels", "Shift+F9 / Ctrl+F9 / Shift+F10", "Swatches / Color Mixer / Styles"),
+                ("Panels", "Ctrl+F11 / Shift+F3 / Ctrl+K", "Align / Behaviors / Command Palette"),
+            ];
+            egui::ScrollArea::vertical()
+                .max_height(260.0)
+                .show(ui, |ui| {
+                    egui::Grid::new("shortcuts_ref_grid")
+                        .num_columns(3)
+                        .spacing([14.0, 4.0])
+                        .striped(true)
+                        .show(ui, |ui| {
+                            for (cat, key, desc) in entries {
+                                if !q.is_empty()
+                                    && !cat.to_ascii_lowercase().contains(&q)
+                                    && !key.to_ascii_lowercase().contains(&q)
+                                    && !desc.to_ascii_lowercase().contains(&q)
+                                {
+                                    continue;
+                                }
+                                ui.label(RichText::new(cat).small().color(p.text_dim));
+                                ui.label(RichText::new(key).monospace().color(p.selection));
+                                ui.label(RichText::new(desc).color(p.text));
+                                ui.end_row();
+                            }
+                        });
+                });
+            dialog_footer_rule(ui, p);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if primary_button(ui, p, "Close") {
+                    close_now = true;
+                }
+            });
+        });
+    app.show_shortcuts_dialog = open && !close_now;
+}
