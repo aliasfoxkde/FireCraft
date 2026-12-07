@@ -610,7 +610,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                         .add(
                             egui::DragValue::new(&mut w)
                                 .speed(2.0)
-                                .range(1.0..=16384.0)
+                                .range(1.0..=16_384.0)
                                 .suffix(" px"),
                         )
                         .changed();
@@ -620,7 +620,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                         .add(
                             egui::DragValue::new(&mut h)
                                 .speed(2.0)
-                                .range(1.0..=16384.0)
+                                .range(1.0..=16_384.0)
                                 .suffix(" px"),
                         )
                         .changed();
