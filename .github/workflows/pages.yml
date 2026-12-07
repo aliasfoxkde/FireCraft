@@ -90,3 +90,10 @@ jobs:
           curl --fail --silent --show-error "$base/app/favicon.png" > /dev/null
           curl --fail --silent --show-error "$base/app/BUILD-INFO.txt" \
             | grep -Fx "FireCraft $version"
+      - name: Deploy WASM app to Cloudflare Pages (firecraft-web production)
+        if: github.ref == 'refs/heads/main'
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy app/dist/wasm --project-name=firecraft-web --branch=main
