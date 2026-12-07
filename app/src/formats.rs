@@ -204,7 +204,7 @@ fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
     let mut obj = Obj::new(
         Shape::Bitmap {
             at: Vec2::new(0.0, 0.0),
-            pixels: rgba.into_raw(),
+            pixels: rgba.into_raw().into(),
             size: Vec2::new(w as f32, h as f32),
             pixel_size: Vec2::new(w as f32, h as f32),
         },
@@ -1167,7 +1167,7 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
             let src = image::RgbaImage::from_raw(
                 source_size.x.max(1.0) as u32,
                 source_size.y.max(1.0) as u32,
-                pixels.clone(),
+                pixels.to_vec(),
             )
             .unwrap_or_else(|| image::RgbaImage::new(1, 1));
             let display_size = (
@@ -1238,10 +1238,10 @@ fn blend(dst: image::Rgba<u8>, src: image::Rgba<u8>) -> image::Rgba<u8> {
         return image::Rgba::<u8>([0, 0, 0, 0]);
     }
     let mut out = [0u8; 4];
-    for i in 0..3 {
+    for (i, ch) in out.iter_mut().enumerate().take(3) {
         let s = src.0[i] as f32 / 255.0;
         let d = dst.0[i] as f32 / 255.0;
-        out[i] = (((s * sa + d * da * (1.0 - sa)) / out_a) * 255.0).round() as u8;
+        *ch = (((s * sa + d * da * (1.0 - sa)) / out_a) * 255.0).round() as u8;
     }
     out[3] = (out_a * 255.0).round() as u8;
     image::Rgba::<u8>(out)

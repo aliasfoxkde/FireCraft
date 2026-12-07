@@ -4269,7 +4269,7 @@ impl FireCraft {
                         Shape::Bitmap {
                             at: Vec2::new(40.0, 40.0),
                             size: Vec2::new(w as f32, h as f32),
-                            pixels: rgba.into_raw(),
+                            pixels: rgba.into_raw().into(),
                             pixel_size: Vec2::new(w as f32, h as f32),
                         },
                         None,
@@ -5911,7 +5911,7 @@ mod tests {
             let mut obj = Obj::new(
                 Shape::Bitmap {
                     at,
-                    pixels: rgba.repeat(16),
+                    pixels: rgba.repeat(16).into(),
                     size: Vec2::splat(4.0),
                     pixel_size: Vec2::splat(4.0),
                 },
@@ -6301,7 +6301,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(32 * 32),
+                pixels: [255, 80, 20, 255].repeat(32 * 32).into(),
                 size: Vec2::splat(32.0),
                 pixel_size: Vec2::splat(32.0),
             },
@@ -6336,7 +6336,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(8 * 8),
+                pixels: [255, 80, 20, 255].repeat(8 * 8).into(),
                 size: Vec2::splat(8.0),
                 pixel_size: Vec2::splat(8.0),
             },
@@ -6375,7 +6375,7 @@ mod tests {
             let index = app.push_object(Obj::new(
                 Shape::Bitmap {
                     at: Vec2::ZERO,
-                    pixels: [255, 80, 20, 255].repeat(8 * 8),
+                    pixels: [255, 80, 20, 255].repeat(8 * 8).into(),
                     size: Vec2::splat(8.0),
                     pixel_size: Vec2::splat(8.0),
                 },
@@ -6453,7 +6453,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(32 * 32),
+                pixels: [255, 80, 20, 255].repeat(32 * 32).into(),
                 size: Vec2::splat(32.0),
                 pixel_size: Vec2::splat(32.0),
             },
@@ -6482,7 +6482,7 @@ mod tests {
         let index = app.push_object(Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: [200, 120, 40, 255].repeat(32 * 8),
+                pixels: [200, 120, 40, 255].repeat(32 * 8).into(),
                 size: Vec2::new(32.0, 8.0),
                 pixel_size: Vec2::new(32.0, 8.0),
             },

@@ -515,7 +515,7 @@ impl FireCraft {
         let mut obj = Obj::new(
             Shape::Bitmap {
                 at,
-                pixels,
+                pixels: pixels.into(),
                 size: Vec2::new(width, height),
                 pixel_size: Vec2::new(width, height),
             },
@@ -1014,5 +1014,54 @@ mod tests {
         let undo_count = app.undo.len();
         app.nudge_selected(Vec2::splat(1.0));
         assert_eq!(app.undo.len(), undo_count, "empty nudge is a no-op");
+    }
+
+    #[test]
+    fn bench_undo_snapshot_1080p_bitmaps() {
+        let mut app = app_with_rects(50);
+        let w = 1920.0_f32;
+        let h = 1080.0_f32;
+        let byte_len = (w as usize) * (h as usize) * 4;
+        for i in 0..2 {
+            let mut pixels = vec![(i * 64 + 32) as u8; byte_len];
+            pixels[0] = 255;
+            let obj = Obj::new(
+                Shape::Bitmap {
+                    at: Vec2::ZERO,
+                    pixels: pixels.into(),
+                    size: Vec2::new(w, h),
+                    pixel_size: Vec2::new(w, h),
+                },
+                None,
+                None,
+            );
+            app.doc.page_mut().layers[0].objects.push(obj);
+        }
+
+        let mut samples_us = Vec::with_capacity(20);
+        for i in 0..20 {
+            let t0 = std::time::Instant::now();
+            app.push_undo(&format!("step-{i}"));
+            samples_us.push(t0.elapsed().as_secs_f64() * 1_000_000.0);
+        }
+        samples_us.sort_by(|a, b| a.total_cmp(b));
+        let median_us = samples_us[samples_us.len() / 2];
+        let p95_us = samples_us[(samples_us.len() * 95) / 100];
+
+        let mut unique_ptrs = std::collections::HashSet::new();
+        for snap in &app.undo {
+            for layer in &snap.layers {
+                for obj in &layer.objects {
+                    if let Shape::Bitmap { pixels, .. } = &obj.kind {
+                        unique_ptrs.insert(pixels.as_ptr() as usize);
+                    }
+                }
+            }
+        }
+        let approx_heap_bytes = unique_ptrs.len() * byte_len;
+        eprintln!(
+            "BENCH_UNDO_1080P: median={median_us:.1}us p95={p95_us:.1}us unique_buffers={} total_bitmap_bytes={approx_heap_bytes}",
+            unique_ptrs.len()
+        );
     }
 }
