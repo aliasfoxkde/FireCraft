@@ -181,6 +181,57 @@ impl AutoShapeKind {
     }
 }
 
+/// Copy-on-write pixel buffer backed by `Arc<Vec<u8>>`.
+///
+/// Cloning (such as during `Document::snapshot` for undo/redo) is an O(1)
+/// atomic reference-count increment; mutation via `DerefMut` calls
+/// `Arc::make_mut` so untouched bitmaps share storage across snapshots.
+#[derive(Clone, Debug, Eq, Default)]
+pub struct CowPixels(std::sync::Arc<Vec<u8>>);
+
+impl PartialEq for CowPixels {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0) || *self.0 == *other.0
+    }
+}
+
+impl PartialEq<Vec<u8>> for CowPixels {
+    fn eq(&self, other: &Vec<u8>) -> bool {
+        *self.0 == *other
+    }
+}
+
+impl From<Vec<u8>> for CowPixels {
+    fn from(v: Vec<u8>) -> Self {
+        Self(std::sync::Arc::new(v))
+    }
+}
+
+impl std::ops::Deref for CowPixels {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for CowPixels {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        std::sync::Arc::make_mut(&mut self.0)
+    }
+}
+
+impl Serialize for CowPixels {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for CowPixels {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::<u8>::deserialize(deserializer).map(|v| Self(std::sync::Arc::new(v)))
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Shape {
     Rect {
@@ -229,7 +280,7 @@ pub enum Shape {
     },
     Bitmap {
         at: Vec2,
-        pixels: Vec<u8>,
+        pixels: CowPixels,
         size: Vec2,
         /// Source raster dimensions. Missing values in older project files fall back to `size`.
         #[serde(default)]

@@ -1327,7 +1327,7 @@ impl FireCraft {
             let mut flat = Obj::new(
                 Shape::Bitmap {
                     at: lo,
-                    pixels: img.into_raw(),
+                    pixels: img.into_raw().into(),
                     size: Vec2::new(w, h),
                     pixel_size: Vec2::new(w, h),
                 },
@@ -1938,7 +1938,7 @@ mod tests {
             Shape::Bitmap {
                 at: Vec2::ZERO,
                 size: Vec2::new(1.0, 1.0),
-                pixels: vec![10, 100, 200, alpha],
+                pixels: vec![10, 100, 200, alpha].into(),
                 pixel_size: Vec2::new(1.0, 1.0),
             },
             None,
