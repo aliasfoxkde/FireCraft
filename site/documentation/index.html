@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17191f">
+<title>Documentation — FireCraft</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../styles.css">
+<style>
+.docs-shell{display:grid;grid-template-columns:230px 1fr;gap:42px;padding:48px 0 80px;align-items:start}
+.docs-nav{position:sticky;top:98px;display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.docs-nav h4{margin:0 0 6px;font:700 10px "Space Grotesk",sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold)}
+.docs-nav a{font-size:12px;color:#c3c4cb;padding:4px 0}
+.docs-nav a:hover{color:var(--hot)}
+.docs-body section{margin-bottom:44px;padding-bottom:32px;border-bottom:1px solid var(--line)}
+.docs-body h1{font:700 42px/1.05 "Space Grotesk",sans-serif;letter-spacing:-2px;margin:0 0 14px}
+.docs-body h2{font:700 24px/1.2 "Space Grotesk",sans-serif;letter-spacing:-0.8px;margin:0 0 12px;color:var(--gold)}
+.docs-body p,.docs-body li{font-size:14px;color:#c4c6cc;line-height:1.75}
+.docs-body pre{background:#111318;border:1px solid #343945;border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:12px;line-height:1.6;color:#f5f3ef}
+.docs-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.docs-table th,.docs-table td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+.docs-table th{color:var(--gold);font-size:11px;text-transform:uppercase;letter-spacing:1px}
+html[data-color-scheme="light"] .docs-nav{background:#fff}
+html[data-color-scheme="light"] .docs-nav a,html[data-color-scheme="light"] .docs-body p,html[data-color-scheme="light"] .docs-body li{color:#3c414a}
+html[data-color-scheme="light"] .docs-body h2,html[data-color-scheme="light"] .docs-nav h4,html[data-color-scheme="light"] .docs-table th{color:#874800}
+html[data-color-scheme="light"] .docs-body pre{background:#f0ede7;border-color:#d7d2c9;color:#24252a}
+@media(max-width:850px){.docs-shell{grid-template-columns:1fr}.docs-nav{position:static}}
+</style>
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="../">
+<img src="../assets/firecraft-mark.png" alt="">
+<span>Fire<span class="brand-hot">Craft</span></span>
+</a>
+<nav class="nav">
+<a href="../#features">Features</a>
+<a href="../#download">Download</a>
+<a href="./" class="nav-app">Docs</a>
+<a href="../extensions.html">Extensions</a>
+<a href="https://github.com/aliasfoxkde/FireCraft/wiki" target="_blank" rel="noreferrer">Wiki ↗</a>
+<button class="theme-toggle" type="button" data-theme-toggle>Theme: Auto</button>
+<a class="nav-app" href="https://aliasfoxkde.github.io/FireCraft/app/" target="_blank" rel="noreferrer">Open App ↗</a>
+<a class="nav-github" href="https://github.com/aliasfoxkde/FireCraft" target="_blank" rel="noreferrer">GitHub ↗</a>
+</nav>
+</header>
+<main id="main" class="section-wrap docs-shell">
+<aside class="docs-nav">
+<h4>Documentation</h4>
+<a href="#getting-started">Getting Started</a>
+<a href="#workspace">Workspace &amp; Panels</a>
+<a href="#tools-fonts">Tools, Filters &amp; Fonts</a>
+<a href="#web-slicing">Web Slicing &amp; Export</a>
+<a href="#shortcuts">Keyboard Shortcuts</a>
+<a href="#cli-mcp-sdk">CLI, MCP &amp; SDK</a>
+</aside>
+<article class="docs-body">
+<section id="getting-started">
+<div class="eyebrow"><span class="eyebrow-dot"></span> FIRECRAFT DOCUMENTATION</div>
+<h1>Build vector, bitmap &amp; web graphics in one workspace.</h1>
+<p>FireCraft is an open-source (Apache-2.0) Rust graphics editor inspired by Adobe Fireworks CS6. Run it natively on Windows, macOS, and Linux (AppImage/DEB/tarball), or launch it directly in the browser via WebAssembly.</p>
+</section>
+<section id="workspace">
+<h2>Workspace &amp; Panels</h2>
+<p>FireCraft uses a docked multi-panel workspace with live tab-drag previews, double-click divider reset, and CS6-aligned Document, Object, Slice, and Symbol Properties.</p>
+<ul>
+<li><strong>Dock &amp; Tabs:</strong> Drag any panel tab to re-group or float with a live preview; double-click the dock edge, panel splitters, or Properties grip to reset sizes.</li>
+<li><strong>View Modes:</strong> Switch between <code>Original</code>, <code>Preview</code>, <code>2-Up</code>, and <code>4-Up</code> comparison views directly on the document tab bar.</li>
+</ul>
+</section>
+<section id="tools-fonts">
+<h2>Tools, Live Filters &amp; Font Management</h2>
+<ul>
+<li><strong>Vector &amp; Bitmap:</strong> Pen, Subselect, Knife, Freeform, Auto Shapes gallery, Boolean Combine/Alter paths, Brush, Eraser, Dodge, Burn, Smudge, and Clone Stamp.</li>
+<li><strong>Live Filters:</strong> Non-destructive Drop Shadow, Inner Shadow, Outer Glow, Inner Bevel, Gaussian Blur, and color adjustments managed from the Properties Filters list.</li>
+<li><strong>Font Catalog:</strong> Desktop builds automatically scan OS system fonts, support dynamic <code>.ttf</code>/<code>.otf</code> loading, and include curated families from <code>craft-font-index</code>.</li>
+</ul>
+</section>
+<section id="web-slicing">
+<h2>Web Slicing &amp; Export</h2>
+<p>Use the side-by-side <strong>Slice</strong> and <strong>Hotspot</strong> tools in the Web section along with <strong>Hide/Show Slices</strong> toggles. Slices render with full-canvas red guides, a center behavior handle (<code>⊕</code>), and per-slice <code>Export</code>, <code>Link</code>, <code>Alt</code>, and <code>Target</code> properties.</p>
+</section>
+<section id="shortcuts">
+<h2>Keyboard Shortcuts</h2>
+<table class="docs-table">
+<thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+<tbody>
+<tr><td>Command Palette</td><td><code>Ctrl+K</code></td></tr>
+<tr><td>Repeat Last Command / Replay</td><td><code>Ctrl+Shift+Y</code></td></tr>
+<tr><td>Undo / Redo</td><td><code>Ctrl+Z</code> / <code>Ctrl+Y</code></td></tr>
+<tr><td>Group / Ungroup</td><td><code>Ctrl+G</code> / <code>Ctrl+Shift+G</code></td></tr>
+<tr><td>Fit in Window / Toggle Full Canvas</td><td><code>Ctrl+0</code> / <code>Tab</code></td></tr>
+<tr><td>Convert to Symbol</td><td><code>F8</code></td></tr>
+</tbody>
+</table>
+</section>
+<section id="cli-mcp-sdk">
+<h2>CLI, MCP &amp; Lightweight SDK</h2>
+<p>Automate FireCraft headlessly via <code>firecraft apply</code>, the embedded <code>firecraft mcp</code> JSON-RPC 2.0 server, or the zero-dependency Python and Node.js SDKs under <code>sdk/</code>:</p>
+<pre>from firecraft_sdk import FireCraftClient
+
+with FireCraftClient("firecraft") as fc:
+    fc.apply("document.demoShowcase")
+    fc.apply("align.centerCanvas")
+    fc.apply("commands.repeatLast")
+    fc.export("showcase.png")</pre>
+</section>
+</article>
+</main>
+<footer class="footer-band">
+<div class="footer-bottom section-wrap">
+<small>© <span id="year"></span> FireCraft contributors (Apache-2.0).</small>
+<a class="back-to-top" href="#main">↑ Back to top</a>
+</div>
+</footer>
+<script type="module" src="../app.js"></script>
+</body>
+</html>

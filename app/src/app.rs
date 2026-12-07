@@ -617,6 +617,7 @@ pub struct FireCraft {
     pub infinite_canvas: bool,
     pub onion_skin: bool,
     pub align_to_canvas: bool,
+    pub font_catalog: crate::fonts::FontCatalog,
     pub space_mode: String,
     pub alt_hand_pan: bool,
     pub canvas_size: Vec2,
@@ -851,6 +852,11 @@ impl FireCraft {
             infinite_canvas: false,
             onion_skin: false,
             align_to_canvas: false,
+            font_catalog: {
+                let mut fc = crate::fonts::FontCatalog::new();
+                fc.discover_system_fonts();
+                fc
+            },
             space_mode: "Evenly".to_string(),
             alt_hand_pan: false,
             canvas_size: Vec2::new(980.0, 660.0),
@@ -889,8 +895,7 @@ impl FireCraft {
             update_status: format!("Current version: v{}", env!("CARGO_PKG_VERSION")),
             update_latest_version: None,
             update_release_url: Some(
-                "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest"
-                    .to_string(),
+                "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
             find_query: String::new(),
             replace_query: String::new(),
@@ -2012,6 +2017,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_font_family(&mut self, family: &str) {
+        self.font_catalog.activate_family(family);
         let fam = family.to_string();
         self.with_selected_mut(|obj| {
             if let Shape::Text { font_family, .. } = &mut obj.kind {
@@ -2019,6 +2025,22 @@ impl FireCraft {
             }
         });
         self.status = format!("Font set to {family}");
+    }
+
+    pub fn reload_system_fonts(&mut self) -> usize {
+        let count = self.font_catalog.discover_system_fonts();
+        self.status = format!(
+            "Loaded {count} system font(s) ({} total in catalog)",
+            self.font_catalog.entries.len()
+        );
+        count
+    }
+
+    #[allow(dead_code)]
+    pub fn load_font_from_path(&mut self, path: &std::path::Path) -> Result<String, String> {
+        let fam = self.font_catalog.load_font_file(path)?;
+        self.status = format!("Dynamically loaded font \"{fam}\"");
+        Ok(fam)
     }
 
     pub fn toggle_selected_text_bold(&mut self) {
@@ -5235,6 +5257,15 @@ impl FireCraft {
     }
 
     pub fn check_for_updates(&mut self) {
+        fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
+            let clean = v.trim_start_matches('v').split(['-', '+']).next().unwrap_or("");
+            let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
+            (
+                parts.next().unwrap_or(0),
+                parts.next().unwrap_or(0),
+                parts.next().unwrap_or(0),
+            )
+        }
         let cur = env!("CARGO_PKG_VERSION");
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -5245,7 +5276,7 @@ impl FireCraft {
                 "6",
                 "-H",
                 "User-Agent: FireCraft-Updater",
-                "https://api.github.com/repos/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest",
+                "https://api.github.com/repos/aliasfoxkde/FireCraft/releases/latest",
             ]);
             #[cfg(target_os = "windows")]
             {
@@ -5257,16 +5288,16 @@ impl FireCraft {
                     let body = String::from_utf8_lossy(&out.stdout);
                     if let Some(tag) = crate::mcp::extract_json_str(&body, "tag_name") {
                         let url = crate::mcp::extract_json_str(&body, "html_url").unwrap_or_else(|| {
-                            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest".to_string()
+                            "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string()
                         });
                         let clean_tag = tag.trim_start_matches('v');
                         self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);
-                        if clean_tag == cur {
-                            self.update_status = format!("You are up to date (v{cur}).");
-                        } else {
+                        if parse_semver_tuple(clean_tag) > parse_semver_tuple(cur) {
                             self.update_status =
                                 format!("Update available: {tag} (installed: v{cur})");
+                        } else {
+                            self.update_status = format!("You are up to date (v{cur}).");
                         }
                     } else {
                         self.update_status =
@@ -5381,6 +5412,7 @@ impl FireCraft {
 
 impl eframe::App for FireCraft {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.font_catalog.sync_to_egui(ui.ctx());
         crate::layout::show(ui, self);
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);

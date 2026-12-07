@@ -10,6 +10,7 @@ mod constants;
 mod demo;
 mod dialogs;
 mod doc;
+mod fonts;
 mod formats;
 mod geometry;
 #[cfg(test)]
