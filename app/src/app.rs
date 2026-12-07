@@ -2903,7 +2903,7 @@ impl FireCraft {
         let mut obj = Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: vec![0u8; pw * ph * 4],
+                pixels: vec![0u8; pw * ph * 4].into(),
                 size: Vec2::new(pw as f32, ph as f32),
                 pixel_size: Vec2::new(pw as f32, ph as f32),
             },
@@ -7222,7 +7222,7 @@ mod tests {
         let bmp = Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels: std::mem::take(&mut pixels),
+                pixels: std::mem::take(&mut pixels).into(),
                 size: Vec2::new(20.0, 20.0),
                 pixel_size: Vec2::new(20.0, 20.0),
             },
@@ -7260,7 +7260,7 @@ mod tests {
         let bmp = Obj::new(
             Shape::Bitmap {
                 at: Vec2::ZERO,
-                pixels,
+                pixels: pixels.into(),
                 size: Vec2::new(40.0, 40.0),
                 pixel_size: Vec2::new(40.0, 40.0),
             },
