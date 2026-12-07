@@ -404,18 +404,6 @@ jobs:
           name: release-artifacts
           path: artifact-tree/
 
-      - name: Download Windows artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: release-windows
-          path: artifact-tree/native/
-
-      - name: Download macOS artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: release-macos
-          path: artifact-tree/native/
-
       - name: Stage release assets
         # upload-artifact stores the least common ancestor of the
         # uploaded paths as the archive root, so the artifact is a tree
@@ -546,6 +534,7 @@ jobs:
           gh run download "${{ github.run_id }}" --name release-macos --dir extra-artifacts
           gh release upload "$TAG" \
             "extra-artifacts/firecraft-${VERSION}-windows-x86_64.zip" \
+            "extra-artifacts/FireCraft-${VERSION}-x86_64.msi" \
             "extra-artifacts/firecraft-${VERSION}-macos-arm64.tar.gz" \
             --clobber
 
