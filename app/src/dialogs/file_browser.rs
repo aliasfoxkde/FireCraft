@@ -14,9 +14,12 @@ pub fn file_dialog(app: &mut FireCraft) {
     if !app.show_file_dialog {
         return;
     }
-    // Operation-specific labels live on the primary action and location row below. A stable
-    // window title keeps Open, Import, Save, and Export on the same shared geometry.
-    let title = "File Browser";
+    let title = match app.file_mode {
+        FileMode::Open => "Open Document",
+        FileMode::Import => "Import Image or Vector",
+        FileMode::Save => "Save Document As",
+        FileMode::Export => "Export Artwork",
+    };
     if app.file_dialog_address.is_empty() {
         app.file_dialog_address = app.file_dialog_dir.display().to_string();
     }
@@ -493,9 +496,12 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         );
     }
 
-    ui.add_space(3.0);
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new("File name:").strong());
+        ui.add_sized(
+            Vec2::new(82.0, 20.0),
+            egui::Label::new(RichText::new("File name:").strong()),
+        );
         let name_edit = ui.add(
             egui::TextEdit::singleline(&mut app.file_dialog_name).desired_width(f32::INFINITY),
         );
@@ -503,17 +509,62 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             confirm_now = true;
         }
     });
+    if app.file_mode == FileMode::Save {
+        let save_ext = if app.file_dialog_name.to_ascii_lowercase().ends_with(".fw.png") {
+            "Fireworks Layered PNG (.fw.png)"
+        } else if app.file_dialog_name.to_ascii_lowercase().ends_with(".svg") {
+            "Scalable Vector (.svg)"
+        } else {
+            "Standard PNG (.png)"
+        };
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                Vec2::new(82.0, 20.0),
+                egui::Label::new(RichText::new("Save as type:").small().color(p.text_dim)),
+            );
+            egui::ComboBox::from_id_salt("save_format_combo")
+                .width(230.0)
+                .selected_text(save_ext)
+                .show_ui(ui, |ui| {
+                    for (lbl, ext) in [
+                        ("Fireworks Layered PNG (.fw.png) — editable", ".fw.png"),
+                        ("Standard PNG (.png) — lossless flat/layered", ".png"),
+                        ("Scalable Vector (.svg) — vector paths", ".svg"),
+                    ] {
+                        if ui.selectable_label(save_ext.starts_with(&lbl[..12]), lbl).clicked() {
+                            let raw = app.file_dialog_name.trim();
+                            let base = raw
+                                .strip_suffix(".fw.png")
+                                .or_else(|| raw.strip_suffix(".png"))
+                                .or_else(|| raw.strip_suffix(".svg"))
+                                .unwrap_or(raw);
+                            let base = if base.is_empty() { "untitled" } else { base };
+                            app.file_dialog_name = format!("{base}{ext}");
+                        }
+                    }
+                });
+        });
+    }
     if app.file_mode == FileMode::Export {
         let format = crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
         // Format picker: choosing a format rewrites the filename extension to match.
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Format").small().strong().color(p.text));
+            ui.add_sized(
+                Vec2::new(82.0, 20.0),
+                egui::Label::new(RichText::new("Format:").small().strong().color(p.text)),
+            );
             egui::ComboBox::from_id_salt("export_format_combo")
-                .width(110.0)
-                .selected_text(format.label())
+                .width(150.0)
+                .selected_text(format!("{} (.{})", format.label(), format.extension()))
                 .show_ui(ui, |ui| {
                     for f in crate::formats::Format::WRITEABLE {
-                        if ui.selectable_label(format == *f, f.label()).clicked() && *f != format {
+                        let item_label = format!("{} (.{})", f.label(), f.extension());
+                        if ui
+                            .selectable_label(format == *f, item_label)
+                            .on_hover_text(f.purpose())
+                            .clicked()
+                            && *f != format
+                        {
                             let stem = std::path::Path::new(app.file_dialog_name.trim())
                                 .file_stem()
                                 .and_then(|s| s.to_str())
@@ -530,13 +581,14 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 });
             ui.label(
                 RichText::new(format!(
-                    "· ~{} KB",
+                    "~{} KB",
                     app.estimated_export_kb_for(format, app.file_dialog_export_quality)
                 ))
                 .small()
                 .color(p.accent),
             );
         });
+        ui.label(RichText::new(format.purpose()).small().color(p.text_dim));
         let is_raster = !matches!(
             format,
             crate::formats::Format::Svg | crate::formats::Format::Html
@@ -640,13 +692,16 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 ui.checkbox(&mut app.html_setup.export_doc_bg, "Page background");
             });
         }
+        ui.add_space(2.0);
+    } else if is_read {
         ui.label(
-            RichText::new(format!(
-                "Estimated size: ~{} KB",
-                app.estimated_export_kb_for(format, app.file_dialog_export_quality)
-            ))
+            RichText::new(if app.file_mode == FileMode::Open {
+                "Supported: .fw.png (layered), .png, .jpg, .gif, .webp, .svg, .bmp, .tif, .ico, .psd"
+            } else {
+                "Import onto current layer: .png, .jpg, .gif, .webp, .svg, .bmp, .tif, .ico"
+            })
             .small()
-            .color(p.accent),
+            .color(p.text_dim),
         );
     }
 
