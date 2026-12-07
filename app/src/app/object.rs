@@ -119,16 +119,33 @@ impl FireCraft {
         self.push_undo("Apply Style");
         let name = preset.name.clone();
         let preset_clone = preset.clone();
-        self.with_selection_mut(|obj| {
-            obj.fill = preset_clone.fill;
-            obj.stroke = preset_clone.stroke;
-            obj.width = preset_clone.stroke_width;
-            obj.effects = preset_clone.effects.clone();
-            obj.gradient = match (preset_clone.fill, preset_clone.gradient_end) {
+        fn apply_to_obj(obj: &mut Obj, preset: &StylePreset, include_effects: bool) {
+            if matches!(obj.kind, Shape::Slice { .. }) {
+                return;
+            }
+            if let Shape::Gradient { from, to, .. } = &mut obj.kind
+                && let Some(c) = preset.fill
+            {
+                *from = c;
+                *to = preset.gradient_end.unwrap_or(c);
+            }
+            if let Shape::Group { children } = &mut obj.kind {
+                for child in children.iter_mut() {
+                    apply_to_obj(child, preset, false);
+                }
+            }
+            obj.fill = preset.fill;
+            obj.stroke = preset.stroke;
+            obj.width = preset.stroke_width;
+            if include_effects {
+                obj.effects = preset.effects.clone();
+            }
+            obj.gradient = match (preset.fill, preset.gradient_end) {
                 (Some(start), Some(end)) => Some(GradientFill::new(start, end)),
                 _ => None,
             };
-        });
+        }
+        self.with_selection_mut(|obj| apply_to_obj(obj, &preset_clone, true));
         self.status = format!("Applied style: {name}");
     }
 
@@ -161,6 +178,7 @@ impl FireCraft {
         });
         self.style_library = crate::doc::StyleLibrary::CurrentDocument;
         self.selected_style_idx = Some(self.doc.styles.len() - 1);
+        self.doc.dirty = true;
         self.status = format!("Saved new style preset: {name}");
     }
 
@@ -334,6 +352,8 @@ impl FireCraft {
                 target: "_self".to_string(),
                 format: "PNG32".to_string(),
                 is_hotspot,
+                hotspot_shape: crate::doc::HotspotShape::Rectangle,
+                behaviors: Vec::new(),
             },
             None,
             None,
@@ -858,11 +878,23 @@ impl FireCraft {
         let layer = self.selected_layer;
         let seg_lo = a.min(b);
         let seg_hi = a.max(b);
+        let is_vector_cuttable = |o: &Obj| {
+            matches!(
+                o.kind,
+                Shape::Rect { .. }
+                    | Shape::Ellipse { .. }
+                    | Shape::Line { .. }
+                    | Shape::Polygon { .. }
+                    | Shape::Path { .. }
+                    | Shape::Gradient { .. }
+            )
+        };
         let target_idx = self.selected.or_else(|| {
             self.doc.page().layers.get(layer).and_then(|l| {
                 l.objects.iter().rposition(|o| {
                     o.visible
                         && !o.locked
+                        && is_vector_cuttable(o)
                         && o.bounds().is_some_and(|(lo, hi)| {
                             hi.x >= seg_lo.x
                                 && lo.x <= seg_hi.x
@@ -873,7 +905,7 @@ impl FireCraft {
             })
         });
         let Some(idx) = target_idx else {
-            self.status = "Knife: drag across an object to cut it".to_string();
+            self.status = "Knife: drag across a vector object to cut it".to_string();
             return;
         };
         let Some(orig) = self
@@ -886,6 +918,16 @@ impl FireCraft {
         else {
             return;
         };
+        if !is_vector_cuttable(&orig) {
+            self.status = "Knife tool only cuts vector shapes and paths".to_string();
+            return;
+        }
+        if orig.bounds().is_some_and(|(lo, hi)| {
+            hi.x < seg_lo.x || lo.x > seg_hi.x || hi.y < seg_lo.y || lo.y > seg_hi.y
+        }) {
+            self.status = "Knife drag did not intersect the selected object".to_string();
+            return;
+        }
 
         let is_open_path = matches!(
             orig.kind,

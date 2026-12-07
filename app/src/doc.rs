@@ -294,6 +294,10 @@ pub enum Shape {
         target: String,
         format: String,
         is_hotspot: bool,
+        #[serde(default)]
+        hotspot_shape: HotspotShape,
+        #[serde(default)]
+        behaviors: Vec<WebBehavior>,
     },
     SymbolInstance {
         symbol_id: usize,
@@ -303,6 +307,35 @@ pub enum Shape {
     Group {
         children: Vec<Obj>,
     },
+}
+
+/// Geometry shape used by a web hotspot overlay.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum HotspotShape {
+    #[default]
+    Rectangle,
+    Circle,
+    Polygon,
+}
+
+impl HotspotShape {
+    pub const ALL: [Self; 3] = [Self::Rectangle, Self::Circle, Self::Polygon];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Rectangle => "Rectangle",
+            Self::Circle => "Circle",
+            Self::Polygon => "Polygon",
+        }
+    }
+}
+
+/// Interactive JS/HTML behavior attached to a Web Slice or Hotspot.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct WebBehavior {
+    pub event: String,
+    pub action: String,
+    pub info: String,
 }
 
 /// Blend modes supported by Fireworks CS6 layers and objects.
@@ -672,8 +705,12 @@ impl Obj {
                 *radius = new_size.x.min(new_size.y) * 0.5;
             }
             Shape::Line { a, b } => {
-                *a = lo;
-                *b = hi;
+                let flip_x = a.x > b.x;
+                let flip_y = a.y > b.y;
+                a.x = if flip_x { hi.x } else { lo.x };
+                b.x = if flip_x { lo.x } else { hi.x };
+                a.y = if flip_y { hi.y } else { lo.y };
+                b.y = if flip_y { lo.y } else { hi.y };
             }
             Shape::Path {
                 points, handles, ..

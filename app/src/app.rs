@@ -396,12 +396,7 @@ pub struct PanelGroup {
     pub stack_parent: Option<u64>,
 }
 
-#[derive(Clone, Debug)]
-pub struct WebBehavior {
-    pub event: String,
-    pub action: String,
-    pub info: String,
-}
+pub use crate::doc::{HotspotShape, WebBehavior};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DragKind {
@@ -592,7 +587,7 @@ pub struct FireCraft {
     pub workspace_preset: &'static str,
     pub anim_playing: bool,
     pub anim_last_tick: f64,
-    pub behaviors: Vec<WebBehavior>,
+    pub prop_aspect_lock: bool,
     pub new_url_input: String,
     #[allow(dead_code)]
     pub rename_page_idx: Option<usize>,
@@ -816,18 +811,7 @@ impl FireCraft {
             workspace_preset: "Expanded Mode",
             anim_playing: false,
             anim_last_tick: 0.0,
-            behaviors: vec![
-                WebBehavior {
-                    event: "onMouseOver".to_string(),
-                    action: "Simple Rollover".to_string(),
-                    info: "Swap to State 2".to_string(),
-                },
-                WebBehavior {
-                    event: "onClick".to_string(),
-                    action: "Set Nav Bar Image".to_string(),
-                    info: "Target: _blank".to_string(),
-                },
-            ],
+            prop_aspect_lock: false,
             new_url_input: "https://github.com/aliasfoxkde/FireCraft".to_string(),
             rename_page_idx: None,
             rename_page_buf: String::new(),
@@ -987,7 +971,7 @@ impl FireCraft {
                 active_tab: 2,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 140.0,
+                body_height: 220.0,
                 floating_pos: egui::pos2(740.0, 270.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1099,7 +1083,7 @@ impl FireCraft {
                 active_tab: 2,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 140.0,
+                body_height: 220.0,
                 floating_pos: egui::pos2(960.0, 274.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1953,6 +1937,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_fill(&mut self, color: Option<Color32>) {
+        self.push_undo("Edit Fill");
         self.with_selection_mut(|obj| {
             obj.fill = color;
             // Editing the solid Fill swatch switches the object back to a flat fill.
@@ -1961,6 +1946,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_stroke(&mut self, color: Option<Color32>) {
+        self.push_undo("Edit Stroke");
         self.with_selection_mut(|obj| obj.stroke = color);
     }
 
@@ -1973,6 +1959,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_blend_mode(&mut self, mode: crate::doc::BlendMode) {
+        self.push_undo("Change Blend Mode");
         self.with_selection_mut(|obj| obj.blend_mode = mode);
     }
 
@@ -2106,9 +2093,79 @@ impl FireCraft {
     }
 
     pub fn set_selected_gradient_radial(&mut self, is_radial: bool) {
+        self.push_undo("Toggle Radial Gradient");
         self.with_selected_mut(|obj| {
             if let Shape::Gradient { radial, .. } = &mut obj.kind {
                 *radial = is_radial;
+            }
+        });
+    }
+
+    pub fn set_selected_hotspot_shape(&mut self, shape: HotspotShape) {
+        self.push_undo("Change Hotspot Shape");
+        self.with_selected_mut(|obj| {
+            if let Shape::Slice {
+                hotspot_shape,
+                is_hotspot: true,
+                ..
+            } = &mut obj.kind
+            {
+                *hotspot_shape = shape;
+            }
+        });
+    }
+
+    pub fn add_selected_slice_behavior(&mut self, behavior: WebBehavior) {
+        let Some(idx) = self.selected else {
+            self.status = "Select a Web Slice or Hotspot first".to_string();
+            return;
+        };
+        let is_slice = self
+            .doc
+            .page()
+            .layers
+            .get(self.selected_layer)
+            .and_then(|l| l.objects.get(idx))
+            .is_some_and(|o| matches!(o.kind, Shape::Slice { .. }));
+        if !is_slice {
+            self.status = "Select a Web Slice or Hotspot first".to_string();
+            return;
+        }
+        self.push_undo("Add Web Behavior");
+        self.with_selected_mut(|obj| {
+            if let Shape::Slice { behaviors, .. } = &mut obj.kind {
+                behaviors.push(behavior);
+            }
+        });
+    }
+
+    pub fn remove_selected_slice_behavior(&mut self, behavior_index: Option<usize>) {
+        let Some(idx) = self.selected else {
+            return;
+        };
+        let has_behaviors = self
+            .doc
+            .page()
+            .layers
+            .get(self.selected_layer)
+            .and_then(|l| l.objects.get(idx))
+            .is_some_and(|o| matches!(&o.kind, Shape::Slice { behaviors, .. } if !behaviors.is_empty()));
+        if !has_behaviors {
+            return;
+        }
+        self.push_undo("Remove Web Behavior");
+        self.with_selected_mut(|obj| {
+            if let Shape::Slice { behaviors, .. } = &mut obj.kind
+                && !behaviors.is_empty()
+            {
+                match behavior_index {
+                    Some(i) if i < behaviors.len() => {
+                        behaviors.remove(i);
+                    }
+                    _ => {
+                        behaviors.pop();
+                    }
+                }
             }
         });
     }
@@ -2774,10 +2831,11 @@ impl FireCraft {
                     });
                 }
             }
-            Tool::Brush => {
-                self.push_undo("Brush Stroke");
+            Tool::Brush | Tool::Pencil => {
+                let is_pencil = self.tool == Tool::Pencil;
+                self.push_undo(if is_pencil { "Pencil" } else { "Brush Stroke" });
                 self.ensure_bitmap_target_at(doc_pos);
-                self.paint_brush_at(doc_pos);
+                self.paint_brush_at_with_feather(doc_pos, is_pencil.then_some(0.0));
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
                     start: doc_pos,
@@ -2786,7 +2844,7 @@ impl FireCraft {
                     path: vec![doc_pos],
                 });
             }
-            Tool::Pencil | Tool::Freeform => {
+            Tool::Freeform => {
                 self.push_undo("Paint");
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
@@ -2974,9 +3032,13 @@ impl FireCraft {
         self.select_single(Some(idx));
     }
 
-    fn paint_brush_at(&mut self, doc_pos: Vec2) -> bool {
+    fn paint_brush_at_with_feather(
+        &mut self,
+        doc_pos: Vec2,
+        feather_override: Option<f32>,
+    ) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
-        let feather = self.brush_feather.clamp(0.0, 1.0);
+        let feather = feather_override.unwrap_or(self.brush_feather).clamp(0.0, 1.0);
         let opacity = self.brush_opacity.clamp(0.01, 1.0);
         let shape = self.brush_shape;
         let fill = self.fill;
@@ -3070,13 +3132,18 @@ impl FireCraft {
         changed
     }
 
-    fn paint_brush_segment(&mut self, from: Vec2, to: Vec2) {
+    fn paint_brush_segment_with_feather(
+        &mut self,
+        from: Vec2,
+        to: Vec2,
+        feather_override: Option<f32>,
+    ) {
         let distance = (to - from).length();
         let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
-            self.paint_brush_at(from + (to - from) * t);
+            self.paint_brush_at_with_feather(from + (to - from) * t, feather_override);
         }
     }
 
@@ -3192,6 +3259,16 @@ impl FireCraft {
             return;
         };
         let layer = self.selected_layer;
+        let is_bitmap = self
+            .doc
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(index))
+            .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. }));
+        if is_bitmap {
+            self.push_undo(filter_tool.name());
+        }
         let Some(obj) = self
             .doc
             .page_mut()
@@ -3604,8 +3681,12 @@ impl FireCraft {
                     drag.path.push(doc_pos);
                     if self.tool == Tool::Eraser {
                         self.erase_segment(previous, doc_pos);
-                    } else if self.tool == Tool::Brush {
-                        self.paint_brush_segment(previous, doc_pos);
+                    } else if matches!(self.tool, Tool::Brush | Tool::Pencil) {
+                        self.paint_brush_segment_with_feather(
+                            previous,
+                            doc_pos,
+                            (self.tool == Tool::Pencil).then_some(0.0),
+                        );
                     } else if self.tool == Tool::Stamp
                         && let Some(offset) = self.stamp_offset
                     {
@@ -3776,15 +3857,24 @@ impl FireCraft {
                         star_inner: self.star_ratio,
                         angle_rad: 0.0,
                     },
-                    Tool::Slice | Tool::Hotspot => Shape::Slice {
-                        min: lo,
-                        max: hi,
-                        url: "https://github.com/aliasfoxkde/FireCraft".to_string(),
-                        alt: "FireCraft Web Slice".to_string(),
-                        target: "_self".to_string(),
-                        format: "PNG32".to_string(),
-                        is_hotspot: self.tool == Tool::Hotspot,
-                    },
+                    Tool::Slice | Tool::Hotspot => {
+                        self.show_slices = true;
+                        Shape::Slice {
+                            min: lo,
+                            max: hi,
+                            url: String::new(),
+                            alt: if self.tool == Tool::Hotspot {
+                                "Hotspot".to_string()
+                            } else {
+                                "Web Slice".to_string()
+                            },
+                            target: "_self".to_string(),
+                            format: "PNG32".to_string(),
+                            is_hotspot: self.tool == Tool::Hotspot,
+                            hotspot_shape: HotspotShape::Rectangle,
+                            behaviors: Vec::new(),
+                        }
+                    }
                     Tool::Gradient => Shape::Gradient {
                         min: lo,
                         max: hi,
@@ -3801,12 +3891,15 @@ impl FireCraft {
                 };
                 let obj = Obj::new(kind, fill, stroke);
                 let index = self.push_object(obj);
-                self.selected = Some(index);
+                self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
             }
             DragKind::Paint
                 if drag.path.len() >= 2
-                    && !matches!(self.tool, Tool::Eraser | Tool::Brush | Tool::Stamp) =>
+                    && !matches!(
+                        self.tool,
+                        Tool::Eraser | Tool::Brush | Tool::Pencil | Tool::Stamp
+                    ) =>
             {
                 let (stroke, width) = if self.tool == Tool::Freeform {
                     (self.stroke, 1.0)
@@ -7512,5 +7605,155 @@ mod tests {
         };
         let reply = app.handle_host_request(&request);
         assert!(!reply.ok);
+    }
+
+    #[test]
+    fn pencil_tool_stamps_hard_edged_pixels_onto_bitmap_with_undo() {
+        let mut app = FireCraft::new(None);
+        app.set_tool(Tool::Pencil);
+        app.fill = Color32::from_rgb(200, 30, 40);
+        let count_before = app.doc.page().layers[0].objects.len();
+
+        app.on_pointer_down(
+            Vec2::new(20.0, 20.0),
+            Vec2::new(20.0, 20.0),
+            false,
+            false,
+            false,
+        );
+        app.on_pointer_drag(Vec2::new(30.0, 20.0), false);
+        app.on_pointer_up(Vec2::new(30.0, 20.0), false);
+
+        let objects = &app.doc.page().layers[0].objects;
+        assert_eq!(objects.len(), count_before + 1);
+        assert!(matches!(objects.last().map(|o| &o.kind), Some(Shape::Bitmap { .. })));
+
+        app.undo_action();
+        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
+    }
+
+    #[test]
+    fn run_bitmap_filter_pushes_undo_on_bitmap() {
+        let mut app = FireCraft::new(None);
+        let pixels = vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];
+        let idx = app.push_object(Obj::new(
+            Shape::Bitmap {
+                at: Vec2::ZERO,
+                pixels: pixels.clone().into(),
+                size: Vec2::new(2.0, 2.0),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        ));
+        app.select_single(Some(idx));
+        app.run_bitmap_filter(Tool::Blur);
+        let blurred = match &app.doc.page().layers[0].objects[idx].kind {
+            Shape::Bitmap { pixels, .. } => pixels.to_vec(),
+            _ => panic!("expected bitmap"),
+        };
+        assert_ne!(blurred, pixels);
+
+        app.undo_action();
+        let restored = match &app.doc.page().layers[0].objects[idx].kind {
+            Shape::Bitmap { pixels, .. } => pixels.to_vec(),
+            _ => panic!("expected bitmap"),
+        };
+        assert_eq!(restored, pixels);
+    }
+
+    #[test]
+    fn knife_cut_rejects_bitmap_and_slice() {
+        let mut app = FireCraft::new(None);
+        let idx = app.push_object(Obj::new(
+            Shape::Bitmap {
+                at: Vec2::ZERO,
+                pixels: vec![0; 16].into(),
+                size: Vec2::new(20.0, 20.0),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        ));
+        app.select_single(Some(idx));
+        let count_before = app.doc.page().layers[0].objects.len();
+        app.knife_cut_along_segment(Vec2::new(0.0, 10.0), Vec2::new(20.0, 10.0));
+        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
+        assert!(app.status.contains("vector"));
+    }
+
+    #[test]
+    fn slice_behaviors_live_on_slice_object_with_undo() {
+        let mut app = FireCraft::new(None);
+        app.insert_slice(true);
+        app.add_selected_slice_behavior(WebBehavior {
+            event: "onMouseOver".to_string(),
+            action: "Swap Image".to_string(),
+            info: "State 2".to_string(),
+        });
+        let web_layer = app
+            .doc
+            .page()
+            .layers
+            .iter()
+            .position(|l| l.is_web_layer)
+            .expect("web layer");
+        let count_with_behavior = match &app.doc.page().layers[web_layer].objects.last().unwrap().kind {
+            Shape::Slice { behaviors, .. } => behaviors.len(),
+            _ => panic!("expected slice"),
+        };
+        assert_eq!(count_with_behavior, 1);
+
+        app.undo_action();
+        let count_after_undo = match &app.doc.page().layers[web_layer].objects.last().unwrap().kind {
+            Shape::Slice { behaviors, .. } => behaviors.len(),
+            _ => panic!("expected slice"),
+        };
+        assert_eq!(count_after_undo, 0);
+    }
+
+    #[test]
+    fn properties_undo_on_fill_blend_and_hotspot_shape() {
+        let mut app = FireCraft::new(None);
+        let idx = app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(10.0, 10.0),
+                max: Vec2::new(50.0, 50.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::RED),
+            None,
+        ));
+        app.select_single(Some(idx));
+        app.set_selected_fill(Some(Color32::BLUE));
+        app.set_selected_blend_mode(crate::doc::BlendMode::Multiply);
+        assert_eq!(
+            app.doc.page().layers[0].objects[idx].blend_mode,
+            crate::doc::BlendMode::Multiply
+        );
+        app.undo_action();
+        assert_eq!(
+            app.doc.page().layers[0].objects[idx].blend_mode,
+            crate::doc::BlendMode::Normal
+        );
+        assert_eq!(app.doc.page().layers[0].objects[idx].fill, Some(Color32::BLUE));
+        app.undo_action();
+        assert_eq!(app.doc.page().layers[0].objects[idx].fill, Some(Color32::RED));
+
+        app.insert_slice(true);
+        app.set_selected_hotspot_shape(HotspotShape::Circle);
+        let web_layer = app
+            .doc
+            .page()
+            .layers
+            .iter()
+            .position(|l| l.is_web_layer)
+            .expect("web layer");
+        let shape_after = match &app.doc.page().layers[web_layer].objects.last().unwrap().kind {
+            Shape::Slice { hotspot_shape, .. } => *hotspot_shape,
+            _ => panic!("expected hotspot"),
+        };
+        assert_eq!(shape_after, HotspotShape::Circle);
     }
 }

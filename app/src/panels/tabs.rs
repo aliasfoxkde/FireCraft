@@ -36,7 +36,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .clicked()
                             {
                                 app.doc.current_page = i;
-                                app.selected = None;
+                                app.clear_selection();
                                 app.selected_layer = 0;
                             }
                         });
@@ -101,7 +101,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .clicked()
                             {
                                 app.doc.page_mut().select_state(i);
-                                app.selected = None;
+                                app.clear_selection();
                             }
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -144,53 +144,58 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         _ => {
             // Layers & Objects tree tab (matching CS6 Layers panel with Blend Mode + Opacity header + Eye/Lock columns)
-            ui.horizontal(|ui| {
-                let cur_blend = app
-                    .doc
-                    .page()
-                    .layers
-                    .get(app.selected_layer)
-                    .map(|l| l.blend_mode)
-                    .unwrap_or(BlendMode::Normal);
-                egui::ComboBox::from_id_salt("layer_blend_combo")
-                    .width(96.0)
-                    .selected_text(cur_blend.label())
-                    .show_ui(ui, |ui| {
-                        for bm in BlendMode::ALL {
-                            if ui.selectable_label(cur_blend == bm, bm.label()).clicked()
-                                && let Some(l) =
-                                    app.doc.page_mut().layers.get_mut(app.selected_layer)
-                            {
-                                l.blend_mode = bm;
+            let (is_web_layer, cur_blend, cur_opacity_pct) = app
+                .doc
+                .page()
+                .layers
+                .get(app.selected_layer)
+                .map(|l| (l.is_web_layer, l.blend_mode, l.opacity * 100.0))
+                .unwrap_or((false, BlendMode::Normal, 100.0));
+            ui.add_enabled_ui(!is_web_layer, |ui| {
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt("layer_blend_combo")
+                        .width(96.0)
+                        .selected_text(cur_blend.label())
+                        .show_ui(ui, |ui| {
+                            for bm in BlendMode::ALL {
+                                if ui.selectable_label(cur_blend == bm, bm.label()).clicked() {
+                                    app.push_undo("Layer Blend Mode");
+                                    if let Some(l) =
+                                        app.doc.page_mut().layers.get_mut(app.selected_layer)
+                                    {
+                                        l.blend_mode = bm;
+                                    }
+                                    app.doc.page_mut().sync_state();
+                                    app.doc.dirty = true;
+                                }
                             }
+                        });
+                    ui.label(RichText::new("Opacity:").small().color(p.text_dim));
+                    let mut opacity_pct = cur_opacity_pct;
+                    let op_resp = ui
+                        .add(
+                            egui::DragValue::new(&mut opacity_pct)
+                                .range(0.0..=100.0)
+                                .suffix("%"),
+                        )
+                        .on_hover_text("Layer Opacity");
+                    if op_resp.drag_started() || op_resp.gained_focus() {
+                        app.push_undo("Layer Opacity");
+                    }
+                    if op_resp.changed() {
+                        if let Some(layer) = app.doc.page_mut().layers.get_mut(app.selected_layer) {
+                            layer.opacity = opacity_pct / 100.0;
                         }
-                    });
-                ui.label(RichText::new("Opacity:").small().color(p.text_dim));
-                let mut opacity_pct = app
-                    .doc
-                    .page()
-                    .layers
-                    .get(app.selected_layer)
-                    .map(|l| l.opacity * 100.0)
-                    .unwrap_or(100.0);
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut opacity_pct)
-                            .range(0.0..=100.0)
-                            .suffix("%"),
-                    )
-                    .on_hover_text("Layer Opacity")
-                    .changed()
-                    && let Some(layer) = app.doc.page_mut().layers.get_mut(app.selected_layer)
-                {
-                    layer.opacity = opacity_pct / 100.0;
-                }
+                        app.doc.page_mut().sync_state();
+                        app.doc.dirty = true;
+                    }
+                });
             });
 
             let layers = app.doc.page().layers.clone();
             egui::ScrollArea::vertical()
                 .id_salt("layers_tab_scroll")
-                .max_height(128.0)
+                .max_height((ui.available_height() - 32.0).max(120.0))
                 .show(ui, |ui| {
                     for (li, layer) in layers.iter().enumerate().rev() {
                         ui.horizontal(|ui| {
@@ -208,9 +213,13 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 "Toggle Layer Visibility",
                             )
                             .clicked()
-                                && let Some(l) = app.doc.page_mut().layers.get_mut(li)
                             {
-                                l.visible = !l.visible;
+                                app.push_undo("Toggle Layer Visibility");
+                                if let Some(l) = app.doc.page_mut().layers.get_mut(li) {
+                                    l.visible = !l.visible;
+                                }
+                                app.doc.page_mut().sync_state();
+                                app.doc.dirty = true;
                             }
                             let lock_icon = if layer.locked {
                                 icons::Icon::Lock
@@ -219,9 +228,13 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             };
                             if small_icon_cell(ui, p, lock_icon, layer.locked, "Toggle Layer Lock")
                                 .clicked()
-                                && let Some(l) = app.doc.page_mut().layers.get_mut(li)
                             {
-                                l.locked = !l.locked;
+                                app.push_undo("Toggle Layer Lock");
+                                if let Some(l) = app.doc.page_mut().layers.get_mut(li) {
+                                    l.locked = !l.locked;
+                                }
+                                app.doc.page_mut().sync_state();
+                                app.doc.dirty = true;
                             }
                             let (fold_r, _) =
                                 ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
@@ -241,7 +254,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .clicked()
                             {
                                 app.selected_layer = li;
-                                app.selected = None;
+                                app.clear_selection();
                             }
                         });
                         // Expand objects inside the layer with Eye toggle + mini color swatch
@@ -262,14 +275,46 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     "Toggle Object Visibility",
                                 )
                                 .clicked()
-                                    && let Some(o) = app
+                                {
+                                    app.push_undo("Toggle Object Visibility");
+                                    if let Some(o) = app
                                         .doc
                                         .page_mut()
                                         .layers
                                         .get_mut(li)
                                         .and_then(|l| l.objects.get_mut(oi))
+                                    {
+                                        o.visible = !o.visible;
+                                    }
+                                    app.doc.page_mut().sync_state();
+                                    app.doc.dirty = true;
+                                }
+                                let o_lock = if obj.locked {
+                                    icons::Icon::Lock
+                                } else {
+                                    icons::Icon::Unlock
+                                };
+                                if small_icon_cell(
+                                    ui,
+                                    p,
+                                    o_lock,
+                                    obj.locked,
+                                    "Toggle Object Lock",
+                                )
+                                .clicked()
                                 {
-                                    o.visible = !o.visible;
+                                    app.push_undo("Toggle Object Lock");
+                                    if let Some(o) = app
+                                        .doc
+                                        .page_mut()
+                                        .layers
+                                        .get_mut(li)
+                                        .and_then(|l| l.objects.get_mut(oi))
+                                    {
+                                        o.locked = !o.locked;
+                                    }
+                                    app.doc.page_mut().sync_state();
+                                    app.doc.dirty = true;
                                 }
                                 let (sw_r, _) =
                                     ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
@@ -329,9 +374,12 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             if count > 1 && app.selected_layer < count {
                                 let is_web = app.doc.page().layers[app.selected_layer].is_web_layer;
                                 if !is_web {
+                                    app.push_undo("Delete Layer");
                                     app.doc.page_mut().layers.remove(app.selected_layer);
                                     app.selected_layer = app.selected_layer.saturating_sub(1);
-                                    app.selected = None;
+                                    app.clear_selection();
+                                    app.doc.page_mut().sync_state();
+                                    app.doc.dirty = true;
                                 } else {
                                     app.status = "Web Layer cannot be deleted".to_string();
                                 }

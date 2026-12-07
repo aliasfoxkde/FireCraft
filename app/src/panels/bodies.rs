@@ -996,7 +996,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
 pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let cols = constants::SWATCH_COLS;
-    let cell = 11.0;
+    let cell = (ui.available_width() / cols as f32).floor().clamp(8.0, 14.0);
     let swatches = app.swatches.clone();
     let rows = swatches.len().div_ceil(cols);
     let (grid_rect, response) = ui.allocate_exact_size(
@@ -1256,14 +1256,20 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
 
                             // Smooth 16-band gradient + optional metallic horizon sheen
-                            let is_chrome = matches!(
-                                app.style_library,
-                                crate::doc::StyleLibrary::ChromeMetal | crate::doc::StyleLibrary::DarkChrome
-                            );
-                            let is_glass = matches!(
-                                app.style_library,
-                                crate::doc::StyleLibrary::GlassGel | crate::doc::StyleLibrary::PlasticWeb
-                            );
+                            let has_bevel = preset
+                                .effects
+                                .iter()
+                                .any(|e| matches!(e, crate::doc::LiveEffect::Bevel { .. }));
+                            let is_chrome = has_bevel
+                                && preset.gradient_end.is_some()
+                                && top_c.r().abs_diff(top_c.b()) <= 18;
+                            let is_glass = preset.effects.iter().any(|e| {
+                                matches!(
+                                    e,
+                                    crate::doc::LiveEffect::InnerShadow { .. }
+                                        | crate::doc::LiveEffect::Glow { inner: true, .. }
+                                )
+                            }) || (preset.gradient_end.is_some() && !is_chrome);
                             let bands = 16usize;
                             let band_h = inner.height() / bands as f32;
                             for b in 0..bands {
@@ -1308,10 +1314,6 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
 
                             // Glossy upper specular highlight for glass/gel/bevel styles
-                            let has_bevel = preset
-                                .effects
-                                .iter()
-                                .any(|e| matches!(e, crate::doc::LiveEffect::Bevel { .. }));
                             if is_glass || has_bevel {
                                 let gloss = Rect::from_min_max(
                                     pos2(inner.left() + 2.0, inner.top() + 1.5),
@@ -1581,12 +1583,13 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 "Δ", "Ω", "π", "µ", "♠", "♣", "♥", "♦", "★", "☆", "✓", "✕", "◊",
             ];
             ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+            let glyph_w = ((ui.available_width() - 8.0 * 2.0) / 9.0).clamp(20.0, 30.0);
             for row in glyphs.chunks(9) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
                     for g in row {
                         let (r, resp) =
-                            ui.allocate_exact_size(Vec2::new(28.0, 20.0), Sense::click());
+                            ui.allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
                         ui.painter().rect_filled(
                             r,
                             0.0,
@@ -1685,12 +1688,13 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             egui::ScrollArea::vertical()
                 .id_salt("auto_shapes_scroll")
                 .show(ui, |ui| {
+                    let card_w = ((ui.available_width() - 6.0) * 0.5).clamp(96.0, 140.0);
                     for pair in AutoShapeKind::ALL.chunks(2) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                             for kind in pair {
                                 let (r, resp) =
-                                    ui.allocate_exact_size(Vec2::new(136.0, 48.0), Sense::click());
+                                    ui.allocate_exact_size(Vec2::new(card_w, 48.0), Sense::click());
                                 let painter = ui.painter();
                                 painter.rect_filled(
                                     r,
