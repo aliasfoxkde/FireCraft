@@ -1800,6 +1800,19 @@ impl FireCraft {
                 .iter()
                 .position(|l| l.is_web_layer)
                 .unwrap_or(self.selected_layer)
+        } else if self
+            .doc
+            .page()
+            .layers
+            .get(self.selected_layer)
+            .is_some_and(|l| l.is_web_layer)
+        {
+            self.doc
+                .page()
+                .layers
+                .iter()
+                .position(|l| !l.is_web_layer)
+                .unwrap_or(self.selected_layer)
         } else {
             self.selected_layer
         };
