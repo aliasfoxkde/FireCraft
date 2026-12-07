@@ -292,4 +292,48 @@ pub fn color_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         });
     });
+
+    // Color Harmonies (Complementary, Analogous, Triad) inspired by Emberframe
+    let base_hsv = colors::rgb_to_hsv(app.fill);
+    let harmony_at = |delta_deg: f32| -> Color32 {
+        colors::hsv_to_rgb(colors::Hsv {
+            h: (base_hsv.h + delta_deg).rem_euclid(360.0),
+            s: base_hsv.s.max(0.2),
+            v: base_hsv.v.max(0.25),
+        })
+    };
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.label(RichText::new("Harmonies:").small().color(p.text_dim));
+        for (kind, deg) in [
+            ("Complementary", 180.0_f32),
+            ("Analogous -30°", -30.0_f32),
+            ("Analogous +30°", 30.0_f32),
+            ("Triad -120°", -120.0_f32),
+            ("Triad +120°", 120.0_f32),
+        ] {
+            let c = harmony_at(deg);
+            let (sw_r, resp) = ui.allocate_exact_size(Vec2::splat(13.0), Sense::click());
+            ui.painter().rect_filled(sw_r, 1.0, c);
+            ui.painter().rect_stroke(
+                sw_r,
+                1.0,
+                Stroke::new(1.0, p.stroke),
+                egui::StrokeKind::Middle,
+            );
+            if resp.clicked() {
+                app.fill = c;
+                app.set_selected_fill(Some(c));
+            }
+            if resp.secondary_clicked() {
+                app.stroke = c;
+                app.set_selected_stroke(Some(c));
+            }
+            resp.on_hover_text(format!(
+                "{kind} ({}) — Click: Fill, Right-click: Stroke",
+                colors::hex_of(c)
+            ));
+        }
+    });
 }

@@ -12,6 +12,91 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
         .num_columns(2)
         .spacing([8.0, 4.0])
         .show(ui, |ui| {
+            ui.label(RichText::new("Preset:").small().color(p.text_dim));
+            let active_preset = match (
+                app.doc.optimize.format.as_str(),
+                app.doc.optimize.palette.as_str(),
+                app.doc.optimize.quality,
+            ) {
+                ("GIF WebSnap 128", "Web 216", _) => "GIF Web 216",
+                ("GIF WebSnap 128", _, _) => "GIF Web 256",
+                ("Animated GIF", _, _) => "Animated GIF",
+                ("JPEG - Better Quality", _, _) => "JPEG - Better Quality",
+                ("JPEG - Smaller File", _, _) => "JPEG - Smaller File",
+                ("PNG8", _, _) => "PNG 8",
+                ("PNG32", _, _) => "PNG 32",
+                ("WebP Lossless", _, _) => "WebP Lossless",
+                _ => "Custom",
+            };
+            egui::ComboBox::from_id_salt("opt_preset")
+                .width(145.0)
+                .selected_text(active_preset)
+                .show_ui(ui, |ui| {
+                    for preset in [
+                        "GIF Web 216",
+                        "GIF Web 256",
+                        "Animated GIF",
+                        "JPEG - Better Quality",
+                        "JPEG - Smaller File",
+                        "PNG 8",
+                        "PNG 32",
+                        "WebP Lossless",
+                    ] {
+                        if ui
+                            .selectable_label(active_preset == preset, preset)
+                            .clicked()
+                        {
+                            match preset {
+                                "GIF Web 216" => {
+                                    app.doc.optimize.format = "GIF WebSnap 128".to_string();
+                                    app.doc.optimize.palette = "Web 216".to_string();
+                                    app.doc.optimize.quality = 80;
+                                    app.doc.optimize.transparency = false;
+                                }
+                                "GIF Web 256" => {
+                                    app.doc.optimize.format = "GIF WebSnap 128".to_string();
+                                    app.doc.optimize.palette = "Adaptive".to_string();
+                                    app.doc.optimize.quality = 80;
+                                    app.doc.optimize.transparency = false;
+                                }
+                                "Animated GIF" => {
+                                    app.doc.optimize.format = "Animated GIF".to_string();
+                                    app.doc.optimize.palette = "Adaptive".to_string();
+                                    app.doc.optimize.quality = 80;
+                                    app.doc.optimize.transparency = false;
+                                }
+                                "JPEG - Better Quality" => {
+                                    app.doc.optimize.format = "JPEG - Better Quality".to_string();
+                                    app.doc.optimize.quality = 80;
+                                    app.doc.optimize.transparency = false;
+                                }
+                                "JPEG - Smaller File" => {
+                                    app.doc.optimize.format = "JPEG - Smaller File".to_string();
+                                    app.doc.optimize.quality = 60;
+                                    app.doc.optimize.transparency = false;
+                                }
+                                "PNG 8" => {
+                                    app.doc.optimize.format = "PNG8".to_string();
+                                    app.doc.optimize.palette = "Adaptive".to_string();
+                                    app.doc.optimize.quality = 80;
+                                    app.doc.optimize.transparency = true;
+                                }
+                                "PNG 32" => {
+                                    app.doc.optimize.format = "PNG32".to_string();
+                                    app.doc.optimize.quality = 80;
+                                    app.doc.optimize.transparency = true;
+                                }
+                                _ => {
+                                    app.doc.optimize.format = "WebP Lossless".to_string();
+                                    app.doc.optimize.quality = 100;
+                                    app.doc.optimize.transparency = true;
+                                }
+                            }
+                        }
+                    }
+                });
+            ui.end_row();
+
             ui.label(RichText::new("Format:").small().color(p.text_dim));
             egui::ComboBox::from_id_salt("opt_format")
                 .width(145.0)
@@ -97,6 +182,52 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 
     if app.doc.optimize != before_opt {
         app.doc.dirty = true;
+    }
+
+    if matches!(
+        app.doc.optimize.format.as_str(),
+        "PNG8" | "GIF WebSnap 128" | "Animated GIF"
+    ) {
+        let mut palette_colors: Vec<Color32> = Vec::new();
+        for layer in &app.doc.page().layers {
+            for obj in &layer.objects {
+                for col in [obj.fill, obj.stroke].into_iter().flatten() {
+                    if !palette_colors.contains(&col) && palette_colors.len() < 32 {
+                        palette_colors.push(col);
+                    }
+                }
+            }
+        }
+        if palette_colors.is_empty() {
+            palette_colors.push(app.doc.page().bg_color);
+            palette_colors.push(app.fill);
+        }
+        ui.add_space(3.0);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("Palette ({} colors):", palette_colors.len()))
+                    .small()
+                    .color(p.text_dim),
+            );
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
+            for c in palette_colors {
+                let (sw, resp) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::click());
+                ui.painter().rect_filled(sw, 0.0, c);
+                ui.painter().rect_stroke(
+                    sw,
+                    0.0,
+                    Stroke::new(0.8, p.stroke),
+                    egui::StrokeKind::Middle,
+                );
+                if resp.clicked() {
+                    app.fill = c;
+                    app.set_selected_fill(Some(c));
+                }
+                resp.on_hover_text(colors::hex_of(c));
+            }
+        });
     }
 
     ui.add_space(4.0);
@@ -1457,58 +1588,51 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
         }
         2 => {
-            // Auto Shapes — uniform 2-column CS6 grid with vector shape glyph + label
+            // Auto Shapes — visual vector preview card grid (inspired by Emberframe)
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-            for pair in AutoShapeKind::ALL.chunks(2) {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                    for kind in pair {
-                        let (r, resp) =
-                            ui.allocate_exact_size(Vec2::new(136.0, 20.0), Sense::click());
-                        let painter = ui.painter();
-                        painter.rect_filled(
-                            r,
-                            0.0,
-                            if resp.hovered() { p.well } else { p.panel_alt },
-                        );
-                        painter.rect_stroke(
-                            r,
-                            0.0,
-                            Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
-                            egui::StrokeKind::Middle,
-                        );
-                        let ic_r = Rect::from_min_size(
-                            pos2(r.left() + 3.0, r.top() + 2.0),
-                            Vec2::splat(16.0),
-                        );
-                        let shape_ic = match kind {
-                            AutoShapeKind::RoundedRect | AutoShapeKind::ChamferRect => {
-                                icons::Icon::Rounded
+            egui::ScrollArea::vertical()
+                .id_salt("auto_shapes_scroll")
+                .show(ui, |ui| {
+                    for pair in AutoShapeKind::ALL.chunks(2) {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                            for kind in pair {
+                                let (r, resp) =
+                                    ui.allocate_exact_size(Vec2::new(136.0, 48.0), Sense::click());
+                                let painter = ui.painter();
+                                painter.rect_filled(
+                                    r,
+                                    2.0,
+                                    if resp.hovered() { p.well } else { p.panel_alt },
+                                );
+                                painter.rect_stroke(
+                                    r,
+                                    2.0,
+                                    Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
+                                    egui::StrokeKind::Middle,
+                                );
+                                let preview_r = Rect::from_center_size(
+                                    pos2(r.center().x, r.top() + 18.0),
+                                    Vec2::new(26.0, 22.0),
+                                );
+                                draw_auto_shape_preview(painter, preview_r, *kind, p.accent, p.text);
+                                painter.text(
+                                    pos2(r.center().x, r.bottom() - 8.0),
+                                    Align2::CENTER_CENTER,
+                                    kind.label(),
+                                    FontId::proportional(9.5),
+                                    p.text,
+                                );
+                                if resp
+                                    .on_hover_text(format!("Insert {} onto canvas", kind.label()))
+                                    .clicked()
+                                {
+                                    app.insert_auto_shape(*kind);
+                                }
                             }
-                            AutoShapeKind::Star | AutoShapeKind::Gear => icons::Icon::Star,
-                            AutoShapeKind::Polygon => icons::Icon::Polygon,
-                            AutoShapeKind::Pie | AutoShapeKind::Donut | AutoShapeKind::Spiral => {
-                                icons::Icon::Ellipse
-                            }
-                            _ => icons::Icon::Pen,
-                        };
-                        icons::draw(painter, ic_r, shape_ic, p.accent, 1.0);
-                        painter.text(
-                            pos2(ic_r.right() + 4.0, r.center().y),
-                            Align2::LEFT_CENTER,
-                            kind.label(),
-                            FontId::proportional(10.5),
-                            p.text,
-                        );
-                        if resp
-                            .on_hover_text(format!("Insert {} onto canvas", kind.label()))
-                            .clicked()
-                        {
-                            app.insert_auto_shape(*kind);
-                        }
+                        });
                     }
                 });
-            }
         }
         3 => {
             // Document Library & Symbols
@@ -1945,6 +2069,151 @@ pub(super) fn document_library_tab(ui: &mut Ui, app: &mut FireCraft) {
 pub(super) fn css_properties_tab(ui: &mut Ui, app: &mut FireCraft) {
     app.library_tab = 4;
     library_panel(ui, app);
+}
+
+fn draw_auto_shape_preview(
+    painter: &egui::Painter,
+    rect: Rect,
+    kind: AutoShapeKind,
+    fill: Color32,
+    stroke: Color32,
+) {
+    let c = rect.center();
+    let r = rect.width().min(rect.height()) * 0.45;
+    let st = Stroke::new(1.2, stroke);
+    let fill_soft = fill.gamma_multiply(0.82);
+    match kind {
+        AutoShapeKind::RoundedRect => {
+            painter.rect_filled(rect.shrink(1.0), 4.0, fill_soft);
+            painter.rect_stroke(rect.shrink(1.0), 4.0, st, egui::StrokeKind::Middle);
+        }
+        AutoShapeKind::ChamferRect => {
+            let b = rect.shrink(1.0);
+            let ch = 4.5;
+            let pts = vec![
+                pos2(b.left() + ch, b.top()),
+                pos2(b.right() - ch, b.top()),
+                pos2(b.right(), b.top() + ch),
+                pos2(b.right(), b.bottom() - ch),
+                pos2(b.right() - ch, b.bottom()),
+                pos2(b.left() + ch, b.bottom()),
+                pos2(b.left(), b.bottom() - ch),
+                pos2(b.left(), b.top() + ch),
+            ];
+            painter.add(egui::Shape::convex_polygon(pts, fill_soft, st));
+        }
+        AutoShapeKind::Polygon => {
+            let pts: Vec<egui::Pos2> = (0..6)
+                .map(|i| {
+                    let a = std::f32::consts::TAU * i as f32 / 6.0 - std::f32::consts::FRAC_PI_2;
+                    pos2(c.x + r * a.cos(), c.y + r * a.sin())
+                })
+                .collect();
+            painter.add(egui::Shape::convex_polygon(pts, fill_soft, st));
+        }
+        AutoShapeKind::Star => {
+            let pts: Vec<egui::Pos2> = (0..10)
+                .map(|i| {
+                    let a = std::f32::consts::TAU * i as f32 / 10.0 - std::f32::consts::FRAC_PI_2;
+                    let rad = if i % 2 == 0 { r } else { r * 0.45 };
+                    pos2(c.x + rad * a.cos(), c.y + rad * a.sin())
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Gear => {
+            let pts: Vec<egui::Pos2> = (0..16)
+                .map(|i| {
+                    let a = std::f32::consts::TAU * i as f32 / 16.0;
+                    let rad = if (i / 2) % 2 == 0 { r } else { r * 0.72 };
+                    pos2(c.x + rad * a.cos(), c.y + rad * a.sin())
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, st));
+            painter.circle_stroke(c, r * 0.32, st);
+        }
+        AutoShapeKind::Arrow => {
+            let b = rect.shrink(1.0);
+            let my = b.center().y;
+            let pts = vec![
+                pos2(b.left(), my - 3.5),
+                pos2(b.center().x + 1.0, my - 3.5),
+                pos2(b.center().x + 1.0, b.top()),
+                pos2(b.right(), my),
+                pos2(b.center().x + 1.0, b.bottom()),
+                pos2(b.center().x + 1.0, my + 3.5),
+                pos2(b.left(), my + 3.5),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Callout => {
+            let body = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() - 4.0));
+            painter.rect_filled(body, 3.0, fill_soft);
+            painter.rect_stroke(body, 3.0, st, egui::StrokeKind::Middle);
+            let tail = vec![
+                pos2(c.x - 3.0, body.bottom()),
+                pos2(c.x - 5.0, rect.bottom()),
+                pos2(c.x + 2.0, body.bottom()),
+            ];
+            painter.add(egui::Shape::line(tail, st));
+        }
+        AutoShapeKind::Pie => {
+            let mut pts = vec![c];
+            for i in 0..=14 {
+                let a = -std::f32::consts::FRAC_PI_2
+                    + std::f32::consts::TAU * 0.75 * (i as f32 / 14.0);
+                pts.push(pos2(c.x + r * a.cos(), c.y + r * a.sin()));
+            }
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Donut => {
+            painter.circle_stroke(c, r * 0.78, Stroke::new(3.5, fill_soft));
+            painter.circle_stroke(c, r * 0.94, st);
+            painter.circle_stroke(c, r * 0.56, st);
+        }
+        AutoShapeKind::Spiral => {
+            let pts: Vec<egui::Pos2> = (0..28)
+                .map(|i| {
+                    let t = i as f32 / 27.0;
+                    let a = t * std::f32::consts::TAU * 2.2;
+                    let rad = r * t;
+                    pos2(c.x + rad * a.cos(), c.y + rad * a.sin())
+                })
+                .collect();
+            painter.add(egui::Shape::line(pts, st));
+        }
+        AutoShapeKind::LShape => {
+            let b = rect.shrink(1.0);
+            let pts = vec![
+                b.left_top(),
+                pos2(b.left() + 7.0, b.top()),
+                pos2(b.left() + 7.0, b.bottom() - 6.0),
+                pos2(b.right(), b.bottom() - 6.0),
+                b.right_bottom(),
+                b.left_bottom(),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::Cross => {
+            let t = 3.2;
+            let b = rect.shrink(1.0);
+            let pts = vec![
+                pos2(c.x - t, b.top()),
+                pos2(c.x + t, b.top()),
+                pos2(c.x + t, c.y - t),
+                pos2(b.right(), c.y - t),
+                pos2(b.right(), c.y + t),
+                pos2(c.x + t, c.y + t),
+                pos2(c.x + t, b.bottom()),
+                pos2(c.x - t, b.bottom()),
+                pos2(c.x - t, c.y + t),
+                pos2(b.left(), c.y + t),
+                pos2(b.left(), c.y - t),
+                pos2(c.x - t, c.y - t),
+            ];
+            painter.add(egui::Shape::closed_line(pts, st));
+        }
+    }
 }
 
 #[cfg(test)]

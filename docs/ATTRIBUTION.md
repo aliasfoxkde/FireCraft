@@ -27,6 +27,7 @@ the same change**, with the license file physically adjacent to the asset.
 | `xtask/schema/cyclonedx-bom-1.5.schema.json` | CycloneDX 1.5 JSON schema (the authority the SBOM gate validates against, T27-55) | OWASP CycloneDX project | [CycloneDX specification](https://github.com/CycloneDX/specification) (`schema/bom-1.5.schema.json`) | Apache-2.0 ([adjacent license](../xtask/schema/LICENSE)) |
 | `xtask/schema/spdx.schema.json` | SPDX licence identifier list (the sibling schema `bom-1.5.schema.json` points at by `$ref`) | OWASP CycloneDX project | [CycloneDX specification](https://github.com/CycloneDX/specification) (`schema/spdx.schema.json`) | Apache-2.0 ([adjacent license](../xtask/schema/LICENSE)) |
 | `assets/icons/slice-knife.svg` | Slice tool glyph — **not** from the Lucide set (Lucide has no `slice-knife` icon); an original drawing of a knife over a cut line | FireCraft contributors | original art | Apache-2.0 ([LICENSE](../LICENSE)) |
+| `app/src/panels/` (visual galleries & harmonies) | Design inspiration for visual Auto Shapes preview cards, categorized Common Library component cards, Color Harmonies row, and Optimize indexed palette preview | Med Amine Belbachir | [emberframe](https://github.com/gregstein/emberframe) | MIT ([emberframe LICENSE](https://github.com/gregstein/emberframe/blob/main/LICENSE)) |
 
 ## Original assets (made for this repo)
 
