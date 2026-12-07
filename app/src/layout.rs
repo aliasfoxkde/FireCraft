@@ -1241,14 +1241,15 @@ fn draw_widget_drag_ghost(
                             egui::pos2(x, header.top() + 2.0),
                             Vec2::new(tw, header.height() - 3.0),
                         );
+                        let tab_painter = h_painter.with_clip_rect(tab_r.intersect(header));
                         if i == 0 {
-                            h_painter.rect_filled(tab_r, 0.0, p.panel);
-                            h_painter.line_segment(
+                            tab_painter.rect_filled(tab_r, 0.0, p.panel);
+                            tab_painter.line_segment(
                                 [tab_r.left_top(), tab_r.right_top()],
                                 egui::Stroke::new(1.5, p.accent),
                             );
                         }
-                        h_painter.text(
+                        tab_painter.text(
                             tab_r.center(),
                             egui::Align2::CENTER_CENTER,
                             title,
