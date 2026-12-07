@@ -899,27 +899,237 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
             .color(p.text_dim),
     );
     ui.add_space(4.0);
-    let items = [
-        "Primary Button",
-        "Checkbox (Checked)",
-        "Radio Button",
-        "Text Input Field",
-        "Dropdown ComboBox",
-        "Toggle Switch",
-        "Modal Card",
-        "Progress Bar",
-        "Navigation Bar",
-        "Badge Pill",
+    let sections: [(&str, &[&str]); 3] = [
+        (
+            "Buttons",
+            &["Primary Button", "Secondary Button", "Pill Button"],
+        ),
+        (
+            "Forms",
+            &[
+                "Checkbox (Checked)",
+                "Radio Button",
+                "Text Input Field",
+                "Dropdown ComboBox",
+                "Toggle Switch",
+            ],
+        ),
+        (
+            "Layout & UI",
+            &["Modal Card", "Progress Bar", "Navigation Bar", "Badge Pill"],
+        ),
     ];
     egui::ScrollArea::vertical()
         .id_salt("common_library_scroll")
         .show(ui, |ui| {
-            for item in items {
-                if ui.selectable_label(false, format!("+ {item}")).clicked() {
-                    app.insert_common_library_item(item);
+            for (heading, items) in sections {
+                ui.label(RichText::new(heading).small().strong().color(p.text_dim));
+                ui.add_space(2.0);
+                for pair in items.chunks(2) {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                        for item in pair {
+                            let (r, resp) =
+                                ui.allocate_exact_size(Vec2::new(132.0, 48.0), Sense::click());
+                            let painter = ui.painter();
+                            painter.rect_filled(
+                                r,
+                                2.0,
+                                if resp.hovered() { p.well } else { p.panel_alt },
+                            );
+                            painter.rect_stroke(
+                                r,
+                                2.0,
+                                Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
+                                egui::StrokeKind::Middle,
+                            );
+                            let pv = Rect::from_center_size(
+                                pos2(r.center().x, r.top() + 18.0),
+                                Vec2::new(56.0, 20.0),
+                            );
+                            draw_common_library_preview(painter, pv, item, p);
+                            painter.text(
+                                pos2(r.center().x, r.bottom() - 8.0),
+                                Align2::CENTER_CENTER,
+                                *item,
+                                FontId::proportional(9.0),
+                                p.text,
+                            );
+                            if resp
+                                .on_hover_text(format!("Insert {item} onto canvas"))
+                                .clicked()
+                            {
+                                app.insert_common_library_item(item);
+                            }
+                        }
+                    });
+                    ui.add_space(2.0);
                 }
+                ui.add_space(3.0);
             }
         });
+}
+
+fn draw_common_library_preview(
+    painter: &egui::Painter,
+    rect: Rect,
+    item: &str,
+    p: crate::theme::Palette,
+) {
+    let accent = Color32::from_rgb(56, 132, 238);
+    let c = rect.center();
+    match item {
+        "Primary Button" => {
+            painter.rect_filled(rect, 3.0, accent);
+            painter.text(
+                c,
+                Align2::CENTER_CENTER,
+                "Button",
+                FontId::proportional(8.5),
+                Color32::WHITE,
+            );
+        }
+        "Secondary Button" => {
+            painter.rect_filled(rect, 3.0, Color32::from_rgb(245, 247, 250));
+            painter.rect_stroke(
+                rect,
+                3.0,
+                Stroke::new(1.0, Color32::from_rgb(160, 170, 184)),
+                egui::StrokeKind::Middle,
+            );
+            painter.text(
+                c,
+                Align2::CENTER_CENTER,
+                "Button",
+                FontId::proportional(8.5),
+                Color32::from_rgb(42, 48, 58),
+            );
+        }
+        "Pill Button" => {
+            painter.rect_filled(rect, 10.0, Color32::from_rgb(38, 42, 50));
+            painter.text(
+                c,
+                Align2::CENTER_CENTER,
+                "Button",
+                FontId::proportional(8.5),
+                Color32::WHITE,
+            );
+        }
+        "Checkbox (Checked)" => {
+            let box_r = Rect::from_center_size(c, Vec2::splat(14.0));
+            painter.rect_filled(box_r, 2.5, accent);
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(box_r.left() + 3.0, c.y),
+                    pos2(c.x - 1.0, box_r.bottom() - 3.5),
+                    pos2(box_r.right() - 2.5, box_r.top() + 3.5),
+                ],
+                Stroke::new(1.6, Color32::WHITE),
+            ));
+        }
+        "Radio Button" => {
+            painter.circle_stroke(c, 7.0, Stroke::new(1.5, accent));
+            painter.circle_filled(c, 3.8, accent);
+        }
+        "Text Input Field" => {
+            let inp = Rect::from_center_size(c, Vec2::new(54.0, 14.0));
+            painter.rect_filled(inp, 2.0, Color32::WHITE);
+            painter.rect_stroke(
+                inp,
+                2.0,
+                Stroke::new(1.0, p.stroke),
+                egui::StrokeKind::Middle,
+            );
+            painter.text(
+                pos2(inp.left() + 4.0, c.y),
+                Align2::LEFT_CENTER,
+                "Text...",
+                FontId::proportional(8.0),
+                Color32::GRAY,
+            );
+        }
+        "Dropdown ComboBox" => {
+            let inp = Rect::from_center_size(c, Vec2::new(54.0, 14.0));
+            painter.rect_filled(inp, 2.0, Color32::WHITE);
+            painter.rect_stroke(
+                inp,
+                2.0,
+                Stroke::new(1.0, p.stroke),
+                egui::StrokeKind::Middle,
+            );
+            painter.text(
+                pos2(inp.left() + 4.0, c.y),
+                Align2::LEFT_CENTER,
+                "Select",
+                FontId::proportional(8.0),
+                Color32::DARK_GRAY,
+            );
+            painter.text(
+                pos2(inp.right() - 6.0, c.y),
+                Align2::CENTER_CENTER,
+                "v",
+                FontId::proportional(8.0),
+                Color32::DARK_GRAY,
+            );
+        }
+        "Toggle Switch" => {
+            let pill = Rect::from_center_size(c, Vec2::new(28.0, 14.0));
+            painter.rect_filled(pill, 7.0, Color32::from_rgb(52, 199, 89));
+            painter.circle_filled(pos2(pill.right() - 7.0, c.y), 5.0, Color32::WHITE);
+        }
+        "Modal Card" => {
+            let card = Rect::from_center_size(c, Vec2::new(46.0, 20.0));
+            painter.rect_filled(card, 2.0, p.panel);
+            painter.rect_stroke(
+                card,
+                2.0,
+                Stroke::new(1.0, p.stroke),
+                egui::StrokeKind::Middle,
+            );
+            painter.line_segment(
+                [
+                    pos2(card.left() + 5.0, card.top() + 6.0),
+                    pos2(card.right() - 12.0, card.top() + 6.0),
+                ],
+                Stroke::new(2.0, p.text),
+            );
+            painter.line_segment(
+                [
+                    pos2(card.left() + 5.0, card.top() + 12.0),
+                    pos2(card.right() - 6.0, card.top() + 12.0),
+                ],
+                Stroke::new(1.0, p.text_dim),
+            );
+        }
+        "Progress Bar" => {
+            let bar = Rect::from_center_size(c, Vec2::new(54.0, 7.0));
+            painter.rect_filled(bar, 3.5, p.well);
+            let fill_r = Rect::from_min_size(bar.min, Vec2::new(bar.width() * 0.65, bar.height()));
+            painter.rect_filled(fill_r, 3.5, accent);
+        }
+        "Navigation Bar" => {
+            let nav = Rect::from_center_size(c, Vec2::new(56.0, 14.0));
+            painter.rect_filled(nav, 2.0, Color32::from_rgb(36, 40, 48));
+            painter.circle_filled(pos2(nav.left() + 6.0, c.y), 2.5, accent);
+            for dx in [16.0, 28.0, 40.0] {
+                painter.line_segment(
+                    [pos2(nav.left() + dx, c.y), pos2(nav.left() + dx + 7.0, c.y)],
+                    Stroke::new(1.5, Color32::LIGHT_GRAY),
+                );
+            }
+        }
+        _ => {
+            let badge = Rect::from_center_size(c, Vec2::new(38.0, 14.0));
+            painter.rect_filled(badge, 7.0, Color32::from_rgb(230, 240, 255));
+            painter.text(
+                c,
+                Align2::CENTER_CENTER,
+                "NEW",
+                FontId::proportional(8.0),
+                accent,
+            );
+        }
+    }
 }
 
 pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {

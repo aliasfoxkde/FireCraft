@@ -4785,6 +4785,62 @@ impl FireCraft {
                 children.push(bg);
                 children.push(lbl);
             }
+            "Secondary Button" => {
+                let mut bg = Obj::new(
+                    Shape::Rect {
+                        min: Vec2::new(cx - 72.0, cy - 20.0),
+                        max: Vec2::new(cx + 72.0, cy + 20.0),
+                        corner_radius: 6.0,
+                        filled: true,
+                    },
+                    Some(Color32::from_rgb(245, 247, 250)),
+                    Some(Color32::from_rgb(176, 184, 196)),
+                );
+                bg.name = "Secondary Button BG".to_string();
+                let mut lbl = Obj::new(
+                    Shape::Text {
+                        at: Vec2::new(cx - 38.0, cy - 10.0),
+                        text: "Learn More".to_string(),
+                        size: 15.0,
+                        bold: true,
+                        italic: false,
+                        font_family: "Sans-Serif".to_string(),
+                    },
+                    Some(Color32::from_rgb(42, 48, 58)),
+                    None,
+                );
+                lbl.name = "Secondary Button Label".to_string();
+                children.push(bg);
+                children.push(lbl);
+            }
+            "Pill Button" => {
+                let mut bg = Obj::new(
+                    Shape::Rect {
+                        min: Vec2::new(cx - 72.0, cy - 20.0),
+                        max: Vec2::new(cx + 72.0, cy + 20.0),
+                        corner_radius: 20.0,
+                        filled: true,
+                    },
+                    Some(Color32::from_rgb(38, 42, 50)),
+                    Some(Color32::from_rgb(20, 24, 30)),
+                );
+                bg.name = "Pill Button BG".to_string();
+                let mut lbl = Obj::new(
+                    Shape::Text {
+                        at: Vec2::new(cx - 34.0, cy - 10.0),
+                        text: "Continue".to_string(),
+                        size: 15.0,
+                        bold: true,
+                        italic: false,
+                        font_family: "Sans-Serif".to_string(),
+                    },
+                    Some(Color32::WHITE),
+                    None,
+                );
+                lbl.name = "Pill Button Label".to_string();
+                children.push(bg);
+                children.push(lbl);
+            }
             "Checkbox (Checked)" => {
                 children.push(Obj::new(
                     Shape::Rect {

@@ -80,7 +80,7 @@ and whether the runtime table embeds it in the binary.
 | File | Bytes | What it is | Attribution row |
 |---|---:|---|---|
 | `assets/icons/LICENSE-phosphor.txt` | 646 | The Phosphor licence (MIT) for the tool/UI icons above | L25 (`assets/icons-phosphor/*.svg`) |
-| `assets/icons/hicolor/256x256/apps/firecraft.png` | 10,817 | The Linux desktop application icon | L44 (`assets/icons/hicolor/256x256/apps/firecraft.png`), L53 (`assets/icons/hicolor/256x256/apps/firecraft.png`) |
+| `assets/icons/hicolor/256x256/apps/firecraft.png` | 10,817 | The Linux desktop application icon | L45 (`assets/icons/hicolor/256x256/apps/firecraft.png`), L54 (`assets/icons/hicolor/256x256/apps/firecraft.png`) |
 
 ## Measured size cost in the web bundle
 

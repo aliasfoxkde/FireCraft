@@ -14,7 +14,7 @@ impl FireCraft {
         };
         let (cw, ch) = (self.doc.page().width, self.doc.page().height);
         let layer = self.selected_layer;
-        let use_canvas = self.align_to_canvas || indices.len() <= 1;
+        let use_canvas = self.align_to_canvas || indices.len() <= 1 || mode == "center_canvas";
         let (ref_lo, ref_hi) = if use_canvas {
             (Vec2::ZERO, Vec2::new(cw, ch))
         } else {
@@ -50,6 +50,10 @@ impl FireCraft {
                         "top" => Vec2::new(lo.x, ref_lo.y),
                         "center_y" => Vec2::new(lo.x, ref_lo.y + (ref_size.y - size.y) * 0.5),
                         "bottom" => Vec2::new(lo.x, ref_hi.y - size.y),
+                        "center_canvas" | "center_both" => Vec2::new(
+                            ref_lo.x + (ref_size.x - size.x) * 0.5,
+                            ref_lo.y + (ref_size.y - size.y) * 0.5,
+                        ),
                         _ => lo,
                     };
                     obj.set_bounds(new_lo, new_lo + size);

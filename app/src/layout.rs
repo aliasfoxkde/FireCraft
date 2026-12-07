@@ -1145,6 +1145,48 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         {
             app.reorder_selected(false);
         }
+        toolbar_sep(ui, sep_color);
+        ui.menu_button("Align ▾", |ui| {
+            let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+            if ui
+                .add_enabled(has_sel, egui::Button::new("Center on Canvas"))
+                .clicked()
+            {
+                app.align_selected_to_canvas("center_canvas");
+                ui.close();
+            }
+            if ui
+                .add_enabled(has_sel, egui::Button::new("Center Both Axes"))
+                .clicked()
+            {
+                app.align_selected_to_canvas("center_both");
+                ui.close();
+            }
+            ui.separator();
+            for (label, mode) in [
+                ("Align Left", "left"),
+                ("Center Horizontally", "center_x"),
+                ("Align Right", "right"),
+                ("Align Top", "top"),
+                ("Center Vertically", "center_y"),
+                ("Align Bottom", "bottom"),
+            ] {
+                if mode == "top" {
+                    ui.separator();
+                }
+                if ui
+                    .add_enabled(has_sel, egui::Button::new(label))
+                    .clicked()
+                {
+                    app.align_selected_to_canvas(mode);
+                    ui.close();
+                }
+            }
+            ui.separator();
+            ui.checkbox(&mut app.align_to_canvas, "To Canvas");
+        })
+        .response
+        .on_hover_text("Quick align & auto-center selected objects");
         ui.separator();
         if canvas::tool_button(
             ui,
