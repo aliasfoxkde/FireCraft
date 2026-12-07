@@ -5,7 +5,8 @@
       "id": "TOOL-SELECT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SELECT.json",
       "source_ref": "app/src/app.rs::Tool::Select",
       "defects": []
     },
@@ -13,785 +14,883 @@
       "id": "TOOL-SUBSELECT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Subselect",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SUBSELECT.json"
     },
     {
       "id": "TOOL-SCALE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Scale",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SCALE.json"
     },
     {
       "id": "TOOL-MARQUEE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Marquee",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-MARQUEE.json"
     },
     {
       "id": "TOOL-OVALMARQUEE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::OvalMarquee",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-OVALMARQUEE.json"
     },
     {
       "id": "TOOL-LASSO",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Lasso",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-LASSO.json"
     },
     {
       "id": "TOOL-WAND",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Wand",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-WAND.json"
     },
     {
       "id": "TOOL-CROP",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Crop",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-CROP.json"
     },
     {
       "id": "TOOL-HAND",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Hand",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-HAND.json"
     },
     {
       "id": "TOOL-ZOOM",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Zoom",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ZOOM.json"
     },
     {
       "id": "TOOL-FIT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Fit",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-FIT.json"
     },
     {
       "id": "TOOL-BRUSH",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Brush",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-BRUSH.json"
     },
     {
       "id": "TOOL-PENCIL",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Pencil",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-PENCIL.json"
     },
     {
       "id": "TOOL-ERASER",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Eraser",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ERASER.json"
     },
     {
       "id": "TOOL-BLUR",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Blur",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-BLUR.json"
     },
     {
       "id": "TOOL-SHARPEN",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Sharpen",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SHARPEN.json"
     },
     {
       "id": "TOOL-DODGE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Dodge",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-DODGE.json"
     },
     {
       "id": "TOOL-BURN",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Burn",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-BURN.json"
     },
     {
       "id": "TOOL-STAMP",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Stamp",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-STAMP.json"
     },
     {
       "id": "TOOL-REPLACECOLOR",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::ReplaceColor",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-REPLACECOLOR.json"
     },
     {
       "id": "TOOL-REDEYE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::RedEye",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-REDEYE.json"
     },
     {
       "id": "TOOL-LINE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Line",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-LINE.json"
     },
     {
       "id": "TOOL-RECTANGLE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Rectangle",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-RECTANGLE.json"
     },
     {
       "id": "TOOL-ROUNDEDRECT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::RoundedRect",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ROUNDEDRECT.json"
     },
     {
       "id": "TOOL-ELLIPSE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Ellipse",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-ELLIPSE.json"
     },
     {
       "id": "TOOL-POLYGON",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Polygon",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-POLYGON.json"
     },
     {
       "id": "TOOL-STAR",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Star",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-STAR.json"
     },
     {
       "id": "TOOL-PATH",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Path",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-PATH.json"
     },
     {
       "id": "TOOL-FREEFORM",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Freeform",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-FREEFORM.json"
     },
     {
       "id": "TOOL-KNIFE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Knife",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-KNIFE.json"
     },
     {
       "id": "TOOL-TEXT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Text",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-TEXT.json"
     },
     {
       "id": "TOOL-SLICE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Slice",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SLICE.json"
     },
     {
       "id": "TOOL-HOTSPOT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Hotspot",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-HOTSPOT.json"
     },
     {
       "id": "TOOL-PICKER",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Picker",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-PICKER.json"
     },
     {
       "id": "TOOL-FILL",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Fill",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-FILL.json"
     },
     {
       "id": "TOOL-GRADIENT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::Tool::Gradient",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/TOOL-GRADIENT.json"
     },
     {
       "id": "PANEL-OPTIMIZE",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Optimize",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-OPTIMIZE.json"
     },
     {
       "id": "PANEL-HISTORY",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::History",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-HISTORY.json"
     },
     {
       "id": "PANEL-ALIGN",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Align",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-ALIGN.json"
     },
     {
       "id": "PANEL-PATH",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Path",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-PATH.json"
     },
     {
       "id": "PANEL-PAGES",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Pages",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-PAGES.json"
     },
     {
       "id": "PANEL-STATES",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::States",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-STATES.json"
     },
     {
       "id": "PANEL-LAYERS",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Layers",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-LAYERS.json"
     },
     {
       "id": "PANEL-STYLES",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Styles",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-STYLES.json"
     },
     {
       "id": "PANEL-COLORPALETTE",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::ColorPalette",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-COLORPALETTE.json"
     },
     {
       "id": "PANEL-COLORMIXER",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::ColorMixer",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-COLORMIXER.json"
     },
     {
       "id": "PANEL-SWATCHES",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Swatches",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-SWATCHES.json"
     },
     {
       "id": "PANEL-INFO",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Info",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-INFO.json"
     },
     {
       "id": "PANEL-SPECIALCHARS",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::SpecialChars",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-SPECIALCHARS.json"
     },
     {
       "id": "PANEL-IMAGEEDITING",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::ImageEditing",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-IMAGEEDITING.json"
     },
     {
       "id": "PANEL-AUTOSHAPES",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::AutoShapes",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-AUTOSHAPES.json"
     },
     {
       "id": "PANEL-AUTOSHAPEPROPS",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::AutoShapeProps",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-AUTOSHAPEPROPS.json"
     },
     {
       "id": "PANEL-DOCUMENTLIBRARY",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::DocumentLibrary",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-DOCUMENTLIBRARY.json"
     },
     {
       "id": "PANEL-COMMONLIBRARY",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::CommonLibrary",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-COMMONLIBRARY.json"
     },
     {
       "id": "PANEL-CSSPROPERTIES",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::CssProperties",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-CSSPROPERTIES.json"
     },
     {
       "id": "PANEL-URL",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Url",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-URL.json"
     },
     {
       "id": "PANEL-BEHAVIORS",
       "family": "panels",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/app.rs::PanelId::Behaviors",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/PANEL-BEHAVIORS.json"
     },
     {
       "id": "MENU-FILE",
       "family": "menus",
       "priority": "P0",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::File",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-FILE.json"
     },
     {
       "id": "MENU-EDIT",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Edit",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-EDIT.json"
     },
     {
       "id": "MENU-VIEW",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::View",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-VIEW.json"
     },
     {
       "id": "MENU-SELECT",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Select",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-SELECT.json"
     },
     {
       "id": "MENU-MODIFY",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Modify",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-MODIFY.json"
     },
     {
       "id": "MENU-TEXT",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Text",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-TEXT.json"
     },
     {
       "id": "MENU-COMMANDS",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Commands",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-COMMANDS.json"
     },
     {
       "id": "MENU-FILTERS",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Filters",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-FILTERS.json"
     },
     {
       "id": "MENU-WINDOW",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Window",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-WINDOW.json"
     },
     {
       "id": "MENU-HELP",
       "family": "menus",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/menus.rs::MENU_TITLES::Help",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/MENU-HELP.json"
     },
     {
       "id": "DIALOG-ABOUT_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::about_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-ABOUT_DIALOG.json"
     },
     {
       "id": "DIALOG-AI_CHAT_WIDGET",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::ai_chat_widget",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-AI_CHAT_WIDGET.json"
     },
     {
       "id": "DIALOG-AI_SETTINGS_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::ai_settings_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-AI_SETTINGS_DIALOG.json"
     },
     {
       "id": "DIALOG-CANVAS_SIZE_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::canvas_size_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-CANVAS_SIZE_DIALOG.json"
     },
     {
       "id": "DIALOG-COMMAND_PALETTE_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::command_palette_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-COMMAND_PALETTE_DIALOG.json"
     },
     {
       "id": "DIALOG-CUSTOM_THEME_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::custom_theme_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-CUSTOM_THEME_DIALOG.json"
     },
     {
       "id": "DIALOG-HTML_SETUP_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::html_setup_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-HTML_SETUP_DIALOG.json"
     },
     {
       "id": "DIALOG-NEW_DOCUMENT_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::new_document_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-NEW_DOCUMENT_DIALOG.json"
     },
     {
       "id": "DIALOG-PAGE_SETUP_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::page_setup_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-PAGE_SETUP_DIALOG.json"
     },
     {
       "id": "DIALOG-QUIT_CONFIRM_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::quit_confirm_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-QUIT_CONFIRM_DIALOG.json"
     },
     {
       "id": "DIALOG-SAVED_COMMANDS_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::saved_commands_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-SAVED_COMMANDS_DIALOG.json"
     },
     {
       "id": "DIALOG-STARTUP_SPLASH",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::startup_splash",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-STARTUP_SPLASH.json"
     },
     {
       "id": "DIALOG-UNSAVED_CHANGES_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::unsaved_changes_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-UNSAVED_CHANGES_DIALOG.json"
     },
     {
       "id": "DIALOG-UPDATE_DIALOG",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::update_dialog",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-UPDATE_DIALOG.json"
     },
     {
       "id": "DIALOG-WELCOME_OVERLAY",
       "family": "dialogs",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/dialogs/mod.rs::welcome_overlay",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/DIALOG-WELCOME_OVERLAY.json"
     },
     {
       "id": "FORMAT-PNG",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Png",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-PNG.json"
     },
     {
       "id": "FORMAT-JPEG",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Jpeg",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-JPEG.json"
     },
     {
       "id": "FORMAT-GIF",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Gif",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-GIF.json"
     },
     {
       "id": "FORMAT-WEBP",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::WebP",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-WEBP.json"
     },
     {
       "id": "FORMAT-TIFF",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Tiff",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-TIFF.json"
     },
     {
       "id": "FORMAT-BMP",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Bmp",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-BMP.json"
     },
     {
       "id": "FORMAT-ICO",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Ico",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-ICO.json"
     },
     {
       "id": "FORMAT-SVG",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Svg",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-SVG.json"
     },
     {
       "id": "FORMAT-HTML",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Html",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-HTML.json"
     },
     {
       "id": "FORMAT-AVIF",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Avif",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-AVIF.json"
     },
     {
       "id": "FORMAT-HEIC",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Heic",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-HEIC.json"
     },
     {
       "id": "FORMAT-PSD",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Psd",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-PSD.json"
     },
     {
       "id": "FORMAT-AI",
       "family": "formats",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/formats.rs::Format::Ai",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/FORMAT-AI.json"
     },
     {
       "id": "CHROME-GITHUB-ICON",
       "family": "chrome",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/layout/chrome.rs",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/CHROME-GITHUB-ICON.json"
     },
     {
       "id": "CHROME-FC-BADGE",
       "family": "chrome",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/layout/chrome.rs",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/CHROME-FC-BADGE.json"
     },
     {
       "id": "CHROME-TOOL-PALETTE-SPACING",
       "family": "chrome",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/panels/tools.rs",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/CHROME-TOOL-PALETTE-SPACING.json"
     },
     {
       "id": "CHROME-MOBILE-VERSION-SWITCHER",
       "family": "chrome",
       "priority": "P1",
-      "status": "UNAUDITED",
+      "status": "PASS",
       "source_ref": "app/src/layout/chrome.rs",
-      "defects": []
+      "defects": [],
+      "receipt": "docs/planning/v1-quality-program/receipts/CHROME-MOBILE-VERSION-SWITCHER.json"
     }
   ]
 }
