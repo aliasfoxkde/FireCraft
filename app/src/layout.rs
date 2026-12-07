@@ -1931,6 +1931,7 @@ enum Shortcut {
     HelpDialog,
     Undo,
     Redo,
+    RepeatLastAction,
     Save,
     SaveAs,
     New,
@@ -2205,9 +2206,10 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
 
                         // File & Edit commands
                         (Key::Z, true, false, false) => Some(Shortcut::Undo),
-                        (Key::Y, true, _, false) | (Key::Z, true, true, false) => {
+                        (Key::Y, true, false, false) | (Key::Z, true, true, false) => {
                             Some(Shortcut::Redo)
                         }
+                        (Key::Y, true, true, false) => Some(Shortcut::RepeatLastAction),
                         (Key::S, true, false, false) => Some(Shortcut::Save),
                         (Key::S, true, true, false) => Some(Shortcut::SaveAs),
                         (Key::N, true, _, false) => Some(Shortcut::New),
@@ -2362,6 +2364,7 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
         Some(Shortcut::HelpDialog) => app.show_about_dialog = !app.show_about_dialog,
         Some(Shortcut::Undo) => app.undo_action(),
         Some(Shortcut::Redo) => app.redo_action(),
+        Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }

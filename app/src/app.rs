@@ -617,6 +617,7 @@ pub struct FireCraft {
     pub infinite_canvas: bool,
     pub onion_skin: bool,
     pub align_to_canvas: bool,
+    pub font_catalog: crate::fonts::FontCatalog,
     pub space_mode: String,
     pub alt_hand_pan: bool,
     pub canvas_size: Vec2,
@@ -851,6 +852,11 @@ impl FireCraft {
             infinite_canvas: false,
             onion_skin: false,
             align_to_canvas: false,
+            font_catalog: {
+                let mut fc = crate::fonts::FontCatalog::new();
+                fc.discover_system_fonts();
+                fc
+            },
             space_mode: "Evenly".to_string(),
             alt_hand_pan: false,
             canvas_size: Vec2::new(980.0, 660.0),
@@ -2012,6 +2018,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_font_family(&mut self, family: &str) {
+        self.font_catalog.activate_family(family);
         let fam = family.to_string();
         self.with_selected_mut(|obj| {
             if let Shape::Text { font_family, .. } = &mut obj.kind {
@@ -2019,6 +2026,22 @@ impl FireCraft {
             }
         });
         self.status = format!("Font set to {family}");
+    }
+
+    pub fn reload_system_fonts(&mut self) -> usize {
+        let count = self.font_catalog.discover_system_fonts();
+        self.status = format!(
+            "Loaded {count} system font(s) ({} total in catalog)",
+            self.font_catalog.entries.len()
+        );
+        count
+    }
+
+    #[allow(dead_code)]
+    pub fn load_font_from_path(&mut self, path: &std::path::Path) -> Result<String, String> {
+        let fam = self.font_catalog.load_font_file(path)?;
+        self.status = format!("Dynamically loaded font \"{fam}\"");
+        Ok(fam)
     }
 
     pub fn toggle_selected_text_bold(&mut self) {
@@ -5381,6 +5404,7 @@ impl FireCraft {
 
 impl eframe::App for FireCraft {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.font_catalog.sync_to_egui(ui.ctx());
         crate::layout::show(ui, self);
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);

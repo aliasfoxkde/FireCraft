@@ -342,18 +342,66 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 app.set_selected_text_size(sz);
                             }
                             let mut family = font_family.clone();
+                            let all_families = app.font_catalog.family_names();
                             egui::ComboBox::from_id_salt("prop_text_font")
-                                .width(92.0)
+                                .width(116.0)
                                 .selected_text(family.as_str())
                                 .show_ui(ui, |ui| {
-                                    for fam in
-                                        ["Sans-Serif", "Serif", "Monospace", "Display", "Geometric"]
-                                    {
-                                        if ui.selectable_label(family == fam, fam).clicked() {
-                                            family = fam.to_string();
-                                            app.set_selected_font_family(fam);
+                                    ui.horizontal(|ui| {
+                                        ui.add(
+                                            TextEdit::singleline(&mut app.font_catalog.search_query)
+                                                .hint_text("Filter fonts…")
+                                                .desired_width(110.0),
+                                        );
+                                        if ui
+                                            .small_button("↻")
+                                            .on_hover_text("Reload OS System Fonts")
+                                            .clicked()
+                                        {
+                                            app.reload_system_fonts();
                                         }
-                                    }
+                                    });
+                                    ui.separator();
+                                    let q = app.font_catalog.search_query.to_ascii_lowercase();
+                                    egui::ScrollArea::vertical()
+                                        .max_height(240.0)
+                                        .show(ui, |ui| {
+                                            for fam in &all_families {
+                                                if !q.is_empty()
+                                                    && !fam.to_ascii_lowercase().contains(&q)
+                                                {
+                                                    continue;
+                                                }
+                                                let tag = app
+                                                    .font_catalog
+                                                    .entries
+                                                    .get(fam)
+                                                    .map(|e| e.origin.label())
+                                                    .unwrap_or("");
+                                                let label = if tag.is_empty() || tag == "Built-in" {
+                                                    fam.clone()
+                                                } else {
+                                                    format!("{fam}  ({tag})")
+                                                };
+                                                if ui
+                                                    .selectable_label(family == *fam, label)
+                                                    .clicked()
+                                                {
+                                                    family = fam.clone();
+                                                    app.set_selected_font_family(fam);
+                                                }
+                                            }
+                                        });
+                                    ui.separator();
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "{} loaded · {} OS fonts",
+                                            app.font_catalog.loaded_count(),
+                                            app.font_catalog.system_count()
+                                        ))
+                                        .small()
+                                        .color(p.text_dim),
+                                    );
                                 });
                             if ui
                                 .selectable_label(*bold, RichText::new("B").strong())

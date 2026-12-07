@@ -145,6 +145,34 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
         "Switch to Light (CS6 Classic Platinum) theme",
     ),
     ("theme.system", "Follow OS system theme"),
+    (
+        "commands.repeatLast",
+        "Repeat last command / replay history step (Ctrl+Shift+Y)",
+    ),
+    (
+        "document.trimCanvas",
+        "Trim canvas tightly to opaque/visible bounds",
+    ),
+    ("document.clearGuides", "Remove all guides on current page"),
+    ("edit.selectInverse", "Invert current selection"),
+    ("object.simplifyPath", "Simplify selected vector path"),
+    ("object.toggleLock", "Toggle lock on selected objects"),
+    ("path.join", "Join selected paths"),
+    ("path.split", "Split compound path"),
+    ("path.union", "Boolean union of selected paths"),
+    ("path.intersect", "Boolean intersect of selected paths"),
+    ("path.punch", "Boolean punch of selected paths"),
+    ("path.crop", "Boolean crop of selected paths"),
+    ("autoshape.pie", "Insert Pie Auto Shape"),
+    ("autoshape.donut", "Insert Doughnut Auto Shape"),
+    ("autoshape.chamferRect", "Insert Chamfer Rectangle Auto Shape"),
+    ("autoshape.lShape", "Insert L-Shape Auto Shape"),
+    ("autoshape.cross", "Insert Cross Auto Shape"),
+    ("web.toggleSlices", "Toggle slice/hotspot overlay visibility"),
+    ("view.zoomIn", "Zoom in"),
+    ("view.zoomOut", "Zoom out"),
+    ("fonts.reloadSystem", "Scan and reload OS system fonts"),
+    ("fonts.list", "List available font families in catalog"),
 ];
 
 /// Execute a catalog command ID against a `FireCraft` instance.
@@ -335,6 +363,94 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             app.insert_auto_shape(AutoShapeKind::Spiral);
             Ok(app.status.clone())
         }
+        "autoshape.pie" => {
+            app.insert_auto_shape(AutoShapeKind::Pie);
+            Ok(app.status.clone())
+        }
+        "autoshape.donut" => {
+            app.insert_auto_shape(AutoShapeKind::Donut);
+            Ok(app.status.clone())
+        }
+        "autoshape.chamferRect" => {
+            app.insert_auto_shape(AutoShapeKind::ChamferRect);
+            Ok(app.status.clone())
+        }
+        "autoshape.lShape" => {
+            app.insert_auto_shape(AutoShapeKind::LShape);
+            Ok(app.status.clone())
+        }
+        "autoshape.cross" => {
+            app.insert_auto_shape(AutoShapeKind::Cross);
+            Ok(app.status.clone())
+        }
+        "commands.repeatLast" => {
+            app.replay_last_action();
+            Ok(app.status.clone())
+        }
+        "document.trimCanvas" => {
+            app.fit_canvas_to_contents();
+            Ok(app.status.clone())
+        }
+        "document.clearGuides" => {
+            app.doc.page_mut().guides_h.clear();
+            app.doc.page_mut().guides_v.clear();
+            app.status = "Cleared guides".to_string();
+            Ok(app.status.clone())
+        }
+        "edit.selectInverse" => {
+            app.select_inverse();
+            Ok(app.status.clone())
+        }
+        "object.simplifyPath" => {
+            app.simplify_selected_path();
+            Ok(app.status.clone())
+        }
+        "object.toggleLock" => {
+            app.toggle_lock_selection();
+            Ok(app.status.clone())
+        }
+        "path.join" => {
+            app.combine_paths_op("join");
+            Ok(app.status.clone())
+        }
+        "path.split" => {
+            app.combine_paths_op("split");
+            Ok(app.status.clone())
+        }
+        "path.union" => {
+            app.combine_paths_op("union");
+            Ok(app.status.clone())
+        }
+        "path.intersect" => {
+            app.combine_paths_op("intersect");
+            Ok(app.status.clone())
+        }
+        "path.punch" => {
+            app.combine_paths_op("punch");
+            Ok(app.status.clone())
+        }
+        "path.crop" => {
+            app.combine_paths_op("crop");
+            Ok(app.status.clone())
+        }
+        "web.toggleSlices" => {
+            app.show_slices = !app.show_slices;
+            app.status = format!("Slices {}", if app.show_slices { "shown" } else { "hidden" });
+            Ok(app.status.clone())
+        }
+        "view.zoomIn" => {
+            app.doc.zoom = (app.doc.zoom * 1.25).min(32.0);
+            Ok(format!("Zoom {:.0}%", app.doc.zoom * 100.0))
+        }
+        "view.zoomOut" => {
+            app.doc.zoom = (app.doc.zoom / 1.25).max(0.05);
+            Ok(format!("Zoom {:.0}%", app.doc.zoom * 100.0))
+        }
+        "fonts.reloadSystem" => {
+            let n = app.reload_system_fonts();
+            Ok(format!("Reloaded {n} system font(s)"))
+        }
+        "fonts.list" => Ok(app.font_catalog.family_names().join(", ")),
         "filter.dropShadow" => {
             app.add_live_effect(LiveEffect::DropShadow {
                 distance: 5.0,
