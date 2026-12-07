@@ -2144,6 +2144,14 @@ impl FireCraft {
             self.finish_pen_path(true);
             return;
         }
+        let dup_tol = 2.0 / self.doc.zoom.max(0.1);
+        if self
+            .pen_nodes
+            .last()
+            .is_some_and(|last| (*last - doc_pos).length() <= dup_tol)
+        {
+            return;
+        }
         self.pen_nodes.push(doc_pos);
         self.pen_handles.push(PathHandles::default());
         self.status = if self.pen_nodes.len() == 1 {
@@ -3740,11 +3748,12 @@ impl FireCraft {
                 } else {
                     (self.fill, self.brush_size.max(1.0))
                 };
+                let handle_count = drag.path.len();
                 let mut obj = Obj::new(
                     Shape::Path {
                         points: drag.path,
                         closed: false,
-                        handles: vec![],
+                        handles: vec![PathHandles::default(); handle_count],
                     },
                     None,
                     Some(stroke),

@@ -102,6 +102,7 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     let mut clear_now = false;
     let mut open_settings = false;
     let mut open_mcp = false;
+    app.poll_ai();
     let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
     egui::Window::new("AI Chat")
         .open(&mut open)

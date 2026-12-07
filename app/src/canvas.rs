@@ -863,374 +863,586 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     let p = app.palette;
     let screen = ui.ctx().content_rect();
-    let est_h = if has_sel { 360.0 } else { 260.0 };
+    let est_h = if has_sel { 520.0 } else { 440.0 };
     let clamped_pos = pos2(
         menu_pos
             .x
-            .clamp(screen.left() + 4.0, (screen.right() - 250.0).max(4.0)),
+            .clamp(screen.left() + 4.0, (screen.right() - 260.0).max(4.0)),
         menu_pos
             .y
             .clamp(screen.top() + 4.0, (screen.bottom() - est_h).max(4.0)),
     );
     let mut close_menu = false;
-    let area_resp = egui::Area::new(ui.make_persistent_id("cs6_canvas_context_menu"))
-        .fixed_pos(clamped_pos)
-        .order(egui::Order::Foreground)
-        .show(ui.ctx(), |ui| {
-            egui::Frame::menu(ui.style())
-                .fill(p.panel)
-                .stroke(Stroke::new(1.0, p.stroke))
-                .inner_margin(egui::Margin::same(3))
-                .show(ui, |ui| {
-                    ui.set_min_width(256.0);
-                    ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
-                    if ctx_menu_row(ui, p, !app.undo.is_empty(), "Undo", "Ctrl+Z") {
-                        app.undo_action();
+    let mut is_open = true;
+    let menu_info = egui::UiStackInfo::new(egui::UiKind::Menu).with_tag_value(
+        egui::containers::menu::MenuConfig::MENU_CONFIG_TAG,
+        egui::containers::menu::MenuConfig::new(),
+    );
+    egui::Popup::new(
+        egui::Id::NULL.with("cs6_canvas_context_menu"),
+        ui.ctx().clone(),
+        clamped_pos,
+        ui.layer_id(),
+    )
+    .kind(egui::PopupKind::Menu)
+    .info(menu_info)
+    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+    .open_bool(&mut is_open)
+    .frame(
+        egui::Frame::menu(ui.style())
+            .fill(p.panel)
+            .stroke(Stroke::new(1.0, p.stroke))
+            .inner_margin(egui::Margin::same(3)),
+    )
+    .show(|ui| {
+        ui.set_min_width(256.0);
+        ui.set_max_width(264.0);
+        ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
+        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            if has_sel {
+                if ctx_menu_row(ui, p, !app.undo.is_empty(), "Undo", "Ctrl+Z") {
+                    app.undo_action();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, !app.redo.is_empty(), "Redo", "Ctrl+Y") {
+                    app.redo_action();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy CSS Properties", "Ctrl+Shift+C") {
+                    app.copy_selected_css();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
+                    app.paste();
+                    close_menu = true;
+                }
+                if app.clipboard.is_some()
+                    && ctx_menu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
+                {
+                    app.paste_attributes();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+D") {
+                    app.duplicate_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Clone in Place", "Ctrl+Shift+D") {
+                    app.clone_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Delete", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                ui.separator();
+                if multi_sel && ctx_menu_row(ui, p, true, "Group Objects", "Ctrl+G") {
+                    app.group_selected();
+                    close_menu = true;
+                }
+                if is_group && ctx_menu_row(ui, p, true, "Ungroup", "Ctrl+Shift+G") {
+                    app.ungroup_selected();
+                    close_menu = true;
+                }
+                ui.menu_button("  Arrange  ▸", |ui| {
+                    if ui.button("Bring to Front (Ctrl+Shift+↑)").clicked() {
+                        app.reorder_selected(true);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Bring Forward (Ctrl+↑)").clicked() {
+                        app.reorder_selected_step(true);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Send Backward (Ctrl+↓)").clicked() {
+                        app.reorder_selected_step(false);
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Send to Back (Ctrl+Shift+↓)").clicked() {
+                        app.reorder_selected(false);
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.menu_button("  Transform  ▸", |ui| {
+                    if ui.button("Rotate 90° CW (Ctrl+9)").clicked() {
+                        app.rotate_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Rotate 90° CCW (Ctrl+7)").clicked() {
+                        app.rotate_ccw_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Flip Horizontal").clicked() {
+                        app.flip_horizontal();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Flip Vertical").clicked() {
+                        app.flip_vertical();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                if is_text {
+                    if ctx_menu_row(ui, p, true, "Toggle Bold", "Ctrl+B") {
+                        app.toggle_selected_text_bold();
                         close_menu = true;
                     }
-                    if ctx_menu_row(ui, p, !app.redo.is_empty(), "Redo", "Ctrl+Y") {
-                        app.redo_action();
+                    if ctx_menu_row(ui, p, true, "Toggle Italic", "Ctrl+I") {
+                        app.toggle_selected_text_italic();
                         close_menu = true;
+                    }
+                } else if is_bitmap {
+                    ui.menu_button("  Bitmap Filter  ▸", |ui| {
+                        for (tool, lbl) in [
+                            (Tool::Sharpen, "Sharpen Bitmap"),
+                            (Tool::Blur, "Blur Bitmap"),
+                            (Tool::Dodge, "Dodge (+15%)"),
+                            (Tool::Burn, "Burn (-15%)"),
+                        ] {
+                            if ui.button(lbl).clicked() {
+                                app.run_bitmap_filter(tool);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                } else if is_slice {
+                    if ctx_menu_row(ui, p, true, "Assign URL…", "") {
+                        app.focus_or_open_panel(crate::app::PanelId::Url);
+                        close_menu = true;
+                    }
+                    if ctx_menu_row(ui, p, true, "Attach Behavior…", "Shift+F3") {
+                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                        close_menu = true;
+                    }
+                }
+                ui.separator();
+                if is_path && ctx_menu_row(ui, p, true, "Edit Path Points (Subselect)", "A") {
+                    app.set_tool(Tool::Subselect);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
+                    app.convert_selected_to_path();
+                    close_menu = true;
+                }
+                if multi_sel || is_path {
+                    ui.menu_button("  Combine Paths  ▸", |ui| {
+                        for (op, lbl, needs_two) in [
+                            ("union", "Union", true),
+                            ("intersect", "Intersect", true),
+                            ("punch", "Punch", true),
+                            ("crop", "Crop", true),
+                            ("join", "Join Endpoints", false),
+                            ("split", "Split Path", false),
+                        ] {
+                            if ui
+                                .add_enabled(!needs_two || multi_sel, egui::Button::new(lbl))
+                                .clicked()
+                            {
+                                app.combine_paths_op(op);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+                if multi_sel {
+                    ui.menu_button("  Align Selection  ▸", |ui| {
+                        for (op, lbl) in [
+                            ("left", "Align Left"),
+                            ("center_h", "Align Horizontal Center"),
+                            ("right", "Align Right"),
+                            ("top", "Align Top"),
+                            ("center_v", "Align Vertical Center"),
+                            ("bottom", "Align Bottom"),
+                        ] {
+                            if ui.button(lbl).clicked() {
+                                app.align_selected_to_canvas(op);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+                if ctx_menu_row(ui, p, true, "Snap To Pixel", "") {
+                    app.snap_selected_to_pixel();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+                    app.flatten_selected_to_bitmap();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Convert to Symbol…", "F8") {
+                    app.convert_selection_to_symbol();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Add Live Drop Shadow", "") {
+                    app.add_live_effect(LiveEffect::DropShadow {
+                        distance: 5.0,
+                        angle_deg: 45.0,
+                        blur: 5.0,
+                        color: Color32::from_black_alpha(150),
+                        enabled: true,
+                    });
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Insert Web Slice", "") {
+                    app.insert_slice(false);
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if is_locked {
+                        "Unlock Selection"
+                    } else {
+                        "Lock Selection"
+                    },
+                    "Ctrl+L",
+                ) {
+                    app.toggle_lock_selection();
+                    close_menu = true;
+                }
+            } else {
+                let has_objects = app.doc.page().layers.iter().any(|l| !l.objects.is_empty());
+                if ctx_menu_row(ui, p, app.clipboard.is_some(), "Paste", "Ctrl+V") {
+                    app.paste();
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if app.infinite_canvas {
+                        "✓ Show All"
+                    } else {
+                        "Show All"
+                    },
+                    "Ctrl+Shift+L",
+                ) {
+                    app.infinite_canvas = !app.infinite_canvas;
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Magnification  ▸", |ui| {
+                    if ui
+                        .add_enabled(false, egui::Button::new("Fit Selection  (Ctrl+Alt+0)"))
+                        .clicked()
+                    {
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Fit All  (Ctrl+0)").clicked() {
+                        app.fit_in_window();
+                        close_menu = true;
+                        ui.close();
                     }
                     ui.separator();
-                    if ctx_menu_row(ui, p, has_sel, "Cut", "Ctrl+X") {
-                        app.cut_selected();
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, has_sel, "Copy", "Ctrl+C") {
-                        app.copy_selected();
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, has_sel, "Copy CSS Properties", "Ctrl+Shift+C") {
-                        app.copy_selected_css();
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
-                        app.paste();
-                        close_menu = true;
-                    }
-                    if has_sel
-                        && app.clipboard.is_some()
-                        && ctx_menu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
-                    {
-                        app.paste_attributes();
-                        close_menu = true;
-                    }
-                    if has_sel {
-                        if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+D") {
-                            app.duplicate_selected();
+                    let zoom_levels: &[(f32, &str)] = &[
+                        (0.06, "6%"),
+                        (0.12, "12%"),
+                        (0.25, "25%"),
+                        (0.50, "50%  (Ctrl+5)"),
+                        (0.66, "66%"),
+                        (1.00, "100%  (Ctrl+1)"),
+                        (1.50, "150%"),
+                        (2.00, "200%  (Ctrl+2)"),
+                        (3.00, "300%  (Ctrl+3)"),
+                        (4.00, "400%  (Ctrl+4)"),
+                        (8.00, "800%  (Ctrl+8)"),
+                        (16.00, "1600%  (Ctrl+6)"),
+                        (32.00, "3200%"),
+                        (64.00, "6400%"),
+                    ];
+                    for &(z, lbl) in zoom_levels {
+                        let active = (app.doc.zoom - z).abs() < 0.005;
+                        let text = if active {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ui.button(text).clicked() {
+                            app.set_zoom(z);
                             close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Clone in Place", "Ctrl+Shift+D") {
-                            app.clone_selected();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Delete", "Del") {
-                            app.delete_selected();
-                            close_menu = true;
-                        }
-                        ui.separator();
-                        if multi_sel && ctx_menu_row(ui, p, true, "Group Objects", "Ctrl+G") {
-                            app.group_selected();
-                            close_menu = true;
-                        }
-                        if is_group && ctx_menu_row(ui, p, true, "Ungroup", "Ctrl+Shift+G") {
-                            app.ungroup_selected();
-                            close_menu = true;
-                        }
-                        ui.menu_button("  Arrange  ▸", |ui| {
-                            if ui.button("Bring to Front (Ctrl+Shift+↑)").clicked() {
-                                app.reorder_selected(true);
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Bring Forward (Ctrl+↑)").clicked() {
-                                app.reorder_selected_step(true);
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Send Backward (Ctrl+↓)").clicked() {
-                                app.reorder_selected_step(false);
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Send to Back (Ctrl+Shift+↓)").clicked() {
-                                app.reorder_selected(false);
-                                close_menu = true;
-                                ui.close();
-                            }
-                        });
-                        ui.menu_button("  Transform  ▸", |ui| {
-                            if ui.button("Rotate 90° CW (Ctrl+9)").clicked() {
-                                app.rotate_90();
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Rotate 90° CCW (Ctrl+7)").clicked() {
-                                app.rotate_ccw_90();
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Flip Horizontal").clicked() {
-                                app.flip_horizontal();
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Flip Vertical").clicked() {
-                                app.flip_vertical();
-                                close_menu = true;
-                                ui.close();
-                            }
-                        });
-                        ui.separator();
-                        if is_text {
-                            if ctx_menu_row(ui, p, true, "Toggle Bold", "Ctrl+B") {
-                                app.toggle_selected_text_bold();
-                                close_menu = true;
-                            }
-                            if ctx_menu_row(ui, p, true, "Toggle Italic", "Ctrl+I") {
-                                app.toggle_selected_text_italic();
-                                close_menu = true;
-                            }
-                        } else if is_bitmap {
-                            ui.menu_button("  Bitmap Filter  ▸", |ui| {
-                                for (tool, lbl) in [
-                                    (Tool::Sharpen, "Sharpen Bitmap"),
-                                    (Tool::Blur, "Blur Bitmap"),
-                                    (Tool::Dodge, "Dodge (+15%)"),
-                                    (Tool::Burn, "Burn (-15%)"),
-                                ] {
-                                    if ui.button(lbl).clicked() {
-                                        app.run_bitmap_filter(tool);
-                                        close_menu = true;
-                                        ui.close();
-                                    }
-                                }
-                            });
-                        } else if is_slice {
-                            if ctx_menu_row(ui, p, true, "Assign URL…", "") {
-                                app.focus_or_open_panel(crate::app::PanelId::Url);
-                                close_menu = true;
-                            }
-                            if ctx_menu_row(ui, p, true, "Attach Behavior…", "Shift+F3") {
-                                app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                                close_menu = true;
-                            }
-                        }
-                        ui.separator();
-                        if is_path && ctx_menu_row(ui, p, true, "Edit Path Points (Subselect)", "A")
-                        {
-                            app.set_tool(Tool::Subselect);
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
-                            app.convert_selected_to_path();
-                            close_menu = true;
-                        }
-                        if multi_sel || is_path {
-                            ui.menu_button("  Combine Paths  ▸", |ui| {
-                                for (op, lbl, needs_two) in [
-                                    ("union", "Union", true),
-                                    ("intersect", "Intersect", true),
-                                    ("punch", "Punch", true),
-                                    ("crop", "Crop", true),
-                                    ("join", "Join Endpoints", false),
-                                    ("split", "Split Path", false),
-                                ] {
-                                    if ui
-                                        .add_enabled(
-                                            !needs_two || multi_sel,
-                                            egui::Button::new(lbl),
-                                        )
-                                        .clicked()
-                                    {
-                                        app.combine_paths_op(op);
-                                        close_menu = true;
-                                        ui.close();
-                                    }
-                                }
-                            });
-                        }
-                        if multi_sel {
-                            ui.menu_button("  Align Selection  ▸", |ui| {
-                                for (op, lbl) in [
-                                    ("left", "Align Left"),
-                                    ("center_h", "Align Horizontal Center"),
-                                    ("right", "Align Right"),
-                                    ("top", "Align Top"),
-                                    ("center_v", "Align Vertical Center"),
-                                    ("bottom", "Align Bottom"),
-                                ] {
-                                    if ui.button(lbl).clicked() {
-                                        app.align_selected_to_canvas(op);
-                                        close_menu = true;
-                                        ui.close();
-                                    }
-                                }
-                            });
-                        }
-                        if ctx_menu_row(ui, p, true, "Snap To Pixel", "") {
-                            app.snap_selected_to_pixel();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-                            app.flatten_selected_to_bitmap();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Convert to Symbol…", "F8") {
-                            app.convert_selection_to_symbol();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Add Live Drop Shadow", "") {
-                            app.add_live_effect(LiveEffect::DropShadow {
-                                distance: 5.0,
-                                angle_deg: 45.0,
-                                blur: 5.0,
-                                color: Color32::from_black_alpha(150),
-                                enabled: true,
-                            });
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Insert Web Slice", "") {
-                            app.insert_slice(false);
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(
-                            ui,
-                            p,
-                            true,
-                            if is_locked {
-                                "Unlock Selection"
-                            } else {
-                                "Lock Selection"
-                            },
-                            "Ctrl+L",
-                        ) {
-                            app.toggle_lock_selection();
-                            close_menu = true;
-                        }
-                    } else {
-                        ui.separator();
-                        if ctx_menu_row(ui, p, true, "Select All", "Ctrl+A") {
-                            app.select_all();
-                            close_menu = true;
-                        }
-                        ui.menu_button("  Insert Shape / Element  ▸", |ui| {
-                            if ui.button("Rounded Rectangle").clicked() {
-                                app.insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Star").clicked() {
-                                app.insert_auto_shape(crate::doc::AutoShapeKind::Star);
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Primary Button").clicked() {
-                                app.insert_common_library_item("Primary Button");
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Web Slice").clicked() {
-                                app.insert_slice(false);
-                                close_menu = true;
-                                ui.close();
-                            }
-                            if ui.button("Hotspot").clicked() {
-                                app.insert_slice(true);
-                                close_menu = true;
-                                ui.close();
-                            }
-                        });
-                        if ctx_menu_row(ui, p, true, "New Layer", "") {
-                            app.add_layer();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Import Image / SVG…", "Ctrl+R") {
-                            app.begin_file_dialog(crate::app::FileMode::Import);
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Export Document…", "Ctrl+Shift+R") {
-                            app.begin_file_dialog(crate::app::FileMode::Export);
-                            close_menu = true;
-                        }
-                        ui.separator();
-                        if ctx_menu_row(ui, p, true, "Canvas Size…", "") {
-                            app.open_canvas_size_dialog();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Fit Canvas to Contents", "Ctrl+Alt+F") {
-                            app.fit_canvas_to_contents();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Fit in Window", "Insert / Ctrl+0") {
-                            app.fit_in_window();
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(ui, p, true, "Zoom 100%", "Ctrl+1") {
-                            app.set_zoom(1.0);
-                            close_menu = true;
-                        }
-                        ui.separator();
-                        if ctx_menu_row(
-                            ui,
-                            p,
-                            true,
-                            if app.show_rulers {
-                                "✓ Rulers"
-                            } else {
-                                "  Rulers"
-                            },
-                            "Ctrl+Alt+R",
-                        ) {
-                            app.show_rulers = !app.show_rulers;
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(
-                            ui,
-                            p,
-                            true,
-                            if app.show_grid { "✓ Grid" } else { "  Grid" },
-                            "Ctrl+Alt+G",
-                        ) {
-                            app.show_grid = !app.show_grid;
-                            close_menu = true;
-                        }
-                        if ctx_menu_row(
-                            ui,
-                            p,
-                            true,
-                            if app.show_guides {
-                                "✓ Guides"
-                            } else {
-                                "  Guides"
-                            },
-                            "Ctrl+;",
-                        ) {
-                            app.show_guides = !app.show_guides;
-                            close_menu = true;
-                        }
-                        ui.separator();
-                        if ctx_menu_row(ui, p, true, "Load FireCraft Demo", "") {
-                            app.load_demo_showcase();
-                            close_menu = true;
+                            ui.close();
                         }
                     }
                 });
+                if ctx_menu_row(ui, p, has_objects, "Select All", "Ctrl+A") {
+                    app.select_all();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, has_objects, "Flatten Layers", "Ctrl+Alt+E") {
+                    app.select_all();
+                    app.flatten_selected_to_bitmap();
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Modify Canvas  ▸", |ui| {
+                    if ui.button("Image Size…  (Ctrl+J)").clicked() {
+                        app.open_canvas_size_dialog();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Canvas Size…").clicked() {
+                        app.open_canvas_size_dialog();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Canvas Color…").clicked() {
+                        app.bottom_collapsed = false;
+                        app.clear_selection();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Trim Canvas  (Ctrl+Alt+T)").clicked() {
+                        app.fit_canvas_to_contents();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Fit Canvas  (Ctrl+Alt+F)").clicked() {
+                        app.fit_canvas_to_contents();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Rotate 180°").clicked() {
+                        app.select_all();
+                        app.rotate_90();
+                        app.rotate_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Rotate 90° CW").clicked() {
+                        app.select_all();
+                        app.rotate_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ui.button("Rotate 90° CCW").clicked() {
+                        app.select_all();
+                        app.rotate_ccw_90();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Insert New Button…", "Ctrl+Shift+F8") {
+                    app.insert_common_library_item("Primary Button");
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Insert New Symbol…", "Ctrl+F8") {
+                    app.insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
+                    app.convert_selection_to_symbol();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Insert Empty Bitmap", "") {
+                    app.add_layer();
+                    app.set_tool(Tool::Brush);
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Import…", "Ctrl+R") {
+                    app.begin_file_dialog(crate::app::FileMode::Import);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Export…", "Ctrl+Shift+R") {
+                    app.begin_file_dialog(crate::app::FileMode::Export);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Image Preview…", "Ctrl+Shift+X") {
+                    app.view_mode = if app.view_mode == CanvasViewMode::TwoUp {
+                        CanvasViewMode::Original
+                    } else {
+                        CanvasViewMode::TwoUp
+                    };
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Toolbars  ▸", |ui| {
+                    let rulers_lbl = if app.show_rulers {
+                        "✓ Rulers  (Ctrl+Alt+R)"
+                    } else {
+                        "  Rulers  (Ctrl+Alt+R)"
+                    };
+                    if ui.button(rulers_lbl).clicked() {
+                        app.show_rulers = !app.show_rulers;
+                        close_menu = true;
+                        ui.close();
+                    }
+                    let grid_lbl = if app.show_grid {
+                        "✓ Grid  (Ctrl+Alt+G)"
+                    } else {
+                        "  Grid  (Ctrl+Alt+G)"
+                    };
+                    if ui.button(grid_lbl).clicked() {
+                        app.show_grid = !app.show_grid;
+                        close_menu = true;
+                        ui.close();
+                    }
+                    let guides_lbl = if app.show_guides {
+                        "✓ Guides  (Ctrl+;)"
+                    } else {
+                        "  Guides  (Ctrl+;)"
+                    };
+                    if ui.button(guides_lbl).clicked() {
+                        app.show_guides = !app.show_guides;
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Load FireCraft Demo").clicked() {
+                        app.load_demo_showcase();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.menu_button("  Panels  ▸", |ui| {
+                    use crate::app::PanelId;
+                    let tools_lbl = if !app.tools_collapsed {
+                        "✓ Tools  (Ctrl+F2)"
+                    } else {
+                        "  Tools  (Ctrl+F2)"
+                    };
+                    if ui.button(tools_lbl).clicked() {
+                        app.tools_collapsed = !app.tools_collapsed;
+                        close_menu = true;
+                        ui.close();
+                    }
+                    let props_lbl = if !app.bottom_collapsed {
+                        "✓ Properties  (Ctrl+F3)"
+                    } else {
+                        "  Properties  (Ctrl+F3)"
+                    };
+                    if ui.button(props_lbl).clicked() {
+                        app.bottom_collapsed = !app.bottom_collapsed;
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    for (pid, lbl) in [
+                        (PanelId::Optimize, "Optimize  (F6)"),
+                        (PanelId::Layers, "Layers  (F2)"),
+                        (PanelId::States, "States  (Shift+F2)"),
+                        (PanelId::History, "History  (Shift+F10)"),
+                    ] {
+                        let open = app.is_panel_open(pid);
+                        let text = if open {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ui.button(text).clicked() {
+                            app.toggle_panel_visibility(pid);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    for (pid, lbl) in [
+                        (PanelId::AutoShapes, "Auto Shapes"),
+                        (PanelId::Styles, "Styles  (Ctrl+F11)"),
+                        (PanelId::CommonLibrary, "Library  (F11)"),
+                        (PanelId::Url, "URL  (Alt+Shift+F10)"),
+                    ] {
+                        let open = app.is_panel_open(pid);
+                        let text = if open {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ui.button(text).clicked() {
+                            app.toggle_panel_visibility(pid);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    for (pid, lbl) in [
+                        (PanelId::ColorMixer, "Color Mixer  (Shift+F9)"),
+                        (PanelId::Swatches, "Swatches  (Ctrl+F9)"),
+                    ] {
+                        let open = app.is_panel_open(pid);
+                        let text = if open {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ui.button(text).clicked() {
+                            app.toggle_panel_visibility(pid);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    for (pid, lbl) in [
+                        (PanelId::Info, "Info  (Alt+Shift+F12)"),
+                        (PanelId::Behaviors, "Behaviors  (Shift+F3)"),
+                    ] {
+                        let open = app.is_panel_open(pid);
+                        let text = if open {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ui.button(text).clicked() {
+                            app.toggle_panel_visibility(pid);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                    let find_lbl = if app.show_find_replace {
+                        "✓ Find  (Ctrl+F)"
+                    } else {
+                        "  Find  (Ctrl+F)"
+                    };
+                    if ui.button(find_lbl).clicked() {
+                        app.show_find_replace = !app.show_find_replace;
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Preferences…", "Ctrl+U") {
+                    app.show_custom_theme_dialog = true;
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if app.window_fullscreen {
+                        "Exit Full Screen Mode"
+                    } else {
+                        "Full Screen Mode"
+                    },
+                    "",
+                ) {
+                    app.toggle_fullscreen(ui.ctx());
+                    close_menu = true;
+                }
+            }
         });
-
-    if close_menu {
-        app.context_menu_pos = None;
-        return;
-    }
-
-    let clicked_outside = ui.input(|i| {
-        i.pointer.any_pressed()
-            && i.pointer
-                .interact_pos()
-                .is_some_and(|p| !area_resp.response.rect.contains(p))
     });
-    if clicked_outside && !ui.input(|i| i.pointer.secondary_pressed()) {
+
+    if close_menu || !is_open {
         app.context_menu_pos = None;
     }
 }
@@ -2315,7 +2527,8 @@ fn draw_obj(
                 points, handles, ..
             } = &obj.kind
         {
-            for (node_idx, (p, handle)) in points.iter().zip(handles).enumerate() {
+            for (node_idx, p) in points.iter().enumerate() {
+                let handle = handles.get(node_idx).copied().unwrap_or_default();
                 let sp = to_screen(origin, zoom, *p);
                 if app.selected_path_nodes.contains(&node_idx) {
                     for offset in [handle.incoming, handle.outgoing] {

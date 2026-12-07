@@ -1189,6 +1189,7 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
 /// Intelligence tab: real AI-assistant integration plus the existing MCP server status.
 /// When no endpoint/key is configured the panel explains what is missing and never fabricates
 /// a response.
+#[allow(dead_code)]
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
     let p = app.palette;
