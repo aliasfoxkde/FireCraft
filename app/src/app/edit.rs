@@ -693,12 +693,20 @@ impl FireCraft {
         let target_type = cur.type_label();
         let layer = self.selected_layer;
         if let Some(l) = self.doc.page().layers.get(layer) {
-            let matches = l
+            let indices: Vec<usize> = l
                 .objects
                 .iter()
-                .filter(|o| o.type_label() == target_type)
-                .count();
-            self.status = format!("Found {matches} '{target_type}' object(s) on active layer");
+                .enumerate()
+                .filter(|(_, o)| o.visible && !o.locked && o.type_label() == target_type)
+                .map(|(i, _)| i)
+                .collect();
+            let count = indices.len();
+            if count > 0 {
+                self.selected_extra_layers.clear();
+                self.selected = indices.last().copied();
+                self.selected_set = indices;
+            }
+            self.status = format!("Selected {count} '{target_type}' object(s) on active layer");
         }
     }
 

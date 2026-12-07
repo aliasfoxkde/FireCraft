@@ -7,9 +7,8 @@ mod phosphor;
 
 const PHOSPHOR_FONT_FAMILY: &str = "FireCraft Phosphor";
 
-/// Register the bundled Phosphor icon font with egui for native and WASM UIs.
-pub fn install_phosphor_font(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
+/// Register the bundled Phosphor icon font into an existing `FontDefinitions`.
+pub fn install_phosphor_font_into(fonts: &mut egui::FontDefinitions) {
     let name = PHOSPHOR_FONT_FAMILY.to_owned();
     fonts.font_data.insert(
         name.clone(),
@@ -18,6 +17,12 @@ pub fn install_phosphor_font(ctx: &egui::Context) {
     fonts
         .families
         .insert(egui::FontFamily::Name(name.clone().into()), vec![name]);
+}
+
+/// Register the bundled Phosphor icon font with egui for native and WASM UIs.
+pub fn install_phosphor_font(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    install_phosphor_font_into(&mut fonts);
     ctx.set_fonts(fonts);
 }
 

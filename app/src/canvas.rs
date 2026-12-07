@@ -1079,10 +1079,10 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     ui.menu_button("  Align Selection  ▸", |ui| {
                         for (op, lbl) in [
                             ("left", "Align Left"),
-                            ("center_h", "Align Horizontal Center"),
+                            ("center_x", "Align Horizontal Center"),
                             ("right", "Align Right"),
                             ("top", "Align Top"),
-                            ("center_v", "Align Vertical Center"),
+                            ("center_y", "Align Vertical Center"),
                             ("bottom", "Align Bottom"),
                         ] {
                             if ui.button(lbl).clicked() {
@@ -2335,13 +2335,24 @@ fn draw_obj(
                 }
             }
         }
-        Shape::Text { at, text, size, .. } => {
+        Shape::Text {
+            at,
+            text,
+            size,
+            font_family,
+            ..
+        } => {
             let p = to_screen(origin, zoom, *at);
+            let family = if app.font_catalog.custom_bytes.contains_key(font_family.as_str()) {
+                egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else {
+                egui::FontFamily::Proportional
+            };
             painter.text(
                 p,
                 Align2::LEFT_BOTTOM,
                 text,
-                FontId::proportional((size * zoom).max(6.0)),
+                FontId::new((size * zoom).max(6.0), family),
                 fill.unwrap_or(Color32::BLACK),
             );
         }

@@ -317,6 +317,7 @@ impl FontCatalog {
         }
         let families = std::mem::take(&mut self.pending_egui_sync);
         let mut defs = egui::FontDefinitions::default();
+        crate::icons::install_phosphor_font_into(&mut defs);
         for (name, bytes) in &self.custom_bytes {
             defs.font_data.insert(
                 name.clone(),

@@ -803,7 +803,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.request_close_active_tab();
     }
     if nav.row(ui, p, app.open_docs.len() > 1, "Close All", "") {
-        app.close_document();
+        let all: Vec<usize> = (0..app.open_docs.len()).collect();
+        app.request_close_document_tabs(all);
     }
     ui.separator();
     if nav.row(ui, p, true, "Save", "Ctrl+S") {
@@ -820,11 +821,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Save All", "") {
         app.save_all_documents();
     }
-    if nav.row(ui, p, app.current_path.is_some(), "Revert", "")
-        && let Some(path) = app.current_path.clone()
-    {
-        let _ = app.open_path(&path);
-        app.status = "Reverted document to saved version".to_string();
+    if nav.row(ui, p, app.current_path.is_some(), "Revert", "") {
+        app.revert_active_document();
     }
     ui.separator();
     if nav.row(ui, p, true, "Import…", "Ctrl+R") {
@@ -842,8 +840,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.status = "4-Up Image Preview enabled".to_string();
     }
     if nav.row(ui, p, true, "Export HTML5 + CSS…", "") {
-        app.file_dialog_name = format!("index{}", app.html_setup.extension);
         app.begin_file_dialog(FileMode::Export);
+        app.file_dialog_name = format!("index{}", app.html_setup.extension);
     }
     if nav.row(ui, p, true, "HTML Setup…", "") {
         app.show_html_setup_dialog = true;
@@ -1442,7 +1440,6 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     saturation: 0.0,
                     enabled: true,
                 });
-                app.apply_color_command("brighten");
                 ui.close();
             }
             if ui
@@ -1561,7 +1558,7 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         if nav.check_row(ui, p, &mut active, pid.title(), pid.shortcut()) {
             app.full_screen_canvas = false;
             app.show_right_dock = true;
-            app.focus_or_open_panel(pid);
+            app.toggle_panel_visibility(pid);
         }
     }
     ui.separator();

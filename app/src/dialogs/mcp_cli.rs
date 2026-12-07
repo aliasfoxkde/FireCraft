@@ -1,4 +1,4 @@
-use super::{dialog_header, primary_button};
+use super::{dialog_footer_rule, dialog_header, primary_button};
 use crate::app::FireCraft;
 use crate::mcp;
 use eframe::egui::{self, RichText, Vec2};
@@ -87,11 +87,6 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                 if ui.button("Copy Reply").clicked() {
                     app.ctx.copy_text(app.mcp_output.clone());
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, p, "Close") {
-                        close_now = true;
-                    }
-                });
             });
             if !app.mcp_output.is_empty() {
                 ui.separator();
@@ -99,6 +94,12 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                     ui.code(&app.mcp_output);
                 });
             }
+            dialog_footer_rule(ui, p);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if primary_button(ui, p, "Close") {
+                    close_now = true;
+                }
+            });
         });
     app.show_mcp_dialog = open && !close_now;
 }
