@@ -5307,6 +5307,7 @@ impl FireCraft {
         self.toggle_full_screen_canvas();
         #[cfg(target_arch = "wasm32")]
         {
+            use wasm_bindgen::JsCast;
             if let Some(w) = web_sys::window() {
                 if let Ok(f) = js_sys::Reflect::get(
                     &w,
@@ -5326,6 +5327,7 @@ impl FireCraft {
     pub fn trigger_pwa_install(&mut self) {
         #[cfg(target_arch = "wasm32")]
         {
+            use wasm_bindgen::JsCast;
             if let Some(w) = web_sys::window() {
                 if let Ok(f) = js_sys::Reflect::get(
                     &w,
