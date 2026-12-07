@@ -1767,6 +1767,13 @@ impl FireCraft {
         None
     }
 
+    pub fn bitmap_texture_key(pixels: &[u8], w: usize, h: usize) -> (u64, usize, usize) {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        pixels.hash(&mut hasher);
+        (hasher.finish(), w, h)
+    }
+
     pub fn bitmap_texture(
         ctx: &Context,
         textures: &mut TextureCache,
@@ -1781,11 +1788,8 @@ impl FireCraft {
         // The canvas renderer takes a document snapshot before drawing. Vec addresses therefore
         // change every frame, while object indices change on reorder. Content identity survives
         // both. Hashing also invalidates the texture when bitmap pixels change in place.
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        pixels.hash(&mut hasher);
-        let identity = hasher.finish();
-        let key = (identity, w, h);
+        let key = Self::bitmap_texture_key(pixels, w, h);
+        let identity = key.0;
         if let Some(tex) = textures.get(&key) {
             return Some(tex.clone());
         }
@@ -2742,6 +2746,7 @@ impl FireCraft {
         let radius_x = (radius * px_per_doc_x).ceil() as isize;
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
         let mut changed = false;
+        let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
         for y in (center_y.floor() as isize - radius_y).max(0)
             ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
         {
@@ -2772,7 +2777,7 @@ impl FireCraft {
         }
         if changed {
             page.sync_state();
-            self.textures.clear();
+            self.textures.remove(&old_key);
         }
         changed
     }
@@ -2825,6 +2830,7 @@ impl FireCraft {
             return;
         }
         let original = pixels.clone();
+        let old_key = Self::bitmap_texture_key(&original, w, rows);
         for i in 0..count {
             match filter_tool {
                 Tool::Blur => {
@@ -2897,7 +2903,7 @@ impl FireCraft {
             }
         }
         self.doc.page_mut().sync_state();
-        self.textures.clear();
+        self.textures.remove(&old_key);
         self.status = format!("{} applied", filter_tool.name());
     }
 
