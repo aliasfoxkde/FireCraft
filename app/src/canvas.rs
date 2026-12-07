@@ -1022,6 +1022,18 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     });
                 } else if is_slice {
+                    if ctx_menu_row(ui, p, true, "Add Swap Image Behavior…", "") {
+                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                        close_menu = true;
+                    }
+                    if ctx_menu_row(ui, p, true, "Add Status Bar Message…", "") {
+                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                        close_menu = true;
+                    }
+                    if ctx_menu_row(ui, p, true, "Add Pop-up Menu…", "") {
+                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                        close_menu = true;
+                    }
                     if ctx_menu_row(ui, p, true, "Assign URL…", "") {
                         app.focus_or_open_panel(crate::app::PanelId::Url);
                         close_menu = true;
@@ -2100,6 +2112,54 @@ fn draw_page(
             );
         }
     }
+
+    // CS6 full-canvas red slice guide grid lines extending to the canvas edges.
+    if !preview_mode && app.show_slices {
+        let canvas_rect = Rect::from_min_size(
+            origin.to_pos2(),
+            Vec2::new(doc.page().width * zoom, doc.page().height * zoom),
+        );
+        let guide_stroke = Stroke::new(1.0, Color32::from_rgba_unmultiplied(235, 65, 65, 190));
+        for layer in &doc.page().layers {
+            if !layer.visible {
+                continue;
+            }
+            for obj in &layer.objects {
+                if !obj.visible {
+                    continue;
+                }
+                if let Shape::Slice {
+                    min,
+                    max,
+                    is_hotspot: false,
+                    ..
+                } = &obj.kind
+                {
+                    let a = to_screen(origin, zoom, *min);
+                    let b = to_screen(origin, zoom, *max);
+                    let r = Rect::from_min_max(a.min(b), a.max(b));
+                    for x in [r.left(), r.right()] {
+                        if x >= canvas_rect.left() && x <= canvas_rect.right() {
+                            painter.vline(
+                                x,
+                                canvas_rect.top()..=canvas_rect.bottom(),
+                                guide_stroke,
+                            );
+                        }
+                    }
+                    for y in [r.top(), r.bottom()] {
+                        if y >= canvas_rect.top() && y <= canvas_rect.bottom() {
+                            painter.hline(
+                                canvas_rect.left()..=canvas_rect.right(),
+                                y,
+                                guide_stroke,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
@@ -2376,29 +2436,34 @@ fn draw_obj(
                 };
                 painter.rect_filled(r, 0.0, overlay);
                 painter.rect_stroke(r, 0.0, Stroke::new(1.0, border), egui::StrokeKind::Middle);
-                // CS6 shows the slice URL in a tab *above* the slice. Painting it inside the
-                // rect covered the artwork — a button's own label disappeared under the URL.
-                let label = if url.is_empty() {
-                    obj.name.as_str()
-                } else {
-                    url.as_str()
-                };
-                let tab_font = FontId::proportional(10.0);
-                let label = elide_to_width(painter, label, &tab_font, (r.width() - 8.0).max(48.0));
-                let galley = painter.layout_no_wrap(label, tab_font, border);
-                let tab_h = 13.0;
-                // Below the slice, not above it: a slice sitting on a button put the URL tab
-                // on top of the button's own label.
-                let tab = Rect::from_min_size(
-                    pos2(r.left(), r.bottom() + 1.0),
-                    Vec2::new(galley.size().x + 8.0, tab_h),
-                );
-                if painter.clip_rect().intersects(tab) {
-                    painter.rect_filled(tab, 0.0, border);
-                    painter.galley(
-                        pos2(tab.left() + 4.0, tab.center().y - galley.size().y * 0.5),
-                        galley,
-                        Color32::from_rgb(12, 16, 12),
+                if r.width() >= 40.0 && r.height() >= 18.0 {
+                    let label = if url.is_empty() {
+                        obj.name.as_str()
+                    } else {
+                        url.as_str()
+                    };
+                    let tab_font = FontId::proportional(9.5);
+                    let label =
+                        elide_to_width(painter, label, &tab_font, (r.width() - 8.0).max(24.0));
+                    painter.text(
+                        pos2(r.left() + 4.0, r.top() + 3.0),
+                        Align2::LEFT_TOP,
+                        label,
+                        tab_font,
+                        Color32::from_rgba_unmultiplied(15, 24, 18, 195),
+                    );
+                }
+                if app.selected_layer == layer_index && app.is_selected(obj_index) {
+                    let c = r.center();
+                    painter.circle_filled(c, 5.5, Color32::WHITE);
+                    painter.circle_stroke(c, 5.5, Stroke::new(1.0, Color32::from_rgb(24, 28, 32)));
+                    painter.line_segment(
+                        [pos2(c.x - 3.5, c.y), pos2(c.x + 3.5, c.y)],
+                        Stroke::new(1.0, Color32::from_rgb(24, 28, 32)),
+                    );
+                    painter.line_segment(
+                        [pos2(c.x, c.y - 3.5), pos2(c.x, c.y + 3.5)],
+                        Stroke::new(1.0, Color32::from_rgb(24, 28, 32)),
                     );
                 }
             }
