@@ -101,14 +101,14 @@ for lib in \
 done
 
 # Ensure AppRun prepends usr/lib so dlopen("libxkbcommon-x11.so") resolves inside the AppImage.
-cat > "${STAGE}/AppRun" <<'EOF'
+cat > dist/AppRun.custom <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 HERE="$(dirname "$(readlink -f "$0")")"
 export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH:-}"
 exec "${HERE}/usr/bin/firecraft" "$@"
 EOF
-chmod 755 "${STAGE}/AppRun"
+chmod 755 dist/AppRun.custom
 
 # Icon ships in-tree at assets/icons/hicolor/256x256/apps/firecraft.png —
 # an original work drawn for this repo (see docs/ATTRIBUTION.md), not a
@@ -119,10 +119,11 @@ chmod 755 "${STAGE}/AppRun"
 
 echo "==> linuxdeploy -> ${OUT}"
 cd dist/appimage-stage
+rm -f AppRun
 "${LINUXDEPLOY}" \
     --appdir . \
     --desktop-file usr/share/applications/firecraft.desktop \
-    --custom-apprun AppRun \
+    --custom-apprun ../AppRun.custom \
     --output appimage
 mv -f FireCraft-"${VERSION}"-x86_64.AppImage "../${OUT}" 2>/dev/null || \
     mv -f FireCraft_"${VERSION}"-x86_64.AppImage "../${OUT}" 2>/dev/null || \

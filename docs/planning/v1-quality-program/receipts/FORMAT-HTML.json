@@ -5,22 +5,15 @@
   "source_ref": "app/src/formats.rs::Format::Html",
   "source_sha": "5bee80e6aae186b8626c95d45400b438ffc69ed9",
   "reviewer": "Antigravity",
-  "artifacts": [
-    {
-      "path": "docs/testing/evidence/v1-audit-5bee80e.txt",
-      "sha256": "d6c18ee042d1e91e6a62da7bfc778a909a2842cfffaeee94dc770dc41161c98e"
-    },
-    {
-      "path": "docs/testing/evidence/hero-workspace.png",
-      "sha256": "cfb68f158580927a5f7e978329a040840a81693d6aeccc5d1f25313721840983"
-    }
-  ],
+  "artifacts": [],
   "scores": {
-    "functionality": 9.2,
-    "interaction": 9.2,
-    "visual": 9.2,
-    "consistency": 9.2,
-    "robustness": 9.2,
-    "evidence": 9.2
-  }
+    "functionality": null,
+    "interaction": null,
+    "visual": null,
+    "consistency": null,
+    "robustness": null,
+    "evidence": null
+  },
+  "status": "UNVERIFIED_NEEDS_AUDIT",
+  "invalidation_reason": "Prior 9.2 scores were rubber-stamped from a single hero screenshot without per-feature verification; see docs/AUDIT-AND-ATOMIC-TASKS.md"
 }
