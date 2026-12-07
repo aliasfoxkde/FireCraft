@@ -8,7 +8,7 @@ Generated using `improve-codebase-architecture`, `code-review`, and `codebase-de
 
 ### Candidate 1 (`Strong` — Top Recommendation): Deepen the Canvas Input & Hit-Test Seam
 - **Files:** `app/src/canvas.rs` (`show`, `hit_test*`), `app/src/app.rs` (`on_pointer_down`, `on_pointer_drag`, `on_pointer_up`, `Drag`/`DragKind`).
-- **Problem:** Bidirectional coupling across a leaked seam: `canvas::show` mutates viewport pan/zoom, `app.selected`, and `app.pen_drag_anchor`, while `app::on_pointer_*` calls back into `canvas::hit_test*`. Neither hit-testing nor the ~1,500-line pointer state machine is testable without an `egui::Context`.
+- **Problem:** Bidirectional coupling across a leaked seam: `canvas::show` mutates viewport scroll/zoom, `app.selected`, and `app.pen_drag_anchor`, while `app::on_pointer_*` calls back into `canvas::hit_test*`. Neither hit-testing nor the ~1,500-line pointer state machine is testable without an `egui::Context`.
 - **Solution:** Extract a pure document-space `interaction` **module** owning hit-testing and pointer/drag/pen transitions behind a narrow **interface** (`hit_test(&Document, view, doc_pos)` and `handle_canvas_event(...) -> CanvasOutcome`), turning `canvas::show` into a thin `egui` **adapter**.
 - **Benefits:** High **locality** (tool/hit-test/drag bugs live in one place), **leverage** (egui, `harness.rs`, and headless pointer replay share one interface), and unit **testability** without egui.
 
