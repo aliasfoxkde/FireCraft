@@ -895,8 +895,7 @@ impl FireCraft {
             update_status: format!("Current version: v{}", env!("CARGO_PKG_VERSION")),
             update_latest_version: None,
             update_release_url: Some(
-                "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest"
-                    .to_string(),
+                "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
             find_query: String::new(),
             replace_query: String::new(),
@@ -5258,6 +5257,15 @@ impl FireCraft {
     }
 
     pub fn check_for_updates(&mut self) {
+        fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
+            let clean = v.trim_start_matches('v').split(['-', '+']).next().unwrap_or("");
+            let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
+            (
+                parts.next().unwrap_or(0),
+                parts.next().unwrap_or(0),
+                parts.next().unwrap_or(0),
+            )
+        }
         let cur = env!("CARGO_PKG_VERSION");
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -5268,7 +5276,7 @@ impl FireCraft {
                 "6",
                 "-H",
                 "User-Agent: FireCraft-Updater",
-                "https://api.github.com/repos/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest",
+                "https://api.github.com/repos/aliasfoxkde/FireCraft/releases/latest",
             ]);
             #[cfg(target_os = "windows")]
             {
@@ -5280,16 +5288,16 @@ impl FireCraft {
                     let body = String::from_utf8_lossy(&out.stdout);
                     if let Some(tag) = crate::mcp::extract_json_str(&body, "tag_name") {
                         let url = crate::mcp::extract_json_str(&body, "html_url").unwrap_or_else(|| {
-                            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest".to_string()
+                            "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string()
                         });
                         let clean_tag = tag.trim_start_matches('v');
                         self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);
-                        if clean_tag == cur {
-                            self.update_status = format!("You are up to date (v{cur}).");
-                        } else {
+                        if parse_semver_tuple(clean_tag) > parse_semver_tuple(cur) {
                             self.update_status =
                                 format!("Update available: {tag} (installed: v{cur})");
+                        } else {
+                            self.update_status = format!("You are up to date (v{cur}).");
                         }
                     } else {
                         self.update_status =

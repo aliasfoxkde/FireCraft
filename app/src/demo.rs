@@ -306,7 +306,7 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
         Shape::Slice {
             min: cta_min,
             max: cta_max,
-            url: "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment".to_string(),
+            url: "https://github.com/aliasfoxkde/FireCraft".to_string(),
             alt: "Launch FireCraft".to_string(),
             target: "_blank".to_string(),
             format: "PNG32".to_string(),

@@ -48,3 +48,85 @@ html[data-color-scheme="light"] .download-file:hover { border-color: #c96d00; co
   .download-card { padding: 12px; gap: 9px; }
   .download-icon { width: 36px; height: 36px; border-radius: 8px; }
 }
+
+/* Full-width hero band, refined nav, multi-column footer & back-to-top */
+.nav { gap: 20px; }
+.hero-band {
+  width: 100%;
+  background: radial-gradient(900px 480px at 72% 45%, #ff8b2418, transparent 70%),
+              linear-gradient(180deg, #1b1e26 0%, var(--bg) 100%);
+  border-bottom: 1px solid #ffffff0d;
+}
+html[data-color-scheme="light"] .hero-band {
+  background: radial-gradient(900px 480px at 72% 45%, #ffb8662e, transparent 70%),
+              linear-gradient(180deg, #ece8e0 0%, var(--bg) 100%);
+  border-color: #d8d3ca;
+}
+.footer-band {
+  border-top: 1px solid var(--line);
+  background: #14161c;
+  padding: 52px 0 34px;
+}
+html[data-color-scheme="light"] .footer-band {
+  background: #ece8e0;
+}
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  gap: 36px;
+  padding-bottom: 34px;
+  border-bottom: 1px solid var(--line);
+}
+.footer-tagline {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 280px;
+  line-height: 1.7;
+}
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 12px;
+  color: #c4c6cc;
+}
+.footer-col h4 {
+  margin: 0 0 6px;
+  font: 700 11px "Space Grotesk", sans-serif;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.footer-col a:hover { color: var(--hot); }
+html[data-color-scheme="light"] .footer-col { color: #3d424b; }
+html[data-color-scheme="light"] .footer-col h4 { color: #874800; }
+.footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 22px;
+  flex-wrap: wrap;
+}
+.footer-bottom small { font-size: 11px; color: var(--muted); }
+.back-to-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 7px;
+  border: 1px solid #424752;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  background: #1d2028;
+}
+.back-to-top:hover { border-color: var(--hot); transform: translateY(-1px); }
+html[data-color-scheme="light"] .back-to-top { background: #fff; border-color: #c9c4ba; color: #874800; }
+@media (max-width: 850px) {
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 26px; }
+}
+@media (max-width: 560px) {
+  .footer-grid { grid-template-columns: 1fr; gap: 22px; }
+}

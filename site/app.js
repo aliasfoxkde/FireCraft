@@ -16,12 +16,12 @@ export function isTrustedDownloadUrl(url) {
 export const GROUP_ORDER = ["Windows", "macOS", "Linux", "Web / WASM", "CLI"];
 
 export const GROUP_ICONS = {
-  Windows: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.25z"/></svg>',
-  macOS: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="17" height="11" rx="1.6"/><path d="M2.5 19.5h19"/></svg>',
-  Linux: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3.5 3-3.5 3M12.5 15.5H17"/></svg>',
-  "Web / WASM": '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-5 5.5-5 11.5 0 17 5-5.5 5-11.5 0-17Z"/></svg>',
-  CLI: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 9.5 3 2.5-3 2.5M13 14.5h4"/></svg>',
-  "Release asset": '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9 9h6v2.5H9z"/></svg>',
+  Windows: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zm8.5-1.3L21 2.8v8.7h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21v8.7l-9.5-1.4z"/></svg>',
+  macOS: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.5 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2-1.5 2.5-.4 6.2 1 8.3.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7 1.3 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.2-.8-2.2-3.3M14.4 6.4c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2"/></svg>',
+  Linux: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.5c-2.3 0-3.8 1.9-3.8 4.4 0 1.1.3 2 .3 2.7-.9 1.3-2.5 3.4-2.5 5.6 0 1.6.7 2.8 1.7 3.4-.4.4-.7.9-.7 1.4 0 .8.9 1.5 2.2 1.5.9 0 1.6-.3 2-.8h1.6c.4.5 1.1.8 2 .8 1.3 0 2.2-.7 2.2-1.5 0-.5-.3-1-.7-1.4 1-.6 1.7-1.8 1.7-3.4 0-2.2-1.6-4.3-2.5-5.6 0-.7.3-1.6.3-2.7 0-2.5-1.5-4.4-3.8-4.4m-1.3 4.2a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4m2.6 0a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4M12 8.7c.9 0 1.8.4 1.8.9s-.9.9-1.8.9-1.8-.4-1.8-.9.9-.9 1.8-.9"/></svg>',
+  "Web / WASM": '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3.2 12h17.6M12 3c-4.5 5.5-4.5 12.5 0 18 4.5-5.5 4.5-12.5 0-18Z"/></svg>',
+  CLI: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7.5 9.5 3.5 2.5-3.5 2.5M12.5 14.5H17"/></svg>',
+  "Release asset": '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9 9h6v2.5H9z"/></svg>',
 };
 
 export function categorizeAsset(name) {

@@ -146,7 +146,7 @@ pub fn about_dialog(app: &mut FireCraft) {
                         ui.label(RichText::new("·").color(p.text_dim));
                         ui.hyperlink_to(
                             "Source & Releases",
-                            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment",
+                            "https://github.com/aliasfoxkde/FireCraft",
                         );
                     });
                     ui.add_space(10.0);
