@@ -47,6 +47,7 @@ make_set() {
   printf 'desktop\n' > "$dir/firecraft-${version}-linux-x86_64.tar.gz"
   printf 'cli\n' > "$dir/firecraft-cli-${version}-linux-x86_64.tar.gz"
   printf 'deb\n' > "$dir/firecraft_${version}_amd64.deb"
+  printf 'appimage\n' > "$dir/FireCraft-${version}-x86_64.AppImage"
   printf 'web\n' > "$dir/firecraft-web-${version}.zip"
   printf 'source\n' > "$dir/firecraft-${version}-source.tar.gz"
   printf 'sbom\n' > "$dir/firecraft-${version}-sbom.cdx.json"
@@ -61,6 +62,7 @@ make_set() {
       sha256sum "firecraft-${version}-linux-x86_64.tar.gz"
       sha256sum "firecraft-cli-${version}-linux-x86_64.tar.gz"
       sha256sum "firecraft_${version}_amd64.deb"
+      sha256sum "FireCraft-${version}-x86_64.AppImage"
       sha256sum "firecraft-web-${version}.zip"
       sha256sum "firecraft-${version}-source.tar.gz"
       sha256sum "firecraft-${version}-sbom.cdx.json"
@@ -81,6 +83,7 @@ make_set() {
       "firecraft-${version}-linux-x86_64.tar.gz:x86_64-unknown-linux-gnu" \
       "firecraft-cli-${version}-linux-x86_64.tar.gz:x86_64-unknown-linux-gnu" \
       "firecraft_${version}_amd64.deb:x86_64-unknown-linux-gnu" \
+      "FireCraft-${version}-x86_64.AppImage:x86_64-unknown-linux-gnu" \
       "MANIFEST.sha256:x86_64-unknown-linux-gnu" \
       "firecraft-web-${version}.zip:wasm32-unknown-unknown" \
       "firecraft-${version}-source.tar.gz:any" \
