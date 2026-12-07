@@ -251,6 +251,39 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     // that menu instead of immediately toggling it closed.
     let initial_open = app.active_menu;
     ui.horizontal(|ui| {
+        // CS6-inspired stylistic "Fc" brand tile (echoing Fireworks CS6's iconic "Fw" badge).
+        let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
+        {
+            let painter = ui.painter();
+            let bg = if fc_resp.hovered() {
+                Color32::from_rgb(255, 204, 48)
+            } else {
+                Color32::from_rgb(242, 183, 5)
+            };
+            painter.rect_filled(fc_rect, 3.0, bg);
+            painter.rect_stroke(
+                fc_rect,
+                3.0,
+                Stroke::new(1.0, Color32::from_rgb(176, 122, 0)),
+                egui::StrokeKind::Inside,
+            );
+            painter.text(
+                pos2(fc_rect.center().x, fc_rect.center().y - 0.5),
+                Align2::CENTER_CENTER,
+                "Fc",
+                FontId::new(12.5, egui::FontFamily::Proportional),
+                Color32::from_rgb(24, 22, 18),
+            );
+        }
+        if fc_resp
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(format!("FireCraft v{} — Welcome & Release Info", env!("CARGO_PKG_VERSION")))
+            .clicked()
+        {
+            app.show_welcome = true;
+        }
+        ui.add_space(2.0);
+
         // 10 Top-Level CS6 Menus with mnemonic underlines and keyboard/mouse focus
         ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
         for (i, (title, mnemonic_pos)) in MENU_TITLES.iter().enumerate() {
@@ -361,6 +394,19 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             // available from File, the tool rail, and the canvas footer. Demos and Palette stay
             // in the top row, while workspace selection uses a compact labeled control.
             ui.spacing_mut().item_spacing = Vec2::new(if compact_header { 4.0 } else { 8.0 }, 4.0);
+            // Intuitive Fullscreen toggle button (browser Fullscreen API + canvas focus).
+            let fs_btn = ui
+                .add_sized(
+                    [22.0, 20.0],
+                    egui::Button::new(if app.full_screen_canvas { "⤢" } else { "⛶" })
+                        .corner_radius(2.0),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Toggle Fullscreen (Tab / F11)");
+            if fs_btn.clicked() {
+                app.toggle_fullscreen(ui.ctx());
+            }
+
             egui::ComboBox::from_id_salt("workspace_mode_combo")
                 .width(if compact_header { 48.0 } else { 122.0 })
                 .selected_text(if compact_header {
@@ -378,6 +424,8 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         "All Panels Floating",
                         "Iconic Mode",
                         "Iconic Mode With Panel Names",
+                        "Tablet Mode",
+                        "Mobile Mode",
                         "Netbook Mode",
                     ] {
                         if ui
@@ -397,7 +445,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         )
                         .clicked()
                     {
-                        app.toggle_full_screen_canvas();
+                        app.toggle_fullscreen(ui.ctx());
                     }
                     ui.separator();
                     if ui.button("Save Current").clicked() {
@@ -425,19 +473,19 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     ui.label(egui::RichText::new("TUTORIALS").small().strong().color(p.accent));
                     ui.hyperlink_to(
                         "Getting Started",
-                        "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/blob/main/docs/tutorials/getting-started.md",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/getting-started.md",
                     );
                     ui.hyperlink_to(
                         "Drawing & Editing",
-                        "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/blob/main/docs/tutorials/drawing-and-editing.md",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/drawing-and-editing.md",
                     );
                     ui.hyperlink_to(
                         "Pages & States",
-                        "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/blob/main/docs/tutorials/pages-and-states.md",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/pages-and-states.md",
                     );
                     ui.hyperlink_to(
                         "Optimize & Export",
-                        "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/blob/main/docs/tutorials/optimize-and-export.md",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/optimize-and-export.md",
                     );
                 });
 
@@ -467,6 +515,33 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 });
 
+            if compact_header {
+                egui::ComboBox::from_id_salt("mobile_version_switcher")
+                    .width(66.0)
+                    .selected_text(format!("v{}", env!("CARGO_PKG_VERSION")))
+                    .show_ui(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new("SWITCH VERSION")
+                                .small()
+                                .strong()
+                                .color(p.accent),
+                        );
+                        ui.separator();
+                        for (label, url) in [
+                            ("v0.3.16 (Latest — Pages)", "https://firecraft-web.pages.dev/"),
+                            ("v0.3.16 (GitHub Pages)", "https://aliasfoxkde.github.io/FireCraft/app/"),
+                            ("v0.3.16 (Review Preview)", "https://wasm-review-v0-3-16.firecraft-web.pages.dev/"),
+                            ("v0.3.14 (Experiment)", "https://aliasfoxkde.github.io/FireCraft-CraftAnything-Experiment/"),
+                            ("All Releases…", "https://github.com/aliasfoxkde/FireCraft/releases"),
+                        ] {
+                            if ui.button(label).clicked() {
+                                app.navigate_or_open_version(url);
+                                ui.close();
+                            }
+                        }
+                    });
+            }
+
             if ui
                 .add_sized([64.0, 20.0], egui::Button::new("Palette").corner_radius(0.0))
                 .on_hover_text("Search commands, tools and panels (Ctrl+K / Ctrl+P)")
@@ -475,24 +550,55 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 app.show_command_palette = !app.show_command_palette;
             }
 
-            // GitHub link, just left of the dropdown menus.
-            let gh = ui.add_sized(
-                [if compact_header { 54.0 } else { 84.0 }, 20.0],
-                egui::Button::new(
-                    egui::RichText::new(if compact_header { "Git ↗" } else { "GitHub ↗" })
-                        .small()
-                        .strong()
-                        .color(p.text_dim),
+            // Icon-only GitHub repository link with accessible label and tooltip.
+            let (gh_rect, gh) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+            if ui.is_rect_visible(gh_rect) {
+                let painter = ui.painter();
+                if gh.hovered() {
+                    painter.rect_filled(gh_rect, 2.0, p.well);
+                    painter.rect_stroke(
+                        gh_rect,
+                        2.0,
+                        Stroke::new(1.0, p.stroke),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                let c = gh_rect.center();
+                let fg = if gh.hovered() { p.text } else { p.text_dim };
+                // Clean vector Octocat/GitHub mark silhouette: outer badge circle + inner head & ears
+                painter.circle_stroke(c, 7.2, Stroke::new(1.3, fg));
+                painter.circle_filled(pos2(c.x, c.y + 0.8), 3.4, fg);
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        pos2(c.x - 3.2, c.y - 1.4),
+                        pos2(c.x - 3.6, c.y - 4.0),
+                        pos2(c.x - 1.2, c.y - 2.6),
+                    ],
+                    fg,
+                    Stroke::NONE,
+                ));
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        pos2(c.x + 3.2, c.y - 1.4),
+                        pos2(c.x + 3.6, c.y - 4.0),
+                        pos2(c.x + 1.2, c.y - 2.6),
+                    ],
+                    fg,
+                    Stroke::NONE,
+                ));
+            }
+            gh.widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::Role::Button,
+                    true,
+                    "FireCraft on GitHub",
                 )
-                .corner_radius(0.0),
-            );
-            gh.clone()
+            });
+            let gh = gh
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text("https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment");
+                .on_hover_text("FireCraft on GitHub (https://github.com/aliasfoxkde/FireCraft)");
             if gh.clicked() {
-                app.open_external_url(
-                    "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment",
-                );
+                app.open_external_url("https://github.com/aliasfoxkde/FireCraft");
             }
         });
     });
@@ -560,13 +666,45 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "New…", "Ctrl+N") {
         app.open_new_document_dialog();
     }
-    if nav.row(ui, p, true, "New from Template…", "") {
-        app.create_template_document("Full_HD_1080p_Showcase", 1920.0, 1080.0);
-    }
+    ui.menu_button("    New from Template  ▸", |ui| {
+        for (label, name, w, h) in [
+            (
+                "Full HD Showcase (1920×1080)",
+                "Full_HD_1080p_Showcase",
+                1920.0,
+                1080.0,
+            ),
+            ("4K UHD Canvas (3840×2160)", "UHD_4K_Canvas", 3840.0, 2160.0),
+            (
+                "Web Hero Banner (1200×628)",
+                "Web_Hero_Banner",
+                1200.0,
+                628.0,
+            ),
+            (
+                "Mobile App Screen (390×844)",
+                "Mobile_Screen_390",
+                390.0,
+                844.0,
+            ),
+            (
+                "App Icon Master (1024×1024)",
+                "App_Icon_1024",
+                1024.0,
+                1024.0,
+            ),
+        ] {
+            if ui.button(label).clicked() {
+                app.create_template_document(name, w, h);
+                nav.closed = true;
+                ui.close();
+            }
+        }
+    });
     if nav.row(ui, p, true, "Open…", "Ctrl+O") {
         app.begin_file_dialog(FileMode::Open);
     }
-    ui.menu_button("Open Recent", |ui| {
+    ui.menu_button("    Open Recent  ▸", |ui| {
         if app.recent_files.is_empty() {
             ui.label(
                 egui::RichText::new("(No recent files)")
@@ -582,15 +720,14 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     .unwrap_or_else(|| path.display().to_string());
                 if ui.button(label).clicked() {
                     let _ = app.open_path(&path);
+                    nav.closed = true;
                     ui.close();
                 }
             }
         }
     });
     // Keep the CS6 menu position visible for parity, but do not imply that the
-    // separate Bridge application is integrated. This entry used to open the
-    // same FireCraft file browser as Open…, which looked like a working Bridge
-    // integration even though no Bridge process or protocol exists.
+    // separate Bridge application is integrated.
     nav.row(ui, p, false, "Browse in Bridge… (not available)", "");
     ui.separator();
     if nav.row(ui, p, true, "Close", "Ctrl+W") {
@@ -607,7 +744,9 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.begin_file_dialog(FileMode::Save);
     }
     if nav.row(ui, p, true, "Save a Copy…", "") {
-        app.begin_file_dialog(FileMode::Save);
+        let prev_path = app.current_path.clone();
+        app.begin_file_dialog(FileMode::Export);
+        app.current_path = prev_path;
     }
     if nav.row(ui, p, true, "Save All", "") {
         app.save_all_documents();
@@ -616,6 +755,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         && let Some(path) = app.current_path.clone()
     {
         let _ = app.open_path(&path);
+        app.status = "Reverted document to saved version".to_string();
     }
     ui.separator();
     if nav.row(ui, p, true, "Import…", "Ctrl+R") {
@@ -627,6 +767,10 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Image Preview (2-Up)…", "Ctrl+Shift+X") {
         app.view_mode = CanvasViewMode::TwoUp;
         app.status = "2-Up Image Preview enabled".to_string();
+    }
+    if nav.row(ui, p, true, "Image Preview (4-Up)…", "") {
+        app.view_mode = CanvasViewMode::FourUp;
+        app.status = "4-Up Image Preview enabled".to_string();
     }
     if nav.row(ui, p, true, "Export HTML5 + CSS…", "") {
         app.file_dialog_name = format!("index{}", app.html_setup.extension);
@@ -655,9 +799,12 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Welcome Screen…", "") {
         app.show_welcome = true;
     }
+    if nav.row(ui, p, true, "Install App (PWA)…", "") {
+        app.trigger_pwa_install();
+    }
     ui.separator();
     if nav.row(ui, p, true, "Exit", "Ctrl+Q") {
-        std::process::exit(0);
+        app.request_quit();
     }
 }
 
@@ -674,24 +821,42 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.redo_action();
     }
     ui.separator();
-    if nav.row(ui, p, true, "Insert New Layer", "") {
-        app.add_layer();
-    }
-    if nav.row(ui, p, true, "Insert New Page", "") {
-        app.add_page();
-    }
-    if nav.row(ui, p, true, "Insert New Animation State", "") {
-        app.add_state();
-    }
-    if nav.row(ui, p, has_sel, "Insert New Symbol…", "F8") {
-        app.convert_selection_to_symbol();
-    }
-    if nav.row(ui, p, true, "Insert Rectangular Slice", "") {
-        app.insert_slice(false);
-    }
-    if nav.row(ui, p, true, "Insert Hotspot", "") {
-        app.insert_slice(true);
-    }
+    ui.menu_button("    Insert  ▸", |ui| {
+        if ui.button("New Layer").clicked() {
+            app.add_layer();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui.button("New Page").clicked() {
+            app.add_page();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui.button("New Animation State").clicked() {
+            app.add_state();
+            nav.closed = true;
+            ui.close();
+        }
+        ui.separator();
+        if ui
+            .add_enabled(has_sel, egui::Button::new("New Symbol… (F8)"))
+            .clicked()
+        {
+            app.convert_selection_to_symbol();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui.button("Rectangular Slice").clicked() {
+            app.insert_slice(false);
+            nav.closed = true;
+            ui.close();
+        }
+        if ui.button("Hotspot").clicked() {
+            app.insert_slice(true);
+            nav.closed = true;
+            ui.close();
+        }
+    });
     if nav.row(ui, p, true, "Find and Replace…", "Ctrl+F") {
         app.show_find_replace = true;
     }
@@ -870,89 +1035,160 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         .selected_object()
         .is_some_and(|o| matches!(o.kind, crate::doc::Shape::Group { .. }));
 
-    if nav.row(ui, p, true, "Canvas Size…", "") {
-        app.open_canvas_size_dialog();
-    }
-    if nav.row(ui, p, true, "Fit Canvas", "Ctrl+Alt+F") {
-        app.fit_canvas_to_contents();
-    }
-    if nav.row(ui, p, true, "Rotate Canvas 90° CW", "") {
-        app.rotate_canvas_90();
-    }
-    if nav.row(
-        ui,
-        p,
-        has_sel,
-        "Animate Selection (3-Step Tween)…",
-        "Alt+Shift+F8",
-    ) {
-        app.tween_selected_across_states();
-    }
-    if nav.row(ui, p, has_sel, "Convert to Symbol…", "F8") {
-        app.convert_selection_to_symbol();
-    }
+    ui.menu_button("    Canvas  ▸", |ui| {
+        if ui.button("Canvas Size…").clicked() {
+            app.open_canvas_size_dialog();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui.button("Fit Canvas (Ctrl+Alt+F)").clicked() {
+            app.fit_canvas_to_contents();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui.button("Rotate Canvas 90° CW").clicked() {
+            app.rotate_canvas_90();
+            nav.closed = true;
+            ui.close();
+        }
+    });
+    ui.menu_button("    Symbol  ▸", |ui| {
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Convert to Symbol… (F8)"))
+            .clicked()
+        {
+            app.convert_selection_to_symbol();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Tween Instances (3-Step)…"))
+            .clicked()
+        {
+            app.tween_selected_across_states();
+            nav.closed = true;
+            ui.close();
+        }
+    });
     ui.separator();
-    if nav.row(ui, p, has_sel, "Lock / Unlock Selection", "Ctrl+Alt+L") {
-        app.toggle_lock_selection();
-    }
-    if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-        app.flatten_selected_to_bitmap();
-    }
-    if nav.row(ui, p, has_sel, "Merge Down", "Ctrl+E") {
-        app.flatten_selected_to_bitmap();
-    }
+    ui.menu_button("    Arrange  ▸", |ui| {
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Bring to Front (Ctrl+Shift+↑)"))
+            .clicked()
+        {
+            app.reorder_selected(true);
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Bring Forward (Ctrl+↑)"))
+            .clicked()
+        {
+            app.reorder_selected_step(true);
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Send Backward (Ctrl+↓)"))
+            .clicked()
+        {
+            app.reorder_selected_step(false);
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Send to Back (Ctrl+Shift+↓)"))
+            .clicked()
+        {
+            app.reorder_selected(false);
+            nav.closed = true;
+            ui.close();
+        }
+    });
+    ui.menu_button("    Align  ▸", |ui| {
+        for (op, lbl) in [
+            ("left", "Align Left"),
+            ("center_x", "Align Center Horizontal"),
+            ("right", "Align Right"),
+            ("top", "Align Top"),
+            ("center_y", "Align Center Vertical"),
+            ("bottom", "Align Bottom"),
+        ] {
+            if ui.add_enabled(has_sel, egui::Button::new(lbl)).clicked() {
+                app.align_selected_to_canvas(op);
+                nav.closed = true;
+                ui.close();
+            }
+        }
+    });
+    ui.menu_button("    Transform  ▸", |ui| {
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Rotate 90° CW (Ctrl+9)"))
+            .clicked()
+        {
+            app.rotate_90();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Rotate 90° CCW (Ctrl+7)"))
+            .clicked()
+        {
+            app.rotate_ccw_90();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Flip Horizontal"))
+            .clicked()
+        {
+            app.flip_horizontal();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Flip Vertical"))
+            .clicked()
+        {
+            app.flip_vertical();
+            nav.closed = true;
+            ui.close();
+        }
+    });
     ui.separator();
-    if nav.row(ui, p, has_sel, "Bring to Front", "Ctrl+Shift+Up") {
-        app.reorder_selected(true);
-    }
-    if nav.row(ui, p, has_sel, "Bring Forward", "Ctrl+Up") {
-        app.reorder_selected_step(true);
-    }
-    if nav.row(ui, p, has_sel, "Send Backward", "Ctrl+Down") {
-        app.reorder_selected_step(false);
-    }
-    if nav.row(ui, p, has_sel, "Send to Back", "Ctrl+Shift+Down") {
-        app.reorder_selected(false);
-    }
-    ui.separator();
-    if nav.row(ui, p, has_sel, "Rotate 90° CW", "Ctrl+9") {
-        app.rotate_90();
-    }
-    if nav.row(ui, p, has_sel, "Rotate 90° CCW", "Ctrl+7") {
-        app.rotate_ccw_90();
-    }
-    if nav.row(ui, p, has_sel, "Flip Horizontal", "") {
-        app.flip_horizontal();
-    }
-    if nav.row(ui, p, has_sel, "Flip Vertical", "") {
-        app.flip_vertical();
-    }
-    ui.separator();
+    ui.menu_button("    Combine Paths  ▸", |ui| {
+        for (op, lbl, needs_two) in [
+            ("join", "Join Paths (Ctrl+J)", false),
+            ("split", "Split Paths (Ctrl+Shift+J)", false),
+            ("union", "Union Paths", true),
+            ("intersect", "Intersect Paths", true),
+            ("punch", "Punch Paths", true),
+            ("crop", "Crop Paths", true),
+        ] {
+            let enabled = if needs_two { multi_sel } else { has_sel };
+            if ui.add_enabled(enabled, egui::Button::new(lbl)).clicked() {
+                app.combine_paths_op(op);
+                nav.closed = true;
+                ui.close();
+            }
+        }
+    });
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
         app.convert_selected_to_path();
     }
-    if nav.row(ui, p, has_sel, "Join Paths", "Ctrl+J") {
-        app.combine_paths_op("join");
-    }
-    if nav.row(ui, p, has_sel, "Split Paths", "Ctrl+Shift+J") {
-        app.combine_paths_op("split");
-    }
-    if nav.row(ui, p, multi_sel, "Union Paths", "") {
-        app.combine_paths_op("union");
-    }
-    if nav.row(ui, p, multi_sel, "Intersect Paths", "") {
-        app.combine_paths_op("intersect");
-    }
-    if nav.row(ui, p, multi_sel, "Punch Paths", "") {
-        app.combine_paths_op("punch");
-    }
-    if nav.row(ui, p, multi_sel, "Crop Paths", "") {
-        app.combine_paths_op("crop");
+    if nav.row(ui, p, has_sel, "Simplify Path", "") {
+        app.simplify_selected_path();
     }
     if nav.row(ui, p, has_sel, "Snap To Pixel", "") {
         app.snap_selected_to_pixel();
     }
     ui.separator();
+    if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+        app.flatten_selected_to_bitmap();
+    }
+    if nav.row(ui, p, has_sel, "Lock / Unlock Selection", "Ctrl+Alt+L") {
+        app.toggle_lock_selection();
+    }
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
         app.group_selected();
     }

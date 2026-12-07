@@ -88,21 +88,34 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     let mut open = app.ai_chat_open;
     let p = app.palette;
     let center = app.ctx.content_rect().center();
+    let screen = app.ctx.content_rect();
+    let win_h = (screen.height() - 80.0).clamp(300.0, 500.0);
+    let scroll_h = (win_h - 210.0).clamp(120.0, 260.0);
+    let default_pos = egui::pos2(
+        (center.x - 220.0).clamp(screen.left() + 12.0, (screen.right() - 460.0).max(12.0)),
+        (center.y - win_h * 0.5).clamp(
+            screen.top() + 32.0,
+            (screen.bottom() - win_h - 12.0).max(32.0),
+        ),
+    );
     let mut send_now = false;
     let mut clear_now = false;
     let mut open_settings = false;
     let mut open_mcp = false;
+    app.poll_ai();
     let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
     egui::Window::new("AI Chat")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
         .movable(true)
-        .default_width(470.0)
-        .default_height(560.0)
-        .min_width(360.0)
-        .min_height(380.0)
-        .default_pos(center + Vec2::new(140.0, -40.0))
+        .constrain(true)
+        .default_width(450.0)
+        .default_height(win_h)
+        .min_width(340.0)
+        .min_height(300.0)
+        .max_height(win_h)
+        .default_pos(default_pos)
         .show(&app.ctx.clone(), |ui| {
             // Options row: endpoint settings, live MCP console, MCP config copy.
             ui.horizontal(|ui| {
@@ -143,6 +156,7 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
             ui.label(RichText::new("TRANSCRIPT").small().strong().color(p.text_dim));
             egui::ScrollArea::vertical()
                 .id_salt("ai_chat_scroll")
+                .max_height(scroll_h)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     if app.ai_chat_messages.is_empty() {

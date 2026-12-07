@@ -418,6 +418,7 @@ pub enum DragKind {
     Pan,
     Paint,
     Lasso,
+    KnifeCut,
 }
 
 pub struct Drag {
@@ -486,6 +487,13 @@ pub enum ToolsDockMode {
     Left,
     Right,
     Floating,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum BrushShape {
+    #[default]
+    Round,
+    Square,
 }
 
 pub struct FireCraft {
@@ -616,10 +624,22 @@ pub struct FireCraft {
     /// the next canvas frame, after `canvas_size` is set to the live rect, so the fit always
     /// uses the real available size. Also set on launch so the canvas opens fitted.
     pub pending_fit: bool,
+    pub viewport_preset_initialized: bool,
+    pub last_viewport_size: Option<Vec2>,
     pub cursor_doc_pos: Option<Vec2>,
     pub brush_size: f32,
+    /// Soft edge width as a fraction of the brush radius (0 = hard edge).
+    pub brush_feather: f32,
+    /// Brush stroke opacity in 0.0..=1.0.
+    pub brush_opacity: f32,
+    pub brush_shape: BrushShape,
     /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
     pub eraser_feather: f32,
+    pub eraser_shape: BrushShape,
+    /// Sampled clone source point for the Rubber Stamp tool (Alt+Click).
+    pub stamp_source: Option<Vec2>,
+    /// Offset between destination cursor and clone source during a Stamp stroke.
+    pub stamp_offset: Option<Vec2>,
     pub grid_size: f32,
     pub polygon_sides: u32,
     pub star_ratio: f32,
@@ -826,6 +846,8 @@ impl FireCraft {
             show_guides: true,
             show_slices: true,
             pending_fit: true,
+            viewport_preset_initialized: false,
+            last_viewport_size: None,
             infinite_canvas: false,
             onion_skin: false,
             align_to_canvas: false,
@@ -834,7 +856,13 @@ impl FireCraft {
             canvas_size: Vec2::new(980.0, 660.0),
             cursor_doc_pos: None,
             brush_size: constants::BRUSH_SIZE_DEFAULT,
+            brush_feather: 0.25,
+            brush_opacity: 1.0,
+            brush_shape: BrushShape::Round,
             eraser_feather: 0.2,
+            eraser_shape: BrushShape::Round,
+            stamp_source: None,
+            stamp_offset: None,
             grid_size: 20.0,
             polygon_sides: 5,
             star_ratio: 0.48,
@@ -1193,14 +1221,14 @@ impl FireCraft {
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
-                self.tools_collapsed = false;
+                self.tools_collapsed = true;
                 self.tools_zone = ToolsDockMode::Left;
                 self.show_right_dock = true;
                 self.right_dock_collapsed = true;
                 self.right_dock_zone = ToolsDockMode::Right;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
+                self.bottom_collapsed = true;
                 self.panel_groups = Self::default_panel_groups();
                 self.status =
                     "Workspace set to Iconic Mode (click any dock icon to open flyout, or << to expand)"
@@ -1210,14 +1238,14 @@ impl FireCraft {
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
-                self.tools_collapsed = false;
+                self.tools_collapsed = true;
                 self.tools_zone = ToolsDockMode::Left;
                 self.show_right_dock = true;
                 self.right_dock_collapsed = true;
                 self.right_dock_zone = ToolsDockMode::Right;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
+                self.bottom_collapsed = true;
                 self.panel_groups = Self::default_panel_groups();
                 self.status =
                     "Workspace set to Iconic Mode With Panel Names (click any row or << to expand)"
@@ -1231,7 +1259,38 @@ impl FireCraft {
                 self.show_right_dock = false;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = false;
+                self.pending_fit = true;
                 self.status = "Workspace set to Netbook Mode".to_string();
+            }
+            "Tablet Mode" => {
+                self.full_screen_canvas = false;
+                self.show_main_toolbar = true;
+                self.show_tools_dock = true;
+                self.tools_collapsed = true;
+                self.tools_zone = ToolsDockMode::Left;
+                self.show_right_dock = true;
+                self.right_dock_collapsed = true;
+                self.right_dock_zone = ToolsDockMode::Right;
+                self.iconic_flyout_panel = None;
+                self.show_bottom_inspector = true;
+                self.bottom_collapsed = true;
+                self.pending_fit = true;
+                self.status =
+                    "Workspace set to Tablet Mode (compact rail + iconic drawer)".to_string();
+            }
+            "Mobile Mode" => {
+                self.full_screen_canvas = false;
+                self.show_main_toolbar = false;
+                self.show_tools_dock = true;
+                self.tools_collapsed = true;
+                self.tools_zone = ToolsDockMode::Left;
+                self.show_right_dock = false;
+                self.right_dock_collapsed = true;
+                self.iconic_flyout_panel = None;
+                self.show_bottom_inspector = false;
+                self.pending_fit = true;
+                self.status =
+                    "Workspace set to Mobile Mode (max canvas + compact tools)".to_string();
             }
             "Full Screen" => {
                 self.full_screen_canvas = false;
@@ -2085,6 +2144,14 @@ impl FireCraft {
             self.finish_pen_path(true);
             return;
         }
+        let dup_tol = 2.0 / self.doc.zoom.max(0.1);
+        if self
+            .pen_nodes
+            .last()
+            .is_some_and(|last| (*last - doc_pos).length() <= dup_tol)
+        {
+            return;
+        }
         self.pen_nodes.push(doc_pos);
         self.pen_handles.push(PathHandles::default());
         self.status = if self.pen_nodes.len() == 1 {
@@ -2257,7 +2324,7 @@ impl FireCraft {
         // geometry and would make brush and eraser dabs jump to nearby guides.
         let doc_pos = if matches!(
             self.tool,
-            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Freeform | Tool::Lasso
+            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
         ) {
             raw_doc_pos
         } else {
@@ -2530,13 +2597,13 @@ impl FireCraft {
                 }
             }
             Tool::Knife => {
-                if self.selected.is_none()
-                    && let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos)
-                {
-                    self.selected_layer = layer;
-                    self.select_single(Some(index));
-                }
-                self.split_selected_path();
+                self.drag = Some(Drag {
+                    kind: DragKind::KnifeCut,
+                    start: doc_pos,
+                    current: doc_pos,
+                    orig_bounds: None,
+                    path: vec![],
+                });
             }
             Tool::Text => {
                 self.push_undo("Add Text");
@@ -2595,27 +2662,29 @@ impl FireCraft {
             }
             Tool::Fill => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                    if self.selected.is_some() && !self.is_selected(index) {
+                        // When an object is already selected, only fill it if clicked; do not
+                        // unexpectedly switch and fill another object or the whole page.
+                        self.status =
+                            "Click inside the selected object to fill it (or deselect first)"
+                                .to_string();
+                        return;
+                    }
                     self.selected_layer = layer;
-                    self.selected = Some(index);
+                    self.select_single(Some(index));
                     self.push_undo("Fill Object");
                     self.set_selected_fill(Some(self.fill));
                     self.status = "Filled selected object".to_string();
+                } else if self.selected.is_some() || !self.selected_set.is_empty() {
+                    self.status = "Click inside the selected object to fill it (or deselect first)"
+                        .to_string();
                 } else {
-                    self.push_undo("Fill Canvas");
-                    let (pw, ph) = (self.doc.page().width, self.doc.page().height);
-                    let obj = Obj::new(
-                        Shape::Rect {
-                            min: Vec2::ZERO,
-                            max: Vec2::new(pw, ph),
-                            corner_radius: 0.0,
-                            filled: true,
-                        },
-                        Some(self.fill),
-                        None,
-                    );
-                    let index = self.push_object(obj);
-                    self.selected = Some(index);
-                    self.status = "Filled page background".to_string();
+                    self.push_undo("Fill Canvas Background");
+                    let fill = self.fill;
+                    self.doc.page_mut().bg_color = fill;
+                    self.doc.page_mut().sync_state();
+                    self.textures.clear();
+                    self.status = "Filled canvas background".to_string();
                 }
             }
             Tool::Gradient => {
@@ -2642,7 +2711,19 @@ impl FireCraft {
                     });
                 }
             }
-            Tool::Brush | Tool::Pencil | Tool::Freeform => {
+            Tool::Brush => {
+                self.push_undo("Brush Stroke");
+                self.ensure_bitmap_target_at(doc_pos);
+                self.paint_brush_at(doc_pos);
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: doc_pos,
+                    current: doc_pos,
+                    orig_bounds: None,
+                    path: vec![doc_pos],
+                });
+            }
+            Tool::Pencil | Tool::Freeform => {
                 self.push_undo("Paint");
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
@@ -2666,15 +2747,30 @@ impl FireCraft {
                 });
             }
             Tool::Stamp => {
-                if self.selected.is_some() {
-                    self.duplicate_selected();
-                    if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
-                        let size = hi - lo;
-                        self.set_selected_bounds(doc_pos - size * 0.5, doc_pos + size * 0.5);
-                    }
-                    self.status = "Stamped clone at cursor".to_string();
+                if alt {
+                    self.stamp_source = Some(doc_pos);
+                    self.stamp_offset = None;
+                    self.status = format!(
+                        "Rubber Stamp source set at ({:.0}, {:.0}) — drag to clone pixels",
+                        doc_pos.x, doc_pos.y
+                    );
+                } else if let Some(src) = self.stamp_source {
+                    self.push_undo("Rubber Stamp");
+                    let offset = src - doc_pos;
+                    self.stamp_offset = Some(offset);
+                    self.ensure_bitmap_target_at(doc_pos);
+                    self.stamp_at(doc_pos, offset);
+                    self.drag = Some(Drag {
+                        kind: DragKind::Paint,
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![doc_pos],
+                    });
                 } else {
-                    self.status = "Select an object first to stamp clones".to_string();
+                    self.status =
+                        "Alt+Click on a bitmap to set the Rubber Stamp clone source first"
+                            .to_string();
                 }
             }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
@@ -2705,6 +2801,7 @@ impl FireCraft {
     fn erase_at(&mut self, doc_pos: Vec2) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
         let feather = self.eraser_feather.clamp(0.0, 1.0);
+        let shape = self.eraser_shape;
         let layer = self.selected_layer;
         let page = self.doc.page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -2750,7 +2847,10 @@ impl FireCraft {
             {
                 let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
                 let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
-                let distance = dx.hypot(dy);
+                let distance = match shape {
+                    BrushShape::Round => dx.hypot(dy),
+                    BrushShape::Square => dx.abs().max(dy.abs()),
+                };
                 if distance > radius {
                     continue;
                 }
@@ -2784,6 +2884,241 @@ impl FireCraft {
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
             self.erase_at(from + (to - from) * t);
+        }
+    }
+
+    fn ensure_bitmap_target_at(&mut self, doc_pos: Vec2) {
+        if self.bitmap_target_at(doc_pos) {
+            return;
+        }
+        let (pw, ph) = (
+            self.doc.page().width.round().clamp(1.0, 4096.0) as usize,
+            self.doc.page().height.round().clamp(1.0, 4096.0) as usize,
+        );
+        let mut obj = Obj::new(
+            Shape::Bitmap {
+                at: Vec2::ZERO,
+                pixels: vec![0u8; pw * ph * 4],
+                size: Vec2::new(pw as f32, ph as f32),
+                pixel_size: Vec2::new(pw as f32, ph as f32),
+            },
+            None,
+            None,
+        );
+        obj.name = format!("Paint Layer ({pw}×{ph})");
+        let idx = self.push_object(obj);
+        self.select_single(Some(idx));
+    }
+
+    fn paint_brush_at(&mut self, doc_pos: Vec2) -> bool {
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let feather = self.brush_feather.clamp(0.0, 1.0);
+        let opacity = self.brush_opacity.clamp(0.01, 1.0);
+        let shape = self.brush_shape;
+        let fill = self.fill;
+        let layer = self.selected_layer;
+        let page = self.doc.page_mut();
+        let Some(layer_ref) = page.layers.get_mut(layer) else {
+            return false;
+        };
+        if !layer_ref.visible || layer_ref.locked {
+            return false;
+        }
+        let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+                })
+                && !obj.locked
+                && obj.visible
+        }) else {
+            return false;
+        };
+        let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
+        let Shape::Bitmap {
+            at, pixels, size, ..
+        } = &mut obj.kind
+        else {
+            return false;
+        };
+        let pixel_w = pixel_size.x as usize;
+        let pixel_h = pixel_size.y as usize;
+        if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
+            return false;
+        }
+        let px_per_doc_x = pixel_w as f32 / size.x;
+        let px_per_doc_y = pixel_h as f32 / size.y;
+        let center_x = (doc_pos.x - at.x) * px_per_doc_x;
+        let center_y = (doc_pos.y - at.y) * px_per_doc_y;
+        let radius_x = (radius * px_per_doc_x).ceil() as isize;
+        let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let src_a = (fill.a() as f32 / 255.0) * opacity;
+        let [sr, sg, sb, _] = fill.to_srgba_unmultiplied();
+        let mut changed = false;
+        for y in (center_y.floor() as isize - radius_y).max(0)
+            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
+        {
+            for x in (center_x.floor() as isize - radius_x).max(0)
+                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
+            {
+                let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
+                let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let distance = match shape {
+                    BrushShape::Round => dx.hypot(dy),
+                    BrushShape::Square => dx.abs().max(dy.abs()),
+                };
+                if distance > radius {
+                    continue;
+                }
+                let falloff = if feather <= f32::EPSILON {
+                    1.0
+                } else {
+                    let inner = radius * (1.0 - feather);
+                    let t =
+                        ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
+                    1.0 - t * t * (3.0 - 2.0 * t)
+                };
+                let sa = (src_a * falloff).clamp(0.0, 1.0);
+                if sa <= 0.0 {
+                    continue;
+                }
+                let idx = (y as usize * pixel_w + x as usize) * 4;
+                let da = pixels[idx + 3] as f32 / 255.0;
+                let out_a = sa + da * (1.0 - sa);
+                if out_a > 0.0 {
+                    let blend = |s: u8, d: u8| -> u8 {
+                        (((s as f32 * sa) + (d as f32 * da * (1.0 - sa))) / out_a)
+                            .round()
+                            .clamp(0.0, 255.0) as u8
+                    };
+                    pixels[idx] = blend(sr, pixels[idx]);
+                    pixels[idx + 1] = blend(sg, pixels[idx + 1]);
+                    pixels[idx + 2] = blend(sb, pixels[idx + 2]);
+                    pixels[idx + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            page.sync_state();
+            self.textures.clear();
+        }
+        changed
+    }
+
+    fn paint_brush_segment(&mut self, from: Vec2, to: Vec2) {
+        let distance = (to - from).length();
+        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let steps = (distance / spacing).ceil().max(1.0) as usize;
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            self.paint_brush_at(from + (to - from) * t);
+        }
+    }
+
+    fn stamp_at(&mut self, doc_pos: Vec2, offset: Vec2) -> bool {
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let feather = self.brush_feather.clamp(0.0, 1.0);
+        let layer = self.selected_layer;
+        let page = self.doc.page_mut();
+        let Some(layer_ref) = page.layers.get_mut(layer) else {
+            return false;
+        };
+        if !layer_ref.visible || layer_ref.locked {
+            return false;
+        }
+        let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+                })
+                && !obj.locked
+                && obj.visible
+        }) else {
+            return false;
+        };
+        let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
+        let Shape::Bitmap {
+            at, pixels, size, ..
+        } = &mut obj.kind
+        else {
+            return false;
+        };
+        let pixel_w = pixel_size.x as usize;
+        let pixel_h = pixel_size.y as usize;
+        if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
+            return false;
+        }
+        let snapshot = pixels.clone();
+        let px_per_doc_x = pixel_w as f32 / size.x;
+        let px_per_doc_y = pixel_h as f32 / size.y;
+        let center_x = (doc_pos.x - at.x) * px_per_doc_x;
+        let center_y = (doc_pos.y - at.y) * px_per_doc_y;
+        let off_px_x = offset.x * px_per_doc_x;
+        let off_px_y = offset.y * px_per_doc_y;
+        let radius_x = (radius * px_per_doc_x).ceil() as isize;
+        let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let mut changed = false;
+        for y in (center_y.floor() as isize - radius_y).max(0)
+            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
+        {
+            for x in (center_x.floor() as isize - radius_x).max(0)
+                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
+            {
+                let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
+                let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let distance = dx.hypot(dy);
+                if distance > radius {
+                    continue;
+                }
+                let sx = (x as f32 + off_px_x).round() as isize;
+                let sy = (y as f32 + off_px_y).round() as isize;
+                if sx < 0 || sy < 0 || sx >= pixel_w as isize || sy >= pixel_h as isize {
+                    continue;
+                }
+                let falloff = if feather <= f32::EPSILON {
+                    1.0
+                } else {
+                    let inner = radius * (1.0 - feather);
+                    let t =
+                        ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
+                    1.0 - t * t * (3.0 - 2.0 * t)
+                };
+                let sidx = (sy as usize * pixel_w + sx as usize) * 4;
+                let didx = (y as usize * pixel_w + x as usize) * 4;
+                let sa = (snapshot[sidx + 3] as f32 / 255.0) * falloff;
+                if sa <= 0.0 {
+                    continue;
+                }
+                let da = pixels[didx + 3] as f32 / 255.0;
+                let out_a = sa + da * (1.0 - sa);
+                if out_a > 0.0 {
+                    for c in 0..3 {
+                        pixels[didx + c] = (((snapshot[sidx + c] as f32 * sa)
+                            + (pixels[didx + c] as f32 * da * (1.0 - sa)))
+                            / out_a)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                    }
+                    pixels[didx + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            page.sync_state();
+            self.textures.clear();
+        }
+        changed
+    }
+
+    fn stamp_segment(&mut self, from: Vec2, to: Vec2, offset: Vec2) {
+        let distance = (to - from).length();
+        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let steps = (distance / spacing).ceil().max(1.0) as usize;
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            self.stamp_at(from + (to - from) * t, offset);
         }
     }
 
@@ -2950,7 +3285,7 @@ impl FireCraft {
     pub fn on_pointer_drag(&mut self, raw_doc_pos: Vec2, shift: bool) {
         let doc_pos = if matches!(
             self.tool,
-            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Freeform | Tool::Lasso
+            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
         ) {
             raw_doc_pos
         } else {
@@ -3204,6 +3539,12 @@ impl FireCraft {
                     drag.path.push(doc_pos);
                     if self.tool == Tool::Eraser {
                         self.erase_segment(previous, doc_pos);
+                    } else if self.tool == Tool::Brush {
+                        self.paint_brush_segment(previous, doc_pos);
+                    } else if self.tool == Tool::Stamp
+                        && let Some(offset) = self.stamp_offset
+                    {
+                        self.stamp_segment(previous, doc_pos, offset);
                     }
                 }
             }
@@ -3398,17 +3739,21 @@ impl FireCraft {
                 self.selected = Some(index);
                 self.status = format!("{} created", self.tool.name());
             }
-            DragKind::Paint if drag.path.len() >= 2 && self.tool != Tool::Eraser => {
+            DragKind::Paint
+                if drag.path.len() >= 2
+                    && !matches!(self.tool, Tool::Eraser | Tool::Brush | Tool::Stamp) =>
+            {
                 let (stroke, width) = if self.tool == Tool::Freeform {
                     (self.stroke, 1.0)
                 } else {
                     (self.fill, self.brush_size.max(1.0))
                 };
+                let handle_count = drag.path.len();
                 let mut obj = Obj::new(
                     Shape::Path {
                         points: drag.path,
                         closed: false,
-                        handles: vec![],
+                        handles: vec![PathHandles::default(); handle_count],
                     },
                     None,
                     Some(stroke),
@@ -3421,6 +3766,19 @@ impl FireCraft {
                 } else {
                     "Brush stroke added".to_string()
                 };
+            }
+            DragKind::KnifeCut => {
+                if (doc_pos - drag.start).length() >= 4.0 {
+                    self.knife_cut_along_segment(drag.start, doc_pos);
+                } else {
+                    if self.selected.is_none()
+                        && let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos)
+                    {
+                        self.selected_layer = layer;
+                        self.select_single(Some(index));
+                    }
+                    self.split_selected_path();
+                }
             }
             _ => {}
         }
@@ -4915,10 +5273,62 @@ impl FireCraft {
         }
     }
 
+    pub fn toggle_fullscreen(&mut self, ctx: &Context) {
+        self.toggle_full_screen_canvas();
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(w) = web_sys::window() {
+                if let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftToggleFullscreen"),
+                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
+                {
+                    let _ = func.call0(&w);
+                }
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = ctx;
+        }
+    }
+
+    pub fn trigger_pwa_install(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(w) = web_sys::window() {
+                if let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftInstallPwa"),
+                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
+                {
+                    let _ = func.call0(&w);
+                    self.status = "Requested browser PWA install prompt".to_string();
+                    return;
+                }
+            }
+        }
+        self.status = "Install FireCraft via your browser's Add to Home Screen / Install App menu"
+            .to_string();
+    }
+
+    pub fn navigate_or_open_version(&self, url: &str) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(w) = web_sys::window() {
+                if w.location().set_href(url).is_ok() {
+                    return;
+                }
+            }
+        }
+        self.open_external_url(url);
+    }
+
     pub fn open_update_release_page(&self) {
-        let url = self.update_release_url.as_deref().unwrap_or(
-            "https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/releases/latest",
-        );
+        let url = self
+            .update_release_url
+            .as_deref()
+            .unwrap_or("https://github.com/aliasfoxkde/FireCraft/releases/latest");
         self.open_external_url(url);
     }
 
@@ -6721,11 +7131,208 @@ mod tests {
     }
 
     #[test]
+    fn tablet_and_mobile_presets_configure_touch_friendly_docks() {
+        let mut app = FireCraft::new(None);
+        app.apply_workspace_preset("Tablet Mode");
+        assert_eq!(app.workspace_preset, "Tablet Mode");
+        assert!(app.tools_collapsed);
+        assert!(app.right_dock_collapsed);
+        assert!(app.bottom_collapsed);
+        assert!(app.pending_fit);
+
+        app.apply_workspace_preset("Mobile Mode");
+        assert_eq!(app.workspace_preset, "Mobile Mode");
+        assert!(!app.show_main_toolbar);
+        assert!(!app.show_right_dock);
+        assert!(!app.show_bottom_inspector);
+        assert!(app.tools_collapsed);
+        assert!(app.pending_fit);
+    }
+
+    #[test]
     fn host_apply_catalog_command_replies_ok() {
         let mut app = FireCraft::new(None);
         let request = apply_request("view.fitInWindow", serde_json::json!({}));
         let reply = app.handle_host_request(&request);
         assert!(reply.ok, "{:?}", reply.error);
+    }
+
+    #[test]
+    fn brush_paints_raster_bitmap_with_feather_and_opacity_instead_of_vector_path() {
+        let mut app = FireCraft::new(None);
+        app.set_tool(Tool::Brush);
+        app.fill = Color32::from_rgb(200, 40, 20);
+        app.brush_size = 10.0;
+        app.brush_feather = 0.0;
+        app.brush_opacity = 0.5;
+        let before = app.doc.page().layers[0].objects.len();
+
+        app.on_pointer_down(
+            Vec2::new(20.0, 20.0),
+            Vec2::new(20.0, 20.0),
+            false,
+            false,
+            false,
+        );
+        if let Shape::Bitmap {
+            pixels, pixel_size, ..
+        } = &app.doc.page().layers[0].objects.last().unwrap().kind
+        {
+            let pw = pixel_size.x as usize;
+            let idx = (20 * pw + 20) * 4;
+            assert!(
+                pixels[idx + 3] > 100 && pixels[idx + 3] < 160,
+                "single dab alpha={}",
+                pixels[idx + 3]
+            );
+        }
+        app.on_pointer_drag(Vec2::new(30.0, 20.0), false);
+        app.on_pointer_up(Vec2::new(30.0, 20.0), false);
+
+        assert_eq!(app.doc.page().layers[0].objects.len(), before + 1);
+        let created = app.doc.page().layers[0].objects.last().unwrap();
+        assert!(
+            matches!(created.kind, Shape::Bitmap { .. }),
+            "Brush must paint raster pixels, not create a vector Shape::Path"
+        );
+        if let Shape::Bitmap {
+            pixels, pixel_size, ..
+        } = &created.kind
+        {
+            let pw = pixel_size.x as usize;
+            let idx = (20 * pw + 30) * 4;
+            assert!(
+                pixels[idx + 3] > 100,
+                "stroke end alpha={}",
+                pixels[idx + 3]
+            );
+        }
+    }
+
+    #[test]
+    fn eraser_square_shape_erases_corners_within_half_width() {
+        let mut app = FireCraft::new(None);
+        let mut pixels = vec![255u8; 20 * 20 * 4];
+        let bmp = Obj::new(
+            Shape::Bitmap {
+                at: Vec2::ZERO,
+                pixels: std::mem::take(&mut pixels),
+                size: Vec2::new(20.0, 20.0),
+                pixel_size: Vec2::new(20.0, 20.0),
+            },
+            None,
+            None,
+        );
+        let idx = app.push_object(bmp);
+        app.select_single(Some(idx));
+        app.set_tool(Tool::Eraser);
+        app.brush_size = 8.0;
+        app.eraser_feather = 0.0;
+        app.eraser_shape = BrushShape::Square;
+
+        app.erase_at(Vec2::new(10.0, 10.0));
+        if let Shape::Bitmap { pixels, .. } = &app.doc.page().layers[0].objects[idx].kind {
+            // (13, 13) is dx=3.5, dy=3.5 => hypot=4.95 (>4.0 round) but max=3.5 (<=4.0 square)
+            let corner_alpha = pixels[(13 * 20 + 13) * 4 + 3];
+            assert_eq!(corner_alpha, 0);
+        }
+    }
+
+    #[test]
+    fn rubber_stamp_clones_pixels_from_alt_click_source_without_duplicating_object() {
+        let mut app = FireCraft::new(None);
+        let mut pixels = vec![0u8; 40 * 40 * 4];
+        for y in 4..12 {
+            for x in 4..12 {
+                let i = (y * 40 + x) * 4;
+                pixels[i] = 10;
+                pixels[i + 1] = 200;
+                pixels[i + 2] = 30;
+                pixels[i + 3] = 255;
+            }
+        }
+        let bmp = Obj::new(
+            Shape::Bitmap {
+                at: Vec2::ZERO,
+                pixels,
+                size: Vec2::new(40.0, 40.0),
+                pixel_size: Vec2::new(40.0, 40.0),
+            },
+            None,
+            None,
+        );
+        let idx = app.push_object(bmp);
+        app.select_single(Some(idx));
+        app.set_tool(Tool::Stamp);
+        app.brush_size = 6.0;
+        app.brush_feather = 0.0;
+        let count_before = app.doc.page().layers[0].objects.len();
+
+        // Alt+Click samples at (8, 8)
+        app.on_pointer_down(Vec2::new(8.0, 8.0), Vec2::new(8.0, 8.0), true, false, false);
+        // Click at (28, 28) clones pixels without duplicating the object
+        app.on_pointer_down(
+            Vec2::new(28.0, 28.0),
+            Vec2::new(28.0, 28.0),
+            false,
+            false,
+            false,
+        );
+        app.on_pointer_up(Vec2::new(28.0, 28.0), false);
+
+        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
+        if let Shape::Bitmap { pixels, .. } = &app.doc.page().layers[0].objects[idx].kind {
+            let dst = (28 * 40 + 28) * 4;
+            assert_eq!(pixels[dst + 1], 200);
+            assert_eq!(pixels[dst + 3], 255);
+        }
+    }
+
+    #[test]
+    fn paint_bucket_respects_selection_and_does_not_paint_page_when_object_selected() {
+        let mut app = FireCraft::new(None);
+        let idx = app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(10.0, 10.0),
+                max: Vec2::new(50.0, 50.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::BLACK),
+            None,
+        ));
+        app.select_single(Some(idx));
+        app.set_tool(Tool::Fill);
+        app.fill = Color32::from_rgb(0, 120, 255);
+        let count_before = app.doc.page().layers[0].objects.len();
+
+        // Clicking outside with an object selected must NOT create a full-page rect
+        app.on_pointer_down(
+            Vec2::new(900.0, 900.0),
+            Vec2::new(900.0, 900.0),
+            false,
+            false,
+            false,
+        );
+        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
+        assert_eq!(
+            app.doc.page().layers[0].objects[idx].fill,
+            Some(Color32::BLACK)
+        );
+
+        // Clicking inside the selected object fills ONLY that object
+        app.on_pointer_down(
+            Vec2::new(25.0, 25.0),
+            Vec2::new(25.0, 25.0),
+            false,
+            false,
+            false,
+        );
+        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
+        assert_eq!(
+            app.doc.page().layers[0].objects[idx].fill,
+            Some(Color32::from_rgb(0, 120, 255))
+        );
     }
 
     #[test]

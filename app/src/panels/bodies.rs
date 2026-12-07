@@ -94,6 +94,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
         let kb = app.estimated_export_kb();
         ui.label(
@@ -101,9 +102,11 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .small()
                 .color(p.accent),
         );
-        if ui.small_button("Export Now…").clicked() {
-            app.begin_file_dialog(FileMode::Export);
-        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.small_button("Export Now…").clicked() {
+                app.begin_file_dialog(FileMode::Export);
+            }
+        });
     });
 }
 
@@ -247,7 +250,7 @@ pub(super) fn path_icon_btn(
 pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
-    ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
     // Top row: Relative To Object / Relative To Canvas right-aligned toggle with CS6 icon
     ui.horizontal(|ui| {
@@ -290,7 +293,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     // Align row: [Left, Center H, Right]   [Top, Center V, Bottom]
     ui.label(RichText::new("Align:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         for (icon, mode, tip) in [
             (icons::AlignIcon::AlignLeft, "left", "Align Left Edge"),
             (
@@ -323,7 +326,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     // Distribute row: [Top, Center V, Bottom]   [Left, Center H, Right]
     ui.label(RichText::new("Distribute:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         for (icon, mode, tip) in [
             (
                 icons::AlignIcon::DistributeTop,
@@ -374,7 +377,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         ui.vertical(|ui| {
             ui.label(RichText::new("Match Size:").small().color(p.text_dim));
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                 if align_icon_btn(
                     ui,
                     p,
@@ -422,7 +425,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
         ui.vertical(|ui| {
             ui.label(RichText::new("Space:").small().color(p.text_dim));
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                 if align_icon_btn(
                     ui,
                     p,
@@ -468,12 +471,12 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
 pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
-    ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
     // 1. Combine Paths (6 icons)
     ui.label(RichText::new("Combine Paths:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         for (icon, op, tip) in [
             (icons::PathIcon::Join, "join", "Join Paths (Ctrl+J)"),
             (
@@ -495,7 +498,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     // 2. Alter Paths (2 rows: 7 icons + 6 icons)
     ui.label(RichText::new("Alter Paths:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         if path_icon_btn(ui, p, icons::PathIcon::Simplify, has_sel, "Simplify Path").clicked()
             && has_sel
         {
@@ -571,7 +574,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         if path_icon_btn(
             ui,
             p,
@@ -650,7 +653,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     // 3. Edit Points (2 rows: 7 icons + 7 icons)
     ui.label(RichText::new("Edit Points:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         if path_icon_btn(ui, p, icons::PathIcon::AddPoints, has_sel, "Add Points").clicked()
             && has_sel
         {
@@ -730,7 +733,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         if path_icon_btn(
             ui,
             p,
@@ -799,7 +802,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     // 4. Select Points (5 icons + CS6 point-chain visual indicator)
     ui.label(RichText::new("Select Points:").small().color(p.text_dim));
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
         for (icon, tip) in [
             (
                 icons::PathIcon::InversePoints,
@@ -1186,6 +1189,7 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
 /// Intelligence tab: real AI-assistant integration plus the existing MCP server status.
 /// When no endpoint/key is configured the panel explains what is missing and never fabricates
 /// a response.
+#[allow(dead_code)]
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
     let p = app.palette;
@@ -1409,7 +1413,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.separator();
             ui.label(RichText::new("ADJUST COLORS ▾").small().color(p.text_dim));
             ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                 for (cmd, label) in [
                     ("brighten", "Brighten +"),
                     ("darken", "Darken -"),
@@ -1429,7 +1433,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .color(p.text_dim),
             );
             ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                 if ui.small_button("Blur Pass").clicked() {
                     app.run_bitmap_filter(Tool::Blur);
                 }
@@ -1449,10 +1453,10 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         2 => {
             // Auto Shapes — uniform 2-column CS6 grid with vector shape glyph + label
-            ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             for pair in AutoShapeKind::ALL.chunks(2) {
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                     for kind in pair {
                         let (r, resp) =
                             ui.allocate_exact_size(Vec2::new(136.0, 20.0), Sense::click());
