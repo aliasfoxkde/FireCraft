@@ -701,52 +701,69 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         if ui.button("Fit Canvas").clicked() {
                             app.fit_canvas_to_contents();
                         }
-                        ui.label(RichText::new("Size:").small().color(p.text_dim));
-                        egui::ComboBox::from_id_salt("inspector_res_preset_combo")
-                            .width(150.0)
-                            .selected_text(format!(
-                                "{:.0}×{:.0} px",
-                                app.doc.page().width,
-                                app.doc.page().height
-                            ))
-                            .show_ui(ui, |ui| {
-                                for &(label, w, h) in constants::RESOLUTION_PRESETS {
-                                    let active = (app.doc.page().width - w).abs() < 0.5
-                                        && (app.doc.page().height - h).abs() < 0.5;
-                                    if ui.selectable_label(active, label).clicked() {
-                                        app.resize_canvas(w, h);
-                                    }
-                                }
-                            });
-                        ui.label(RichText::new("DPI:").small().color(p.text_dim));
-                        egui::ComboBox::from_id_salt("inspector_dpi_preset_combo")
-                            .width(78.0)
-                            .selected_text(format!("{} ppi", app.doc.dpi))
-                            .show_ui(ui, |ui| {
-                                for &dpi in constants::DPI_PRESETS {
-                                    if ui
-                                        .selectable_label(app.doc.dpi == dpi, format!("{dpi} ppi"))
-                                        .clicked()
-                                    {
-                                        app.doc.dpi = dpi;
-                                    }
-                                }
-                            });
                     });
                     ui.horizontal(|ui| {
+                        ui.label(RichText::new("Export:").small().color(p.text_dim));
+                        egui::ComboBox::from_id_salt("inspector_export_format_combo")
+                            .width(120.0)
+                            .selected_text(app.doc.optimize.format.as_str())
+                            .show_ui(ui, |ui| {
+                                for fmt in [
+                                    "PNG 32", "PNG 24", "PNG 8", "JPEG", "GIF", "WebP", "SVG",
+                                    "AVIF",
+                                ] {
+                                    let active = app.doc.optimize.format == fmt;
+                                    if ui.selectable_label(active, fmt).clicked() {
+                                        app.doc.optimize.format = fmt.to_string();
+                                        app.status = format!("Export format set to {fmt}");
+                                    }
+                                }
+                            });
                         ui.label(
                             RichText::new(format!(
-                                "Dimensions: {:.0}×{:.0} px @ {} dpi · Export: {} · State {} of {}",
+                                "{:.0}×{:.0} px @ {} dpi",
                                 app.doc.page().width,
                                 app.doc.page().height,
-                                app.doc.dpi,
-                                app.doc.optimize.format,
-                                app.doc.page().current_state + 1,
-                                app.doc.page().states.len()
+                                app.doc.dpi
                             ))
                             .small()
                             .color(p.text_dim),
                         );
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("State:").small().color(p.text_dim));
+                        let state_count = app.doc.page().states.len().max(1);
+                        let cur_state = app.doc.page().current_state.min(state_count - 1);
+                        let cur_state_name = app
+                            .doc
+                            .page()
+                            .states
+                            .get(cur_state)
+                            .map(|s| s.name.clone())
+                            .unwrap_or_else(|| format!("State {}", cur_state + 1));
+                        egui::ComboBox::from_id_salt("inspector_state_combo")
+                            .width(120.0)
+                            .selected_text(cur_state_name)
+                            .show_ui(ui, |ui| {
+                                for si in 0..state_count {
+                                    let sname = app
+                                        .doc
+                                        .page()
+                                        .states
+                                        .get(si)
+                                        .map(|s| s.name.clone())
+                                        .unwrap_or_else(|| format!("State {}", si + 1));
+                                    if ui.selectable_label(cur_state == si, sname).clicked() {
+                                        app.doc.page_mut().select_state(si);
+                                        app.clear_selection();
+                                    }
+                                }
+                                ui.separator();
+                                if ui.button("+ Add State").clicked() {
+                                    app.add_state();
+                                    ui.close();
+                                }
+                            });
                     });
                 });
                 ui.separator();
@@ -824,6 +841,60 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 }
             });
         }
+    }
+}
+
+/// CS6 Symbol Properties tab in the bottom inspector dock.
+pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    if let Some(obj) = app.selected_object()
+        && let Shape::SymbolInstance { symbol_id, .. } = obj.kind
+    {
+        let (sym_name, sym_kind, count) = app
+            .doc
+            .symbols
+            .iter()
+            .find(|s| s.id == symbol_id)
+            .map(|s| (s.name.clone(), s.kind.clone(), s.objects.len()))
+            .unwrap_or_else(|| (obj.name.clone(), "Graphic".to_string(), 0));
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new("Symbol Instance")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.label(
+                    RichText::new(format!("{sym_name} ({sym_kind}, {count} object(s))"))
+                        .small()
+                        .color(p.text),
+                );
+            });
+            ui.separator();
+            if ui.button("Place Another Instance").clicked() {
+                app.place_symbol_instance(symbol_id);
+            }
+            if ui.button("Document Library").clicked() {
+                app.focus_or_open_panel(crate::app::PanelId::DocumentLibrary);
+            }
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(
+                    "No symbol instance selected. Select a symbol or use Modify > Symbol > Convert to Symbol… (F8).",
+                )
+                .small()
+                .color(p.text_dim),
+            );
+            if app.selected_object().is_some() && ui.button("Convert to Symbol… (F8)").clicked() {
+                app.convert_selection_to_symbol();
+            }
+            if ui.button("New Button Symbol").clicked() {
+                app.create_default_button_symbol();
+            }
+        });
     }
 }
 

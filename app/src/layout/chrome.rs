@@ -538,9 +538,10 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
-    // Fireworks CS6 bottom dock is dedicated to the context-sensitive Property Inspector.
-    const TABS: &[&str] = &["◊ Properties"];
-    let mut tab = 0usize;
+    // Fireworks CS6 bottom dock: context-sensitive Property Inspector + Symbol Properties.
+    const TABS: &[&str] = &["◊ Properties", "Symbol Properties"];
+    let mut tab = app.bottom_tab.min(TABS.len() - 1);
+    let active_tab = tab;
     let palette = app.palette;
     let collapsed = app.bottom_collapsed;
 
@@ -575,8 +576,9 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             Some((app.bottom_height - 42.0).clamp(58.0, 300.0))
         },
         collapsed,
-        |ui| {
-            panels::properties_panel(ui, app);
+        |ui| match active_tab {
+            1 => panels::symbol_properties_panel(ui, app),
+            _ => panels::properties_panel(ui, app),
         },
     );
     #[cfg(test)]
