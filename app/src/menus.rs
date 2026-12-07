@@ -394,6 +394,19 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             // available from File, the tool rail, and the canvas footer. Demos and Palette stay
             // in the top row, while workspace selection uses a compact labeled control.
             ui.spacing_mut().item_spacing = Vec2::new(if compact_header { 4.0 } else { 8.0 }, 4.0);
+            // Intuitive Fullscreen toggle button (browser Fullscreen API + canvas focus).
+            let fs_btn = ui
+                .add_sized(
+                    [22.0, 20.0],
+                    egui::Button::new(if app.full_screen_canvas { "⤢" } else { "⛶" })
+                        .corner_radius(2.0),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Toggle Fullscreen (Tab / F11)");
+            if fs_btn.clicked() {
+                app.toggle_fullscreen(ui.ctx());
+            }
+
             egui::ComboBox::from_id_salt("workspace_mode_combo")
                 .width(if compact_header { 48.0 } else { 122.0 })
                 .selected_text(if compact_header {
@@ -411,6 +424,8 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         "All Panels Floating",
                         "Iconic Mode",
                         "Iconic Mode With Panel Names",
+                        "Tablet Mode",
+                        "Mobile Mode",
                         "Netbook Mode",
                     ] {
                         if ui
@@ -430,7 +445,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         )
                         .clicked()
                     {
-                        app.toggle_full_screen_canvas();
+                        app.toggle_fullscreen(ui.ctx());
                     }
                     ui.separator();
                     if ui.button("Save Current").clicked() {
@@ -783,6 +798,9 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "Welcome Screen…", "") {
         app.show_welcome = true;
+    }
+    if nav.row(ui, p, true, "Install App (PWA)…", "") {
+        app.trigger_pwa_install();
     }
     ui.separator();
     if nav.row(ui, p, true, "Exit", "Ctrl+Q") {

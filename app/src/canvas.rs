@@ -231,23 +231,38 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // A press that originated on a floating window or any chrome over the canvas must not
     // select or move canvas objects underneath while the pointer travels over it.
     let press_origin = ui.input(|i| i.pointer.press_origin());
-    // A press that originated on a floating window must not select or move canvas objects
-    // underneath, so the origin is only valid when it lands on the canvas and outside every
-    // floating window. The previous-frame published rect list misses a window that became
-    // floating this frame, so the state-derived fresh rects are consulted too.
+    // A press that originated on a floating window, dialog, or popup must not select or move
+    // canvas objects underneath while the pointer travels over it.
     let mut floating_rects: Vec<egui::Rect> = app.floating_window_rects.clone();
     floating_rects.extend(app.floating_group_rects());
+    let canvas_layer = canvas_resp.layer_id;
+    let pointer_above_canvas = ui
+        .ctx()
+        .layer_id_at(pointer_pos)
+        .is_some_and(|id| id != canvas_layer);
+    let press_above_canvas = press_origin
+        .and_then(|o| ui.ctx().layer_id_at(o))
+        .is_some_and(|id| id != canvas_layer);
+    let egui_dragging_widget = ui.ctx().dragged_id().is_some_and(|id| id != canvas_resp.id)
+        && app.drag.is_none()
+        && app.pen_drag_anchor.is_none();
     let press_origin_over_canvas = press_origin
-        .map(|o| rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)))
+        .map(|o| {
+            rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)) && !press_above_canvas
+        })
         .unwrap_or(false);
     let gesture_allowed = !pressed || press_origin_over_canvas;
     let canvas_pointer_active =
         canvas_resp.hovered() || app.drag.is_some() || (pressed && press_origin_over_canvas);
     let pen_handle_drag_active = app.tool == Tool::Path && app.pen_drag_anchor.is_some();
-    let over_floating_window = floating_rects.iter().any(|r| r.contains(pointer_pos));
+    let over_floating_window = (floating_rects.iter().any(|r| r.contains(pointer_pos))
+        || pointer_above_canvas)
+        && app.drag.is_none()
+        && !pen_handle_drag_active;
     let over_canvas = (gesture_allowed
         && ((canvas_pointer_active && rect.contains(pointer_pos)) || pen_handle_drag_active))
         && !over_floating_window
+        && !egui_dragging_widget
         && app.context_menu_pos.is_none()
         && !app.show_welcome
         && app.dragging_panel.is_none()
@@ -1614,16 +1629,16 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
     }
 }
 
-fn draw_grid(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, step: f32, stroke: Color32) {
-    let screen_step = step.max(4.0) * zoom;
-    if screen_step < 8.0 {
-        return;
+fn draw_grid(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, step: f32, _stroke: Color32) {
+    let mut screen_step = step.max(4.0) * zoom.max(0.01);
+    while screen_step < 10.0 {
+        screen_step *= 2.0;
     }
     let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
     let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
     let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
     let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
-    let line = Stroke::new(0.5, stroke.gamma_multiply(0.45));
+    let line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 68));
     for i in first_x..=last_x {
         let x = origin.x + i as f32 * screen_step;
         painter.vline(x, rect.top()..=rect.bottom(), line);

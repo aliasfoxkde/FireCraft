@@ -4,8 +4,12 @@
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <meta name="description" content="FireCraft is an open source raster and vector graphics editor. This WebAssembly build runs in your browser."/>
+    <meta name="theme-color" content="#282828"/>
+    <meta name="apple-mobile-web-app-capable" content="yes"/>
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
     <title>FireCraft — Open Source Raster and Vector Graphics Editor</title>
     <link rel="icon" href="favicon.png" type="image/png">
+    <link rel="manifest" href="manifest.webmanifest">
     <style>
         html, body {
             margin: 0;
@@ -61,6 +65,28 @@
 </canvas>
 <div id="firecraft-startup-error" role="alert" aria-live="assertive" hidden></div>
 <script type="module">
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+    });
+    window.__firecraftInstallPwa = async () => {
+        if (!deferredInstallPrompt) return false;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        return choice && choice.outcome === 'accepted';
+    };
+    window.__firecraftToggleFullscreen = () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+            document.exitFullscreen?.().catch(() => {});
+        }
+    };
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
     import init from './firecraft.js';
     init({ module_or_path: './firecraft_bg.wasm' }).catch((error) => {
         console.error('FireCraft WebAssembly failed to initialize', error);

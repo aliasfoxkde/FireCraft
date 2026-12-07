@@ -624,6 +624,8 @@ pub struct FireCraft {
     /// the next canvas frame, after `canvas_size` is set to the live rect, so the fit always
     /// uses the real available size. Also set on launch so the canvas opens fitted.
     pub pending_fit: bool,
+    pub viewport_preset_initialized: bool,
+    pub last_viewport_size: Option<Vec2>,
     pub cursor_doc_pos: Option<Vec2>,
     pub brush_size: f32,
     /// Soft edge width as a fraction of the brush radius (0 = hard edge).
@@ -844,6 +846,8 @@ impl FireCraft {
             show_guides: true,
             show_slices: true,
             pending_fit: true,
+            viewport_preset_initialized: false,
+            last_viewport_size: None,
             infinite_canvas: false,
             onion_skin: false,
             align_to_canvas: false,
@@ -1255,7 +1259,38 @@ impl FireCraft {
                 self.show_right_dock = false;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = false;
+                self.pending_fit = true;
                 self.status = "Workspace set to Netbook Mode".to_string();
+            }
+            "Tablet Mode" => {
+                self.full_screen_canvas = false;
+                self.show_main_toolbar = true;
+                self.show_tools_dock = true;
+                self.tools_collapsed = true;
+                self.tools_zone = ToolsDockMode::Left;
+                self.show_right_dock = true;
+                self.right_dock_collapsed = true;
+                self.right_dock_zone = ToolsDockMode::Right;
+                self.iconic_flyout_panel = None;
+                self.show_bottom_inspector = true;
+                self.bottom_collapsed = true;
+                self.pending_fit = true;
+                self.status =
+                    "Workspace set to Tablet Mode (compact rail + iconic drawer)".to_string();
+            }
+            "Mobile Mode" => {
+                self.full_screen_canvas = false;
+                self.show_main_toolbar = false;
+                self.show_tools_dock = true;
+                self.tools_collapsed = true;
+                self.tools_zone = ToolsDockMode::Left;
+                self.show_right_dock = false;
+                self.right_dock_collapsed = true;
+                self.iconic_flyout_panel = None;
+                self.show_bottom_inspector = false;
+                self.pending_fit = true;
+                self.status =
+                    "Workspace set to Mobile Mode (max canvas + compact tools)".to_string();
             }
             "Full Screen" => {
                 self.full_screen_canvas = false;
@@ -5229,6 +5264,45 @@ impl FireCraft {
         }
     }
 
+    pub fn toggle_fullscreen(&mut self, ctx: &Context) {
+        self.toggle_full_screen_canvas();
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(w) = web_sys::window() {
+                if let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftToggleFullscreen"),
+                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
+                {
+                    let _ = func.call0(&w);
+                }
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = ctx;
+        }
+    }
+
+    pub fn trigger_pwa_install(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(w) = web_sys::window() {
+                if let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftInstallPwa"),
+                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
+                {
+                    let _ = func.call0(&w);
+                    self.status = "Requested browser PWA install prompt".to_string();
+                    return;
+                }
+            }
+        }
+        self.status = "Install FireCraft via your browser's Add to Home Screen / Install App menu"
+            .to_string();
+    }
+
     pub fn navigate_or_open_version(&self, url: &str) {
         #[cfg(target_arch = "wasm32")]
         {
@@ -7045,6 +7119,25 @@ mod tests {
         assert!(notifications.iter().any(|n| n.message_type
             == crate::host_client::HostNotificationType::Applied
             && n.ok == Some(false)));
+    }
+
+    #[test]
+    fn tablet_and_mobile_presets_configure_touch_friendly_docks() {
+        let mut app = FireCraft::new(None);
+        app.apply_workspace_preset("Tablet Mode");
+        assert_eq!(app.workspace_preset, "Tablet Mode");
+        assert!(app.tools_collapsed);
+        assert!(app.right_dock_collapsed);
+        assert!(app.bottom_collapsed);
+        assert!(app.pending_fit);
+
+        app.apply_workspace_preset("Mobile Mode");
+        assert_eq!(app.workspace_preset, "Mobile Mode");
+        assert!(!app.show_main_toolbar);
+        assert!(!app.show_right_dock);
+        assert!(!app.show_bottom_inspector);
+        assert!(app.tools_collapsed);
+        assert!(app.pending_fit);
     }
 
     #[test]
