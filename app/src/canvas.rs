@@ -141,7 +141,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let zoom = app.doc.zoom;
     let page = app.doc.page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
-    let origin: Vec2 = (rect.center() - page_size / 2.0 + app.doc.pan).to_vec2();
+    let viewport_offset = app.doc.pan;
+    let origin: Vec2 = (rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
 
     if app.show_grid {
         draw_grid(
@@ -307,7 +308,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             CanvasViewMode::Original | CanvasViewMode::Preview => rect,
         };
         let pointer_origin: Vec2 =
-            (pointer_pane_rect.center() - page_size / 2.0 + app.doc.pan).to_vec2();
+            (pointer_pane_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
         let doc_pos: Vec2 = (pointer_pos - pointer_origin.to_pos2()) / zoom;
         app.cursor_doc_pos = Some(doc_pos);
 
