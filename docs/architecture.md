@@ -39,7 +39,7 @@ Enforced by `cargo run -p xtask -- layers`:
 - **WASM-first portability:** Core crates avoid C toolchains and OS-thread assumptions so desktop and browser builds share identical logic.
 - **Deterministic verification:** `xtask ci` and `tools/v1_audit.py` enforce layering, formatting, tests, corpus digests, and fail-closed feature receipts.
 
-See [`docs/PLANNING.md`](PLANNING.md) for the format specification and [`docs/WEBOS.md`](WEBOS.md) for the browser embedding contract.
+See [research/fireworks-png-nodes.md](research/fireworks-png-nodes.md) for Fireworks format details and [WEBOS.md](WEBOS.md) for the browser embedding contract.
 
 
 ## 4. Proposed official integration contract
