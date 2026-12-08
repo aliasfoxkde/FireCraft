@@ -6,7 +6,8 @@
 **Plan:** ../planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md  
 **Task ledger:** ../tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md  
 **Audit:** ../audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md  
-**Reference audit:** ../research/two-tree-reference-project-audit-2026-12-07.md
+**Reference audit:** ../research/two-tree-reference-project-audit-2026-12-07.md  
+**`app/src` module plan:** ../planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md
 
 ## Copy/paste execution instructions
 
@@ -14,7 +15,7 @@ You are working in aliasfoxkde/FireCraft, not FireCraft-CraftAnything-Experiment
 
 Read AGENTS.md, CLAUDE.md, docs/TASKS.md, docs/architecture.md, the linked architecture/quality audits, the existing November 26 primary-repository decision, the two-tree audit, the reference audit, docs/standards/APP-INTEGRATION-CONTRACT.md and the full consolidation plan. Confirm the branch and base SHA before editing. Preserve unrelated user changes and active worktrees.
 
-Execute CT-01 through CT-15 first, then INT-01 through INT-10, then CT-16 through CT-51 in order. Start with CT-01 only. Do not jump to a code refactor because the desired architecture looks obvious. Establish the exact source inventory and build/test receipts first. Each task must be a focused change with its own evidence and a clear exit condition.
+Treat the task ledger as the current source of truth. On the audited branch head `8b2987f8400becb2de9b76b86d142516920ba994`, CT-01 through CT-30 and INT-01 through INT-10 are marked complete; verify those receipts against the actual checkout and do not repeat completed work unless the source has changed. The next integration task is CT-31. Use the dedicated `app/src` modularization plan for the source-module work and keep each change focused, with its own evidence and exit condition.
 
 ### Hard constraints
 
@@ -30,20 +31,32 @@ Execute CT-01 through CT-15 first, then INT-01 through INT-10, then CT-16 throug
 10. Keep exact-SHA test/build/release evidence. Do not present cross-compilation as platform acceptance.
 11. Stop on unresolved license, source provenance, data-loss or repository-ownership decisions.
 12. Do not publish, merge, tag, force-push or delete existing branches/tags.
+13. Keep `app/` as the canonical GUI shell. Preserve its Windows, browser and WebOS behavior during refactoring.
+14. Do not add a second command registry, document model, session/history engine, codec or rendering algorithm under `app/src` when a canonical shared implementation already exists.
 
-### First execution pass
+### Immediate execution handoff — do this first
 
-For CT-01 through CT-08:
+Work only in `aliasfoxkde/FireCraft`, on `plan/two-tree-editor-consolidation-2026-12`. The last verified PR head is `8b2987f8400becb2de9b76b86d142516920ba994`; confirm the actual local HEAD before doing anything because the branch may have moved.
 
-- Inventory branch, tags, worktrees, changed files, open issues/PRs and current agent activity.
-- Capture root and standalone Cargo metadata and native/WASM dependency feature trees separately.
-- Build a cross-tree source ownership and feature/interaction matrix.
-- Trace each release artifact from workflow to manifest, binary and dependency graph.
-- Re-run tests, Clippy, formatting, coverage, security and WASM gates for both trees.
-- Retrieve and diagnose Release run 47960740801's provenance failure.
-- Reconcile this exact source SHA against the older maintainability and architecture reports.
+1. Read [APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](../planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) and the current CT ledger.
+2. Execute **MS-01 only**: verify worktree/worktrees and source SHA; re-run app formatting, strict Clippy, tests, module-size gate, and WASM target availability; produce the function/state/import ownership map for `app.rs`, `canvas.rs`, `layout.rs`, `panels/bodies.rs`, `app/object.rs` and `harness.rs`.
+3. Do not move production code in MS-01. Record actual test outcomes, script failures, missing targets, current file counts and the first recommended extraction in an exact-SHA receipt.
+4. After MS-01 closes, continue with CT-31/32 and MS-03 using the existing `crates/engine::CommandRegistry` and canonical `crates/engine::Session`/`History`/`Delta`. **Do not create a parallel `app/src/commands.rs` registry or retain a second editing engine.**
+5. Refactor one responsibility at a time. Do not mass-split every file over 800 lines, split by arbitrary line count, or combine mechanical moves with unrelated feature work.
 
-Do not modify application code during this first pass. Commit the baseline receipt and wait for CT-09 shell comparison/owner decisions before selecting a product implementation.
+Suggested Windows PowerShell commands (run separately and preserve each exit code):
+
+```powershell
+git status --short --branch
+git worktree list --porcelain
+git rev-parse HEAD
+cargo fmt --manifest-path app/Cargo.toml -- --check
+cargo clippy --offline --manifest-path app/Cargo.toml --all-targets -- -D warnings
+cargo test --offline --manifest-path app/Cargo.toml
+rustup target list --installed
+```
+
+Run `bash scripts/module-size.sh` from Git Bash or an available Bash environment. Run the WASM check only when `wasm32-unknown-unknown` is installed; otherwise record it as not run. Do not claim a platform passed from cross-compilation alone.
 
 ### Architecture method
 
