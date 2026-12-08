@@ -964,6 +964,9 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     {
         app.crop_canvas_to_rect(lo, hi);
     }
+    if nav.row(ui, p, true, "Preferences…", "Ctrl+U") {
+        app.open_preferences_dialog();
+    }
     if nav.row(ui, p, true, "Keyboard Shortcuts…", "F1") {
         app.open_shortcuts_dialog();
     }

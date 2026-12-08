@@ -83,6 +83,7 @@ pub fn about_dialog(app: &mut FireCraft) {
         .min_width(520.0)
         .default_height(440.0)
         .min_height(360.0)
+        .default_pos(center - Vec2::new(305.0, 220.0))
         .default_pos(center - Vec2::new(305.0, 230.0))
         .show(&app.ctx.clone(), |ui| {
             ui.horizontal(|ui| {
