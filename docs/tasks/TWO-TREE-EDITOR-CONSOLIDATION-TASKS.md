@@ -7,7 +7,7 @@
 - **Reference audit:** [two-tree-reference-project-audit-2026-12-07.md](../research/two-tree-reference-project-audit-2026-12-07.md)
 - **Agent contract:** [TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md](../history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md)
 - **`app/src` architecture audit and modularization plan:** [APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](../planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — 54-file exact-SHA inventory, responsibility analysis, module boundaries, work packages and verification rules.
-- **Status:** Proposed. No implementation task is approved until the owner accepts the architecture and data/license gates.
+- **Status:** In progress. Owner approvals are recorded in ADR-0133 through ADR-0136. CT-01 through CT-30 and INT-01 through INT-10 are marked complete; CT-31 through CT-51 remain open unless an exact-SHA receipt is added.
 
 ## Execution contract
 
