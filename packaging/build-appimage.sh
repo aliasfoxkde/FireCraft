@@ -125,9 +125,9 @@ rm -f AppRun
     --desktop-file usr/share/applications/firecraft.desktop \
     --custom-apprun ../AppRun.custom \
     --output appimage
-mv -f FireCraft-"${VERSION}"-x86_64.AppImage "../${OUT}" 2>/dev/null || \
-    mv -f FireCraft_"${VERSION}"-x86_64.AppImage "../${OUT}" 2>/dev/null || \
-    mv -f FireCraft*.AppImage "../${OUT}"
+mv -f FireCraft-"${VERSION}"-x86_64.AppImage "../../${OUT}" 2>/dev/null || \
+    mv -f FireCraft_"${VERSION}"-x86_64.AppImage "../../${OUT}" 2>/dev/null || \
+    mv -f FireCraft*.AppImage "../../${OUT}"
 cd ../..
 
 echo "==> ${OUT}: $(sha256sum "${OUT}")"
