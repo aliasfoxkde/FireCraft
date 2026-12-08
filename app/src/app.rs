@@ -5283,9 +5283,22 @@ impl FireCraft {
     }
 
     pub fn create_template_document(&mut self, title: &str, w: f32, h: f32) {
-        self.new_document(w, h);
-        self.doc_mut().name = format!("{}.fw.png", title.replace(' ', "_"));
-        self.load_demo_showcase();
+        if self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(&self.doc()) {
+            // Replace the single untouched blank tab in place so template
+            // load does not leave a stray blank tab behind.
+            let session = &mut self.sessions[self.active_session];
+            session.doc = Document::new(w, h);
+            session.undo.clear();
+            session.redo.clear();
+            session.revision = 0;
+            session.saved_revision = 0;
+            self.doc_mut().name = format!("{}.fw.png", title.replace(' ', "_"));
+            self.load_demo_showcase();
+        } else {
+            self.new_document(w, h);
+            self.doc_mut().name = format!("{}.fw.png", title.replace(' ', "_"));
+            self.load_demo_showcase();
+        }
         self.status = format!("Created document from template: {title}");
     }
 

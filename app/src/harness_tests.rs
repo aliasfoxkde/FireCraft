@@ -609,7 +609,7 @@ fn floating_canvas_pointer_edit_updates_its_document() {
         }],
     );
     // The following parent frame must not overwrite the child edit with a stale `app.doc()`
-    // snapshot after the floating viewport has synchronized into `open_docs`.
+    // snapshot after the floating viewport has synchronized into the session list.
     harness.frame_with_floating_viewport_events(0, Vec::new());
 
     assert_eq!(
