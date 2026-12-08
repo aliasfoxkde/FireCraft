@@ -58,7 +58,10 @@ impl MenuNav {
             None
         };
         let is_selected = idx.is_some_and(|i| i == self.active_idx);
-        let width = ui.available_width().max(248.0);
+        let needed_w = (label.chars().count() as f32 * 6.0)
+            + (shortcut.chars().count() as f32 * 6.4)
+            + if shortcut.is_empty() { 36.0 } else { 52.0 };
+        let width = ui.available_width().max(needed_w).max(248.0);
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::click());
         if let Some(i) = idx
             && resp.hovered()
@@ -125,7 +128,8 @@ impl MenuNav {
     /// A non-interactive context row. Used for live summaries such as the selected
     /// font, effect values, and document-derived counts.
     fn info_row(&self, ui: &mut Ui, palette: crate::theme::Palette, label: &str) {
-        let width = ui.available_width().max(248.0);
+        let needed_w = (label.chars().count() as f32 * 5.8) + 36.0;
+        let width = ui.available_width().max(needed_w).max(248.0);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 18.0), Sense::hover());
         ui.painter().text(
             pos2(rect.left() + 20.0, rect.center().y),
@@ -148,7 +152,10 @@ impl MenuNav {
         let idx = self.cursor;
         self.cursor += 1;
         let is_selected = idx == self.active_idx;
-        let width = ui.available_width().max(248.0);
+        let needed_w = (label.chars().count() as f32 * 6.0)
+            + (shortcut.chars().count() as f32 * 6.4)
+            + if shortcut.is_empty() { 36.0 } else { 52.0 };
+        let width = ui.available_width().max(needed_w).max(248.0);
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::click());
         if resp.hovered() && ui.input(|i| i.pointer.delta().length_sq() > 0.01) {
             self.active_idx = idx;

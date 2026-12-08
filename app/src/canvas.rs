@@ -147,17 +147,25 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let viewport_offset = app.doc().pan;
     let origin: Vec2 = (rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
 
-    if app.show_grid {
-        draw_grid(
-            &painter,
-            content_rect,
-            origin,
-            zoom,
-            app.grid_size,
-            app.palette.stroke,
-        );
+    if app.show_grid && app.view_mode == CanvasViewMode::Original {
+        let grid_clip = if app.infinite_canvas {
+            content_rect
+        } else {
+            let page_rect = Rect::from_min_size(origin.to_pos2(), page_size);
+            content_rect.intersect(page_rect)
+        };
+        if grid_clip.width() > 0.0 && grid_clip.height() > 0.0 {
+            draw_grid(
+                &painter,
+                grid_clip,
+                origin,
+                zoom,
+                app.grid_size,
+                app.palette.stroke,
+            );
+        }
     }
-    if app.show_guides {
+    if app.show_guides && app.view_mode == CanvasViewMode::Original {
         draw_guides(&painter, content_rect, origin, zoom, app);
     }
     for (vp_rect, badge_label) in &badges {
@@ -1528,13 +1536,28 @@ fn render_viewport(
     badge: &str,
 ) {
     let clip_vp = painter.with_clip_rect(viewport_rect);
-    let zoom = app.doc().zoom;
+    let page = app.doc().page();
+    let zoom = if matches!(app.view_mode, CanvasViewMode::TwoUp | CanvasViewMode::FourUp) {
+        let fit_w = ((viewport_rect.width() - 24.0) / page.width.max(1.0)).max(0.05);
+        let fit_h = ((viewport_rect.height() - 36.0) / page.height.max(1.0)).max(0.05);
+        app.doc().zoom.min(fit_w).min(fit_h)
+    } else {
+        app.doc().zoom
+    };
     // God view is an editing view: it deliberately exposes the whole object graph. Preview
     // remains an export-faithful rendering, so it never leaks out-of-page or hidden content.
     let god_view = app.infinite_canvas && !preview_mode;
-    let page = app.doc().page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
-    let origin: Vec2 = (viewport_rect.center() - page_size / 2.0 + app.doc().pan).to_vec2();
+    let header_reserve = if preview_mode || !matches!(app.view_mode, CanvasViewMode::Original) {
+        26.0
+    } else {
+        0.0
+    };
+    let art_center = pos2(
+        viewport_rect.center().x,
+        viewport_rect.top() + header_reserve + (viewport_rect.height() - header_reserve) * 0.5,
+    );
+    let origin: Vec2 = (art_center - page_size / 2.0 + app.doc().pan).to_vec2();
     let page_rect = Rect::from_min_size(origin.to_pos2(), page_size);
 
     if god_view {
@@ -3106,8 +3129,38 @@ fn hit_obj(obj: &Obj, p: Vec2) -> bool {
             let w = crate::doc::text_width(text, *size);
             p.x >= at.x && p.x <= at.x + w && p.y >= at.y - size * 1.2 && p.y <= at.y
         }
-        Shape::Bitmap { at, size, .. } => {
-            p.x >= at.x && p.x <= at.x + size.x && p.y >= at.y && p.y <= at.y + size.y
+        Shape::Bitmap {
+            at,
+            pixels,
+            size,
+            pixel_size,
+        } => {
+            if p.x < at.x || p.x > at.x + size.x || p.y < at.y || p.y > at.y + size.y {
+                return false;
+            }
+            let pw = (pixel_size.x.round() as i32).max(1);
+            let ph = (pixel_size.y.round() as i32).max(1);
+            let bytes = pixels.as_slice();
+            if bytes.len() < (pw as usize).saturating_mul(ph as usize).saturating_mul(4) {
+                return true;
+            }
+            let ux = ((p.x - at.x) / size.x.max(1.0) * pw as f32).floor() as i32;
+            let uy = ((p.y - at.y) / size.y.max(1.0) * ph as f32).floor() as i32;
+            // Check a 3px radius so thin brush/pencil strokes are easy to grab while
+            // transparent areas of a full-canvas Paint Layer fall through to objects below.
+            for dy in -2..=2 {
+                for dx in -2..=2 {
+                    let sx = ux + dx;
+                    let sy = uy + dy;
+                    if sx >= 0 && sx < pw && sy >= 0 && sy < ph {
+                        let off = ((sy as usize) * (pw as usize) + (sx as usize)) * 4;
+                        if bytes.get(off + 3).copied().unwrap_or(0) > 8 {
+                            return true;
+                        }
+                    }
+                }
+            }
+            false
         }
         Shape::SymbolInstance { at, scale, .. } => {
             let s = Vec2::new(64.0 * scale.x.abs(), 64.0 * scale.y.abs());

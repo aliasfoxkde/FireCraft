@@ -1764,28 +1764,30 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
         }
         _ => {
-            // CSS Properties & URL panel
+            // CSS Properties panel (isolated from URL panel links)
             if let Some(obj) = app.selected_object() {
                 let css = crate::formats::generate_css_for_object(&obj);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("CSS3").small().strong().color(p.text_dim));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.small_button("Copy CSS to Clipboard").clicked() {
+                            app.ctx.copy_text(css.clone());
+                            app.status = "CSS properties copied to system clipboard".to_string();
+                        }
+                    });
+                });
                 egui::ScrollArea::vertical()
                     .id_salt("library_panel_scroll")
-                    .max_height(88.0)
+                    .max_height(84.0)
                     .show(ui, |ui| {
                         ui.code(&css);
                     });
-                if ui.small_button("Copy CSS to Clipboard").clicked() {
-                    app.ctx.copy_text(css);
-                    app.status = "CSS properties copied to system clipboard".to_string();
-                }
             } else {
                 ui.label(
                     RichText::new("Select an object to inspect its live CSS3 rules.")
                         .small()
                         .color(p.text_dim),
                 );
-                for url in app.doc().urls.clone() {
-                    ui.label(RichText::new(format!("-> {url}")).small());
-                }
             }
         }
     }

@@ -719,10 +719,11 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
                         if ui
                             .add_enabled(!obj.effects.is_empty(), egui::Button::new(" - ").small())
-                            .on_hover_text("Remove all live filters")
+                            .on_hover_text("Remove last live filter")
                             .clicked()
+                            && !obj.effects.is_empty()
                         {
-                            app.clear_live_effects();
+                            app.remove_live_effect(obj.effects.len() - 1);
                         }
                     });
                     egui::Frame::new()

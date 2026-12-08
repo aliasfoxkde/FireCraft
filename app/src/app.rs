@@ -762,7 +762,7 @@ impl FireCraft {
             view_mode: CanvasViewMode::Original,
             tool: Tool::Select,
             previous_tool: None,
-            fill: Color32::from_rgb(232, 163, 61),
+            fill: Color32::from_rgb(56, 132, 244),
             stroke: Color32::from_rgb(24, 24, 28),
             swatches: colors::swatch_grid(),
             selected: None,
