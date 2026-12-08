@@ -1314,7 +1314,7 @@ impl EasingKind {
         }
     }
 
-    pub fn eval(self, t: f32) -> f32 {
+    pub fn sample(self, t: f32) -> f32 {
         let t = t.clamp(0.0, 1.0);
         match self {
             EasingKind::Linear => t,

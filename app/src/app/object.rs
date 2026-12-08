@@ -55,7 +55,7 @@ impl FireCraft {
         page.sync_state();
         let base_state = page.states[page.current_state].clone();
         for step in 1..=frames {
-            let t = easing.eval(step as f32 / frames as f32);
+            let t = easing.sample(step as f32 / frames as f32);
             let mut next_st = base_state.clone();
             next_st.name = format!("KF {}", page.states.len() + 1);
             next_st.delay_cs = delay_cs;
