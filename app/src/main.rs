@@ -3,6 +3,7 @@
 //! FireCraft — a modern, dark-first raster and vector editor in the shape of
 //! Adobe Fireworks CS6, with an embedded MCP JSON-RPC 2.0 server and headless CLI.
 
+mod api_server;
 mod app;
 mod canvas;
 mod colors;

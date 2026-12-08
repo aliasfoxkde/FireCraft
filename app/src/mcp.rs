@@ -181,6 +181,8 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("view.zoomOut", "Zoom out"),
     ("fonts.reloadSystem", "Scan and reload OS system fonts"),
     ("fonts.list", "List available font families in catalog"),
+    ("api.status", "Report local HTTP API server and /docs status"),
+    ("sdk.docs", "Print Rust/HTTP/MCP SDK quick-reference summary"),
 ];
 
 /// Execute a catalog command ID against a `FireCraft` instance.
@@ -467,6 +469,16 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(format!("Reloaded {n} system font(s)"))
         }
         "fonts.list" => Ok(app.font_catalog.family_names().join(", ")),
+        "api.status" => Ok(format!(
+            "enabled={}, url={}",
+            app.api_config.enabled,
+            app.api_config.docs_url()
+        )),
+        "sdk.docs" => Ok(format!(
+            "CLI: firecraft apply <cmd> | MCP: firecraft mcp ({}) | HTTP: {}/docs",
+            PROTOCOL_VERSION,
+            app.api_config.base_url()
+        )),
         "filter.dropShadow" => {
             app.add_live_effect(LiveEffect::DropShadow {
                 distance: 5.0,

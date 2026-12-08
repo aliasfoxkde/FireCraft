@@ -131,7 +131,7 @@ impl CommandRegistry {
 fn classify_scope(id: &str) -> CommandScope {
     if id.starts_with("view.") || id == "web.toggleSlices" {
         CommandScope::UiChrome
-    } else if id == "fonts.list" {
+    } else if matches!(id, "fonts.list" | "api.status" | "sdk.docs") {
         CommandScope::ReadOnly
     } else {
         CommandScope::DocumentMutation

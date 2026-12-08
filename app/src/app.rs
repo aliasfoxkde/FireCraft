@@ -665,6 +665,18 @@ pub struct FireCraft {
     pub style_library: crate::doc::StyleLibrary,
     pub selected_style_idx: Option<usize>,
     pub selected_effect_idx: Option<usize>,
+    pub api_config: crate::api_server::ApiAccessConfig,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub api_server: Option<crate::api_server::ApiServerHandle>,
+    pub intel_subtab: usize,
+    pub rag_enabled: bool,
+    pub rag_knowledge_dir: String,
+    pub rag_max_snippets: usize,
+    pub memory_entries: Vec<String>,
+    pub memory_draft: String,
+    pub mcp_third_party_servers: Vec<(String, String, bool)>,
+    pub mcp_name_draft: String,
+    pub mcp_endpoint_draft: String,
     pub show_find_replace: bool,
     pub show_commands_dialog: bool,
     pub show_about_dialog: bool,
@@ -899,6 +911,18 @@ impl FireCraft {
             style_library: crate::doc::StyleLibrary::DarkChrome,
             selected_style_idx: None,
             selected_effect_idx: None,
+            api_config: crate::api_server::ApiAccessConfig::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            api_server: None,
+            intel_subtab: 0,
+            rag_enabled: false,
+            rag_knowledge_dir: String::new(),
+            rag_max_snippets: 5,
+            memory_entries: Vec::new(),
+            memory_draft: String::new(),
+            mcp_third_party_servers: Vec::new(),
+            mcp_name_draft: String::new(),
+            mcp_endpoint_draft: String::new(),
             show_find_replace: false,
             show_commands_dialog: false,
             show_about_dialog: false,
@@ -2265,6 +2289,40 @@ impl FireCraft {
         self.selected_effect_idx = Some(to);
         self.textures.clear();
         self.status = "Reordered live filter".to_string();
+    }
+
+    pub fn set_api_access_enabled(&mut self, enable: bool) {
+        self.api_config.enabled = enable;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if enable {
+                if self.api_server.is_none() {
+                    match crate::api_server::ApiServerHandle::start(self.api_config.clone()) {
+                        Ok(handle) => {
+                            let url = format!("http://{}/docs", handle.bound_addr);
+                            self.api_server = Some(handle);
+                            self.status = format!("Local API & Webhook Docs live at {url}");
+                        }
+                        Err(err) => {
+                            self.api_config.enabled = false;
+                            self.status = format!("API server failed: {err}");
+                        }
+                    }
+                }
+            } else {
+                self.api_server = None;
+                self.status = "Local API server stopped".to_string();
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.status = if enable {
+                "Browser build: use WebOS postMessage host bridge or run native `firecraft mcp`"
+                    .to_string()
+            } else {
+                "Local API access disabled".to_string()
+            };
+        }
     }
 
     pub fn toggle_live_effect(&mut self, eff_idx: usize, enabled: bool) {
