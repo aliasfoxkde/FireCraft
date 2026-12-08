@@ -1,6 +1,6 @@
 # FireCraft Architecture
 
-FireCraft is a Rust-based hybrid vector and raster graphics editor combining a layered, clean-room 17-crate engine (`crates/*`) with an interactive `egui`/`eframe` studio shell (`app/`), a WebAssembly browser host (`web/`), and verification tooling (`xtask/`).
+At the audited revision, FireCraft has two co-existing editor implementations: a layered root Cargo workspace (`crates/*`, `web/`, `xtask/`) and an independently implemented standalone application under `app/`, which is explicitly excluded from the root workspace. This document primarily describes the root workspace architecture; it does not describe the full release topology or imply that standalone `app/` is only a UI shell. See [the exact-SHA two-tree audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) and [the consolidation plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md).
 
 ---
 
@@ -40,3 +40,10 @@ Enforced by `cargo run -p xtask -- layers`:
 - **Deterministic verification:** `xtask ci` and `tools/v1_audit.py` enforce layering, formatting, tests, corpus digests, and fail-closed feature receipts.
 
 See [`docs/PLANNING.md`](PLANNING.md) for the format specification and [`docs/WEBOS.md`](WEBOS.md) for the browser embedding contract.
+
+
+## 4. Proposed official integration contract
+
+The target architecture is one typed application-operation interface shared by the UI, HTTP API/backend, SDK, CLI and MCP. These are adapters, not separate implementations of document or business behavior.
+
+The reusable policy is [APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md). In local-first mode, the application remains usable in-process and network listeners are disabled by default; MCP should prefer stdio. An optional local HTTP endpoint must be authenticated and loopback-only. A future remote deployment requires TLS, standard OAuth/OIDC resource-server authorization, least-privilege scopes and per-resource authorization. SDK, CLI and MCP operations must pass through the same operation and permission checks as the UI.
