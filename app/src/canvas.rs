@@ -2916,7 +2916,7 @@ fn draw_obj(
 
     // Selection handles (8-point resize box for every selected object in `selected_set`)
     if !preview_mode
-        && matches!(app.tool, Tool::Select | Tool::Scale)
+        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
             || app
                 .selected_extra_layers

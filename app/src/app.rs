@@ -123,6 +123,7 @@ pub enum Tool {
     Select,
     Subselect,
     Scale,
+    Mirror,
     Marquee,
     OvalMarquee,
     Lasso,
@@ -164,6 +165,7 @@ impl Tool {
             Tool::Select => "Pointer",
             Tool::Subselect => "Subselection",
             Tool::Scale => "Scale / Transform",
+            Tool::Mirror => "Mirror",
             Tool::Marquee => "Marquee Select",
             Tool::OvalMarquee => "Oval Marquee",
             Tool::Lasso => "Lasso Select",
@@ -415,6 +417,7 @@ pub enum DragKind {
     Paint,
     Lasso,
     KnifeCut,
+    Mirror,
 }
 
 pub struct Drag {
@@ -2935,6 +2938,19 @@ impl FireCraft {
                     path: vec![],
                 });
             }
+            Tool::Mirror => {
+                if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                    self.selected_layer = layer;
+                    self.select_single(Some(index));
+                }
+                self.drag = Some(Drag {
+                    kind: DragKind::Mirror,
+                    start: doc_pos,
+                    current: doc_pos,
+                    orig_bounds: None,
+                    path: vec![],
+                });
+            }
             Tool::Text => {
                 self.push_undo("Add Text");
                 let obj = Obj::new(
@@ -3789,89 +3805,93 @@ impl FireCraft {
                 }
                 page.sync_state();
                 self.smart_guides_lines.clear();
-                if (self.snap_to_guides || self.snap_to_objects)
-                    && let Some(sel_idx) = self.selected
-                    && let Some((lo, hi)) = self.sessions[self.active_session]
+                if self.snap_to_guides || self.snap_to_objects {
+                    let mut lo = Vec2::splat(f32::INFINITY);
+                    let mut hi = Vec2::splat(f32::NEG_INFINITY);
+                    if let Some(l) = self.sessions[self.active_session]
                         .doc
                         .page()
                         .layers
                         .get(layer)
-                        .and_then(|l| l.objects.get(sel_idx))
-                        .and_then(|o| o.bounds())
-                {
-                    let tol =
-                        (6.0 / self.sessions[self.active_session].doc.zoom.max(0.25)).clamp(3.0, 14.0);
-                    let pw = self.sessions[self.active_session].doc.page().width;
-                    let ph = self.sessions[self.active_session].doc.page().height;
-                    let mut x_targets: Vec<f32> = Vec::new();
-                    let mut y_targets: Vec<f32> = Vec::new();
-                    if self.snap_to_guides {
-                        x_targets.extend([0.0, pw * 0.5, pw]);
-                        y_targets.extend([0.0, ph * 0.5, ph]);
-                        let page = self.sessions[self.active_session].doc.page();
-                        x_targets.extend(page.guides_v.iter().copied());
-                        y_targets.extend(page.guides_h.iter().copied());
-                    }
-                    if self.snap_to_objects
-                        && let Some(l) = self.sessions[self.active_session]
-                            .doc
-                            .page()
-                            .layers
-                            .get(layer)
                     {
-                        for (oi, other) in l.objects.iter().enumerate() {
-                            if oi == sel_idx || self.selected_set.contains(&oi) || !other.visible {
-                                continue;
-                            }
-                            if let Some((oa, ob)) = other.bounds() {
-                                x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
-                                y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
-                            }
-                        }
-                    }
-                    let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
-                    let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
-                    let mut best_dx: Option<(f32, f32)> = None;
-                    for &sx in &sel_xs {
-                        for &tx in &x_targets {
-                            let diff = tx - sx;
-                            if diff.abs() <= tol
-                                && best_dx.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                            {
-                                best_dx = Some((diff, tx));
-                            }
-                        }
-                    }
-                    let mut best_dy: Option<(f32, f32)> = None;
-                    for &sy in &sel_ys {
-                        for &ty in &y_targets {
-                            let diff = ty - sy;
-                            if diff.abs() <= tol
-                                && best_dy.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                            {
-                                best_dy = Some((diff, ty));
-                            }
-                        }
-                    }
-                    let snap_delta = Vec2::new(
-                        best_dx.map_or(0.0, |(d, _)| d),
-                        best_dy.map_or(0.0, |(d, _)| d),
-                    );
-                    if snap_delta != Vec2::ZERO {
-                        drag.current += snap_delta;
-                        let page = self.doc_mut().page_mut();
                         for &idx in &indices {
-                            if let Some(obj) = page
-                                .layers
-                                .get_mut(layer)
-                                .and_then(|l| l.objects.get_mut(idx))
-                            {
-                                obj.translate(snap_delta);
+                            if let Some((a, b)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                                lo = lo.min(a);
+                                hi = hi.max(b);
                             }
                         }
-                        page.sync_state();
                     }
-                    if self.show_guides {
+                    if lo.x.is_finite() && hi.x.is_finite() {
+                        let tol =
+                            (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
+                                .clamp(5.0, 16.0);
+                        let page_ref = self.sessions[self.active_session].doc.page();
+                        let pw = page_ref.width;
+                        let ph = page_ref.height;
+                        let mut x_targets: Vec<f32> = vec![0.0, pw * 0.5, pw];
+                        let mut y_targets: Vec<f32> = vec![0.0, ph * 0.5, ph];
+                        if self.snap_to_guides {
+                            x_targets.extend(page_ref.guides_v.iter().copied());
+                            y_targets.extend(page_ref.guides_h.iter().copied());
+                        }
+                        if self.snap_to_objects {
+                            for (li, l) in page_ref.layers.iter().enumerate() {
+                                if !l.visible {
+                                    continue;
+                                }
+                                for (oi, other) in l.objects.iter().enumerate() {
+                                    if (li == layer && indices.contains(&oi)) || !other.visible {
+                                        continue;
+                                    }
+                                    if let Some((oa, ob)) = other.bounds() {
+                                        x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
+                                        y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
+                                    }
+                                }
+                            }
+                        }
+                        let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
+                        let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
+                        let mut best_dx: Option<(f32, f32)> = None;
+                        for &sx in &sel_xs {
+                            for &tx in &x_targets {
+                                let diff = tx - sx;
+                                if diff.abs() <= tol
+                                    && best_dx.is_none_or(|(bd, _)| diff.abs() < bd.abs())
+                                {
+                                    best_dx = Some((diff, tx));
+                                }
+                            }
+                        }
+                        let mut best_dy: Option<(f32, f32)> = None;
+                        for &sy in &sel_ys {
+                            for &ty in &y_targets {
+                                let diff = ty - sy;
+                                if diff.abs() <= tol
+                                    && best_dy.is_none_or(|(bd, _)| diff.abs() < bd.abs())
+                                {
+                                    best_dy = Some((diff, ty));
+                                }
+                            }
+                        }
+                        let snap_delta = Vec2::new(
+                            best_dx.map_or(0.0, |(d, _)| d),
+                            best_dy.map_or(0.0, |(d, _)| d),
+                        );
+                        if snap_delta != Vec2::ZERO {
+                            drag.current += snap_delta;
+                            let page = self.doc_mut().page_mut();
+                            for &idx in &indices {
+                                if let Some(obj) = page
+                                    .layers
+                                    .get_mut(layer)
+                                    .and_then(|l| l.objects.get_mut(idx))
+                                {
+                                    obj.translate(snap_delta);
+                                }
+                            }
+                            page.sync_state();
+                        }
                         if let Some((_, tx)) = best_dx {
                             self.smart_guides_lines
                                 .push((Vec2::new(tx, 0.0), Vec2::new(tx, ph)));
@@ -4172,6 +4192,20 @@ impl FireCraft {
                         self.select_single(Some(index));
                     }
                     self.split_selected_path();
+                }
+            }
+            DragKind::Mirror => {
+                let d = doc_pos - drag.start;
+                if d.length() >= 6.0 {
+                    if d.x.abs() > d.y.abs() {
+                        self.flip_vertical();
+                    } else {
+                        self.flip_horizontal();
+                    }
+                } else if shift {
+                    self.flip_vertical();
+                } else {
+                    self.flip_horizontal();
                 }
             }
             _ => {}

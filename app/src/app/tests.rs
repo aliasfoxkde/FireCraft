@@ -2060,3 +2060,124 @@
             Some(Vec2::new(2.0, 2.0))
         );
     }
+
+    #[test]
+    fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
+        let mut app = FireCraft::new(None);
+        *app.doc_mut() = Document::new(400.0, 300.0);
+        app.selected_layer = 0;
+        app.snap_to_objects = true;
+        app.snap_to_guides = true;
+        app.snap_to_grid = false;
+
+        let page = app.doc_mut().page_mut();
+        // Target object on layer 1 (a different visible layer) at x=[300, 340], y=[40, 80].
+        page.layers.push(Layer::new("Overlay"));
+        page.layers[1].objects.push(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(300.0, 40.0),
+                max: Vec2::new(340.0, 80.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(80, 120, 220)),
+            None,
+        ));
+        // Movable object on layer 0, size 40x40, initially at [100, 130]..[140, 170].
+        // Canvas center is (200, 150). Moving it to center near (196, 150) should snap x center to 200.0.
+        page.layers[0].objects.push(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(100.0, 130.0),
+                max: Vec2::new(140.0, 170.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(240, 90, 60)),
+            None,
+        ));
+        let obj_idx = page.layers[0].objects.len() - 1;
+        app.select_single(Some(obj_idx));
+        app.tool = Tool::Select;
+
+        // Drag from (120, 150) to (196, 152): within 8px of canvas center (200, 150).
+        app.on_pointer_down(Vec2::new(120.0, 150.0), Vec2::ZERO, false, false, false);
+        app.on_pointer_drag(Vec2::new(196.0, 152.0), false);
+        let (a, b) = app.doc().page().layers[0].objects[obj_idx]
+            .bounds()
+            .expect("moved rect bounds");
+        let center = (a + b) * 0.5;
+        assert!(
+            (center.x - 200.0).abs() < 0.01 && (center.y - 150.0).abs() < 0.01,
+            "expected snap to canvas center (200, 150), got {center:?}"
+        );
+        assert!(
+            !app.smart_guides_lines.is_empty(),
+            "expected smart guide lines on canvas-center snap"
+        );
+        app.on_pointer_up(Vec2::new(196.0, 152.0), false);
+
+        // Now drag near layer 1 object's left edge x=300 and top edge y=40.
+        app.on_pointer_down(Vec2::new(200.0, 150.0), Vec2::ZERO, false, false, false);
+        app.on_pointer_drag(Vec2::new(317.0, 63.0), false);
+        let (a2, _b2) = app.doc().page().layers[0].objects[obj_idx]
+            .bounds()
+            .expect("cross-layer snap bounds");
+        assert!(
+            (a2.x - 300.0).abs() < 0.01 && (a2.y - 40.0).abs() < 0.01,
+            "expected snap to cross-layer object (300, 40), got {a2:?}"
+        );
+        app.on_pointer_up(Vec2::new(317.0, 63.0), false);
+    }
+
+    #[test]
+    fn mirror_tool_flips_raster_and_vector_objects() {
+        let mut app = FireCraft::new(None);
+        let tl = [255, 0, 0, 255];
+        let tr = [0, 255, 0, 255];
+        let bl = [0, 0, 255, 255];
+        let br = [255, 255, 0, 255];
+        let mut pixels = Vec::with_capacity(16);
+        pixels.extend_from_slice(&tl);
+        pixels.extend_from_slice(&tr);
+        pixels.extend_from_slice(&bl);
+        pixels.extend_from_slice(&br);
+
+        let bmp_idx = app.push_object(Obj::new(
+            Shape::Bitmap {
+                at: Vec2::new(20.0, 20.0),
+                pixels: pixels.into(),
+                size: Vec2::new(40.0, 40.0),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        ));
+        app.select_single(Some(bmp_idx));
+        app.tool = Tool::Mirror;
+
+        // Click without shift => horizontal flip (columns swap).
+        app.on_pointer_down(Vec2::new(40.0, 40.0), Vec2::ZERO, false, false, false);
+        app.on_pointer_up(Vec2::new(40.0, 40.0), false);
+        match &app.doc().page().layers[0].objects[bmp_idx].kind {
+            Shape::Bitmap { pixels, .. } => {
+                assert_eq!(&pixels[0..4], &tr);
+                assert_eq!(&pixels[4..8], &tl);
+                assert_eq!(&pixels[8..12], &br);
+                assert_eq!(&pixels[12..16], &bl);
+            }
+            _ => panic!("expected bitmap"),
+        }
+
+        // Click with shift => vertical flip (rows swap).
+        app.on_pointer_down(Vec2::new(40.0, 40.0), Vec2::ZERO, false, false, true);
+        app.on_pointer_up(Vec2::new(40.0, 40.0), true);
+        match &app.doc().page().layers[0].objects[bmp_idx].kind {
+            Shape::Bitmap { pixels, .. } => {
+                assert_eq!(&pixels[0..4], &br);
+                assert_eq!(&pixels[4..8], &bl);
+                assert_eq!(&pixels[8..12], &tr);
+                assert_eq!(&pixels[12..16], &tl);
+            }
+            _ => panic!("expected bitmap"),
+        }
+    }

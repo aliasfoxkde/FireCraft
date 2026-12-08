@@ -1871,6 +1871,7 @@
             Tool::Select,
             Tool::Subselect,
             Tool::Scale,
+            Tool::Mirror,
             Tool::Marquee,
             Tool::OvalMarquee,
             Tool::Lasso,

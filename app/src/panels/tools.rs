@@ -64,11 +64,14 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Transform",
-                members: &[spec(
-                    icons::Icon::Scale,
-                    Tool::Scale,
-                    "Scale / Transform (Q)",
-                )],
+                members: &[
+                    spec(icons::Icon::Scale, Tool::Scale, "Scale / Transform (Q)"),
+                    spec(
+                        icons::Icon::FlipH,
+                        Tool::Mirror,
+                        "Mirror — flip selected raster or vector object (Shift: vertical, drag axis)",
+                    ),
+                ],
             },
             ToolGroup {
                 name: "Crop",
