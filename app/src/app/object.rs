@@ -697,57 +697,98 @@ impl FireCraft {
                 let cr = (*corner_radius)
                     .min((hi.x - lo.x) * 0.5)
                     .min((hi.y - lo.y) * 0.5);
-                let points = if cr > 0.5 {
-                    let mut pts = Vec::with_capacity(16);
-                    let corners = [
-                        (
-                            Vec2::new(lo.x + cr, lo.y + cr),
-                            std::f32::consts::PI,
-                            std::f32::consts::PI * 1.5,
-                        ),
-                        (
-                            Vec2::new(hi.x - cr, lo.y + cr),
-                            std::f32::consts::PI * 1.5,
-                            std::f32::consts::TAU,
-                        ),
-                        (
-                            Vec2::new(hi.x - cr, hi.y - cr),
-                            0.0,
-                            std::f32::consts::FRAC_PI_2,
-                        ),
-                        (
-                            Vec2::new(lo.x + cr, hi.y - cr),
-                            std::f32::consts::FRAC_PI_2,
-                            std::f32::consts::PI,
-                        ),
+                let (points, handles) = if cr > 0.5 {
+                    let k = 0.552_284_8 * cr;
+                    let pts = vec![
+                        Vec2::new(lo.x + cr, lo.y),
+                        Vec2::new(hi.x - cr, lo.y),
+                        Vec2::new(hi.x, lo.y + cr),
+                        Vec2::new(hi.x, hi.y - cr),
+                        Vec2::new(hi.x - cr, hi.y),
+                        Vec2::new(lo.x + cr, hi.y),
+                        Vec2::new(lo.x, hi.y - cr),
+                        Vec2::new(lo.x, lo.y + cr),
                     ];
-                    for (c, a0, a1) in corners {
-                        for step in 0..=3 {
-                            let a = a0 + (a1 - a0) * (step as f32 / 3.0);
-                            pts.push(c + Vec2::new(cr * a.cos(), cr * a.sin()));
-                        }
-                    }
-                    pts
+                    let hdls = vec![
+                        PathHandles {
+                            incoming: Vec2::new(-k, 0.0),
+                            outgoing: Vec2::ZERO,
+                        },
+                        PathHandles {
+                            incoming: Vec2::ZERO,
+                            outgoing: Vec2::new(k, 0.0),
+                        },
+                        PathHandles {
+                            incoming: Vec2::new(0.0, -k),
+                            outgoing: Vec2::ZERO,
+                        },
+                        PathHandles {
+                            incoming: Vec2::ZERO,
+                            outgoing: Vec2::new(0.0, k),
+                        },
+                        PathHandles {
+                            incoming: Vec2::new(k, 0.0),
+                            outgoing: Vec2::ZERO,
+                        },
+                        PathHandles {
+                            incoming: Vec2::ZERO,
+                            outgoing: Vec2::new(-k, 0.0),
+                        },
+                        PathHandles {
+                            incoming: Vec2::new(0.0, k),
+                            outgoing: Vec2::ZERO,
+                        },
+                        PathHandles {
+                            incoming: Vec2::ZERO,
+                            outgoing: Vec2::new(0.0, -k),
+                        },
+                    ];
+                    (pts, hdls)
                 } else {
-                    vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)]
+                    (
+                        vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
+                        vec![PathHandles::default(); 4],
+                    )
                 };
                 Shape::Path {
                     points,
                     closed: true,
-                    handles: vec![],
+                    handles,
                 }
             }
             Shape::Ellipse { center, radius, .. } => {
-                let pts = (0..16)
-                    .map(|i| {
-                        let t = i as f32 / 16.0 * std::f32::consts::TAU;
-                        *center + Vec2::new(radius.x * t.cos(), radius.y * t.sin())
-                    })
-                    .collect();
+                let rx = radius.x.abs();
+                let ry = radius.y.abs();
+                let kx = rx * 0.552_284_8;
+                let ky = ry * 0.552_284_8;
+                let pts = vec![
+                    *center + Vec2::new(0.0, -ry),
+                    *center + Vec2::new(rx, 0.0),
+                    *center + Vec2::new(0.0, ry),
+                    *center + Vec2::new(-rx, 0.0),
+                ];
+                let hdls = vec![
+                    PathHandles {
+                        incoming: Vec2::new(-kx, 0.0),
+                        outgoing: Vec2::new(kx, 0.0),
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(0.0, -ky),
+                        outgoing: Vec2::new(0.0, ky),
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(kx, 0.0),
+                        outgoing: Vec2::new(-kx, 0.0),
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(0.0, ky),
+                        outgoing: Vec2::new(0.0, -ky),
+                    },
+                ];
                 Shape::Path {
                     points: pts,
                     closed: true,
-                    handles: vec![],
+                    handles: hdls,
                 }
             }
             Shape::Polygon {
@@ -1703,7 +1744,7 @@ mod tests {
         app.convert_selected_to_path();
         assert!(matches!(
             &app.selected_object().unwrap().kind,
-            Shape::Path { points, closed: true, .. } if points.len() == 16
+            Shape::Path { points, handles, closed: true } if points.len() == 4 && handles.len() == 4
         ));
 
         app.push_object(Obj::new(

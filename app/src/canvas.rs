@@ -391,6 +391,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.context_menu_pos = Some(pointer_pos);
                 }
             }
+            if app.drag.is_some()
+                && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape))
+            {
+                app.cancel_active_gesture();
+            }
             if down && dragged {
                 if app.tool == Tool::Path {
                     app.pen_update_active_handle(doc_pos);
@@ -1681,10 +1686,77 @@ fn paint_viewport_badge(painter: &Painter, viewport_rect: Rect, badge: &str) {
     );
 }
 
+#[allow(clippy::too_many_arguments)]
+fn paint_bitmap_alpha_shadow(
+    painter: &Painter,
+    app: &mut FireCraft,
+    at: Vec2,
+    pixels: &[u8],
+    size: Vec2,
+    pixel_size: Vec2,
+    origin: Vec2,
+    zoom: f32,
+    blur: f32,
+    color: Color32,
+    alpha: f32,
+    offset: Vec2,
+) {
+    let pw = (pixel_size.x.round() as u32).max(1);
+    let ph = (pixel_size.y.round() as u32).max(1);
+    if pixels.len() < (pw as usize).saturating_mul(ph as usize).saturating_mul(4) {
+        return;
+    }
+    let pad = (blur.clamp(0.0, 64.0) * 2.5).ceil() as u32;
+    let sw = pw.saturating_add(pad * 2).min(4096);
+    let sh = ph.saturating_add(pad * 2).min(4096);
+    let mut alpha_mask = image::GrayImage::new(sw, sh);
+    for y in 0..ph.min(sh.saturating_sub(pad)) {
+        for x in 0..pw.min(sw.saturating_sub(pad)) {
+            let a = pixels[((y * pw + x) as usize) * 4 + 3];
+            alpha_mask.put_pixel(x + pad, y + pad, image::Luma([a]));
+        }
+    }
+    let blurred = if blur > 0.1 {
+        image::imageops::blur(&alpha_mask, blur.clamp(0.1, 64.0))
+    } else {
+        alpha_mask
+    };
+    let mut shadow_rgba = vec![0u8; (sw as usize) * (sh as usize) * 4];
+    let color_a = (f32::from(color.a()) / 255.0) * alpha.clamp(0.0, 1.0);
+    for (i, luma) in blurred.as_raw().iter().enumerate() {
+        let out_a = ((f32::from(*luma) * color_a).round() as u32).min(255) as u8;
+        let base = i * 4;
+        shadow_rgba[base] = color.r();
+        shadow_rgba[base + 1] = color.g();
+        shadow_rgba[base + 2] = color.b();
+        shadow_rgba[base + 3] = out_a;
+    }
+    if let Some(tex) = FireCraft::bitmap_texture(
+        &app.ctx,
+        &mut app.textures,
+        &shadow_rgba,
+        Vec2::new(sw as f32, sh as f32),
+    ) {
+        let sx = size.x / pw as f32;
+        let sy = size.y / ph as f32;
+        let pad_doc = Vec2::new(pad as f32 * sx, pad as f32 * sy);
+        let min_s = to_screen(origin, zoom, at - pad_doc) + offset;
+        let max_s = to_screen(origin, zoom, at + size + pad_doc) + offset;
+        painter.image(
+            tex.id(),
+            Rect::from_min_max(min_s, max_s),
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
+}
+
 /// Paints a solid, optionally expanded silhouette of `obj` for shadows and glows. Expansion is
 /// applied in document space so the falloff stays proportional at every zoom level.
+#[allow(clippy::too_many_arguments)]
 fn paint_silhouette(
     painter: &Painter,
+    app: &FireCraft,
     obj: &Obj,
     origin: Vec2,
     zoom: f32,
@@ -1764,6 +1836,41 @@ fn paint_silhouette(
                         Stroke::new((obj.width * zoom + expand_screen * 2.0).max(1.0), color),
                     ));
                 }
+            }
+        }
+        Shape::Text {
+            at,
+            text,
+            size,
+            font_family,
+            ..
+        } => {
+            let p = to_screen(origin, zoom, *at) + offset;
+            let family = if app.font_catalog.custom_bytes.contains_key(font_family.as_str()) {
+                egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else {
+                egui::FontFamily::Proportional
+            };
+            painter.text(
+                p,
+                Align2::LEFT_BOTTOM,
+                text,
+                FontId::new((size * zoom).max(6.0), family),
+                color,
+            );
+        }
+        Shape::Group { children } => {
+            for ch in children {
+                paint_silhouette(
+                    painter,
+                    app,
+                    ch,
+                    origin,
+                    zoom,
+                    color,
+                    expand_screen,
+                    offset,
+                );
             }
         }
         _ => {
@@ -2170,6 +2277,42 @@ fn draw_page(
         }
     }
 
+    let has_blend = !god_view
+        && doc.page().layers.iter().any(|l| {
+            l.visible
+                && !l.is_web_layer
+                && (l.blend_mode != crate::doc::BlendMode::Normal
+                    || l.objects
+                        .iter()
+                        .any(|o| o.visible && o.blend_mode != crate::doc::BlendMode::Normal))
+        });
+    if has_blend {
+        let mut comp_doc = doc.clone();
+        if !comp_doc.page().transparent_bg && preview_mode && !comp_doc.optimize.transparency {
+            let matte = comp_doc.optimize.matte;
+            comp_doc.page_mut().bg_color = matte;
+        }
+        let rgba = crate::formats::rasterize(&comp_doc);
+        let (w, h) = rgba.dimensions();
+        if let Some(tex) = FireCraft::bitmap_texture(
+            &app.ctx,
+            &mut app.textures,
+            rgba.as_raw(),
+            Vec2::new(w as f32, h as f32),
+        ) {
+            let page_rect = Rect::from_min_size(
+                origin.to_pos2(),
+                Vec2::new(doc.page().width * zoom, doc.page().height * zoom),
+            );
+            painter.image(
+                tex.id(),
+                page_rect,
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+    }
+
     for (li, layer) in doc.page().layers.iter().enumerate() {
         if !layer.visible && !god_view {
             continue;
@@ -2182,6 +2325,12 @@ fn draw_page(
         let layer_alpha = layer.opacity * if layer.visible { 1.0 } else { 0.28 };
         for (oi, obj) in layer.objects.iter().enumerate() {
             if !obj.visible && !god_view {
+                continue;
+            }
+            if has_blend && !layer.is_web_layer {
+                if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
+                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode);
+                }
                 continue;
             }
             if app.inline_text_edit_obj == Some(oi) && li == app.selected_layer {
@@ -2322,11 +2471,42 @@ fn draw_obj(
                 } => {
                     let rad = angle_deg.to_radians();
                     let offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
-                    let steps = (blur.ceil() as i32).clamp(1, 6);
-                    for s in (1..=steps).rev() {
-                        let expand = (s as f32 / steps as f32) * blur * zoom * 0.5;
-                        let c = color.gamma_multiply(alpha / (steps as f32 * 0.9));
-                        paint_silhouette(painter, obj, origin, zoom, c, expand, offset);
+                    if let Shape::Bitmap {
+                        at,
+                        pixels,
+                        size,
+                        pixel_size,
+                    } = &obj.kind
+                    {
+                        paint_bitmap_alpha_shadow(
+                            painter,
+                            app,
+                            *at,
+                            pixels.as_slice(),
+                            *size,
+                            *pixel_size,
+                            origin,
+                            zoom,
+                            *blur,
+                            *color,
+                            alpha,
+                            offset,
+                        );
+                    } else {
+                        let steps = (*blur * 1.5).ceil().clamp(6.0, 12.0) as i32;
+                        let weights: Vec<f32> = (1..=steps)
+                            .map(|s| {
+                                let t = (s - 1) as f32 / steps.max(1) as f32;
+                                (1.0 - t * 0.85).powi(2)
+                            })
+                            .collect();
+                        let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                        for idx in (0..steps as usize).rev() {
+                            let s = idx + 1;
+                            let expand = (s as f32 / steps as f32) * blur * zoom * 0.65;
+                            let c = color.gamma_multiply((alpha * weights[idx] / w_sum) * 1.35);
+                            paint_silhouette(painter, app, obj, origin, zoom, c, expand, offset);
+                        }
                     }
                 }
                 LiveEffect::Glow {
@@ -2335,11 +2515,35 @@ fn draw_obj(
                     inner: false,
                     ..
                 } => {
-                    let steps = 4;
-                    for s in (1..=steps).rev() {
-                        let expand = (s as f32 / steps as f32) * radius * zoom * 0.6;
-                        let c = color.gamma_multiply(alpha * 0.35);
-                        paint_silhouette(painter, obj, origin, zoom, c, expand, Vec2::ZERO);
+                    if let Shape::Bitmap {
+                        at,
+                        pixels,
+                        size,
+                        pixel_size,
+                    } = &obj.kind
+                    {
+                        paint_bitmap_alpha_shadow(
+                            painter,
+                            app,
+                            *at,
+                            pixels.as_slice(),
+                            *size,
+                            *pixel_size,
+                            origin,
+                            zoom,
+                            *radius,
+                            *color,
+                            alpha,
+                            Vec2::ZERO,
+                        );
+                    } else {
+                        let steps = 8;
+                        for s in (1..=steps).rev() {
+                            let expand = (s as f32 / steps as f32) * radius * zoom * 0.6;
+                            let t = (s - 1) as f32 / steps as f32;
+                            let c = color.gamma_multiply(alpha * 0.28 * (1.0 - t * 0.75).powi(2));
+                            paint_silhouette(painter, app, obj, origin, zoom, c, expand, Vec2::ZERO);
+                        }
                     }
                 }
                 LiveEffect::GaussianBlur { radius, .. } => {
@@ -2348,7 +2552,7 @@ fn draw_obj(
                         for s in (1..=steps).rev() {
                             let expand = (s as f32 / steps as f32) * radius * zoom * 0.45;
                             let c = blur_fill.gamma_multiply(0.22 / steps as f32);
-                            paint_silhouette(painter, obj, origin, zoom, c, expand, Vec2::ZERO);
+                            paint_silhouette(painter, app, obj, origin, zoom, c, expand, Vec2::ZERO);
                         }
                     }
                 }
@@ -2476,13 +2680,20 @@ fn draw_obj(
             } else {
                 egui::FontFamily::Proportional
             };
-            painter.text(
-                p,
-                Align2::LEFT_BOTTOM,
-                text,
-                FontId::new((size * zoom).max(6.0), family),
-                fill.unwrap_or(Color32::BLACK),
-            );
+            let font_id = FontId::new((size * zoom).max(6.0), family);
+            if obj.stroke.is_some() && stroke.a() > 0 && obj.width > 0.0 {
+                let r = (obj.width * zoom * 0.5).clamp(0.75, 6.0);
+                for k in 0..8 {
+                    let ang = (k as f32) * std::f32::consts::TAU / 8.0;
+                    let dp = Vec2::new(ang.cos() * r, ang.sin() * r);
+                    painter.text(p + dp, Align2::LEFT_BOTTOM, text, font_id.clone(), stroke);
+                }
+            }
+            if let Some(fill_col) = fill {
+                painter.text(p, Align2::LEFT_BOTTOM, text, font_id, fill_col);
+            } else if obj.stroke.is_none() {
+                painter.text(p, Align2::LEFT_BOTTOM, text, font_id, Color32::BLACK);
+            }
         }
         Shape::Gradient {
             min,
@@ -2953,229 +3164,9 @@ pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
     }
 }
 
-/// The editable endpoint selected by the Gradient tool.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GradientHandle {
-    Start,
-    End,
-}
-
-pub fn gradient_handle_positions(app: &FireCraft) -> Option<(Vec2, Vec2)> {
-    let obj = app.selected_object()?;
-    gradient_handle_points(&obj, obj.gradient?)
-}
-
-pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<GradientHandle> {
-    let (start, end) = gradient_handle_positions(app)?;
-    let tolerance = 8.0 / app.doc().zoom.max(0.1);
-    let start_distance = (start - doc_pos).length();
-    let end_distance = (end - doc_pos).length();
-    let start_hit = start_distance <= tolerance;
-    let end_hit = end_distance <= tolerance;
-    match (start_hit, end_hit) {
-        (true, true) if start_distance <= end_distance => Some(GradientHandle::Start),
-        (true, true) => Some(GradientHandle::End),
-        (true, false) => Some(GradientHandle::Start),
-        (false, true) => Some(GradientHandle::End),
-        (false, false) => None,
-    }
-}
-
-/// Check if `doc_pos` hits the CS6 amber diamond Auto Shape control handle.
-pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
-    let idx = app.selected?;
-    let obj = app
-        .doc()
-        .page()
-        .layers
-        .get(app.selected_layer)
-        .and_then(|l| l.objects.get(idx))?;
-    let (kind_id, h_pos) = auto_handle_for(obj)?;
-    let tol = 9.0 / app.doc().zoom.max(0.1);
-    if (h_pos - doc_pos).length() <= tol {
-        Some(kind_id)
-    } else {
-        None
-    }
-}
-
-/// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
-pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
-    let idx = app.selected?;
-    let obj = app
-        .doc()
-        .page()
-        .layers
-        .get(app.selected_layer)
-        .and_then(|l| l.objects.get(idx))?;
-    let (lo, hi) = obj.bounds()?;
-    let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
-    let tol = 7.0 / app.doc().zoom.max(0.1);
-    for (i, h) in selection_handles(sel).iter().enumerate() {
-        if (h.to_vec2() - doc_pos).length() <= tol {
-            return Some(i);
-        }
-    }
-    None
-}
-
-/// Return the closest editable cubic control handle on the selected path. Incoming handles are
-/// reported as `true`; outgoing handles are `false`.
-pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, bool)> {
-    let obj = app.selected_object()?;
-    let Shape::Path {
-        points, handles, ..
-    } = &obj.kind
-    else {
-        return None;
-    };
-    let tolerance = 9.0 / app.doc().zoom.max(0.1);
-    let mut best: Option<(usize, bool, f32)> = None;
-    for (index, (anchor, handle)) in points.iter().zip(handles).enumerate() {
-        for (incoming, offset) in [(true, handle.incoming), (false, handle.outgoing)] {
-            if offset.length_sq() <= f32::EPSILON {
-                continue;
-            }
-            let distance_sq = (*anchor + offset - doc_pos).length_sq();
-            if distance_sq <= tolerance * tolerance
-                && best.is_none_or(|(_, _, best_distance)| distance_sq < best_distance)
-            {
-                best = Some((index, incoming, distance_sq));
-            }
-        }
-    }
-    best.map(|(index, incoming, _)| (index, incoming))
-}
-
-pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
-    let doc = app.doc();
-    for (li, layer) in doc.page().layers.iter().enumerate().rev() {
-        if !layer.visible || layer.locked {
-            continue;
-        }
-        if layer.is_web_layer && !app.show_slices {
-            continue;
-        }
-        for (oi, obj) in layer.objects.iter().enumerate().rev() {
-            if !obj.visible || obj.locked {
-                continue;
-            }
-            if hit_obj(obj, p) {
-                return Some((li, oi));
-            }
-        }
-    }
-    None
-}
-
-fn hit_obj(obj: &Obj, p: Vec2) -> bool {
-    match &obj.kind {
-        Shape::Rect { min, max, .. }
-        | Shape::Gradient { min, max, .. }
-        | Shape::Slice { min, max, .. } => {
-            let lo = min.min(*max);
-            let hi = min.max(*max);
-            p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y
-        }
-        Shape::Ellipse { center, radius, .. } => {
-            let rx = radius.x.abs().max(0.001);
-            let ry = radius.y.abs().max(0.001);
-            let dx = (p.x - center.x) / rx;
-            let dy = (p.y - center.y) / ry;
-            dx * dx + dy * dy <= 1.0
-        }
-        Shape::Polygon { center, radius, .. } => (p - *center).length() <= radius.max(4.0),
-        Shape::Line { a, b } => {
-            let dir = *b - *a;
-            let len2 = dir.length_sq();
-            if len2 <= f32::EPSILON {
-                return (*a - p).length() < 6.0;
-            }
-            let t = ((p - *a).dot(dir) / len2).clamp(0.0, 1.0);
-            let proj = *a + dir * t;
-            (proj - p).length() < 6.0
-        }
-        Shape::Path {
-            points,
-            closed,
-            handles,
-        } => {
-            let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.5);
-            if *closed
-                && (obj.fill.is_some_and(|color| color.a() > 0) || obj.gradient.is_some())
-                && obj
-                    .path_triangulation_cache
-                    .triangulate(&path_points)
-                    .is_some()
-                && point_in_polygon(&path_points, p)
-            {
-                return true;
-            }
-            let segment_count = if *closed {
-                path_points.len()
-            } else {
-                path_points.len().saturating_sub(1)
-            };
-            for index in 0..segment_count {
-                let a = path_points[index];
-                let b = path_points[(index + 1) % path_points.len()];
-                let dir = b - a;
-                let len2 = dir.length_sq();
-                if len2 <= f32::EPSILON {
-                    continue;
-                }
-                let t = ((p - a).dot(dir) / len2).clamp(0.0, 1.0);
-                let proj = a + dir * t;
-                if (proj - p).length() < 6.0 {
-                    return true;
-                }
-            }
-            false
-        }
-        Shape::Text { at, text, size, .. } => {
-            let w = crate::doc::text_width(text, *size);
-            p.x >= at.x && p.x <= at.x + w && p.y >= at.y - size * 1.2 && p.y <= at.y
-        }
-        Shape::Bitmap {
-            at,
-            pixels,
-            size,
-            pixel_size,
-        } => {
-            if p.x < at.x || p.x > at.x + size.x || p.y < at.y || p.y > at.y + size.y {
-                return false;
-            }
-            let pw = (pixel_size.x.round() as i32).max(1);
-            let ph = (pixel_size.y.round() as i32).max(1);
-            let bytes = pixels.as_slice();
-            if bytes.len() < (pw as usize).saturating_mul(ph as usize).saturating_mul(4) {
-                return true;
-            }
-            let ux = ((p.x - at.x) / size.x.max(1.0) * pw as f32).floor() as i32;
-            let uy = ((p.y - at.y) / size.y.max(1.0) * ph as f32).floor() as i32;
-            // Check a 3px radius so thin brush/pencil strokes are easy to grab while
-            // transparent areas of a full-canvas Paint Layer fall through to objects below.
-            for dy in -2..=2 {
-                for dx in -2..=2 {
-                    let sx = ux + dx;
-                    let sy = uy + dy;
-                    if sx >= 0 && sx < pw && sy >= 0 && sy < ph {
-                        let off = ((sy as usize) * (pw as usize) + (sx as usize)) * 4;
-                        if bytes.get(off + 3).copied().unwrap_or(0) > 8 {
-                            return true;
-                        }
-                    }
-                }
-            }
-            false
-        }
-        Shape::SymbolInstance { at, scale, .. } => {
-            let s = Vec2::new(64.0 * scale.x.abs(), 64.0 * scale.y.abs());
-            p.x >= at.x && p.x <= at.x + s.x && p.y >= at.y && p.y <= at.y + s.y
-        }
-        Shape::Group { children } => children.iter().any(|ch| hit_obj(ch, p)),
-    }
-}
+#[path = "canvas/hit_test.rs"]
+pub mod hit_test;
+pub use hit_test::*;
 
 pub fn tool_button(
     ui: &mut egui::Ui,

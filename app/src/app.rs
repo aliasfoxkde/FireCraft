@@ -2502,6 +2502,23 @@ impl FireCraft {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
+                if self.tool == Tool::Select
+                    && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
+                {
+                    self.push_undo("Edit Gradient Direction");
+                    let kind = match handle {
+                        canvas::GradientHandle::Start => DragKind::GradientStart,
+                        canvas::GradientHandle::End => DragKind::GradientEnd,
+                    };
+                    self.drag = Some(Drag {
+                        kind,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
+                    return;
+                }
                 if self.tool == Tool::Subselect
                     && let Some((node_idx, incoming)) =
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
@@ -3976,6 +3993,43 @@ impl FireCraft {
             }
             _ => {}
         }
+    }
+
+    /// Explicit gesture lifecycle phase (`CT-33`).
+    #[allow(dead_code)]
+    pub fn gesture_phase(&self) -> &'static str {
+        if self.drag.is_some() {
+            "Preview"
+        } else {
+            "Idle"
+        }
+    }
+
+    /// Cancels an active pointer gesture (on `Escape` or window focus loss),
+    /// restoring any pre-drag snapshot so no partial mutation or stray undo remains.
+    pub fn cancel_active_gesture(&mut self) -> bool {
+        let Some(drag) = self.drag.take() else {
+            return false;
+        };
+        self.smart_guides_lines.clear();
+        let pushed_snapshot = matches!(
+            drag.kind,
+            DragKind::Move
+                | DragKind::Resize(_)
+                | DragKind::AdjustCornerRadius
+                | DragKind::AdjustStarInner
+                | DragKind::MoveNode(_)
+                | DragKind::MovePathHandle(_, _)
+                | DragKind::GradientStart
+                | DragKind::GradientEnd
+                | DragKind::Paint
+        );
+        if pushed_snapshot && let Some(snap) = self.session_mut().undo.pop() {
+            self.doc_mut().restore(&snap);
+            self.textures.clear();
+        }
+        self.status = "Gesture cancelled".to_string();
+        true
     }
 
     // ---- Multi-Document Tabs & Document Lifecycle --------------------------
@@ -6696,7 +6750,7 @@ mod tests {
         app.convert_selected_to_path();
         assert!(matches!(
             app.selected_object().unwrap().kind,
-            Shape::Path { ref points, closed: true, .. } if points.len() == 16
+            Shape::Path { ref points, ref handles, closed: true } if points.len() == 8 && handles.len() == 8
         ));
 
         app.doc_mut().page_mut().layers[layer_idx].objects.push(Obj::new(
@@ -7936,6 +7990,41 @@ mod tests {
             _ => panic!("expected hotspot"),
         };
         assert_eq!(shape_after, HotspotShape::Circle);
+    }
+
+    #[test]
+    fn gesture_lifecycle_commit_cancel_and_focus_loss_preserve_undo_invariants() {
+        let mut app = FireCraft::new(None);
+        let idx = app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(0.0, 0.0),
+                max: Vec2::new(100.0, 100.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::BLUE),
+            None,
+        ));
+        app.select_single(Some(idx));
+        let undo_before = app.session().undo.len();
+        let orig_bounds = app.doc().page().layers[0].objects[idx].bounds();
+
+        // 1. Begin -> Preview -> Cancel restores pre-drag bounds and leaves undo count unchanged.
+        app.on_pointer_down(Vec2::new(50.0, 50.0), Vec2::new(50.0, 50.0), false, false, false);
+        assert!(app.drag.is_some());
+        app.on_pointer_drag(Vec2::new(90.0, 90.0), false);
+        assert!(app.cancel_active_gesture());
+        assert!(app.drag.is_none());
+        assert_eq!(app.session().undo.len(), undo_before);
+        assert_eq!(app.doc().page().layers[0].objects[idx].bounds(), orig_bounds);
+
+        // 2. Begin -> Preview -> Commit records exactly one undo step and updates bounds.
+        app.on_pointer_down(Vec2::new(50.0, 50.0), Vec2::new(50.0, 50.0), false, false, false);
+        app.on_pointer_drag(Vec2::new(80.0, 80.0), false);
+        app.on_pointer_up(Vec2::new(80.0, 80.0), false);
+        assert!(app.drag.is_none());
+        assert_eq!(app.session().undo.len(), undo_before + 1);
+        assert_ne!(app.doc().page().layers[0].objects[idx].bounds(), orig_bounds);
     }
 
     #[test]
