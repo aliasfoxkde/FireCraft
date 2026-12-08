@@ -1,0 +1,67 @@
+{
+  "generated_at_utc": "2026-12-08T06:28:42.478575+00:00",
+  "git_sha": "d70beb8",
+  "target_url": "https://aliasfoxkde.github.io/FireCraft/app/",
+  "viewport": "1440x900",
+  "screenshots": [
+    {
+      "name": "01-workspace-home",
+      "file": "docs/media/screenshots/01-workspace-home.png",
+      "notes": "Initial FireCraft workspace at 1440x900"
+    },
+    {
+      "name": "02-tool-select",
+      "file": "docs/media/screenshots/02-tool-select.png",
+      "notes": "Pointer selection tool active"
+    },
+    {
+      "name": "03-tool-subselect",
+      "file": "docs/media/screenshots/03-tool-subselect.png",
+      "notes": "Subselection anchor-editing tool active"
+    },
+    {
+      "name": "04-tool-rectangle",
+      "file": "docs/media/screenshots/04-tool-rectangle.png",
+      "notes": "Vector Rectangle tool active"
+    },
+    {
+      "name": "05-tool-pen",
+      "file": "docs/media/screenshots/05-tool-pen.png",
+      "notes": "Vector Pen cubic Bezier tool active"
+    },
+    {
+      "name": "06-tool-text",
+      "file": "docs/media/screenshots/06-tool-text.png",
+      "notes": "Vector Text tool active"
+    },
+    {
+      "name": "07-tool-brush",
+      "file": "docs/media/screenshots/07-tool-brush.png",
+      "notes": "Bitmap Brush tool active"
+    },
+    {
+      "name": "08-tool-slice",
+      "file": "docs/media/screenshots/08-tool-slice.png",
+      "notes": "Web Slice tool active"
+    },
+    {
+      "name": "09-tool-gradient",
+      "file": "docs/media/screenshots/09-tool-gradient.png",
+      "notes": "Colors Paint Bucket / Gradient tool active"
+    },
+    {
+      "name": "10-command-palette",
+      "file": "docs/media/screenshots/10-command-palette.png",
+      "notes": "Command Palette (Ctrl+K)"
+    },
+    {
+      "name": "11-find-replace-modal",
+      "file": "docs/media/screenshots/11-find-replace-modal.png",
+      "notes": "Centered Find & Replace modal (Ctrl+F)"
+    }
+  ],
+  "video": "docs/media/firecraft-walkthrough.mp4",
+  "console_errors": [
+    "A bad HTTP response code (404) was received when fetching the script."
+  ]
+}
