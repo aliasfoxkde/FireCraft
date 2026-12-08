@@ -290,6 +290,37 @@ fn set_dirty_flag(dirty: bool) {
     }
 }
 
+/// Clear persisted workspace/browser storage (`localStorage` on WASM or `workspace.json` on native).
+pub fn clear_stored_data() -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let window =
+            web_sys::window().ok_or_else(|| "No browser window is available".to_string())?;
+        let storage = window
+            .local_storage()
+            .ok()
+            .flatten()
+            .ok_or_else(|| "localStorage unavailable".to_string())?;
+        let _ = storage.remove_item(SNAPSHOT_KEY);
+        let _ = storage.remove_item(DIRTY_KEY);
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if let Some(path) = native_storage_path() {
+            if path.exists() {
+                std::fs::remove_file(&path)
+                    .map_err(|e| format!("Could not remove workspace snapshot: {e}"))?;
+            }
+            let bak = path.with_extension("json.bak");
+            if bak.exists() {
+                let _ = std::fs::remove_file(&bak);
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Push the browser save-prompt flag only when it changes.
 fn set_flag_once(app: &mut FireCraft, dirty: bool) {
     if app.last_dirty_flag != dirty {
@@ -574,5 +605,19 @@ mod tests {
 
         std::fs::remove_file(&path).ok();
         std::fs::remove_file(&bak).ok();
+    }
+
+    #[test]
+    fn reset_application_data_clears_state_and_restores_defaults() {
+        let mut app = FireCraft::new(None);
+        app.show_grid = true;
+        app.memory_entries.push("custom note".to_string());
+        app.api_config.enabled = true;
+        app.reset_application_data();
+        assert!(!app.show_grid);
+        assert!(app.memory_entries.is_empty());
+        assert!(!app.api_config.enabled);
+        assert_eq!(app.sessions.len(), 1);
+        assert_eq!(app.active_session, 0);
     }
 }

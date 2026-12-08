@@ -46,6 +46,41 @@ pub fn update_dialog(app: &mut FireCraft) {
                     app.open_update_release_page();
                 }
             });
+            ui.add_space(10.0);
+            ui.separator();
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("Reset & Browser Storage")
+                    .small()
+                    .strong()
+                    .color(p.text),
+            );
+            ui.label(
+                RichText::new(
+                    "Clears saved workspace snapshots/browser storage and restores panels, tools, and defaults.",
+                )
+                .small()
+                .color(p.text_dim),
+            );
+            ui.add_space(4.0);
+            let confirm_id = ui.make_persistent_id("confirm_reset_app_data");
+            let confirming = ui.ctx().data(|d| d.get_temp::<bool>(confirm_id)).unwrap_or(false);
+            ui.horizontal(|ui| {
+                if confirming {
+                    if ui
+                        .button(RichText::new("Confirm Reset All Data").color(Color32::from_rgb(240, 110, 110)))
+                        .clicked()
+                    {
+                        app.reset_application_data();
+                        ui.ctx().data_mut(|d| d.insert_temp(confirm_id, false));
+                    }
+                    if ui.button("Cancel").clicked() {
+                        ui.ctx().data_mut(|d| d.insert_temp(confirm_id, false));
+                    }
+                } else if ui.button("Reset Application Data…").clicked() {
+                    ui.ctx().data_mut(|d| d.insert_temp(confirm_id, true));
+                }
+            });
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Copy Version Info").clicked() {

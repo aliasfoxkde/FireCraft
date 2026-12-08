@@ -2305,6 +2305,43 @@ impl FireCraft {
         self.status = "Reordered live filter".to_string();
     }
 
+    pub fn reset_application_data(&mut self) {
+        self.set_api_access_enabled(false);
+        let clear_res = crate::persistence::clear_stored_data();
+        let sid = self.allocate_session_id();
+        self.sessions = vec![crate::session::DocumentSession::new(
+            sid,
+            crate::doc::Document::new(1920.0, 1080.0),
+        )];
+        self.active_session = 0;
+        self.selected_layer = 0;
+        self.clear_selection();
+        self.selected_style_idx = None;
+        self.selected_effect_idx = None;
+        self.show_rulers = true;
+        self.show_grid = false;
+        self.snap_to_grid = true;
+        self.snap_to_guides = true;
+        self.snap_to_objects = true;
+        self.show_guides = true;
+        self.show_slices = true;
+        self.infinite_canvas = true;
+        self.onion_skin = false;
+        self.api_config = crate::api_server::ApiAccessConfig::default();
+        self.memory_entries.clear();
+        self.memory_draft.clear();
+        self.mcp_third_party_servers.clear();
+        self.textures.clear();
+        self.workspace_preset = "Expanded Mode";
+        self.pending_fit = true;
+        let suffix = match clear_res {
+            Ok(()) => "and cleared stored workspace/browser data",
+            Err(ref e) => return self.status = format!("Reset session defaults (storage note: {e})"),
+        };
+        self.update_status = format!("Application data reset to defaults ({suffix}).");
+        self.status = "Application data reset to factory defaults".to_string();
+    }
+
     pub fn set_api_access_enabled(&mut self, enable: bool) {
         self.api_config.enabled = enable;
         #[cfg(not(target_arch = "wasm32"))]
