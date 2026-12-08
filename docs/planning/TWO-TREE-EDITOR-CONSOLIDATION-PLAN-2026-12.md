@@ -203,7 +203,7 @@ Implement one Session per tab, one transaction/history system, one command regis
 
 ### Phase 4 — Shell and UI deepening
 
-Select one shell by evidence. Migrate retained UX behavior and tests from the other shell. Deepen canvas input/hit testing, tool state machines, panel docking, dialog lifecycle and properties editing behind compact interfaces. Remove egui from the domain. Align lint/error handling across all shipped code. Split large modules only where a deep interface and deletion test justify it.
+Select one shell by evidence. Migrate retained UX behavior and tests from the other shell. Deepen canvas input/hit testing, tool state machines, panel docking, dialog lifecycle and properties editing behind compact interfaces. Remove egui from the domain. Align lint/error handling across all shipped code. Split large modules only where a deep interface and deletion test justify it. The exact-SHA `app/src` inventory, module ownership analysis and focused execution packages are in [APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](APP-SOURCE-MODULARIZATION-PLAN-2026-12.md); follow it for CT-31 through CT-42 and do not create a parallel command/session engine.
 
 **Exit:** one active shell; no duplicated behavior owner; feature/interaction matrix and native/browser tests pass.
 
