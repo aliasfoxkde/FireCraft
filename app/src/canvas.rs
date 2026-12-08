@@ -2730,14 +2730,21 @@ fn draw_obj(
                     color,
                     ..
                 } => {
-                    let max_band = base_rect.width().min(base_rect.height()) * 0.35;
-                    let total_band = ((*distance + *blur * 0.5) * zoom).clamp(1.0, max_band);
-                    let steps = 5usize;
-                    let step_a = alpha * 0.55 / steps as f32;
-                    for s in 0..steps {
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.42;
+                    let total_band = ((*distance + *blur * 0.75) * zoom).clamp(1.0, max_band);
+                    let steps = 12usize;
+                    let weights: Vec<f32> = (0..steps)
+                        .map(|s| {
+                            let t = s as f32 / (steps - 1).max(1) as f32;
+                            (1.0 - t * 0.85).powi(2)
+                        })
+                        .collect();
+                    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                    for (s, &weight) in weights.iter().enumerate() {
                         let frac = (s + 1) as f32 / steps as f32;
                         let w = (total_band * frac).max(1.0);
-                        let inset_c = color.gamma_multiply(step_a * (1.15 - frac * 0.45));
+                        let inset_c =
+                            color.gamma_multiply((alpha * 0.65 * weight / w_sum) * 1.4);
                         match &obj.kind {
                             Shape::Ellipse { .. } => {
                                 let rx = (base_rect.width() * 0.5 - w * 0.5).max(1.0);
@@ -2752,7 +2759,8 @@ fn draw_obj(
                                 painter.add(egui::Shape::closed_line(pts, Stroke::new(w, inset_c)));
                             }
                             Shape::Rect { corner_radius, .. } => {
-                                let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
+                                let max_cr = base_rect.width().min(base_rect.height()) * 0.5;
+                                let cr = (*corner_radius * zoom).clamp(0.0, max_cr);
                                 painter.rect_stroke(
                                     base_rect,
                                     cr,
@@ -2773,7 +2781,11 @@ fn draw_obj(
                                         .iter()
                                         .map(|&pt| {
                                             let dir = (c - pt).normalized();
-                                            to_screen(origin, zoom, pt + dir * (w * 0.5 / zoom.max(0.1)))
+                                            to_screen(
+                                                origin,
+                                                zoom,
+                                                pt + dir * (w * 0.5 / zoom.max(0.1)),
+                                            )
                                         })
                                         .collect();
                                     painter.add(egui::Shape::closed_line(
@@ -2799,14 +2811,21 @@ fn draw_obj(
                     inner: true,
                     ..
                 } => {
-                    let max_band = base_rect.width().min(base_rect.height()) * 0.30;
-                    let total_bw = (*radius * zoom * 0.65).clamp(1.0, max_band);
-                    let steps = 4usize;
-                    let step_a = alpha * 0.45 / steps as f32;
-                    for s in 0..steps {
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.35;
+                    let total_bw = (*radius * zoom * 0.85).clamp(1.0, max_band);
+                    let steps = 10usize;
+                    let weights: Vec<f32> = (0..steps)
+                        .map(|s| {
+                            let t = s as f32 / (steps - 1).max(1) as f32;
+                            (1.0 - t * 0.85).powi(2)
+                        })
+                        .collect();
+                    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                    for (s, &weight) in weights.iter().enumerate() {
                         let frac = (s + 1) as f32 / steps as f32;
                         let bw = (total_bw * frac).max(1.0);
-                        let glow_c = color.gamma_multiply(step_a * (1.15 - frac * 0.4));
+                        let glow_c =
+                            color.gamma_multiply((alpha * 0.55 * weight / w_sum) * 1.4);
                         match &obj.kind {
                             Shape::Ellipse { .. } => {
                                 let rx = (base_rect.width() * 0.5 - bw * 0.5).max(1.0);
@@ -2821,7 +2840,8 @@ fn draw_obj(
                                 painter.add(egui::Shape::closed_line(pts, Stroke::new(bw, glow_c)));
                             }
                             Shape::Rect { corner_radius, .. } => {
-                                let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
+                                let max_cr = base_rect.width().min(base_rect.height()) * 0.5;
+                                let cr = (*corner_radius * zoom).clamp(0.0, max_cr);
                                 painter.rect_stroke(
                                     base_rect,
                                     cr,

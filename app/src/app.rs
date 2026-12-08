@@ -664,6 +664,7 @@ pub struct FireCraft {
     pub page_setup: PageSetupConfig,
     pub style_library: crate::doc::StyleLibrary,
     pub selected_style_idx: Option<usize>,
+    pub selected_effect_idx: Option<usize>,
     pub show_find_replace: bool,
     pub show_commands_dialog: bool,
     pub show_about_dialog: bool,
@@ -897,6 +898,7 @@ impl FireCraft {
             page_setup: PageSetupConfig::default(),
             style_library: crate::doc::StyleLibrary::DarkChrome,
             selected_style_idx: None,
+            selected_effect_idx: None,
             show_find_replace: false,
             show_commands_dialog: false,
             show_about_dialog: false,
@@ -2238,6 +2240,13 @@ impl FireCraft {
                 obj.effects.remove(eff_idx);
             }
         });
+        if let Some(sel) = self.selected_effect_idx {
+            if sel == eff_idx {
+                self.selected_effect_idx = None;
+            } else if sel > eff_idx {
+                self.selected_effect_idx = Some(sel - 1);
+            }
+        }
         self.textures.clear();
         self.status = "Removed live effect".to_string();
     }
@@ -2253,6 +2262,7 @@ impl FireCraft {
                 obj.effects.insert(to, eff);
             }
         });
+        self.selected_effect_idx = Some(to);
         self.textures.clear();
         self.status = "Reordered live filter".to_string();
     }

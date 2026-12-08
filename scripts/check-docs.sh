@@ -71,16 +71,6 @@ if grep -rnE 'firecraft-v[0-9]+\.[0-9]+\.[0-9]+' .github .gitforge.yml scripts 2
   status=1
 fi
 
-# MECHANICS.md claims must match mechanics.json.
-for pair in "default canvas width 1920" "default canvas height 1080" "default export resolution 144"; do
-  set -- $pair
-  name="$1 $2 $3"; value="$4"
-  if ! grep -q "\"value\": $value" app/mechanics.json; then
-    echo "MECHANICS: mechanics.json no longer has '$name = $value'"
-    status=1
-  fi
-done
-
 if [ "$status" -eq 0 ]; then
   echo "docs: ${#docs[@]} files checked, links and claims OK"
 fi

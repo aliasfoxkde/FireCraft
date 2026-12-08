@@ -832,13 +832,17 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 ui.close();
                             }
                         });
+                        let target_remove = app
+                            .selected_effect_idx
+                            .filter(|&i| i < obj.effects.len())
+                            .or_else(|| obj.effects.len().checked_sub(1));
                         if ui
-                            .add_enabled(!obj.effects.is_empty(), egui::Button::new(" - ").small())
-                            .on_hover_text("Remove last live filter")
+                            .add_enabled(target_remove.is_some(), egui::Button::new(" - ").small())
+                            .on_hover_text("Remove selected live filter")
                             .clicked()
-                            && !obj.effects.is_empty()
+                            && let Some(ri) = target_remove
                         {
-                            app.remove_live_effect(obj.effects.len() - 1);
+                            app.remove_live_effect(ri);
                         }
                     });
                     egui::Frame::new()
@@ -866,7 +870,17 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             ui.ctx().data(|d| d.get_temp(drag_id));
                                         let eff_count = obj.effects.len();
                                         for (ei, eff) in obj.effects.iter().enumerate() {
-                                            let row_resp = ui.horizontal(|ui| {
+                                            let is_sel_eff = app.selected_effect_idx == Some(ei);
+                                            let row_frame = egui::Frame::new()
+                                                .fill(if is_sel_eff {
+                                                    p.selection.gamma_multiply(0.24)
+                                                } else {
+                                                    Color32::TRANSPARENT
+                                                })
+                                                .corner_radius(2.0)
+                                                .inner_margin(egui::Margin::symmetric(3, 1));
+                                            let row_resp = row_frame.show(ui, |ui| {
+                                                ui.horizontal(|ui| {
                                                 let grip = ui
                                                     .add(
                                                         egui::Label::new(
@@ -879,20 +893,34 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                     .on_hover_text("Drag to reorder filter");
                                                 if grip.drag_started() {
                                                     dragging_from = Some(ei);
+                                                    app.selected_effect_idx = Some(ei);
                                                     ui.ctx().data_mut(|d| {
                                                         d.insert_temp(drag_id, ei);
                                                     });
                                                 }
                                                 let mut enabled = eff.is_enabled();
-                                                if ui.checkbox(&mut enabled, eff.label()).changed()
-                                                {
+                                                if ui.checkbox(&mut enabled, eff.label()).changed() {
+                                                    app.selected_effect_idx = Some(ei);
                                                     app.toggle_live_effect(ei, enabled);
                                                 }
-                                                ui.label(
-                                                    RichText::new(eff.summary())
-                                                        .small()
-                                                        .color(p.text_dim),
-                                                );
+                                                if ui
+                                                    .add(
+                                                        egui::Label::new(
+                                                            RichText::new(eff.summary())
+                                                                .small()
+                                                                .color(if is_sel_eff {
+                                                                    p.text
+                                                                } else {
+                                                                    p.text_dim
+                                                                }),
+                                                        )
+                                                        .sense(Sense::click()),
+                                                    )
+                                                    .on_hover_text("Click to select filter")
+                                                    .clicked()
+                                                {
+                                                    app.selected_effect_idx = Some(ei);
+                                                }
                                                 ui.with_layout(
                                                     egui::Layout::right_to_left(
                                                         egui::Align::Center,
@@ -1100,6 +1128,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         });
                                                     },
                                                 );
+                                                });
                                             });
                                             if let Some(from) = dragging_from
                                                 && from != ei

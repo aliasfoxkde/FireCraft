@@ -249,12 +249,12 @@ fn batch_refuses_empty_dirs_and_aborts_on_first_failure() {
 fn batch_options_accept_a_file_path() {
     let fs = MemFs::default();
     fs.add("src/a.fw.png", &document_bytes("a"));
-    std::fs::write("/var/tmp/firecraft-batch-options.json", r#"{"format": 2}"#)
-        .expect("scratch write");
+    let tmp_path = std::env::temp_dir().join("firecraft-batch-options.json");
+    std::fs::write(&tmp_path, r#"{"format": 2}"#).expect("scratch write");
     let overlay =
-        ops::parse_export_options("/var/tmp/firecraft-batch-options.json").expect("options file");
+        ops::parse_export_options(tmp_path.to_str().expect("utf8 path")).expect("options file");
     assert_eq!(overlay.format, Some(2));
     let written = ops::batch(&fs, "src", "png", Some(&overlay), Some("out")).expect("batch");
     assert_eq!(written.len(), 1);
-    let _ = std::fs::remove_file("/var/tmp/firecraft-batch-options.json");
+    let _ = std::fs::remove_file(&tmp_path);
 }
