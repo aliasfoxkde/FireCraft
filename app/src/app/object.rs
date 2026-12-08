@@ -185,121 +185,25 @@ impl FireCraft {
     pub fn insert_auto_shape(&mut self, kind: AutoShapeKind) {
         self.push_undo("Insert Auto Shape");
         let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
-        let shape = match kind {
-            AutoShapeKind::RoundedRect => Shape::Rect {
-                min: c - Vec2::new(70.0, 45.0),
-                max: c + Vec2::new(70.0, 45.0),
-                corner_radius: 16.0,
-                filled: true,
-            },
-            AutoShapeKind::ChamferRect => Shape::Rect {
-                min: c - Vec2::new(70.0, 45.0),
-                max: c + Vec2::new(70.0, 45.0),
-                corner_radius: 8.0,
-                filled: true,
-            },
-            AutoShapeKind::Star => Shape::Polygon {
-                center: c,
-                radius: 64.0,
-                sides: 5,
-                star_inner: 0.45,
-                angle_rad: 0.0,
-            },
-            AutoShapeKind::Polygon => Shape::Polygon {
-                center: c,
-                radius: 60.0,
-                sides: 6,
-                star_inner: 1.0,
-                angle_rad: 0.0,
-            },
-            AutoShapeKind::Gear => Shape::Polygon {
-                center: c,
-                radius: 62.0,
-                sides: 12,
-                star_inner: 0.78,
-                angle_rad: 0.0,
-            },
-            AutoShapeKind::Arrow => Shape::Path {
-                points: vec![
-                    c + Vec2::new(-70.0, -18.0),
-                    c + Vec2::new(15.0, -18.0),
-                    c + Vec2::new(15.0, -40.0),
-                    c + Vec2::new(70.0, 0.0),
-                    c + Vec2::new(15.0, 40.0),
-                    c + Vec2::new(15.0, 18.0),
-                    c + Vec2::new(-70.0, 18.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            AutoShapeKind::Callout => Shape::Path {
-                points: vec![
-                    c + Vec2::new(-70.0, -45.0),
-                    c + Vec2::new(70.0, -45.0),
-                    c + Vec2::new(70.0, 25.0),
-                    c + Vec2::new(-10.0, 25.0),
-                    c + Vec2::new(-35.0, 55.0),
-                    c + Vec2::new(-30.0, 25.0),
-                    c + Vec2::new(-70.0, 25.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            AutoShapeKind::Cross => Shape::Path {
-                points: vec![
-                    c + Vec2::new(-20.0, -60.0),
-                    c + Vec2::new(20.0, -60.0),
-                    c + Vec2::new(20.0, -20.0),
-                    c + Vec2::new(60.0, -20.0),
-                    c + Vec2::new(60.0, 20.0),
-                    c + Vec2::new(20.0, 20.0),
-                    c + Vec2::new(20.0, 60.0),
-                    c + Vec2::new(-20.0, 60.0),
-                    c + Vec2::new(-20.0, 20.0),
-                    c + Vec2::new(-60.0, 20.0),
-                    c + Vec2::new(-60.0, -20.0),
-                    c + Vec2::new(-20.0, -20.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            AutoShapeKind::LShape => Shape::Path {
-                points: vec![
-                    c + Vec2::new(-55.0, -55.0),
-                    c + Vec2::new(-15.0, -55.0),
-                    c + Vec2::new(-15.0, 15.0),
-                    c + Vec2::new(55.0, 15.0),
-                    c + Vec2::new(55.0, 55.0),
-                    c + Vec2::new(-55.0, 55.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            AutoShapeKind::Spiral => {
-                let mut pts = Vec::new();
-                for i in 0..36 {
-                    let t = i as f32 * 0.35;
-                    let r = 4.0 + i as f32 * 1.7;
-                    pts.push(c + Vec2::new(r * t.cos(), r * t.sin()));
-                }
-                Shape::Path {
-                    points: pts,
-                    closed: false,
-                    handles: vec![],
-                }
-            }
-            AutoShapeKind::Pie | AutoShapeKind::Donut => Shape::Ellipse {
-                center: c,
-                radius: Vec2::splat(56.0),
-                filled: true,
-            },
-        };
+        let params = crate::doc::SmartShapeParams::default_for(kind, c);
+        let shape = params.build_shape();
         let mut obj = Obj::new(shape, Some(self.fill), Some(self.stroke));
         obj.name = kind.label().to_string();
         obj.width = 2.0;
+        obj.smart_shape = Some(params);
         let idx = self.push_object(obj);
         self.select_single(Some(idx));
         self.status = format!("Inserted Auto Shape: {}", kind.label());
+    }
+
+    /// Apply updated `SmartShapeParams` to the selected object and regenerate its vector geometry.
+    pub fn update_selected_smart_shape(&mut self, smart: crate::doc::SmartShapeParams) {
+        self.push_undo("Update Smart Shape");
+        self.with_selected_mut(|obj| {
+            obj.kind = smart.build_shape();
+            obj.smart_shape = Some(smart);
+        });
+        self.status = format!("Updated {}", smart.kind.label());
     }
 
     pub fn insert_special_glyph(&mut self, glyph: &str) {
@@ -1014,30 +918,42 @@ impl FireCraft {
             return;
         }
 
-        let poly = Self::obj_to_polygon_points(&orig);
-        if poly.len() < 3 {
-            self.status = "Knife: object cannot be cut".to_string();
-            return;
-        }
-        let left = clip_polygon_halfplane(&poly, a, b, true);
-        let right = clip_polygon_halfplane(&poly, a, b, false);
-        if left.len() < 3 || right.len() < 3 {
+        let (left_pts, left_hdls, right_pts, right_hdls) =
+            if let Some((c_pts, c_hdls)) = shape_to_closed_cubic_path(&orig.kind) {
+                let (lp, lh) = clip_cubic_path_halfplane(&c_pts, &c_hdls, a, b, true);
+                let (rp, rh) = clip_cubic_path_halfplane(&c_pts, &c_hdls, a, b, false);
+                (lp, lh, rp, rh)
+            } else {
+                let poly = Self::obj_to_polygon_points(&orig);
+                if poly.len() < 3 {
+                    self.status = "Knife: object cannot be cut".to_string();
+                    return;
+                }
+                let lp = clip_polygon_halfplane(&poly, a, b, true);
+                let rp = clip_polygon_halfplane(&poly, a, b, false);
+                let lh = vec![PathHandles::default(); lp.len()];
+                let rh = vec![PathHandles::default(); rp.len()];
+                (lp, lh, rp, rh)
+            };
+        if left_pts.len() < 3 || right_pts.len() < 3 {
             self.status = "Knife line must cross completely through the object".to_string();
             return;
         }
         self.push_undo("Knife Cut");
         let mut second = orig.clone();
         second.name = format!("{} (Cut)", orig.name);
+        second.smart_shape = None;
         second.kind = Shape::Path {
-            points: right,
+            points: right_pts,
             closed: true,
-            handles: vec![],
+            handles: right_hdls,
         };
         if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
+            l.objects[idx].smart_shape = None;
             l.objects[idx].kind = Shape::Path {
-                points: left,
+                points: left_pts,
                 closed: true,
-                handles: vec![],
+                handles: left_hdls,
             };
             l.objects.insert(idx + 1, second);
         }
@@ -1535,6 +1451,276 @@ fn segment_intersection(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) -> Option<Vec2> 
     } else {
         None
     }
+}
+
+fn eval_cubic(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: f32) -> Vec2 {
+    let u = 1.0 - t;
+    p0 * (u * u * u) + p1 * (3.0 * u * u * t) + p2 * (3.0 * u * t * t) + p3 * (t * t * t)
+}
+
+fn lerp_vec2(a: Vec2, b: Vec2, t: f32) -> Vec2 {
+    a + (b - a) * t
+}
+
+type CubicSeg = (Vec2, Vec2, Vec2, Vec2);
+
+fn split_cubic(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: f32) -> (CubicSeg, CubicSeg) {
+    let q0 = lerp_vec2(p0, p1, t);
+    let q1 = lerp_vec2(p1, p2, t);
+    let q2 = lerp_vec2(p2, p3, t);
+    let r0 = lerp_vec2(q0, q1, t);
+    let r1 = lerp_vec2(q1, q2, t);
+    let s = lerp_vec2(r0, r1, t);
+    ((p0, q0, r0, s), (s, r1, q2, p3))
+}
+
+fn shape_to_closed_cubic_path(kind: &Shape) -> Option<(Vec<Vec2>, Vec<PathHandles>)> {
+    match kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
+            let lo = min.min(*max);
+            let hi = min.max(*max);
+            let cr = (*corner_radius)
+                .min((hi.x - lo.x) * 0.5)
+                .min((hi.y - lo.y) * 0.5);
+            if cr > 0.5 {
+                let k = 0.552_284_8 * cr;
+                let pts = vec![
+                    Vec2::new(lo.x + cr, lo.y),
+                    Vec2::new(hi.x - cr, lo.y),
+                    Vec2::new(hi.x, lo.y + cr),
+                    Vec2::new(hi.x, hi.y - cr),
+                    Vec2::new(hi.x - cr, hi.y),
+                    Vec2::new(lo.x + cr, hi.y),
+                    Vec2::new(lo.x, hi.y - cr),
+                    Vec2::new(lo.x, lo.y + cr),
+                ];
+                let hdls = vec![
+                    PathHandles {
+                        incoming: Vec2::new(-k, 0.0),
+                        outgoing: Vec2::ZERO,
+                    },
+                    PathHandles {
+                        incoming: Vec2::ZERO,
+                        outgoing: Vec2::new(k, 0.0),
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(0.0, -k),
+                        outgoing: Vec2::ZERO,
+                    },
+                    PathHandles {
+                        incoming: Vec2::ZERO,
+                        outgoing: Vec2::new(0.0, k),
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(k, 0.0),
+                        outgoing: Vec2::ZERO,
+                    },
+                    PathHandles {
+                        incoming: Vec2::ZERO,
+                        outgoing: Vec2::new(-k, 0.0),
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(0.0, k),
+                        outgoing: Vec2::ZERO,
+                    },
+                    PathHandles {
+                        incoming: Vec2::ZERO,
+                        outgoing: Vec2::new(0.0, -k),
+                    },
+                ];
+                Some((pts, hdls))
+            } else {
+                Some((
+                    vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
+                    vec![PathHandles::default(); 4],
+                ))
+            }
+        }
+        Shape::Ellipse { center, radius, .. } => {
+            let rx = radius.x.abs();
+            let ry = radius.y.abs();
+            let kx = rx * 0.552_284_8;
+            let ky = ry * 0.552_284_8;
+            let pts = vec![
+                *center + Vec2::new(0.0, -ry),
+                *center + Vec2::new(rx, 0.0),
+                *center + Vec2::new(0.0, ry),
+                *center + Vec2::new(-rx, 0.0),
+            ];
+            let hdls = vec![
+                PathHandles {
+                    incoming: Vec2::new(-kx, 0.0),
+                    outgoing: Vec2::new(kx, 0.0),
+                },
+                PathHandles {
+                    incoming: Vec2::new(0.0, -ky),
+                    outgoing: Vec2::new(0.0, ky),
+                },
+                PathHandles {
+                    incoming: Vec2::new(kx, 0.0),
+                    outgoing: Vec2::new(-kx, 0.0),
+                },
+                PathHandles {
+                    incoming: Vec2::new(0.0, ky),
+                    outgoing: Vec2::new(0.0, -ky),
+                },
+            ];
+            Some((pts, hdls))
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let pts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+            let n = pts.len();
+            Some((pts, vec![PathHandles::default(); n]))
+        }
+        Shape::Path {
+            points,
+            closed: true,
+            handles,
+        } => {
+            let mut h = handles.clone();
+            h.resize(points.len(), PathHandles::default());
+            Some((points.clone(), h))
+        }
+        Shape::Gradient { min, max, .. } => {
+            let lo = min.min(*max);
+            let hi = min.max(*max);
+            Some((
+                vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
+                vec![PathHandles::default(); 4],
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// Split a closed cubic Bézier contour against the half-plane defined by `(a, b)`, preserving
+/// exact curve tangents along the kept arcs and closing with straight chords along the cut line.
+fn clip_cubic_path_halfplane(
+    points: &[Vec2],
+    handles: &[PathHandles],
+    a: Vec2,
+    b: Vec2,
+    keep_left: bool,
+) -> (Vec<Vec2>, Vec<PathHandles>) {
+    let n = points.len();
+    if n < 3 {
+        return (Vec::new(), Vec::new());
+    }
+    let dir = b - a;
+    let len = dir.length().max(1.0);
+    let side = |p: Vec2| -> f32 {
+        let cross = (dir.x * (p.y - a.y) - dir.y * (p.x - a.x)) / len;
+        if keep_left { cross } else { -cross }
+    };
+
+    // Subdivide any segment crossing the cut line into monotonic atomic cubic pieces.
+    let mut pieces: Vec<(Vec2, Vec2, Vec2, Vec2)> = Vec::with_capacity(n + 4);
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let h0 = handles.get(i).copied().unwrap_or_default();
+        let h1 = handles.get(j).copied().unwrap_or_default();
+        let p0 = points[i];
+        let p1 = p0 + h0.outgoing;
+        let p3 = points[j];
+        let p2 = p3 + h1.incoming;
+
+        let mut roots = Vec::new();
+        const SAMPLES: usize = 24;
+        let mut t_prev = 0.0_f32;
+        let mut d_prev = side(p0);
+        for s in 1..=SAMPLES {
+            let t_cur = s as f32 / SAMPLES as f32;
+            let d_cur = side(eval_cubic(p0, p1, p2, p3, t_cur));
+            if (d_prev > 1e-4 && d_cur < -1e-4) || (d_prev < -1e-4 && d_cur > 1e-4) {
+                let mut lo = t_prev;
+                let mut hi = t_cur;
+                let mut d_lo = d_prev;
+                for _ in 0..16 {
+                    let mid = 0.5 * (lo + hi);
+                    let d_mid = side(eval_cubic(p0, p1, p2, p3, mid));
+                    if (d_lo > 0.0 && d_mid > 0.0) || (d_lo < 0.0 && d_mid < 0.0) {
+                        lo = mid;
+                        d_lo = d_mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                let t_root = 0.5 * (lo + hi);
+                if t_root > 1e-3 && t_root < 1.0 - 1e-3 {
+                    roots.push(t_root);
+                }
+            }
+            t_prev = t_cur;
+            d_prev = d_cur;
+        }
+
+        let mut cur = (p0, p1, p2, p3);
+        let mut t_offset = 0.0_f32;
+        for r in roots {
+            let local_t = ((r - t_offset) / (1.0 - t_offset)).clamp(1e-4, 1.0 - 1e-4);
+            let (first, rest) = split_cubic(cur.0, cur.1, cur.2, cur.3, local_t);
+            pieces.push(first);
+            cur = rest;
+            t_offset = r;
+        }
+        pieces.push(cur);
+    }
+
+    // Keep pieces whose midpoint is on the kept side of the half-plane.
+    let kept: Vec<(Vec2, Vec2, Vec2, Vec2)> = pieces
+        .into_iter()
+        .filter(|&(p0, p1, p2, p3)| side(eval_cubic(p0, p1, p2, p3, 0.5)) >= -1e-3)
+        .collect();
+    if kept.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+
+    // Chain contiguous kept cubic pieces into a closed contour; gaps across the cut line become
+    // straight chords (zero handles at those endpoints).
+    let mut out_pts: Vec<Vec2> = Vec::with_capacity(kept.len() + 2);
+    let mut out_hdls: Vec<PathHandles> = Vec::with_capacity(kept.len() + 2);
+    for idx in 0..kept.len() {
+        let (p0, p1, p2, p3) = kept[idx];
+        let prev = kept[(idx + kept.len() - 1) % kept.len()];
+        let prev_connected = (prev.3 - p0).length_sq() <= 0.25;
+
+        if out_pts.is_empty() || !prev_connected {
+            out_pts.push(p0);
+            out_hdls.push(PathHandles {
+                incoming: Vec2::ZERO,
+                outgoing: p1 - p0,
+            });
+        } else if let Some(last_h) = out_hdls.last_mut() {
+            last_h.outgoing = p1 - p0;
+        }
+
+        out_pts.push(p3);
+        out_hdls.push(PathHandles {
+            incoming: p2 - p3,
+            outgoing: Vec2::ZERO,
+        });
+    }
+
+    // Avoid duplicating the start point when the last segment closes cleanly back to out_pts[0].
+    if out_pts.len() >= 2 && (out_pts[0] - out_pts[out_pts.len() - 1]).length_sq() <= 0.25 {
+        let last_h = out_hdls.pop().unwrap_or_default();
+        out_pts.pop();
+        if let Some(first_h) = out_hdls.first_mut() {
+            first_h.incoming = last_h.incoming;
+        }
+    }
+    (out_pts, out_hdls)
 }
 
 fn clip_polygon_halfplane(poly: &[Vec2], a: Vec2, b: Vec2, keep_left: bool) -> Vec<Vec2> {
@@ -2197,5 +2383,62 @@ mod tests {
             }
             _ => panic!("expected joined Path"),
         }
+    }
+
+    #[test]
+    fn knife_cut_preserves_smooth_bezier_arcs_on_circle() {
+        let mut app = FireCraft::new(None);
+        app.push_object(Obj::new(
+            Shape::Ellipse {
+                center: Vec2::new(100.0, 100.0),
+                radius: Vec2::splat(50.0),
+                filled: true,
+            },
+            Some(Color32::from_rgb(56, 132, 244)),
+            None,
+        ));
+        app.select_single(Some(0));
+        app.knife_cut_along_segment(Vec2::new(30.0, 100.0), Vec2::new(170.0, 100.0));
+        let objs = &app.doc().page().layers[app.selected_layer].objects;
+        assert_eq!(objs.len(), 2, "circle cut should produce 2 halves");
+        for obj in objs {
+            match &obj.kind {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
+                    assert!(closed, "cut semicircle half must stay closed");
+                    assert_eq!(points.len(), handles.len());
+                    assert!(
+                        handles
+                            .iter()
+                            .any(|h| h.incoming.length() > 5.0 || h.outgoing.length() > 5.0),
+                        "cut circle must retain smooth cubic Bezier curve handles"
+                    );
+                }
+                other => panic!("expected closed Path half, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn smart_shape_pie_and_arrow_drag_updates_geometry() {
+        let mut app = FireCraft::new(None);
+        app.insert_auto_shape(AutoShapeKind::Pie);
+        let idx = app.selected.expect("pie selected");
+        let smart_before = app.doc().page().layers[app.selected_layer].objects[idx]
+            .smart_shape
+            .expect("smart shape params present");
+        let mut smart_after = smart_before;
+        let msg = smart_after.update_from_drag(smart_before.center + Vec2::new(-50.0, -20.0));
+        assert!(msg.contains("Sweep"));
+        app.update_selected_smart_shape(smart_after);
+        let obj = &app.doc().page().layers[app.selected_layer].objects[idx];
+        assert_ne!(
+            obj.smart_shape.expect("updated smart").param1,
+            smart_before.param1
+        );
+        assert!(matches!(obj.kind, Shape::Path { closed: true, .. }));
     }
 }

@@ -3137,6 +3137,9 @@ pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
 }
 
 pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
+    if let Some(smart) = &obj.smart_shape {
+        return Some((2, smart.handle_pos()));
+    }
     match &obj.kind {
         Shape::Rect {
             min,

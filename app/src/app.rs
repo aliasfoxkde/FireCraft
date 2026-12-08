@@ -407,6 +407,7 @@ pub enum DragKind {
     MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
+    AdjustSmartParam,
     GradientStart,
     GradientEnd,
     Resize(usize),
@@ -2578,12 +2579,19 @@ impl FireCraft {
                     }
                 }
                 if let Some(auto_h) = canvas::hit_test_auto_handle(self, raw_doc_pos) {
-                    let kind = if auto_h == 0 {
-                        self.push_undo("Adjust Corner Radius");
-                        DragKind::AdjustCornerRadius
-                    } else {
-                        self.push_undo("Adjust Star Pointiness");
-                        DragKind::AdjustStarInner
+                    let kind = match auto_h {
+                        0 => {
+                            self.push_undo("Adjust Corner Radius");
+                            DragKind::AdjustCornerRadius
+                        }
+                        2 => {
+                            self.push_undo("Adjust Smart Shape");
+                            DragKind::AdjustSmartParam
+                        }
+                        _ => {
+                            self.push_undo("Adjust Star Pointiness");
+                            DragKind::AdjustStarInner
+                        }
                     };
                     self.drag = Some(Drag {
                         kind,
@@ -3556,6 +3564,20 @@ impl FireCraft {
                 self.star_ratio = new_ratio;
                 self.status = format!("Star Inner Ratio: {:.0}%", new_ratio * 100.0);
             }
+            DragKind::AdjustSmartParam => {
+                drag.current = doc_pos;
+                let mut status_msg = String::new();
+                self.with_selected_mut(|obj| {
+                    if let Some(mut smart) = obj.smart_shape {
+                        status_msg = smart.update_from_drag(doc_pos);
+                        obj.kind = smart.build_shape();
+                        obj.smart_shape = Some(smart);
+                    }
+                });
+                if !status_msg.is_empty() {
+                    self.status = status_msg;
+                }
+            }
             DragKind::MoveNode(node_idx) => {
                 drag.current = doc_pos;
                 self.with_selected_mut(|obj| {
@@ -4018,6 +4040,7 @@ impl FireCraft {
                 | DragKind::Resize(_)
                 | DragKind::AdjustCornerRadius
                 | DragKind::AdjustStarInner
+                | DragKind::AdjustSmartParam
                 | DragKind::MoveNode(_)
                 | DragKind::MovePathHandle(_, _)
                 | DragKind::GradientStart

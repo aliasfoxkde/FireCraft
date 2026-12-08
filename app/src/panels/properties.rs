@@ -345,7 +345,96 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     });
 
                     // Shape-specific secondary row
-                    ui.horizontal(|ui| match &obj.kind {
+                    ui.horizontal(|ui| {
+                        if let Some(mut smart) = obj.smart_shape {
+                            ui.label(
+                                RichText::new(format!("◆ {}:", smart.kind.label()))
+                                    .small()
+                                    .strong()
+                                    .color(p.accent),
+                            );
+                            let mut changed = false;
+                            match smart.kind {
+                                crate::doc::AutoShapeKind::RoundedRect
+                                | crate::doc::AutoShapeKind::ChamferRect => {
+                                    let max_r = smart.half_size.x.min(smart.half_size.y).max(1.0);
+                                    ui.label(RichText::new("Corner:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param1, 0.0..=max_r)
+                                                .suffix(" px"),
+                                        )
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Star
+                                | crate::doc::AutoShapeKind::Polygon
+                                | crate::doc::AutoShapeKind::Gear => {
+                                    let mut sides = smart.param2.round().clamp(3.0, 36.0) as u32;
+                                    ui.label(RichText::new("Sides:").small().color(p.text_dim));
+                                    if ui
+                                        .add(egui::DragValue::new(&mut sides).range(3..=36))
+                                        .changed()
+                                    {
+                                        smart.param2 = sides as f32;
+                                        changed = true;
+                                    }
+                                    ui.label(RichText::new("Inner:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 0.12..=1.0))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Pie => {
+                                    ui.label(RichText::new("Sweep:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param1, 15.0..=350.0)
+                                                .suffix("°"),
+                                        )
+                                        .changed();
+                                    ui.label(RichText::new("Start:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param2, -180.0..=180.0)
+                                                .suffix("°"),
+                                        )
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Donut => {
+                                    ui.label(RichText::new("Hole:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 0.15..=0.88))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Spiral => {
+                                    ui.label(RichText::new("Turns:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 1.0..=6.0))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Arrow
+                                | crate::doc::AutoShapeKind::Cross
+                                | crate::doc::AutoShapeKind::LShape => {
+                                    ui.label(RichText::new("Ratio:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 0.15..=0.85))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Callout => {
+                                    ui.label(RichText::new("Tail:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param1, -55.0..=55.0)
+                                                .suffix(" px"),
+                                        )
+                                        .changed();
+                                }
+                            }
+                            if changed {
+                                app.update_selected_smart_shape(smart);
+                            }
+                            return;
+                        }
+                        match &obj.kind {
                         Shape::Rect { corner_radius, .. } => {
                             ui.label(RichText::new("Roundness:").small().color(p.text_dim));
                             let mut cr = *corner_radius;
@@ -604,6 +693,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     .color(p.text_dim),
                             );
                         }
+                    };
                     });
 
                     // Gradient fill editor (styles with gradient_end create these automatically).
