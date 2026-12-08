@@ -561,6 +561,30 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             {
                                 app.toggle_selected_text_italic();
                             }
+                            if ui
+                                .selectable_label(
+                                    obj.text_style.underline,
+                                    RichText::new("U").underline(),
+                                )
+                                .on_hover_text("Underline")
+                                .clicked()
+                            {
+                                app.toggle_selected_text_underline();
+                            }
+                            ui.separator();
+                            for (align, glyph, tip) in [
+                                (crate::doc::TextAlign::Left, "◧", "Align Left"),
+                                (crate::doc::TextAlign::Center, "◫", "Align Center"),
+                                (crate::doc::TextAlign::Right, "◨", "Align Right"),
+                            ] {
+                                if ui
+                                    .selectable_label(obj.text_style.align == align, glyph)
+                                    .on_hover_text(tip)
+                                    .clicked()
+                                {
+                                    app.set_selected_text_align(align);
+                                }
+                            }
                         }
                         Shape::Slice {
                             url,

@@ -2090,6 +2090,22 @@ impl FireCraft {
         });
     }
 
+    pub fn toggle_selected_text_underline(&mut self) {
+        self.with_selected_mut(|obj| {
+            if matches!(obj.kind, Shape::Text { .. }) {
+                obj.text_style.underline = !obj.text_style.underline;
+            }
+        });
+    }
+
+    pub fn set_selected_text_align(&mut self, align: crate::doc::TextAlign) {
+        self.with_selected_mut(|obj| {
+            if matches!(obj.kind, Shape::Text { .. }) {
+                obj.text_style.align = align;
+            }
+        });
+    }
+
     pub fn set_selected_slice_meta(&mut self, new_url: String, new_alt: String) {
         self.with_selected_mut(|obj| {
             if let Shape::Slice { url, alt, .. } = &mut obj.kind {
@@ -2538,10 +2554,15 @@ impl FireCraft {
                 }
                 if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
-                    && let Shape::Path { points, .. } = &obj.kind
                 {
+                    let pts: Option<Vec<Vec2>> = match &obj.kind {
+                        Shape::Path { points, .. } => Some(points.clone()),
+                        Shape::Line { a, b } => Some(vec![*a, *b]),
+                        _ => None,
+                    };
                     let tol = 10.0 / self.doc().zoom.max(0.1);
-                    if let Some((node_idx, _)) = points
+                    if let Some(points) = pts
+                        && let Some((node_idx, _)) = points
                         .iter()
                         .enumerate()
                         .filter(|(_, pt)| (**pt - raw_doc_pos).length() <= tol)
@@ -3580,12 +3601,18 @@ impl FireCraft {
             }
             DragKind::MoveNode(node_idx) => {
                 drag.current = doc_pos;
-                self.with_selected_mut(|obj| {
-                    if let Shape::Path { points, .. } = &mut obj.kind
-                        && node_idx < points.len()
-                    {
+                self.with_selected_mut(|obj| match &mut obj.kind {
+                    Shape::Path { points, .. } if node_idx < points.len() => {
                         points[node_idx] = doc_pos;
                     }
+                    Shape::Line { a, b } => {
+                        if node_idx == 0 {
+                            *a = doc_pos;
+                        } else if node_idx == 1 {
+                            *b = doc_pos;
+                        }
+                    }
+                    _ => {}
                 });
             }
             DragKind::MovePathHandle(node_idx, incoming) => {

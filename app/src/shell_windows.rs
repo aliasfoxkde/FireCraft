@@ -9,10 +9,13 @@
 
 use std::path::PathBuf;
 
+use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
 };
 use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
+use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
     ICustomDestinationList, IShellLinkW, SetCurrentProcessExplicitAppUserModelID,
 };
@@ -102,6 +105,11 @@ unsafe fn new_collection() -> Result<IObjectCollection, String> {
     .map_err(|e| e.to_string())
 }
 
+const PKEY_TITLE: PROPERTYKEY = PROPERTYKEY {
+    fmtid: GUID::from_u128(0xf29f85e0_4ff9_1068_ab91_08002b27b3d9),
+    pid: 2,
+};
+
 unsafe fn new_link(
     executable: &HSTRING,
     arguments: &str,
@@ -114,5 +122,10 @@ unsafe fn new_link(
     unsafe { link.SetArguments(&HSTRING::from(arguments)) }.map_err(|e| e.to_string())?;
     unsafe { link.SetDescription(&HSTRING::from(description)) }.map_err(|e| e.to_string())?;
     unsafe { link.SetIconLocation(executable, 0) }.map_err(|e| e.to_string())?;
+    if let Ok(props) = link.cast::<IPropertyStore>() {
+        let title = PROPVARIANT::from(description);
+        let _ = unsafe { props.SetValue(&PKEY_TITLE, &title) };
+        let _ = unsafe { props.Commit() };
+    }
     Ok(link)
 }

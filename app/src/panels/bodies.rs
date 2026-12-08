@@ -1732,6 +1732,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
                     }
+                    ui.add_space(12.0);
                 });
         }
         3 => {

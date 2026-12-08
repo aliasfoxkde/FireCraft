@@ -1317,7 +1317,47 @@ impl FireCraft {
         let mut lo = Vec2::splat(f32::INFINITY);
         let mut hi = Vec2::splat(f32::NEG_INFINITY);
         for o in &objs {
-            if let Some((a, b)) = o.bounds() {
+            if let Some((mut a, mut b)) = o.bounds() {
+                if o.stroke.is_some() && o.width > 0.0 {
+                    let sw = (o.width * 0.5).ceil();
+                    a -= Vec2::splat(sw);
+                    b += Vec2::splat(sw);
+                }
+                let orig_a = a;
+                let orig_b = b;
+                for eff in &o.effects {
+                    if !eff.is_enabled() {
+                        continue;
+                    }
+                    match eff {
+                        crate::doc::LiveEffect::DropShadow {
+                            distance,
+                            angle_deg,
+                            blur,
+                            ..
+                        } => {
+                            let rad = angle_deg.to_radians();
+                            let dx = distance * rad.cos();
+                            let dy = distance * rad.sin();
+                            let pad = blur.max(0.0) * 1.5 + 2.0;
+                            a.x = a.x.min(orig_a.x + dx - pad);
+                            a.y = a.y.min(orig_a.y + dy - pad);
+                            b.x = b.x.max(orig_b.x + dx + pad);
+                            b.y = b.y.max(orig_b.y + dy + pad);
+                        }
+                        crate::doc::LiveEffect::Glow {
+                            radius,
+                            inner: false,
+                            ..
+                        }
+                        | crate::doc::LiveEffect::GaussianBlur { radius, .. } => {
+                            let pad = radius.max(0.0) * 1.5 + 2.0;
+                            a -= Vec2::splat(pad);
+                            b += Vec2::splat(pad);
+                        }
+                        _ => {}
+                    }
+                }
                 lo = lo.min(a);
                 hi = hi.max(b);
             }
@@ -2440,5 +2480,39 @@ mod tests {
             smart_before.param1
         );
         assert!(matches!(obj.kind, Shape::Path { closed: true, .. }));
+    }
+
+    #[test]
+    fn flatten_selection_preserves_drop_shadow_feather_beyond_shape_bounds() {
+        let mut app = FireCraft::new(None);
+        let mut rect = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(100.0, 100.0),
+                max: Vec2::new(160.0, 160.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(56, 132, 244)),
+            None,
+        );
+        rect.effects.push(crate::doc::LiveEffect::DropShadow {
+            enabled: true,
+            distance: 8.0,
+            angle_deg: 45.0,
+            blur: 10.0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 180),
+        });
+        app.push_object(rect);
+        app.select_single(Some(0));
+        app.flatten_selected_to_bitmap();
+        let flat = &app.doc().page().layers[app.selected_layer].objects[0];
+        let Shape::Bitmap { at, size, .. } = &flat.kind else {
+            panic!("expected flattened Bitmap");
+        };
+        assert!(
+            size.x > 60.0 && size.y > 60.0,
+            "flattened bitmap size ({size:?}) must expand beyond 60x60 to preserve feathered drop shadow"
+        );
+        assert!(at.x < 100.0 && at.y < 100.0);
     }
 }

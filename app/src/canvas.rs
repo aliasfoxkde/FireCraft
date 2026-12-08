@@ -2681,18 +2681,34 @@ fn draw_obj(
                 egui::FontFamily::Proportional
             };
             let font_id = FontId::new((size * zoom).max(6.0), family);
+            let text_align = match obj.text_style.align {
+                crate::doc::TextAlign::Left => Align2::LEFT_BOTTOM,
+                crate::doc::TextAlign::Center => Align2::CENTER_BOTTOM,
+                crate::doc::TextAlign::Right => Align2::RIGHT_BOTTOM,
+            };
             if obj.stroke.is_some() && stroke.a() > 0 && obj.width > 0.0 {
                 let r = (obj.width * zoom * 0.5).clamp(0.75, 6.0);
                 for k in 0..8 {
                     let ang = (k as f32) * std::f32::consts::TAU / 8.0;
                     let dp = Vec2::new(ang.cos() * r, ang.sin() * r);
-                    painter.text(p + dp, Align2::LEFT_BOTTOM, text, font_id.clone(), stroke);
+                    painter.text(p + dp, text_align, text, font_id.clone(), stroke);
                 }
             }
-            if let Some(fill_col) = fill {
-                painter.text(p, Align2::LEFT_BOTTOM, text, font_id, fill_col);
+            let text_col = if let Some(fill_col) = fill {
+                fill_col
             } else if obj.stroke.is_none() {
-                painter.text(p, Align2::LEFT_BOTTOM, text, font_id, Color32::BLACK);
+                Color32::BLACK
+            } else {
+                Color32::TRANSPARENT
+            };
+            let galley = painter.text(p, text_align, text, font_id, text_col);
+            if obj.text_style.underline && !text.is_empty() {
+                let y_line = galley.bottom() - (size * zoom * 0.08).max(1.0);
+                let u_stroke = Stroke::new((size * zoom * 0.06).max(1.0), text_col);
+                painter.line_segment(
+                    [pos2(galley.left(), y_line), pos2(galley.right(), y_line)],
+                    u_stroke,
+                );
             }
         }
         Shape::Gradient {
@@ -3052,45 +3068,106 @@ fn draw_obj(
                 Stroke::new(1.2, Color32::from_rgb(32, 24, 12)),
             ));
         }
-        if app.tool == Tool::Subselect
-            && let Shape::Path {
-                points, handles, ..
-            } = &obj.kind
-        {
-            for (node_idx, p) in points.iter().enumerate() {
-                let handle = handles.get(node_idx).copied().unwrap_or_default();
-                let sp = to_screen(origin, zoom, *p);
-                if app.selected_path_nodes.contains(&node_idx) {
-                    for offset in [handle.incoming, handle.outgoing] {
-                        if offset.length_sq() <= f32::EPSILON {
-                            continue;
-                        }
-                        let control = to_screen(origin, zoom, *p + offset);
-                        painter
-                            .line_segment([sp, control], Stroke::new(1.0, app.palette.selection));
-                        let hr = Rect::from_center_size(control, Vec2::splat(6.0));
-                        painter.rect_filled(hr, 0.0, app.palette.panel);
-                        painter.rect_stroke(
-                            hr,
-                            0.0,
-                            Stroke::new(1.0, app.palette.selection),
-                            egui::StrokeKind::Middle,
-                        );
+    }
+
+    // Subselection tool: contour-hugging selection outline + draggable path/line anchor points
+    if !preview_mode
+        && app.tool == Tool::Subselect
+        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+            || app
+                .selected_extra_layers
+                .contains(&(layer_index, obj_index)))
+    {
+        match &obj.kind {
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            } => {
+                let flat = crate::geometry::flatten_path(points, handles, *closed, 0.75);
+                if flat.len() >= 2 {
+                    let screen_pts: Vec<Pos2> =
+                        flat.iter().map(|&p| to_screen(origin, zoom, p)).collect();
+                    if *closed {
+                        painter.add(egui::Shape::closed_line(
+                            screen_pts,
+                            Stroke::new(1.2, app.palette.selection),
+                        ));
+                    } else {
+                        painter.add(egui::Shape::line(
+                            screen_pts,
+                            Stroke::new(1.2, app.palette.selection),
+                        ));
                     }
                 }
-                let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
-                let color = if app.selected_path_nodes.contains(&node_idx) {
-                    app.palette.selection
-                } else {
-                    app.palette.accent
-                };
-                painter.rect_filled(nr, 1.0, color);
-                painter.rect_stroke(
-                    nr,
-                    1.0,
-                    Stroke::new(1.0, Color32::WHITE),
-                    egui::StrokeKind::Middle,
-                );
+                for (node_idx, p) in points.iter().enumerate() {
+                    let handle = handles.get(node_idx).copied().unwrap_or_default();
+                    let sp = to_screen(origin, zoom, *p);
+                    if app.selected_path_nodes.contains(&node_idx) {
+                        for offset in [handle.incoming, handle.outgoing] {
+                            if offset.length_sq() <= f32::EPSILON {
+                                continue;
+                            }
+                            let control = to_screen(origin, zoom, *p + offset);
+                            painter
+                                .line_segment([sp, control], Stroke::new(1.0, app.palette.selection));
+                            let hr = Rect::from_center_size(control, Vec2::splat(6.0));
+                            painter.rect_filled(hr, 0.0, app.palette.panel);
+                            painter.rect_stroke(
+                                hr,
+                                0.0,
+                                Stroke::new(1.0, app.palette.selection),
+                                egui::StrokeKind::Middle,
+                            );
+                        }
+                    }
+                    let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                    let color = if app.selected_path_nodes.contains(&node_idx) {
+                        app.palette.selection
+                    } else {
+                        Color32::WHITE
+                    };
+                    painter.rect_filled(nr, 1.0, color);
+                    painter.rect_stroke(
+                        nr,
+                        1.0,
+                        Stroke::new(1.2, app.palette.selection),
+                        egui::StrokeKind::Middle,
+                    );
+                }
+            }
+            Shape::Line { a, b } => {
+                let sa = to_screen(origin, zoom, *a);
+                let sb = to_screen(origin, zoom, *b);
+                painter.line_segment([sa, sb], Stroke::new(1.2, app.palette.selection));
+                for (node_idx, sp) in [(0usize, sa), (1usize, sb)] {
+                    let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                    let color = if app.selected_path_nodes.contains(&node_idx) {
+                        app.palette.selection
+                    } else {
+                        Color32::WHITE
+                    };
+                    painter.rect_filled(nr, 1.0, color);
+                    painter.rect_stroke(
+                        nr,
+                        1.0,
+                        Stroke::new(1.2, app.palette.selection),
+                        egui::StrokeKind::Middle,
+                    );
+                }
+            }
+            _ => {
+                if let Some((lo, hi)) = obj.bounds() {
+                    let a = to_screen(origin, zoom, lo);
+                    let b = to_screen(origin, zoom, hi);
+                    let sel = Rect::from_min_max(a.min(b), a.max(b));
+                    painter.rect_stroke(
+                        sel,
+                        0.0,
+                        Stroke::new(1.0, app.palette.selection),
+                        egui::StrokeKind::Middle,
+                    );
+                }
             }
         }
     }

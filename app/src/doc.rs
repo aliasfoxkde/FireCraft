@@ -810,6 +810,28 @@ impl BlendMode {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub struct TextStyle {
+    #[serde(default)]
+    pub align: TextAlign,
+    #[serde(default)]
+    pub underline: bool,
+}
+
+impl TextStyle {
+    pub fn is_default(&self) -> bool {
+        self.align == TextAlign::Left && !self.underline
+    }
+}
+
 /// Per-object linear gradient fill. `fill` in `Obj` remains the representative/fallback color used
 /// by thumbnails and CSS export.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -875,6 +897,8 @@ pub struct Obj {
     pub effects: Vec<LiveEffect>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smart_shape: Option<SmartShapeParams>,
+    #[serde(default, skip_serializing_if = "TextStyle::is_default")]
+    pub text_style: TextStyle,
     #[serde(skip)]
     pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
 }
@@ -931,6 +955,7 @@ impl Obj {
             locked: false,
             effects: Vec::new(),
             smart_shape: None,
+            text_style: TextStyle::default(),
             path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
         }
     }
