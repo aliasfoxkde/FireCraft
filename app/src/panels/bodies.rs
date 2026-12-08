@@ -1177,7 +1177,7 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("styles_panel_scroll")
-                .max_height(132.0)
+                .max_height((ui.available_height() - 4.0).clamp(48.0, 180.0))
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
@@ -1419,7 +1419,6 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
 /// Intelligence tab: real AI-assistant integration plus the existing MCP server status.
 /// When no endpoint/key is configured the panel explains what is missing and never fabricates
 /// a response.
-#[allow(dead_code)]
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
     let p = app.palette;
@@ -1458,8 +1457,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.ai_chat_open = !app.ai_chat_open;
         }
         egui::ComboBox::from_id_salt("ai_more_menu")
-            .width(216.0)
-            .selected_text("More ▾")
+            .width(120.0)
+            .selected_text("More")
             .show_ui(ui, |ui| {
                 ui.label(
                     RichText::new("AI ASSISTANT")

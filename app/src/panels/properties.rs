@@ -381,7 +381,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             ui.label(RichText::new("Text:").small().color(p.text_dim));
                             let mut edit = text.clone();
                             if ui
-                                .add(TextEdit::singleline(&mut edit).desired_width(140.0))
+                                .add(TextEdit::singleline(&mut edit).desired_width(176.0))
                                 .changed()
                             {
                                 app.set_selected_text(edit);
@@ -460,13 +460,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     );
                                 });
                             if ui
-                                .selectable_label(*bold, RichText::new("B").strong())
+                                .add(egui::Button::new(RichText::new("B").strong()).selected(*bold))
+                                .on_hover_text("Toggle Bold (Ctrl+B)")
                                 .clicked()
                             {
                                 app.toggle_selected_text_bold();
                             }
                             if ui
-                                .selectable_label(*italic, RichText::new("I").italics())
+                                .add(
+                                    egui::Button::new(RichText::new("I").italics())
+                                        .selected(*italic),
+                                )
+                                .on_hover_text("Toggle Italic (Ctrl+I)")
                                 .clicked()
                             {
                                 app.toggle_selected_text_italic();
