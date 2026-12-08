@@ -22,6 +22,7 @@
 ## Architecture Consolidation & Integration Standards
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.
 - [planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md) — phased implementation plan with shell-selection and migration gates.
+- [planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — exact-SHA `app/src` audit, large-module analysis, cohesive target boundaries and atomic modularization work packages.
 - [tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) — atomic CT and integration INT task ledger.
 - [research/two-tree-reference-project-audit-2026-12-07.md](research/two-tree-reference-project-audit-2026-12-07.md) — VectorCraft, PhotoCraft, OxyBrush and engineering skill audit.
 - [standards/APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md) — reusable API/backend, SDK, CLI, MCP, auth and security contract for current and future apps.
