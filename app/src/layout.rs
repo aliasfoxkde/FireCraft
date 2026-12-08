@@ -360,15 +360,15 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     // 7. Central Panel: Document Tab Bar + Canvas + CS6 Canvas Footer Bar (Transport, Resolution, Scale)
     if !ctx.embed_viewports()
-        && app.floating_doc_tabs.contains(&app.active_doc)
+        && app.floating_doc_tabs.contains(&app.active_session)
         && let Some(first_docked) =
-            (0..app.open_docs.len()).find(|i| !app.floating_doc_tabs.contains(i))
+            (0..app.sessions.len()).find(|i| !app.floating_doc_tabs.contains(i))
     {
         app.switch_document_tab(first_docked);
     }
-    let all_floating = !app.open_docs.is_empty()
-        && (0..app.open_docs.len()).all(|i| app.floating_doc_tabs.contains(&i));
-    let active_floating = app.floating_doc_tabs.contains(&app.active_doc);
+    let all_floating = !app.sessions.is_empty()
+        && (0..app.sessions.len()).all(|i| app.floating_doc_tabs.contains(&i));
+    let active_floating = app.floating_doc_tabs.contains(&app.active_session);
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(app.palette.bg))
         .show(ui, |ui| {
@@ -748,18 +748,15 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     // 10. Detached Floating Canvas Windows (Multi-Monitor Native OS Viewports)
     if ctx.embed_viewports() && !app.floating_doc_tabs.is_empty() {
         let floating = app.floating_doc_tabs.clone();
-        app.sync_active_doc_slot();
         let mut redock = Vec::new();
-        let mut saved_active = app.active_doc;
-        let saved_doc = app.doc.clone();
+        let mut saved_active = app.active_session;
         for idx in floating {
-            let Some(doc) = app.open_docs.get(idx).cloned() else {
+            if idx >= app.sessions.len() {
                 redock.push(idx);
                 continue;
-            };
-            app.active_doc = idx;
-            app.doc = doc;
-            let title = format!("{} — FireCraft Canvas", app.doc.name);
+            }
+            app.active_session = idx;
+            let title = format!("{} — FireCraft Canvas", app.doc().name);
             let window_id = egui::Id::NULL.with(("firecraft_embedded_canvas", idx));
             let mut open = true;
             let mut dock_back = false;
@@ -775,7 +772,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .open(&mut open)
                 .show(&ctx, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(&app.doc.name).small().strong());
+                        ui.label(RichText::new(&app.doc().name).small().strong());
                         ui.separator();
                         if ui
                             .selectable_label(
@@ -811,23 +808,15 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             {
                 saved_active = idx;
             }
-            if let Some(open_doc) = app.open_docs.get_mut(idx) {
-                *open_doc = app.doc.clone();
-            }
             if !open || dock_back {
                 redock.push(idx);
             }
         }
-        app.active_doc = saved_active.min(app.open_docs.len().saturating_sub(1));
-        app.doc = app
-            .open_docs
-            .get(app.active_doc)
-            .cloned()
-            .unwrap_or(saved_doc);
+        app.active_session = saved_active.min(app.sessions.len().saturating_sub(1));
         app.floating_doc_tabs.retain(|idx| !redock.contains(idx));
         if !redock.is_empty() {
             if let Some(&idx) = redock.last()
-                && idx < app.open_docs.len()
+                && idx < app.sessions.len()
             {
                 app.switch_document_tab(idx);
             }
@@ -837,23 +826,20 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
 
     #[cfg(not(target_arch = "wasm32"))]
     if !ctx.embed_viewports() && !app.floating_doc_tabs.is_empty() {
-        app.sync_active_doc_slot();
         let mut redock_list: Vec<usize> = Vec::new();
-        let mut saved_active = app.active_doc;
-        let mut saved_doc = app.doc.clone();
+        let mut saved_active = app.active_session;
         let mut floating_cursor = 0;
         while floating_cursor < app.floating_doc_tabs.len() {
             let idx = app.floating_doc_tabs[floating_cursor];
-            let Some(doc_clone) = app.open_docs.get(idx).cloned() else {
+            if idx >= app.sessions.len() {
                 app.floating_doc_tabs.remove(floating_cursor);
                 continue;
-            };
-            app.active_doc = idx;
-            app.doc = doc_clone;
-            let title = if app.doc.dirty {
-                format!("*{} — FireCraft Canvas", app.doc.name)
+            }
+            app.active_session = idx;
+            let title = if app.doc().dirty {
+                format!("*{} — FireCraft Canvas", app.doc().name)
             } else {
-                format!("{} — FireCraft Canvas", app.doc.name)
+                format!("{} — FireCraft Canvas", app.doc().name)
             };
             let vp_id = egui::ViewportId::from_hash_of(("firecraft_floating_doc", idx));
             let builder = egui::ViewportBuilder::default()
@@ -883,7 +869,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .show(vui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(
-                                    RichText::new(&app.doc.name)
+                                    RichText::new(&app.doc().name)
                                         .small()
                                         .strong()
                                         .color(app.palette.text),
@@ -972,21 +958,17 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .show(vui, |ui| canvas::show(ui, app));
                 });
             app.ctx = ctx.clone();
-            if let Some(open_doc) = app.open_docs.get_mut(idx) {
-                *open_doc = app.doc.clone();
-            }
-            let docs_before_close = app.open_docs.len();
+            let docs_before_close = app.sessions.len();
             let floating_before_close = app.floating_doc_tabs.len();
             if close_tab {
                 app.request_close_document_tab(idx);
             }
-            let closed = app.open_docs.len() < docs_before_close
+            let closed = app.sessions.len() < docs_before_close
                 || app.floating_doc_tabs.len() < floating_before_close;
             if closed {
-                let removed = docs_before_close.saturating_sub(app.open_docs.len());
+                let removed = docs_before_close.saturating_sub(app.sessions.len());
                 if idx == saved_active || (removed == 0 && idx <= saved_active) {
-                    saved_active = app.active_doc;
-                    saved_doc = app.doc.clone();
+                    saved_active = app.active_session;
                 } else if idx < saved_active {
                     saved_active = saved_active.saturating_sub(removed.max(1));
                 }
@@ -1000,7 +982,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         true
                     }
                 });
-                if app.open_docs.is_empty() {
+                if app.sessions.is_empty() {
                     floating_cursor = 0;
                 }
             } else if dock_back {
@@ -1010,15 +992,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 floating_cursor += 1;
             }
         }
-        app.active_doc = saved_active.min(app.open_docs.len().saturating_sub(1));
-        app.doc = app
-            .open_docs
-            .get(app.active_doc)
-            .cloned()
-            .unwrap_or(saved_doc);
+        app.active_session = saved_active.min(app.sessions.len().saturating_sub(1));
         if let Some(&last_redock) = redock_list.last() {
             app.floating_doc_tabs.retain(|i| !redock_list.contains(i));
-            if last_redock < app.open_docs.len() {
+            if last_redock < app.sessions.len() {
                 app.switch_document_tab(last_redock);
             }
             app.status = "Re-docked floating canvas window".to_string();
@@ -2529,14 +2506,14 @@ fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: 
         Some(Shortcut::PageStep(d)) => app.select_page_step(d),
         Some(Shortcut::StateStep(d)) => app.select_state_step(d),
         Some(Shortcut::StateFirst) => {
-            let count = app.doc.page().states.len();
-            app.doc.page_mut().select_state(0);
+            let count = app.doc().page().states.len();
+            app.doc_mut().page_mut().select_state(0);
             app.clear_selection();
             app.status = format!("First Animation State (1 of {count})");
         }
         Some(Shortcut::StateLast) => {
-            let count = app.doc.page().states.len();
-            app.doc.page_mut().select_state(count.saturating_sub(1));
+            let count = app.doc().page().states.len();
+            app.doc_mut().page_mut().select_state(count.saturating_sub(1));
             app.clear_selection();
             app.status = format!("Last Animation State ({count} of {count})");
         }

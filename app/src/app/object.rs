@@ -4,7 +4,7 @@ use super::*;
 
 impl FireCraft {
     pub fn duplicate_state(&mut self) {
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         page.sync_state();
         let cur = page.current_state.min(page.states.len() - 1);
         let mut copy = page.states[cur].clone();
@@ -20,7 +20,7 @@ impl FireCraft {
             self.status = "Select an object to tween across 3 animation states".to_string();
             return;
         };
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         page.sync_state();
         for step in 1..=3 {
             let mut next_st = page.states[page.current_state].clone();
@@ -42,12 +42,12 @@ impl FireCraft {
             return;
         };
         self.push_undo("Convert to Symbol");
-        let id = self.doc.symbols.len();
+        let id = self.doc().symbols.len();
         let name = format!("{} Symbol", obj.name);
         let (at, _) = obj
             .bounds()
             .unwrap_or((Vec2::new(100.0, 100.0), Vec2::new(164.0, 164.0)));
-        self.doc.symbols.push(SymbolDef {
+        self.doc_mut().symbols.push(SymbolDef {
             id,
             name: name.clone(),
             kind: "Graphic".to_string(),
@@ -68,7 +68,7 @@ impl FireCraft {
     }
 
     pub fn create_default_button_symbol(&mut self) {
-        if !self.doc.symbols.is_empty() {
+        if !self.doc().symbols.is_empty() {
             return;
         }
         let btn = Obj::new(
@@ -81,7 +81,7 @@ impl FireCraft {
             Some(Color32::from_rgb(232, 163, 61)),
             Some(Color32::from_rgb(30, 30, 36)),
         );
-        self.doc.symbols.push(SymbolDef {
+        self.doc_mut().symbols.push(SymbolDef {
             id: 0,
             name: "Primary CTA Button".to_string(),
             kind: "Button".to_string(),
@@ -92,8 +92,8 @@ impl FireCraft {
     pub fn place_symbol_instance(&mut self, symbol_id: usize) {
         self.push_undo("Place Symbol");
         let center = Vec2::new(
-            self.doc.page().width * 0.5 - 32.0,
-            self.doc.page().height * 0.5 - 32.0,
+            self.doc().page().width * 0.5 - 32.0,
+            self.doc().page().height * 0.5 - 32.0,
         );
         let inst = Obj::new(
             Shape::SymbolInstance {
@@ -154,11 +154,11 @@ impl FireCraft {
             return;
         }
         if let Some(idx) = self.selected_style_idx
-            && idx < self.doc.styles.len()
+            && idx < self.doc().styles.len()
         {
-            let removed = self.doc.styles.remove(idx);
+            let removed = self.doc_mut().styles.remove(idx);
             self.selected_style_idx = None;
-            self.doc.dirty = true;
+            self.doc_mut().dirty = true;
             self.status = format!("Deleted style: {}", removed.name);
         }
     }
@@ -167,8 +167,8 @@ impl FireCraft {
         let Some(obj) = self.selected_object() else {
             return;
         };
-        let name = format!("Style {}", self.doc.styles.len() + 1);
-        self.doc.styles.push(StylePreset {
+        let name = format!("Style {}", self.doc().styles.len() + 1);
+        self.doc_mut().styles.push(StylePreset {
             name: name.clone(),
             fill: obj.fill,
             gradient_end: obj.gradient.map(|g| g.end),
@@ -177,14 +177,14 @@ impl FireCraft {
             effects: obj.effects.clone(),
         });
         self.style_library = crate::doc::StyleLibrary::CurrentDocument;
-        self.selected_style_idx = Some(self.doc.styles.len() - 1);
-        self.doc.dirty = true;
+        self.selected_style_idx = Some(self.doc().styles.len() - 1);
+        self.doc_mut().dirty = true;
         self.status = format!("Saved new style preset: {name}");
     }
 
     pub fn insert_auto_shape(&mut self, kind: AutoShapeKind) {
         self.push_undo("Insert Auto Shape");
-        let c = Vec2::new(self.doc.page().width * 0.5, self.doc.page().height * 0.5);
+        let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
         let shape = match kind {
             AutoShapeKind::RoundedRect => Shape::Rect {
                 min: c - Vec2::new(70.0, 45.0),
@@ -312,7 +312,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Insert Character");
-        let c = Vec2::new(self.doc.page().width * 0.5, self.doc.page().height * 0.5);
+        let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
         let obj = Obj::new(
             Shape::Text {
                 at: c,
@@ -340,7 +340,7 @@ impl FireCraft {
             .selected_object()
             .and_then(|o| o.bounds())
             .unwrap_or_else(|| {
-                let c = Vec2::new(self.doc.page().width * 0.5, self.doc.page().height * 0.5);
+                let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
                 (c - Vec2::new(80.0, 30.0), c + Vec2::new(80.0, 30.0))
             });
         let obj = Obj::new(
@@ -587,7 +587,7 @@ impl FireCraft {
                     })
                     .unwrap_or(0);
                 if len < 3 {
-                    self.undo.pop();
+                    self.session_mut().undo.pop();
                     self.status =
                         "Join Paths needs at least 3 anchors to close a single path, or select 2+ paths"
                             .to_string();
@@ -606,7 +606,7 @@ impl FireCraft {
         }
         let layer = self.selected_layer;
         let first_idx = indices[0];
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let Some(objs) = page.layers.get_mut(layer).map(|l| &mut l.objects) else {
             return;
         };
@@ -672,7 +672,7 @@ impl FireCraft {
         if let Some(err) = failure {
             // The undo snapshot was pushed before validation; discard the empty snapshot so a
             // failed boolean operation cannot be undone into a duplicate state.
-            self.undo.pop();
+            self.session_mut().undo.pop();
             self.status = format!("Combine Paths failed: {err}");
             return;
         }
@@ -890,7 +890,7 @@ impl FireCraft {
             )
         };
         let target_idx = self.selected.or_else(|| {
-            self.doc.page().layers.get(layer).and_then(|l| {
+            self.doc().page().layers.get(layer).and_then(|l| {
                 l.objects.iter().rposition(|o| {
                     o.visible
                         && !o.locked
@@ -909,7 +909,7 @@ impl FireCraft {
             return;
         };
         let Some(orig) = self
-            .doc
+            .doc()
             .page()
             .layers
             .get(layer)
@@ -958,7 +958,7 @@ impl FireCraft {
                 closed: false,
                 handles: vec![],
             };
-            if let Some(l) = self.doc.page_mut().layers.get_mut(layer) {
+            if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
                 l.objects[idx].kind = Shape::Path {
                     points: left,
                     closed: false,
@@ -967,7 +967,7 @@ impl FireCraft {
                 l.objects.insert(idx + 1, second);
             }
             self.select_single(Some(idx));
-            self.doc.page_mut().sync_state();
+            self.doc_mut().page_mut().sync_state();
             self.textures.clear();
             self.status = "Knife cut path into 2 segments".to_string();
             return;
@@ -992,7 +992,7 @@ impl FireCraft {
             closed: true,
             handles: vec![],
         };
-        if let Some(l) = self.doc.page_mut().layers.get_mut(layer) {
+        if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
             l.objects[idx].kind = Shape::Path {
                 points: left,
                 closed: true,
@@ -1001,7 +1001,7 @@ impl FireCraft {
             l.objects.insert(idx + 1, second);
         }
         self.select_single(Some(idx));
-        self.doc.page_mut().sync_state();
+        self.doc_mut().page_mut().sync_state();
         self.textures.clear();
         self.status = "Knife cut object into 2 pieces".to_string();
     }
@@ -1346,7 +1346,7 @@ impl FireCraft {
         indices.sort_unstable();
         let layer = self.selected_layer;
         let objs: Vec<Obj> = {
-            let Some(l) = self.doc.page().layers.get(layer) else {
+            let Some(l) = self.doc().page().layers.get(layer) else {
                 return;
             };
             indices
@@ -1372,7 +1372,7 @@ impl FireCraft {
         let img = crate::formats::rasterize_selection(&objs, lo, hi);
         let (w, h) = (img.width() as f32, img.height() as f32);
         let first_idx = indices[0];
-        if let Some(l) = self.doc.page_mut().layers.get_mut(layer) {
+        if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
             for &i in indices.iter().rev() {
                 if i < l.objects.len() {
                     l.objects.remove(i);
@@ -1393,7 +1393,7 @@ impl FireCraft {
             l.objects.insert(insert_at, flat);
             self.select_single(Some(insert_at));
         }
-        self.doc.page_mut().sync_state();
+        self.doc_mut().page_mut().sync_state();
         self.textures.clear();
         self.status = format!(
             "Flattened {} object(s) to Bitmap ({:.0}×{:.0})",
@@ -1425,7 +1425,7 @@ impl FireCraft {
 
     pub fn command_add_picture_frame(&mut self) {
         self.push_undo("Add Picture Frame");
-        let (w, h) = (self.doc.page().width, self.doc.page().height);
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
         let mut frame = Obj::new(
             Shape::Rect {
                 min: Vec2::new(16.0, 16.0),
@@ -1445,7 +1445,7 @@ impl FireCraft {
 
     pub fn command_add_shadow_card(&mut self) {
         self.push_undo("Add Shadow Card");
-        let c = Vec2::new(self.doc.page().width * 0.5, self.doc.page().height * 0.5);
+        let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
         let mut card = Obj::new(
             Shape::Rect {
                 min: c - Vec2::new(120.0, 75.0),
@@ -1470,7 +1470,7 @@ impl FireCraft {
     }
 
     pub fn command_add_thirds_guides(&mut self) {
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let (w, h) = (page.width, page.height);
         page.guides_v = vec![w / 3.0, w * 2.0 / 3.0];
         page.guides_h = vec![h / 3.0, h * 2.0 / 3.0];
@@ -2024,13 +2024,13 @@ mod tests {
         let mut app = FireCraft::new(None);
         rect(&mut app, Vec2::new(12.0, 20.0), Vec2::new(52.0, 60.0));
         app.select_single(Some(0));
-        let symbol_id = app.doc.symbols.len();
+        let symbol_id = app.doc().symbols.len();
         app.convert_selection_to_symbol();
 
-        assert_eq!(app.doc.symbols.len(), symbol_id + 1);
-        assert_eq!(app.doc.symbols[symbol_id].id, symbol_id);
-        assert_eq!(app.doc.symbols[symbol_id].objects.len(), 1);
-        assert_eq!(app.doc.symbols[symbol_id].name, "Rectangle Symbol");
+        assert_eq!(app.doc().symbols.len(), symbol_id + 1);
+        assert_eq!(app.doc().symbols[symbol_id].id, symbol_id);
+        assert_eq!(app.doc().symbols[symbol_id].objects.len(), 1);
+        assert_eq!(app.doc().symbols[symbol_id].name, "Rectangle Symbol");
         assert!(matches!(
             app.selected_object().unwrap().kind,
             Shape::SymbolInstance { symbol_id: id, .. } if id == symbol_id
@@ -2051,13 +2051,13 @@ mod tests {
     fn tween_without_selection_is_a_noop_and_selected_tween_adds_three_states() {
         let mut app = FireCraft::new(None);
         app.tween_selected_across_states();
-        assert_eq!(app.doc.page().states.len(), 1);
+        assert_eq!(app.doc().page().states.len(), 1);
         assert!(app.status.contains("Select an object"));
 
         let index = rect(&mut app, Vec2::new(10.0, 20.0), Vec2::new(30.0, 40.0));
         app.select_single(Some(index));
         app.tween_selected_across_states();
-        let page = app.doc.page();
+        let page = app.doc().page();
         assert_eq!(page.states.len(), 4);
         for (step, state) in page.states.iter().skip(1).enumerate() {
             let obj = &state.layers[0].objects[1];
@@ -2071,11 +2071,11 @@ mod tests {
         let mut app = FireCraft::new(None);
         let idx = rect(&mut app, Vec2::new(10.0, 10.0), Vec2::new(110.0, 110.0));
         app.select_single(Some(idx));
-        let before_count = app.doc.page().layers[0].objects.len();
+        let before_count = app.doc().page().layers[0].objects.len();
 
         app.knife_cut_along_segment(Vec2::new(60.0, 0.0), Vec2::new(60.0, 120.0));
 
-        assert_eq!(app.doc.page().layers[0].objects.len(), before_count + 1);
+        assert_eq!(app.doc().page().layers[0].objects.len(), before_count + 1);
         assert!(app.status.contains("Knife cut object into 2 pieces"));
     }
 
@@ -2092,11 +2092,11 @@ mod tests {
             Some(Color32::WHITE),
         ));
         app.select_single(Some(idx));
-        let before_count = app.doc.page().layers[0].objects.len();
+        let before_count = app.doc().page().layers[0].objects.len();
 
         app.knife_cut_along_segment(Vec2::new(50.0, 0.0), Vec2::new(50.0, 100.0));
 
-        assert_eq!(app.doc.page().layers[0].objects.len(), before_count + 1);
+        assert_eq!(app.doc().page().layers[0].objects.len(), before_count + 1);
         assert!(app.status.contains("Knife cut path into 2 segments"));
     }
 

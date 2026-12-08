@@ -125,7 +125,7 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
 
             ui.add_space(8.0);
             let matches = app.find_replace_match_count();
-            let pages = app.doc.pages.len();
+            let pages = app.doc().pages.len();
             ui.horizontal(|ui| {
                 let (dot, _) = ui.allocate_exact_size(Vec2::splat(8.0), egui::Sense::hover());
                 ui.painter().circle_filled(

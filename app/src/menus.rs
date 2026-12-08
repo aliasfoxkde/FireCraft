@@ -435,7 +435,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             egui::ComboBox::from_id_salt("header_zoom_combo")
                 .width(68.0)
-                .selected_text(format!("{:.0}%", app.doc.zoom * 100.0))
+                .selected_text(format!("{:.0}%", app.doc().zoom * 100.0))
                 .show_ui(ui, |ui| {
                     ui.label(
                         egui::RichText::new("Zoom Level")
@@ -446,7 +446,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     for &preset in constants::ZOOM_PRESETS {
                         let lbl = format!("{:.0}%", preset * 100.0);
                         if ui
-                            .selectable_label((app.doc.zoom - preset).abs() < 0.01, lbl)
+                            .selectable_label((app.doc().zoom - preset).abs() < 0.01, lbl)
                             .clicked()
                         {
                             app.set_zoom(preset);
@@ -802,8 +802,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Close", "Ctrl+W") {
         app.request_close_active_tab();
     }
-    if nav.row(ui, p, app.open_docs.len() > 1, "Close All", "") {
-        let all: Vec<usize> = (0..app.open_docs.len()).collect();
+    if nav.row(ui, p, app.sessions.len() > 1, "Close All", "") {
+        let all: Vec<usize> = (0..app.sessions.len()).collect();
         app.request_close_document_tabs(all);
     }
     ui.separator();
@@ -876,8 +876,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    let can_undo = !app.undo.is_empty();
-    let can_redo = !app.redo.is_empty();
+    let can_undo = !app.session().undo.is_empty();
+    let can_redo = !app.session().redo.is_empty();
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
 
     if nav.row(ui, p, can_undo, "Undo", "Ctrl+Z") {

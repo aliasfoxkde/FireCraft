@@ -75,8 +75,8 @@ These tasks establish FireCraft's official integration architecture. They are cr
 
 ## Gate 4 — session, mutation and tool convergence
 
-- [ ] **CT-29 — Implement one per-document session.** The session owns the only live document, transaction/history, dirty revision and recovery identity. The workspace stores stable tab handles. **Proof:** session invariants and tests.
-- [ ] **CT-30 — Remove duplicate active document state.** Replace standalone doc/open_docs[active_doc] synchronization with the canonical active session only after close/switch/save/revert tests pass. **Proof:** deletion test and lifecycle suite.
+- [x] **CT-29 — Implement one per-document session.** The session owns the only live document, transaction/history, dirty revision and recovery identity. The workspace stores stable tab handles. **Proof:** `app/src/session.rs` (`SessionId`, `DocumentSession`) + `session_tracks_revision_and_dirty_state` & `session_undo_redo_isolated_per_document`.
+- [x] **CT-30 — Remove duplicate active document state.** Replace standalone doc/open_docs[active_doc] synchronization with the canonical active session only after close/switch/save/revert tests pass. **Proof:** `sync_active_doc_slot`, `FireCraft.doc`, `FireCraft.open_docs`, `FireCraft.active_doc`, and global `undo`/`redo` deleted; full `app/` suite green.
 - [ ] **CT-31 — Unify command registry.** Give document-changing actions stable typed IDs/parameters and enabled/validation/error semantics. Keep UI-only chrome commands separate. **Proof:** same command called by UI/CLI/MCP tests.
 - [ ] **CT-32 — Unify mutation/undo/dirty/cache path.** Route menus, panels, shortcuts, canvas and automation through the session executor. Distinguish document settings, workspace preferences and export profiles. **Proof:** no direct-write audit and mutation parity tests.
 - [ ] **CT-33 — Adopt explicit gesture lifecycle.** Add Begin/Preview/Commit/Cancel/Exec semantics for chosen gesture families, with snapshot-based previews and one intended undo step. **Proof:** headless replay tests for commit/cancel/focus loss.

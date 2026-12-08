@@ -271,7 +271,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
             if !q.is_empty() {
                 let search_term = q.strip_prefix("find:").map(str::trim).unwrap_or(&q);
                 if !search_term.is_empty() {
-                    for (li, layer) in app.doc.page().layers.iter().enumerate() {
+                    for (li, layer) in app.doc().page().layers.iter().enumerate() {
                         for (oi, obj) in layer.objects.iter().enumerate() {
                             let text_match = match &obj.kind {
                                 crate::doc::Shape::Text { text, .. } => {

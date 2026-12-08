@@ -83,11 +83,17 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     if snap.documents.is_empty() {
         return;
     }
-    app.open_docs = snap.documents.clone();
-    let active = snap.active_doc.min(app.open_docs.len().saturating_sub(1));
-    app.active_doc = active;
-    let active_doc = app.open_docs[active].clone();
-    app.doc = active_doc;
+    app.sessions = snap
+        .documents
+        .iter()
+        .cloned()
+        .map(|doc| {
+            let id = app.allocate_session_id();
+            crate::session::DocumentSession::new(id, doc)
+        })
+        .collect();
+    let active = snap.active_doc.min(app.sessions.len().saturating_sub(1));
+    app.active_session = active;
     app.doc_tab_history = vec![active];
     app.selected = None;
     app.selected_set.clear();
@@ -142,8 +148,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
-        documents: app.open_docs.clone(),
-        active_doc: app.active_doc,
+        documents: app.sessions.iter().map(|s| s.doc.clone()).collect(),
+        active_doc: app.active_session,
     })
     .unwrap_or_default();
 
@@ -186,7 +192,7 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
 }
 
 fn any_docs_dirty(app: &FireCraft) -> bool {
-    app.doc.dirty || app.open_docs.iter().any(|d| d.dirty)
+    app.sessions.iter().any(|s| s.is_dirty())
 }
 
 /// Where the native snapshot lives.
@@ -482,7 +488,7 @@ mod tests {
         assert!(restored.show_grid);
         assert_eq!(restored.panel_groups[0].tabs.len(), 2);
         assert_eq!(restored.panel_groups[0].active_tab, 1);
-        assert_eq!(restored.open_docs.len(), app.open_docs.len());
+        assert_eq!(restored.sessions.len(), app.sessions.len());
         std::fs::remove_file(&path).ok();
     }
 
@@ -498,7 +504,7 @@ mod tests {
     fn oversized_documents_degrade_to_workspace_only() {
         let mut app = FireCraft::new(None);
         for _ in 0..300 {
-            app.open_docs[0].pages[0].layers[0]
+            app.sessions[0].doc.pages[0].layers[0]
                 .objects
                 .push(crate::doc::Obj::new(
                     crate::doc::Shape::Text {

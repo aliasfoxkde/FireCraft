@@ -623,8 +623,8 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                     ui.label(
                         RichText::new(format!(
                             "{:.0}×{:.0} px",
-                            app.doc.page().width * app.file_dialog_export_scale as f32 / 100.0,
-                            app.doc.page().height * app.file_dialog_export_scale as f32 / 100.0
+                            app.doc().page().width * app.file_dialog_export_scale as f32 / 100.0,
+                            app.doc().page().height * app.file_dialog_export_scale as f32 / 100.0
                         ))
                         .small()
                         .color(p.text_dim),
@@ -994,17 +994,17 @@ mod tests {
         app.file_mode = FileMode::Export;
         app.file_dialog_name = "image.png".into();
         app.show_file_dialog = true;
-        app.doc.optimize.quality = 73;
-        app.doc.page_mut().transparent_bg = false;
+        app.doc_mut().optimize.quality = 73;
+        app.doc_mut().page_mut().transparent_bg = false;
 
         let shapes = render_body_with_events(&mut app, Vec::new()).0;
         let transparent = text_bounds(&shapes, "Transparent background");
         let _ = click_at(&mut app, transparent.center());
 
         assert!(app.file_dialog_export_transparent_bg);
-        assert_eq!(app.doc.optimize.quality, 73);
+        assert_eq!(app.doc().optimize.quality, 73);
         assert!(
-            !app.doc.page().transparent_bg,
+            !app.doc().page().transparent_bg,
             "changing an export option must not mutate the working document before confirmation"
         );
 
@@ -1013,8 +1013,8 @@ mod tests {
         let (shapes, close_now) = click_at(&mut app, cancel.center());
         let _ = shapes;
         assert!(close_now, "Cancel should close the file browser");
-        assert_eq!(app.doc.optimize.quality, 73);
-        assert!(!app.doc.page().transparent_bg);
+        assert_eq!(app.doc().optimize.quality, 73);
+        assert!(!app.doc().page().transparent_bg);
     }
 
     #[test]

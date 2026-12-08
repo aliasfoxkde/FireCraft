@@ -1176,7 +1176,7 @@ pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
     let selected_slice_behaviors = app
         .selected
         .and_then(|idx| {
-            app.doc
+            app.doc()
                 .page()
                 .layers
                 .get(app.selected_layer)

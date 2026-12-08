@@ -226,7 +226,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         }
                     });
             });
-            let dpi = app.doc.dpi as f32;
+            let dpi = app.doc().dpi as f32;
             let (orig_w, orig_h) = app.canvas_size_original;
             let unit_suffix = format!(" {}", app.canvas_unit.label());
             let mut disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
@@ -318,7 +318,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     });
                 ui.label("Resolution:");
                 ui.add(
-                    egui::DragValue::new(&mut app.doc.dpi)
+                    egui::DragValue::new(&mut app.doc_mut().dpi)
                         .speed(5.0)
                         .range(36..=1200)
                         .suffix(" ppi"),
@@ -329,23 +329,23 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     .show_ui(ui, |ui| {
                         for &dpi in constants::DPI_PRESETS {
                             if ui
-                                .selectable_label(app.doc.dpi == dpi, format!("{dpi} ppi"))
+                                .selectable_label(app.doc().dpi == dpi, format!("{dpi} ppi"))
                                 .clicked()
                             {
-                                app.doc.dpi = dpi;
+                                app.doc_mut().dpi = dpi;
                             }
                         }
                     });
             });
             // Physical size + computed pixel size, shown once under the inputs.
-            let mm_w = app.new_doc_width * 25.4 / app.doc.dpi as f32;
-            let mm_h = app.new_doc_height * 25.4 / app.doc.dpi as f32;
-            let in_w = app.new_doc_width / app.doc.dpi as f32;
-            let in_h = app.new_doc_height / app.doc.dpi as f32;
+            let mm_w = app.new_doc_width * 25.4 / app.doc().dpi as f32;
+            let mm_h = app.new_doc_height * 25.4 / app.doc().dpi as f32;
+            let in_w = app.new_doc_width / app.doc().dpi as f32;
+            let in_h = app.new_doc_height / app.doc().dpi as f32;
             ui.label(
                 RichText::new(format!(
                     "≈ {mm_w:.1} × {mm_h:.1} mm  ·  {in_w:.2} × {in_h:.2} in  ·  {:.0} × {:.0} px @ {} ppi",
-                    app.new_doc_width, app.new_doc_height, app.doc.dpi
+                    app.new_doc_width, app.new_doc_height, app.doc().dpi
                 ))
                 .small()
                 .color(p.text_dim),
@@ -825,18 +825,18 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "Export…") {
-                        app.doc.optimize.format = app.preview_draft_format.clone();
-                        app.doc.optimize.quality = app.preview_draft_quality;
+                        app.doc_mut().optimize.format = app.preview_draft_format.clone();
+                        app.doc_mut().optimize.quality = app.preview_draft_quality;
                         app.begin_file_dialog(crate::app::FileMode::Export);
                         close_now = true;
                     }
                     if ui.button("Apply").clicked() {
-                        app.doc.optimize.format = app.preview_draft_format.clone();
-                        app.doc.optimize.quality = app.preview_draft_quality;
+                        app.doc_mut().optimize.format = app.preview_draft_format.clone();
+                        app.doc_mut().optimize.quality = app.preview_draft_quality;
                         app.view_mode = crate::app::CanvasViewMode::TwoUp;
                         app.status = format!(
                             "Image Preview updated ({} @ {}%)",
-                            app.doc.optimize.format, app.doc.optimize.quality
+                            app.doc().optimize.format, app.doc().optimize.quality
                         );
                         close_now = true;
                     }

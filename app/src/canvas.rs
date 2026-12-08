@@ -73,7 +73,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             );
             let right_badge = format!(
                 "Preview ({} · ~{} KB)",
-                app.doc.optimize.format,
+                app.doc().optimize.format,
                 app.estimated_export_kb()
             );
             render_viewport(&painter, left_rect, app, false, "");
@@ -111,7 +111,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             render_viewport(&painter, q3, app, true, "");
             render_viewport(&painter, q4, app, true, "");
             badges.push((q1, "Original".to_string()));
-            badges.push((q2, format!("{} ({kb} KB)", app.doc.optimize.format)));
+            badges.push((q2, format!("{} ({kb} KB)", app.doc_mut().optimize.format)));
             badges.push((q3, format!("GIF Web216 ({} KB)", (kb / 2).max(2))));
             badges.push((q4, format!("JPEG 60% ({} KB)", (kb / 3).max(1))));
             painter.vline(
@@ -133,7 +133,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     content_rect,
                     format!(
                         "Preview: {} · ~{} KB",
-                        app.doc.optimize.format,
+                        app.doc().optimize.format,
                         app.estimated_export_kb()
                     ),
                 ));
@@ -141,10 +141,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
     }
 
-    let zoom = app.doc.zoom;
-    let page = app.doc.page();
+    let zoom = app.doc().zoom;
+    let page = app.doc().page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
-    let viewport_offset = app.doc.pan;
+    let viewport_offset = app.doc().pan;
     let origin: Vec2 = (rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
 
     if app.show_grid {
@@ -171,7 +171,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             zoom,
             app.palette,
             app.ruler_unit,
-            app.doc.dpi as f32,
+            app.doc().dpi as f32,
         );
         let corner = Rect::from_min_size(rect.min, Vec2::splat(16.0));
         if ui
@@ -333,7 +333,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             || app.alt_hand_pan)
             && pointer_delta.length_sq() > 0.01
         {
-            app.doc.pan += pointer_delta;
+            app.doc_mut().pan += pointer_delta;
             ui.ctx().request_repaint();
         } else {
             if pressed {
@@ -361,7 +361,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             if canvas_resp.double_clicked()
                 && let Some((li, oi)) = hit_test(app, doc_pos)
                 && matches!(
-                    app.doc.page().layers[li].objects[oi].kind,
+                    app.doc().page().layers[li].objects[oi].kind,
                     Shape::Text { .. }
                 )
             {
@@ -420,11 +420,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 } else {
                     1.0 / 1.12
                 };
-                app.doc.zoom =
-                    (app.doc.zoom * factor).clamp(constants::ZOOM_MIN, constants::ZOOM_MAX);
+                app.doc_mut().zoom =
+                    (app.doc().zoom * factor).clamp(constants::ZOOM_MIN, constants::ZOOM_MAX);
                 let new_page_size = Vec2::new(
-                    app.doc.page().width * app.doc.zoom,
-                    app.doc.page().height * app.doc.zoom,
+                    app.doc().page().width * app.doc().zoom,
+                    app.doc().page().height * app.doc().zoom,
                 );
                 if !app.infinite_canvas
                     && new_page_size.x <= rect.width() - 48.0
@@ -432,27 +432,27 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 {
                     // Gently ease pan toward center when zoomed out smaller than viewport.
                     // God view keeps the user's chosen position instead of snapping back.
-                    app.doc.pan *= 0.45;
-                    if app.doc.pan.length() < 2.0 {
-                        app.doc.pan = Vec2::ZERO;
+                    app.doc_mut().pan *= 0.45;
+                    if app.doc().pan.length() < 2.0 {
+                        app.doc_mut().pan = Vec2::ZERO;
                     }
                 } else {
-                    let new_origin = pointer_pos - before * app.doc.zoom;
-                    app.doc.pan =
+                    let new_origin = pointer_pos - before * app.doc().zoom;
+                    app.doc_mut().pan =
                         new_origin.to_vec2() - (rect.center() - new_page_size / 2.0).to_vec2();
                 }
-                app.status = format!("Zoom: {:.0}% (Ctrl+Scroll)", app.doc.zoom * 100.0);
+                app.status = format!("Zoom: {:.0}% (Ctrl+Scroll)", app.doc().zoom * 100.0);
             } else if alt {
                 app.alt_hand_pan = true;
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                app.doc.pan += Vec2::new(scroll_vec.x, scroll_vec.y) * 1.25;
+                app.doc_mut().pan += Vec2::new(scroll_vec.x, scroll_vec.y) * 1.25;
                 app.status =
                     "Hand Pan active (move mouse while holding Alt, or middle-drag to pan)"
                         .to_string();
             } else if shift {
-                let cur_page_w = app.doc.page().width * app.doc.zoom;
+                let cur_page_w = app.doc().page().width * app.doc().zoom;
                 let can_scroll_h = cur_page_w > rect.width() - 64.0
-                    || app.doc.pan.x.abs() > 1.0
+                    || app.doc().pan.x.abs() > 1.0
                     || app.infinite_canvas;
                 if can_scroll_h {
                     let max_pan_x = if app.infinite_canvas {
@@ -460,26 +460,26 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         ((cur_page_w - rect.width() * 0.55) * 0.5 + 140.0).max(60.0)
                     };
-                    app.doc.pan.x =
-                        (app.doc.pan.x + wheel_delta * 1.4).clamp(-max_pan_x, max_pan_x);
+                    app.doc_mut().pan.x =
+                        (app.doc().pan.x + wheel_delta * 1.4).clamp(-max_pan_x, max_pan_x);
                     app.status = format!(
                         "Horizontal scroll: X {:+.0} px (Shift+Scroll)",
-                        -app.doc.pan.x
+                        -app.doc().pan.x
                     );
                 } else {
-                    app.doc.pan.x = 0.0;
+                    app.doc_mut().pan.x = 0.0;
                     app.status =
                         "Canvas fits horizontally — Ctrl+Scroll to zoom in before horizontal scrolling"
                             .to_string();
                 }
             } else {
-                let cur_page_w = app.doc.page().width * app.doc.zoom;
-                let cur_page_h = app.doc.page().height * app.doc.zoom;
+                let cur_page_w = app.doc().page().width * app.doc().zoom;
+                let cur_page_h = app.doc().page().height * app.doc().zoom;
                 let can_scroll_v = cur_page_h > rect.height() - 64.0
-                    || app.doc.pan.y.abs() > 1.0
+                    || app.doc().pan.y.abs() > 1.0
                     || app.infinite_canvas;
                 let can_scroll_h = cur_page_w > rect.width() - 64.0
-                    || app.doc.pan.x.abs() > 1.0
+                    || app.doc().pan.x.abs() > 1.0
                     || app.infinite_canvas;
                 if can_scroll_v {
                     let max_pan_y = if app.infinite_canvas {
@@ -487,10 +487,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         ((cur_page_h - rect.height() * 0.55) * 0.5 + 140.0).max(60.0)
                     };
-                    app.doc.pan.y =
-                        (app.doc.pan.y + scroll_vec.y * 1.4).clamp(-max_pan_y, max_pan_y);
+                    app.doc_mut().pan.y =
+                        (app.doc().pan.y + scroll_vec.y * 1.4).clamp(-max_pan_y, max_pan_y);
                 } else {
-                    app.doc.pan.y = 0.0;
+                    app.doc_mut().pan.y = 0.0;
                 }
                 if can_scroll_h && scroll_vec.x.abs() > 0.1 {
                     let max_pan_x = if app.infinite_canvas {
@@ -498,8 +498,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         ((cur_page_w - rect.width() * 0.55) * 0.5 + 140.0).max(60.0)
                     };
-                    app.doc.pan.x =
-                        (app.doc.pan.x + scroll_vec.x * 1.4).clamp(-max_pan_x, max_pan_x);
+                    app.doc_mut().pan.x =
+                        (app.doc().pan.x + scroll_vec.x * 1.4).clamp(-max_pan_x, max_pan_x);
                 }
                 if !can_scroll_v && !can_scroll_h {
                     app.status =
@@ -753,7 +753,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     };
     let layer = app.selected_layer;
     let Some((at, mut text, size, fill)) = app
-        .doc
+        .doc()
         .page()
         .layers
         .get(layer)
@@ -802,7 +802,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         });
 
     if let Some(obj) = app
-        .doc
+        .doc_mut()
         .page_mut()
         .layers
         .get_mut(layer)
@@ -828,13 +828,13 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
 
     if finish {
         if text.trim().is_empty()
-            && let Some(l) = app.doc.page_mut().layers.get_mut(layer)
+            && let Some(l) = app.doc_mut().page_mut().layers.get_mut(layer)
             && obj_idx < l.objects.len()
         {
             l.objects.remove(obj_idx);
             app.clear_selection();
         }
-        app.doc.page_mut().sync_state();
+        app.doc_mut().page_mut().sync_state();
         app.inline_text_edit_obj = None;
         app.set_tool(Tool::Select);
     }
@@ -950,11 +950,11 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
             if has_sel {
-                if ctx_menu_row(ui, p, !app.undo.is_empty(), "Undo", "Ctrl+Z") {
+                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
                     app.undo_action();
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, !app.redo.is_empty(), "Redo", "Ctrl+Y") {
+                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
                     app.redo_action();
                     close_menu = true;
                 }
@@ -1197,7 +1197,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
             } else {
-                let has_objects = app.doc.page().layers.iter().any(|l| !l.objects.is_empty());
+                let has_objects = app.doc().page().layers.iter().any(|l| !l.objects.is_empty());
                 if ctx_menu_row(ui, p, app.clipboard.is_some(), "Paste", "Ctrl+V") {
                     app.paste();
                     close_menu = true;
@@ -1248,7 +1248,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         (64.00, "6400%"),
                     ];
                     for &(z, lbl) in zoom_levels {
-                        let active = (app.doc.zoom - z).abs() < 0.005;
+                        let active = (app.doc().zoom - z).abs() < 0.005;
                         let text = if active {
                             format!("✓ {lbl}")
                         } else {
@@ -1528,13 +1528,13 @@ fn render_viewport(
     badge: &str,
 ) {
     let clip_vp = painter.with_clip_rect(viewport_rect);
-    let zoom = app.doc.zoom;
+    let zoom = app.doc().zoom;
     // God view is an editing view: it deliberately exposes the whole object graph. Preview
     // remains an export-faithful rendering, so it never leaks out-of-page or hidden content.
     let god_view = app.infinite_canvas && !preview_mode;
-    let page = app.doc.page();
+    let page = app.doc().page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
-    let origin: Vec2 = (viewport_rect.center() - page_size / 2.0 + app.doc.pan).to_vec2();
+    let origin: Vec2 = (viewport_rect.center() - page_size / 2.0 + app.doc().pan).to_vec2();
     let page_rect = Rect::from_min_size(origin.to_pos2(), page_size);
 
     if god_view {
@@ -1555,8 +1555,8 @@ fn render_viewport(
         if page.transparent_bg {
             draw_checkerboard(&clip_vp, page_rect);
         } else {
-            let bg = if preview_mode && !app.doc.optimize.transparency {
-                app.doc.optimize.matte
+            let bg = if preview_mode && !app.doc().optimize.transparency {
+                app.doc().optimize.matte
             } else {
                 page.bg_color
             };
@@ -1963,13 +1963,13 @@ fn draw_grid(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, step: f32, 
 
 fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
     let stroke = Stroke::new(1.0, app.palette.guide);
-    for &gy in &app.doc.page().guides_h {
+    for &gy in &app.doc().page().guides_h {
         let y = origin.y + gy * zoom;
         if y >= rect.top() && y <= rect.bottom() {
             painter.hline(rect.left()..=rect.right(), y, stroke);
         }
     }
-    for &gx in &app.doc.page().guides_v {
+    for &gx in &app.doc().page().guides_v {
         let x = origin.x + gx * zoom;
         if x >= rect.left() && x <= rect.right() {
             painter.vline(x, rect.top()..=rect.bottom(), stroke);
@@ -2129,7 +2129,7 @@ fn draw_page(
     preview_mode: bool,
     god_view: bool,
 ) {
-    let doc = app.doc.clone();
+    let doc = app.doc().clone();
     if app.onion_skin && !preview_mode && doc.page().states.len() > 1 {
         let cur = doc.page().current_state;
         if cur > 0 {
@@ -2937,7 +2937,7 @@ pub fn gradient_handle_positions(app: &FireCraft) -> Option<(Vec2, Vec2)> {
 
 pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<GradientHandle> {
     let (start, end) = gradient_handle_positions(app)?;
-    let tolerance = 8.0 / app.doc.zoom.max(0.1);
+    let tolerance = 8.0 / app.doc().zoom.max(0.1);
     let start_distance = (start - doc_pos).length();
     let end_distance = (end - doc_pos).length();
     let start_hit = start_distance <= tolerance;
@@ -2955,13 +2955,13 @@ pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<Gradie
 pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     let idx = app.selected?;
     let obj = app
-        .doc
+        .doc()
         .page()
         .layers
         .get(app.selected_layer)
         .and_then(|l| l.objects.get(idx))?;
     let (kind_id, h_pos) = auto_handle_for(obj)?;
-    let tol = 9.0 / app.doc.zoom.max(0.1);
+    let tol = 9.0 / app.doc().zoom.max(0.1);
     if (h_pos - doc_pos).length() <= tol {
         Some(kind_id)
     } else {
@@ -2973,14 +2973,14 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
 pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     let idx = app.selected?;
     let obj = app
-        .doc
+        .doc()
         .page()
         .layers
         .get(app.selected_layer)
         .and_then(|l| l.objects.get(idx))?;
     let (lo, hi) = obj.bounds()?;
     let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
-    let tol = 7.0 / app.doc.zoom.max(0.1);
+    let tol = 7.0 / app.doc().zoom.max(0.1);
     for (i, h) in selection_handles(sel).iter().enumerate() {
         if (h.to_vec2() - doc_pos).length() <= tol {
             return Some(i);
@@ -2999,7 +2999,7 @@ pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(u
     else {
         return None;
     };
-    let tolerance = 9.0 / app.doc.zoom.max(0.1);
+    let tolerance = 9.0 / app.doc().zoom.max(0.1);
     let mut best: Option<(usize, bool, f32)> = None;
     for (index, (anchor, handle)) in points.iter().zip(handles).enumerate() {
         for (incoming, offset) in [(true, handle.incoming), (false, handle.outgoing)] {
@@ -3018,7 +3018,7 @@ pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(u
 }
 
 pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
-    let doc = &app.doc;
+    let doc = app.doc();
     for (li, layer) in doc.page().layers.iter().enumerate().rev() {
         if !layer.visible || layer.locked {
             continue;
@@ -3186,8 +3186,8 @@ mod tests {
         let mut page = Page::new("Hit testing", 200.0, 200.0);
         page.layers = vec![Layer::new("Artwork"), Layer::web_layer()];
         page.layers[0].objects = objects;
-        app.doc = Document::new(200.0, 200.0);
-        app.doc.pages = vec![page];
+        *app.doc_mut() = Document::new(200.0, 200.0);
+        app.doc_mut().pages = vec![page];
         app.selected_layer = 0;
         app
     }
@@ -3207,7 +3207,7 @@ mod tests {
 
     fn render_bitmap_ids(app: &mut FireCraft) -> Vec<(Rect, egui::TextureId)> {
         let ctx = app.ctx.clone();
-        let objects = app.doc.page().layers[0].objects.clone();
+        let objects = app.doc().page().layers[0].objects.clone();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             for (index, object) in objects.iter().enumerate() {
                 draw_obj(
@@ -3399,7 +3399,7 @@ mod tests {
         )]);
         app.selected = Some(0);
         app.tool = Tool::Star;
-        let star = app.doc.page().layers[0].objects[0].clone();
+        let star = app.doc().page().layers[0].objects[0].clone();
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             draw_obj(
@@ -3674,7 +3674,7 @@ mod tests {
         assert_eq!(source_textures.len(), 2);
         app.flatten_selected_to_bitmap();
 
-        let objects = &app.doc.page().layers[0].objects;
+        let objects = &app.doc().page().layers[0].objects;
         assert_eq!(objects.len(), 1, "flatten should replace selected bitmaps");
         let (pixels, pixel_size, at) = match &objects[0].kind {
             Shape::Bitmap {
@@ -3712,19 +3712,19 @@ mod tests {
         top.name = "top".into();
         let mut app = app_with_objects(vec![back, top]);
         assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((0, 1)));
-        app.doc.page_mut().layers[0].objects[1].visible = false;
+        app.doc_mut().page_mut().layers[0].objects[1].visible = false;
         assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((0, 0)));
-        app.doc.page_mut().layers[0].objects[0].locked = true;
+        app.doc_mut().page_mut().layers[0].objects[0].locked = true;
         assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
 
         let mut web = rect(0.0, 0.0, 50.0, 50.0);
         web.visible = true;
-        app.doc.page_mut().layers[1].objects.push(web);
+        app.doc_mut().page_mut().layers[1].objects.push(web);
         app.show_slices = false;
         assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
         app.show_slices = true;
         assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((1, 0)));
-        app.doc.page_mut().layers[1].locked = true;
+        app.doc_mut().page_mut().layers[1].locked = true;
         assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
     }
 
@@ -3850,7 +3850,7 @@ mod tests {
     fn selected_object_resize_and_auto_shape_handles_use_zoom_adjusted_tolerance() {
         let mut app = app_with_objects(vec![rect(10.0, 10.0, 50.0, 50.0)]);
         app.selected = Some(0);
-        app.doc.zoom = 1.0;
+        app.doc_mut().zoom = 1.0;
         assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), Some(0));
         assert_eq!(hit_test_handle(&app, Vec2::new(100.0, 100.0)), None);
         assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), Some(0));
@@ -3921,8 +3921,8 @@ mod tests {
     fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
         let ctx = egui::Context::default();
         let mut app = FireCraft::new(None);
-        app.doc.page_mut().guides_h = vec![10.0, 1_000.0];
-        app.doc.page_mut().guides_v = vec![20.0, -1_000.0];
+        app.doc_mut().page_mut().guides_h = vec![10.0, 1_000.0];
+        app.doc_mut().page_mut().guides_v = vec![20.0, -1_000.0];
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(320.0, 240.0))),
             ..Default::default()

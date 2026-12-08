@@ -25,6 +25,7 @@ mod page;
 mod panels;
 mod persistence;
 mod product_copy;
+mod session;
 #[cfg(windows)]
 mod shell_windows;
 mod theme;

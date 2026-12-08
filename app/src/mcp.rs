@@ -203,7 +203,7 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "document.toggleTransparent" => {
-            let p = app.doc.page_mut();
+            let p = app.doc_mut().page_mut();
             p.transparent_bg = !p.transparent_bg;
             Ok(format!("Transparent canvas: {}", p.transparent_bg))
         }
@@ -408,8 +408,8 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "document.clearGuides" => {
-            app.doc.page_mut().guides_h.clear();
-            app.doc.page_mut().guides_v.clear();
+            app.doc_mut().page_mut().guides_h.clear();
+            app.doc_mut().page_mut().guides_v.clear();
             app.status = "Cleared guides".to_string();
             Ok(app.status.clone())
         }
@@ -455,12 +455,12 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "view.zoomIn" => {
-            app.doc.zoom = (app.doc.zoom * 1.25).min(32.0);
-            Ok(format!("Zoom {:.0}%", app.doc.zoom * 100.0))
+            app.doc_mut().zoom = (app.doc_mut().zoom * 1.25).min(32.0);
+            Ok(format!("Zoom {:.0}%", app.doc().zoom * 100.0))
         }
         "view.zoomOut" => {
-            app.doc.zoom = (app.doc.zoom / 1.25).max(0.05);
-            Ok(format!("Zoom {:.0}%", app.doc.zoom * 100.0))
+            app.doc_mut().zoom = (app.doc_mut().zoom / 1.25).max(0.05);
+            Ok(format!("Zoom {:.0}%", app.doc().zoom * 100.0))
         }
         "fonts.reloadSystem" => {
             let n = app.reload_system_fonts();
@@ -649,7 +649,7 @@ pub fn handle_mcp_jsonrpc(app: &mut FireCraft, line: &str) -> Option<String> {
             "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{\"resources\":[{{\"uri\":\"document://current\",\"name\":\"Current document\",\"mimeType\":\"application/json\"}}]}}}}"
         )),
         "resources/read" => {
-            let summary = summarize_document_json(&app.doc).replace('"', "\\\"");
+            let summary = summarize_document_json(app.doc()).replace('"', "\\\"");
             Some(format!(
                 "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{\"contents\":[{{\"uri\":\"document://current\",\"mimeType\":\"application/json\",\"text\":\"{summary}\"}}]}}}}"
             ))
@@ -658,7 +658,7 @@ pub fn handle_mcp_jsonrpc(app: &mut FireCraft, line: &str) -> Option<String> {
             let tool_name = extract_json_str(trimmed, "name").unwrap_or_default();
             match tool_name.as_str() {
                 "firecraft.info" => {
-                    let info = summarize_document_json(&app.doc).replace('"', "\\\"");
+                    let info = summarize_document_json(app.doc()).replace('"', "\\\"");
                     Some(tool_ok(&id, &info))
                 }
                 "firecraft.listCommands" => {
@@ -852,7 +852,7 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
             } else {
                 app.load_demo_showcase();
             }
-            println!("{}", summarize_document_json(&app.doc));
+            println!("{}", summarize_document_json(app.doc()));
             Some(0)
         }
         "export" | "convert" => {
@@ -867,7 +867,7 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
                 eprintln!("firecraft {sub}: {e}");
                 return Some(1);
             }
-            match formats::save(&app.doc, Path::new(output)) {
+            match formats::save(app.doc(), Path::new(output)) {
                 Ok(()) => {
                     println!("Exported {} -> {}", input, output);
                     Some(0)
@@ -943,7 +943,7 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
                 Ok(msg) => {
                     if let Some(pos) = args.iter().position(|a| a == "--out")
                         && let Some(out_path) = args.get(pos + 1)
-                        && let Err(e) = formats::save(&app.doc, Path::new(out_path))
+                        && let Err(e) = formats::save(app.doc(), Path::new(out_path))
                     {
                         eprintln!("firecraft apply save failed: {e}");
                         return Some(1);
@@ -1010,7 +1010,7 @@ mod tests {
         )
         .unwrap();
         assert!(call.contains("\"isError\":false"));
-        assert!(app.doc.total_objects_on_page() >= 6);
+        assert!(app.doc().total_objects_on_page() >= 6);
 
         let info = handle_mcp_jsonrpc(
             &mut app,

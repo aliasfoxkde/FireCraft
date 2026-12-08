@@ -8,18 +8,15 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
     let Some(idx) = app.pending_close_tab else {
         return;
     };
-    let doc_name = if idx == app.active_doc {
-        app.doc.name.clone()
-    } else {
-        app.open_docs
-            .get(idx)
-            .map(|d| d.name.clone())
-            .unwrap_or_else(|| "Untitled".to_string())
-    };
-    let has_path = app
-        .open_docs
+    let doc_name = app
+        .sessions
         .get(idx)
-        .is_some_and(|d| d.file_path.is_some());
+        .map(|s| s.doc.name.clone())
+        .unwrap_or_else(|| "Untitled".to_string());
+    let has_path = app
+        .sessions
+        .get(idx)
+        .is_some_and(|s| s.doc.file_path.is_some());
     let mut open = true;
     let mut close_now = false;
     let p = app.palette;
@@ -55,12 +52,12 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if primary_button(ui, p, "Save") {
-                    if idx != app.active_doc {
+                    if idx != app.active_session {
                         app.switch_document_tab(idx);
                     }
                     if app.current_path.is_some() {
                         app.save_current();
-                        if !app.doc.dirty {
+                        if !app.doc().dirty {
                             app.close_document_tab(idx);
                         }
                         app.pending_close_tab = None;
@@ -106,12 +103,12 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
     }
     let p = app.palette;
     let dirty = app
-        .open_docs
+        .sessions
         .iter()
-        .filter(|d| d.dirty)
-        .map(|d| d.name.clone())
+        .filter(|s| s.is_dirty())
+        .map(|s| s.doc.name.clone())
         .collect::<Vec<_>>();
-    let dirty_count = dirty.len().max(usize::from(app.doc.dirty));
+    let dirty_count = dirty.len();
     let mut open = true;
     let mut close = false;
     let center = app.ctx.content_rect().center();
@@ -145,9 +142,9 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
             ui.add_space(3.0);
             ui.label(
                 RichText::new(if dirty.is_empty() {
-                    &app.doc.name
+                    &app.doc().name
                 } else {
-                    dirty.first().unwrap_or(&app.doc.name)
+                    dirty.first().unwrap_or(&app.doc().name)
                 })
                 .small()
                 .color(p.text_dim),

@@ -7,16 +7,16 @@ use super::*;
 /// Optimize panel (CS6 top-right tab 0): export format, palette, quality, dither, matte, size estimate.
 pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    let before_opt = app.doc.optimize.clone();
+    let before_opt = app.doc().optimize.clone();
     Grid::new("optimize_grid")
         .num_columns(2)
         .spacing([8.0, 4.0])
         .show(ui, |ui| {
             ui.label(RichText::new("Preset:").small().color(p.text_dim));
             let active_preset = match (
-                app.doc.optimize.format.as_str(),
-                app.doc.optimize.palette.as_str(),
-                app.doc.optimize.quality,
+                app.doc().optimize.format.as_str(),
+                app.doc().optimize.palette.as_str(),
+                app.doc().optimize.quality,
             ) {
                 ("GIF WebSnap 128", "Web 216", _) => "GIF Web 216",
                 ("GIF WebSnap 128", _, _) => "GIF Web 256",
@@ -48,48 +48,48 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                         {
                             match preset {
                                 "GIF Web 216" => {
-                                    app.doc.optimize.format = "GIF WebSnap 128".to_string();
-                                    app.doc.optimize.palette = "Web 216".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "GIF WebSnap 128".to_string();
+                                    app.doc_mut().optimize.palette = "Web 216".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "GIF Web 256" => {
-                                    app.doc.optimize.format = "GIF WebSnap 128".to_string();
-                                    app.doc.optimize.palette = "Adaptive".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "GIF WebSnap 128".to_string();
+                                    app.doc_mut().optimize.palette = "Adaptive".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "Animated GIF" => {
-                                    app.doc.optimize.format = "Animated GIF".to_string();
-                                    app.doc.optimize.palette = "Adaptive".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "Animated GIF".to_string();
+                                    app.doc_mut().optimize.palette = "Adaptive".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "JPEG - Better Quality" => {
-                                    app.doc.optimize.format = "JPEG - Better Quality".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "JPEG - Better Quality".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "JPEG - Smaller File" => {
-                                    app.doc.optimize.format = "JPEG - Smaller File".to_string();
-                                    app.doc.optimize.quality = 60;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "JPEG - Smaller File".to_string();
+                                    app.doc_mut().optimize.quality = 60;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "PNG 8" => {
-                                    app.doc.optimize.format = "PNG8".to_string();
-                                    app.doc.optimize.palette = "Adaptive".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = true;
+                                    app.doc_mut().optimize.format = "PNG8".to_string();
+                                    app.doc_mut().optimize.palette = "Adaptive".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = true;
                                 }
                                 "PNG 32" => {
-                                    app.doc.optimize.format = "PNG32".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = true;
+                                    app.doc_mut().optimize.format = "PNG32".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = true;
                                 }
                                 _ => {
-                                    app.doc.optimize.format = "WebP Lossless".to_string();
-                                    app.doc.optimize.quality = 100;
-                                    app.doc.optimize.transparency = true;
+                                    app.doc_mut().optimize.format = "WebP Lossless".to_string();
+                                    app.doc_mut().optimize.quality = 100;
+                                    app.doc_mut().optimize.transparency = true;
                                 }
                             }
                         }
@@ -100,7 +100,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.label(RichText::new("Format:").small().color(p.text_dim));
             egui::ComboBox::from_id_salt("opt_format")
                 .width(145.0)
-                .selected_text(&app.doc.optimize.format)
+                .selected_text(&app.doc().optimize.format)
                 .show_ui(ui, |ui| {
                     for fmt in [
                         "PNG32",
@@ -117,10 +117,10 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                         "BMP",
                     ] {
                         if ui
-                            .selectable_label(app.doc.optimize.format == fmt, fmt)
+                            .selectable_label(app.doc().optimize.format == fmt, fmt)
                             .clicked()
                         {
-                            app.doc.optimize.format = fmt.to_string();
+                            app.doc_mut().optimize.format = fmt.to_string();
                         }
                     }
                 });
@@ -129,50 +129,50 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.label(RichText::new("Palette:").small().color(p.text_dim));
             egui::ComboBox::from_id_salt("opt_palette")
                 .width(145.0)
-                .selected_text(&app.doc.optimize.palette)
+                .selected_text(&app.doc().optimize.palette)
                 .show_ui(ui, |ui| {
                     for pal in ["Adaptive", "WebAdaptive", "Web 216", "Exact", "Grayscale"] {
                         if ui
-                            .selectable_label(app.doc.optimize.palette == pal, pal)
+                            .selectable_label(app.doc().optimize.palette == pal, pal)
                             .clicked()
                         {
-                            app.doc.optimize.palette = pal.to_string();
+                            app.doc_mut().optimize.palette = pal.to_string();
                         }
                     }
                 });
             ui.end_row();
 
             ui.label(RichText::new("Quality:").small().color(p.text_dim));
-            let mut q = app.doc.optimize.quality as f32;
+            let mut q = app.doc().optimize.quality as f32;
             if ui
                 .add(egui::Slider::new(&mut q, 1.0..=100.0).suffix("%"))
                 .changed()
             {
-                app.doc.optimize.quality = q as u8;
+                app.doc_mut().optimize.quality = q as u8;
             }
             ui.end_row();
 
             ui.label(RichText::new("Dither:").small().color(p.text_dim));
-            let mut d = app.doc.optimize.dither as f32;
+            let mut d = app.doc().optimize.dither as f32;
             if ui
                 .add(egui::Slider::new(&mut d, 0.0..=100.0).suffix("%"))
                 .changed()
             {
-                app.doc.optimize.dither = d as u8;
+                app.doc_mut().optimize.dither = d as u8;
             }
             ui.end_row();
         });
 
-    ui.checkbox(&mut app.doc.optimize.transparency, "Transparent");
+    ui.checkbox(&mut app.doc_mut().optimize.transparency, "Transparent");
     ui.horizontal(|ui| {
         ui.label(RichText::new("Matte:").small().color(p.text_dim));
         let mut matte = [
-            app.doc.optimize.matte.r() as f32 / 255.0,
-            app.doc.optimize.matte.g() as f32 / 255.0,
-            app.doc.optimize.matte.b() as f32 / 255.0,
+            app.doc().optimize.matte.r() as f32 / 255.0,
+            app.doc().optimize.matte.g() as f32 / 255.0,
+            app.doc().optimize.matte.b() as f32 / 255.0,
         ];
         if ui.color_edit_button_rgb(&mut matte).changed() {
-            app.doc.optimize.matte = Color32::from_rgb(
+            app.doc_mut().optimize.matte = Color32::from_rgb(
                 (matte[0] * 255.0) as u8,
                 (matte[1] * 255.0) as u8,
                 (matte[2] * 255.0) as u8,
@@ -180,16 +180,16 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    if app.doc.optimize != before_opt {
-        app.doc.dirty = true;
+    if app.doc().optimize != before_opt {
+        app.doc_mut().dirty = true;
     }
 
     if matches!(
-        app.doc.optimize.format.as_str(),
+        app.doc().optimize.format.as_str(),
         "PNG8" | "GIF WebSnap 128" | "Animated GIF"
     ) {
         let mut palette_colors: Vec<Color32> = Vec::new();
-        for layer in &app.doc.page().layers {
+        for layer in &app.doc().page().layers {
             for obj in &layer.objects {
                 for col in [obj.fill, obj.stroke].into_iter().flatten() {
                     if !palette_colors.contains(&col) && palette_colors.len() < 32 {
@@ -199,7 +199,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
         if palette_colors.is_empty() {
-            palette_colors.push(app.doc.page().bg_color);
+            palette_colors.push(app.doc_mut().page().bg_color);
             palette_colors.push(app.fill);
         }
         ui.add_space(3.0);
@@ -249,14 +249,14 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 /// History panel (CS6 top-right tab 1): interactive Undo/Redo command list + Replay.
 pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    if app.undo.is_empty() && app.redo.is_empty() {
+    if app.session().undo.is_empty() && app.session().redo.is_empty() {
         ui.label(
             RichText::new("No history steps recorded yet.")
                 .small()
                 .color(p.text_dim),
         );
     } else {
-        let labels: Vec<String> = app.undo.iter().map(|s| s.label.clone()).collect();
+        let labels: Vec<String> = app.session().undo.iter().map(|s| s.label.clone()).collect();
         egui::ScrollArea::vertical()
             .id_salt("history_panel_scroll")
             .max_height(100.0)
@@ -277,13 +277,13 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
     }
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(!app.undo.is_empty(), egui::Button::new("Undo").small())
+            .add_enabled(!app.session().undo.is_empty(), egui::Button::new("Undo").small())
             .clicked()
         {
             app.undo_action();
         }
         if ui
-            .add_enabled(!app.redo.is_empty(), egui::Button::new("Redo").small())
+            .add_enabled(!app.session().redo.is_empty(), egui::Button::new("Redo").small())
             .clicked()
         {
             app.redo_action();
@@ -296,8 +296,8 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.replay_last_action();
         }
         if ui.small_button("Clear").clicked() {
-            app.undo.clear();
-            app.redo.clear();
+            app.session_mut().undo.clear();
+            app.session_mut().redo.clear();
             app.status = "History cleared".to_string();
         }
     });
@@ -1098,8 +1098,8 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .map(|(lo, hi)| (format!("{:.0}", hi.x - lo.x), format!("{:.0}", hi.y - lo.y)))
                 .unwrap_or_else(|| {
                     (
-                        format!("{:.0}", app.doc.page().width),
-                        format!("{:.0}", app.doc.page().height),
+                        format!("{:.0}", app.doc().page().width),
+                        format!("{:.0}", app.doc().page().height),
                     )
                 });
             ui.label(RichText::new("W:").small().color(p.text_dim));
@@ -1165,7 +1165,7 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.add_space(3.0);
 
     let styles = if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
-        app.doc.styles.clone()
+        app.doc().styles.clone()
     } else {
         crate::doc::StylePreset::library_styles(app.style_library)
     };
@@ -1732,14 +1732,14 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         3 => {
             // Document Library & Symbols
-            if app.doc.symbols.is_empty() {
+            if app.doc().symbols.is_empty() {
                 ui.label(
                     RichText::new("No symbols in Document Library yet.")
                         .small()
                         .color(p.text_dim),
                 );
             } else {
-                for sym in app.doc.symbols.clone() {
+                for sym in app.doc().symbols.clone() {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(format!("◊ {} ({})", sym.name, sym.kind)).small());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1783,7 +1783,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .small()
                         .color(p.text_dim),
                 );
-                for url in app.doc.urls.clone() {
+                for url in app.doc().urls.clone() {
                     ui.label(RichText::new(format!("-> {url}")).small());
                 }
             }

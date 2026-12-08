@@ -165,7 +165,7 @@ mod tests {
                 second > 50,
                 "{w}x{h} painted only {second} shapes on frame 2"
             );
-            assert!(harness.app.doc.total_objects_on_page() > 0);
+            assert!(harness.app.doc().total_objects_on_page() > 0);
         }
     }
 
@@ -176,7 +176,7 @@ mod tests {
         harness.app.snap_to_grid = true;
         harness.app.snap_to_guides = false;
         harness.app.grid_size = 10.0;
-        let objects_before = harness.app.doc.total_objects_on_page();
+        let objects_before = harness.app.doc().total_objects_on_page();
 
         for point in [
             Pos2::new(535.0, 350.0),
@@ -198,7 +198,7 @@ mod tests {
             "closure must not append a duplicate anchor"
         );
         assert_eq!(
-            harness.app.doc.total_objects_on_page(),
+            harness.app.doc().total_objects_on_page(),
             objects_before + 1,
             "one Pen gesture must create one object"
         );
@@ -433,7 +433,7 @@ mod tests {
         harness.app.select_all();
         harness.app.copy_selected();
         let copied = harness.app.clipboard_set.len();
-        let before = harness.app.doc.total_objects_on_page();
+        let before = harness.app.doc().total_objects_on_page();
         assert!(
             copied > 0,
             "fixture must put objects on the editor clipboard"
@@ -455,7 +455,7 @@ mod tests {
         );
 
         assert_eq!(
-            harness.app.doc.total_objects_on_page(),
+            harness.app.doc().total_objects_on_page(),
             before + copied,
             "Ctrl+V should invoke the same paste command as the context menu"
         );
@@ -468,7 +468,7 @@ mod tests {
         harness.app.select_all();
         harness.app.copy_selected();
         let copied = harness.app.clipboard_set.len();
-        let before = harness.app.doc.total_objects_on_page();
+        let before = harness.app.doc().total_objects_on_page();
         let mut text = String::from("still mounted");
 
         harness.frame_with_focused_field(1360.0, 860.0, 4.0, &mut text, true, Vec::new());
@@ -526,7 +526,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            harness.app.doc.total_objects_on_page(),
+            harness.app.doc().total_objects_on_page(),
             before + copied,
             "canvas Ctrl+V should run while the persistent editor remains mounted"
         );
@@ -538,7 +538,7 @@ mod tests {
         harness.app.select_all();
         harness.app.copy_selected();
         let copied = harness.app.clipboard_set.len();
-        let before = harness.app.doc.total_objects_on_page();
+        let before = harness.app.doc().total_objects_on_page();
         let mut text = String::from("persistent field");
 
         harness.frame_with_focused_field(1360.0, 860.0, 4.0, &mut text, true, Vec::new());
@@ -574,7 +574,7 @@ mod tests {
         );
 
         assert_eq!(
-            harness.app.doc.total_objects_on_page(),
+            harness.app.doc().total_objects_on_page(),
             before + copied,
             "Ctrl+V should target the canvas when the pointer is over it, even if a persistent field still owns egui focus"
         );
@@ -583,7 +583,7 @@ mod tests {
     #[test]
     fn ctrl_v_over_canvas_sends_external_paste_to_canvas_not_focused_field() {
         let mut harness = Harness::new();
-        let before = harness.app.doc.total_objects_on_page();
+        let before = harness.app.doc().total_objects_on_page();
         let mut text = String::from("persistent field");
 
         harness.frame_with_focused_field(1360.0, 860.0, 4.0, &mut text, true, Vec::new());
@@ -617,7 +617,7 @@ mod tests {
             ],
         );
 
-        let objects = &harness.app.doc.page().layers[0].objects;
+        let objects = &harness.app.doc().page().layers[0].objects;
         let Shape::Text { text: pasted, .. } = &objects.last().expect("canvas paste object").kind
         else {
             panic!("external paste over the canvas should create a canvas text object");
@@ -627,13 +627,13 @@ mod tests {
             text, "persistent field",
             "the focused field must not also receive the paste"
         );
-        assert_eq!(harness.app.doc.total_objects_on_page(), before + 1);
+        assert_eq!(harness.app.doc().total_objects_on_page(), before + 1);
     }
 
     #[test]
     fn ctrl_v_stays_in_focused_text_field_when_pointer_is_outside_canvas() {
         let mut harness = Harness::new();
-        let before = harness.app.doc.total_objects_on_page();
+        let before = harness.app.doc().total_objects_on_page();
         let mut text = String::from("persistent field");
         let field_pos = Pos2::new(24.0, 840.0);
 
@@ -667,7 +667,7 @@ mod tests {
             ],
         );
 
-        assert_eq!(harness.app.doc.total_objects_on_page(), before);
+        assert_eq!(harness.app.doc().total_objects_on_page(), before);
         assert!(
             text.contains("field paste"),
             "normal focused-field paste must remain intact"
@@ -680,17 +680,21 @@ mod tests {
         let _guard = VIEWPORT_TEST_LOCK.lock().expect("viewport test lock");
 
         let mut harness = Harness::new();
-        let floating_doc = harness.app.doc.clone();
+        let floating_doc = harness.app.doc().clone();
         let docked_doc = floating_doc.clone();
-        harness.app.open_docs = vec![floating_doc.clone(), docked_doc.clone()];
-        harness.app.active_doc = 1;
-        harness.app.doc = docked_doc;
+        let id1 = harness.app.allocate_session_id();
+        let id2 = harness.app.allocate_session_id();
+        harness.app.sessions = vec![
+            crate::session::DocumentSession::new(id1, floating_doc),
+            crate::session::DocumentSession::new(id2, docked_doc),
+        ];
+        harness.app.active_session = 1;
         harness.app.floating_doc_tabs = vec![0];
         harness.app.select_all();
         harness.app.copy_selected();
         let copied = harness.app.clipboard_set.len();
-        let before = harness.app.open_docs[0].total_objects_on_page();
-        let docked_before = harness.app.open_docs[1].total_objects_on_page();
+        let before = harness.app.sessions[0].doc.total_objects_on_page();
+        let docked_before = harness.app.sessions[1].doc.total_objects_on_page();
 
         harness.frame_with_floating_viewport_events(
             0,
@@ -707,12 +711,12 @@ mod tests {
         );
 
         assert_eq!(
-            harness.app.open_docs[0].total_objects_on_page(),
+            harness.app.sessions[0].doc.total_objects_on_page(),
             before + copied,
             "Ctrl+V delivered to the detached viewport should paste into its document"
         );
         assert_eq!(
-            harness.app.open_docs[1].total_objects_on_page(),
+            harness.app.sessions[1].doc.total_objects_on_page(),
             docked_before,
             "detached viewport shortcuts must not edit the docked document"
         );
@@ -724,13 +728,13 @@ mod tests {
         let _guard = VIEWPORT_TEST_LOCK.lock().expect("viewport test lock");
 
         let mut harness = Harness::new();
-        let floating_doc = harness.app.doc.clone();
-        harness.app.open_docs = vec![floating_doc.clone()];
-        harness.app.active_doc = 0;
-        harness.app.doc = floating_doc;
+        let floating_doc = harness.app.doc().clone();
+        let id1 = harness.app.allocate_session_id();
+        harness.app.sessions = vec![crate::session::DocumentSession::new(id1, floating_doc)];
+        harness.app.active_session = 0;
         harness.app.floating_doc_tabs = vec![0];
         harness.app.tool = crate::app::Tool::Rectangle;
-        let before = harness.app.open_docs[0].total_objects_on_page();
+        let before = harness.app.sessions[0].doc.total_objects_on_page();
         let start = Pos2::new(320.0, 220.0);
         let end = Pos2::new(480.0, 340.0);
 
@@ -756,18 +760,18 @@ mod tests {
                 modifiers: Modifiers::NONE,
             }],
         );
-        // The following parent frame must not overwrite the child edit with a stale `app.doc`
+        // The following parent frame must not overwrite the child edit with a stale `app.doc()`
         // snapshot after the floating viewport has synchronized into `open_docs`.
         harness.frame_with_floating_viewport_events(0, Vec::new());
 
         assert_eq!(
-            harness.app.open_docs[0].total_objects_on_page(),
+            harness.app.sessions[0].doc.total_objects_on_page(),
             before + 1,
             "a shape created in the native floating canvas should update that document; status={:?}, active={}, app-doc={}, floating-doc={}",
             harness.app.status,
-            harness.app.active_doc,
-            harness.app.doc.total_objects_on_page(),
-            harness.app.open_docs[0].total_objects_on_page()
+            harness.app.active_session,
+            harness.app.doc().total_objects_on_page(),
+            harness.app.sessions[0].doc.total_objects_on_page()
         );
     }
 
@@ -782,7 +786,7 @@ mod tests {
             .expect("floating canvas should be represented by a visible in-app window")
             .rect();
 
-        let before = floated.app.open_docs[0].total_objects_on_page();
+        let before = floated.app.sessions[0].doc.total_objects_on_page();
         floated.app.tool = crate::app::Tool::Rectangle;
         let start = window_rect.center() - Vec2::new(60.0, 30.0);
         let end = window_rect.center() + Vec2::new(60.0, 30.0);
@@ -813,7 +817,7 @@ mod tests {
             ],
         );
         assert!(
-            floated.app.open_docs[0].total_objects_on_page() > before,
+            floated.app.sessions[0].doc.total_objects_on_page() > before,
             "dragging a shape in the embedded floating canvas should edit its document"
         );
         floated.frame(
@@ -831,7 +835,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            floated.app.open_docs[0].total_objects_on_page(),
+            floated.app.sessions[0].doc.total_objects_on_page(),
             before,
             "undo in the embedded floating canvas should undo its edit"
         );
@@ -850,7 +854,7 @@ mod tests {
             ],
         );
         assert!(
-            floated.app.open_docs[0].total_objects_on_page() > before,
+            floated.app.sessions[0].doc.total_objects_on_page() > before,
             "redo in the embedded floating canvas should restore its edit"
         );
     }
@@ -858,11 +862,15 @@ mod tests {
     #[test]
     fn embedded_floating_canvas_under_pointer_becomes_the_active_document() {
         let mut harness = Harness::new();
-        let first = harness.app.doc.clone();
+        let first = harness.app.doc().clone();
         let second = first.clone();
-        harness.app.open_docs = vec![first.clone(), second];
-        harness.app.active_doc = 0;
-        harness.app.doc = first;
+        let id1 = harness.app.allocate_session_id();
+        let id2 = harness.app.allocate_session_id();
+        harness.app.sessions = vec![
+            crate::session::DocumentSession::new(id1, first),
+            crate::session::DocumentSession::new(id2, second),
+        ];
+        harness.app.active_session = 0;
         harness.app.floating_doc_tabs = vec![0, 1];
         harness.frame(1360.0, 860.0, Vec::new());
 
@@ -874,7 +882,7 @@ mod tests {
         harness.frame(1360.0, 860.0, vec![egui::Event::PointerMoved(pointer)]);
 
         assert_eq!(
-            harness.app.active_doc, 1,
+            harness.app.active_session, 1,
             "keyboard shortcuts should target the floating canvas under the pointer"
         );
     }
@@ -885,15 +893,19 @@ mod tests {
         let _guard = VIEWPORT_TEST_LOCK.lock().expect("viewport test lock");
 
         let mut harness = Harness::new();
-        let mut floating_doc = harness.app.doc.clone();
+        let mut floating_doc = harness.app.doc().clone();
         floating_doc.dirty = false;
         floating_doc.name = "Floating.fw.png".to_string();
         let mut docked_doc = floating_doc.clone();
         docked_doc.dirty = false;
         docked_doc.name = "Docked.fw.png".to_string();
-        harness.app.open_docs = vec![floating_doc, docked_doc.clone()];
-        harness.app.active_doc = 1;
-        harness.app.doc = docked_doc;
+        let id1 = harness.app.allocate_session_id();
+        let id2 = harness.app.allocate_session_id();
+        harness.app.sessions = vec![
+            crate::session::DocumentSession::new(id1, floating_doc),
+            crate::session::DocumentSession::new(id2, docked_doc),
+        ];
+        harness.app.active_session = 1;
         harness.app.floating_doc_tabs = vec![0];
 
         harness.frame_with_floating_viewport_events(
@@ -911,13 +923,13 @@ mod tests {
         );
 
         assert_eq!(
-            harness.app.open_docs.len(),
+            harness.app.sessions.len(),
             1,
             "Ctrl+W should close a clean floated document; status: {}",
             harness.app.status
         );
-        assert_eq!(harness.app.open_docs[0].name, "Docked.fw.png");
-        assert_eq!(harness.app.active_doc, 0);
+        assert_eq!(harness.app.sessions[0].doc.name, "Docked.fw.png");
+        assert_eq!(harness.app.active_session, 0);
         assert!(harness.app.floating_doc_tabs.is_empty());
     }
 
@@ -1003,7 +1015,7 @@ mod tests {
 
         let mut harness = Harness::new();
         harness.app.selected_layer = 0;
-        harness.app.doc.page_mut().layers[0].objects.clear();
+        harness.app.doc_mut().page_mut().layers[0].objects.clear();
         for i in 0..500 {
             let x = (i % 20) as f32 * 90.0;
             let y = (i / 20) as f32 * 50.0;
@@ -1018,7 +1030,7 @@ mod tests {
             );
             harness.app.push_object(obj);
         }
-        assert!(harness.app.doc.total_objects_on_page() >= 500);
+        assert!(harness.app.doc().total_objects_on_page() >= 500);
         harness.frame(1920.0, 1080.0, Vec::new());
 
         let t0 = Instant::now();
@@ -1168,7 +1180,7 @@ mod tests {
         harness.frame(1360.0, 860.0, Vec::new());
         harness.app.set_tool(crate::app::Tool::Subselect);
         harness.app.push_undo("Shortcut regression");
-        let undo_before = harness.app.undo.len();
+        let undo_before = harness.app.session().undo.len();
 
         // Some browser frames deliver the key event before the frame-level modifier snapshot
         // catches up. The key event itself still carries the correct Ctrl state.
@@ -1185,7 +1197,7 @@ mod tests {
         );
 
         assert_eq!(
-            harness.app.undo.len(),
+            harness.app.session().undo.len(),
             undo_before - 1,
             "Ctrl+Z from the key event should execute Undo"
         );
@@ -1282,7 +1294,7 @@ mod tests {
         harness.app.active_menu = Some(0);
         harness.app.active_menu_item = 1;
         press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
-        let page = harness.app.doc.page();
+        let page = harness.app.doc().page();
         assert_eq!((page.width, page.height), (1920.0, 1080.0));
         assert_eq!(harness.app.active_menu, None, "trigger closes the menu");
 
@@ -1729,12 +1741,12 @@ mod tests {
         let layer = app.selected_layer;
         let baseline_effects: Vec<_> = targets
             .iter()
-            .map(|&i| app.doc.page().layers[layer].objects[i].effects.clone())
+            .map(|&i| app.doc().page().layers[layer].objects[i].effects.clone())
             .collect();
         app.apply_style_preset_value(&presets[0]);
         let layer = app.selected_layer;
         for &i in &targets {
-            let obj = &app.doc.page().layers[layer].objects[i];
+            let obj = &app.doc().page().layers[layer].objects[i];
             assert_eq!(obj.fill, presets[0].fill, "multi-select fill on {i}");
             assert_eq!(
                 obj.effects, presets[0].effects,
@@ -1746,7 +1758,7 @@ mod tests {
         // baseline (demo objects may already carry live effects).
         app.undo_action();
         for (n, &i) in targets.iter().enumerate() {
-            let obj = &app.doc.page().layers[layer].objects[i];
+            let obj = &app.doc().page().layers[layer].objects[i];
             assert_eq!(
                 obj.effects, baseline_effects[n],
                 "undo restores baseline effects on {i}"
@@ -1766,7 +1778,7 @@ mod tests {
         assert!(targets.len() >= 2);
         let layer = app.selected_layer;
         // Demo objects may already carry live effects; count from baseline.
-        let baseline_counts: Vec<usize> = app.doc.page().layers[app.selected_layer]
+        let baseline_counts: Vec<usize> = app.doc().page().layers[app.selected_layer]
             .objects
             .iter()
             .map(|o| o.effects.len())
@@ -1814,7 +1826,7 @@ mod tests {
             );
         }
         for &i in &targets {
-            let obj = &app.doc.page().layers[layer].objects[i];
+            let obj = &app.doc().page().layers[layer].objects[i];
             assert_eq!(
                 obj.effects.len(),
                 baseline_counts[i] + effect_kinds.len(),
@@ -1828,12 +1840,12 @@ mod tests {
             let idx = baseline_counts[targets[0]] + k;
             app.toggle_live_effect(idx, false);
             for &i in &targets {
-                let obj = &app.doc.page().layers[layer].objects[i];
+                let obj = &app.doc().page().layers[layer].objects[i];
                 assert!(!obj.effects[idx].is_enabled(), "toggle-off {k} on {i}");
             }
             app.toggle_live_effect(idx, true);
             for &i in &targets {
-                let obj = &app.doc.page().layers[layer].objects[i];
+                let obj = &app.doc().page().layers[layer].objects[i];
                 assert!(obj.effects[idx].is_enabled(), "toggle-on {k} on {i}");
             }
         }
@@ -1842,7 +1854,7 @@ mod tests {
         let first_added = baseline_counts[targets[0]];
         app.remove_live_effect(first_added);
         for &i in &targets {
-            let obj = &app.doc.page().layers[layer].objects[i];
+            let obj = &app.doc().page().layers[layer].objects[i];
             assert_eq!(
                 obj.effects.len(),
                 baseline_counts[i] + effect_kinds.len() - 1,
@@ -1852,7 +1864,7 @@ mod tests {
         app.clear_live_effects();
         assert_eq!(app.status, "Cleared live filters on selection");
         for &i in &targets {
-            let obj = &app.doc.page().layers[layer].objects[i];
+            let obj = &app.doc().page().layers[layer].objects[i];
             assert!(
                 obj.effects.is_empty(),
                 "clear removes demo baseline effects on {i}"
@@ -1862,7 +1874,7 @@ mod tests {
         // Repeat-last re-adds the most recent filter after a clear.
         app.repeat_last_filter();
         for &i in &targets {
-            let obj = &app.doc.page().layers[layer].objects[i];
+            let obj = &app.doc().page().layers[layer].objects[i];
             assert_eq!(obj.effects.len(), 1, "repeat-last on {i}");
         }
     }
@@ -1882,7 +1894,7 @@ mod tests {
     fn canvas_context_menu_top_level_and_submenu_items_work() {
         let mut harness = Harness::new();
         // Put a single small rect on a clean layer so (140, 140) is guaranteed empty canvas.
-        for layer in &mut harness.app.doc.page_mut().layers {
+        for layer in &mut harness.app.doc_mut().page_mut().layers {
             layer.objects.clear();
         }
         harness.app.selected_layer = 0;
@@ -1890,7 +1902,7 @@ mod tests {
             .app
             .insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
         harness.app.clear_selection();
-        harness.app.doc.zoom = 1.0;
+        harness.app.doc_mut().zoom = 1.0;
 
         // 1. Right-click empty canvas area at (140, 140)
         let menu_origin = Pos2::new(140.0, 140.0);
@@ -1947,7 +1959,7 @@ mod tests {
 
         // 2. Test empty-canvas submenu interaction: Magnification -> Fit All
         harness.app.clear_selection();
-        harness.app.doc.zoom = 1.0;
+        harness.app.doc_mut().zoom = 1.0;
         harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(menu_origin)]);
         harness.frame(
             1280.0,
@@ -1988,9 +2000,9 @@ mod tests {
         let fit_all_pos = Pos2::new(area_rect.right() + 40.0, area_rect.top() + 84.0);
         harness.click(1280.0, 800.0, fit_all_pos);
         assert!(
-            (harness.app.doc.zoom - 1.0).abs() > 0.01,
+            (harness.app.doc().zoom - 1.0).abs() > 0.01,
             "clicking Fit All in Magnification submenu should change zoom (zoom={}, menu={:?})",
-            harness.app.doc.zoom,
+            harness.app.doc().zoom,
             harness.app.context_menu_pos
         );
         assert!(
@@ -2154,7 +2166,7 @@ mod tests {
             "ai",
         ] {
             let out = std::path::PathBuf::from(format!("audit_test.{ext}"));
-            let _ = crate::formats::save_bytes(&harness.app.doc, &out);
+            let _ = crate::formats::save_bytes(harness.app.doc(), &out);
         }
     }
 }

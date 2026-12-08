@@ -958,7 +958,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 let (doc_thumb, _) = ui.allocate_exact_size(Vec2::new(30.0, 38.0), Sense::hover());
                 ui.painter()
-                    .rect_filled(doc_thumb, 0.0, app.doc.page().bg_color);
+                    .rect_filled(doc_thumb, 0.0, app.doc().page().bg_color);
                 ui.painter().rect_stroke(
                     doc_thumb,
                     0.0,
@@ -967,14 +967,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 );
                 ui.vertical(|ui| {
                     ui.label(RichText::new("Document").small().strong().color(p.accent));
-                    ui.label(RichText::new(&app.doc.name).small().color(p.text_dim));
+                    ui.label(RichText::new(&app.doc().name).small().color(p.text_dim));
                 });
                 ui.separator();
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Canvas:").small().color(p.text_dim));
-                        let mut bg_c = app.doc.page().bg_color;
-                        let mut opaque_bg = !app.doc.page().transparent_bg;
+                        let mut bg_c = app.doc().page().bg_color;
+                        let mut opaque_bg = !app.doc().page().transparent_bg;
                         if cs6_color_button(
                             ui,
                             "prop_canvas_bg_swatch",
@@ -982,7 +982,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             &mut bg_c,
                             Some(&mut opaque_bg),
                         ) {
-                            let page = app.doc.page_mut();
+                            let page = app.doc_mut().page_mut();
                             page.bg_color = bg_c;
                             page.transparent_bg = !opaque_bg;
                         }
@@ -1000,15 +1000,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         ui.label(RichText::new("Export:").small().color(p.text_dim));
                         egui::ComboBox::from_id_salt("inspector_export_format_combo")
                             .width(120.0)
-                            .selected_text(app.doc.optimize.format.as_str())
+                            .selected_text(app.doc().optimize.format.as_str())
                             .show_ui(ui, |ui| {
                                 for fmt in [
                                     "PNG 32", "PNG 24", "PNG 8", "JPEG", "GIF", "WebP", "SVG",
                                     "AVIF",
                                 ] {
-                                    let active = app.doc.optimize.format == fmt;
+                                    let active = app.doc().optimize.format == fmt;
                                     if ui.selectable_label(active, fmt).clicked() {
-                                        app.doc.optimize.format = fmt.to_string();
+                                        app.doc_mut().optimize.format = fmt.to_string();
                                         app.status = format!("Export format set to {fmt}");
                                     }
                                 }
@@ -1016,9 +1016,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         ui.label(
                             RichText::new(format!(
                                 "{:.0}×{:.0} px @ {} dpi",
-                                app.doc.page().width,
-                                app.doc.page().height,
-                                app.doc.dpi
+                                app.doc().page().width,
+                                app.doc().page().height,
+                                app.doc().dpi
                             ))
                             .small()
                             .color(p.text_dim),
@@ -1026,10 +1026,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     });
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("State:").small().color(p.text_dim));
-                        let state_count = app.doc.page().states.len().max(1);
-                        let cur_state = app.doc.page().current_state.min(state_count - 1);
+                        let state_count = app.doc().page().states.len().max(1);
+                        let cur_state = app.doc().page().current_state.min(state_count - 1);
                         let cur_state_name = app
-                            .doc
+                            .doc()
                             .page()
                             .states
                             .get(cur_state)
@@ -1041,14 +1041,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .show_ui(ui, |ui| {
                                 for si in 0..state_count {
                                     let sname = app
-                                        .doc
+                                        .doc()
                                         .page()
                                         .states
                                         .get(si)
                                         .map(|s| s.name.clone())
                                         .unwrap_or_else(|| format!("State {}", si + 1));
                                     if ui.selectable_label(cur_state == si, sname).clicked() {
-                                        app.doc.page_mut().select_state(si);
+                                        app.doc_mut().page_mut().select_state(si);
                                         app.clear_selection();
                                     }
                                 }
@@ -1147,7 +1147,7 @@ pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
         && let Shape::SymbolInstance { symbol_id, .. } = obj.kind
     {
         let (sym_name, sym_kind, count) = app
-            .doc
+            .doc()
             .symbols
             .iter()
             .find(|s| s.id == symbol_id)
@@ -1266,7 +1266,7 @@ mod tests {
 
     fn app_with_object(kind: Shape) -> FireCraft {
         let mut app = FireCraft::new(None);
-        app.doc.page_mut().layers[0].objects.push(Obj::new(
+        app.doc_mut().page_mut().layers[0].objects.push(Obj::new(
             kind,
             Some(Color32::LIGHT_BLUE),
             Some(Color32::BLACK),
@@ -1410,7 +1410,7 @@ mod tests {
     #[test]
     fn multi_selection_group_button_creates_one_group_and_changes_inspector_mode() {
         let mut app = app_with_object(rectangle());
-        app.doc.page_mut().layers[0].objects.push(Obj::new(
+        app.doc_mut().page_mut().layers[0].objects.push(Obj::new(
             rectangle(),
             Some(Color32::LIGHT_BLUE),
             None,
@@ -1424,7 +1424,7 @@ mod tests {
         assert!(!selected.is_empty());
         click_text(&ctx, &mut app, "Group (Ctrl+G)");
 
-        let objects = &app.doc.page().layers[0].objects;
+        let objects = &app.doc().page().layers[0].objects;
         assert_eq!(objects.len(), 1);
         assert!(matches!(&objects[0].kind, Shape::Group { children } if children.len() == 2));
         assert_eq!(app.selected_set.len(), 1);
