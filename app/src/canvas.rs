@@ -2071,185 +2071,10 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
     }
 }
 
-fn draw_grid(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, step: f32, _stroke: Color32) {
-    let mut screen_step = step.max(4.0) * zoom.max(0.01);
-    while screen_step < 10.0 {
-        screen_step *= 2.0;
-    }
-    let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
-    let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
-    let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
-    let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
-    let line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 68));
-    for i in first_x..=last_x {
-        let x = origin.x + i as f32 * screen_step;
-        painter.vline(x, rect.top()..=rect.bottom(), line);
-    }
-    for i in first_y..=last_y {
-        let y = origin.y + i as f32 * screen_step;
-        painter.hline(rect.left()..=rect.right(), y, line);
-    }
-}
+#[path = "canvas/grid_rulers.rs"]
+mod grid_rulers;
+use grid_rulers::*;
 
-fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
-    let stroke = Stroke::new(1.0, app.palette.guide);
-    for &gy in &app.doc().page().guides_h {
-        let y = origin.y + gy * zoom;
-        if y >= rect.top() && y <= rect.bottom() {
-            painter.hline(rect.left()..=rect.right(), y, stroke);
-        }
-    }
-    for &gx in &app.doc().page().guides_v {
-        let x = origin.x + gx * zoom;
-        if x >= rect.left() && x <= rect.right() {
-            painter.vline(x, rect.top()..=rect.bottom(), stroke);
-        }
-    }
-}
-
-fn draw_rulers(
-    painter: &Painter,
-    rect: Rect,
-    origin: Vec2,
-    zoom: f32,
-    palette: crate::theme::Palette,
-    unit: crate::app::RulerUnit,
-    dpi: f32,
-) {
-    const RULER: f32 = 16.0;
-    let strip_h = Rect::from_min_max(
-        pos2(rect.left(), rect.top()),
-        pos2(rect.right(), rect.top() + RULER),
-    );
-    let strip_v = Rect::from_min_max(
-        pos2(rect.left(), rect.top()),
-        pos2(rect.left() + RULER, rect.bottom()),
-    );
-    painter.rect_filled(strip_h, 0.0, palette.panel);
-    painter.rect_filled(strip_v, 0.0, palette.panel);
-
-    let px_per_unit = unit.px_per_unit(dpi);
-    let candidates: &[f32] = match unit {
-        crate::app::RulerUnit::Pixels => &[10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0],
-        crate::app::RulerUnit::Inches => &[0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0],
-        crate::app::RulerUnit::Centimeters => &[0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0],
-        crate::app::RulerUnit::Millimeters => &[5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0],
-    };
-    let unit_step = candidates
-        .iter()
-        .copied()
-        .find(|&c| c * px_per_unit * zoom >= 42.0)
-        .unwrap_or(*candidates.last().unwrap_or(&100.0));
-    let step_px = unit_step * px_per_unit;
-    let subs = unit.subdivisions();
-    let major_line = Stroke::new(0.8, palette.text_dim);
-    let minor_line = Stroke::new(0.5, palette.text_dim.gamma_multiply(0.55));
-
-    let fmt_val = |v: f32| -> String {
-        if (v - v.round()).abs() < 0.01 {
-            format!("{:.0}", v.round())
-        } else {
-            format!("{v:.2}")
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string()
-        }
-    };
-
-    let h_painter = painter.with_clip_rect(strip_h);
-    let start_x = ((rect.left() - origin.x) / (step_px * zoom)).floor() as i64;
-    let end_x = ((rect.right() - origin.x) / (step_px * zoom)).ceil() as i64;
-    for i in start_x..=end_x {
-        let x = origin.x + i as f32 * step_px * zoom;
-        if x >= strip_h.left() + RULER && x <= strip_h.right() {
-            h_painter.vline(x, strip_h.top()..=strip_h.bottom(), major_line);
-            let label = fmt_val(i as f32 * unit_step);
-            // Skip tick labels that would clip against the right edge of the ruler strip.
-            if x + 2.0 + (label.len() as f32 * 5.2) <= strip_h.right() - 2.0 {
-                h_painter.text(
-                    pos2(x + 2.0, strip_h.top() + 1.0),
-                    Align2::LEFT_TOP,
-                    label,
-                    FontId::proportional(8.5),
-                    palette.text_dim,
-                );
-            }
-        }
-        // Fractional sub-ticks
-        if step_px * zoom >= 24.0 {
-            for s in 1..subs {
-                let sx = origin.x + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sx < strip_h.left() + RULER || sx > strip_h.right() {
-                    continue;
-                }
-                let tick_h = if s * 2 == subs {
-                    9.0
-                } else if subs == 8 && s % 2 == 0 {
-                    6.5
-                } else {
-                    4.0
-                };
-                h_painter.vline(
-                    sx,
-                    (strip_h.bottom() - tick_h)..=strip_h.bottom(),
-                    minor_line,
-                );
-            }
-        }
-    }
-
-    let v_painter = painter.with_clip_rect(strip_v);
-    let start_y = ((rect.top() - origin.y) / (step_px * zoom)).floor() as i64;
-    let end_y = ((rect.bottom() - origin.y) / (step_px * zoom)).ceil() as i64;
-    for i in start_y..=end_y {
-        let y = origin.y + i as f32 * step_px * zoom;
-        if y >= strip_v.top() + RULER && y <= strip_v.bottom() {
-            v_painter.hline(strip_v.left()..=strip_v.right(), y, major_line);
-            if y + 10.0 <= strip_v.bottom() - 2.0 {
-                v_painter.text(
-                    pos2(strip_v.left() + 2.0, y + 1.0),
-                    Align2::LEFT_TOP,
-                    fmt_val(i as f32 * unit_step),
-                    FontId::proportional(8.0),
-                    palette.text_dim,
-                );
-            }
-        }
-        if step_px * zoom >= 24.0 {
-            for s in 1..subs {
-                let sy = origin.y + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sy < strip_v.top() + RULER || sy > strip_v.bottom() {
-                    continue;
-                }
-                let tick_w = if s * 2 == subs {
-                    9.0
-                } else if subs == 8 && s % 2 == 0 {
-                    6.5
-                } else {
-                    4.0
-                };
-                painter.hline((strip_v.right() - tick_w)..=strip_v.right(), sy, minor_line);
-            }
-        }
-    }
-
-    // Top-left corner unit badge
-    let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER));
-    painter.rect_filled(corner, 0.0, palette.panel_alt);
-    painter.rect_stroke(
-        corner,
-        0.0,
-        Stroke::new(1.0, palette.stroke),
-        egui::StrokeKind::Inside,
-    );
-    painter.text(
-        corner.center(),
-        Align2::CENTER_CENTER,
-        unit.short_code(),
-        FontId::proportional(8.5),
-        palette.accent,
-    );
-}
 
 fn draw_page(
     painter: &Painter,
@@ -2905,34 +2730,66 @@ fn draw_obj(
                     color,
                     ..
                 } => {
-                    let band = ((*distance + *blur * 0.5) * zoom).clamp(1.0, base_rect.width().min(base_rect.height()) * 0.35);
-                    let inset_c = color.gamma_multiply(alpha * 0.55);
-                    match &obj.kind {
-                        Shape::Ellipse { .. } => {
-                            painter.circle_stroke(
-                                base_rect.center(),
-                                (base_rect.width().min(base_rect.height()) * 0.5 - band * 0.5).max(1.0),
-                                Stroke::new(band, inset_c),
-                            );
-                        }
-                        Shape::Rect { corner_radius, .. } => {
-                            let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
-                            painter.rect_stroke(
-                                base_rect.shrink(band * 0.5),
-                                cr,
-                                Stroke::new(band, inset_c),
-                                egui::StrokeKind::Middle,
-                            );
-                        }
-                        _ => {
-                            painter.line_segment(
-                                [base_rect.left_top(), base_rect.right_top()],
-                                Stroke::new(band, inset_c),
-                            );
-                            painter.line_segment(
-                                [base_rect.left_top(), base_rect.left_bottom()],
-                                Stroke::new(band, inset_c),
-                            );
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.35;
+                    let total_band = ((*distance + *blur * 0.5) * zoom).clamp(1.0, max_band);
+                    let steps = 5usize;
+                    let step_a = alpha * 0.55 / steps as f32;
+                    for s in 0..steps {
+                        let frac = (s + 1) as f32 / steps as f32;
+                        let w = (total_band * frac).max(1.0);
+                        let inset_c = color.gamma_multiply(step_a * (1.15 - frac * 0.45));
+                        match &obj.kind {
+                            Shape::Ellipse { .. } => {
+                                let rx = (base_rect.width() * 0.5 - w * 0.5).max(1.0);
+                                let ry = (base_rect.height() * 0.5 - w * 0.5).max(1.0);
+                                let c = base_rect.center();
+                                let pts: Vec<Pos2> = (0..48)
+                                    .map(|i| {
+                                        let a = i as f32 / 48.0 * std::f32::consts::TAU;
+                                        pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
+                                    })
+                                    .collect();
+                                painter.add(egui::Shape::closed_line(pts, Stroke::new(w, inset_c)));
+                            }
+                            Shape::Rect { corner_radius, .. } => {
+                                let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
+                                painter.rect_stroke(
+                                    base_rect,
+                                    cr,
+                                    Stroke::new(w, inset_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            Shape::Path {
+                                points,
+                                closed: true,
+                                handles,
+                            } => {
+                                let flat = crate::geometry::flatten_path(points, handles, true, 1.0);
+                                if flat.len() >= 3 {
+                                    let c = flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p)
+                                        / flat.len() as f32;
+                                    let inset_pts: Vec<Pos2> = flat
+                                        .iter()
+                                        .map(|&pt| {
+                                            let dir = (c - pt).normalized();
+                                            to_screen(origin, zoom, pt + dir * (w * 0.5 / zoom.max(0.1)))
+                                        })
+                                        .collect();
+                                    painter.add(egui::Shape::closed_line(
+                                        inset_pts,
+                                        Stroke::new(w, inset_c),
+                                    ));
+                                }
+                            }
+                            _ => {
+                                painter.rect_stroke(
+                                    base_rect,
+                                    0.0,
+                                    Stroke::new(w, inset_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
                         }
                     }
                 }
@@ -2942,32 +2799,44 @@ fn draw_obj(
                     inner: true,
                     ..
                 } => {
-                    let bw = (*radius * zoom * 0.5).clamp(1.0, base_rect.width().min(base_rect.height()) * 0.3);
-                    let glow_c = color.gamma_multiply(alpha * 0.45);
-                    match &obj.kind {
-                        Shape::Ellipse { .. } => {
-                            painter.circle_stroke(
-                                base_rect.center(),
-                                (base_rect.width().min(base_rect.height()) * 0.5 - bw * 0.5).max(1.0),
-                                Stroke::new(bw, glow_c),
-                            );
-                        }
-                        Shape::Rect { corner_radius, .. } => {
-                            let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
-                            painter.rect_stroke(
-                                base_rect.shrink(bw * 0.5),
-                                cr,
-                                Stroke::new(bw, glow_c),
-                                egui::StrokeKind::Middle,
-                            );
-                        }
-                        _ => {
-                            painter.rect_stroke(
-                                base_rect.shrink(bw * 0.5),
-                                0.0,
-                                Stroke::new(bw, glow_c),
-                                egui::StrokeKind::Middle,
-                            );
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.30;
+                    let total_bw = (*radius * zoom * 0.65).clamp(1.0, max_band);
+                    let steps = 4usize;
+                    let step_a = alpha * 0.45 / steps as f32;
+                    for s in 0..steps {
+                        let frac = (s + 1) as f32 / steps as f32;
+                        let bw = (total_bw * frac).max(1.0);
+                        let glow_c = color.gamma_multiply(step_a * (1.15 - frac * 0.4));
+                        match &obj.kind {
+                            Shape::Ellipse { .. } => {
+                                let rx = (base_rect.width() * 0.5 - bw * 0.5).max(1.0);
+                                let ry = (base_rect.height() * 0.5 - bw * 0.5).max(1.0);
+                                let c = base_rect.center();
+                                let pts: Vec<Pos2> = (0..48)
+                                    .map(|i| {
+                                        let a = i as f32 / 48.0 * std::f32::consts::TAU;
+                                        pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
+                                    })
+                                    .collect();
+                                painter.add(egui::Shape::closed_line(pts, Stroke::new(bw, glow_c)));
+                            }
+                            Shape::Rect { corner_radius, .. } => {
+                                let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
+                                painter.rect_stroke(
+                                    base_rect,
+                                    cr,
+                                    Stroke::new(bw, glow_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            _ => {
+                                painter.rect_stroke(
+                                    base_rect,
+                                    0.0,
+                                    Stroke::new(bw, glow_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
                         }
                     }
                 }
@@ -3289,874 +3158,5 @@ pub fn tool_button(
 pub type TextureCache = std::collections::HashMap<(u64, usize, usize), TextureHandle>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::doc::{Document, Layer, Page, PathHandles};
-
-    #[test]
-    fn pen_preview_uses_the_last_anchor_outgoing_handle() {
-        let nodes = [Vec2::ZERO, Vec2::new(100.0, 0.0)];
-        let handles = [
-            PathHandles::default(),
-            PathHandles {
-                incoming: Vec2::ZERO,
-                outgoing: Vec2::new(0.0, 120.0),
-            },
-        ];
-
-        let preview = pen_preview_points(&nodes, &handles, Some(Vec2::new(200.0, 0.0)), 0.25);
-
-        assert!(
-            preview.iter().any(|point| point.y > 20.0),
-            "the live segment after a dragged tangent should curve before the next anchor is placed; got {preview:?}"
-        );
-    }
-
-    fn app_with_objects(objects: Vec<Obj>) -> FireCraft {
-        let mut app = FireCraft::new(None);
-        let mut page = Page::new("Hit testing", 200.0, 200.0);
-        page.layers = vec![Layer::new("Artwork"), Layer::web_layer()];
-        page.layers[0].objects = objects;
-        *app.doc_mut() = Document::new(200.0, 200.0);
-        app.doc_mut().pages = vec![page];
-        app.selected_layer = 0;
-        app
-    }
-
-    fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Obj {
-        Obj::new(
-            Shape::Rect {
-                min: Vec2::new(x0, y0),
-                max: Vec2::new(x1, y1),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::WHITE),
-            None,
-        )
-    }
-
-    fn render_bitmap_ids(app: &mut FireCraft) -> Vec<(Rect, egui::TextureId)> {
-        let ctx = app.ctx.clone();
-        let objects = app.doc().page().layers[0].objects.clone();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            for (index, object) in objects.iter().enumerate() {
-                draw_obj(
-                    ui.painter(),
-                    app,
-                    object,
-                    Vec2::ZERO,
-                    1.0,
-                    1.0,
-                    (0, index),
-                    false,
-                );
-            }
-        });
-        let rendered = output
-            .shapes
-            .iter()
-            .filter_map(|clipped| match &clipped.shape {
-                egui::Shape::Mesh(mesh) => Some((mesh.calc_bounds(), mesh.texture_id)),
-                _ => None,
-            })
-            .collect();
-        output.textures_delta.clear();
-        rendered
-    }
-
-    fn mesh_covers_point(mesh: &egui::Mesh, point: Pos2) -> bool {
-        let cross = |a: Vec2, b: Vec2| a.x * b.y - a.y * b.x;
-        let (triangles, _) = mesh.indices.as_chunks::<3>();
-        triangles.iter().any(|&[a_index, b_index, c_index]| {
-            let a = mesh.vertices[a_index as usize].pos;
-            let b = mesh.vertices[b_index as usize].pos;
-            let c = mesh.vertices[c_index as usize].pos;
-            let ab = cross(b - a, point - a);
-            let bc = cross(c - b, point - b);
-            let ca = cross(a - c, point - c);
-            (ab >= -0.001 && bc >= -0.001 && ca >= -0.001)
-                || (ab <= 0.001 && bc <= 0.001 && ca <= 0.001)
-        })
-    }
-
-    fn rendered_path_fill_mesh(object: Obj) -> egui::Mesh {
-        let mut app = app_with_objects(vec![object.clone()]);
-        let ctx = app.ctx.clone();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            draw_obj(
-                ui.painter(),
-                &mut app,
-                &object,
-                Vec2::ZERO,
-                1.0,
-                1.0,
-                (0, 0),
-                false,
-            );
-        });
-        let mesh = output
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Mesh(mesh) => Some(mesh.as_ref().clone()),
-                _ => None,
-            });
-        output.textures_delta.clear();
-        mesh.expect("closed paths with fills should render as a triangulated mesh")
-    }
-
-    fn concave_l_path(gradient: Option<GradientFill>) -> Obj {
-        let mut object = Obj::new(
-            Shape::Path {
-                points: vec![
-                    Vec2::new(10.0, 10.0),
-                    Vec2::new(50.0, 10.0),
-                    Vec2::new(50.0, 20.0),
-                    Vec2::new(20.0, 20.0),
-                    Vec2::new(20.0, 50.0),
-                    Vec2::new(10.0, 50.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            Some(Color32::from_rgb(230, 110, 30)),
-            Some(Color32::BLACK),
-        );
-        object.gradient = gradient;
-        object
-    }
-
-    #[test]
-    fn concave_closed_path_solid_fill_leaves_the_notch_unpainted() {
-        let mesh = rendered_path_fill_mesh(concave_l_path(None));
-        assert!(mesh_covers_point(&mesh, pos2(15.0, 15.0)));
-        assert!(
-            !mesh_covers_point(&mesh, pos2(40.0, 40.0)),
-            "the concave notch must remain transparent instead of being filled by a convex hull"
-        );
-    }
-
-    #[test]
-    fn concave_closed_path_gradient_leaves_the_notch_unpainted() {
-        let gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-        let mesh = rendered_path_fill_mesh(concave_l_path(Some(gradient)));
-        assert!(mesh_covers_point(&mesh, pos2(15.0, 15.0)));
-        assert!(
-            !mesh_covers_point(&mesh, pos2(40.0, 40.0)),
-            "gradient triangles must follow the path contour and leave its notch transparent"
-        );
-    }
-
-    #[test]
-    fn concave_closed_path_hit_testing_ignores_the_empty_notch() {
-        let app = app_with_objects(vec![concave_l_path(None)]);
-        assert_eq!(hit_test(&app, Vec2::new(15.0, 15.0)), Some((0, 0)));
-        assert_eq!(
-            hit_test(&app, Vec2::new(40.0, 40.0)),
-            None,
-            "path hit testing must respect the contour instead of its rectangular bounds"
-        );
-    }
-
-    #[test]
-    fn coordinate_conversion_and_resize_handle_order_are_stable() {
-        assert_eq!(
-            to_screen(Vec2::new(10.0, 20.0), 2.0, Vec2::new(3.0, 4.0)),
-            pos2(16.0, 28.0)
-        );
-        let handles = selection_handles(Rect::from_min_max(pos2(0.0, 0.0), pos2(20.0, 10.0)));
-        assert_eq!(
-            handles,
-            [
-                pos2(0.0, 0.0),
-                pos2(10.0, 0.0),
-                pos2(20.0, 0.0),
-                pos2(20.0, 5.0),
-                pos2(20.0, 10.0),
-                pos2(10.0, 10.0),
-                pos2(0.0, 10.0),
-                pos2(0.0, 5.0),
-            ]
-        );
-    }
-
-    #[test]
-    fn auto_shape_handles_are_specific_to_rectangles_and_polygons() {
-        let rectangle = rect(10.0, 20.0, 110.0, 80.0);
-        let (kind, point) = auto_handle_for(&rectangle).unwrap();
-        assert_eq!(kind, 0);
-        assert_eq!(point, Vec2::new(20.0, 30.0));
-
-        let star = Obj::new(
-            Shape::Polygon {
-                center: Vec2::new(50.0, 50.0),
-                radius: 20.0,
-                sides: 5,
-                star_inner: 0.5,
-                angle_rad: 0.0,
-            },
-            None,
-            None,
-        );
-        let (kind, point) = auto_handle_for(&star).unwrap();
-        assert_eq!(kind, 1);
-        assert!((point - Vec2::new(50.0, 50.0) - Vec2::new(0.5, 0.0) * 20.0).length() > 0.0);
-        assert_eq!(
-            auto_handle_for(&Obj::new(
-                Shape::Line {
-                    a: Vec2::ZERO,
-                    b: Vec2::splat(1.0),
-                },
-                None,
-                None
-            )),
-            None
-        );
-    }
-
-    #[test]
-    fn selected_star_uses_a_seamless_fill_mesh_without_transform_box_in_shape_tool() {
-        let mut app = app_with_objects(vec![Obj::new(
-            Shape::Polygon {
-                center: Vec2::new(50.0, 50.0),
-                radius: 30.0,
-                sides: 5,
-                star_inner: 0.45,
-                angle_rad: 0.0,
-            },
-            Some(Color32::from_rgb(240, 120, 30)),
-            None,
-        )]);
-        app.selected = Some(0);
-        app.tool = Tool::Star;
-        let star = app.doc().page().layers[0].objects[0].clone();
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            draw_obj(
-                ui.painter(),
-                &mut app,
-                &star,
-                Vec2::ZERO,
-                1.0,
-                1.0,
-                (0, 0),
-                false,
-            );
-        });
-        assert!(
-            output
-                .shapes
-                .iter()
-                .any(|clipped| matches!(clipped.shape, egui::Shape::Mesh(_))),
-            "concave star fill must use one shared-edge triangle mesh"
-        );
-        assert!(
-            output.shapes.iter().all(|clipped| !matches!(
-                clipped.shape,
-                egui::Shape::Rect(_) | egui::Shape::Circle(_)
-            )),
-            "drawing with the Star tool should not leave a selection box or handles"
-        );
-        output.textures_delta.clear();
-    }
-
-    #[test]
-    fn gradient_fill_mesh_uses_its_editable_axis_endpoints() {
-        let mut object = rect(0.0, 0.0, 100.0, 80.0);
-        let mut gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-        gradient.start_pos = Vec2::new(0.0, 0.5);
-        gradient.end_pos = Vec2::new(1.0, 0.5);
-        object.gradient = Some(gradient);
-        let mut app = app_with_objects(vec![object.clone()]);
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            draw_obj(
-                ui.painter(),
-                &mut app,
-                &object,
-                Vec2::ZERO,
-                1.0,
-                1.0,
-                (0, 0),
-                false,
-            );
-        });
-        let mesh = output
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Mesh(mesh) => Some(mesh),
-                _ => None,
-            })
-            .expect("gradient fills render through a colored mesh");
-        let left = mesh
-            .vertices
-            .iter()
-            .min_by(|a, b| a.pos.x.total_cmp(&b.pos.x))
-            .unwrap();
-        let right = mesh
-            .vertices
-            .iter()
-            .max_by(|a, b| a.pos.x.total_cmp(&b.pos.x))
-            .unwrap();
-        assert_eq!(left.color, Color32::BLACK);
-        assert_eq!(right.color, Color32::WHITE);
-        assert!(
-            mesh.vertices.len() >= 5,
-            "rounded rectangle adds corner samples"
-        );
-        output.textures_delta.clear();
-    }
-
-    #[test]
-    fn bitmap_rendering_keeps_each_image_texture_after_hotkey_reorder() {
-        let bitmap = |at: Vec2, rgba: [u8; 4]| {
-            Obj::new(
-                Shape::Bitmap {
-                    at,
-                    pixels: rgba.to_vec().into(),
-                    size: Vec2::splat(10.0),
-                    pixel_size: Vec2::splat(1.0),
-                },
-                None,
-                None,
-            )
-        };
-        let mut app = app_with_objects(vec![
-            bitmap(Vec2::new(5.0, 10.0), [255, 0, 0, 255]),
-            bitmap(Vec2::new(40.0, 10.0), [0, 0, 255, 255]),
-        ]);
-
-        let before = render_bitmap_ids(&mut app);
-        assert_eq!(before.len(), 2, "both bitmap objects should render");
-        let red_texture = before
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 5.0)
-            .expect("red bitmap should render at its original position")
-            .1;
-        let blue_texture = before
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 40.0)
-            .expect("blue bitmap should render at its original position")
-            .1;
-        assert_ne!(red_texture, blue_texture);
-
-        app.select_single(Some(0));
-        app.reorder_selected_step(true);
-        let after = render_bitmap_ids(&mut app);
-        assert_eq!(
-            after.len(),
-            2,
-            "both reordered bitmap objects should render"
-        );
-        assert_eq!(
-            after
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 5.0)
-                .expect("red bitmap should remain at its original position")
-                .1,
-            red_texture,
-            "the red image must retain its texture after its object index changes"
-        );
-        assert_eq!(
-            after
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 40.0)
-                .expect("blue bitmap should remain at its original position")
-                .1,
-            blue_texture,
-            "the blue image must retain its texture after its object index changes"
-        );
-    }
-
-    #[test]
-    fn bitmap_texture_identity_survives_duplicate_undo_redo_and_delete_add() {
-        let bitmap = |at: Vec2, rgba: [u8; 4]| {
-            Obj::new(
-                Shape::Bitmap {
-                    at,
-                    pixels: rgba.to_vec().into(),
-                    size: Vec2::splat(10.0),
-                    pixel_size: Vec2::splat(1.0),
-                },
-                None,
-                None,
-            )
-        };
-        let mut app = app_with_objects(vec![
-            bitmap(Vec2::new(5.0, 10.0), [255, 0, 0, 255]),
-            bitmap(Vec2::new(40.0, 10.0), [0, 0, 255, 255]),
-        ]);
-
-        let initial = render_bitmap_ids(&mut app);
-        let red = initial
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 5.0)
-            .expect("red bitmap should render")
-            .1;
-        let blue = initial
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 40.0)
-            .expect("blue bitmap should render")
-            .1;
-        assert_ne!(red, blue);
-
-        app.select_single(Some(0));
-        app.duplicate_selected();
-        let duplicated = render_bitmap_ids(&mut app);
-        assert_eq!(duplicated.len(), 3);
-        assert_eq!(
-            duplicated
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 19.0)
-                .expect("duplicate should render at its translated position")
-                .1,
-            red,
-            "a cloned bitmap should share the texture for identical pixel content"
-        );
-        assert_eq!(
-            duplicated
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 40.0)
-                .expect("blue bitmap should remain rendered")
-                .1,
-            blue
-        );
-
-        app.undo_action();
-        let undone = render_bitmap_ids(&mut app);
-        assert_eq!(undone.len(), 2, "undo should remove the duplicate");
-        assert_ne!(
-            undone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 5.0)
-                .expect("red bitmap should be restored")
-                .1,
-            undone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 40.0)
-                .expect("blue bitmap should be restored")
-                .1
-        );
-
-        app.redo_action();
-        let redone = render_bitmap_ids(&mut app);
-        assert_eq!(redone.len(), 3, "redo should restore the duplicate");
-        assert_eq!(
-            redone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 5.0)
-                .expect("original red bitmap should return")
-                .1,
-            redone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 19.0)
-                .expect("duplicated red bitmap should return")
-                .1,
-            "redo must restore the same source pixels for both red objects"
-        );
-
-        app.select_single(Some(0));
-        app.delete_selected();
-        app.push_object(bitmap(Vec2::new(80.0, 10.0), [0, 255, 0, 255]));
-        let replaced = render_bitmap_ids(&mut app);
-        assert_eq!(replaced.len(), 3);
-        assert_eq!(
-            replaced
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 80.0)
-                .expect("new green bitmap should render")
-                .1,
-            FireCraft::bitmap_texture(
-                &app.ctx,
-                &mut app.textures,
-                &[0, 255, 0, 255],
-                Vec2::splat(1.0),
-            )
-            .expect("green texture should be cacheable")
-            .id(),
-            "adding a new bitmap after deletion must render its own pixels"
-        );
-    }
-
-    #[test]
-    fn flattening_bitmaps_creates_a_new_rendered_texture_for_the_composite_pixels() {
-        let bitmap = |at: Vec2, rgba: [u8; 4]| {
-            Obj::new(
-                Shape::Bitmap {
-                    at,
-                    pixels: rgba.to_vec().into(),
-                    size: Vec2::splat(10.0),
-                    pixel_size: Vec2::splat(1.0),
-                },
-                None,
-                None,
-            )
-        };
-        let mut app = app_with_objects(vec![
-            bitmap(Vec2::new(5.0, 10.0), [255, 0, 0, 255]),
-            bitmap(Vec2::new(40.0, 10.0), [0, 0, 255, 255]),
-        ]);
-        app.selected = Some(1);
-        app.selected_set = vec![0, 1];
-
-        let source_textures = render_bitmap_ids(&mut app);
-        assert_eq!(source_textures.len(), 2);
-        app.flatten_selected_to_bitmap();
-
-        let objects = &app.doc().page().layers[0].objects;
-        assert_eq!(objects.len(), 1, "flatten should replace selected bitmaps");
-        let (pixels, pixel_size, at) = match &objects[0].kind {
-            Shape::Bitmap {
-                pixels,
-                pixel_size,
-                at,
-                ..
-            } => (pixels.clone(), *pixel_size, *at),
-            _ => panic!("flattened selection should be a bitmap"),
-        };
-        let flattened_texture = render_bitmap_ids(&mut app);
-        assert_eq!(flattened_texture.len(), 1, "composite bitmap should render");
-        assert_eq!(flattened_texture[0].0.min.x, at.x);
-        let expected_texture =
-            FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &pixels, pixel_size)
-                .expect("flattened pixel data should produce a texture")
-                .id();
-        assert_eq!(
-            flattened_texture[0].1, expected_texture,
-            "the renderer must upload the flattened document pixels"
-        );
-        assert!(
-            source_textures
-                .iter()
-                .all(|(_, source)| *source != flattened_texture[0].1),
-            "the composite must not reuse either source image texture"
-        );
-    }
-
-    #[test]
-    fn hit_testing_obeys_topmost_order_visibility_locks_and_web_layer_toggle() {
-        let mut back = rect(0.0, 0.0, 50.0, 50.0);
-        back.name = "back".into();
-        let mut top = rect(10.0, 10.0, 40.0, 40.0);
-        top.name = "top".into();
-        let mut app = app_with_objects(vec![back, top]);
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((0, 1)));
-        app.doc_mut().page_mut().layers[0].objects[1].visible = false;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((0, 0)));
-        app.doc_mut().page_mut().layers[0].objects[0].locked = true;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
-
-        let mut web = rect(0.0, 0.0, 50.0, 50.0);
-        web.visible = true;
-        app.doc_mut().page_mut().layers[1].objects.push(web);
-        app.show_slices = false;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
-        app.show_slices = true;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((1, 0)));
-        app.doc_mut().page_mut().layers[1].locked = true;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
-    }
-
-    #[test]
-    fn hit_testing_covers_shape_geometry_and_nested_groups() {
-        let cases = [
-            (
-                Shape::Ellipse {
-                    center: Vec2::new(20.0, 20.0),
-                    radius: Vec2::splat(10.0),
-                    filled: true,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Polygon {
-                    center: Vec2::new(20.0, 20.0),
-                    radius: 10.0,
-                    sides: 5,
-                    star_inner: 1.0,
-                    angle_rad: 0.0,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Line {
-                    a: Vec2::new(0.0, 20.0),
-                    b: Vec2::new(40.0, 20.0),
-                },
-                Vec2::new(20.0, 24.0),
-            ),
-            (
-                Shape::Path {
-                    points: vec![Vec2::new(0.0, 20.0), Vec2::new(40.0, 20.0)],
-                    closed: false,
-                    handles: vec![],
-                },
-                Vec2::new(20.0, 24.0),
-            ),
-            (
-                Shape::Text {
-                    at: Vec2::new(10.0, 30.0),
-                    text: "abc".into(),
-                    size: 12.0,
-                    bold: false,
-                    italic: false,
-                    font_family: "sans-serif".into(),
-                },
-                Vec2::new(11.0, 25.0),
-            ),
-            (
-                Shape::Bitmap {
-                    at: Vec2::new(10.0, 10.0),
-                    pixels: vec![].into(),
-                    size: Vec2::splat(20.0),
-                    pixel_size: Vec2::splat(20.0),
-                },
-                Vec2::new(15.0, 15.0),
-            ),
-            (
-                Shape::SymbolInstance {
-                    symbol_id: 0,
-                    at: Vec2::new(10.0, 10.0),
-                    scale: Vec2::splat(0.5),
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Gradient {
-                    min: Vec2::new(10.0, 10.0),
-                    max: Vec2::new(30.0, 30.0),
-                    from: Color32::BLACK,
-                    to: Color32::WHITE,
-                    radial: false,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Slice {
-                    min: Vec2::new(10.0, 10.0),
-                    max: Vec2::new(30.0, 30.0),
-                    url: String::new(),
-                    alt: String::new(),
-                    target: String::new(),
-                    format: String::new(),
-                    is_hotspot: false,
-                    hotspot_shape: crate::doc::HotspotShape::Rectangle,
-                    behaviors: Vec::new(),
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Group {
-                    children: vec![rect(10.0, 10.0, 30.0, 30.0)],
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-        ];
-        for (shape, point) in cases {
-            let app = app_with_objects(vec![Obj::new(shape, None, None)]);
-            assert_eq!(hit_test(&app, point), Some((0, 0)));
-            assert_eq!(hit_test(&app, Vec2::new(190.0, 190.0)), None);
-        }
-
-        let closed_path = Obj::new(
-            Shape::Path {
-                points: vec![
-                    Vec2::new(10.0, 10.0),
-                    Vec2::new(30.0, 30.0),
-                    Vec2::new(10.0, 30.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            None,
-            None,
-        );
-        let app = app_with_objects(vec![closed_path]);
-        assert_eq!(hit_test(&app, Vec2::new(15.0, 25.0)), Some((0, 0)));
-    }
-
-    #[test]
-    fn selected_object_resize_and_auto_shape_handles_use_zoom_adjusted_tolerance() {
-        let mut app = app_with_objects(vec![rect(10.0, 10.0, 50.0, 50.0)]);
-        app.selected = Some(0);
-        app.doc_mut().zoom = 1.0;
-        assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), Some(0));
-        assert_eq!(hit_test_handle(&app, Vec2::new(100.0, 100.0)), None);
-        assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), Some(0));
-        assert_eq!(hit_test_auto_handle(&app, Vec2::new(100.0, 100.0)), None);
-        app.selected = None;
-        assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), None);
-        assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), None);
-    }
-
-    #[test]
-    fn hit_test_handles_degenerate_and_reversed_geometry_boundaries() {
-        let shapes = [
-            (
-                Shape::Rect {
-                    min: Vec2::new(30.0, 30.0),
-                    max: Vec2::new(10.0, 10.0),
-                    corner_radius: 0.0,
-                    filled: true,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Ellipse {
-                    center: Vec2::new(20.0, 20.0),
-                    radius: Vec2::ZERO,
-                    filled: true,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Line {
-                    a: Vec2::new(20.0, 20.0),
-                    b: Vec2::new(20.0, 20.0),
-                },
-                Vec2::new(24.0, 20.0),
-            ),
-            (
-                Shape::Path {
-                    points: vec![
-                        Vec2::new(20.0, 20.0),
-                        Vec2::new(20.0, 20.0),
-                        Vec2::new(40.0, 20.0),
-                    ],
-                    closed: false,
-                    handles: vec![],
-                },
-                Vec2::new(30.0, 20.0),
-            ),
-        ];
-        for (shape, point) in shapes {
-            let app = app_with_objects(vec![Obj::new(shape, None, None)]);
-            assert_eq!(hit_test(&app, point), Some((0, 0)));
-        }
-
-        let app = app_with_objects(vec![Obj::new(
-            Shape::Path {
-                points: vec![Vec2::ZERO],
-                closed: false,
-                handles: vec![],
-            },
-            None,
-            None,
-        )]);
-        assert_eq!(hit_test(&app, Vec2::ZERO), None);
-    }
-
-    #[test]
-    fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
-        let ctx = egui::Context::default();
-        let mut app = FireCraft::new(None);
-        app.doc_mut().page_mut().guides_h = vec![10.0, 1_000.0];
-        app.doc_mut().page_mut().guides_v = vec![20.0, -1_000.0];
-        let input = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(320.0, 240.0))),
-            ..Default::default()
-        };
-        let mut output = ctx.run_ui(input, |ui| {
-            let rect = ui.max_rect();
-            let painter = ui.painter().clone();
-            draw_checkerboard(&painter, rect);
-            draw_grid(&painter, rect, Vec2::ZERO, 1.0, 20.0, Color32::GRAY);
-            // A sub-8px screen grid is intentionally suppressed.
-            draw_grid(&painter, rect, Vec2::ZERO, 0.1, 20.0, Color32::GRAY);
-            draw_guides(&painter, rect, Vec2::ZERO, 1.0, &app);
-            draw_rulers(
-                &painter,
-                rect,
-                Vec2::ZERO,
-                1.0,
-                app.palette,
-                crate::app::RulerUnit::Pixels,
-                96.0,
-            );
-            draw_dotted_rect(
-                &painter,
-                Rect::from_min_max(pos2(20.0, 20.0), pos2(80.0, 80.0)),
-                Stroke::new(1.0, Color32::WHITE),
-                5.0,
-                3.0,
-            );
-            let gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-            paint_gradient(
-                &painter,
-                Rect::from_min_max(pos2(100.0, 20.0), pos2(150.0, 80.0)),
-                gradient,
-                0.8,
-                |p, color| {
-                    p.rect_filled(
-                        Rect::from_min_max(pos2(100.0, 20.0), pos2(150.0, 80.0)),
-                        0.0,
-                        color,
-                    );
-                },
-            );
-            // Very short gradients take the single-stop path rather than generating bands.
-            paint_gradient(
-                &painter,
-                Rect::from_min_max(pos2(160.0, 20.0), pos2(180.0, 20.2)),
-                gradient,
-                1.0,
-                |p, color| {
-                    p.rect_filled(
-                        Rect::from_min_size(pos2(160.0, 20.0), Vec2::new(20.0, 1.0)),
-                        0.0,
-                        color,
-                    );
-                },
-            );
-            fill_polygon(
-                &painter,
-                &[pos2(200.0, 20.0), pos2(240.0, 20.0), pos2(220.0, 60.0)],
-                1.0,
-                pos2(220.0, 40.0),
-                Color32::RED,
-            );
-            fill_polygon(
-                &painter,
-                &[pos2(250.0, 20.0), pos2(290.0, 20.0), pos2(270.0, 60.0)],
-                0.5,
-                pos2(270.0, 40.0),
-                Color32::BLUE,
-            );
-        });
-        assert!(
-            output.shapes.len() > 100,
-            "expected overlays and gradient bands to paint"
-        );
-        output.textures_delta.clear();
-    }
-
-    #[test]
-    fn preview_badge_elides_to_the_available_canvas_width() {
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(
-            egui::RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(220.0, 80.0))),
-                ..Default::default()
-            },
-            |ui| {
-                let font = FontId::proportional(11.0);
-                let badge = elide_to_width(
-                    ui.painter(),
-                    "Preview: PNG · ~12345678901234567890 KB",
-                    &font,
-                    60.0,
-                );
-                let width = ui
-                    .painter()
-                    .layout_no_wrap(badge.clone(), font, Color32::WHITE)
-                    .size()
-                    .x;
-                assert!(width <= 60.0);
-                assert!(badge.ends_with('…'));
-            },
-        );
-        output.textures_delta.clear();
-    }
-}
+#[path = "canvas/tests.rs"]
+mod tests;

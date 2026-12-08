@@ -1401,7 +1401,11 @@ impl StylePreset {
                     Some(Color32::from_rgb(14, 15, 18)),
                     Some(Color32::from_rgb(20, 20, 24)),
                     1.5,
-                    vec![bevel(1.5, 130, 180)],
+                    vec![
+                        bevel(1.5, 130, 180),
+                        glow(3.0, Color32::from_white_alpha(45), true),
+                        shadow(3.0, 5.0, 120),
+                    ],
                 ),
                 Self::preset(
                     "Graphite Satin",
@@ -1409,7 +1413,7 @@ impl StylePreset {
                     Some(Color32::from_rgb(30, 32, 36)),
                     Some(Color32::from_rgb(24, 24, 28)),
                     1.0,
-                    vec![shadow(3.0, 4.0, 120)],
+                    vec![bevel(1.0, 90, 130), shadow(3.0, 4.0, 120)],
                 ),
                 Self::preset(
                     "Silver-Top Chrome",
@@ -1417,7 +1421,11 @@ impl StylePreset {
                     Some(Color32::from_rgb(18, 20, 24)),
                     Some(Color32::from_rgb(40, 42, 46)),
                     1.5,
-                    vec![bevel(2.0, 190, 170)],
+                    vec![
+                        bevel(2.0, 190, 170),
+                        glow(3.0, Color32::from_white_alpha(80), true),
+                        shadow(4.0, 6.0, 135),
+                    ],
                 ),
                 Self::preset(
                     "Matte Carbon",
@@ -1425,7 +1433,10 @@ impl StylePreset {
                     Some(Color32::from_rgb(20, 22, 25)),
                     Some(Color32::from_rgb(10, 10, 12)),
                     1.5,
-                    vec![shadow(4.0, 6.0, 160)],
+                    vec![
+                        glow(2.5, Color32::from_white_alpha(30), true),
+                        shadow(4.0, 6.0, 160),
+                    ],
                 ),
                 Self::preset(
                     "Smoked Steel",
@@ -1433,7 +1444,7 @@ impl StylePreset {
                     Some(Color32::from_rgb(12, 13, 16)),
                     Some(Color32::from_rgb(95, 100, 108)),
                     1.0,
-                    vec![bevel(1.0, 120, 160)],
+                    vec![bevel(1.0, 120, 160), shadow(3.0, 5.0, 130)],
                 ),
                 Self::preset(
                     "Banded Dark Chrome",
@@ -1441,7 +1452,11 @@ impl StylePreset {
                     Some(Color32::from_rgb(12, 14, 18)),
                     Some(Color32::from_rgb(22, 24, 28)),
                     1.5,
-                    vec![bevel(2.0, 200, 180)],
+                    vec![
+                        bevel(2.0, 200, 180),
+                        glow(2.5, Color32::from_white_alpha(65), true),
+                        shadow(4.0, 6.0, 150),
+                    ],
                 ),
                 Self::preset(
                     "Brushed Pewter",

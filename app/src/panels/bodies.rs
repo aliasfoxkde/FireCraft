@@ -1165,7 +1165,33 @@ pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.add_space(3.0);
 
     let styles = if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
-        app.doc().styles.clone()
+        let mut combined = app.doc().styles.clone();
+        // Surface active multi-filter/gradient styles edited on objects in this session.
+        for layer in &app.doc().page().layers {
+            for obj in &layer.objects {
+                if obj.effects.is_empty() && obj.gradient.is_none() {
+                    continue;
+                }
+                let preset = crate::doc::StylePreset {
+                    name: format!("Session: {}", obj.name),
+                    fill: obj.fill,
+                    gradient_end: obj.gradient.map(|g| g.end),
+                    stroke: obj.stroke,
+                    stroke_width: obj.width,
+                    effects: obj.effects.clone(),
+                };
+                let dup = combined.iter().any(|s| {
+                    s.fill == preset.fill
+                        && s.gradient_end == preset.gradient_end
+                        && s.stroke == preset.stroke
+                        && s.effects == preset.effects
+                });
+                if !dup {
+                    combined.push(preset);
+                }
+            }
+        }
+        combined
     } else {
         crate::doc::StylePreset::library_styles(app.style_library)
     };
@@ -1687,39 +1713,47 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
         }
         2 => {
-            // Auto Shapes — visual vector preview card grid (inspired by Emberframe)
+            // Auto Shapes — square CS6 tile grid with centered vector preview icons
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             egui::ScrollArea::vertical()
                 .id_salt("auto_shapes_scroll")
                 .show(ui, |ui| {
-                    let card_w = ((ui.available_width() - 6.0) * 0.5).clamp(96.0, 140.0);
-                    for pair in AutoShapeKind::ALL.chunks(2) {
+                    let card_sz = ((ui.available_width() - 8.0) / 3.0).clamp(58.0, 82.0);
+                    for row in AutoShapeKind::ALL.chunks(3) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                            for kind in pair {
-                                let (r, resp) =
-                                    ui.allocate_exact_size(Vec2::new(card_w, 48.0), Sense::click());
+                            for kind in row {
+                                let (r, resp) = ui
+                                    .allocate_exact_size(Vec2::splat(card_sz), Sense::click());
                                 let painter = ui.painter();
                                 painter.rect_filled(
                                     r,
-                                    2.0,
+                                    3.0,
                                     if resp.hovered() { p.well } else { p.panel_alt },
                                 );
                                 painter.rect_stroke(
                                     r,
-                                    2.0,
+                                    3.0,
                                     Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
                                     egui::StrokeKind::Middle,
                                 );
                                 let preview_r = Rect::from_center_size(
-                                    pos2(r.center().x, r.top() + 18.0),
-                                    Vec2::new(26.0, 22.0),
+                                    pos2(r.center().x, r.top() + (card_sz - 16.0) * 0.5),
+                                    Vec2::splat(26.0),
                                 );
                                 draw_auto_shape_preview(painter, preview_r, *kind, p.accent, p.text);
+                                let short_label = match kind {
+                                    AutoShapeKind::RoundedRect => "Rounded",
+                                    AutoShapeKind::ChamferRect => "Chamfer",
+                                    AutoShapeKind::Polygon => "Polygon",
+                                    AutoShapeKind::Callout => "Callout",
+                                    AutoShapeKind::Gear => "Gear",
+                                    _ => kind.label(),
+                                };
                                 painter.text(
-                                    pos2(r.center().x, r.bottom() - 8.0),
+                                    pos2(r.center().x, r.bottom() - 9.0),
                                     Align2::CENTER_CENTER,
-                                    kind.label(),
+                                    short_label,
                                     FontId::proportional(9.5),
                                     p.text,
                                 );

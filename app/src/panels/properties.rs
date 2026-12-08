@@ -846,10 +846,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         .stroke(Stroke::new(1.0, p.stroke))
                         .inner_margin(egui::Margin::symmetric(6, 4))
                         .show(ui, |ui| {
-                            ui.set_min_width(240.0);
+                            ui.set_min_width(ui.available_width().max(260.0));
                             egui::ScrollArea::vertical()
                                 .id_salt("prop_filters_list_scroll")
-                                .max_height(60.0)
+                                .max_height(88.0)
                                 .show(ui, |ui| {
                                     if obj.effects.is_empty() {
                                         ui.label(
@@ -859,8 +859,30 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         );
                                     } else {
                                         let mut remove_idx: Option<usize> = None;
+                                        let mut move_op: Option<(usize, usize)> = None;
+                                        let drag_id =
+                                            ui.make_persistent_id("prop_filter_drag_idx");
+                                        let mut dragging_from: Option<usize> =
+                                            ui.ctx().data(|d| d.get_temp(drag_id));
+                                        let eff_count = obj.effects.len();
                                         for (ei, eff) in obj.effects.iter().enumerate() {
-                                            ui.horizontal(|ui| {
+                                            let row_resp = ui.horizontal(|ui| {
+                                                let grip = ui
+                                                    .add(
+                                                        egui::Label::new(
+                                                            RichText::new("⋮⋮")
+                                                                .small()
+                                                                .color(p.text_dim),
+                                                        )
+                                                        .sense(Sense::drag()),
+                                                    )
+                                                    .on_hover_text("Drag to reorder filter");
+                                                if grip.drag_started() {
+                                                    dragging_from = Some(ei);
+                                                    ui.ctx().data_mut(|d| {
+                                                        d.insert_temp(drag_id, ei);
+                                                    });
+                                                }
                                                 let mut enabled = eff.is_enabled();
                                                 if ui.checkbox(&mut enabled, eff.label()).changed()
                                                 {
@@ -882,6 +904,26 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                             .clicked()
                                                         {
                                                             remove_idx = Some(ei);
+                                                        }
+                                                        if ui
+                                                            .add_enabled(
+                                                                ei + 1 < eff_count,
+                                                                egui::Button::new("↓").small(),
+                                                            )
+                                                            .on_hover_text("Move filter down")
+                                                            .clicked()
+                                                        {
+                                                            move_op = Some((ei, ei + 1));
+                                                        }
+                                                        if ui
+                                                            .add_enabled(
+                                                                ei > 0,
+                                                                egui::Button::new("↑").small(),
+                                                            )
+                                                            .on_hover_text("Move filter up")
+                                                            .clicked()
+                                                        {
+                                                            move_op = Some((ei, ei - 1));
                                                         }
                                                         ui.menu_button("⚙", |ui| {
                                                             let mut edited = eff.clone();
@@ -1059,6 +1101,24 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                     },
                                                 );
                                             });
+                                            if let Some(from) = dragging_from
+                                                && from != ei
+                                                && row_resp.response.hovered()
+                                                && ui.input(|i| i.pointer.any_released())
+                                            {
+                                                move_op = Some((from, ei));
+                                                ui.ctx().data_mut(|d| {
+                                                    d.remove::<usize>(drag_id);
+                                                });
+                                            }
+                                        }
+                                        if ui.input(|i| !i.pointer.any_down()) {
+                                            ui.ctx().data_mut(|d| {
+                                                d.remove::<usize>(drag_id);
+                                            });
+                                        }
+                                        if let Some((from, to)) = move_op {
+                                            app.move_live_effect(from, to);
                                         }
                                         if let Some(ri) = remove_idx {
                                             app.remove_live_effect(ri);
