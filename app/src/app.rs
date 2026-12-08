@@ -4547,9 +4547,16 @@ impl FireCraft {
     }
 
     pub fn create_template_document(&mut self, title: &str, w: f32, h: f32) {
-        self.new_document(w, h);
-        self.doc.name = format!("{}.fw.png", title.replace(' ', "_"));
-        self.load_demo_showcase();
+        if self.open_docs.len() == 1 && crate::persistence::is_untouched_blank_doc(&self.doc) {
+            self.doc = Document::new(w, h);
+            self.doc.name = format!("{}.fw.png", title.replace(' ', "_"));
+            self.load_demo_showcase();
+            self.sync_active_doc_slot();
+        } else {
+            self.new_document(w, h);
+            self.doc.name = format!("{}.fw.png", title.replace(' ', "_"));
+            self.load_demo_showcase();
+        }
         self.status = format!("Created document from template: {title}");
     }
 
