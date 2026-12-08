@@ -1499,6 +1499,7 @@ pub fn save_bytes_with_scale(
                 let json = serde_json::to_vec(doc)
                     .map_err(|e| format!("Could not encode layered project: {e}"))?;
                 bytes = embed_firecraft_payload_bytes(&bytes, &json)?;
+                bytes = fw_adapter::embed_fireworks_chunks(&bytes, doc)?;
             }
             Ok(bytes)
         }

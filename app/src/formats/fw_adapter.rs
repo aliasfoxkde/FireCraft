@@ -565,3 +565,446 @@ fn abgr_to_color32(raw: i64) -> Color32 {
     let a = ((u >> 24) & 0xFF) as u8;
     Color32::from_rgba_unmultiplied(r, g, b, if a == 0 && (u & 0x00FF_FFFF) != 0 { 255 } else { a })
 }
+
+fn color32_to_abgr(c: Color32) -> i64 {
+    let r = i64::from(c.r());
+    let g = i64::from(c.g());
+    let b = i64::from(c.b());
+    let a = i64::from(c.a());
+    (a << 24) | (b << 16) | (g << 8) | r
+}
+
+/// Converts an `app::doc::Document` into a `crates/doc` [`doc::Document`] so saved
+/// `.fw.png` files carry real Adobe Fireworks `mkTS` + `mkBT` editable layers/text/vectors.
+pub fn to_core_document(src: &Document) -> doc::Document {
+    let mut core = doc::Document::default();
+    core.info.canvas = doc::model::Canvas {
+        x: 0.0,
+        y: 0.0,
+        width: f64::from(src.width.max(1.0)),
+        height: f64::from(src.height.max(1.0)),
+        resolution: f64::from(src.dpi.max(1)),
+        resolution_unit: 0,
+        background_raw: 0x00FF_FFFF,
+    };
+
+    for page in &src.pages {
+        let mut core_layers = Vec::with_capacity(page.layers.len());
+        let states = if page.states.is_empty() {
+            vec![crate::doc::AnimationState {
+                name: "State 1".to_string(),
+                delay_cs: 10,
+                layers: page.layers.clone(),
+            }]
+        } else {
+            page.states.clone()
+        };
+        for (li, layer) in page.layers.iter().enumerate() {
+            let mut cells = Vec::with_capacity(states.len());
+            for (si, st) in states.iter().enumerate() {
+                let st_layer = st.layers.get(li).unwrap_or(layer);
+                let mut elements = Vec::new();
+                let source_objs = if si == page.current_state {
+                    &layer.objects
+                } else {
+                    &st_layer.objects
+                };
+                for obj in source_objs {
+                    if let Some(id) = insert_core_object(&mut core, obj, 0) {
+                        elements.push(id);
+                    }
+                }
+                cells.push(doc::model::Cell {
+                    locked: st_layer.locked,
+                    visible: st_layer.visible,
+                    elements,
+                });
+            }
+            core_layers.push(doc::model::Layer {
+                name: layer.name.clone(),
+                is_background: false,
+                has_url: layer.is_web_layer,
+                is_special: false,
+                frame_changing: false,
+                display: true,
+                nesting_level: None,
+                cells,
+                visibility_per_frame: None,
+                shared_link: None,
+            });
+        }
+        let frame_durations = states
+            .iter()
+            .map(|s| i64::from(s.delay_cs.max(1)))
+            .collect();
+        core.pages.push(doc::model::Page {
+            info: doc::model::PageInfo {
+                version: None,
+                revision: None,
+                frame_count: states.len() as i64,
+                frame_count_duplicate: states.len() as i64,
+                request_id: 0,
+                canvas: doc::model::Canvas {
+                    x: 0.0,
+                    y: 0.0,
+                    width: f64::from(page.width.max(1.0)),
+                    height: f64::from(page.height.max(1.0)),
+                    resolution: f64::from(src.dpi.max(1)),
+                    resolution_unit: 0,
+                    background_raw: color32_to_abgr(page.bg_color),
+                },
+                onion_before: 0,
+                onion_after: 0,
+                frame_durations,
+            },
+            name: Some(page.name.clone()),
+            is_master: false,
+            is_linked: false,
+            page_id: None,
+            last_export_dir: None,
+            last_export_file: None,
+            layers: doc::model::LayerList {
+                layers: core_layers,
+            },
+            grid: None,
+            guides: doc::model::Guides {
+                horizontal: page.guides_h.iter().map(|&v| f64::from(v)).collect(),
+                vertical: page.guides_v.iter().map(|&v| f64::from(v)).collect(),
+                ..Default::default()
+            },
+            export: None,
+        });
+    }
+    if let Some(first) = core.pages.first() {
+        core.shared_layers = first.layers.clone();
+    }
+    core
+}
+
+fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Option<doc::ObjectId> {
+    if depth > 32 {
+        return None;
+    }
+    let opacity = (obj.opacity * 1000.0).round().clamp(0.0, 1000.0) as i64;
+    let blend = match obj.blend_mode {
+        BlendMode::Normal => 0,
+        BlendMode::Multiply => 1,
+        BlendMode::Screen => 2,
+        BlendMode::Overlay => 3,
+        BlendMode::Darken => 4,
+        BlendMode::Lighten => 5,
+        BlendMode::Difference => 6,
+    };
+    let data = match &obj.kind {
+        Shape::Text {
+            at,
+            text,
+            size,
+            bold,
+            italic,
+            font_family,
+        } => {
+            let mut t = doc::model::TextObject::new(geom::Rect::new(
+                f64::from(at.x),
+                f64::from(at.y),
+                f64::from(at.x + crate::doc::text_width(text, *size).max(20.0)),
+                f64::from(at.y + *size * 1.3),
+            ));
+            let fill_raw = obj.fill.map(color32_to_abgr);
+            let style = doc::model::TextStyle {
+                font: Some(font_family.clone()),
+                size: Some(f64::from(*size)),
+                bold: Some(*bold),
+                italic: Some(*italic),
+                underline: None,
+                horizontal_scale: None,
+                kerning: None,
+                baseline_shift: None,
+                leading: None,
+                leading_unit: None,
+                justification: None,
+                fill_raw,
+                paragraph_indent: None,
+                space_before: None,
+                space_after: None,
+            };
+            t.style = Some(style.clone());
+            t.runs = vec![doc::model::TextRun {
+                text: text.clone(),
+                changes: style,
+            }];
+            t.name = Some(obj.name.clone());
+            t.visible = obj.visible;
+            t.locked = obj.locked;
+            t.opacity = opacity;
+            t.blend = blend;
+            doc::ObjectData::Text(t)
+        }
+        Shape::Group { children } => {
+            let child_ids = children
+                .iter()
+                .filter_map(|c| insert_core_object(core, c, depth + 1))
+                .collect();
+            doc::ObjectData::Group(doc::model::GroupObject {
+                group_type: 0,
+                name: Some(obj.name.clone()),
+                children: child_ids,
+                opacity,
+                blend,
+                visible: obj.visible,
+                locked: obj.locked,
+                mask_hidden: false,
+                mask_linked: None,
+                stack_mode: None,
+                effects: Vec::new(),
+            })
+        }
+        Shape::Slice {
+            min,
+            max,
+            url,
+            alt,
+            is_hotspot,
+            hotspot_shape,
+            ..
+        } => doc::ObjectData::Slice(doc::model::SliceObject {
+            internal_name: Some(obj.name.clone()),
+            frame: geom::Rect::new(
+                f64::from(min.x.min(max.x)),
+                f64::from(min.y.min(max.y)),
+                f64::from(min.x.max(max.x)),
+                f64::from(min.y.max(max.y)),
+            ),
+            shape: match hotspot_shape {
+                crate::doc::HotspotShape::Rectangle => 0,
+                crate::doc::HotspotShape::Circle => 1,
+                crate::doc::HotspotShape::Polygon => 2,
+            },
+            fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+            name: Some(obj.name.clone()),
+            slice_type: if *is_hotspot { None } else { Some(0) },
+            link: (!url.is_empty()).then(|| url.clone()),
+            alt: (!alt.is_empty()).then(|| alt.clone()),
+            label: None,
+            td_text: None,
+            contours: Vec::new(),
+            symbol_number: None,
+            background: None,
+            behaviors: Vec::new(),
+            custom_data: std::collections::BTreeMap::new(),
+            export: None,
+        }),
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        } => {
+            let pts: Vec<doc::model::PathPoint> = points
+                .iter()
+                .enumerate()
+                .map(|(i, &pt)| {
+                    let h = handles.get(i).copied().unwrap_or_default();
+                    let primary = (h.incoming != Vec2::ZERO)
+                        .then(|| geom::Point::new(f64::from(pt.x + h.incoming.x), f64::from(pt.y + h.incoming.y)));
+                    let secondary = (h.outgoing != Vec2::ZERO)
+                        .then(|| geom::Point::new(f64::from(pt.x + h.outgoing.x), f64::from(pt.y + h.outgoing.y)));
+                    doc::model::PathPoint {
+                        anchor: geom::Point::new(f64::from(pt.x), f64::from(pt.y)),
+                        primary,
+                        secondary,
+                        is_curve: primary.is_some() || secondary.is_some(),
+                    }
+                })
+                .collect();
+            let mut p = doc::model::PathObject::neutral(vec![doc::model::Contour {
+                closed: *closed,
+                point_count: pts.len() as i64,
+                points: pts,
+            }]);
+            p.paint = Some(doc::model::PaintStyle {
+                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
+                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                fill: None,
+            });
+            p.name = Some(obj.name.clone());
+            p.visible = obj.visible;
+            p.locked = obj.locked;
+            p.opacity = opacity;
+            p.blend = blend;
+            doc::ObjectData::Path(p)
+        }
+        Shape::Rect { min, max, .. } | Shape::Gradient { min, max, .. } => {
+            let lo = min.min(*max);
+            let hi = min.max(*max);
+            let pts = [
+                Vec2::new(lo.x, lo.y),
+                Vec2::new(hi.x, lo.y),
+                Vec2::new(hi.x, hi.y),
+                Vec2::new(lo.x, hi.y),
+            ]
+            .into_iter()
+            .map(|pt| doc::model::PathPoint {
+                anchor: geom::Point::new(f64::from(pt.x), f64::from(pt.y)),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            })
+            .collect::<Vec<_>>();
+            let mut p = doc::model::PathObject::neutral(vec![doc::model::Contour {
+                closed: true,
+                point_count: 4,
+                points: pts,
+            }]);
+            p.paint = Some(doc::model::PaintStyle {
+                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
+                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                fill: None,
+            });
+            p.name = Some(obj.name.clone());
+            p.visible = obj.visible;
+            p.locked = obj.locked;
+            p.opacity = opacity;
+            p.blend = blend;
+            doc::ObjectData::Path(p)
+        }
+        Shape::Ellipse { center, radius, .. } => {
+            let rx = radius.x.abs();
+            let ry = radius.y.abs();
+            let k = 0.552_284_8_f32;
+            let pts = vec![
+                doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(center.x), f64::from(center.y - ry)),
+                    primary: Some(geom::Point::new(f64::from(center.x - rx * k), f64::from(center.y - ry))),
+                    secondary: Some(geom::Point::new(f64::from(center.x + rx * k), f64::from(center.y - ry))),
+                    is_curve: true,
+                },
+                doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(center.x + rx), f64::from(center.y)),
+                    primary: Some(geom::Point::new(f64::from(center.x + rx), f64::from(center.y - ry * k))),
+                    secondary: Some(geom::Point::new(f64::from(center.x + rx), f64::from(center.y + ry * k))),
+                    is_curve: true,
+                },
+                doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(center.x), f64::from(center.y + ry)),
+                    primary: Some(geom::Point::new(f64::from(center.x + rx * k), f64::from(center.y + ry))),
+                    secondary: Some(geom::Point::new(f64::from(center.x - rx * k), f64::from(center.y + ry))),
+                    is_curve: true,
+                },
+                doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(center.x - rx), f64::from(center.y)),
+                    primary: Some(geom::Point::new(f64::from(center.x - rx), f64::from(center.y + ry * k))),
+                    secondary: Some(geom::Point::new(f64::from(center.x - rx), f64::from(center.y - ry * k))),
+                    is_curve: true,
+                },
+            ];
+            let mut p = doc::model::PathObject::neutral(vec![doc::model::Contour {
+                closed: true,
+                point_count: 4,
+                points: pts,
+            }]);
+            p.paint = Some(doc::model::PaintStyle {
+                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
+                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                fill: None,
+            });
+            p.name = Some(obj.name.clone());
+            p.visible = obj.visible;
+            p.locked = obj.locked;
+            p.opacity = opacity;
+            p.blend = blend;
+            doc::ObjectData::Path(p)
+        }
+        Shape::Line { a, b } => {
+            let pts = vec![
+                doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(a.x), f64::from(a.y)),
+                    primary: None,
+                    secondary: None,
+                    is_curve: false,
+                },
+                doc::model::PathPoint {
+                    anchor: geom::Point::new(f64::from(b.x), f64::from(b.y)),
+                    primary: None,
+                    secondary: None,
+                    is_curve: false,
+                },
+            ];
+            let mut p = doc::model::PathObject::neutral(vec![doc::model::Contour {
+                closed: false,
+                point_count: 2,
+                points: pts,
+            }]);
+            p.paint = Some(doc::model::PaintStyle {
+                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
+                fill_raw: 0,
+                fill: None,
+            });
+            p.name = Some(obj.name.clone());
+            p.visible = obj.visible;
+            p.locked = obj.locked;
+            p.opacity = opacity;
+            p.blend = blend;
+            doc::ObjectData::Path(p)
+        }
+        Shape::Polygon { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
+            let (lo, hi) = obj.bounds()?;
+            let pts = [
+                Vec2::new(lo.x, lo.y),
+                Vec2::new(hi.x, lo.y),
+                Vec2::new(hi.x, hi.y),
+                Vec2::new(lo.x, hi.y),
+            ]
+            .into_iter()
+            .map(|pt| doc::model::PathPoint {
+                anchor: geom::Point::new(f64::from(pt.x), f64::from(pt.y)),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            })
+            .collect::<Vec<_>>();
+            let mut p = doc::model::PathObject::neutral(vec![doc::model::Contour {
+                closed: true,
+                point_count: 4,
+                points: pts,
+            }]);
+            p.paint = Some(doc::model::PaintStyle {
+                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
+                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                fill: None,
+            });
+            p.name = Some(obj.name.clone());
+            p.visible = obj.visible;
+            p.locked = obj.locked;
+            p.opacity = opacity;
+            p.blend = blend;
+            doc::ObjectData::Path(p)
+        }
+    };
+    Some(core.registry.insert(data))
+}
+
+/// Splices Adobe Fireworks CS6 `mkTS`/`mkBT` chunks generated from `doc` right before
+/// `IEND` in an already-encoded PNG byte stream, making `.fw.png` files natively editable
+/// in Adobe Fireworks CS6 while keeping `IDAT` and FireCraft `iTXt` intact.
+pub fn embed_fireworks_chunks(png_bytes: &[u8], doc: &Document) -> Result<Vec<u8>, String> {
+    let core = to_core_document(doc);
+    let fw_png = io::fireworks::save(&core, &doc::fwmap::UnknownBag::default(), &[])
+        .map_err(|e| format!("Could not encode Fireworks mkTS chunks: {e}"))?;
+    let fw_chunks = fwpng::chunk::parse_chunks(&fw_png)
+        .map_err(|e| format!("Could not parse generated Fireworks chunks: {e}"))?;
+    let dst_chunks = fwpng::chunk::parse_chunks(png_bytes)
+        .map_err(|e| format!("Could not parse output PNG chunks: {e}"))?;
+
+    let mut out = Vec::from(fwpng::chunk::PNG_SIGNATURE);
+    for chunk in &dst_chunks {
+        if &chunk.ctype == b"IEND" {
+            for fw_chunk in &fw_chunks {
+                if fwpng::chunk::is_fireworks_type(&fw_chunk.ctype) {
+                    fwpng::chunk::write_chunk(&mut out, &fw_chunk.ctype, &fw_chunk.data);
+                }
+            }
+        }
+        fwpng::chunk::write_chunk(&mut out, &chunk.ctype, &chunk.data);
+    }
+    Ok(out)
+}

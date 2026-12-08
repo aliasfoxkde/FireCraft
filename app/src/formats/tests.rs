@@ -786,3 +786,48 @@ fn corpus_fw_png_edit_save_reopen_fidelity() {
         );
     }
 }
+
+#[test]
+fn saved_fw_png_carries_native_fireworks_mkts_layers_and_text() {
+    let mut doc = Document::new(320.0, 200.0);
+    doc.page_mut().layers[0].name = "Artwork".to_string();
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(110.0, 70.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(56, 132, 244)),
+        None,
+    ));
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Text {
+            at: Vec2::new(20.0, 100.0),
+            text: "Editable Fireworks Text".to_string(),
+            size: 24.0,
+            bold: true,
+            italic: false,
+            font_family: "Inter".to_string(),
+        },
+        Some(Color32::WHITE),
+        None,
+    ));
+    doc.page_mut().sync_state();
+
+    let saved = save_bytes(&doc, Path::new("cs6_interop.fw.png")).expect("save .fw.png");
+    assert!(
+        super::fw_adapter::is_fireworks_bytes(&saved),
+        "saved .fw.png must embed native mkTS chunks for Adobe Fireworks CS6"
+    );
+
+    let loaded = ::io::fireworks::open(&saved).expect("io::fireworks::open must decode saved .fw.png");
+    assert_eq!(loaded.document.pages.len(), 1);
+    assert_eq!(loaded.document.pages[0].layers.layers[0].name, "Artwork");
+    assert_eq!(
+        loaded.document.pages[0].layers.layers[0].cells[0]
+            .elements
+            .len(),
+        2
+    );
+}
