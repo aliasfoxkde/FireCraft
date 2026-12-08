@@ -1562,6 +1562,12 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.check_row(ui, p, &mut props, "Properties", "Ctrl+F3") {
         app.show_bottom_inspector = props;
     }
+    let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 2;
+    if nav.check_row(ui, p, &mut intel, "Intelligence", "") {
+        app.show_bottom_inspector = true;
+        app.bottom_collapsed = false;
+        app.bottom_tab = 2;
+    }
     let mut app_fullscreen = app.window_fullscreen;
     if nav.check_row(ui, p, &mut app_fullscreen, "Application Full Screen", "F11") {
         app.toggle_window_fullscreen();

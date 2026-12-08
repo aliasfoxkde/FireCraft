@@ -15,7 +15,7 @@ use crate::icons;
 
 mod bodies;
 mod tabs;
-pub use bodies::start_panel;
+pub use bodies::{intelligence_panel, start_panel};
 use bodies::{
     align_panel, auto_shapes_tab, css_properties_tab, document_library_tab, history_panel,
     image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, paths_panel,

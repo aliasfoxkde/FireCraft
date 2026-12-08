@@ -2884,15 +2884,22 @@ fn draw_obj(
         }
     }
 
+    let active_grad = obj.gradient.or_else(|| match &obj.kind {
+        Shape::Gradient { from, to, .. } => Some(GradientFill::new(*from, *to)),
+        _ => None,
+    });
     if !preview_mode
-        && app.tool == Tool::Gradient
         && app.selected_layer == layer_index
         && app.is_selected(obj_index)
-        && let Some(gradient) = obj.gradient
+        && let Some(gradient) = active_grad
         && let Some((start, end)) = gradient_handle_points(obj, gradient)
     {
         let start_screen = to_screen(origin, zoom, start);
         let end_screen = to_screen(origin, zoom, end);
+        painter.line_segment(
+            [start_screen, end_screen],
+            Stroke::new(2.0, Color32::BLACK.gamma_multiply(0.45)),
+        );
         painter.line_segment(
             [start_screen, end_screen],
             Stroke::new(1.5, app.palette.accent),

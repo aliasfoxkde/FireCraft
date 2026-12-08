@@ -378,13 +378,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             font_family,
                             ..
                         } => {
-                            ui.label(RichText::new("Text:").small().color(p.text_dim));
-                            let mut edit = text.clone();
                             if ui
-                                .add(TextEdit::singleline(&mut edit).desired_width(140.0))
-                                .changed()
+                                .small_button(format!("✎ Edit Text ({} chars)", text.chars().count()))
+                                .on_hover_text("Edit text inline on the canvas (double-click text)")
+                                .clicked()
                             {
-                                app.set_selected_text(edit);
+                                app.tool = Tool::Text;
+                                app.focus_canvas = true;
+                                app.status = "Text tool active — click text on canvas to edit".to_string();
                             }
                             let mut sz = *size;
                             if ui

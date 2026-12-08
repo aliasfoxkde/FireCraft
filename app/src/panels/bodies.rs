@@ -1620,67 +1620,71 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         1 => {
             // Image Editing — CS6 top icon bar + categorized action rows (`screenshots/Fireworks-All_Window_Panels.jpg`)
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
-                for (ic, tool, tip) in [
-                    (icons::Icon::Wand, Tool::Wand, "Magic Wand Tool (W)"),
-                    (icons::Icon::Crop, Tool::Crop, "Crop Tool (C)"),
-                    (icons::Icon::Blur, Tool::Blur, "Blur Tool"),
-                    (icons::Icon::Sharpen, Tool::Sharpen, "Sharpen Tool"),
-                    (icons::Icon::Dodge, Tool::Dodge, "Dodge / Burn Tool"),
-                ] {
-                    if crate::canvas::tool_button(ui, ic, app.tool == tool, tip).clicked() {
-                        app.set_tool(tool);
-                    }
-                }
-                if ui
-                    .small_button("Flatten Bitmap")
-                    .on_hover_text("Rasterize selection into editable RGBA Bitmap")
-                    .clicked()
-                {
-                    app.flatten_selected_to_bitmap();
-                }
-            });
-            ui.separator();
-            ui.label(RichText::new("ADJUST COLORS ▾").small().color(p.text_dim));
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                for (cmd, label) in [
-                    ("brighten", "Brighten +"),
-                    ("darken", "Darken -"),
-                    ("contrast", "Contrast +"),
-                    ("invert", "Invert"),
-                    ("grayscale", "Grayscale"),
-                    ("sepia", "Sepia"),
-                ] {
-                    if ui.small_button(label).clicked() {
-                        app.apply_color_command(cmd);
-                    }
-                }
-            });
-            ui.label(
-                RichText::new("FILTERS & TRANSFORM ▾")
-                    .small()
-                    .color(p.text_dim),
-            );
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                if ui.small_button("Blur Pass").clicked() {
-                    app.run_bitmap_filter(Tool::Blur);
-                }
-                if ui.small_button("Sharpen Pass").clicked() {
-                    app.run_bitmap_filter(Tool::Sharpen);
-                }
-                if ui.small_button("Flip H").clicked() {
-                    app.flip_horizontal();
-                }
-                if ui.small_button("Flip V").clicked() {
-                    app.flip_vertical();
-                }
-                if ui.small_button("Rot 90°").clicked() {
-                    app.rotate_90();
-                }
-            });
+            egui::ScrollArea::vertical()
+                .id_salt("image_edit_scroll")
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                        for (ic, tool, tip) in [
+                            (icons::Icon::Wand, Tool::Wand, "Magic Wand Tool (W)"),
+                            (icons::Icon::Crop, Tool::Crop, "Crop Tool (C)"),
+                            (icons::Icon::Blur, Tool::Blur, "Blur Tool"),
+                            (icons::Icon::Sharpen, Tool::Sharpen, "Sharpen Tool"),
+                            (icons::Icon::Dodge, Tool::Dodge, "Dodge / Burn Tool"),
+                        ] {
+                            if crate::canvas::tool_button(ui, ic, app.tool == tool, tip).clicked() {
+                                app.set_tool(tool);
+                            }
+                        }
+                        if ui
+                            .small_button("Flatten Bitmap")
+                            .on_hover_text("Rasterize selection into editable RGBA Bitmap")
+                            .clicked()
+                        {
+                            app.flatten_selected_to_bitmap();
+                        }
+                    });
+                    ui.separator();
+                    ui.label(RichText::new("ADJUST COLORS ▾").small().color(p.text_dim));
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                        for (cmd, label) in [
+                            ("brighten", "Brighten +"),
+                            ("darken", "Darken -"),
+                            ("contrast", "Contrast +"),
+                            ("invert", "Invert"),
+                            ("grayscale", "Grayscale"),
+                            ("sepia", "Sepia"),
+                        ] {
+                            if ui.small_button(label).clicked() {
+                                app.apply_color_command(cmd);
+                            }
+                        }
+                    });
+                    ui.label(
+                        RichText::new("FILTERS & TRANSFORM ▾")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                        if ui.small_button("Blur Pass").clicked() {
+                            app.run_bitmap_filter(Tool::Blur);
+                        }
+                        if ui.small_button("Sharpen Pass").clicked() {
+                            app.run_bitmap_filter(Tool::Sharpen);
+                        }
+                        if ui.small_button("Flip H").clicked() {
+                            app.flip_horizontal();
+                        }
+                        if ui.small_button("Flip V").clicked() {
+                            app.flip_vertical();
+                        }
+                        if ui.small_button("Rot 90°").clicked() {
+                            app.rotate_90();
+                        }
+                    });
+                });
         }
         2 => {
             // Auto Shapes — visual vector preview card grid (inspired by Emberframe)
