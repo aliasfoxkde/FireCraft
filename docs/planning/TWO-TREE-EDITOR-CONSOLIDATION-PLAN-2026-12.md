@@ -2,7 +2,7 @@
 
 - **Target repository:** aliasfoxkde/FireCraft
 - **Baseline:** main at 8ea41ee651f0d778a087dff47e8ecf89e84ee10f
-- **Status:** Proposed. Destructive architecture, format, license and cross-repository decisions require maintainer approval.
+- **Status:** In progress. Owner-approved architecture and repository-scope decisions are recorded in ADR-0133 through ADR-0136. CT-01 through CT-30 and INT-01 through INT-10 are marked complete in the task ledger; CT-31 onward and final acceptance remain open. Destructive format migration, release changes and editor retirement stay behind their acceptance gates.
 - **Companion audit:** [Two-tree architecture audit](../audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md)
 - **Reference research:** [Reference-project and skill audit](../research/two-tree-reference-project-audit-2026-12-07.md)
 - **Atomic execution ledger:** [Two-tree consolidation tasks](../tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md)
@@ -30,7 +30,7 @@ This is not a file-count reduction exercise. It is a product correctness and mai
 
 This plan targets aliasfoxkde/FireCraft because that is the repository explicitly named for this work.
 
-A separate source-of-truth decision exists in docs/planning/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md (2026-11-26): it names FireCraft-CraftAnything-Experiment as the canonical product repository and aliasfoxkde/FireCraft as a legacy implementation donor. This plan does **not** silently amend that decision. The engineering tasks below can clean up and consolidate this repository's two internal editor implementations, but repository ownership, transfer/retirement and product canonicality require a separate explicit maintainer decision and ADR. Agents must not port the project wholesale to the other repository, merge unrelated histories or delete this repo as part of the tasks below.
+The earlier docs/planning/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md (2026-11-26) treated FireCraft-CraftAnything-Experiment as canonical before the 2026-12-05 merge. That decision is **superseded** by owner-approved [ADR-0136](../decisions/0136-license-unification-clean-room-and-canonical-repo.md), which confirms **aliasfoxkde/FireCraft as the sole canonical product repository**. This work is strictly internal to aliasfoxkde/FireCraft. Agents must not switch repositories, merge unrelated histories or resurrect the superseded repository authority decision.
 
 ## 3. Evidence-backed diagnosis
 
