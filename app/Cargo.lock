@@ -1040,6 +1040,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
+name = "engine"
+version = "0.3.18"
+dependencies = [
+ "base64 0.22.1",
+ "compose",
+ "doc",
+ "geom",
+ "raster",
+ "serde",
+ "serde_json",
+ "text",
+ "vector",
+]
+
+[[package]]
 name = "enumflags2"
 version = "0.7.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1210,6 +1225,7 @@ dependencies = [
  "doc",
  "eframe",
  "egui",
+ "engine",
  "fwpng",
  "geo",
  "geom",
@@ -4058,6 +4074,15 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "vector"
+version = "0.3.18"
+dependencies = [
+ "doc",
+ "geom",
+ "kurbo 0.13.1",
 ]
 
 [[package]]

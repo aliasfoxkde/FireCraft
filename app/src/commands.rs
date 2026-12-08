@@ -42,10 +42,18 @@ pub struct CommandSpec {
     pub requires_selection: bool,
 }
 
-/// Canonical registry over `mcp::COMMAND_CATALOG` plus UI-chrome commands.
+/// Canonical registry bridging `app/` UI/automation commands with `crates/engine::CommandRegistry`.
 pub struct CommandRegistry;
 
 impl CommandRegistry {
+    /// Returns the canonical `crates/engine` built-in command registry (`CT-31`).
+    #[cfg(test)]
+    pub fn core_builtins() -> ::engine::CommandRegistry {
+        let mut registry = ::engine::CommandRegistry::new();
+        let _ = ::engine::catalog::install(&mut registry);
+        registry
+    }
+
     /// Looks up a command's typed metadata, scope, and selection precondition.
     pub fn lookup(id: &str) -> Option<CommandSpec> {
         if let Some(&(_, desc)) = mcp::COMMAND_CATALOG.iter().find(|&&(cid, _)| cid == id) {
@@ -216,5 +224,9 @@ mod tests {
             a.doc().total_objects_on_page(),
             b.doc().total_objects_on_page()
         );
+
+        let _core_reg = CommandRegistry::core_builtins();
+        let core_sess = a.session().to_core_session();
+        assert_eq!(core_sess.document().pages.len(), 1);
     }
 }

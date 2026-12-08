@@ -86,6 +86,13 @@ impl DocumentSession {
         self.doc.dirty = self.revision != self.saved_revision;
         Some(label)
     }
+
+    /// Opens a canonical `crates/engine::Session` snapshot for the current document (`CT-32`).
+    #[cfg(test)]
+    pub fn to_core_session(&self) -> ::engine::Session {
+        let core_doc = crate::formats::fw_adapter::to_core_document(&self.doc);
+        ::engine::Session::new(core_doc)
+    }
 }
 
 #[cfg(test)]

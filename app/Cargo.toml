@@ -16,6 +16,7 @@ style = "warn"
 
 [dependencies]
 doc = { path = "../crates/doc", features = ["serde"] }
+engine = { path = "../crates/engine" }
 fwpng = { path = "../crates/fwpng", features = ["serde"] }
 geom = { path = "../crates/geom", features = ["serde"] }
 io = { path = "../crates/io" }
