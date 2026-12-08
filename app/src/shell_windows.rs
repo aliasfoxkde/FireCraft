@@ -40,8 +40,11 @@ pub fn init_app_id() {
 /// document list changes.
 pub fn update_jump_list(recent_files: &[PathBuf]) {
     if let Err(err) = unsafe { rebuild(recent_files) } {
-        // A missing shell, disabled taskbar, or Wine is not a startup blocker.
-        eprintln!("FireCraft: Jump List unavailable: {err}");
+        // A missing shell, disabled taskbar, unpackaged dev binary (E_INVALIDARG 0x80070057),
+        // or Wine is not a startup blocker.
+        if !err.contains("0x80070057") {
+            eprintln!("FireCraft: Jump List unavailable: {err}");
+        }
     }
 }
 
@@ -60,9 +63,14 @@ unsafe fn rebuild(recent_files: &[PathBuf]) -> Result<(), String> {
     let _removed: IObjectArray =
         unsafe { destinations.BeginList(&mut min_slots) }.map_err(|e| e.to_string())?;
 
-    if !recent_files.is_empty() {
+    let existing_recent: Vec<&PathBuf> = recent_files
+        .iter()
+        .filter(|p| p.is_file())
+        .take(10)
+        .collect();
+    if !existing_recent.is_empty() {
         let recent = unsafe { new_collection() }?;
-        for path in recent_files.iter().filter(|p| p.is_file()).take(10) {
+        for path in existing_recent {
             let display = path
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())

@@ -686,3 +686,103 @@ fn json_unknown_fields_preserved_across_round_trip() {
     doc.unknown_fields = decoded.unknown_fields.clone();
     assert!(doc.unknown_fields.contains_key("future_schema_flag"));
 }
+
+#[test]
+fn hostile_input_bounds_and_malformed_fireworks_streams_are_rejected_cleanly() {
+    use super::fw_adapter::{MAX_CANVAS_DIM, MAX_DOC_PAGES, validate_document_bounds};
+
+    // 1. Oversized canvas dimensions rejected via validate_document_bounds & open_bytes.
+    let mut bad_doc = Document::new(MAX_CANVAS_DIM + 1.0, 100.0);
+    assert!(validate_document_bounds(&bad_doc).is_err());
+
+    let png_base = save_bytes(&golden_doc(), Path::new("base.png")).expect("base png");
+    let bad_json = serde_json::to_vec(&bad_doc).expect("serialize oversized");
+    let bad_png = embed_firecraft_payload_bytes(&png_base, &bad_json).expect("embed");
+    assert!(open_bytes(Path::new("hostile_dim.fw.png"), &bad_png).is_err());
+
+    // 2. NaN dimensions and excessive page counts rejected cleanly.
+    bad_doc.width = f32::NAN;
+    assert!(validate_document_bounds(&bad_doc).is_err());
+    bad_doc.width = 100.0;
+    bad_doc.pages = vec![crate::doc::Page::new("P", 10.0, 10.0); MAX_DOC_PAGES + 1];
+    assert!(validate_document_bounds(&bad_doc).is_err());
+
+    // 3. Corrupt mkTS chunk (valid PNG signature + mkTS header, garbage zlib body) fails without panic.
+    let mut corrupt_fw = Vec::from([137, 80, 78, 71, 13, 10, 26, 10]);
+    ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"IHDR", &[0, 0, 0, 10, 0, 0, 0, 10, 8, 6, 0, 0, 0]);
+    ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"mkTS", b"not-valid-zlib-stream");
+    ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"IEND", &[]);
+    assert!(open_bytes(Path::new("corrupt_mkts.fw.png"), &corrupt_fw).is_err());
+}
+
+#[test]
+fn corpus_fw_png_edit_save_reopen_fidelity() {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixtures_dir = manifest_dir.join("../corpus/fixtures");
+    let cases = [
+        "minimal.fw.png",
+        "composed.fw.png",
+        "filtered.fw.png",
+        "gradient.fw.png",
+        "sliced.fw.png",
+        "text.fw.png",
+        "styles.fw.png",
+        "rich.fw.png",
+    ];
+
+    for file in cases {
+        let path = fixtures_dir.join(file);
+        let bytes = std::fs::read(&path).expect("read corpus fixture");
+        let mut doc = open_bytes(&path, &bytes).expect("open corpus fixture");
+        let orig_pages = doc.pages.len();
+        let orig_w = doc.width;
+        let orig_h = doc.height;
+        assert!(orig_pages >= 1, "{file}: expected at least 1 page");
+        assert!(orig_w > 0.0 && orig_h > 0.0, "{file}: positive canvas");
+
+        // Representative edit: add a named rectangle on page 0 layer 0.
+        if doc.page_mut().layers.is_empty() {
+            doc.page_mut().layers.push(crate::doc::Layer::new("Layer 1"));
+        }
+        let orig_objs = doc.page().layers[0].objects.len();
+        let mut added = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(4.0, 4.0),
+                max: Vec2::new(24.0, 24.0),
+                corner_radius: 2.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(20, 140, 220)),
+            None,
+        );
+        added.name = "CT27-Added-Rect".to_string();
+        doc.page_mut().layers[0].objects.push(added);
+        doc.page_mut().sync_state();
+
+        let saved = save_bytes(&doc, Path::new("reopened.fw.png")).expect("save edited corpus");
+        let reopened = open_bytes(Path::new("reopened.fw.png"), &saved).expect("reopen edited");
+
+        assert_eq!(reopened.width, orig_w, "{file}: width preserved");
+        assert_eq!(reopened.height, orig_h, "{file}: height preserved");
+        assert_eq!(reopened.pages.len(), orig_pages, "{file}: page count preserved");
+        assert_eq!(
+            reopened.pages[0].layers[0].objects.len(),
+            orig_objs + 1,
+            "{file}: edited object count preserved"
+        );
+        assert_eq!(
+            reopened.pages[0].layers[0]
+                .objects
+                .last()
+                .map(|o| o.name.as_str()),
+            Some("CT27-Added-Rect"),
+            "{file}: added object name preserved"
+        );
+        let rendered = rasterize(&reopened);
+        assert_eq!(
+            rendered.dimensions(),
+            (orig_w.round() as u32, orig_h.round() as u32),
+            "{file}: rendered raster matches canvas"
+        );
+    }
+}

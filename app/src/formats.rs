@@ -203,6 +203,7 @@ fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
             if let Some(payload) = extract_firecraft_payload(bytes)
                 && let Ok(mut doc) = serde_json::from_slice::<Document>(&payload)
             {
+                fw_adapter::validate_document_bounds(&doc)?;
                 doc.file_path = Some(path.to_path_buf());
                 doc.dirty = false;
                 doc.name = path

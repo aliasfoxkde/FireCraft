@@ -14,6 +14,70 @@ use doc::registry::ObjectData;
 use eframe::egui::{Color32, Vec2};
 use std::path::Path;
 
+/// Maximum canvas width or height accepted from untrusted files.
+pub const MAX_CANVAS_DIM: f32 = 32_768.0;
+/// Maximum page count accepted from untrusted files.
+pub const MAX_DOC_PAGES: usize = 256;
+/// Maximum layer count per page accepted from untrusted files.
+pub const MAX_DOC_LAYERS: usize = 512;
+/// Maximum total object count accepted from untrusted files.
+pub const MAX_DOC_OBJECTS: usize = 50_000;
+/// Maximum decoded raster pixel count (~256 MiB RGBA8).
+pub const MAX_IMAGE_PIXELS: u64 = 64_000_000;
+
+/// Validates document dimensions and structural counts against hostile-input limits.
+pub fn validate_document_bounds(doc: &Document) -> Result<(), String> {
+    if !doc.width.is_finite()
+        || !doc.height.is_finite()
+        || doc.width <= 0.0
+        || doc.height <= 0.0
+        || doc.width > MAX_CANVAS_DIM
+        || doc.height > MAX_CANVAS_DIM
+    {
+        return Err(format!(
+            "Canvas dimensions {}x{} exceed allowed bounds (1..={MAX_CANVAS_DIM})",
+            doc.width, doc.height
+        ));
+    }
+    if doc.pages.is_empty() || doc.pages.len() > MAX_DOC_PAGES {
+        return Err(format!(
+            "Page count {} is outside allowed bounds (1..={MAX_DOC_PAGES})",
+            doc.pages.len()
+        ));
+    }
+    let mut total_objects = 0usize;
+    for page in &doc.pages {
+        if !page.width.is_finite()
+            || !page.height.is_finite()
+            || page.width <= 0.0
+            || page.height <= 0.0
+            || page.width > MAX_CANVAS_DIM
+            || page.height > MAX_CANVAS_DIM
+        {
+            return Err(format!(
+                "Page '{}' dimensions {}x{} exceed allowed bounds (1..={MAX_CANVAS_DIM})",
+                page.name, page.width, page.height
+            ));
+        }
+        if page.layers.len() > MAX_DOC_LAYERS {
+            return Err(format!(
+                "Page '{}' layer count {} exceeds limit ({MAX_DOC_LAYERS})",
+                page.name,
+                page.layers.len()
+            ));
+        }
+        for layer in &page.layers {
+            total_objects = total_objects.saturating_add(layer.objects.len());
+            if total_objects > MAX_DOC_OBJECTS {
+                return Err(format!(
+                    "Document object count exceeds limit ({MAX_DOC_OBJECTS})"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Detected input container/format for `open_bytes`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DetectedFormat {
@@ -53,7 +117,9 @@ pub fn detect_format(name: &Path, bytes: &[u8]) -> DetectedFormat {
 pub fn open_fireworks_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
     let loaded = io::fireworks::open(bytes)
         .map_err(|e| format!("Could not decode Fireworks document: {e}"))?;
-    Ok(from_core_document(&loaded.document, path))
+    let doc = from_core_document(&loaded.document, path);
+    validate_document_bounds(&doc)?;
+    Ok(doc)
 }
 
 /// Parses a native Fireworks `.fw.png` with `io::fireworks::open` and re-emits it
@@ -169,6 +235,12 @@ pub fn from_core_document(core: &doc::Document, path: &Path) -> Document {
 
     out.pages = pages;
     out.current_page = 0;
+    if core.info.canvas.width <= 0.0
+        && let Some(first) = out.pages.first()
+    {
+        out.width = first.width;
+        out.height = first.height;
+    }
     out
 }
 
@@ -320,10 +392,25 @@ fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Obj {
 }
 
 fn convert_image(core: &doc::Document, img: &ImageObject) -> Obj {
-    let w = img.pixels.0.max(1) as u32;
-    let h = img.pixels.1.max(1) as u32;
+    if img.pixels.0 <= 0
+        || img.pixels.1 <= 0
+        || (img.pixels.0 as u64).saturating_mul(img.pixels.1 as u64) > MAX_IMAGE_PIXELS
+    {
+        return Obj::new(
+            Shape::Bitmap {
+                at: Vec2::new(img.location.x as f32, img.location.y as f32),
+                pixels: CowPixels::from(vec![0, 0, 0, 0]),
+                size: Vec2::new(1.0, 1.0),
+                pixel_size: Vec2::new(1.0, 1.0),
+            },
+            None,
+            None,
+        );
+    }
+    let w = img.pixels.0 as u32;
+    let h = img.pixels.1 as u32;
     let total_bytes = (w as usize).saturating_mul(h as usize).saturating_mul(4);
-    let mut rgba = vec![0u8; total_bytes.min(64 * 1024 * 1024)];
+    let mut rgba = vec![0u8; total_bytes];
     let tile_sz = img.tile_size.max(1) as u32;
     let cols = w.div_ceil(tile_sz).max(1);
     for (idx, tile_ref) in img.tiles.iter().enumerate() {

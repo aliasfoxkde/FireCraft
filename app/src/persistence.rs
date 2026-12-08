@@ -292,6 +292,74 @@ fn set_flag_once(app: &mut FireCraft, dirty: bool) {
     }
 }
 
+/// Migrates a v0/legacy workspace snapshot JSON value to [`SNAPSHOT_VERSION`] (v1).
+fn migrate_snapshot_value(mut val: serde_json::Value) -> Result<WorkspaceSnapshot, String> {
+    let obj = val
+        .as_object_mut()
+        .ok_or_else(|| "Workspace snapshot root must be a JSON object".to_string())?;
+    let version = obj.get("version").and_then(|v| v.as_u64()).unwrap_or(0);
+    match version {
+        0 => {
+            obj.insert(
+                "version".to_string(),
+                serde_json::Value::from(SNAPSHOT_VERSION),
+            );
+            obj.entry("next_panel_group_id".to_string())
+                .or_insert_with(|| serde_json::Value::from(1u64));
+            obj.entry("show_guides".to_string())
+                .or_insert_with(|| serde_json::Value::from(true));
+            obj.entry("infinite_canvas".to_string())
+                .or_insert_with(|| serde_json::Value::from(false));
+            obj.entry("documents".to_string())
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+            obj.entry("active_doc".to_string())
+                .or_insert_with(|| serde_json::Value::from(0u64));
+            serde_json::from_value::<WorkspaceSnapshot>(val)
+                .map_err(|e| format!("Could not migrate v0 workspace snapshot: {e}"))
+        }
+        v if v == u64::from(SNAPSHOT_VERSION) => serde_json::from_value::<WorkspaceSnapshot>(val)
+            .map_err(|e| format!("Could not parse v1 workspace snapshot: {e}")),
+        v => Err(format!(
+            "Unsupported workspace snapshot version {v} (max supported: {SNAPSHOT_VERSION})"
+        )),
+    }
+}
+
+/// Restores workspace state from `raw`, migrating older versions safely without
+/// partially mutating `app` if migration fails.
+pub fn restore_str_with_migration(raw: &str, app: &mut FireCraft) -> Result<bool, String> {
+    let val: serde_json::Value =
+        serde_json::from_str(raw).map_err(|e| format!("Invalid workspace JSON: {e}"))?;
+    let snap = migrate_snapshot_value(val)?;
+    apply(app, &snap);
+    set_flag_once(app, any_docs_dirty(app));
+    Ok(true)
+}
+
+/// Preserves the original snapshot bytes at `<path>.bak` before migrating and
+/// rewriting `<path>`. If migration fails, `<path>.bak` retains the original bytes.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn backup_and_migrate_file(path: &std::path::Path, app: &mut FireCraft) -> Result<bool, String> {
+    let raw = std::fs::read_to_string(path)
+        .map_err(|e| format!("Could not read snapshot for migration: {e}"))?;
+    let bak = path.with_extension("json.bak");
+    std::fs::write(&bak, &raw)
+        .map_err(|e| format!("Could not write recoverable backup: {e}"))?;
+    restore_str_with_migration(&raw, app)?;
+    let (migrated_json, _) = serialize_snapshot(app);
+    write_stored_to(path, &migrated_json)?;
+    Ok(true)
+}
+
+/// Restores `<path>` from `<path>.bak` if a migration was interrupted or failed.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn rollback_from_backup(path: &std::path::Path) -> Result<(), String> {
+    let bak = path.with_extension("json.bak");
+    let orig = std::fs::read_to_string(&bak)
+        .map_err(|e| format!("No recoverable backup found: {e}"))?;
+    write_stored_to(path, &orig)
+}
+
 /// Load the persisted snapshot and apply it. Returns `true` when a snapshot
 /// was restored (documents may or may not have been included).
 pub fn restore(app: &mut FireCraft) -> bool {
@@ -300,15 +368,7 @@ pub fn restore(app: &mut FireCraft) -> bool {
         let Some(raw) = read_stored() else {
             return false;
         };
-        let Ok(snap) = serde_json::from_str::<WorkspaceSnapshot>(&raw) else {
-            return false;
-        };
-        if snap.version != SNAPSHOT_VERSION {
-            return false;
-        }
-        apply(app, &snap);
-        set_flag_once(app, any_docs_dirty(app));
-        return true;
+        restore_str_with_migration(&raw, app).unwrap_or(false)
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -325,15 +385,20 @@ fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
     let Some(raw) = read_stored_from(path) else {
         return false;
     };
-    let Ok(snap) = serde_json::from_str::<WorkspaceSnapshot>(&raw) else {
-        return false;
-    };
-    if snap.version != SNAPSHOT_VERSION {
-        return false;
+    let is_legacy = serde_json::from_str::<serde_json::Value>(&raw)
+        .ok()
+        .and_then(|v| v.get("version").and_then(|n| n.as_u64()))
+        .is_some_and(|v| v < u64::from(SNAPSHOT_VERSION));
+    if is_legacy {
+        match backup_and_migrate_file(path, app) {
+            Ok(ok) => return ok,
+            Err(_) => {
+                let _ = rollback_from_backup(path);
+                return false;
+            }
+        }
     }
-    apply(app, &snap);
-    set_flag_once(app, any_docs_dirty(app));
-    true
+    restore_str_with_migration(&raw, app).unwrap_or(false)
 }
 
 /// Save the snapshot to storage. Returns `true` when a snapshot was written.
@@ -454,5 +519,54 @@ mod tests {
             "oversized documents must degrade to workspace-only"
         );
         assert!(json.len() <= MAX_DOC_BYTES);
+    }
+
+    #[test]
+    fn v0_snapshot_migrates_to_v1_with_defaults() {
+        let base_app = FireCraft::new(None);
+        let (v1_json, _) = serialize_snapshot(&base_app);
+        let mut val: serde_json::Value = serde_json::from_str(&v1_json).expect("parse v1");
+        let obj = val.as_object_mut().expect("object");
+        obj.insert("version".to_string(), serde_json::Value::from(0u32));
+        obj.remove("infinite_canvas");
+        obj.remove("show_guides");
+        let v0_json = serde_json::to_string(&val).expect("serialize v0");
+
+        let mut restored = FireCraft::new(None);
+        restored.infinite_canvas = true;
+        assert!(restore_str_with_migration(&v0_json, &mut restored).expect("v0 migrates"));
+        assert!(!restored.infinite_canvas);
+        assert!(restored.show_guides);
+    }
+
+    #[test]
+    fn interrupted_migration_preserves_backup_and_rolls_back() {
+        let mut app = FireCraft::new(None);
+        app.show_grid = false;
+        let path = temp_path("migrate-rollback");
+        let bak = path.with_extension("json.bak");
+
+        // Write a future-version snapshot that fails migration.
+        let (v1_json, _) = serialize_snapshot(&app);
+        let mut val: serde_json::Value = serde_json::from_str(&v1_json).expect("parse v1");
+        val.as_object_mut()
+            .expect("object")
+            .insert("version".to_string(), serde_json::Value::from(99u32));
+        let future_json = serde_json::to_string(&val).expect("serialize v99");
+        write_stored_to(&path, &future_json).expect("write v99");
+
+        let mut target = FireCraft::new(None);
+        target.show_grid = true;
+        assert!(backup_and_migrate_file(&path, &mut target).is_err());
+        // App state must remain untouched after failed migration.
+        assert!(target.show_grid);
+        // Backup must contain the exact original bytes, and rollback restores them.
+        assert_eq!(std::fs::read_to_string(&bak).expect("bak"), future_json);
+        write_stored_to(&path, "{\"corrupt\":true}").expect("simulate interrupted write");
+        rollback_from_backup(&path).expect("rollback");
+        assert_eq!(std::fs::read_to_string(&path).expect("restored"), future_json);
+
+        std::fs::remove_file(&path).ok();
+        std::fs::remove_file(&bak).ok();
     }
 }
