@@ -831,3 +831,72 @@ fn saved_fw_png_carries_native_fireworks_mkts_layers_and_text() {
         2
     );
 }
+
+#[test]
+fn animated_gif_export_encodes_all_states_with_netscape_loop() {
+    let mut doc = Document::new(64.0, 64.0);
+    doc.page_mut().states[0].delay_cs = 8;
+    let mut s2 = crate::doc::AnimationState::new("State 2");
+    s2.delay_cs = 10;
+    s2.layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(8.0, 8.0),
+            max: Vec2::new(32.0, 32.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    let mut s3 = crate::doc::AnimationState::new("State 3");
+    s3.delay_cs = 12;
+    s3.layers[0].objects.push(Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(32.0, 32.0),
+            radius: Vec2::splat(16.0),
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    doc.page_mut().states.push(s2);
+    doc.page_mut().states.push(s3);
+
+    let gif_bytes =
+        save_bytes_with_scale(&doc, std::path::Path::new("anim.gif"), 100, None)
+            .expect("animated gif encode");
+    assert!(gif_bytes.starts_with(b"GIF89a"));
+    assert!(
+        gif_bytes.windows(11).any(|w| w == b"NETSCAPE2.0"),
+        "animated GIF must embed NETSCAPE2.0 loop extension"
+    );
+    let image_descriptors = gif_bytes.iter().filter(|&&b| b == 0x2C).count();
+    assert!(
+        image_descriptors >= 3,
+        "expected >=3 GIF frames, got {image_descriptors}"
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn mp4_export_produces_valid_video_or_clear_ffmpeg_error() {
+    let mut doc = Document::new(64.0, 64.0);
+    let s2 = crate::doc::AnimationState::new("State 2");
+    doc.page_mut().states.push(s2);
+
+    match save_bytes_with_scale(&doc, std::path::Path::new("anim.mp4"), 100, None) {
+        Ok(bytes) => {
+            assert!(bytes.len() > 128);
+            assert!(
+                bytes.windows(4).any(|w| w == b"ftyp"),
+                "expected ISO BMFF ftyp box in MP4"
+            );
+        }
+        Err(msg) => {
+            assert!(
+                msg.contains("ffmpeg"),
+                "unexpected non-ffmpeg MP4 failure: {msg}"
+            );
+        }
+    }
+}

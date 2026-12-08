@@ -574,3 +574,35 @@
         );
         assert!(at.x < 100.0 && at.y < 100.0);
     }
+
+    #[test]
+    fn motion_tween_keyframes_interpolates_position_scale_and_opacity_with_easing() {
+        let mut app = FireCraft::new(None);
+        app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::new(10.0, 10.0),
+                max: Vec2::new(50.0, 50.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::BLUE),
+            None,
+        ));
+        app.select_single(Some(0));
+        app.tween_frames = 4;
+        app.tween_easing = crate::doc::EasingKind::EaseInOut;
+        app.tween_delta = Vec2::new(100.0, 0.0);
+        app.tween_end_opacity = 0.2;
+        app.anim_fps = 24;
+        app.tween_selected_keyframes();
+
+        let states = &app.doc().page().states;
+        assert_eq!(states.len(), 5, "base state + 4 generated keyframes");
+        let last_obj = states[4].layers[0]
+            .objects
+            .last()
+            .expect("final keyframe object");
+        assert!((last_obj.opacity - 0.2).abs() < 0.02);
+        let (lo, _) = last_obj.bounds().expect("bounds");
+        assert!((lo.x - 110.0).abs() < 1.0);
+    }

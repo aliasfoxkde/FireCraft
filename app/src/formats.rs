@@ -27,6 +27,8 @@ pub enum Format {
     Ico,
     Svg,
     Html,
+    Mp4,
+    Webm,
     Avif,
     Heic,
     Psd,
@@ -55,6 +57,8 @@ impl Format {
             "ico" => Format::Ico,
             "svg" => Format::Svg,
             "html" | "htm" => Format::Html,
+            "mp4" | "mpeg" | "mpg" => Format::Mp4,
+            "webm" => Format::Webm,
             "avif" | "avifs" => Format::Avif,
             "heic" | "heif" => Format::Heic,
             "psd" | "psb" => Format::Psd,
@@ -80,6 +84,8 @@ impl Format {
             "ico" => Format::Ico,
             "svg" => Format::Svg,
             "html" | "htm" => Format::Html,
+            "mp4" | "mpeg" | "mpg" => Format::Mp4,
+            "webm" => Format::Webm,
             "avif" | "avifs" => Format::Avif,
             "heic" | "heif" => Format::Heic,
             "psd" | "psb" => Format::Psd,
@@ -99,6 +105,8 @@ impl Format {
             Format::Ico => "ICO",
             Format::Svg => "SVG",
             Format::Html => "HTML5",
+            Format::Mp4 => "MP4",
+            Format::Webm => "WebM",
             Format::Avif => "AVIF",
             Format::Heic => "HEIC",
             Format::Psd => "PSD",
@@ -118,6 +126,8 @@ impl Format {
             Format::Ico => "ICO (.ico) — Windows app icon (auto-scaled ≤256×256)",
             Format::Svg => "SVG (.svg) — resolution-independent vector artwork",
             Format::Html => "HTML5 (.html) — exported web slices, links & table/CSS layout",
+            Format::Mp4 => "MP4 (.mp4) — H.264/MPEG-4 animation export across page states",
+            Format::Webm => "WebM (.webm) — VP9 animation export across page states",
             Format::Avif => "AVIF (.avif) — modern compressed image (decode roadmap)",
             Format::Heic => "HEIC (.heic) — Apple photo container (import)",
             Format::Psd => "PSD (.psd) — Photoshop layered document (import)",
@@ -136,6 +146,8 @@ impl Format {
             Format::Ico => "ico",
             Format::Svg => "svg",
             Format::Html => "html",
+            Format::Mp4 => "mp4",
+            Format::Webm => "webm",
             Format::Avif => "avif",
             Format::Heic => "heic",
             Format::Psd => "psd",
@@ -144,7 +156,17 @@ impl Format {
     }
 
     pub fn writeable(self) -> bool {
-        !matches!(self, Format::Avif | Format::Heic | Format::Psd | Format::Ai)
+        #[cfg(target_arch = "wasm32")]
+        {
+            !matches!(
+                self,
+                Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai
+            )
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            !matches!(self, Format::Avif | Format::Heic | Format::Psd | Format::Ai)
+        }
     }
     /// Formats the editor can actually encode, in dialog display order.
     pub const WRITEABLE: &'static [Format] = &[
@@ -157,6 +179,10 @@ impl Format {
         Format::Ico,
         Format::Svg,
         Format::Html,
+        #[cfg(not(target_arch = "wasm32"))]
+        Format::Mp4,
+        #[cfg(not(target_arch = "wasm32"))]
+        Format::Webm,
     ];
 }
 
@@ -185,7 +211,7 @@ pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
             doc.dirty = false;
             Ok(doc)
         }
-        Format::Avif | Format::Heic | Format::Psd | Format::Ai => Err(format!(
+        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai => Err(format!(
             "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
             format.label()
         )),
@@ -1434,6 +1460,8 @@ pub fn save_bytes_with_scale(
     match format {
         Format::Svg => Ok(export_svg(doc).into_bytes()),
         Format::Html => Ok(export_html_with_options(doc, html_opts).into_bytes()),
+        Format::Gif if doc.page().states.len() > 1 => export_animated_gif(doc, scale_pct as u32),
+        Format::Mp4 | Format::Webm => export_animation_video(doc, scale_pct as u32, format),
         _ => {
             let mut img = rasterize(doc);
             if scale_pct != 100 && scale_pct > 0 {
@@ -1463,6 +1491,8 @@ pub fn save_bytes_with_scale(
                 Format::Ico => image::ImageFormat::Ico,
                 Format::Svg
                 | Format::Html
+                | Format::Mp4
+                | Format::Webm
                 | Format::Avif
                 | Format::Heic
                 | Format::Psd
@@ -1757,3 +1787,128 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
 #[cfg(test)]
 #[path = "formats/tests.rs"]
 mod tests;
+
+/// Encode every `AnimationState` of the current page as an infinitely looping Animated GIF.
+pub fn export_animated_gif(doc: &Document, scale_pct: u32) -> Result<Vec<u8>, String> {
+    use image::codecs::gif::{GifEncoder, Repeat};
+    let page = doc.page();
+    let count = page.states.len().max(1);
+    let mut frames = Vec::with_capacity(count);
+    for s_idx in 0..count {
+        let mut frame_doc = doc.clone();
+        if let Some(st) = page.states.get(s_idx) {
+            if s_idx != page.current_state {
+                frame_doc.page_mut().layers = st.layers.clone();
+            }
+            let delay_ms = (st.delay_cs.max(2) * 10).min(60_000);
+            let mut img = rasterize(&frame_doc);
+            if scale_pct != 100 && scale_pct > 0 {
+                let sw = ((img.width() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+                let sh = ((img.height() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+                img = image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Lanczos3);
+            }
+            frames.push(image::Frame::from_parts(
+                img,
+                0,
+                0,
+                image::Delay::from_numer_denom_ms(delay_ms, 1),
+            ));
+        }
+    }
+    let mut out = Vec::new();
+    {
+        let mut encoder = GifEncoder::new(&mut out);
+        encoder
+            .set_repeat(Repeat::Infinite)
+            .map_err(|e| format!("GIF repeat failed: {e}"))?;
+        encoder
+            .encode_frames(frames)
+            .map_err(|e| format!("Animated GIF encode failed: {e}"))?;
+    }
+    Ok(out)
+}
+
+/// Encode all page `AnimationState` frames into MP4 (`H.264`) or WebM (`VP9`) using `ffmpeg`.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn export_animation_video(
+    doc: &Document,
+    scale_pct: u32,
+    format: Format,
+) -> Result<Vec<u8>, String> {
+    let page = doc.page();
+    let count = page.states.len().max(1);
+    let avg_cs: f32 = if page.states.is_empty() {
+        8.0
+    } else {
+        page.states.iter().map(|s| s.delay_cs.max(1) as f32).sum::<f32>() / count as f32
+    };
+    let fps = (100.0 / avg_cs.max(1.0)).clamp(1.0, 60.0);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let work_dir = std::env::temp_dir().join(format!("firecraft-vid-{stamp}"));
+    std::fs::create_dir_all(&work_dir)
+        .map_err(|e| format!("Could not create temp video folder: {e}"))?;
+
+    for s_idx in 0..count {
+        let mut frame_doc = doc.clone();
+        if let Some(st) = page.states.get(s_idx)
+            && s_idx != page.current_state
+        {
+            frame_doc.page_mut().layers = st.layers.clone();
+        }
+        let mut img = rasterize(&frame_doc);
+        if scale_pct != 100 && scale_pct > 0 {
+            let sw = ((img.width() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+            let sh = ((img.height() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+            img = image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Lanczos3);
+        }
+        let frame_path = work_dir.join(format!("frame_{s_idx:04}.png"));
+        img.save(&frame_path)
+            .map_err(|e| format!("Could not write frame PNG: {e}"))?;
+    }
+
+    let out_ext = format.extension();
+    let out_path = work_dir.join(format!("out.{out_ext}"));
+    let mut cmd = std::process::Command::new("ffmpeg");
+    cmd.arg("-y")
+        .arg("-framerate")
+        .arg(format!("{fps:.2}"))
+        .arg("-i")
+        .arg(work_dir.join("frame_%04d.png"))
+        .arg("-vf")
+        .arg("pad=ceil(iw/2)*2:ceil(ih/2)*2");
+    if format == Format::Webm {
+        cmd.args(["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p"]);
+    } else {
+        cmd.args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]);
+    }
+    cmd.arg(&out_path);
+    let output = cmd.output();
+    let result = match output {
+        Ok(res) if res.status.success() => std::fs::read(&out_path)
+            .map_err(|e| format!("Could not read encoded {out_ext}: {e}")),
+        Ok(res) => {
+            let stderr = String::from_utf8_lossy(&res.stderr);
+            Err(format!("ffmpeg {out_ext} export failed: {stderr}"))
+        }
+        Err(e) => Err(format!(
+            "ffmpeg not found for {out_ext} export ({e}). Install ffmpeg or export as Animated GIF (.gif)."
+        )),
+    };
+    let _ = std::fs::remove_dir_all(&work_dir);
+    result
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn export_animation_video(
+    _doc: &Document,
+    _scale_pct: u32,
+    format: Format,
+) -> Result<Vec<u8>, String> {
+    Err(format!(
+        "{} video export requires the desktop build with ffmpeg; export Animated GIF (.gif) in the browser.",
+        format.label()
+    ))
+}

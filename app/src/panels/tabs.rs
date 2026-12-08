@@ -129,6 +129,12 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 if ui.small_button("Tween 3x").clicked() {
                     app.tween_selected_across_states();
                 }
+                if ui
+                    .small_button(if app.anim_playing { "■ Stop" } else { "▶ Play" })
+                    .clicked()
+                {
+                    app.anim_playing = !app.anim_playing;
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if small_icon_cell(ui, p, icons::Icon::New, true, "New Animation State")
                         .clicked()
@@ -141,6 +147,51 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         app.duplicate_state();
                     }
                 });
+            });
+            ui.add_space(3.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Frames:").small().color(p.text_dim));
+                ui.add(egui::DragValue::new(&mut app.tween_frames).range(2..=60));
+                egui::ComboBox::from_id_salt("tween_easing_combo")
+                    .width(92.0)
+                    .selected_text(app.tween_easing.label())
+                    .show_ui(ui, |ui| {
+                        for e in crate::doc::EasingKind::ALL {
+                            if ui
+                                .selectable_label(app.tween_easing == e, e.label())
+                                .clicked()
+                            {
+                                app.tween_easing = e;
+                            }
+                        }
+                    });
+                if ui.small_button("Create Motion Tween").clicked() {
+                    app.tween_selected_keyframes();
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("FPS:").small().color(p.text_dim));
+                ui.add(egui::DragValue::new(&mut app.anim_fps).range(1..=60));
+                egui::ComboBox::from_id_salt("anim_loop_combo")
+                    .width(94.0)
+                    .selected_text(app.anim_loop_mode.label())
+                    .show_ui(ui, |ui| {
+                        for lm in crate::doc::AnimationLoopMode::ALL {
+                            if ui
+                                .selectable_label(app.anim_loop_mode == lm, lm.label())
+                                .clicked()
+                            {
+                                app.anim_loop_mode = lm;
+                            }
+                        }
+                    });
+                if ui.small_button("Export GIF").clicked() {
+                    app.export_file_as_extension("gif");
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                if ui.small_button("Export MP4").clicked() {
+                    app.export_file_as_extension("mp4");
+                }
             });
         }
         _ => {

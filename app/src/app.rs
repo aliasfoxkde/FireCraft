@@ -587,6 +587,13 @@ pub struct FireCraft {
     pub workspace_preset: &'static str,
     pub anim_playing: bool,
     pub anim_last_tick: f64,
+    pub anim_fps: u32,
+    pub anim_loop_mode: crate::doc::AnimationLoopMode,
+    pub tween_frames: usize,
+    pub tween_easing: crate::doc::EasingKind,
+    pub tween_delta: Vec2,
+    pub tween_end_opacity: f32,
+    pub tween_end_scale: f32,
     pub prop_aspect_lock: bool,
     pub new_url_input: String,
     #[allow(dead_code)]
@@ -840,6 +847,13 @@ impl FireCraft {
             workspace_preset: "Expanded Mode",
             anim_playing: false,
             anim_last_tick: 0.0,
+            anim_fps: 12,
+            anim_loop_mode: crate::doc::AnimationLoopMode::Loop,
+            tween_frames: 6,
+            tween_easing: crate::doc::EasingKind::EaseInOut,
+            tween_delta: Vec2::new(120.0, 0.0),
+            tween_end_opacity: 1.0,
+            tween_end_scale: 1.0,
             prop_aspect_lock: false,
             new_url_input: "https://github.com/aliasfoxkde/FireCraft".to_string(),
             rename_page_idx: None,
@@ -4684,7 +4698,9 @@ impl FireCraft {
             crate::formats::Format::WebP => "JPEG - Smaller File",
             crate::formats::Format::Bmp | crate::formats::Format::Tiff => "PNG32",
             crate::formats::Format::Svg | crate::formats::Format::Html => "SVG Vector",
-            crate::formats::Format::Avif
+            crate::formats::Format::Mp4
+            | crate::formats::Format::Webm
+            | crate::formats::Format::Avif
             | crate::formats::Format::Heic
             | crate::formats::Format::Psd
             | crate::formats::Format::Ai => "PNG32",

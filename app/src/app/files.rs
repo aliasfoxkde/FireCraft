@@ -146,6 +146,17 @@ impl FireCraft {
         Ok(())
     }
 
+    pub fn export_file_as_extension(&mut self, ext: &str) {
+        self.begin_file_dialog(FileMode::Export);
+        let stem = self
+            .doc()
+            .name
+            .trim_end_matches(".fw.png")
+            .trim_end_matches(".png");
+        let stem = if stem.is_empty() { "animation" } else { stem };
+        self.file_dialog_name = format!("{stem}.{ext}");
+    }
+
     pub fn export_to(&mut self, path: &Path) -> Result<(), String> {
         self.export_to_with_options(
             path,
@@ -356,6 +367,8 @@ impl FireCraft {
             crate::formats::Format::Tiff => "image/tiff",
             crate::formats::Format::Bmp => "image/bmp",
             crate::formats::Format::Ico => "image/x-icon",
+            crate::formats::Format::Mp4 => "video/mp4",
+            crate::formats::Format::Webm => "video/webm",
             _ => "image/png",
         };
         // Embedded inside a host (WebOS): iframe downloads are unreliable and the

@@ -36,6 +36,52 @@ impl FireCraft {
         self.status = "Generated 3 motion-tween animation states".to_string();
     }
 
+    /// Flash/Animate-style eased motion tweening & keyframe generation across `tween_frames`.
+    pub fn tween_selected_keyframes(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select an object to generate Motion Tween keyframes".to_string();
+            return;
+        };
+        let frames = self.tween_frames.clamp(2, 60);
+        let easing = self.tween_easing;
+        let delta = self.tween_delta;
+        let end_opacity = self.tween_end_opacity.clamp(0.05, 1.0);
+        let end_scale = self.tween_end_scale.clamp(0.1, 4.0);
+        let delay_cs = (100 / self.anim_fps.clamp(1, 60)).max(2);
+        let start_opacity = obj.opacity;
+        let orig_bounds = obj.bounds();
+        self.push_undo("Motion Tween Keyframes");
+        let page = self.doc_mut().page_mut();
+        page.sync_state();
+        let base_state = page.states[page.current_state].clone();
+        for step in 1..=frames {
+            let t = easing.eval(step as f32 / frames as f32);
+            let mut next_st = base_state.clone();
+            next_st.name = format!("KF {}", page.states.len() + 1);
+            next_st.delay_cs = delay_cs;
+            let mut tweened = obj.clone();
+            if (end_scale - 1.0).abs() > 1e-3
+                && let Some((lo, hi)) = orig_bounds
+            {
+                let c = (lo + hi) * 0.5;
+                let s = 1.0 + (end_scale - 1.0) * t;
+                let half = (hi - lo) * 0.5 * s;
+                tweened.set_bounds(c - half, c + half);
+            }
+            tweened.translate(delta * t);
+            tweened.opacity = start_opacity + (end_opacity - start_opacity) * t;
+            if let Some(first_layer) = next_st.layers.first_mut() {
+                first_layer.objects.push(tweened);
+            }
+            page.states.push(next_st);
+        }
+        self.status = format!(
+            "Generated {frames} Motion Tween keyframes ({}, {} fps)",
+            easing.label(),
+            self.anim_fps
+        );
+    }
+
     pub fn convert_selection_to_symbol(&mut self) {
         let Some(obj) = self.selected_object() else {
             self.status = "Select an object to convert to a Symbol".to_string();
