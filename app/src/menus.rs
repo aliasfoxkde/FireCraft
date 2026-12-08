@@ -522,7 +522,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     ui.separator();
                     if ui.button("Save Current").clicked() {
-                        app.status = "Saved current workspace layout".to_string();
+                        if crate::persistence::save(app) {
+                            app.status = "Saved current workspace layout".to_string();
+                        }
                         ui.close();
                     }
                 });
@@ -697,8 +699,8 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .stroke(Stroke::new(1.0, p.stroke))
                     .inner_margin(egui::Margin::symmetric(3, 4))
                     .show(ui, |ui| {
-                        ui.set_min_width(252.0);
-                        ui.set_max_width(268.0);
+                        ui.set_min_width(276.0);
+                        ui.set_max_width(296.0);
                         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
                         match menu_idx {
                             0 => file_menu(ui, app, &mut nav),
@@ -742,7 +744,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "New…", "Ctrl+N") {
         app.open_new_document_dialog();
     }
-    ui.menu_button("    New from Template  ▸", |ui| {
+    ui.menu_button("New from Template", |ui| {
         for (label, name, w, h) in [
             (
                 "Full HD Showcase (1920×1080)",
@@ -780,7 +782,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Open…", "Ctrl+O") {
         app.begin_file_dialog(FileMode::Open);
     }
-    ui.menu_button("    Open Recent  ▸", |ui| {
+    ui.menu_button("Open Recent", |ui| {
         if app.recent_files.is_empty() {
             ui.label(
                 egui::RichText::new("(No recent files)")
@@ -894,7 +896,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.redo_action();
     }
     ui.separator();
-    ui.menu_button("    Insert  ▸", |ui| {
+    ui.menu_button("Insert", |ui| {
         if ui.button("New Layer").clicked() {
             app.add_layer();
             nav.closed = true;
@@ -974,7 +976,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Preferences…", "Ctrl+U") {
         app.open_preferences_dialog();
     }
-    if nav.row(ui, p, true, "Keyboard Shortcuts…", "F1") {
+    if nav.row(ui, p, true, "Keyboard Shortcuts…", "") {
         app.open_shortcuts_dialog();
     }
 }
@@ -1111,7 +1113,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         .selected_object()
         .is_some_and(|o| matches!(o.kind, crate::doc::Shape::Group { .. }));
 
-    ui.menu_button("    Canvas  ▸", |ui| {
+    ui.menu_button("Canvas", |ui| {
         if ui.button("Image Size…").clicked() {
             app.open_image_size_dialog();
             nav.closed = true;
@@ -1122,8 +1124,19 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             nav.closed = true;
             ui.close();
         }
+        if ui.button("Trim Canvas (Ctrl+Alt+T)").clicked() {
+            app.fit_canvas_to_contents();
+            nav.closed = true;
+            ui.close();
+        }
         if ui.button("Fit Canvas (Ctrl+Alt+F)").clicked() {
             app.fit_canvas_to_contents();
+            nav.closed = true;
+            ui.close();
+        }
+        ui.separator();
+        if ui.button("Rotate Canvas 180°").clicked() {
+            app.rotate_canvas_180();
             nav.closed = true;
             ui.close();
         }
@@ -1132,8 +1145,13 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             nav.closed = true;
             ui.close();
         }
+        if ui.button("Rotate Canvas 90° CCW").clicked() {
+            app.rotate_canvas_ccw_90();
+            nav.closed = true;
+            ui.close();
+        }
     });
-    ui.menu_button("    Symbol  ▸", |ui| {
+    ui.menu_button("Symbol", |ui| {
         if ui
             .add_enabled(has_sel, egui::Button::new("Convert to Symbol… (F8)"))
             .clicked()
@@ -1152,7 +1170,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     ui.separator();
-    ui.menu_button("    Arrange  ▸", |ui| {
+    ui.menu_button("Arrange", |ui| {
         if ui
             .add_enabled(has_sel, egui::Button::new("Bring to Front (Ctrl+Shift+↑)"))
             .clicked()
@@ -1186,7 +1204,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
     });
-    ui.menu_button("    Align  ▸", |ui| {
+    ui.menu_button("Align", |ui| {
         for (op, lbl) in [
             ("left", "Align Left"),
             ("center_x", "Align Center Horizontal"),
@@ -1202,7 +1220,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
         }
     });
-    ui.menu_button("    Transform  ▸", |ui| {
+    ui.menu_button("Transform", |ui| {
         if ui
             .add_enabled(has_sel, egui::Button::new("Rotate 90° CW (Ctrl+9)"))
             .clicked()
@@ -1237,7 +1255,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     ui.separator();
-    ui.menu_button("    Combine Paths  ▸", |ui| {
+    ui.menu_button("Combine Paths", |ui| {
         for (op, lbl, needs_two) in [
             ("join", "Join Paths (Ctrl+J)", false),
             ("split", "Split Paths (Ctrl+Shift+J)", false),
@@ -1295,7 +1313,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         Some((family, _)) => format!("Font: {family}"),
         None => "Font".to_string(),
     };
-    ui.menu_button(format!("{family_label}  ▸"), |ui| {
+    ui.menu_button(&family_label, |ui| {
         ui.set_min_width(210.0);
         egui::ScrollArea::vertical()
             .id_salt("text_font_submenu")
@@ -1314,7 +1332,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         Some((_, size)) => format!("Size: {size:.0} pt"),
         None => "Size".to_string(),
     };
-    ui.menu_button(format!("{size_label}  ▸"), |ui| {
+    ui.menu_button(&size_label, |ui| {
         ui.set_min_width(120.0);
         egui::ScrollArea::vertical()
             .id_salt("text_size_submenu")
@@ -1451,7 +1469,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ui.separator();
     nav.info_row(ui, p, "Add live filter (edit values in Properties):");
     ui.add_enabled_ui(has_sel, |ui| {
-        ui.menu_button("Adjust Color  ▸", |ui| {
+        ui.menu_button("Adjust Color", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Brightness / Contrast").clicked() {
                 app.add_live_effect(LiveEffect::ColorAdjust {
@@ -1479,7 +1497,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         });
-        ui.menu_button("Blur  ▸", |ui| {
+        ui.menu_button("Blur", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Gaussian Blur…").clicked() {
                 app.add_live_effect(LiveEffect::GaussianBlur {
@@ -1493,14 +1511,14 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         });
-        ui.menu_button("Sharpen  ▸", |ui| {
+        ui.menu_button("Sharpen", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Unsharp Mask (Bitmap)").clicked() {
                 app.run_bitmap_filter(Tool::Sharpen);
                 ui.close();
             }
         });
-        ui.menu_button("Shadow and Glow  ▸", |ui| {
+        ui.menu_button("Shadow and Glow", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Drop Shadow").clicked() {
                 app.add_live_effect(LiveEffect::DropShadow {
@@ -1531,7 +1549,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         });
-        ui.menu_button("Bevel and Emboss  ▸", |ui| {
+        ui.menu_button("Bevel and Emboss", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Inner Bevel").clicked() {
                 app.add_live_effect(LiveEffect::Bevel {
@@ -1580,7 +1598,7 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     ui.separator();
     for pid in crate::app::PanelId::ALL {
-        let mut active = app.show_right_dock && app.is_panel_open(pid);
+        let mut active = app.is_panel_visible(pid);
         if nav.check_row(ui, p, &mut active, pid.title(), pid.shortcut()) {
             app.full_screen_canvas = false;
             app.show_right_dock = true;

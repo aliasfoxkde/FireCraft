@@ -69,7 +69,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("styles_panel_scroll")
-                .max_height(132.0)
+                .max_height((ui.available_height() - 4.0).clamp(48.0, 180.0))
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);

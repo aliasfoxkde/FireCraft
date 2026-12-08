@@ -2,7 +2,6 @@ use super::*;
 
 /// Intelligence tab: AI Assistant, Memory/RAG & Knowledge, Third-Party MCP & Local API
 /// (with interactive `/docs` webhook explorer), and SDK Documentation/Reference.
-#[allow(dead_code)]
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
     let p = app.palette;
@@ -39,8 +38,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.ai_chat_open = !app.ai_chat_open;
         }
         egui::ComboBox::from_id_salt("ai_more_menu")
-            .width(196.0)
-            .selected_text("More ▾")
+            .width(120.0)
+            .selected_text("More")
             .show_ui(ui, |ui| {
                 ui.label(
                     RichText::new("AI ASSISTANT")

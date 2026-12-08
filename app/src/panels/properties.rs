@@ -565,13 +565,21 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         );
                                     });
                                 if ui
-                                    .selectable_label(*bold, RichText::new("B").strong())
+                                    .add(
+                                        egui::Button::new(RichText::new("B").strong())
+                                            .selected(*bold),
+                                    )
+                                    .on_hover_text("Toggle Bold (Ctrl+B)")
                                     .clicked()
                                 {
                                     app.toggle_selected_text_bold();
                                 }
                                 if ui
-                                    .selectable_label(*italic, RichText::new("I").italics())
+                                    .add(
+                                        egui::Button::new(RichText::new("I").italics())
+                                            .selected(*italic),
+                                    )
+                                    .on_hover_text("Toggle Italic (Ctrl+I)")
                                     .clicked()
                                 {
                                     app.toggle_selected_text_italic();

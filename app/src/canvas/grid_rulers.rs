@@ -52,7 +52,7 @@ pub(super) fn draw_rulers(
     unit: crate::app::RulerUnit,
     dpi: f32,
 ) {
-    const RULER: f32 = 16.0;
+    const RULER: f32 = 22.0;
     let strip_h = Rect::from_min_max(
         pos2(rect.left(), rect.top()),
         pos2(rect.right(), rect.top() + RULER),

@@ -746,6 +746,15 @@ fn cs6_color_button(
 
 pub fn color_mixer_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    egui::ScrollArea::vertical()
+        .id_salt("color_mixer_scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            color_mixer_panel_inner(ui, app, p);
+        });
+}
+
+fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Fill:").small().color(p.text_dim));
         let mut fill_c = app.fill;

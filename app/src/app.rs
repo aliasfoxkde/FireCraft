@@ -306,7 +306,7 @@ impl PanelId {
             PanelId::States => "Shift+F2",
             PanelId::History => "Shift+F10",
             PanelId::Styles => "Ctrl+F11",
-            PanelId::DocumentLibrary => "F11",
+            PanelId::DocumentLibrary => "Shift+F11",
             PanelId::Url => "Alt+Shift+F10",
             PanelId::ColorMixer => "Shift+F9",
             PanelId::Swatches => "Ctrl+F9",
@@ -1395,6 +1395,16 @@ impl FireCraft {
     #[allow(dead_code)]
     pub fn is_panel_open(&self, id: PanelId) -> bool {
         self.panel_groups.iter().any(|g| g.tabs.contains(&id))
+    }
+
+    /// True when `id` is the active tab of an uncollapsed panel group in the visible right dock.
+    pub fn is_panel_visible(&self, id: PanelId) -> bool {
+        !self.full_screen_canvas
+            && self.show_right_dock
+            && self
+                .panel_groups
+                .iter()
+                .any(|g| !g.collapsed && g.tabs.get(g.active_tab) == Some(&id))
     }
 
     #[allow(dead_code)]
@@ -5187,7 +5197,22 @@ impl FireCraft {
     pub fn rotate_canvas_90(&mut self) {
         let (w, h) = (self.doc().page().width, self.doc().page().height);
         self.resize_canvas(h, w);
-        self.status = "Rotated canvas 90°".to_string();
+        self.status = "Rotated canvas 90° CW".to_string();
+    }
+
+    pub fn rotate_canvas_ccw_90(&mut self) {
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
+        self.resize_canvas(h, w);
+        self.status = "Rotated canvas 90° CCW".to_string();
+    }
+
+    pub fn rotate_canvas_180(&mut self) {
+        self.push_undo("Rotate Canvas 180°");
+        self.select_all();
+        self.rotate_90();
+        self.rotate_90();
+        self.clear_selection();
+        self.status = "Rotated canvas 180°".to_string();
     }
 
     pub fn estimated_export_kb(&self) -> usize {
@@ -5780,6 +5805,46 @@ impl FireCraft {
     pub fn fit_in_window(&mut self) {
         self.apply_fit();
         self.status = "Fit in window".to_string();
+    }
+
+    pub fn fit_selection_in_window(&mut self) {
+        let mut min = Vec2::splat(f32::INFINITY);
+        let mut max = Vec2::splat(f32::NEG_INFINITY);
+        let mut found = false;
+        let indices: Vec<usize> = if !self.selected_set.is_empty() {
+            self.selected_set.clone()
+        } else {
+            self.selected.into_iter().collect()
+        };
+        for idx in indices {
+            if let Some((lo, hi)) = self
+                .doc()
+                .page()
+                .layers
+                .get(self.selected_layer)
+                .and_then(|l| l.objects.get(idx))
+                .and_then(|o| o.bounds())
+            {
+                min = min.min(lo);
+                max = max.max(hi);
+                found = true;
+            }
+        }
+        if !found {
+            self.fit_in_window();
+            return;
+        }
+        let bw = (max.x - min.x).max(16.0);
+        let bh = (max.y - min.y).max(16.0);
+        let (cw, ch) = (self.canvas_size.x.max(1.0), self.canvas_size.y.max(1.0));
+        let zoom = ((cw * 0.80) / bw).min((ch * 0.80) / bh);
+        self.set_zoom(zoom);
+        let page = self.doc().page();
+        let sel_center = (min + max) * 0.5;
+        let page_center = Vec2::new(page.width * 0.5, page.height * 0.5);
+        let doc = self.doc_mut();
+        doc.pan = (page_center - sel_center) * doc.zoom;
+        self.status = "Fit selection in window".to_string();
     }
 
     /// Fit the page once the live canvas rect is known (first frame after a demo/open).
