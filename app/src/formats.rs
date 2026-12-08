@@ -1557,10 +1557,17 @@ fn extract_firecraft_payload(png: &[u8]) -> Option<Vec<u8>> {
     if png.len() < 8 || &png[..8] != b"\x89PNG\r\n\x1a\n" {
         return None;
     }
+    const MAX_ITXT_PAYLOAD: usize = 64 * 1024 * 1024;
     let mut off = 8usize;
     while off + 12 <= png.len() {
         let len = u32::from_be_bytes([png[off], png[off + 1], png[off + 2], png[off + 3]]) as usize;
-        if off + 12 + len > png.len() {
+        if len > MAX_ITXT_PAYLOAD {
+            break;
+        }
+        let Some(end) = off.checked_add(12).and_then(|v| v.checked_add(len)) else {
+            break;
+        };
+        if end > png.len() {
             break;
         }
         let ty = &png[off + 4..off + 8];

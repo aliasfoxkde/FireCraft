@@ -483,3 +483,86 @@ fn raster_export_applies_blend_mode_and_color_adjust() {
     // Difference against white (255,255,255) yields (55, 155, 205)
     assert_eq!(px, image::Rgba([55, 155, 205, 255]));
 }
+
+#[test]
+fn itxt_corpus_round_trip_and_malformed_cases() {
+    use crate::doc::{AnimationState, CowPixels, Layer, LiveEffect, SymbolDef};
+
+    let mut doc = Document::new(120.0, 80.0);
+    doc.page_mut().layers.push(Layer::web_layer());
+    doc.page_mut().states.push(AnimationState::new("State 2"));
+
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(8.0, 8.0),
+            max: Vec2::new(48.0, 48.0),
+            corner_radius: 4.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(40, 120, 220)),
+        Some(Color32::WHITE),
+    );
+    rect.effects.push(LiveEffect::DropShadow {
+        distance: 4.0,
+        angle_deg: 45.0,
+        blur: 6.0,
+        color: Color32::from_black_alpha(128),
+        enabled: true,
+    });
+    let text = Obj::new(
+        Shape::Text {
+            at: Vec2::new(12.0, 56.0),
+            text: "Corpus".to_string(),
+            size: 14.0,
+            bold: true,
+            italic: false,
+            font_family: "Liberation Sans".to_string(),
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+    let img_obj = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(64.0, 10.0),
+            pixels: CowPixels::from(vec![255; 16]),
+            size: Vec2::new(2.0, 2.0),
+            pixel_size: Vec2::new(2.0, 2.0),
+        },
+        None,
+        None,
+    );
+    doc.page_mut().layers[0]
+        .objects
+        .extend([rect, text, img_obj]);
+    doc.symbols.push(SymbolDef {
+        id: 1,
+        name: "ButtonSym".to_string(),
+        kind: "Button".to_string(),
+        objects: vec![],
+    });
+    doc.pages
+        .push(crate::doc::Page::new("Page 2", 64.0, 64.0));
+
+    let png_bytes = save_bytes(&doc, Path::new("corpus.fw.png")).expect("layered iTXt PNG encode");
+    let decoded = open_bytes(Path::new("corpus.fw.png"), &png_bytes).expect("layered iTXt decode");
+    assert_eq!(decoded.pages.len(), 2);
+    assert_eq!(decoded.pages[0].states.len(), 2);
+    assert_eq!(decoded.pages[0].layers[0].objects.len(), 3);
+    assert_eq!(decoded.symbols.len(), 1);
+
+    // Malformed iTXt JSON falls back to flat PNG raster import without panicking.
+    let flat_only = save_bytes(&doc, Path::new("flat.png")).expect("flat png");
+    let corrupt_only =
+        embed_firecraft_payload_bytes(&flat_only, b"{not valid json").expect("embed corrupt");
+    let fallback = open_bytes(Path::new("corrupt.png"), &corrupt_only)
+        .expect("fallback to flat raster bitmap");
+    assert_eq!(fallback.pages[0].layers[0].objects.len(), 1);
+    assert!(matches!(
+        fallback.pages[0].layers[0].objects[0].kind,
+        Shape::Bitmap { .. }
+    ));
+
+    // Oversized / wrapped iTXt length is ignored safely without panicking.
+    assert!(extract_firecraft_payload(&png_bytes[..16]).is_none());
+    assert!(open_bytes(Path::new("truncated.png"), &png_bytes[..16]).is_err());
+}
