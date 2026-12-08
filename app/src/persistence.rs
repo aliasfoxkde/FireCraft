@@ -57,6 +57,46 @@ struct WorkspaceSnapshot {
     active_doc: usize,
 }
 
+/// True when `doc` is an unmodified, empty canvas with no objects, guides,
+/// symbols, styles, extra pages/states, or backing file path.
+pub(crate) fn is_untouched_blank_doc(doc: &Document) -> bool {
+    !doc.dirty
+        && doc.file_path.is_none()
+        && doc.pages.len() == 1
+        && doc.pages[0].states.len() <= 1
+        && doc.pages[0].layers.iter().all(|l| l.objects.is_empty())
+        && doc.pages[0].guides_h.is_empty()
+        && doc.pages[0].guides_v.is_empty()
+}
+
+/// Collapse redundant untouched blank tabs so stale multi-tab blank sessions
+/// cannot accumulate across reloads.
+fn normalized_documents(docs: &[Document], active_doc: usize) -> (Vec<Document>, usize) {
+    if docs.is_empty() {
+        return (Vec::new(), 0);
+    }
+    let clamped_active = active_doc.min(docs.len() - 1);
+    if docs.iter().all(is_untouched_blank_doc) {
+        let mut single = docs[clamped_active].clone();
+        if single.name.starts_with("Untitled-") {
+            single.name = "Untitled-1.fw.png".to_string();
+        }
+        return (vec![single], 0);
+    }
+    let mut kept = Vec::with_capacity(docs.len());
+    let mut new_active = 0;
+    for (idx, doc) in docs.iter().enumerate() {
+        if is_untouched_blank_doc(doc) {
+            continue;
+        }
+        if idx == clamped_active {
+            new_active = kept.len();
+        }
+        kept.push(doc.clone());
+    }
+    (kept, new_active)
+}
+
 /// Applies a snapshot to the app. Returns `Ok(false)` when the snapshot was
 /// discarded in full (version mismatch); partial application is never
 /// attempted.
@@ -79,16 +119,21 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.snap_to_grid = snap.snap_to_grid;
     app.snap_to_objects = snap.snap_to_objects;
     app.infinite_canvas = snap.infinite_canvas;
+    app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
         return;
     }
-    app.open_docs = snap.documents.clone();
-    let active = snap.active_doc.min(app.open_docs.len().saturating_sub(1));
+    let (normalized, active) = normalized_documents(&snap.documents, snap.active_doc);
+    app.open_docs = normalized;
     app.active_doc = active;
     let active_doc = app.open_docs[active].clone();
     app.doc = active_doc;
-    app.doc_tab_history = vec![active];
+    app.floating_doc_tabs.clear();
+    app.doc_tab_history = std::iter::once(active)
+        .chain((0..app.open_docs.len()).filter(|&i| i != active))
+        .collect();
+    app.pending_fit = true;
     app.selected = None;
     app.selected_set.clear();
     app.selected_path_nodes.clear();
@@ -123,6 +168,7 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
     })
     .unwrap_or_default();
 
+    let (documents, active_doc) = normalized_documents(&app.open_docs, app.active_doc);
     let full_json = serde_json::to_string(&WorkspaceSnapshot {
         version: SNAPSHOT_VERSION,
         theme_mode: app.theme_mode,
@@ -142,8 +188,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
-        documents: app.open_docs.clone(),
-        active_doc: app.active_doc,
+        documents,
+        active_doc,
     })
     .unwrap_or_default();
 
@@ -338,6 +384,7 @@ fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
 
 /// Save the snapshot to storage. Returns `true` when a snapshot was written.
 pub fn save(app: &mut FireCraft) -> bool {
+    app.sync_active_doc_slot();
     let (json, documents_skipped) = serialize_snapshot(app);
     match write_stored(&json) {
         Ok(()) => {
@@ -454,5 +501,54 @@ mod tests {
             "oversized documents must degrade to workspace-only"
         );
         assert!(json.len() <= MAX_DOC_BYTES);
+    }
+
+    #[test]
+    fn restore_collapses_stray_untouched_blank_tabs_to_one() {
+        let mut app = FireCraft::new(None);
+        app.new_document_tab(1920.0, 1080.0);
+        app.new_document_tab(1920.0, 1080.0);
+        assert_eq!(app.open_docs.len(), 3);
+
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snap: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
+        assert_eq!(snap.documents.len(), 1);
+        assert_eq!(snap.documents[0].name, "Untitled-1.fw.png");
+
+        // Even if an older localStorage snapshot already saved 3 blank tabs, restore heals it.
+        let mut legacy_snap = snap;
+        let mut b2 = Document::new(1920.0, 1080.0);
+        b2.name = "Untitled-2.fw.png".to_string();
+        let mut b3 = Document::new(1920.0, 1080.0);
+        b3.name = "Untitled-3.fw.png".to_string();
+        legacy_snap.documents.push(b2);
+        legacy_snap.documents.push(b3);
+        legacy_snap.active_doc = 1;
+
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &legacy_snap);
+        assert_eq!(restored.open_docs.len(), 1);
+        assert_eq!(restored.active_doc, 0);
+        assert_eq!(restored.doc.name, "Untitled-1.fw.png");
+    }
+
+    #[test]
+    fn restore_prunes_stray_blank_tabs_around_real_work() {
+        let mut app = FireCraft::new(None);
+        app.create_template_document("Full_HD_1080p_Showcase", 1920.0, 1080.0);
+        // Template replaces the single untouched blank tab instead of leaving 2 tabs.
+        assert_eq!(app.open_docs.len(), 1);
+        assert_eq!(app.doc.name, "Full_HD_1080p_Showcase.fw.png");
+
+        // Adding a stray blank tab alongside real work prunes only the stray blank tab on restore.
+        app.new_document_tab(1920.0, 1080.0);
+        assert_eq!(app.open_docs.len(), 2);
+        let (json, _) = serialize_snapshot(&app);
+        let snap: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snap);
+        assert_eq!(restored.open_docs.len(), 1);
+        assert_eq!(restored.doc.name, "Full_HD_1080p_Showcase.fw.png");
     }
 }
