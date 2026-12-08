@@ -48,7 +48,7 @@ Each adapter validates protocol data and delegates. No adapter may bypass the tr
 
 ### Local
 - No listener by default.
-- MCP stdio is preferred for local agent hosts.
+- MCP stdio is preferred for local agent hosts. It is a process transport, not a sandbox: restrict process permissions, operation scopes and approved file roots.
 - Optional HTTP binds only to loopback, has revocable high-entropy credentials, strict Origin/Host checks and DNS-rebinding protection.
 - Use OS credential storage. Do not treat localhost as permission.
 - Show enablement, connected clients, granted scopes and revocation.

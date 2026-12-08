@@ -230,3 +230,8 @@ The server is not always-on: local-first desktop apps keep network listeners dis
 - **API threat model:** OWASP API Security Top 10 2023 highlights broken object-level authorization and broken authentication as primary API risks: https://owasp.org/API-Security/editions/2023/en/0x11-t10/
 
 The standard is not a reason to build a custom authorization server. Prefer an established identity provider and keep the application API/MCP process as a resource server that validates and enforces the resulting grant.
+
+
+### Note on the supplied OxyBrush rating
+
+The “architecture 8/10” label for OxyBrush was supplied by the maintainer as a reference assessment. This audit does not independently assign or certify a numeric architecture score. The findings focus on observable, reusable design practices in its repository: capability declarations, WASM execution limits, validated result application, undo grouping, preview/cancel semantics, plugin versioning and release-specific manual acceptance.

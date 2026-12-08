@@ -70,7 +70,7 @@ Network listeners are **off by default**.
 
 - The UI and in-process SDK do not need an HTTP server just to call application operations.
 - Local CLI can invoke the operation contract directly or connect to an explicitly enabled local daemon.
-- A local MCP integration should prefer stdio launched by the host. Do not start a background network listener merely because MCP support exists.
+- A local MCP integration should prefer stdio launched by the host. Do not start a background network listener merely because MCP support exists. Stdio inherits the launched process's OS permissions and is not itself a sandbox; apply the same operation scopes and approved filesystem-root restrictions.
 - When the user explicitly enables local HTTP integration, bind only to loopback (127.0.0.1 and/or ::1), not all interfaces.
 - Require a high-entropy, revocable, process- or installation-scoped credential even on loopback. Do not treat loopback as authorization.
 - Validate Origin and Host, reject unexpected origins, constrain CORS to configured clients, and defend against DNS rebinding and cross-origin browser requests.
