@@ -229,4 +229,46 @@ mod tests {
         let core_sess = a.session().to_core_session();
         assert_eq!(core_sess.document().pages.len(), 1);
     }
+
+    #[test]
+    fn cross_surface_command_conformance_across_mcp_webos_and_registry() {
+        let mut reg_app = FireCraft::new(None);
+        let mut mcp_app = FireCraft::new(None);
+        let mut webos_app = FireCraft::new(None);
+
+        // Unknown command rejects consistently across Registry, MCP, and WebOS.
+        assert!(matches!(
+            CommandRegistry::execute(&mut reg_app, "nonexistent.op"),
+            Err(CommandError::UnknownCommand(_))
+        ));
+        assert!(mcp::execute_catalog_command(&mut mcp_app, "nonexistent.op").is_err());
+        let webos_err = webos_app.apply_host_request(&crate::host_client::HostRequest {
+            request_id: Some("r1".into()),
+            message_type: crate::host_client::HostRequestType::Apply,
+            document_bytes: None,
+            apply_name: Some("nonexistent.op".into()),
+            apply_payload: None,
+        });
+        assert!(!webos_err.ok);
+
+        // Known document mutation executes identically across all surfaces.
+        CommandRegistry::execute(&mut reg_app, "autoshape.star").expect("reg star");
+        mcp::execute_catalog_command(&mut mcp_app, "autoshape.star").expect("mcp star");
+        let webos_ok = webos_app.apply_host_request(&crate::host_client::HostRequest {
+            request_id: Some("r2".into()),
+            message_type: crate::host_client::HostRequestType::Apply,
+            document_bytes: None,
+            apply_name: Some("autoshape.star".into()),
+            apply_payload: None,
+        });
+        assert!(webos_ok.ok);
+        assert_eq!(
+            reg_app.doc().total_objects_on_page(),
+            mcp_app.doc().total_objects_on_page()
+        );
+        assert_eq!(
+            reg_app.doc().total_objects_on_page(),
+            webos_app.doc().total_objects_on_page()
+        );
+    }
 }

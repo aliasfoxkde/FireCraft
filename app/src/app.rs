@@ -4832,7 +4832,7 @@ impl FireCraft {
     /// bridge command the WebOS probe drives; any other catalog command runs through the
     /// canonical registry (same commands the CLI/MCP/palette use) and ignores the payload.
     #[cfg(any(target_arch = "wasm32", test))]
-    fn apply_host_request(
+    pub(crate) fn apply_host_request(
         &mut self,
         request: &crate::host_client::HostRequest,
     ) -> crate::host_client::HostReply {

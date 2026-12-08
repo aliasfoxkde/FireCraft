@@ -19,6 +19,7 @@ mod harness;
 #[cfg(any(target_arch = "wasm32", test))]
 mod host_client;
 mod icons;
+mod jobs;
 mod layout;
 mod mcp;
 mod menus;
