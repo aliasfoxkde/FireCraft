@@ -278,6 +278,29 @@ pub(crate) fn copy_browser_png(png_bytes: &[u8]) -> bool {
     fc_write_clipboard_png(png_bytes)
 }
 
+/// Open generated HTML in a new browser tab (or download on mobile if popups are blocked),
+/// avoiding `std::env::temp_dir()` which panics on `wasm32-unknown-unknown`.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn open_browser_html_preview(html: &str, filename: &str) -> Result<bool, String> {
+    let window = web_sys::window().ok_or_else(|| "No browser window is available".to_string())?;
+    let parts = js_sys::Array::new();
+    parts.push(&wasm_bindgen::JsValue::from_str(html));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type("text/html;charset=utf-8");
+    let blob = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options)
+        .map_err(|_| "Could not build HTML preview blob".to_string())?;
+    let url = web_sys::Url::create_object_url_with_blob(&blob)
+        .map_err(|_| "Could not create preview URL".to_string())?;
+    match window.open_with_url_and_target(&url, "_blank") {
+        Ok(Some(_)) => Ok(true),
+        _ => {
+            let _ = web_sys::Url::revoke_object_url(&url);
+            download_browser_file(filename, "text/html;charset=utf-8", html.as_bytes())?;
+            Ok(false)
+        }
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn queue_browser_file(mode: app::FileMode, name: String, bytes: Vec<u8>) {
     BROWSER_FILE_QUEUE.with(|queue| queue.borrow_mut().push((mode, name, bytes)));

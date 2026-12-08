@@ -1971,10 +1971,7 @@ fn paint_gradient(
     let clip = painter.clip_rect();
     for i in 0..steps {
         let t = (i as f32 + 0.5) / steps as f32;
-        let color = gradient
-            .start
-            .lerp_to_gamma(gradient.end, gradient.t_at(Vec2::new(0.5, t)))
-            .gamma_multiply(alpha);
+        let color = gradient.sample(Vec2::new(0.5, t)).gamma_multiply(alpha);
         let y0 = bounds.top() + bounds.height() * (i as f32 / steps as f32);
         let y1 = bounds.top() + bounds.height() * ((i + 1) as f32 / steps as f32) + 0.6;
         let band = Rect::from_min_max(
@@ -2005,10 +2002,7 @@ fn paint_gradient_mesh(
             (point.x - bounds.left()) / width,
             (point.y - bounds.top()) / height,
         );
-        let color = gradient
-            .start
-            .lerp_to_gamma(gradient.end, gradient.t_at(normalized))
-            .gamma_multiply(alpha);
+        let color = gradient.sample(normalized).gamma_multiply(alpha);
         mesh.colored_vertex(*point, color);
     }
     for [a, b, c] in triangles {
@@ -2591,7 +2585,32 @@ fn draw_obj(
             let a = to_screen(origin, zoom, *min);
             let b = to_screen(origin, zoom, *max);
             let r = Rect::from_min_max(a.min(b), a.max(b));
-            if *radial {
+            if let Some(grad) = obj.gradient {
+                let grid = 14usize;
+                let mut pts = Vec::with_capacity((grid + 1) * (grid + 1));
+                let mut tris = Vec::with_capacity(grid * grid * 2);
+                for gy in 0..=grid {
+                    let fy = gy as f32 / grid as f32;
+                    for gx in 0..=grid {
+                        let fx = gx as f32 / grid as f32;
+                        pts.push(pos2(
+                            r.left() + r.width() * fx,
+                            r.top() + r.height() * fy,
+                        ));
+                    }
+                }
+                for gy in 0..grid {
+                    for gx in 0..grid {
+                        let i0 = gy * (grid + 1) + gx;
+                        let i1 = i0 + 1;
+                        let i2 = i0 + (grid + 1);
+                        let i3 = i2 + 1;
+                        tris.push([i0, i1, i3]);
+                        tris.push([i0, i3, i2]);
+                    }
+                }
+                paint_gradient_mesh(painter, r, &pts, &tris, grad, alpha);
+            } else if *radial {
                 // Concentric circles must stay inside the object: without this clip a radial
                 // gradient paints a disc over neighbouring objects and outside page bounds.
                 let radial_painter = painter.with_clip_rect(r.intersect(painter.clip_rect()));
@@ -3126,6 +3145,13 @@ fn draw_obj(
             [start_screen, end_screen],
             Stroke::new(1.5, app.palette.accent),
         );
+        let stop_count = gradient.active_stop_count();
+        for si in 1..stop_count.saturating_sub(1) {
+            let stop = gradient.stop_at(si);
+            let pt = start_screen.lerp(end_screen, stop.offset);
+            painter.circle_filled(pt, 4.0, Color32::WHITE);
+            painter.circle_filled(pt, 2.5, stop.color);
+        }
         for (point, color) in [(start_screen, gradient.start), (end_screen, gradient.end)] {
             painter.circle_filled(point, 6.0, Color32::WHITE);
             painter.circle_filled(point, 4.0, color);

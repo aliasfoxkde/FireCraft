@@ -382,12 +382,14 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
     let mut open = app.show_html_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
+    let max_w = (app.ctx.content_rect().width() - 24.0).clamp(240.0, 440.0);
     egui::Window::new("HTML Setup")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
-        .default_width(440.0)
+        .default_width(max_w)
+        .max_width(max_w)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(

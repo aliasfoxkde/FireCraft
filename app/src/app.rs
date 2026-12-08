@@ -764,6 +764,8 @@ pub struct FireCraft {
     pub clipboard_image_hash: Option<(u32, u32, u64)>,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
+    /// Selected stop index in the Properties inspector gradient ramp editor.
+    pub selected_gradient_stop: usize,
     pub last_effect: Option<LiveEffect>,
     pub ai_base_url: String,
     pub ai_model: String,
@@ -1019,6 +1021,7 @@ impl FireCraft {
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
             bitmap_selection: None,
+            selected_gradient_stop: 0,
             last_effect: None,
             ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")
                 .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
@@ -4971,15 +4974,34 @@ impl FireCraft {
 
     pub fn preview_in_browser(&mut self) {
         let html = crate::formats::export_html_with_options(self.doc(), &self.html_setup);
-        let path =
-            std::env::temp_dir().join(format!("firecraft_preview{}", self.html_setup.extension));
-        match std::fs::write(&path, html) {
-            Ok(()) => {
-                open_in_default_app(&path);
-                self.status = format!("Opened browser preview: {}", path.display());
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = std::env::temp_dir()
+                .join(format!("firecraft_preview{}", self.html_setup.extension));
+            match std::fs::write(&path, html) {
+                Ok(()) => {
+                    open_in_default_app(&path);
+                    self.status = format!("Opened browser preview: {}", path.display());
+                }
+                Err(e) => {
+                    self.status = format!("Preview failed: {e}");
+                }
             }
-            Err(e) => {
-                self.status = format!("Preview failed: {e}");
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let filename = format!("firecraft_preview{}", self.html_setup.extension);
+            match crate::open_browser_html_preview(&html, &filename) {
+                Ok(true) => {
+                    self.status = "Opened HTML preview in a new browser tab".to_string();
+                }
+                Ok(false) => {
+                    self.status =
+                        format!("Popup blocked — downloaded {filename} for browser preview");
+                }
+                Err(e) => {
+                    self.status = format!("Preview failed: {e}");
+                }
             }
         }
     }
@@ -5007,18 +5029,36 @@ impl FireCraft {
 
     pub fn print_document(&mut self) {
         let html = self.build_print_html();
-        let path = std::env::temp_dir().join("firecraft_print.html");
-        match std::fs::write(&path, html) {
-            Ok(()) => {
-                open_in_default_app(&path);
-                self.status = format!(
-                    "Sent {} to print preview ({})",
-                    self.doc().name,
-                    self.page_setup.paper.label()
-                );
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = std::env::temp_dir().join("firecraft_print.html");
+            match std::fs::write(&path, html) {
+                Ok(()) => {
+                    open_in_default_app(&path);
+                    self.status = format!(
+                        "Sent {} to print preview ({})",
+                        self.doc().name,
+                        self.page_setup.paper.label()
+                    );
+                }
+                Err(e) => {
+                    self.status = format!("Print setup failed: {e}");
+                }
             }
-            Err(e) => {
-                self.status = format!("Print setup failed: {e}");
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            match crate::open_browser_html_preview(&html, "firecraft_print.html") {
+                Ok(_) => {
+                    self.status = format!(
+                        "Opened print preview for {} ({})",
+                        self.doc().name,
+                        self.page_setup.paper.label()
+                    );
+                }
+                Err(e) => {
+                    self.status = format!("Print setup failed: {e}");
+                }
             }
         }
     }

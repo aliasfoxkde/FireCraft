@@ -720,26 +720,44 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     });
 
-                    // Gradient fill editor (styles with gradient_end create these automatically).
+                    // Enhanced multi-stop gradient fill editor (Linear, Radial, Reflected, Diamond, presets, angle, stops).
                     if !is_bitmap_or_slice {
-                        ui.horizontal(|ui| {
-                            if let Some(g) = obj.gradient {
+                        if let Some(mut g) = obj.gradient {
+                            g.normalize_stops();
+                            let stop_count = g.active_stop_count();
+                            app.selected_gradient_stop = app.selected_gradient_stop.min(stop_count.saturating_sub(1));
+                            let mut grad_changed = false;
+
+                            ui.horizontal(|ui| {
                                 ui.label(RichText::new("Gradient:").small().color(p.text_dim));
-                                let mut start = g.start;
-                                let mut end = g.end;
-                                let mut changed = false;
-                                if cs6_color_button(ui, "prop_grad_start", p, &mut start, None) {
-                                    changed = true;
-                                }
-                                ui.label(RichText::new("→").small().color(p.text_dim));
-                                if cs6_color_button(ui, "prop_grad_end", p, &mut end, None) {
-                                    changed = true;
-                                }
-                                if changed {
-                                    let mut gradient = g;
-                                    gradient.start = start;
-                                    gradient.end = end;
-                                    app.set_selected_gradient(Some(gradient));
+                                egui::ComboBox::from_id_salt("prop_grad_kind")
+                                    .width(78.0)
+                                    .selected_text(g.kind.label())
+                                    .show_ui(ui, |ui| {
+                                        for kind in crate::doc::GradientKind::all() {
+                                            if ui.selectable_label(g.kind == kind, kind.label()).clicked() {
+                                                g.kind = kind;
+                                                grad_changed = true;
+                                            }
+                                        }
+                                    });
+                                ui.menu_button("Presets", |ui| {
+                                    for (name, preset) in GradientFill::presets() {
+                                        if ui.button(name).clicked() {
+                                            let prev_start = g.start_pos;
+                                            let prev_end = g.end_pos;
+                                            g = preset;
+                                            g.start_pos = prev_start;
+                                            g.end_pos = prev_end;
+                                            app.selected_gradient_stop = 0;
+                                            grad_changed = true;
+                                            ui.close();
+                                        }
+                                    }
+                                });
+                                if ui.small_button("⇄").on_hover_text("Reverse gradient stops").clicked() {
+                                    g.reverse();
+                                    grad_changed = true;
                                 }
                                 if ui
                                     .small_button("Remove")
@@ -748,16 +766,149 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 {
                                     app.set_selected_gradient(None);
                                 }
-                            } else if ui
-                                .small_button("+ Gradient")
-                                .on_hover_text("Use a linear start→end gradient as this object's fill")
-                                .clicked()
-                            {
-                                let start = obj.fill.unwrap_or(app.fill);
-                                let end = obj.stroke.unwrap_or(app.stroke);
-                                app.set_selected_gradient(Some(GradientFill::new(start, end)));
+                            });
+
+                            // Live multi-stop ramp bar with clickable stop thumbs.
+                            ui.horizontal(|ui| {
+                                let (ramp_rect, ramp_resp) = ui.allocate_exact_size(
+                                    Vec2::new(152.0, 16.0),
+                                    egui::Sense::click(),
+                                );
+                                let painter = ui.painter();
+                                let segs = 32usize;
+                                for s in 0..segs {
+                                    let t0 = s as f32 / segs as f32;
+                                    let t1 = (s + 1) as f32 / segs as f32;
+                                    let col = g.sample_t((t0 + t1) * 0.5);
+                                    let seg_r = egui::Rect::from_min_max(
+                                        egui::pos2(ramp_rect.left() + ramp_rect.width() * t0, ramp_rect.top()),
+                                        egui::pos2(ramp_rect.left() + ramp_rect.width() * t1, ramp_rect.bottom()),
+                                    );
+                                    painter.rect_filled(seg_r, 0.0, col);
+                                }
+                                painter.rect_stroke(
+                                    ramp_rect,
+                                    2.0,
+                                    egui::Stroke::new(1.0, p.stroke),
+                                    egui::StrokeKind::Middle,
+                                );
+                                for si in 0..stop_count {
+                                    let st = g.stop_at(si);
+                                    let tx = ramp_rect.left() + ramp_rect.width() * st.offset;
+                                    let thumb = egui::Rect::from_center_size(
+                                        egui::pos2(tx, ramp_rect.bottom()),
+                                        Vec2::new(8.0, 8.0),
+                                    );
+                                    let selected = si == app.selected_gradient_stop;
+                                    painter.rect_filled(thumb, 1.5, st.color);
+                                    painter.rect_stroke(
+                                        thumb,
+                                        1.5,
+                                        egui::Stroke::new(
+                                            if selected { 2.0 } else { 1.0 },
+                                            if selected { p.accent } else { Color32::WHITE },
+                                        ),
+                                        egui::StrokeKind::Middle,
+                                    );
+                                }
+                                if ramp_resp.clicked()
+                                    && let Some(pos) = ramp_resp.interact_pointer_pos()
+                                {
+                                    let t = ((pos.x - ramp_rect.left()) / ramp_rect.width().max(1.0))
+                                        .clamp(0.0, 1.0);
+                                    let mut best = 0usize;
+                                    let mut best_d = f32::INFINITY;
+                                    for si in 0..stop_count {
+                                        let d = (g.stop_at(si).offset - t).abs();
+                                        if d < best_d {
+                                            best_d = d;
+                                            best = si;
+                                        }
+                                    }
+                                    app.selected_gradient_stop = best;
+                                }
+
+                                if stop_count < 6
+                                    && ui.small_button("+").on_hover_text("Add color stop").clicked()
+                                {
+                                    let cur = g.stop_at(app.selected_gradient_stop);
+                                    let next_off = if app.selected_gradient_stop + 1 < stop_count {
+                                        (cur.offset + g.stop_at(app.selected_gradient_stop + 1).offset) * 0.5
+                                    } else {
+                                        (cur.offset * 0.5).clamp(0.05, 0.95)
+                                    };
+                                    let mid_col = g.sample_t(next_off);
+                                    if let Some(new_idx) = g.add_stop(next_off, mid_col) {
+                                        app.selected_gradient_stop = new_idx;
+                                        grad_changed = true;
+                                    }
+                                }
+                                if stop_count > 2
+                                    && ui.small_button("−").on_hover_text("Remove selected stop").clicked()
+                                    && g.remove_stop(app.selected_gradient_stop)
+                                {
+                                    app.selected_gradient_stop =
+                                        app.selected_gradient_stop.min(g.active_stop_count() - 1);
+                                    grad_changed = true;
+                                }
+                            });
+
+                            ui.horizontal(|ui| {
+                                let sel_idx = app.selected_gradient_stop.min(g.active_stop_count() - 1);
+                                let mut stop_col = g.stops[sel_idx].color;
+                                let mut stop_pct = g.stops[sel_idx].offset * 100.0;
+                                let mut angle = g.angle_deg();
+                                ui.label(RichText::new("Stop:").small().color(p.text_dim));
+                                if cs6_color_button(ui, "prop_grad_stop_col", p, &mut stop_col, None) {
+                                    g.stops[sel_idx].color = stop_col;
+                                    g.normalize_stops();
+                                    grad_changed = true;
+                                }
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut stop_pct)
+                                            .range(0.0..=100.0)
+                                            .speed(1.0)
+                                            .suffix("%"),
+                                    )
+                                    .changed()
+                                {
+                                    g.stops[sel_idx].offset = (stop_pct / 100.0).clamp(0.0, 1.0);
+                                    g.normalize_stops();
+                                    grad_changed = true;
+                                }
+                                ui.label(RichText::new("∠").small().color(p.text_dim));
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut angle)
+                                            .range(0.0..=360.0)
+                                            .speed(1.0)
+                                            .suffix("°"),
+                                    )
+                                    .changed()
+                                {
+                                    g.set_angle_deg(angle);
+                                    grad_changed = true;
+                                }
+                            });
+
+                            if grad_changed {
+                                app.set_selected_gradient(Some(g));
                             }
-                        });
+                        } else {
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .small_button("+ Gradient")
+                                    .on_hover_text("Use a multi-stop gradient as this object's fill")
+                                    .clicked()
+                                {
+                                    let start = obj.fill.unwrap_or(app.fill);
+                                    let end = obj.stroke.unwrap_or(app.stroke);
+                                    app.selected_gradient_stop = 0;
+                                    app.set_selected_gradient(Some(GradientFill::new(start, end)));
+                                }
+                            });
+                        }
                     }
                 });
 

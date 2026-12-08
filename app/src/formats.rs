@@ -1169,10 +1169,9 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 (y - lo.y) / (hi.y - lo.y).abs().max(1.0),
             )
         });
-        let c = gradient
-            .start
-            .lerp_to_gamma(gradient.end, gradient.t_at(normalized));
-        image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+        let c = gradient.sample(normalized);
+        let out_a = ((c.a() as f32 / 255.0) * alpha as f32).round() as u8;
+        image::Rgba::<u8>([c.r(), c.g(), c.b(), out_a])
     };
     match &obj.kind {
         Shape::Rect { min, max, .. } => {

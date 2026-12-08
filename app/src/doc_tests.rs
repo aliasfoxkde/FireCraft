@@ -28,6 +28,42 @@
     }
 
     #[test]
+    fn gradient_fill_multi_stop_kinds_angle_and_reverse() {
+        let mut g = GradientFill::with_stops(
+            GradientKind::Linear,
+            &[
+                (0.0, Color32::RED),
+                (0.5, Color32::GREEN),
+                (1.0, Color32::BLUE),
+            ],
+        );
+        assert_eq!(g.active_stop_count(), 3);
+        assert_eq!(g.sample_t(0.5), Color32::GREEN);
+
+        g.reverse();
+        assert_eq!(g.start, Color32::BLUE);
+        assert_eq!(g.end, Color32::RED);
+        assert_eq!(g.sample_t(0.5), Color32::GREEN);
+
+        g.set_angle_deg(0.0);
+        assert!((g.angle_deg() - 0.0).abs() < 0.01);
+        assert_eq!(g.t_at(Vec2::new(0.0, 0.5)), 0.0);
+        assert_eq!(g.t_at(Vec2::new(1.0, 0.5)), 1.0);
+
+        g.kind = GradientKind::Reflected;
+        g.start_pos = Vec2::new(0.0, 0.5);
+        g.end_pos = Vec2::new(1.0, 0.5);
+        assert!((g.t_at(Vec2::new(0.5, 0.5)) - 0.0).abs() < 0.01);
+        assert!((g.t_at(Vec2::new(0.0, 0.5)) - 1.0).abs() < 0.01);
+
+        assert!(g.add_stop(0.25, Color32::YELLOW).is_some());
+        assert_eq!(g.active_stop_count(), 4);
+        assert!(g.remove_stop(1));
+        assert_eq!(g.active_stop_count(), 3);
+        assert!(!GradientFill::presets().is_empty());
+    }
+
+    #[test]
     fn older_bitmap_documents_infer_source_dimensions_from_display_size() {
         let kind: Shape = serde_json::from_str(
             r#"{"Bitmap":{"at":[0.0,0.0],"pixels":[255,0,0,255],"size":[1.0,1.0]}}"#,
