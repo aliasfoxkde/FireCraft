@@ -338,6 +338,12 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                 .show(ui, |ui| {
                     for (idx, entry) in hits.iter().enumerate() {
                         let is_sel = idx == sel_idx;
+                        let enabled = match entry.action {
+                            PaletteAction::Catalog(id) => {
+                                crate::commands::CommandRegistry::is_enabled(app, id)
+                            }
+                            _ => true,
+                        };
                         ui.horizontal(|ui| {
                             ui.label(
                                 RichText::new(entry.badge)
@@ -346,7 +352,13 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                                     .color(p.accent),
                             );
                             if ui
-                                .selectable_label(is_sel, RichText::new(&entry.title).strong())
+                                .add_enabled(
+                                    enabled,
+                                    egui::Button::selectable(
+                                        is_sel,
+                                        RichText::new(&entry.title).strong(),
+                                    ),
+                                )
                                 .clicked()
                             {
                                 run_idx = Some(idx);
@@ -361,8 +373,9 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
             {
                 match entry.action {
                     PaletteAction::Catalog(id) => {
-                        if let Ok(msg) = mcp::execute_catalog_command(app, id) {
-                            app.status = msg;
+                        match crate::commands::CommandRegistry::execute(app, id) {
+                            Ok(msg) => app.status = msg,
+                            Err(err) => app.status = err.to_string(),
                         }
                     }
                     PaletteAction::OpenPanel(pid) => {

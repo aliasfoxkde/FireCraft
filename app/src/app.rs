@@ -4741,7 +4741,7 @@ impl FireCraft {
                 None => Err("object.createPath requires a payload".to_string()),
             }
         } else {
-            crate::mcp::execute_catalog_command(self, name)
+            crate::commands::CommandRegistry::execute(self, name).map_err(|e| e.to_string())
         };
         match outcome {
             Ok(_message) => {

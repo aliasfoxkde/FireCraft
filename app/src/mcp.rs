@@ -679,9 +679,9 @@ pub fn handle_mcp_jsonrpc(app: &mut FireCraft, line: &str) -> Option<String> {
                 }
                 "firecraft.apply" => {
                     let cmd = extract_json_str(trimmed, "command").unwrap_or_default();
-                    match execute_catalog_command(app, &cmd) {
+                    match crate::commands::CommandRegistry::execute(app, &cmd) {
                         Ok(msg) => Some(tool_ok(&id, &msg)),
-                        Err(err) => Some(tool_err(&id, &err)),
+                        Err(err) => Some(tool_err(&id, &err.to_string())),
                     }
                 }
                 "firecraft.runScript" => {
@@ -708,7 +708,7 @@ pub fn handle_mcp_jsonrpc(app: &mut FireCraft, line: &str) -> Option<String> {
                         if cmd.is_empty() || cmd.starts_with('#') || cmd.starts_with("//") {
                             continue;
                         }
-                        if let Err(err) = execute_catalog_command(app, cmd) {
+                        if let Err(err) = crate::commands::CommandRegistry::execute(app, cmd) {
                             return Some(tool_err(
                                 &id,
                                 &format!("Script failed at step {}: {err}", ran + 1),
@@ -939,7 +939,7 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
             };
             let mut app = FireCraft::new(None);
             app.load_demo_showcase();
-            match execute_catalog_command(&mut app, cmd) {
+            match crate::commands::CommandRegistry::execute(&mut app, cmd) {
                 Ok(msg) => {
                     if let Some(pos) = args.iter().position(|a| a == "--out")
                         && let Some(out_path) = args.get(pos + 1)

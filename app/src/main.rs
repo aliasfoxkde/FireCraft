@@ -6,6 +6,7 @@
 mod app;
 mod canvas;
 mod colors;
+mod commands;
 mod constants;
 mod demo;
 mod dialogs;
