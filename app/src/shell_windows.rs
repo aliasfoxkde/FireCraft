@@ -40,28 +40,25 @@ pub fn init_app_id() {
 /// document list changes.
 pub fn update_jump_list(recent_files: &[PathBuf]) {
     if let Err(err) = unsafe { rebuild(recent_files) } {
-        // A missing shell, disabled taskbar, unpackaged dev binary (E_INVALIDARG 0x80070057),
-        // or Wine is not a startup blocker.
-        if !err.contains("0x80070057") {
-            eprintln!("FireCraft: Jump List unavailable: {err}");
-        }
+        // A missing shell, disabled taskbar, or Wine is not a startup blocker.
+        eprintln!("FireCraft: Jump List unavailable: {err}");
     }
 }
 
 unsafe fn rebuild(recent_files: &[PathBuf]) -> Result<(), String> {
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
     let exe_w = HSTRING::from(exe.to_string_lossy().as_ref());
 
     let destinations: ICustomDestinationList =
         unsafe { CoCreateInstance(&CLSID_DESTINATION_LIST, None, CLSCTX_INPROC_SERVER) }
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| format!("CoCreateInstance(DestinationList): {e}"))?;
     unsafe { destinations.SetAppID(&HSTRING::from(APP_USER_MODEL_ID)) }
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("SetAppID: {e}"))?;
 
     let mut min_slots = 0u32;
     let _removed: IObjectArray =
-        unsafe { destinations.BeginList(&mut min_slots) }.map_err(|e| e.to_string())?;
+        unsafe { destinations.BeginList(&mut min_slots) }.map_err(|e| format!("BeginList: {e}"))?;
 
     let existing_recent: Vec<&PathBuf> = recent_files
         .iter()
@@ -76,21 +73,21 @@ unsafe fn rebuild(recent_files: &[PathBuf]) -> Result<(), String> {
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| path.display().to_string());
             let link = unsafe { new_link(&exe_w, &format!("\"{}\"", path.display()), &display)? };
-            unsafe { recent.AddObject(&link) }.map_err(|e| e.to_string())?;
+            unsafe { recent.AddObject(&link) }.map_err(|e| format!("recent.AddObject: {e}"))?;
         }
-        let recent_array: IObjectArray = recent.cast().map_err(|e| e.to_string())?;
+        let recent_array: IObjectArray = recent.cast().map_err(|e| format!("recent.cast: {e}"))?;
         unsafe { destinations.AppendCategory(&HSTRING::from("Recent Documents"), &recent_array) }
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| format!("AppendCategory: {e}"))?;
     }
 
     let tasks = unsafe { new_collection() }?;
     for (label, args) in [("New Document", "--new"), ("About FireCraft", "--about")] {
         let link = unsafe { new_link(&exe_w, args, label)? };
-        unsafe { tasks.AddObject(&link) }.map_err(|e| e.to_string())?;
+        unsafe { tasks.AddObject(&link) }.map_err(|e| format!("tasks.AddObject({label}): {e}"))?;
     }
-    let task_array: IObjectArray = tasks.cast().map_err(|e| e.to_string())?;
-    unsafe { destinations.AddUserTasks(&task_array) }.map_err(|e| e.to_string())?;
-    unsafe { destinations.CommitList() }.map_err(|e| e.to_string())?;
+    let task_array: IObjectArray = tasks.cast().map_err(|e| format!("tasks.cast: {e}"))?;
+    unsafe { destinations.AddUserTasks(&task_array) }.map_err(|e| format!("AddUserTasks: {e}"))?;
+    unsafe { destinations.CommitList() }.map_err(|e| format!("CommitList: {e}"))?;
     Ok(())
 }
 

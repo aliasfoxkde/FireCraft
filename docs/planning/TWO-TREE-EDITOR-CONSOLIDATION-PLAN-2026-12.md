@@ -89,17 +89,14 @@ The current standalone app is large: app.rs 7,968 lines, canvas.rs 4,021, layout
 | Platform | Native/browser adapters | OS-specific dialogs, clipboard, files, persistence, download, GPU and window behavior |
 | Verification | Shared behavioral tests plus per-target launch/acceptance | Every release source is covered by test, SBOM and provenance |
 
-### 5.2 Select the canonical UI shell by evidence
+### 5.2 Select the canonical UI shell by evidence (Resolved: ADR-0133)
 
-Do not merge the two shells by intuition. Both are large, and both have valuable behavior.
+> **Accepted Decision ([ADR-0133](../decisions/0133-single-product-shell-and-convergence-target.md)):** FireCraft retains **`app/`** (`firecraft`, `eframe 0.37`) as the single canonical UI shell and converges its document, editing, format, persistence, and integration internals onto the shared root `crates/*` core (`doc`, `engine`, `io`, `fwpng`, `compose`, `webexport`). `crates/app` and `web/` are slated for retirement at Gate 6 (`CT-50`) once all acceptance gates pass.
 
-**Option A — root shell:** retain crates/app as the only shell; port verified UX and interaction improvements from standalone app. This aligns with the existing root document model, command catalog, Session, native Fireworks PNG codec and root CI. It requires parity and deployment work before the standalone browser editor can be retired.
+The two evaluated options (originally labeled Option A/B during Gate 1 evaluation, with ADR-0133 selecting the standalone `app/` shell):
 
-**Option B — standalone shell:** retain app/ as the only shell; move its data/editing/persistence/automation paths onto the root domain and engine. This may preserve the currently deployed interface and behavior more directly, but it needs an explicit adapter plan and resolution of egui/eframe 0.37 vs 0.36.
-
-**Recommendation:** the root workspace is the provisional authority for document semantics, native Fireworks PNG, command/session/history and reusable codecs because those capabilities are already shared across the root shell/CLI/web paths. The UI shell choice remains an owner gate. Compare feature workflows, keyboard/pointer behavior, accessibility, native/browser behavior, screenshots, performance, build complexity and migration cost. Do not assume that the more modular engine automatically makes the root UI the better user experience.
-
-Before Gate 2 or 3 code convergence, record an ADR selecting the shell, its retained user-visible features and the retirement test for the other shell. A temporary dual-run migration period must have an explicit expiry condition.
+- **Root shell (`crates/app`):** retains `crates/app` as the only shell and ports verified UX/interaction improvements from `app/`. Not selected as the UI shell because `app/` already ships the full CS6-inspired GUI, WebOS, and release targets.
+- **Standalone shell (`app/`) — SELECTED (ADR-0133):** retain `app/` as the only user-facing GUI shell and converge its data/editing/persistence/automation paths onto the root domain and engine crates (`crates/doc`, `engine`, `io`, `fwpng`, `compose`, `webexport`).
 
 ### 5.3 Workspace and package strategy
 

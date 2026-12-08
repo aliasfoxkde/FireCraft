@@ -47,94 +47,97 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         app.apply_fit_from_canvas();
     }
 
+    let content_rect = if app.show_rulers {
+        Rect::from_min_max(
+            pos2(
+                (rect.left() + 22.0).min(rect.right()),
+                (rect.top() + 22.0).min(rect.bottom()),
+            ),
+            rect.max,
+        )
+    } else {
+        rect
+    };
+    let mut badges: Vec<(Rect, String)> = Vec::new();
+
     match app.view_mode {
         CanvasViewMode::TwoUp => {
-            let half_w = rect.width() * 0.5;
-            let left_rect = Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, rect.height()));
+            let half_w = content_rect.width() * 0.5;
+            let left_rect = Rect::from_min_size(
+                content_rect.min,
+                Vec2::new(half_w - 1.0, content_rect.height()),
+            );
             let right_rect = Rect::from_min_size(
-                pos2(rect.min.x + half_w + 1.0, rect.min.y),
-                Vec2::new(half_w - 1.0, rect.height()),
+                pos2(content_rect.min.x + half_w + 1.0, content_rect.min.y),
+                Vec2::new(half_w - 1.0, content_rect.height()),
             );
-            render_viewport(&painter, left_rect, app, false, "Original (PNG32)");
-            render_viewport(
-                &painter,
-                right_rect,
-                app,
-                true,
-                &format!(
-                    "Preview ({} · ~{} KB)",
-                    app.doc.optimize.format,
-                    app.estimated_export_kb()
-                ),
+            let right_badge = format!(
+                "Preview ({} · ~{} KB)",
+                app.doc.optimize.format,
+                app.estimated_export_kb()
             );
+            render_viewport(&painter, left_rect, app, false, "");
+            render_viewport(&painter, right_rect, app, true, "");
+            badges.push((left_rect, "Original (PNG32)".to_string()));
+            badges.push((right_rect, right_badge));
             painter.vline(
-                rect.min.x + half_w,
-                rect.top()..=rect.bottom(),
+                content_rect.min.x + half_w,
+                content_rect.top()..=content_rect.bottom(),
                 Stroke::new(2.0, app.palette.stroke),
             );
         }
         CanvasViewMode::FourUp => {
-            let half_w = rect.width() * 0.5;
-            let half_h = rect.height() * 0.5;
-            let q1 = Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, half_h - 1.0));
+            let half_w = content_rect.width() * 0.5;
+            let half_h = content_rect.height() * 0.5;
+            let q1 = Rect::from_min_size(content_rect.min, Vec2::new(half_w - 1.0, half_h - 1.0));
             let q2 = Rect::from_min_size(
-                pos2(rect.min.x + half_w + 1.0, rect.min.y),
+                pos2(content_rect.min.x + half_w + 1.0, content_rect.min.y),
                 Vec2::new(half_w - 1.0, half_h - 1.0),
             );
             let q3 = Rect::from_min_size(
-                pos2(rect.min.x, rect.min.y + half_h + 1.0),
+                pos2(content_rect.min.x, content_rect.min.y + half_h + 1.0),
                 Vec2::new(half_w - 1.0, half_h - 1.0),
             );
             let q4 = Rect::from_min_size(
-                pos2(rect.min.x + half_w + 1.0, rect.min.y + half_h + 1.0),
+                pos2(
+                    content_rect.min.x + half_w + 1.0,
+                    content_rect.min.y + half_h + 1.0,
+                ),
                 Vec2::new(half_w - 1.0, half_h - 1.0),
             );
             let kb = app.estimated_export_kb();
-            render_viewport(&painter, q1, app, false, "Original");
-            render_viewport(
-                &painter,
-                q2,
-                app,
-                true,
-                &format!("{} ({kb} KB)", app.doc.optimize.format),
-            );
-            render_viewport(
-                &painter,
-                q3,
-                app,
-                true,
-                &format!("GIF Web216 ({} KB)", (kb / 2).max(2)),
-            );
-            render_viewport(
-                &painter,
-                q4,
-                app,
-                true,
-                &format!("JPEG 60% ({} KB)", (kb / 3).max(1)),
-            );
+            render_viewport(&painter, q1, app, false, "");
+            render_viewport(&painter, q2, app, true, "");
+            render_viewport(&painter, q3, app, true, "");
+            render_viewport(&painter, q4, app, true, "");
+            badges.push((q1, "Original".to_string()));
+            badges.push((q2, format!("{} ({kb} KB)", app.doc.optimize.format)));
+            badges.push((q3, format!("GIF Web216 ({} KB)", (kb / 2).max(2))));
+            badges.push((q4, format!("JPEG 60% ({} KB)", (kb / 3).max(1))));
             painter.vline(
-                rect.min.x + half_w,
-                rect.top()..=rect.bottom(),
+                content_rect.min.x + half_w,
+                content_rect.top()..=content_rect.bottom(),
                 Stroke::new(1.5, app.palette.stroke),
             );
             painter.hline(
-                rect.left()..=rect.right(),
-                rect.min.y + half_h,
+                content_rect.left()..=content_rect.right(),
+                content_rect.min.y + half_h,
                 Stroke::new(1.5, app.palette.stroke),
             );
         }
         CanvasViewMode::Original | CanvasViewMode::Preview => {
             let is_preview = app.view_mode == CanvasViewMode::Preview;
-            let badge = if is_preview {
-                format!(
-                    "Preview: {} · ~{} KB",
-                    app.doc.optimize.format,
-                    app.estimated_export_kb()
-                )
-            } else {
-                String::new()
-            };
-            render_viewport(&painter, rect, app, is_preview, &badge);
+            render_viewport(&painter, content_rect, app, is_preview, "");
+            if is_preview {
+                badges.push((
+                    content_rect,
+                    format!(
+                        "Preview: {} · ~{} KB",
+                        app.doc.optimize.format,
+                        app.estimated_export_kb()
+                    ),
+                ));
+            }
         }
     }
 
@@ -147,7 +150,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     if app.show_grid {
         draw_grid(
             &painter,
-            rect,
+            content_rect,
             origin,
             zoom,
             app.grid_size,
@@ -155,7 +158,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         );
     }
     if app.show_guides {
-        draw_guides(&painter, rect, origin, zoom, app);
+        draw_guides(&painter, content_rect, origin, zoom, app);
+    }
+    for (vp_rect, badge_label) in &badges {
+        paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
     if app.show_rulers {
         draw_rulers(
@@ -1618,33 +1624,38 @@ fn render_viewport(
     }
 
     if !badge.is_empty() {
-        let badge_font = FontId::proportional(11.0);
-        let badge_text = elide_to_width(
-            &clip_vp,
-            badge,
-            &badge_font,
-            (viewport_rect.width() - 32.0).max(24.0),
-        );
-        let text_width = clip_vp
-            .layout_no_wrap(badge_text.clone(), badge_font.clone(), Color32::WHITE)
-            .size()
-            .x;
-        let badge_rect = Rect::from_min_size(
-            pos2(viewport_rect.left() + 8.0, viewport_rect.top() + 8.0),
-            Vec2::new(
-                (text_width + 16.0).min((viewport_rect.width() - 16.0).max(0.0)),
-                20.0,
-            ),
-        );
-        clip_vp.rect_filled(badge_rect, 3.0, Color32::from_black_alpha(175));
-        clip_vp.text(
-            badge_rect.center(),
-            Align2::CENTER_CENTER,
-            badge_text,
-            badge_font,
-            Color32::WHITE,
-        );
+        paint_viewport_badge(&clip_vp, viewport_rect, badge);
     }
+}
+
+fn paint_viewport_badge(painter: &Painter, viewport_rect: Rect, badge: &str) {
+    let clip_vp = painter.with_clip_rect(viewport_rect);
+    let badge_font = FontId::proportional(11.0);
+    let badge_text = elide_to_width(
+        &clip_vp,
+        badge,
+        &badge_font,
+        (viewport_rect.width() - 32.0).max(24.0),
+    );
+    let text_width = clip_vp
+        .layout_no_wrap(badge_text.clone(), badge_font.clone(), Color32::WHITE)
+        .size()
+        .x;
+    let badge_rect = Rect::from_min_size(
+        pos2(viewport_rect.left() + 8.0, viewport_rect.top() + 8.0),
+        Vec2::new(
+            (text_width + 16.0).min((viewport_rect.width() - 16.0).max(0.0)),
+            20.0,
+        ),
+    );
+    clip_vp.rect_filled(badge_rect, 3.0, Color32::from_black_alpha(175));
+    clip_vp.text(
+        badge_rect.center(),
+        Align2::CENTER_CENTER,
+        badge_text,
+        badge_font,
+        Color32::WHITE,
+    );
 }
 
 /// Paints a solid, optionally expanded silhouette of `obj` for shadows and glows. Expansion is
