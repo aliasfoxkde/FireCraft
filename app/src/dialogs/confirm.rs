@@ -1,6 +1,6 @@
-use super::{dialog_footer_rule, dialog_header, primary_button};
+use super::{DialogButtonSpec, dialog_action_bar, dialog_footer_rule, dialog_header};
 use crate::app::{FileMode, FireCraft};
-use eframe::egui::{self, RichText, Vec2};
+use eframe::egui::{self, Key, RichText, Vec2};
 
 /// Per-tab close confirmation. The window is deliberately not fixed-height: the old 145 px
 /// fixed size clipped the entire action row, which made Save / Don't Save / Cancel appear dead.
@@ -49,8 +49,17 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
                     .color(p.text_dim),
             );
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if primary_button(ui, p, "Save") {
+            match dialog_action_bar(
+                ui,
+                p,
+                "unsaved_changes",
+                &[
+                    DialogButtonSpec::new("Save", Some(0), Some(Key::S), true, false),
+                    DialogButtonSpec::new("Don't Save", Some(0), Some(Key::D), false, false),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, true),
+                ],
+            ) {
+                Some(0) => {
                     if idx != app.active_session {
                         app.switch_document_tab(idx);
                     }
@@ -69,20 +78,19 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
                     }
                     close_now = true;
                 }
-                if ui.button("Don't Save").clicked() {
+                Some(1) => {
                     app.close_document_tab(idx);
                     app.pending_close_tab = None;
                     close_now = true;
                     app.continue_pending_tab_closes();
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Cancel").clicked() {
-                        app.pending_close_tab = None;
-                        app.pending_close_tabs.clear();
-                        close_now = true;
-                    }
-                });
-            });
+                Some(2) => {
+                    app.pending_close_tab = None;
+                    app.pending_close_tabs.clear();
+                    close_now = true;
+                }
+                _ => {}
+            }
         });
     if !open {
         // Dismissing the dialog with its window close button cancels the whole bulk-close queue,
@@ -153,8 +161,17 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                     .color(p.text_dim),
             );
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if primary_button(ui, p, "Save All & Quit") {
+            match dialog_action_bar(
+                ui,
+                p,
+                "quit_confirm",
+                &[
+                    DialogButtonSpec::new("Save All & Quit", Some(0), Some(Key::S), true, false),
+                    DialogButtonSpec::new("Discard & Quit", Some(0), Some(Key::D), false, false),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, true),
+                ],
+            ) {
+                Some(0) => {
                     app.show_quit_confirm = false;
                     match app.save_all_and_quit_step() {
                         Ok(true) => {}
@@ -162,17 +179,16 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                         Err(err) => app.status = err,
                     }
                 }
-                if ui.button("Discard & Quit").clicked() {
+                Some(1) => {
                     app.confirm_discard_and_quit();
                     close = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Cancel").clicked() {
-                        app.show_quit_confirm = false;
-                        app.pending_quit_after_save = false;
-                    }
-                });
-            });
+                Some(2) => {
+                    app.show_quit_confirm = false;
+                    app.pending_quit_after_save = false;
+                }
+                _ => {}
+            }
         });
     if close {
         // The user already made the close decision; do not let the unsaved-work interceptor

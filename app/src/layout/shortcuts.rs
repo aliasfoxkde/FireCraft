@@ -91,27 +91,7 @@ pub(super) fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, de
         }
         let closed_popup = app.active_menu.is_some()
             || app.context_menu_pos.is_some()
-            || app.show_command_palette
-            || app.show_find_replace
-            || app.show_new_dialog
-            || app.show_canvas_size_dialog
-            || app.show_image_size_dialog
-            || app.show_preferences_dialog
-            || app.show_image_preview_dialog
-            || app.show_shortcuts_dialog
-            || app.show_html_setup_dialog
-            || app.show_page_setup_dialog
-            || app.show_custom_theme_dialog
-            || app.show_ai_settings
-            || app.ai_chat_open
-            || app.show_commands_dialog
-            || app.show_mcp_dialog
-            || app.show_about_dialog
-            || app.show_update_dialog
-            || app.show_quit_confirm
-            || app.pending_close_tab.is_some()
-            || app.show_file_dialog
-            || app.show_welcome;
+            || app.has_open_modal();
         app.active_menu = None;
         app.context_menu_pos = None;
         app.show_command_palette = false;
@@ -150,6 +130,9 @@ pub(super) fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, de
             app.set_tool(Tool::Select);
         }
         ui.ctx().request_repaint();
+        return false;
+    }
+    if app.has_open_modal() {
         return false;
     }
     // `egui_wants_keyboard_input` is true for *any* focused widget, including a clicked tab or

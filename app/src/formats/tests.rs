@@ -900,3 +900,40 @@ fn mp4_export_produces_valid_video_or_clear_ffmpeg_error() {
         }
     }
 }
+
+#[test]
+fn svg_import_parses_compound_paths_transforms_and_nameless_svg_bytes() {
+    let svg = r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <g transform="translate(10, 20) scale(2)">
+    <path id="compound" d="M 0 0 C 10 0 20 10 20 20 Q 10 30 0 20 Z M 25 0 L 35 0 L 35 10 Z" style="fill:orange;stroke:#112233;stroke-width:2" />
+    <text x="4" y="12" font-size="14">Hi</text>
+  </g>
+</svg>"##;
+    assert!(looks_like_svg(svg.as_bytes()));
+    let doc = open_bytes(std::path::Path::new("Dropped image"), svg.as_bytes())
+        .expect("nameless SVG bytes should open cleanly");
+    assert_eq!(doc.width, 120.0);
+    assert_eq!(doc.height, 120.0);
+    let objs = &doc.page().layers[0].objects;
+    assert_eq!(objs.len(), 2);
+    match &objs[0].kind {
+        Shape::Group { children } => {
+            assert_eq!(children.len(), 2);
+            match &children[0].kind {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
+                    assert!(*closed);
+                    assert_eq!(points[0], Vec2::new(10.0, 20.0));
+                    assert!(handles[0].outgoing.length() > 1.0);
+                }
+                _ => panic!("expected path in compound group"),
+            }
+        }
+        _ => panic!("expected compound path group"),
+    }
+    assert!(matches!(objs[1].kind, Shape::Text { .. }));
+}

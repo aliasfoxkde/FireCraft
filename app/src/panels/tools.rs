@@ -63,15 +63,16 @@ static SECTIONS: &[ToolSection] = &[
                 )],
             },
             ToolGroup {
-                name: "Transform",
-                members: &[
-                    spec(icons::Icon::Scale, Tool::Scale, "Scale / Transform (Q)"),
-                    spec(
-                        icons::Icon::FlipH,
-                        Tool::Mirror,
-                        "Mirror — flip selected raster or vector object (Shift: vertical, drag axis)",
-                    ),
-                ],
+                name: "Scale",
+                members: &[spec(icons::Icon::Scale, Tool::Scale, "Scale / Transform (Q)")],
+            },
+            ToolGroup {
+                name: "Mirror",
+                members: &[spec(
+                    icons::Icon::FlipH,
+                    Tool::Mirror,
+                    "Mirror — flip selected raster or vector object (Shift: vertical, drag axis)",
+                )],
             },
             ToolGroup {
                 name: "Crop",
@@ -114,10 +115,15 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Eraser, Tool::Eraser, "Eraser (E)")],
             },
             ToolGroup {
-                name: "Retouch",
+                name: "Blur / Sharpen",
                 members: &[
                     spec(icons::Icon::Blur, Tool::Blur, "Blur"),
                     spec(icons::Icon::Sharpen, Tool::Sharpen, "Sharpen"),
+                ],
+            },
+            ToolGroup {
+                name: "Dodge / Burn",
+                members: &[
                     spec(icons::Icon::Dodge, Tool::Dodge, "Dodge — lighten"),
                     spec(icons::Icon::Burn, Tool::Burn, "Burn — darken"),
                 ],

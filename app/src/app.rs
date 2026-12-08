@@ -1051,9 +1051,9 @@ impl FireCraft {
                 id: 1,
                 tabs: vec![
                     PanelId::Optimize,
-                    PanelId::History,
                     PanelId::Align,
                     PanelId::Path,
+                    PanelId::History,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
@@ -1066,12 +1066,12 @@ impl FireCraft {
             PanelGroup {
                 id: 2,
                 tabs: vec![
+                    PanelId::Layers,
                     PanelId::Pages,
                     PanelId::States,
-                    PanelId::Layers,
                     PanelId::Behaviors,
                 ],
-                active_tab: 2,
+                active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 body_height: 220.0,
@@ -1082,12 +1082,12 @@ impl FireCraft {
             PanelGroup {
                 id: 3,
                 tabs: vec![
-                    PanelId::Styles,
                     PanelId::ColorPalette,
                     PanelId::ColorMixer,
                     PanelId::Swatches,
+                    PanelId::Styles,
                 ],
-                active_tab: 1,
+                active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 body_height: 176.0,
@@ -1098,13 +1098,13 @@ impl FireCraft {
             PanelGroup {
                 id: 4,
                 tabs: vec![
-                    PanelId::Info,
-                    PanelId::SpecialChars,
-                    PanelId::ImageEditing,
                     PanelId::AutoShapes,
                     PanelId::AutoShapeProps,
+                    PanelId::ImageEditing,
+                    PanelId::Info,
+                    PanelId::SpecialChars,
                 ],
-                active_tab: 3,
+                active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 body_height: 104.0,
@@ -1833,6 +1833,31 @@ impl FireCraft {
         self.selected_path_nodes.clear();
         self.selected_extra_layers.clear();
         self.bitmap_selection = None;
+    }
+
+    /// True when any modal/popup dialog is currently open and should own keyboard navigation.
+    pub fn has_open_modal(&self) -> bool {
+        self.show_command_palette
+            || self.show_find_replace
+            || self.show_new_dialog
+            || self.show_canvas_size_dialog
+            || self.show_image_size_dialog
+            || self.show_preferences_dialog
+            || self.show_image_preview_dialog
+            || self.show_shortcuts_dialog
+            || self.show_html_setup_dialog
+            || self.show_page_setup_dialog
+            || self.show_custom_theme_dialog
+            || self.show_ai_settings
+            || self.ai_chat_open
+            || self.show_commands_dialog
+            || self.show_mcp_dialog
+            || self.show_about_dialog
+            || self.show_update_dialog
+            || self.show_quit_confirm
+            || self.pending_close_tab.is_some()
+            || self.show_file_dialog
+            || self.show_welcome
     }
 
     fn find_bitmap_target_in_bounds(&self, lo: Vec2, hi: Vec2) -> Option<(usize, usize)> {
@@ -5635,28 +5660,59 @@ impl FireCraft {
                     if res.is_ok() {
                         self.show_welcome = false;
                     }
-                } else if let Ok(bytes) = file.bytes()
-                    && let Ok(img) = image::load_from_memory(&bytes)
-                {
-                    let rgba = img.to_rgba8();
-                    let (w, h) = (rgba.width().max(1), rgba.height().max(1));
-                    self.push_undo("Drop Image");
-                    let mut obj = Obj::new(
-                        Shape::Bitmap {
-                            at: Vec2::new(40.0, 40.0),
-                            size: Vec2::new(w as f32, h as f32),
-                            pixels: rgba.into_raw().into(),
-                            pixel_size: Vec2::new(w as f32, h as f32),
-                        },
-                        None,
-                        None,
-                    );
-                    obj.name = "Bitmap".to_string();
-                    let idx = self.push_object(obj);
-                    self.select_single(Some(idx));
-                    self.textures.clear();
-                    self.show_welcome = false;
-                    self.status = format!("Imported dropped image ({w}×{h})");
+                } else if let Ok(bytes) = file.bytes() {
+                    let drop_name = file
+                        .path()
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| {
+                            if crate::formats::looks_like_svg(&bytes) {
+                                "Dropped.svg".to_string()
+                            } else {
+                                "Dropped.png".to_string()
+                            }
+                        });
+                    if crate::formats::looks_like_svg(&bytes)
+                        && let Ok(imported) =
+                            crate::formats::open_bytes(std::path::Path::new(&drop_name), &bytes)
+                    {
+                        self.push_undo("Drop SVG");
+                        let mut count = 0usize;
+                        for layer in imported.page().layers.clone() {
+                            if layer.is_web_layer {
+                                continue;
+                            }
+                            for object in layer.objects {
+                                let idx = self.push_object(object);
+                                self.selected = Some(idx);
+                                count += 1;
+                            }
+                        }
+                        self.textures.clear();
+                        self.show_welcome = false;
+                        self.status = format!("Imported dropped SVG ({count} object(s))");
+                    } else if let Ok(img) = image::load_from_memory(&bytes) {
+                        let rgba = img.to_rgba8();
+                        let (w, h) = (rgba.width().max(1), rgba.height().max(1));
+                        self.push_undo("Drop Image");
+                        let mut obj = Obj::new(
+                            Shape::Bitmap {
+                                at: Vec2::new(40.0, 40.0),
+                                size: Vec2::new(w as f32, h as f32),
+                                pixels: rgba.into_raw().into(),
+                                pixel_size: Vec2::new(w as f32, h as f32),
+                            },
+                            None,
+                            None,
+                        );
+                        obj.name = "Bitmap".to_string();
+                        let idx = self.push_object(obj);
+                        self.select_single(Some(idx));
+                        self.textures.clear();
+                        self.show_welcome = false;
+                        self.status = format!("Imported dropped image ({w}×{h})");
+                    }
                 }
             }
 

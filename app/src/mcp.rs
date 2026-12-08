@@ -183,6 +183,47 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("fonts.list", "List available font families in catalog"),
     ("api.status", "Report local HTTP API server and /docs status"),
     ("sdk.docs", "Print Rust/HTTP/MCP SDK quick-reference summary"),
+    ("view.toggleSnapGrid", "Toggle Snap to Grid"),
+    ("view.toggleSnapGuides", "Toggle Snap to Guides & Canvas Center"),
+    ("view.toggleSnapObjects", "Toggle Snap to Objects across layers"),
+    ("tool.select", "Activate Pointer / Select tool (V)"),
+    ("tool.subselect", "Activate Subselection tool (A)"),
+    ("tool.marquee", "Activate Marquee Select tool (M)"),
+    ("tool.lasso", "Activate Lasso Select tool (L)"),
+    ("tool.wand", "Activate Magic Wand tool (W)"),
+    ("tool.mirror", "Activate Mirror flip tool"),
+    ("tool.gradient", "Activate Gradient tool (G)"),
+    ("tool.knife", "Activate Knife path-split tool (Y)"),
+    ("tool.pen", "Activate Pen Bézier tool (P)"),
+    ("tool.text", "Activate Text tool (T)"),
+    ("gradient.linear", "Set selected gradient type to Linear"),
+    ("gradient.radial", "Set selected gradient type to Radial"),
+    ("gradient.reflected", "Set selected gradient type to Reflected"),
+    ("gradient.diamond", "Set selected gradient type to Diamond"),
+    ("gradient.reverse", "Reverse selected gradient stops"),
+    ("gradient.presetSunset", "Apply Sunset multi-stop gradient preset"),
+    ("gradient.presetOcean", "Apply Ocean multi-stop gradient preset"),
+    ("gradient.presetChrome", "Apply Chrome multi-stop gradient preset"),
+    ("gradient.remove", "Remove gradient and keep flat fill"),
+    ("object.bringForward", "Bring selection one step forward"),
+    ("object.sendBackward", "Send selection one step backward"),
+    ("object.cycleNext", "Select next object in Layers order"),
+    ("object.cyclePrev", "Select previous object in Layers order"),
+    ("state.tweenEaseOut", "Tween selected frames with EaseOut easing"),
+    ("state.next", "Step to next animation state"),
+    ("state.prev", "Step to previous animation state"),
+    ("state.playToggle", "Play or pause animation preview"),
+    ("dialog.newDocument", "Open New Document dialog"),
+    ("dialog.canvasSize", "Open Canvas Size dialog"),
+    ("dialog.imageSize", "Open Image Size dialog"),
+    ("dialog.htmlSetup", "Open HTML Setup dialog"),
+    ("dialog.pageSetup", "Open Page Setup dialog"),
+    ("dialog.preferences", "Open Preferences dialog"),
+    ("dialog.aiSettings", "Open AI & Intelligence settings"),
+    ("dialog.about", "Open About FireCraft dialog"),
+    ("dialog.update", "Open Check for Updates / Reset Data dialog"),
+    ("web.previewInBrowser", "Preview HTML export in browser (F12)"),
+    ("document.print", "Open print preview sheet"),
 ];
 
 /// Execute a catalog command ID against a `FireCraft` instance.
@@ -591,7 +632,153 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             app.set_theme(crate::theme::ThemeMode::System);
             Ok(app.status.clone())
         }
+        "view.toggleSnapGrid" => {
+            app.snap_to_grid = !app.snap_to_grid;
+            Ok(format!("Snap to Grid: {}", app.snap_to_grid))
+        }
+        "view.toggleSnapGuides" => {
+            app.snap_to_guides = !app.snap_to_guides;
+            Ok(format!("Snap to Guides: {}", app.snap_to_guides))
+        }
+        "view.toggleSnapObjects" => {
+            app.snap_to_objects = !app.snap_to_objects;
+            Ok(format!("Snap to Objects: {}", app.snap_to_objects))
+        }
+        "tool.select" => Ok(set_tool_cmd(app, crate::app::Tool::Select)),
+        "tool.subselect" => Ok(set_tool_cmd(app, crate::app::Tool::Subselect)),
+        "tool.marquee" => Ok(set_tool_cmd(app, crate::app::Tool::Marquee)),
+        "tool.lasso" => Ok(set_tool_cmd(app, crate::app::Tool::Lasso)),
+        "tool.wand" => Ok(set_tool_cmd(app, crate::app::Tool::Wand)),
+        "tool.mirror" => Ok(set_tool_cmd(app, crate::app::Tool::Mirror)),
+        "tool.gradient" => Ok(set_tool_cmd(app, crate::app::Tool::Gradient)),
+        "tool.knife" => Ok(set_tool_cmd(app, crate::app::Tool::Knife)),
+        "tool.pen" => Ok(set_tool_cmd(app, crate::app::Tool::Path)),
+        "tool.text" => Ok(set_tool_cmd(app, crate::app::Tool::Text)),
+        "gradient.linear" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Linear)),
+        "gradient.radial" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Radial)),
+        "gradient.reflected" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Reflected)),
+        "gradient.diamond" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Diamond)),
+        "gradient.reverse" => {
+            if let Some(mut g) = app.selected_object().and_then(|o| o.gradient) {
+                g.reverse();
+                app.set_selected_gradient(Some(g));
+            }
+            Ok(app.status.clone())
+        }
+        "gradient.presetSunset" => Ok(apply_gradient_preset_cmd(app, "Sunset")),
+        "gradient.presetOcean" => Ok(apply_gradient_preset_cmd(app, "Ocean")),
+        "gradient.presetChrome" => Ok(apply_gradient_preset_cmd(app, "Chrome")),
+        "gradient.remove" => {
+            app.set_selected_gradient(None);
+            Ok(app.status.clone())
+        }
+        "object.bringForward" => {
+            app.reorder_selected(true);
+            Ok(app.status.clone())
+        }
+        "object.sendBackward" => {
+            app.reorder_selected(false);
+            Ok(app.status.clone())
+        }
+        "object.cycleNext" => {
+            app.cycle_selection(true);
+            Ok(app.status.clone())
+        }
+        "object.cyclePrev" => {
+            app.cycle_selection(false);
+            Ok(app.status.clone())
+        }
+        "state.tweenEaseOut" => {
+            app.tween_easing = crate::doc::EasingKind::EaseOut;
+            app.tween_selected_keyframes();
+            Ok(app.status.clone())
+        }
+        "state.next" => {
+            app.select_state_step(1);
+            Ok(app.status.clone())
+        }
+        "state.prev" => {
+            app.select_state_step(-1);
+            Ok(app.status.clone())
+        }
+        "state.playToggle" => {
+            app.anim_playing = !app.anim_playing;
+            Ok(format!("Animation playing: {}", app.anim_playing))
+        }
+        "dialog.newDocument" => {
+            app.show_new_dialog = true;
+            Ok("Opened New Document dialog".to_string())
+        }
+        "dialog.canvasSize" => {
+            app.show_canvas_size_dialog = true;
+            Ok("Opened Canvas Size dialog".to_string())
+        }
+        "dialog.imageSize" => {
+            app.show_image_size_dialog = true;
+            Ok("Opened Image Size dialog".to_string())
+        }
+        "dialog.htmlSetup" => {
+            app.show_html_setup_dialog = true;
+            Ok("Opened HTML Setup dialog".to_string())
+        }
+        "dialog.pageSetup" => {
+            app.show_page_setup_dialog = true;
+            Ok("Opened Page Setup dialog".to_string())
+        }
+        "dialog.preferences" => {
+            app.show_preferences_dialog = true;
+            Ok("Opened Preferences dialog".to_string())
+        }
+        "dialog.aiSettings" => {
+            app.show_ai_settings = true;
+            Ok("Opened AI Settings dialog".to_string())
+        }
+        "dialog.about" => {
+            app.show_about_dialog = true;
+            Ok("Opened About dialog".to_string())
+        }
+        "dialog.update" => {
+            app.show_update_dialog = true;
+            Ok("Opened Check for Updates dialog".to_string())
+        }
+        "web.previewInBrowser" => {
+            app.preview_in_browser();
+            Ok(app.status.clone())
+        }
+        "document.print" => {
+            app.print_document();
+            Ok(app.status.clone())
+        }
         other => Err(format!("Unknown command: {other}")),
+    }
+}
+
+fn set_tool_cmd(app: &mut FireCraft, tool: crate::app::Tool) -> String {
+    app.set_tool(tool);
+    format!("Tool: {}", tool.name())
+}
+
+fn set_gradient_kind_cmd(app: &mut FireCraft, kind: crate::doc::GradientKind) -> String {
+    let mut g = app
+        .selected_object()
+        .and_then(|o| o.gradient)
+        .unwrap_or_else(|| {
+            crate::doc::GradientFill::new(app.fill, app.stroke)
+        });
+    g.kind = kind;
+    app.set_selected_gradient(Some(g));
+    format!("Gradient: {}", kind.label())
+}
+
+fn apply_gradient_preset_cmd(app: &mut FireCraft, preset_name: &str) -> String {
+    if let Some((_, preset)) = crate::doc::GradientFill::presets()
+        .into_iter()
+        .find(|(name, _)| *name == preset_name)
+    {
+        app.set_selected_gradient(Some(preset));
+        format!("Applied {preset_name} gradient")
+    } else {
+        format!("Unknown preset: {preset_name}")
     }
 }
 
