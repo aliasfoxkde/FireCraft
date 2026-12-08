@@ -655,32 +655,51 @@ impl FireCraft {
     }
 
     pub fn cycle_selection(&mut self, forward: bool) {
-        let layer = self.selected_layer;
-        let count = self
-            .doc()
-            .page()
-            .layers
-            .get(layer)
-            .map(|l| l.objects.len())
-            .unwrap_or(0);
-        if count == 0 {
-            self.selected = None;
-            return;
-        }
-        let next = match self.selected {
-            Some(cur) => {
-                if forward {
-                    (cur + 1) % count
-                } else if cur == 0 {
-                    count - 1
-                } else {
-                    cur - 1
+        // Walk selectable objects in Layers-panel display order (top layer -> bottom layer,
+        // top object -> bottom object) so Ctrl+Left/Right steps predictably through the stack.
+        let mut items: Vec<(usize, usize, String)> = Vec::new();
+        let page = self.doc().page();
+        for li in (0..page.layers.len()).rev() {
+            let layer = &page.layers[li];
+            if !layer.visible || layer.locked {
+                continue;
+            }
+            for oi in (0..layer.objects.len()).rev() {
+                let obj = &layer.objects[oi];
+                if obj.visible && !obj.locked {
+                    items.push((li, oi, obj.name.clone()));
                 }
             }
-            None => 0,
+        }
+        if items.is_empty() {
+            self.clear_selection();
+            return;
+        }
+        let cur_pos = self
+            .selected
+            .and_then(|oi| items.iter().position(|&(li, idx, _)| li == self.selected_layer && idx == oi));
+        let next_pos = match cur_pos {
+            Some(pos) => {
+                if forward {
+                    (pos + 1) % items.len()
+                } else if pos == 0 {
+                    items.len() - 1
+                } else {
+                    pos - 1
+                }
+            }
+            None => {
+                if forward {
+                    0
+                } else {
+                    items.len() - 1
+                }
+            }
         };
-        self.selected = Some(next);
-        self.selected_set = vec![next];
+        let (next_layer, next_obj, ref name) = items[next_pos];
+        self.selected_layer = next_layer;
+        self.select_single(Some(next_obj));
+        self.status = format!("Selected {} ({}/{})", name, next_pos + 1, items.len());
     }
 
     pub fn select_similar(&mut self) {

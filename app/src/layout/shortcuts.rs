@@ -369,10 +369,17 @@ pub(super) fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, de
                         (Key::End, false, false, false) => Some(Shortcut::StateLast),
 
                         // Arrange, Paths & Selection cycling
-                        (Key::ArrowUp, true, true, false) => Some(Shortcut::ReorderFront(true)),
-                        (Key::ArrowDown, true, true, false) => Some(Shortcut::ReorderFront(false)),
-                        (Key::ArrowUp, true, false, false) => Some(Shortcut::ReorderStep(true)),
-                        (Key::ArrowDown, true, false, false) => Some(Shortcut::ReorderStep(false)),
+                        (Key::ArrowUp, true, true, false) | (Key::ArrowUp, false, true, true) => {
+                            Some(Shortcut::ReorderFront(true))
+                        }
+                        (Key::ArrowDown, true, true, false)
+                        | (Key::ArrowDown, false, true, true) => Some(Shortcut::ReorderFront(false)),
+                        (Key::ArrowUp, true, false, false)
+                        | (Key::ArrowUp, false, false, true) => Some(Shortcut::ReorderStep(true)),
+                        (Key::ArrowDown, true, false, false)
+                        | (Key::ArrowDown, false, false, true) => {
+                            Some(Shortcut::ReorderStep(false))
+                        }
                         (Key::ArrowRight, true, false, false) => Some(Shortcut::CycleSelect(true)),
                         (Key::ArrowLeft, true, false, false) => Some(Shortcut::CycleSelect(false)),
                         (Key::J, true, false, false) => Some(Shortcut::JoinPaths),
