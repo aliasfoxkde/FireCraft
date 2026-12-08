@@ -11,14 +11,13 @@ pub fn new_document_dialog(app: &mut FireCraft) {
     let mut open = app.show_new_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("New Document")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(430.0)
-        .default_pos(center - Vec2::new(215.0, 190.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -192,14 +191,13 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
     let mut open = app.show_canvas_size_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Canvas Size & Resolution")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(560.0)
-        .default_pos(center - Vec2::new(280.0, 170.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -384,14 +382,13 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
     let mut open = app.show_html_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("HTML Setup")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(440.0)
-        .default_pos(center - Vec2::new(220.0, 180.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -484,14 +481,13 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
     let mut open = app.show_page_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Page Setup")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(440.0)
-        .default_pos(center - Vec2::new(220.0, 180.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -580,14 +576,13 @@ pub fn image_size_dialog(app: &mut FireCraft) {
     let mut open = app.show_image_size_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Image Size")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(480.0)
-        .default_pos(center - Vec2::new(240.0, 160.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -675,14 +670,13 @@ pub fn preferences_dialog(app: &mut FireCraft) {
     let mut open = app.show_preferences_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Preferences")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(500.0)
-        .default_pos(center - Vec2::new(250.0, 170.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -762,14 +756,13 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
     let mut open = app.show_image_preview_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Image Preview")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(500.0)
-        .default_pos(center - Vec2::new(250.0, 175.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

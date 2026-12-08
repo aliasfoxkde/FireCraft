@@ -2,7 +2,8 @@
 
 use super::*;
 
-/// Find and Replace dialog (Edit > Find and Replace), with Fireworks-style color replacement.
+/// Find and Replace dialog (Edit > Find and Replace), with Fireworks-style color replacement
+/// and color extraction from the active selection (fill, stroke, gradient stops, live effects).
 pub fn find_replace_dialog(app: &mut FireCraft) {
     if !app.show_find_replace {
         return;
@@ -10,15 +11,9 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
     let p = app.palette;
     let mut open = app.show_find_replace;
     let mut close_now = false;
-    let center = app.ctx.content_rect().center();
-    egui::Window::new("Find and Replace")
+    let selected_colors = collect_selection_colors(app);
+    modal_window("Find and Replace", 500.0)
         .open(&mut open)
-        .collapsible(false)
-        .resizable(false)
-        .movable(true)
-        .default_width(486.0)
-        .min_width(460.0)
-        .default_pos(center - Vec2::new(243.0, 190.0))
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -104,9 +99,53 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
                             if ui.small_button("Use stroke").clicked() {
                                 app.replace_color = app.stroke;
                             }
+                            if ui
+                                .small_button("Swap ⇅")
+                                .on_hover_text("Swap Find and Replace colors")
+                                .clicked()
+                            {
+                                std::mem::swap(&mut app.find_color, &mut app.replace_color);
+                            }
                         });
                         ui.end_row();
                     });
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("Selection colors:")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    if selected_colors.is_empty() {
+                        ui.label(
+                            RichText::new("Select an object to extract fill, stroke, gradient, or filter colors")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    } else {
+                        for (label, col) in &selected_colors {
+                            let (swatch_r, swatch_resp) =
+                                ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::click());
+                            ui.painter().rect_filled(swatch_r, 2.0, *col);
+                            ui.painter().rect_stroke(
+                                swatch_r,
+                                2.0,
+                                egui::Stroke::new(1.0, p.stroke),
+                                egui::StrokeKind::Middle,
+                            );
+                            let tip = format!(
+                                "{label} ({})\nLeft-click: set Find color\nRight-click: set Replace color",
+                                crate::colors::hex_of(*col)
+                            );
+                            let r = swatch_resp.on_hover_text(tip);
+                            if r.clicked() {
+                                app.find_color = *col;
+                            } else if r.secondary_clicked() {
+                                app.replace_color = *col;
+                            }
+                        }
+                    }
+                });
                 ui.add_space(3.0);
                 let scope = match app.find_replace_mode {
                     FindReplaceMode::FillColor => {
@@ -158,4 +197,45 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
             });
         });
     app.show_find_replace = open && !close_now;
+}
+
+fn collect_selection_colors(app: &FireCraft) -> Vec<(&'static str, egui::Color32)> {
+    let mut out: Vec<(&'static str, egui::Color32)> = Vec::new();
+    let Some(obj) = app.selected_object() else {
+        return out;
+    };
+    let mut push_unique = |label: &'static str, c: egui::Color32| {
+        if !out.iter().any(|(_, existing)| *existing == c) {
+            out.push((label, c));
+        }
+    };
+    if let Some(fill) = obj.fill {
+        push_unique("Fill", fill);
+    }
+    if let Some(stroke) = obj.stroke {
+        push_unique("Stroke", stroke);
+    }
+    if let Some(grad) = obj.gradient {
+        push_unique("Gradient Start", grad.start);
+        push_unique("Gradient End", grad.end);
+    }
+    if let crate::doc::Shape::Gradient { from, to, .. } = obj.kind {
+        push_unique("Gradient Start", from);
+        push_unique("Gradient End", to);
+    }
+    for eff in &obj.effects {
+        match *eff {
+            crate::doc::LiveEffect::DropShadow { color, .. }
+            | crate::doc::LiveEffect::InnerShadow { color, .. }
+            | crate::doc::LiveEffect::Glow { color, .. } => push_unique("Effect", color),
+            crate::doc::LiveEffect::Bevel {
+                highlight, shadow, ..
+            } => {
+                push_unique("Bevel Highlight", highlight);
+                push_unique("Bevel Shadow", shadow);
+            }
+            _ => {}
+        }
+    }
+    out
 }

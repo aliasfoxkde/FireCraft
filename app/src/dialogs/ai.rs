@@ -10,7 +10,6 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
     let mut open = app.show_custom_theme_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     let draft_id = egui::Id::unique("custom_theme_draft");
     let mut custom = app
         .ctx
@@ -23,7 +22,7 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(430.0)
         .default_height(480.0)
-        .default_pos(center - Vec2::new(215.0, 210.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -97,8 +96,8 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     }
     let mut open = app.ai_chat_open;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     let screen = app.ctx.content_rect();
+    let center = screen.center();
     let win_h = (screen.height() - 80.0).clamp(300.0, 500.0);
     let scroll_h = (win_h - 210.0).clamp(120.0, 260.0);
     let default_pos = egui::pos2(
@@ -271,7 +270,6 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         return;
     }
     let mut open = app.show_ai_settings;
-    let center = app.ctx.content_rect().center();
     let p = app.palette;
     let mut close_now = false;
     let draft_id = egui::Id::unique("ai_settings_draft");
@@ -291,7 +289,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         .resizable(false)
         .movable(true)
         .default_width(430.0)
-        .default_pos(center - Vec2::new(215.0, 150.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

@@ -11,7 +11,6 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
     let mut open = app.show_commands_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Manage Saved Commands")
         .open(&mut open)
         .collapsible(false)
@@ -19,7 +18,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(470.0)
         .default_height(330.0)
-        .default_pos(center - Vec2::new(235.0, 165.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

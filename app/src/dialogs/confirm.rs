@@ -20,7 +20,6 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
     let mut open = true;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Save Changes?")
         .open(&mut open)
         .collapsible(false)
@@ -28,7 +27,7 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(432.0)
         .min_width(400.0)
-        .default_pos(center - Vec2::new(216.0, 120.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -111,7 +110,6 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
     let dirty_count = dirty.len();
     let mut open = true;
     let mut close = false;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Unsaved Changes")
         .open(&mut open)
         .collapsible(false)
@@ -119,7 +117,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(460.0)
         .min_width(420.0)
-        .default_pos(center - Vec2::new(230.0, 130.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

@@ -31,6 +31,17 @@ pub use setup::{
 };
 pub use splash::{startup_splash, welcome_overlay};
 
+/// Shared modal window builder: keeps every popup centered, consistently sized,
+/// and immune to layout-jump across content mode changes.
+pub(crate) fn modal_window<'a>(title: &'a str, width: f32) -> egui::Window<'a> {
+    egui::Window::new(title)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+        .fixed_size(Vec2::new(width, 0.0))
+        .default_width(width)
+}
+
 /// Shared dialog header: a compact accent rule, title, and one-line explanation. Keeping this in
 /// one place makes every modal read as part of the same application instead of a collection of
 /// unrelated windows.
