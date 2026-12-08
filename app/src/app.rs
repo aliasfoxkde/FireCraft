@@ -428,6 +428,24 @@ pub struct Drag {
     pub path: Vec<Vec2>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum BitmapSelectionOutline {
+    Rect { min: Vec2, max: Vec2 },
+    Oval { min: Vec2, max: Vec2 },
+    Lasso(Vec<Vec2>),
+    PixelBounds { min: Vec2, max: Vec2 },
+}
+
+#[derive(Clone, Debug)]
+pub struct BitmapSelection {
+    pub layer: usize,
+    pub object: usize,
+    pub width: usize,
+    pub height: usize,
+    pub mask: Vec<bool>,
+    pub outline: BitmapSelectionOutline,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PaperSize {
     #[default]
@@ -740,6 +758,12 @@ pub struct FireCraft {
     pub file_dialog_type_filter: usize,
     pub clipboard: Option<Obj>,
     pub clipboard_set: Vec<Obj>,
+    /// Fingerprint `(width, height, fnv1a_hash)` of the last RGBA image written to the system
+    /// clipboard by FireCraft, so pasting back into FireCraft preserves internal objects while
+    /// external clipboard images still take precedence.
+    pub clipboard_image_hash: Option<(u32, u32, u64)>,
+    /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
+    pub bitmap_selection: Option<BitmapSelection>,
     pub last_effect: Option<LiveEffect>,
     pub ai_base_url: String,
     pub ai_model: String,
@@ -993,6 +1017,8 @@ impl FireCraft {
             file_dialog_type_filter: 0,
             clipboard: None,
             clipboard_set: Vec::new(),
+            clipboard_image_hash: None,
+            bitmap_selection: None,
             last_effect: None,
             ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")
                 .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
@@ -1785,6 +1811,7 @@ impl FireCraft {
         self.selected_set = idx.into_iter().collect();
         self.selected_path_nodes.clear();
         self.selected_extra_layers.clear();
+        self.bitmap_selection = None;
     }
 
     pub fn toggle_select(&mut self, idx: usize) {
@@ -1802,6 +1829,328 @@ impl FireCraft {
         self.selected_set.clear();
         self.selected_path_nodes.clear();
         self.selected_extra_layers.clear();
+        self.bitmap_selection = None;
+    }
+
+    fn find_bitmap_target_in_bounds(&self, lo: Vec2, hi: Vec2) -> Option<(usize, usize)> {
+        let intersects = |a: Vec2, b: Vec2| b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y;
+        let page = self.doc().page();
+        if let Some(sel) = self.selected
+            && let Some(obj) = page
+                .layers
+                .get(self.selected_layer)
+                .and_then(|l| l.objects.get(sel))
+            && obj.visible
+            && !obj.locked
+            && matches!(obj.kind, Shape::Bitmap { .. })
+            && let Some((a, b)) = obj.bounds()
+            && intersects(a, b)
+        {
+            return Some((self.selected_layer, sel));
+        }
+        for (li, layer) in page.layers.iter().enumerate().rev() {
+            if !layer.visible || layer.locked {
+                continue;
+            }
+            for (oi, obj) in layer.objects.iter().enumerate().rev() {
+                if !obj.visible || obj.locked || !matches!(obj.kind, Shape::Bitmap { .. }) {
+                    continue;
+                }
+                if let Some((a, b)) = obj.bounds()
+                    && intersects(a, b)
+                {
+                    return Some((li, oi));
+                }
+            }
+        }
+        None
+    }
+
+    fn commit_bitmap_selection(&mut self, mut sel: BitmapSelection, union: bool) -> bool {
+        if union
+            && let Some(prev) = &self.bitmap_selection
+            && prev.layer == sel.layer
+            && prev.object == sel.object
+            && prev.width == sel.width
+            && prev.height == sel.height
+            && prev.mask.len() == sel.mask.len()
+        {
+            for (dst, &src) in sel.mask.iter_mut().zip(prev.mask.iter()) {
+                *dst |= src;
+            }
+            if let (Some((pa, pb)), Some((na, nb))) = (
+                Self::outline_bounds(&prev.outline),
+                Self::outline_bounds(&sel.outline),
+            ) {
+                sel.outline = BitmapSelectionOutline::PixelBounds {
+                    min: pa.min(na),
+                    max: pb.max(nb),
+                };
+            }
+        }
+        let count = sel.mask.iter().filter(|&&b| b).count();
+        if count == 0 {
+            return false;
+        }
+        let layer = sel.layer;
+        let object = sel.object;
+        self.selected_layer = layer;
+        self.select_single(Some(object));
+        self.bitmap_selection = Some(sel);
+        let name = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(object))
+            .map(|o| o.name.as_str())
+            .unwrap_or("Bitmap");
+        self.status = format!("Selected {count} pixel(s) in {name}");
+        true
+    }
+
+    fn outline_bounds(outline: &BitmapSelectionOutline) -> Option<(Vec2, Vec2)> {
+        match outline {
+            BitmapSelectionOutline::Rect { min, max }
+            | BitmapSelectionOutline::Oval { min, max }
+            | BitmapSelectionOutline::PixelBounds { min, max } => Some((*min, *max)),
+            BitmapSelectionOutline::Lasso(pts) => {
+                let first = *pts.first()?;
+                let mut lo = first;
+                let mut hi = first;
+                for &p in pts {
+                    lo = lo.min(p);
+                    hi = hi.max(p);
+                }
+                Some((lo, hi))
+            }
+        }
+    }
+
+    fn try_select_bitmap_marquee(&mut self, lo: Vec2, hi: Vec2, oval: bool, union: bool) -> bool {
+        let Some((li, oi)) = self.find_bitmap_target_in_bounds(lo, hi) else {
+            return false;
+        };
+        let Some((at, size, pw, ph)) = self
+            .doc()
+            .page()
+            .layers
+            .get(li)
+            .and_then(|l| l.objects.get(oi))
+            .and_then(|obj| match &obj.kind {
+                Shape::Bitmap {
+                    at,
+                    size,
+                    pixel_size,
+                    ..
+                } => {
+                    let pw = (pixel_size.x.round() as usize).max(1);
+                    let ph = (pixel_size.y.round() as usize).max(1);
+                    Some((*at, *size, pw, ph))
+                }
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        let sx = size.x.max(1e-3) / pw as f32;
+        let sy = size.y.max(1e-3) / ph as f32;
+        let center = (lo + hi) * 0.5;
+        let radius = ((hi - lo) * 0.5).max(Vec2::splat(1.0));
+        let mut mask = vec![false; pw * ph];
+        for py in 0..ph {
+            let doc_y = at.y + (py as f32 + 0.5) * sy;
+            for px in 0..pw {
+                let doc_x = at.x + (px as f32 + 0.5) * sx;
+                let inside = if oval {
+                    let d = (Vec2::new(doc_x, doc_y) - center) / radius;
+                    d.x * d.x + d.y * d.y <= 1.0
+                } else {
+                    doc_x >= lo.x && doc_x <= hi.x && doc_y >= lo.y && doc_y <= hi.y
+                };
+                mask[py * pw + px] = inside;
+            }
+        }
+        let outline = if oval {
+            BitmapSelectionOutline::Oval { min: lo, max: hi }
+        } else {
+            BitmapSelectionOutline::Rect {
+                min: lo.max(at),
+                max: hi.min(at + size),
+            }
+        };
+        self.commit_bitmap_selection(
+            BitmapSelection {
+                layer: li,
+                object: oi,
+                width: pw,
+                height: ph,
+                mask,
+                outline,
+            },
+            union,
+        )
+    }
+
+    fn try_select_bitmap_lasso(&mut self, poly: &[Vec2], union: bool) -> bool {
+        if poly.len() < 3 {
+            return false;
+        }
+        let mut lo = poly[0];
+        let mut hi = poly[0];
+        for &p in poly {
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+        let Some((li, oi)) = self.find_bitmap_target_in_bounds(lo, hi) else {
+            return false;
+        };
+        let Some((at, size, pw, ph)) = self
+            .doc()
+            .page()
+            .layers
+            .get(li)
+            .and_then(|l| l.objects.get(oi))
+            .and_then(|obj| match &obj.kind {
+                Shape::Bitmap {
+                    at,
+                    size,
+                    pixel_size,
+                    ..
+                } => {
+                    let pw = (pixel_size.x.round() as usize).max(1);
+                    let ph = (pixel_size.y.round() as usize).max(1);
+                    Some((*at, *size, pw, ph))
+                }
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        let sx = size.x.max(1e-3) / pw as f32;
+        let sy = size.y.max(1e-3) / ph as f32;
+        let mut mask = vec![false; pw * ph];
+        for py in 0..ph {
+            let doc_y = at.y + (py as f32 + 0.5) * sy;
+            if doc_y < lo.y || doc_y > hi.y {
+                continue;
+            }
+            for px in 0..pw {
+                let doc_x = at.x + (px as f32 + 0.5) * sx;
+                if doc_x >= lo.x && doc_x <= hi.x && point_in_polygon(Vec2::new(doc_x, doc_y), poly)
+                {
+                    mask[py * pw + px] = true;
+                }
+            }
+        }
+        self.commit_bitmap_selection(
+            BitmapSelection {
+                layer: li,
+                object: oi,
+                width: pw,
+                height: ph,
+                mask,
+                outline: BitmapSelectionOutline::Lasso(poly.to_vec()),
+            },
+            union,
+        )
+    }
+
+    fn try_select_bitmap_wand(
+        &mut self,
+        layer: usize,
+        index: usize,
+        raw_doc_pos: Vec2,
+        union: bool,
+    ) -> bool {
+        let Some((at, size, pw, ph, pixels)) = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(index))
+            .and_then(|obj| match &obj.kind {
+                Shape::Bitmap {
+                    at,
+                    size,
+                    pixel_size,
+                    pixels,
+                } => {
+                    let pw = (pixel_size.x.round() as usize).max(1);
+                    let ph = (pixel_size.y.round() as usize).max(1);
+                    Some((*at, *size, pw, ph, pixels.clone()))
+                }
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        if pixels.len() < pw * ph * 4 {
+            return false;
+        }
+        let rel_x = ((raw_doc_pos.x - at.x) / size.x.max(1e-3) * pw as f32).floor() as isize;
+        let rel_y = ((raw_doc_pos.y - at.y) / size.y.max(1e-3) * ph as f32).floor() as isize;
+        let sx = rel_x.clamp(0, pw as isize - 1) as usize;
+        let sy = rel_y.clamp(0, ph as isize - 1) as usize;
+        let seed_off = (sy * pw + sx) * 4;
+        let seed = [
+            pixels[seed_off],
+            pixels[seed_off + 1],
+            pixels[seed_off + 2],
+            pixels[seed_off + 3],
+        ];
+        let mut mask = vec![false; pw * ph];
+        let mut queue = std::collections::VecDeque::new();
+        mask[sy * pw + sx] = true;
+        queue.push_back((sx, sy));
+        let mut min_px = sx;
+        let mut min_py = sy;
+        let mut max_px = sx;
+        let mut max_py = sy;
+        while let Some((x, y)) = queue.pop_front() {
+            min_px = min_px.min(x);
+            min_py = min_py.min(y);
+            max_px = max_px.max(x);
+            max_py = max_py.max(y);
+            let neighbors = [
+                x.checked_sub(1).map(|nx| (nx, y)),
+                (x + 1 < pw).then_some((x + 1, y)),
+                y.checked_sub(1).map(|ny| (x, ny)),
+                (y + 1 < ph).then_some((x, y + 1)),
+            ];
+            for (nx, ny) in neighbors.into_iter().flatten() {
+                let idx = ny * pw + nx;
+                if mask[idx] {
+                    continue;
+                }
+                let off = idx * 4;
+                let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                    + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                    + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                    + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                if diff <= 64 {
+                    mask[idx] = true;
+                    queue.push_back((nx, ny));
+                }
+            }
+        }
+        let px_w = size.x.max(1e-3) / pw as f32;
+        let px_h = size.y.max(1e-3) / ph as f32;
+        let outline = BitmapSelectionOutline::PixelBounds {
+            min: at + Vec2::new(min_px as f32 * px_w, min_py as f32 * px_h),
+            max: at + Vec2::new((max_px + 1) as f32 * px_w, (max_py + 1) as f32 * px_h),
+        };
+        self.commit_bitmap_selection(
+            BitmapSelection {
+                layer,
+                object: index,
+                width: pw,
+                height: ph,
+                mask,
+                outline,
+            },
+            union,
+        )
     }
 
     /// Replace the selection with the picked `(layer, index)` objects, keeping any existing
@@ -2868,6 +3217,13 @@ impl FireCraft {
             }
             Tool::Wand => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                    if matches!(
+                        self.doc().page().layers[layer].objects[index].kind,
+                        Shape::Bitmap { .. }
+                    ) && self.try_select_bitmap_wand(layer, index, raw_doc_pos, shift)
+                    {
+                        return;
+                    }
                     let target_fill = self.doc().page().layers[layer].objects[index].fill;
                     let mut picked = if shift {
                         self.selected_set.clone()
@@ -3979,6 +4335,9 @@ impl FireCraft {
         }
         match drag.kind {
             DragKind::Lasso => {
+                if drag.path.len() >= 3 && self.try_select_bitmap_lasso(&drag.path, shift) {
+                    return;
+                }
                 let mut picked: Vec<(usize, usize)> = Vec::new();
                 if drag.path.len() >= 3 {
                     let page = self.doc().page();
@@ -4020,6 +4379,12 @@ impl FireCraft {
                 }
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
                 let oval = self.tool == Tool::OvalMarquee;
+                if is_box
+                    && matches!(self.tool, Tool::Marquee | Tool::OvalMarquee)
+                    && self.try_select_bitmap_marquee(lo, hi, oval, shift)
+                {
+                    return;
+                }
                 let mut picked: Vec<(usize, usize)> = Vec::new();
                 if !is_box {
                     if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {

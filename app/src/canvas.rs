@@ -739,6 +739,51 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
     }
 
+    if let Some(bsel) = &app.bitmap_selection {
+        let dark = Stroke::new(2.0, Color32::from_rgba_unmultiplied(15, 23, 42, 210));
+        let light = Stroke::new(1.2, Color32::WHITE);
+        match &bsel.outline {
+            crate::app::BitmapSelectionOutline::Rect { min, max } => {
+                let r = Rect::from_min_max(to_screen(origin, zoom, *min), to_screen(origin, zoom, *max));
+                painter.rect_stroke(r, 0.0, dark, egui::StrokeKind::Middle);
+                painter.add(egui::Shape::dashed_line(
+                    &[r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()],
+                    light,
+                    4.0,
+                    4.0,
+                ));
+            }
+            crate::app::BitmapSelectionOutline::Oval { min, max } => {
+                let r = Rect::from_min_max(to_screen(origin, zoom, *min), to_screen(origin, zoom, *max));
+                painter.add(egui::Shape::ellipse_stroke(r.center(), r.size() * 0.5, dark));
+                painter.add(egui::Shape::ellipse_stroke(
+                    r.center(),
+                    r.size() * 0.5,
+                    Stroke::new(1.1, Color32::from_rgb(125, 211, 252)),
+                ));
+            }
+            crate::app::BitmapSelectionOutline::Lasso(pts) if pts.len() >= 2 => {
+                let mut spts: Vec<Pos2> = pts.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                if let Some(&first) = spts.first() {
+                    spts.push(first);
+                }
+                painter.add(egui::Shape::line(spts.clone(), dark));
+                painter.add(egui::Shape::dashed_line(&spts, light, 4.0, 4.0));
+            }
+            crate::app::BitmapSelectionOutline::PixelBounds { min, max } => {
+                let r = Rect::from_min_max(to_screen(origin, zoom, *min), to_screen(origin, zoom, *max));
+                painter.rect_stroke(r, 0.0, dark, egui::StrokeKind::Middle);
+                painter.add(egui::Shape::dashed_line(
+                    &[r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()],
+                    light,
+                    4.0,
+                    4.0,
+                ));
+            }
+            _ => {}
+        }
+    }
+
     inline_text_editor(ui, app, origin, zoom);
     canvas_context_menu(ui, app);
 }
