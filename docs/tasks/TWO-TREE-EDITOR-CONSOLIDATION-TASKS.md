@@ -6,12 +6,13 @@
 - **Repository audit:** [TWO-TREE-EDITOR-AUDIT-2026-12-07.md](../audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md)
 - **Reference audit:** [two-tree-reference-project-audit-2026-12-07.md](../research/two-tree-reference-project-audit-2026-12-07.md)
 - **Agent contract:** [TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md](../history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md)
+- **`app/src` architecture audit and modularization plan:** [APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](../planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — 54-file exact-SHA inventory, responsibility analysis, module boundaries, work packages and verification rules.
 - **Status:** Proposed. No implementation task is approved until the owner accepts the architecture and data/license gates.
 
 ## Execution contract
 
 - Execute tasks in order and one task per focused commit/PR update. Each task must include proof.
-- No app code refactoring before CT-01 through CT-15, the integration design tasks INT-01 through INT-10, and required owner decisions pass.
+- No app code refactoring before CT-01 through CT-15, the integration design tasks INT-01 through INT-10, and required owner decisions pass. After those gates, follow the dependency order and the dedicated `app/src` modularization plan; do not perform mass file moves.
 - Never delete a release source, format reader/writer, UI shell or lockfile during baseline/decision phases.
 - Never replace a native Fireworks or standalone FireCraft format with the other format without explicit versioned migration and external fixtures.
 - Stop on any unapproved data loss, license/provenance uncertainty or cross-repository authority change.
@@ -75,10 +76,10 @@ These tasks establish FireCraft's official integration architecture. They are cr
 
 ## Gate 4 — session, mutation and tool convergence
 
-- [x] **CT-29 — Implement one per-document session.** The session owns the only live document, transaction/history, dirty revision and recovery identity. The workspace stores stable tab handles. **Proof:** `app/src/session.rs` (`SessionId`, `DocumentSession`) + `session_tracks_revision_and_dirty_state` & `session_undo_redo_isolated_per_document`.
+- [x] **CT-29 — Implement one per-document session.** The session owns the only live document, transaction/history, dirty revision and recovery identity. The workspace stores stable tab handles. **Proof:** `app/src/session.rs` (`SessionId`, `DocumentSession`) + `session_tracks_revision_and_dirty_state` & `session_undo_redo_isolated_per_document`. **Convergence note:** this is the standalone migration bridge; CT-31/32 must reconcile its snapshot history with canonical `crates/engine::Session`/`History`/`Delta`, not preserve a competing engine.
 - [x] **CT-30 — Remove duplicate active document state.** Replace standalone doc/open_docs[active_doc] synchronization with the canonical active session only after close/switch/save/revert tests pass. **Proof:** `sync_active_doc_slot`, `FireCraft.doc`, `FireCraft.open_docs`, `FireCraft.active_doc`, and global `undo`/`redo` deleted; full `app/` suite green.
-- [ ] **CT-31 — Unify command registry.** Give document-changing actions stable typed IDs/parameters and enabled/validation/error semantics. Keep UI-only chrome commands separate. **Proof:** same command called by UI/CLI/MCP tests.
-- [ ] **CT-32 — Unify mutation/undo/dirty/cache path.** Route menus, panels, shortcuts, canvas and automation through the session executor. Distinguish document settings, workspace preferences and export profiles. **Proof:** no direct-write audit and mutation parity tests.
+- [ ] **CT-31 — Unify command registry.** Reuse the canonical `crates/engine::CommandRegistry` for stable typed IDs/parameters, enabled/validation/error semantics. Keep UI-only chrome commands separate. Do not introduce a second registry under `app/src`. **Proof:** the same engine command is called by UI/CLI/MCP/WebOS tests.
+- [ ] **CT-32 — Unify mutation/undo/dirty/cache path.** Converge the transitional `app/src/session.rs` wrapper onto the canonical engine session/history/transaction path. Route menus, panels, shortcuts, canvas and automation through that executor. Distinguish document settings, workspace preferences and export profiles. **Proof:** no direct-write audit and mutation parity tests.
 - [ ] **CT-33 — Adopt explicit gesture lifecycle.** Add Begin/Preview/Commit/Cancel/Exec semantics for chosen gesture families, with snapshot-based previews and one intended undo step. **Proof:** headless replay tests for commit/cancel/focus loss.
 - [ ] **CT-34 — Deepen hit testing and selection.** Put document-space hit/marquee geometry behind a testable interface; retain egui only as input/output adapter. **Proof:** property/regression tests for selection and viewport transforms.
 - [ ] **CT-35 — Unify automation adapters.** CLI, MCP, WebOS and script invocation use the same command IDs and typed error/result path. Preserve read/write root restrictions and protocol compatibility. **Proof:** cross-surface command conformance suite.
@@ -87,11 +88,11 @@ These tasks establish FireCraft's official integration architecture. They are cr
 ## Gate 5 — shell consolidation and module deepening
 
 - [ ] **CT-37 — Migrate retained shell behavior.** Port only verified features from the non-selected shell. Separate behavior migration from pure code movement. **Proof:** cross-tree feature matrix updated with evidence.
-- [ ] **CT-38 — Consolidate canvas and tool modules.** Extract tool families at real state-machine seams; preserve gesture outcomes and rendering. **Proof:** deletion tests and headless/native UI regression tests.
-- [ ] **CT-39 — Consolidate panel/docking/dialog behavior.** Use one panel registry, one workspace state model and consistent modal cancellation/focus semantics. **Proof:** docking, layout, keyboard and accessibility suite.
-- [ ] **CT-40 — Decouple document/domain from egui.** Replace UI-specific persistent types with neutral types and explicit conversion. **Proof:** no egui dependency below the selected UI layer and layer gate.
-- [ ] **CT-41 — Refactor formats/rendering without duplicating algorithms.** Share geometry/effect evaluation between preview and export where output equivalence is proven. **Proof:** matching goldens and export tests.
-- [ ] **CT-42 — Apply module-size and design gates.** Remove stale module-size exemptions only after meaningful deepening and verify each extraction passes deletion test. **Proof:** updated architecture map and size gate.
+- [ ] **CT-38 — Consolidate canvas and tool modules.** Follow MS-04 in the [app/src modularization plan](../planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md): extract gesture, document-space hit-test, viewport, renderer and overlay responsibilities only at proven seams. Preserve outcomes and rendering. **Proof:** deletion tests and headless/native UI regression tests.
+- [ ] **CT-39 — Consolidate panel/docking/dialog behavior.** Follow MS-05: one panel registry, one workspace state model and consistent modal cancellation/focus semantics across layout, panels, menus and dialogs. **Proof:** docking, layout, keyboard and accessibility suite.
+- [ ] **CT-40 — Decouple document/domain from egui.** Follow MS-06: migrate persistent model ownership to `crates/doc`, replacing UI-specific persistent types with neutral types and explicit conversion. **Proof:** no egui dependency below the selected UI layer and layer gate.
+- [ ] **CT-41 — Refactor formats/rendering without duplicating algorithms.** Follow MS-06: make the standalone format facade delegate to `crates/io`/`crates/fwpng`; share geometry/effect evaluation between preview and export only where output equivalence is proven. **Proof:** matching goldens and export tests.
+- [ ] **CT-42 — Apply module-size and design gates.** Execute MS-01 through MS-08 in the [app/src modularization plan](../planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md). Reconcile `scripts/module-size.sh` and `module-size-allow.txt` with CI; use line counts as guardrails, not as the reason to split. **Proof:** updated module/dependency map, frozen or shrinking exception budgets, CI-enforced size and architecture checks, and deletion-test evidence for each extraction.
 
 ## Gate 6 — workspace, CI, release and platform acceptance
 
