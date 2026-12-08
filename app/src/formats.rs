@@ -7,6 +7,8 @@ use crate::doc::{Document, GradientFill, LiveEffect, Obj, Shape};
 use eframe::egui::{Color32, Vec2};
 use std::path::Path;
 
+#[path = "formats/fw_adapter.rs"]
+pub mod fw_adapter;
 #[path = "formats/raster_effects.rs"]
 mod raster_effects;
 #[path = "formats/raster_shapes.rs"]
@@ -196,18 +198,26 @@ pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
 }
 
 fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
-    if let Some(payload) = extract_firecraft_payload(bytes)
-        && let Ok(mut doc) = serde_json::from_slice::<Document>(&payload)
-    {
-        doc.file_path = Some(path.to_path_buf());
-        doc.dirty = false;
-        doc.name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(&doc.name)
-            .to_string();
-        doc.current_page = doc.current_page.min(doc.pages.len().saturating_sub(1));
-        return Ok(doc);
+    match fw_adapter::detect_format(path, bytes) {
+        fw_adapter::DetectedFormat::FireCraftJsonPng => {
+            if let Some(payload) = extract_firecraft_payload(bytes)
+                && let Ok(mut doc) = serde_json::from_slice::<Document>(&payload)
+            {
+                doc.file_path = Some(path.to_path_buf());
+                doc.dirty = false;
+                doc.name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(&doc.name)
+                    .to_string();
+                doc.current_page = doc.current_page.min(doc.pages.len().saturating_sub(1));
+                return Ok(doc);
+            }
+        }
+        fw_adapter::DetectedFormat::NativeFireworksPng => {
+            return fw_adapter::open_fireworks_bytes(path, bytes);
+        }
+        fw_adapter::DetectedFormat::PlainRaster | fw_adapter::DetectedFormat::Svg => {}
     }
     let img =
         image::load_from_memory(bytes).map_err(|e| format!("Could not read the image: {e}"))?;

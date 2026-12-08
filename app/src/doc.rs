@@ -1462,6 +1462,13 @@ pub struct Document {
     /// Backing file, if this document has been saved. Stored per document so tab switches do
     /// not lose the save target.
     pub file_path: Option<PathBuf>,
+    /// Opaque top-level JSON fields from newer/external schemas preserved across round-trips.
+    #[serde(
+        flatten,
+        default,
+        skip_serializing_if = "std::collections::BTreeMap::is_empty"
+    )]
+    pub unknown_fields: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 impl Document {
@@ -1485,6 +1492,7 @@ impl Document {
                 "index.html".to_string(),
             ],
             file_path: None,
+            unknown_fields: std::collections::BTreeMap::new(),
         }
     }
 

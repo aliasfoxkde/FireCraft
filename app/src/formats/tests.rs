@@ -566,3 +566,123 @@ fn itxt_corpus_round_trip_and_malformed_cases() {
     assert!(extract_firecraft_payload(&png_bytes[..16]).is_none());
     assert!(open_bytes(Path::new("truncated.png"), &png_bytes[..16]).is_err());
 }
+
+#[test]
+fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
+    use super::fw_adapter::{DetectedFormat, detect_format, round_trip_fireworks_chunks};
+
+    let mut core = ::doc::Document::default();
+    core.info.canvas.width = 160.0;
+    core.info.canvas.height = 120.0;
+    core.info.canvas.resolution = 72.0;
+    let path_id = core.registry.insert(::doc::ObjectData::Path(::doc::model::PathObject::neutral(vec![
+        ::doc::model::Contour {
+            closed: true,
+            point_count: 3,
+            points: vec![
+                ::doc::model::PathPoint {
+                    anchor: ::geom::Point::new(10.0, 10.0),
+                    primary: None,
+                    secondary: None,
+                    is_curve: false,
+                },
+                ::doc::model::PathPoint {
+                    anchor: ::geom::Point::new(80.0, 10.0),
+                    primary: None,
+                    secondary: None,
+                    is_curve: false,
+                },
+                ::doc::model::PathPoint {
+                    anchor: ::geom::Point::new(80.0, 60.0),
+                    primary: None,
+                    secondary: None,
+                    is_curve: false,
+                },
+            ],
+        },
+    ])));
+    let cell = ::doc::model::Cell {
+        locked: false,
+        visible: true,
+        elements: vec![path_id],
+    };
+    let layer = ::doc::model::Layer {
+        name: "Vector Layer".to_string(),
+        is_background: false,
+        has_url: false,
+        is_special: false,
+        frame_changing: false,
+        display: true,
+        nesting_level: None,
+        cells: vec![cell],
+        visibility_per_frame: None,
+        shared_link: None,
+    };
+    core.pages.push(::doc::model::Page {
+        info: ::doc::model::PageInfo {
+            version: None,
+            revision: None,
+            frame_count: 1,
+            frame_count_duplicate: 1,
+            request_id: 0,
+            canvas: core.info.canvas.clone(),
+            onion_before: 0,
+            onion_after: 0,
+            frame_durations: vec![10],
+        },
+        name: Some("Home".to_string()),
+        is_master: false,
+        is_linked: false,
+        page_id: None,
+        last_export_dir: None,
+        last_export_file: None,
+        layers: ::doc::model::LayerList { layers: vec![layer] },
+        grid: None,
+        guides: ::doc::model::Guides::default(),
+        export: None,
+    });
+
+    let fw_bytes = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
+        .expect("mint native .fw.png");
+    assert_eq!(
+        detect_format(Path::new("native.fw.png"), &fw_bytes),
+        DetectedFormat::NativeFireworksPng
+    );
+
+    let opened = open_bytes(Path::new("native.fw.png"), &fw_bytes).expect("dual-read native .fw.png");
+    assert_eq!(opened.width, 160.0);
+    assert_eq!(opened.height, 120.0);
+    assert_eq!(opened.pages.len(), 1);
+    assert_eq!(opened.pages[0].name, "Home");
+    assert_eq!(opened.pages[0].layers[0].name, "Vector Layer");
+    assert_eq!(opened.pages[0].layers[0].objects.len(), 1);
+    assert!(matches!(
+        opened.pages[0].layers[0].objects[0].kind,
+        Shape::Path { closed: true, .. }
+    ));
+
+    let reemitted = round_trip_fireworks_chunks(&fw_bytes).expect("chunk/UnknownBag round-trip");
+    assert!(super::fw_adapter::is_fireworks_bytes(&reemitted));
+}
+
+#[test]
+fn json_unknown_fields_preserved_across_round_trip() {
+    let mut doc = golden_doc();
+    let mut json = serde_json::to_value(&doc).expect("serialize doc");
+    let obj = json.as_object_mut().expect("object");
+    obj.insert("future_schema_flag".to_string(), serde_json::json!({ "v": 42 }));
+
+    let decoded: Document = serde_json::from_value(json).expect("deserialize with unknown field");
+    assert_eq!(
+        decoded.unknown_fields.get("future_schema_flag"),
+        Some(&serde_json::json!({ "v": 42 }))
+    );
+
+    let reencoded = serde_json::to_value(&decoded).expect("re-serialize doc");
+    assert_eq!(
+        reencoded.get("future_schema_flag"),
+        Some(&serde_json::json!({ "v": 42 }))
+    );
+    doc.unknown_fields = decoded.unknown_fields.clone();
+    assert!(doc.unknown_fields.contains_key("future_schema_flag"));
+}

@@ -1,0 +1,480 @@
+//! Dual-read adapter bridging `crates/io` + `crates/doc` (`.fw.png` / `mkTS` / `mkBT`)
+//! with the `app` document model while preserving opaque `UnknownBag` and PNG chunks.
+
+use crate::doc::{
+    AnimationState, BlendMode, CowPixels, Document, Layer, Obj, Page, PathHandles, Shape,
+    SymbolDef,
+};
+use crate::formats::{Format, extract_firecraft_payload};
+use doc::model::{
+    Contour, GroupObject, ImageObject, PathObject, SliceObject, SymbolInstanceObject, TextObject,
+    TileRef,
+};
+use doc::registry::ObjectData;
+use eframe::egui::{Color32, Vec2};
+use std::path::Path;
+
+/// Detected input container/format for `open_bytes`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DetectedFormat {
+    /// Native Fireworks `.fw.png` carrying an `mkTS` node tree chunk.
+    NativeFireworksPng,
+    /// FireCraft PNG carrying an `iTXt` `firecraft` JSON payload.
+    FireCraftJsonPng,
+    /// Plain raster image (PNG without `mkTS`/`firecraft`, JPEG, GIF, WebP, BMP, TIFF, ICO).
+    PlainRaster,
+    /// Vector SVG document.
+    Svg,
+}
+
+/// Returns `true` when `bytes` is a valid PNG containing Fireworks private chunks (`mkTS`, etc.).
+pub fn is_fireworks_bytes(bytes: &[u8]) -> bool {
+    fwpng::chunk::parse_chunks(bytes)
+        .map(|chunks| fwpng::chunk::is_fireworks(&chunks))
+        .unwrap_or(false)
+}
+
+/// Inspects `name` and leading `bytes` to select the non-destructive format adapter.
+pub fn detect_format(name: &Path, bytes: &[u8]) -> DetectedFormat {
+    if Format::from_path(name) == Format::Svg {
+        return DetectedFormat::Svg;
+    }
+    if extract_firecraft_payload(bytes).is_some() {
+        return DetectedFormat::FireCraftJsonPng;
+    }
+    if is_fireworks_bytes(bytes) {
+        return DetectedFormat::NativeFireworksPng;
+    }
+    DetectedFormat::PlainRaster
+}
+
+/// Opens a native Fireworks `.fw.png` via `io::fireworks::open` and maps its
+/// `doc::Document` into `app::doc::Document`.
+pub fn open_fireworks_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
+    let loaded = io::fireworks::open(bytes)
+        .map_err(|e| format!("Could not decode Fireworks document: {e}"))?;
+    Ok(from_core_document(&loaded.document, path))
+}
+
+/// Parses a native Fireworks `.fw.png` with `io::fireworks::open` and re-emits it
+/// with `io::fireworks::save`, preserving `UnknownBag` and opaque PNG chunks.
+#[cfg(test)]
+pub fn round_trip_fireworks_chunks(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let loaded = io::fireworks::open(bytes)
+        .map_err(|e| format!("Could not decode Fireworks document: {e}"))?;
+    io::fireworks::save(&loaded.document, &loaded.unknown, &loaded.chunks)
+        .map_err(|e| format!("Could not re-encode Fireworks document: {e}"))
+}
+
+/// Converts a `crates/doc` [`doc::Document`] into an `app::doc::Document`.
+pub fn from_core_document(core: &doc::Document, path: &Path) -> Document {
+    let doc_w = (core.info.canvas.width as f32).max(1.0);
+    let doc_h = (core.info.canvas.height as f32).max(1.0);
+    let mut out = Document::new(doc_w, doc_h);
+    out.dpi = (core.info.canvas.resolution.round() as u32).clamp(36, 1200);
+    out.dirty = false;
+    out.file_path = Some(path.to_path_buf());
+    out.name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Fireworks.fw.png")
+        .to_string();
+
+    out.symbols = core
+        .symbols
+        .iter()
+        .enumerate()
+        .map(|(idx, sym)| SymbolDef {
+            id: usize::try_from(sym.symbol_number).unwrap_or(idx + 1),
+            name: if sym.name.is_empty() {
+                format!("Symbol {}", idx + 1)
+            } else {
+                sym.name.clone()
+            },
+            kind: format!("{:?}", sym.symbol_type),
+            objects: Vec::new(),
+        })
+        .collect();
+
+    if core.pages.is_empty() {
+        let mut page = Page::new("Page 1", doc_w, doc_h);
+        page.layers = convert_layer_list(core, &core.shared_layers.layers, 0);
+        if page.layers.is_empty() {
+            page.layers.push(Layer::new("Layer 1"));
+        }
+        page.guides_h = core.guides.horizontal.iter().map(|&v| v as f32).collect();
+        page.guides_v = core.guides.vertical.iter().map(|&v| v as f32).collect();
+        page.sync_state();
+        out.pages = vec![page];
+        return out;
+    }
+
+    let mut pages = Vec::with_capacity(core.pages.len());
+    for (idx, src_page) in core.pages.iter().enumerate() {
+        let pw = if src_page.info.canvas.width > 0.0 {
+            src_page.info.canvas.width as f32
+        } else {
+            doc_w
+        };
+        let ph = if src_page.info.canvas.height > 0.0 {
+            src_page.info.canvas.height as f32
+        } else {
+            doc_h
+        };
+        let page_name = src_page
+            .name
+            .clone()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("Page {}", idx + 1));
+        let mut page = Page::new(&page_name, pw, ph);
+        page.bg_color = abgr_to_color32(src_page.info.canvas.background_raw);
+        page.guides_h = src_page
+            .guides
+            .horizontal
+            .iter()
+            .map(|&v| v as f32)
+            .collect();
+        page.guides_v = src_page.guides.vertical.iter().map(|&v| v as f32).collect();
+
+        let state_count = src_page
+            .layers
+            .layers
+            .iter()
+            .map(|l| l.cells.len())
+            .max()
+            .unwrap_or(1)
+            .max(1);
+
+        let mut states = Vec::with_capacity(state_count);
+        for state_idx in 0..state_count {
+            let mut st = AnimationState::new(&format!("State {}", state_idx + 1));
+            let delay = src_page
+                .info
+                .frame_durations
+                .get(state_idx)
+                .copied()
+                .unwrap_or(doc::model::DEFAULT_FRAME_DURATION);
+            st.delay_cs = u32::try_from(delay.max(1)).unwrap_or(10);
+            st.layers = convert_layer_list(core, &src_page.layers.layers, state_idx);
+            if st.layers.is_empty() {
+                st.layers.push(Layer::new("Layer 1"));
+            }
+            states.push(st);
+        }
+        page.layers = states[0].layers.clone();
+        page.states = states;
+        page.current_state = 0;
+        pages.push(page);
+    }
+
+    out.pages = pages;
+    out.current_page = 0;
+    out
+}
+
+fn convert_layer_list(
+    core: &doc::Document,
+    layers: &[doc::model::Layer],
+    state_idx: usize,
+) -> Vec<Layer> {
+    let mut out = Vec::with_capacity(layers.len());
+    for src_layer in layers {
+        let mut layer = if src_layer.has_url {
+            Layer::web_layer()
+        } else {
+            Layer::new(&src_layer.name)
+        };
+        layer.name = src_layer.name.clone();
+        if let Some(cell) = src_layer.cells.get(state_idx) {
+            layer.visible = cell.visible;
+            layer.locked = cell.locked;
+            for &id in &cell.elements {
+                if let Some(obj) = convert_object_by_id(core, id, 0) {
+                    layer.objects.push(obj);
+                }
+            }
+        }
+        out.push(layer);
+    }
+    out
+}
+
+fn convert_object_by_id(
+    core: &doc::Document,
+    id: doc::ObjectId,
+    depth: usize,
+) -> Option<Obj> {
+    if depth > 64 {
+        return None;
+    }
+    let data = core.registry.get(id)?;
+    match data {
+        ObjectData::Path(p) => Some(convert_path(p)),
+        ObjectData::Text(t) => Some(convert_text(t)),
+        ObjectData::Group(g) => Some(convert_group(core, g, depth + 1)),
+        ObjectData::Image(img) => Some(convert_image(core, img)),
+        ObjectData::Slice(s) => Some(convert_slice(s)),
+        ObjectData::SymbolInstance(sym) => Some(convert_symbol_instance(sym)),
+    }
+}
+
+fn convert_path(p: &PathObject) -> Obj {
+    let mut points = Vec::new();
+    let mut handles = Vec::new();
+    let mut closed = false;
+    if let Some(Contour {
+        closed: c,
+        points: pts,
+        ..
+    }) = p.contours.first()
+    {
+        closed = *c;
+        for pt in pts {
+            let anchor = Vec2::new(pt.anchor.x as f32, pt.anchor.y as f32);
+            let incoming = pt
+                .primary
+                .map(|c| Vec2::new(c.x as f32, c.y as f32) - anchor)
+                .unwrap_or(Vec2::ZERO);
+            let outgoing = pt
+                .secondary
+                .map(|c| Vec2::new(c.x as f32, c.y as f32) - anchor)
+                .unwrap_or(Vec2::ZERO);
+            points.push(anchor);
+            handles.push(PathHandles { incoming, outgoing });
+        }
+    }
+    let (fill, stroke) = match &p.paint {
+        Some(paint) => (
+            color_if_nonzero(paint.fill_raw),
+            color_if_nonzero(paint.stroke_raw),
+        ),
+        None => (Some(Color32::from_rgb(120, 120, 140)), None),
+    };
+    let mut obj = Obj::new(
+        Shape::Path {
+            points,
+            closed,
+            handles,
+        },
+        fill,
+        stroke,
+    );
+    apply_common_meta(&mut obj, p.name.as_deref(), p.visible, p.locked, p.opacity, p.blend);
+    obj
+}
+
+fn convert_text(t: &TextObject) -> Obj {
+    let text = t
+        .runs
+        .iter()
+        .map(|r| r.text.as_str())
+        .collect::<Vec<_>>()
+        .join("");
+    let first = t.runs.first();
+    let size = first
+        .and_then(|r| r.changes.size)
+        .or_else(|| t.style.as_ref().and_then(|s| s.size))
+        .unwrap_or(16.0) as f32;
+    let font_family = first
+        .and_then(|r| r.changes.font.clone())
+        .or_else(|| t.style.as_ref().and_then(|s| s.font.clone()))
+        .unwrap_or_else(|| "Sans".to_string());
+    let bold = first
+        .and_then(|r| r.changes.bold)
+        .or_else(|| t.style.as_ref().and_then(|s| s.bold))
+        .unwrap_or(false);
+    let italic = first
+        .and_then(|r| r.changes.italic)
+        .or_else(|| t.style.as_ref().and_then(|s| s.italic))
+        .unwrap_or(false);
+    let fill = first
+        .and_then(|r| r.changes.fill_raw)
+        .or_else(|| t.style.as_ref().and_then(|s| s.fill_raw))
+        .map(abgr_to_color32)
+        .or(Some(Color32::BLACK));
+    let mut obj = Obj::new(
+        Shape::Text {
+            at: Vec2::new(t.frame.x0 as f32, t.frame.y0 as f32),
+            text,
+            size: size.max(1.0),
+            bold,
+            italic,
+            font_family,
+        },
+        fill,
+        None,
+    );
+    apply_common_meta(&mut obj, t.name.as_deref(), t.visible, t.locked, t.opacity, t.blend);
+    obj
+}
+
+fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Obj {
+    let children = g
+        .children
+        .iter()
+        .filter_map(|&cid| convert_object_by_id(core, cid, depth))
+        .collect();
+    let mut obj = Obj::new(Shape::Group { children }, None, None);
+    apply_common_meta(&mut obj, g.name.as_deref(), g.visible, g.locked, g.opacity, g.blend);
+    obj
+}
+
+fn convert_image(core: &doc::Document, img: &ImageObject) -> Obj {
+    let w = img.pixels.0.max(1) as u32;
+    let h = img.pixels.1.max(1) as u32;
+    let total_bytes = (w as usize).saturating_mul(h as usize).saturating_mul(4);
+    let mut rgba = vec![0u8; total_bytes.min(64 * 1024 * 1024)];
+    let tile_sz = img.tile_size.max(1) as u32;
+    let cols = w.div_ceil(tile_sz).max(1);
+    for (idx, tile_ref) in img.tiles.iter().enumerate() {
+        let tx = (idx as u32) % cols;
+        let ty = (idx as u32) / cols;
+        let ox = tx * tile_sz;
+        let oy = ty * tile_sz;
+        match tile_ref {
+            TileRef::Tile(tid) => {
+                if let Some(tile) = core.tiles.get(*tid) {
+                    let tile_side = raster::tile::TILE_SIDE as u32;
+                    let tw = tile_side.min(w.saturating_sub(ox));
+                    let th = tile_side.min(h.saturating_sub(oy));
+                    let pixels = tile.pixels();
+                    for row in 0..th {
+                        let dst_start = (((oy + row) * w + ox) as usize) * 4;
+                        let src_start = (row * tile_side) as usize * 4;
+                        let len = (tw as usize) * 4;
+                        if dst_start + len <= rgba.len()
+                            && src_start + len <= pixels.len()
+                        {
+                            rgba[dst_start..dst_start + len]
+                                .copy_from_slice(&pixels[src_start..src_start + len]);
+                        }
+                    }
+                }
+            }
+            TileRef::Matte(raw) => {
+                let c = abgr_to_color32(*raw);
+                let tw = tile_sz.min(w.saturating_sub(ox));
+                let th = tile_sz.min(h.saturating_sub(oy));
+                for row in 0..th {
+                    for col in 0..tw {
+                        let dst = (((oy + row) * w + (ox + col)) as usize) * 4;
+                        if dst + 4 <= rgba.len() {
+                            rgba[dst] = c.r();
+                            rgba[dst + 1] = c.g();
+                            rgba[dst + 2] = c.b();
+                            rgba[dst + 3] = c.a();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut obj = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(img.location.x as f32, img.location.y as f32),
+            pixels: CowPixels::from(rgba),
+            size: Vec2::new(w as f32, h as f32),
+            pixel_size: Vec2::new(w as f32, h as f32),
+        },
+        None,
+        None,
+    );
+    apply_common_meta(
+        &mut obj,
+        img.name.as_deref(),
+        img.visible,
+        img.locked,
+        img.opacity,
+        img.blend,
+    );
+    obj
+}
+
+fn convert_slice(s: &SliceObject) -> Obj {
+    let mut obj = Obj::new(
+        Shape::Slice {
+            min: Vec2::new(s.frame.x0 as f32, s.frame.y0 as f32),
+            max: Vec2::new(s.frame.x1 as f32, s.frame.y1 as f32),
+            url: s.link.clone().unwrap_or_default(),
+            alt: s.alt.clone().unwrap_or_default(),
+            target: String::new(),
+            format: "PNG32".to_string(),
+            is_hotspot: s.shape != 0 || s.slice_type.is_none(),
+            hotspot_shape: match s.shape {
+                1 => crate::doc::HotspotShape::Circle,
+                2 => crate::doc::HotspotShape::Polygon,
+                _ => crate::doc::HotspotShape::Rectangle,
+            },
+            behaviors: Vec::new(),
+        },
+        None,
+        None,
+    );
+    if let Some(name) = &s.name {
+        obj.name = name.clone();
+    }
+    obj
+}
+
+fn convert_symbol_instance(sym: &SymbolInstanceObject) -> Obj {
+    let symbol_id = usize::try_from(sym.symbol_number.saturating_sub(1)).unwrap_or(0);
+    let tr = sym.transform.translation();
+    let mut obj = Obj::new(
+        Shape::SymbolInstance {
+            symbol_id,
+            at: Vec2::new(tr.x as f32, tr.y as f32),
+            scale: Vec2::new(1.0, 1.0),
+        },
+        None,
+        None,
+    );
+    obj.locked = sym.locked;
+    if let Some(name) = &sym.name {
+        obj.name = name.clone();
+    }
+    obj
+}
+
+fn apply_common_meta(
+    obj: &mut Obj,
+    name: Option<&str>,
+    visible: bool,
+    locked: bool,
+    opacity: i64,
+    blend: i64,
+) {
+    if let Some(n) = name
+        && !n.is_empty()
+    {
+        obj.name = n.to_string();
+    }
+    obj.visible = visible;
+    obj.locked = locked;
+    obj.opacity = ((opacity as f32) / 1000.0).clamp(0.0, 1.0);
+    obj.blend_mode = match blend {
+        1 => BlendMode::Multiply,
+        2 => BlendMode::Screen,
+        3 => BlendMode::Overlay,
+        4 => BlendMode::Darken,
+        5 => BlendMode::Lighten,
+        6 => BlendMode::Difference,
+        _ => BlendMode::Normal,
+    };
+}
+
+fn color_if_nonzero(raw: i64) -> Option<Color32> {
+    if raw == 0 {
+        None
+    } else {
+        Some(abgr_to_color32(raw))
+    }
+}
+
+fn abgr_to_color32(raw: i64) -> Color32 {
+    let u = raw as u32;
+    let r = (u & 0xFF) as u8;
+    let g = ((u >> 8) & 0xFF) as u8;
+    let b = ((u >> 16) & 0xFF) as u8;
+    let a = ((u >> 24) & 0xFF) as u8;
+    Color32::from_rgba_unmultiplied(r, g, b, if a == 0 && (u & 0x00FF_FFFF) != 0 { 255 } else { a })
+}

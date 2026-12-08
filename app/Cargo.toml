@@ -15,6 +15,11 @@ perf = "warn"
 style = "warn"
 
 [dependencies]
+doc = { path = "../crates/doc", features = ["serde"] }
+fwpng = { path = "../crates/fwpng", features = ["serde"] }
+geom = { path = "../crates/geom", features = ["serde"] }
+io = { path = "../crates/io" }
+raster = { path = "../crates/raster", features = ["serde"] }
 eframe = { version = "0.37", features = ["glow", "persistence"] }
 egui = { version = "0.37", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
