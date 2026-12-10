@@ -23,7 +23,7 @@ Format per task: **ID — Title**. *Files*, *Do*, *Acceptance*, *Verify*. Tasks 
 *Do:* `rustup target add wasm32-unknown-unknown; cargo build --locked --release --target wasm32-unknown-unknown --manifest-path app/Cargo.toml`.
 *Acceptance:* build succeeds; record result in `BASELINE.md`.
 
-**H0-5 — Docs link gate.** `python scripts/check_docs.py` → 0 broken links; record in `BASELINE.md`.
+**H0-5 — Docs link gate.** `python scripts/check_docs.py` on `main` currently reports ~145 pre-existing `missing link target` lines (e.g. `docs/wiki/Home.md`, `docs/planning/FIRECRAFT-1.0-CONSOLIDATION-AND-RELEASE-HANDOFF.md`, `docs/planning/ROADMAP.md`, `docs/tasks/T27-cross-platform-release.md`). *Do:* for each, repoint to the existing file, or to `docs/archive/` if moved, or remove the link; one commit per directory. *Acceptance:* script prints no `missing link target`; record before/after counts in `BASELINE.md`.
 
 **H0-6 — Fix stale agent docs.** *Files:* `CLAUDE.md`, `AGENTS.md`, `docs/README.md`. *Do:* grep for version strings (`0.2.5`, `2026-11-07`) and any claim contradicting `app/Cargo.toml` (0.3.18). *Acceptance:* no stale version claims. *Verify:* `git grep -n "0\.2\.5" -- CLAUDE.md AGENTS.md docs/README.md` empty.
 
@@ -59,12 +59,12 @@ Order: blocker → major → minor → cosmetic. Fixes never combined across fin
 ## Phase H4 — Code-health (AGENTS.md golden rules)
 **H4-1 — Classify `unwrap()`/`expect(` hits.** Produce `docs/handoff/2026-12-10/unwrap-report.md` listing each hit as `test` or `prod` (use `#[cfg(test)]` and `tests.rs` boundaries). *Acceptance:* every hit classified.
 **H4-2 — Remove prod `unwrap`/`expect`/`panic!`/`unreachable!`/`unimplemented!`** one file per commit (start with `app/src/app.rs`, `object.rs`, `canvas.rs`, `files.rs`, `file_browser.rs`, `tools.rs`). *Acceptance:* `git grep` over non-test code returns 0 for that file; gate green; `wasm32` build green.
-**H4-3 — Module-size reduction** per [APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](../../planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md): one cohesive-responsibility extraction per commit for `app.rs`, `canvas.rs`, `layout.rs`, `menus.rs`, `panels/mod.rs`; remove each file from `module-size-allow.txt` once ≤ 2,000 lines. *Acceptance:* no behavior change; tests unchanged and green.
+**H4-3 — Module-size reduction** per `docs/planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md` (exists only on branch `plan/two-tree-editor-consolidation-2026-12`; do H5-1 first or read it via `git show plan/two-tree-editor-consolidation-2026-12:docs/planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md`): one cohesive-responsibility extraction per commit for `app.rs`, `canvas.rs`, `layout.rs`, `menus.rs`, `panels/mod.rs`; remove each file from `module-size-allow.txt` once ≤ 2,000 lines. *Acceptance:* no behavior change; tests unchanged and green.
 **H4-4 — Aegis gate.** `cargo run -p xtask -- aegis`; fix any finding without weakening patterns (avoid the standalone word for panning).
 
 ---
 ## Phase H5 — Two-tree consolidation (only after H0–H3 gates)
-Execute [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](../../tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) from the branch `plan/two-tree-editor-consolidation-2026-12`. Do NOT retire either tree until the owner decision and migration gates in that plan pass. First task: **H5-1** merge/rebase that plan branch's docs into this line (resolve conflicts, no code deletions).
+Execute `docs/tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md` (read via `git show plan/two-tree-editor-consolidation-2026-12:docs/tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md`) from the branch `plan/two-tree-editor-consolidation-2026-12`. Do NOT retire either tree until the owner decision and migration gates in that plan pass. First task: **H5-1** merge/rebase that plan branch's docs into this line (resolve conflicts, no code deletions).
 
 ---
 ## Phase H6 — Release
