@@ -7,6 +7,10 @@
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
 
+## External tool and UI references
+- [Tooling Reference Audit](research/tooling-reference-audit/README.md) — source-backed comparison of andrewjp33/firecraft, Zignixx/firepixel and daijro/paint.rs.
+- [Agent handoff](research/tooling-reference-audit/AGENT-HANDOFF.md) — Phase 0-first instructions for reference-informed implementation.
+
 ## Architecture, Format & Release Reference (CI-Linked)
 - [WEBOS.md](WEBOS.md) — WebOS host integration & `xtask` smoke page.
 - [CS6-PARITY.md](CS6-PARITY.md) & [climb/SCOREBOARD.tsv](climb/SCOREBOARD.tsv) — CS6 parity matrix.
