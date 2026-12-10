@@ -6,8 +6,17 @@ Target agent: any coding agent with shell, Rust toolchain and a browser.
 ## Read in this order
 1. [AGENTS.md](../../../AGENTS.md) — rules, commands, clean-room policy (binding).
 2. [EVIDENCE.md](EVIDENCE.md) — what was verified, how, and what was NOT verified.
-3. [PLAN.md](PLAN.md) — phased atomic tasks (H0.. H6). Execute in order.
+3. [PLAN.md](PLAN.md) — phased atomic tasks (H0..H7; H7 runs before H6 release). Execute in order.
 4. [LIVE-AUDIT-PROTOCOL.md](LIVE-AUDIT-PROTOCOL.md) — exact browser audit procedure (Phase H1).
+5. [GUI-CHECKLIST.md](GUI-CHECKLIST.md) — every menu item, tool, inspector control, panel control, dialog, shortcut, mode and non-GUI surface found in source (§1–§10). One row = one atomic check.
+6. [FEATURE-TASKS.md](FEATURE-TASKS.md) — the 99 AT-10 receipt tasks (H2-001..H2-099), one per feature, with per-family acceptance tests.
+
+## Definition of COMPLETE (the whole handoff is done only when ALL hold)
+- Gates H0–H7 each satisfied and recorded; `BLOCKERS.md` empty or each entry owner-acknowledged.
+- 0 of 99 features `UNVERIFIED_NEEDS_AUDIT`; every PASS has artifacts on disk; `docs/TASKS.md` AT-10 ticked.
+- Every GUI-CHECKLIST row has a result; every FAIL has a closed H3 task with a regression test (or a documented non-goal).
+- Windows gate, `python scripts/check_docs.py`, wasm32 build and `cargo run -p xtask -- ci` green on the final SHA, via GitForge first.
+- Live Pages `BUILD-INFO.txt` SHA equals the release commit and the 10-minute smoke passes.
 
 ## Ground rules (no ambiguity)
 - One task = one commit = one conventional-commit message. Do not batch tasks.
