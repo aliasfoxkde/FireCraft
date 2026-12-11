@@ -295,7 +295,7 @@ pub(crate) fn open_browser_html_preview(html: &str, filename: &str) -> Result<bo
         Ok(Some(_)) => Ok(true),
         _ => {
             let _ = web_sys::Url::revoke_object_url(&url);
-            download_browser_file(filename, "text/html;charset=utf-8", html.as_bytes())?;
+            download_browser_file(filename, html.as_bytes(), "text/html;charset=utf-8")?;
             Ok(false)
         }
     }

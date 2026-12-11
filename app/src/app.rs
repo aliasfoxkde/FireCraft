@@ -6346,6 +6346,7 @@ impl FireCraft {
     }
 
     pub fn check_for_updates(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
         fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
             let clean = v
                 .trim_start_matches('v')
@@ -6429,7 +6430,7 @@ impl FireCraft {
         }
     }
 
-    pub fn toggle_fullscreen(&mut self, ctx: &Context) {
+    pub fn toggle_fullscreen(&mut self) {
         self.toggle_full_screen_canvas();
         #[cfg(target_arch = "wasm32")]
         {
@@ -6443,10 +6444,6 @@ impl FireCraft {
                     let _ = func.call0(&w);
                 }
             }
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let _ = ctx;
         }
     }
 
@@ -6667,6 +6664,7 @@ fn ai_extract_content(json: &str) -> Option<String> {
     None
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn open_in_default_app(path: &std::path::Path) {
     #[cfg(target_os = "windows")]
     {

@@ -36,6 +36,7 @@ impl ApiAccessConfig {
         format!("{}/docs", self.base_url())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     /// Verifies `Authorization: Bearer <token>` against the active, non-revoked token.
     pub fn authorize(&self, auth_header: Option<&str>) -> bool {
         if !self.enabled || self.revoked || self.bearer_token.trim().is_empty() {
@@ -60,6 +61,7 @@ impl ApiAccessConfig {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApiHttpResponse {
     pub status: u16,
@@ -67,6 +69,7 @@ pub struct ApiHttpResponse {
     pub body: String,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Evaluates an HTTP request against the FireCraft API router cleanly and deterministically.
 pub fn handle_http_request(
     config: &ApiAccessConfig,
@@ -154,6 +157,7 @@ pub fn handle_http_request(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn openapi_spec_json(config: &ApiAccessConfig) -> String {
     serde_json::json!({
         "openapi": "3.1.0",
@@ -173,6 +177,7 @@ pub fn openapi_spec_json(config: &ApiAccessConfig) -> String {
     .to_string()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn interactive_docs_html(config: &ApiAccessConfig) -> String {
     format!(
         r#"<!doctype html>

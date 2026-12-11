@@ -1594,7 +1594,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     },
                     "",
                 ) {
-                    app.toggle_fullscreen(ui.ctx());
+                    app.toggle_fullscreen();
                     close_menu = true;
                 }
             }

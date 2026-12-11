@@ -477,7 +477,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text("Toggle Fullscreen (Tab / F11)");
             if fs_btn.clicked() {
-                app.toggle_fullscreen(ui.ctx());
+                app.toggle_fullscreen();
             }
 
             egui::ComboBox::from_id_salt("workspace_mode_combo")
@@ -518,7 +518,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         )
                         .clicked()
                     {
-                        app.toggle_fullscreen(ui.ctx());
+                        app.toggle_fullscreen();
                     }
                     ui.separator();
                     if ui.button("Save Current").clicked() {
