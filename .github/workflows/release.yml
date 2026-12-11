@@ -223,11 +223,12 @@ jobs:
           # the artifacts are named by the version they carry, without
           # the tag's "v" prefix.
           cd app/dist/wasm
-          zip -qr "../../dist/firecraft-web-${VERSION}.zip" .
+          zip -qr "../../../dist/firecraft-web-${VERSION}.zip" .
           cd ../../..
 
       - name: Generate checksums
         run: |
+          set -o pipefail
           # Name each file explicitly. The globs over-match:
           # `firecraft-*.tar.gz` also matches `firecraft-cli-*.tar.gz`,
           # and `firecraft-web-*.zip` picks up older versions left in dist/.
