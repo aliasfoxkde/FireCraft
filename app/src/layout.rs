@@ -1155,10 +1155,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
                 if mode == "top" {
                     ui.separator();
                 }
-                if ui
-                    .add_enabled(has_sel, egui::Button::new(label))
-                    .clicked()
-                {
+                if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
                     app.align_selected_to_canvas(mode);
                     ui.close();
                 }

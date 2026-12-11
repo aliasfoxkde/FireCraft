@@ -110,16 +110,17 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .desired_width(220.0)
                         .hint_text("Add session memory note or design rule…"),
                 );
-                if ui.small_button("+ Remember").clicked()
-                    && !app.memory_draft.trim().is_empty()
-                {
+                if ui.small_button("+ Remember").clicked() && !app.memory_draft.trim().is_empty() {
                     let note = app.memory_draft.trim().to_string();
                     app.memory_entries.push(note);
                     app.memory_draft.clear();
                     app.status = "Saved note to Intelligence session memory".to_string();
                 }
                 if ui
-                    .add_enabled(!app.memory_entries.is_empty(), egui::Button::new("Clear").small())
+                    .add_enabled(
+                        !app.memory_entries.is_empty(),
+                        egui::Button::new("Clear").small(),
+                    )
                     .clicked()
                 {
                     app.memory_entries.clear();

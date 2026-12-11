@@ -173,19 +173,37 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("path.crop", "Boolean crop of selected paths"),
     ("autoshape.pie", "Insert Pie Auto Shape"),
     ("autoshape.donut", "Insert Doughnut Auto Shape"),
-    ("autoshape.chamferRect", "Insert Chamfer Rectangle Auto Shape"),
+    (
+        "autoshape.chamferRect",
+        "Insert Chamfer Rectangle Auto Shape",
+    ),
     ("autoshape.lShape", "Insert L-Shape Auto Shape"),
     ("autoshape.cross", "Insert Cross Auto Shape"),
-    ("web.toggleSlices", "Toggle slice/hotspot overlay visibility"),
+    (
+        "web.toggleSlices",
+        "Toggle slice/hotspot overlay visibility",
+    ),
     ("view.zoomIn", "Zoom in"),
     ("view.zoomOut", "Zoom out"),
     ("fonts.reloadSystem", "Scan and reload OS system fonts"),
     ("fonts.list", "List available font families in catalog"),
-    ("api.status", "Report local HTTP API server and /docs status"),
-    ("sdk.docs", "Print Rust/HTTP/MCP SDK quick-reference summary"),
+    (
+        "api.status",
+        "Report local HTTP API server and /docs status",
+    ),
+    (
+        "sdk.docs",
+        "Print Rust/HTTP/MCP SDK quick-reference summary",
+    ),
     ("view.toggleSnapGrid", "Toggle Snap to Grid"),
-    ("view.toggleSnapGuides", "Toggle Snap to Guides & Canvas Center"),
-    ("view.toggleSnapObjects", "Toggle Snap to Objects across layers"),
+    (
+        "view.toggleSnapGuides",
+        "Toggle Snap to Guides & Canvas Center",
+    ),
+    (
+        "view.toggleSnapObjects",
+        "Toggle Snap to Objects across layers",
+    ),
     ("tool.select", "Activate Pointer / Select tool (V)"),
     ("tool.subselect", "Activate Subselection tool (A)"),
     ("tool.marquee", "Activate Marquee Select tool (M)"),
@@ -198,18 +216,33 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("tool.text", "Activate Text tool (T)"),
     ("gradient.linear", "Set selected gradient type to Linear"),
     ("gradient.radial", "Set selected gradient type to Radial"),
-    ("gradient.reflected", "Set selected gradient type to Reflected"),
+    (
+        "gradient.reflected",
+        "Set selected gradient type to Reflected",
+    ),
     ("gradient.diamond", "Set selected gradient type to Diamond"),
     ("gradient.reverse", "Reverse selected gradient stops"),
-    ("gradient.presetSunset", "Apply Sunset multi-stop gradient preset"),
-    ("gradient.presetOcean", "Apply Ocean multi-stop gradient preset"),
-    ("gradient.presetChrome", "Apply Chrome multi-stop gradient preset"),
+    (
+        "gradient.presetSunset",
+        "Apply Sunset multi-stop gradient preset",
+    ),
+    (
+        "gradient.presetOcean",
+        "Apply Ocean multi-stop gradient preset",
+    ),
+    (
+        "gradient.presetChrome",
+        "Apply Chrome multi-stop gradient preset",
+    ),
     ("gradient.remove", "Remove gradient and keep flat fill"),
     ("object.bringForward", "Bring selection one step forward"),
     ("object.sendBackward", "Send selection one step backward"),
     ("object.cycleNext", "Select next object in Layers order"),
     ("object.cyclePrev", "Select previous object in Layers order"),
-    ("state.tweenEaseOut", "Tween selected frames with EaseOut easing"),
+    (
+        "state.tweenEaseOut",
+        "Tween selected frames with EaseOut easing",
+    ),
     ("state.next", "Step to next animation state"),
     ("state.prev", "Step to previous animation state"),
     ("state.playToggle", "Play or pause animation preview"),
@@ -221,8 +254,14 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("dialog.preferences", "Open Preferences dialog"),
     ("dialog.aiSettings", "Open AI & Intelligence settings"),
     ("dialog.about", "Open About FireCraft dialog"),
-    ("dialog.update", "Open Check for Updates / Reset Data dialog"),
-    ("web.previewInBrowser", "Preview HTML export in browser (F12)"),
+    (
+        "dialog.update",
+        "Open Check for Updates / Reset Data dialog",
+    ),
+    (
+        "web.previewInBrowser",
+        "Preview HTML export in browser (F12)",
+    ),
     ("document.print", "Open print preview sheet"),
 ];
 
@@ -494,7 +533,10 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
         }
         "web.toggleSlices" => {
             app.show_slices = !app.show_slices;
-            app.status = format!("Slices {}", if app.show_slices { "shown" } else { "hidden" });
+            app.status = format!(
+                "Slices {}",
+                if app.show_slices { "shown" } else { "hidden" }
+            );
             Ok(app.status.clone())
         }
         "view.zoomIn" => {
@@ -656,8 +698,14 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
         "tool.text" => Ok(set_tool_cmd(app, crate::app::Tool::Text)),
         "gradient.linear" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Linear)),
         "gradient.radial" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Radial)),
-        "gradient.reflected" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Reflected)),
-        "gradient.diamond" => Ok(set_gradient_kind_cmd(app, crate::doc::GradientKind::Diamond)),
+        "gradient.reflected" => Ok(set_gradient_kind_cmd(
+            app,
+            crate::doc::GradientKind::Reflected,
+        )),
+        "gradient.diamond" => Ok(set_gradient_kind_cmd(
+            app,
+            crate::doc::GradientKind::Diamond,
+        )),
         "gradient.reverse" => {
             if let Some(mut g) = app.selected_object().and_then(|o| o.gradient) {
                 g.reverse();
@@ -762,9 +810,7 @@ fn set_gradient_kind_cmd(app: &mut FireCraft, kind: crate::doc::GradientKind) ->
     let mut g = app
         .selected_object()
         .and_then(|o| o.gradient)
-        .unwrap_or_else(|| {
-            crate::doc::GradientFill::new(app.fill, app.stroke)
-        });
+        .unwrap_or_else(|| crate::doc::GradientFill::new(app.fill, app.stroke));
     g.kind = kind;
     app.set_selected_gradient(Some(g));
     format!("Gradient: {}", kind.label())

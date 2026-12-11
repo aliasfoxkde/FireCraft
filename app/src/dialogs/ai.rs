@@ -80,7 +80,8 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
             });
         });
     if !open || close_now {
-        app.ctx.data_mut(|d| d.remove::<crate::theme::Palette>(draft_id));
+        app.ctx
+            .data_mut(|d| d.remove::<crate::theme::Palette>(draft_id));
     } else {
         app.ctx.data_mut(|d| d.insert_temp(draft_id, custom));
     }
@@ -352,9 +353,11 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
             });
         });
     if !open || close_now {
-        app.ctx.data_mut(|d| d.remove::<(String, String, String)>(draft_id));
+        app.ctx
+            .data_mut(|d| d.remove::<(String, String, String)>(draft_id));
     } else {
-        app.ctx.data_mut(|d| d.insert_temp(draft_id, (url_draft, model_draft, key_draft)));
+        app.ctx
+            .data_mut(|d| d.insert_temp(draft_id, (url_draft, model_draft, key_draft)));
     }
     app.show_ai_settings = open && !close_now;
 }

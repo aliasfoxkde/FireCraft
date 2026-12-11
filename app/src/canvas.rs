@@ -391,9 +391,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.context_menu_pos = Some(pointer_pos);
                 }
             }
-            if app.drag.is_some()
-                && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape))
-            {
+            if app.drag.is_some() && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape)) {
                 app.cancel_active_gesture();
             }
             if down && dragged {
@@ -744,18 +742,34 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let light = Stroke::new(1.2, Color32::WHITE);
         match &bsel.outline {
             crate::app::BitmapSelectionOutline::Rect { min, max } => {
-                let r = Rect::from_min_max(to_screen(origin, zoom, *min), to_screen(origin, zoom, *max));
+                let r = Rect::from_min_max(
+                    to_screen(origin, zoom, *min),
+                    to_screen(origin, zoom, *max),
+                );
                 painter.rect_stroke(r, 0.0, dark, egui::StrokeKind::Middle);
                 painter.add(egui::Shape::dashed_line(
-                    &[r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()],
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
                     light,
                     4.0,
                     4.0,
                 ));
             }
             crate::app::BitmapSelectionOutline::Oval { min, max } => {
-                let r = Rect::from_min_max(to_screen(origin, zoom, *min), to_screen(origin, zoom, *max));
-                painter.add(egui::Shape::ellipse_stroke(r.center(), r.size() * 0.5, dark));
+                let r = Rect::from_min_max(
+                    to_screen(origin, zoom, *min),
+                    to_screen(origin, zoom, *max),
+                );
+                painter.add(egui::Shape::ellipse_stroke(
+                    r.center(),
+                    r.size() * 0.5,
+                    dark,
+                ));
                 painter.add(egui::Shape::ellipse_stroke(
                     r.center(),
                     r.size() * 0.5,
@@ -771,10 +785,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 painter.add(egui::Shape::dashed_line(&spts, light, 4.0, 4.0));
             }
             crate::app::BitmapSelectionOutline::PixelBounds { min, max } => {
-                let r = Rect::from_min_max(to_screen(origin, zoom, *min), to_screen(origin, zoom, *max));
+                let r = Rect::from_min_max(
+                    to_screen(origin, zoom, *min),
+                    to_screen(origin, zoom, *max),
+                );
                 painter.rect_stroke(r, 0.0, dark, egui::StrokeKind::Middle);
                 painter.add(egui::Shape::dashed_line(
-                    &[r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()],
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
                     light,
                     4.0,
                     4.0,
@@ -1255,7 +1278,12 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
             } else {
-                let has_objects = app.doc().page().layers.iter().any(|l| !l.objects.is_empty());
+                let has_objects = app
+                    .doc()
+                    .page()
+                    .layers
+                    .iter()
+                    .any(|l| !l.objects.is_empty());
                 if ctx_menu_row(ui, p, app.clipboard.is_some(), "Paste", "Ctrl+V") {
                     app.paste();
                     close_menu = true;
@@ -1587,7 +1615,10 @@ fn render_viewport(
 ) {
     let clip_vp = painter.with_clip_rect(viewport_rect);
     let page = app.doc().page();
-    let zoom = if matches!(app.view_mode, CanvasViewMode::TwoUp | CanvasViewMode::FourUp) {
+    let zoom = if matches!(
+        app.view_mode,
+        CanvasViewMode::TwoUp | CanvasViewMode::FourUp
+    ) {
         let fit_w = ((viewport_rect.width() - 24.0) / page.width.max(1.0)).max(0.05);
         let fit_h = ((viewport_rect.height() - 36.0) / page.height.max(1.0)).max(0.05);
         app.doc().zoom.min(fit_w).min(fit_h)
@@ -1891,7 +1922,11 @@ fn paint_silhouette(
             ..
         } => {
             let p = to_screen(origin, zoom, *at) + offset;
-            let family = if app.font_catalog.custom_bytes.contains_key(font_family.as_str()) {
+            let family = if app
+                .font_catalog
+                .custom_bytes
+                .contains_key(font_family.as_str())
+            {
                 egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
             } else {
                 egui::FontFamily::Proportional
@@ -1906,16 +1941,7 @@ fn paint_silhouette(
         }
         Shape::Group { children } => {
             for ch in children {
-                paint_silhouette(
-                    painter,
-                    app,
-                    ch,
-                    origin,
-                    zoom,
-                    color,
-                    expand_screen,
-                    offset,
-                );
+                paint_silhouette(painter, app, ch, origin, zoom, color, expand_screen, offset);
             }
         }
         _ => {
@@ -2113,7 +2139,6 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
 #[path = "canvas/grid_rulers.rs"]
 mod grid_rulers;
 use grid_rulers::*;
-
 
 fn draw_page(
     painter: &Painter,
@@ -2406,7 +2431,16 @@ fn draw_obj(
                             let expand = (s as f32 / steps as f32) * radius * zoom * 0.6;
                             let t = (s - 1) as f32 / steps as f32;
                             let c = color.gamma_multiply(alpha * 0.28 * (1.0 - t * 0.75).powi(2));
-                            paint_silhouette(painter, app, obj, origin, zoom, c, expand, Vec2::ZERO);
+                            paint_silhouette(
+                                painter,
+                                app,
+                                obj,
+                                origin,
+                                zoom,
+                                c,
+                                expand,
+                                Vec2::ZERO,
+                            );
                         }
                     }
                 }
@@ -2416,7 +2450,16 @@ fn draw_obj(
                         for s in (1..=steps).rev() {
                             let expand = (s as f32 / steps as f32) * radius * zoom * 0.45;
                             let c = blur_fill.gamma_multiply(0.22 / steps as f32);
-                            paint_silhouette(painter, app, obj, origin, zoom, c, expand, Vec2::ZERO);
+                            paint_silhouette(
+                                painter,
+                                app,
+                                obj,
+                                origin,
+                                zoom,
+                                c,
+                                expand,
+                                Vec2::ZERO,
+                            );
                         }
                     }
                 }
@@ -2539,7 +2582,11 @@ fn draw_obj(
             ..
         } => {
             let p = to_screen(origin, zoom, *at);
-            let family = if app.font_catalog.custom_bytes.contains_key(font_family.as_str()) {
+            let family = if app
+                .font_catalog
+                .custom_bytes
+                .contains_key(font_family.as_str())
+            {
                 egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
             } else {
                 egui::FontFamily::Proportional
@@ -2593,10 +2640,7 @@ fn draw_obj(
                     let fy = gy as f32 / grid as f32;
                     for gx in 0..=grid {
                         let fx = gx as f32 / grid as f32;
-                        pts.push(pos2(
-                            r.left() + r.width() * fx,
-                            r.top() + r.height() * fy,
-                        ));
+                        pts.push(pos2(r.left() + r.width() * fx, r.top() + r.height() * fy));
                     }
                 }
                 for gy in 0..grid {
@@ -2807,8 +2851,7 @@ fn draw_obj(
                     for (s, &weight) in weights.iter().enumerate() {
                         let frac = (s + 1) as f32 / steps as f32;
                         let w = (total_band * frac).max(1.0);
-                        let inset_c =
-                            color.gamma_multiply((alpha * 0.65 * weight / w_sum) * 1.4);
+                        let inset_c = color.gamma_multiply((alpha * 0.65 * weight / w_sum) * 1.4);
                         match &obj.kind {
                             Shape::Ellipse { .. } => {
                                 let rx = (base_rect.width() * 0.5 - w * 0.5).max(1.0);
@@ -2837,7 +2880,8 @@ fn draw_obj(
                                 closed: true,
                                 handles,
                             } => {
-                                let flat = crate::geometry::flatten_path(points, handles, true, 1.0);
+                                let flat =
+                                    crate::geometry::flatten_path(points, handles, true, 1.0);
                                 if flat.len() >= 3 {
                                     let c = flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p)
                                         / flat.len() as f32;
@@ -2888,8 +2932,7 @@ fn draw_obj(
                     for (s, &weight) in weights.iter().enumerate() {
                         let frac = (s + 1) as f32 / steps as f32;
                         let bw = (total_bw * frac).max(1.0);
-                        let glow_c =
-                            color.gamma_multiply((alpha * 0.55 * weight / w_sum) * 1.4);
+                        let glow_c = color.gamma_multiply((alpha * 0.55 * weight / w_sum) * 1.4);
                         match &obj.kind {
                             Shape::Ellipse { .. } => {
                                 let rx = (base_rect.width() * 0.5 - bw * 0.5).max(1.0);
@@ -2956,7 +2999,13 @@ fn draw_obj(
                             star_inner,
                             angle_rad,
                         } => {
-                            let verts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                            let verts = Obj::polygon_vertices(
+                                *center,
+                                *radius,
+                                *sides,
+                                *star_inner,
+                                *angle_rad,
+                            );
                             for i in 0..verts.len() {
                                 let v0 = to_screen(origin, zoom, verts[i]);
                                 let v1 = to_screen(origin, zoom, verts[(i + 1) % verts.len()]);
@@ -2966,10 +3015,22 @@ fn draw_obj(
                             }
                         }
                         _ => {
-                            painter.line_segment([base_rect.left_top(), base_rect.right_top()], Stroke::new(bw, hl));
-                            painter.line_segment([base_rect.left_top(), base_rect.left_bottom()], Stroke::new(bw, hl));
-                            painter.line_segment([base_rect.left_bottom(), base_rect.right_bottom()], Stroke::new(bw, sh));
-                            painter.line_segment([base_rect.right_top(), base_rect.right_bottom()], Stroke::new(bw, sh));
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.right_top()],
+                                Stroke::new(bw, hl),
+                            );
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.left_bottom()],
+                                Stroke::new(bw, hl),
+                            );
+                            painter.line_segment(
+                                [base_rect.left_bottom(), base_rect.right_bottom()],
+                                Stroke::new(bw, sh),
+                            );
+                            painter.line_segment(
+                                [base_rect.right_top(), base_rect.right_bottom()],
+                                Stroke::new(bw, sh),
+                            );
                         }
                     }
                 }
@@ -3062,8 +3123,10 @@ fn draw_obj(
                                 continue;
                             }
                             let control = to_screen(origin, zoom, *p + offset);
-                            painter
-                                .line_segment([sp, control], Stroke::new(1.0, app.palette.selection));
+                            painter.line_segment(
+                                [sp, control],
+                                Stroke::new(1.0, app.palette.selection),
+                            );
                             let hr = Rect::from_center_size(control, Vec2::splat(6.0));
                             painter.rect_filled(hr, 0.0, app.palette.panel);
                             painter.rect_stroke(

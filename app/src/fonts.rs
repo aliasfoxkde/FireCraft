@@ -241,12 +241,21 @@ impl FontCatalog {
     }
 
     #[allow(dead_code)]
-    pub fn load_font_bytes(&mut self, family_hint: Option<&str>, bytes: Vec<u8>) -> Result<String, String> {
+    pub fn load_font_bytes(
+        &mut self,
+        family_hint: Option<&str>,
+        bytes: Vec<u8>,
+    ) -> Result<String, String> {
         if bytes.len() < 12 {
             return Err("Font file is too small or empty".to_string());
         }
         let family = parse_sfnt_family_name(&bytes)
-            .or_else(|| family_hint.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string))
+            .or_else(|| {
+                family_hint
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            })
             .ok_or_else(|| "Could not determine font family name from SFNT header".to_string())?;
         self.custom_bytes.insert(family.clone(), bytes);
         self.entries.insert(
@@ -308,7 +317,12 @@ impl FontCatalog {
                 dirs.push(PathBuf::from(r"C:\Windows\Fonts"));
             }
             if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
-                dirs.push(PathBuf::from(local_app).join("Microsoft").join("Windows").join("Fonts"));
+                dirs.push(
+                    PathBuf::from(local_app)
+                        .join("Microsoft")
+                        .join("Windows")
+                        .join("Fonts"),
+                );
             }
         }
         #[cfg(target_os = "macos")]
@@ -333,7 +347,13 @@ impl FontCatalog {
             if discovered >= MAX_SYSTEM_FONTS {
                 break;
             }
-            scan_font_dir(&dir, &mut self.entries, &mut discovered, MAX_SYSTEM_FONTS, 0);
+            scan_font_dir(
+                &dir,
+                &mut self.entries,
+                &mut discovered,
+                MAX_SYSTEM_FONTS,
+                0,
+            );
         }
         self.system_scan_done = true;
         discovered
@@ -385,14 +405,17 @@ impl FontCatalog {
             wasm_bindgen_futures::spawn_local(async move {
                 if let Some(window) = web_sys::window()
                     && let Ok(fetch_val) = js_sys::Reflect::get(&window, &"fetch".into())
-                    && let Ok(fetch_fn) = wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(fetch_val)
+                    && let Ok(fetch_fn) =
+                        wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(fetch_val)
                     && let Ok(promise_val) = fetch_fn.call1(&window, &url.into())
-                    && let Ok(promise) = wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(promise_val)
+                    && let Ok(promise) =
+                        wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(promise_val)
                     && let Ok(resp) = wasm_bindgen_futures::JsFuture::from(promise).await
                     && let Ok(ab_val) = js_sys::Reflect::get(&resp, &"arrayBuffer".into())
                     && let Ok(ab_fn) = wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(ab_val)
                     && let Ok(ab_promise_val) = ab_fn.call0(&resp)
-                    && let Ok(ab_promise) = wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(ab_promise_val)
+                    && let Ok(ab_promise) =
+                        wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(ab_promise_val)
                     && let Ok(buf) = wasm_bindgen_futures::JsFuture::from(ab_promise).await
                 {
                     let bytes = js_sys::Uint8Array::new(&buf).to_vec();

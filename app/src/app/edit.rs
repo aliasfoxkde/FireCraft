@@ -534,8 +534,7 @@ impl FireCraft {
     pub fn cut_selected(&mut self) {
         self.copy_selected();
         if !self.clipboard_set.is_empty() {
-            if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Cut Pixels")
-            {
+            if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Cut Pixels") {
                 self.status = "Cut selected pixels to clipboard".to_string();
             } else {
                 self.delete_selected();
@@ -715,7 +714,10 @@ impl FireCraft {
             self.status = "Could not paste image: clipboard image data is invalid".to_string();
             return;
         }
-        let center = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
+        let center = Vec2::new(
+            self.doc().page().width * 0.5,
+            self.doc().page().height * 0.5,
+        );
         let at = (center - Vec2::new(width * 0.5, height * 0.5)).max(Vec2::ZERO);
         let mut obj = Obj::new(
             Shape::Bitmap {
@@ -889,9 +891,11 @@ impl FireCraft {
             self.clear_selection();
             return;
         }
-        let cur_pos = self
-            .selected
-            .and_then(|oi| items.iter().position(|&(li, idx, _)| li == self.selected_layer && idx == oi));
+        let cur_pos = self.selected.and_then(|oi| {
+            items
+                .iter()
+                .position(|&(li, idx, _)| li == self.selected_layer && idx == oi)
+        });
         let next_pos = match cur_pos {
             Some(pos) => {
                 if forward {
@@ -1056,7 +1060,11 @@ mod tests {
 
         let undo_count = app.session().undo.len();
         app.delete_selected();
-        assert_eq!(app.session().undo.len(), undo_count, "empty delete is a no-op");
+        assert_eq!(
+            app.session().undo.len(),
+            undo_count,
+            "empty delete is a no-op"
+        );
     }
 
     #[test]
@@ -1068,7 +1076,8 @@ mod tests {
         app.group_selected();
         assert_eq!(app.doc().page().layers[0].objects.len(), 2);
         let group_index = app.selected.expect("group is selected");
-        let Shape::Group { children } = &app.doc().page().layers[0].objects[group_index].kind else {
+        let Shape::Group { children } = &app.doc().page().layers[0].objects[group_index].kind
+        else {
             panic!("the selected object is a group");
         };
         assert_eq!(children.len(), 2);
@@ -1251,7 +1260,11 @@ mod tests {
         app.selected_set.clear();
         let undo_count = app.session().undo.len();
         app.nudge_selected(Vec2::splat(1.0));
-        assert_eq!(app.session().undo.len(), undo_count, "empty nudge is a no-op");
+        assert_eq!(
+            app.session().undo.len(),
+            undo_count,
+            "empty nudge is a no-op"
+        );
     }
 
     #[test]
@@ -1369,7 +1382,10 @@ mod tests {
         app.delete_selected();
         match &app.doc().page().layers[0].objects[bmp_idx].kind {
             Shape::Bitmap { pixels, .. } => {
-                assert!(pixels.iter().all(|&b| b == 0), "all pixels should now be cleared");
+                assert!(
+                    pixels.iter().all(|&b| b == 0),
+                    "all pixels should now be cleared"
+                );
             }
             _ => panic!("expected bitmap"),
         }
@@ -1398,7 +1414,10 @@ mod tests {
         let matching = image::RgbaImage::from_raw(w, h, rgba).expect("rgba image");
         let mut png_bytes = Vec::new();
         matching
-            .write_to(&mut std::io::Cursor::new(&mut png_bytes), image::ImageFormat::Png)
+            .write_to(
+                &mut std::io::Cursor::new(&mut png_bytes),
+                image::ImageFormat::Png,
+            )
             .expect("encode matching png");
         let payload = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png_bytes);
         app.paste_with_text(Some(&format!("FIRECRAFT_IMAGE:{payload}")));
@@ -1411,8 +1430,11 @@ mod tests {
         // Different external PNG payload pastes as a new Bitmap instead of internal object.
         let ext = image::RgbaImage::from_pixel(3, 3, image::Rgba([255, 0, 255, 255]));
         let mut ext_png = Vec::new();
-        ext.write_to(&mut std::io::Cursor::new(&mut ext_png), image::ImageFormat::Png)
-            .expect("encode external png");
+        ext.write_to(
+            &mut std::io::Cursor::new(&mut ext_png),
+            image::ImageFormat::Png,
+        )
+        .expect("encode external png");
         let ext_payload =
             base64::Engine::encode(&base64::engine::general_purpose::STANDARD, ext_png);
         app.paste_with_text(Some(&format!("FIRECRAFT_IMAGE:{ext_payload}")));

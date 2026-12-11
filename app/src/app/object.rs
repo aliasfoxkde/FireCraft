@@ -230,7 +230,10 @@ impl FireCraft {
 
     pub fn insert_auto_shape(&mut self, kind: AutoShapeKind) {
         self.push_undo("Insert Auto Shape");
-        let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
+        let c = Vec2::new(
+            self.doc().page().width * 0.5,
+            self.doc().page().height * 0.5,
+        );
         let params = crate::doc::SmartShapeParams::default_for(kind, c);
         let shape = params.build_shape();
         let mut obj = Obj::new(shape, Some(self.fill), Some(self.stroke));
@@ -262,7 +265,10 @@ impl FireCraft {
             return;
         }
         self.push_undo("Insert Character");
-        let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
+        let c = Vec2::new(
+            self.doc().page().width * 0.5,
+            self.doc().page().height * 0.5,
+        );
         let obj = Obj::new(
             Shape::Text {
                 at: c,
@@ -290,7 +296,10 @@ impl FireCraft {
             .selected_object()
             .and_then(|o| o.bounds())
             .unwrap_or_else(|| {
-                let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
+                let c = Vec2::new(
+                    self.doc().page().width * 0.5,
+                    self.doc().page().height * 0.5,
+                );
                 (c - Vec2::new(80.0, 30.0), c + Vec2::new(80.0, 30.0))
             });
         let obj = Obj::new(
@@ -1488,7 +1497,10 @@ impl FireCraft {
 
     pub fn command_add_shadow_card(&mut self) {
         self.push_undo("Add Shadow Card");
-        let c = Vec2::new(self.doc().page().width * 0.5, self.doc().page().height * 0.5);
+        let c = Vec2::new(
+            self.doc().page().width * 0.5,
+            self.doc().page().height * 0.5,
+        );
         let mut card = Obj::new(
             Shape::Rect {
                 min: c - Vec2::new(120.0, 75.0),

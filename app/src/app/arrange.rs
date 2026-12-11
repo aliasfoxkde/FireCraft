@@ -755,7 +755,10 @@ mod tests {
 
         app.align_selected_to_canvas("center_x");
 
-        close(bounds(&app, index).0.x, (app.doc().page().width - 50.0) / 2.0);
+        close(
+            bounds(&app, index).0.x,
+            (app.doc().page().width - 50.0) / 2.0,
+        );
         assert!(app.status.contains("Relative to Canvas"));
     }
 
@@ -853,7 +856,8 @@ mod tests {
         let (red_before, blue_before) = {
             let ctx = &app.ctx;
             let cache = &mut app.textures;
-            let objects = &app.sessions[app.active_session].doc.page().layers[app.selected_layer].objects;
+            let objects =
+                &app.sessions[app.active_session].doc.page().layers[app.selected_layer].objects;
             let Shape::Bitmap {
                 pixels: red,
                 size: red_size,
@@ -884,7 +888,8 @@ mod tests {
         {
             let ctx = &app.ctx;
             let cache = &mut app.textures;
-            let objects = &app.sessions[app.active_session].doc.page().layers[app.selected_layer].objects;
+            let objects =
+                &app.sessions[app.active_session].doc.page().layers[app.selected_layer].objects;
             let Shape::Bitmap {
                 pixels: blue,
                 size: blue_size,

@@ -66,12 +66,14 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     app.doc_mut().optimize.transparency = false;
                                 }
                                 "JPEG - Better Quality" => {
-                                    app.doc_mut().optimize.format = "JPEG - Better Quality".to_string();
+                                    app.doc_mut().optimize.format =
+                                        "JPEG - Better Quality".to_string();
                                     app.doc_mut().optimize.quality = 80;
                                     app.doc_mut().optimize.transparency = false;
                                 }
                                 "JPEG - Smaller File" => {
-                                    app.doc_mut().optimize.format = "JPEG - Smaller File".to_string();
+                                    app.doc_mut().optimize.format =
+                                        "JPEG - Smaller File".to_string();
                                     app.doc_mut().optimize.quality = 60;
                                     app.doc_mut().optimize.transparency = false;
                                 }
@@ -277,13 +279,19 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
     }
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(!app.session().undo.is_empty(), egui::Button::new("Undo").small())
+            .add_enabled(
+                !app.session().undo.is_empty(),
+                egui::Button::new("Undo").small(),
+            )
             .clicked()
         {
             app.undo_action();
         }
         if ui
-            .add_enabled(!app.session().redo.is_empty(), egui::Button::new("Redo").small())
+            .add_enabled(
+                !app.session().redo.is_empty(),
+                egui::Button::new("Redo").small(),
+            )
             .clicked()
         {
             app.redo_action();
@@ -996,7 +1004,9 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
 pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let cols = constants::SWATCH_COLS;
-    let cell = (ui.available_width() / cols as f32).floor().clamp(8.0, 14.0);
+    let cell = (ui.available_width() / cols as f32)
+        .floor()
+        .clamp(8.0, 14.0);
     let swatches = app.swatches.clone();
     let rows = swatches.len().div_ceil(cols);
     let (grid_rect, response) = ui.allocate_exact_size(
@@ -1138,7 +1148,6 @@ pub(super) fn small_icon_cell(
 mod bodies_styles;
 pub(in crate::panels) use bodies_styles::styles_panel;
 
-
 #[path = "bodies_intelligence.rs"]
 mod bodies_intelligence;
 pub use bodies_intelligence::intelligence_panel;
@@ -1269,8 +1278,8 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                             for kind in row {
-                                let (r, resp) = ui
-                                    .allocate_exact_size(Vec2::splat(card_sz), Sense::click());
+                                let (r, resp) =
+                                    ui.allocate_exact_size(Vec2::splat(card_sz), Sense::click());
                                 let painter = ui.painter();
                                 painter.rect_filled(
                                     r,
@@ -1280,14 +1289,19 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 painter.rect_stroke(
                                     r,
                                     3.0,
-                                    Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
+                                    Stroke::new(
+                                        1.0,
+                                        if resp.hovered() { p.accent } else { p.stroke },
+                                    ),
                                     egui::StrokeKind::Middle,
                                 );
                                 let preview_r = Rect::from_center_size(
                                     pos2(r.center().x, r.top() + (card_sz - 16.0) * 0.5),
                                     Vec2::splat(26.0),
                                 );
-                                draw_auto_shape_preview(painter, preview_r, *kind, p.accent, p.text);
+                                draw_auto_shape_preview(
+                                    painter, preview_r, *kind, p.accent, p.text,
+                                );
                                 let short_label = match kind {
                                     AutoShapeKind::RoundedRect => "Rounded",
                                     AutoShapeKind::ChamferRect => "Chamfer",
@@ -1843,8 +1857,8 @@ fn draw_auto_shape_preview(
         AutoShapeKind::Pie => {
             let mut pts = vec![c];
             for i in 0..=14 {
-                let a = -std::f32::consts::FRAC_PI_2
-                    + std::f32::consts::TAU * 0.75 * (i as f32 / 14.0);
+                let a =
+                    -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * 0.75 * (i as f32 / 14.0);
                 pts.push(pos2(c.x + r * a.cos(), c.y + r * a.sin()));
             }
             painter.add(egui::Shape::closed_line(pts, st));

@@ -123,8 +123,8 @@ pub fn handle_http_request(
             }
         }
         ("POST", "/api/v1/webhooks/test") => {
-            let parsed: serde_json::Value = serde_json::from_str(body)
-                .unwrap_or_else(|_| serde_json::json!({ "raw": body }));
+            let parsed: serde_json::Value =
+                serde_json::from_str(body).unwrap_or_else(|_| serde_json::json!({ "raw": body }));
             let event = parsed
                 .get("event")
                 .and_then(|v| v.as_str())
@@ -257,10 +257,7 @@ impl ApiServerHandle {
                                 k.eq_ignore_ascii_case("authorization").then(|| v.trim())
                             });
                             let body = req.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
-                            let cfg = shared_cfg
-                                .read()
-                                .map(|g| g.clone())
-                                .unwrap_or_default();
+                            let cfg = shared_cfg.read().map(|g| g.clone()).unwrap_or_default();
                             let resp = handle_http_request(&cfg, method, path, auth, body);
                             let reason = match resp.status {
                                 200 => "OK",
@@ -303,7 +300,10 @@ mod tests {
     #[test]
     fn disabled_by_default_and_bearer_auth_and_revocation_enforced() {
         let mut cfg = ApiAccessConfig::default();
-        assert!(!cfg.enabled, "API server must be disabled by default (INT-10)");
+        assert!(
+            !cfg.enabled,
+            "API server must be disabled by default (INT-10)"
+        );
         let unauth = handle_http_request(&cfg, "GET", "/api/v1/health", None, "");
         assert_eq!(unauth.status, 401);
 

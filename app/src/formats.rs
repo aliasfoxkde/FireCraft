@@ -117,7 +117,9 @@ impl Format {
     /// Human-readable description of what the extension is best used for.
     pub fn purpose(self) -> &'static str {
         match self {
-            Format::Png => "PNG (.fw.png / .png) — lossless raster; .fw.png keeps live layers & pages",
+            Format::Png => {
+                "PNG (.fw.png / .png) — lossless raster; .fw.png keeps live layers & pages"
+            }
             Format::Jpeg => "JPEG (.jpg) — compressed photo raster (flattened, opaque)",
             Format::Gif => "GIF (.gif) — 256-color indexed web & animated raster",
             Format::WebP => "WebP (.webp) — modern web raster with transparency",
@@ -211,10 +213,12 @@ pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
             doc.dirty = false;
             Ok(doc)
         }
-        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai => Err(format!(
-            "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
-            format.label()
-        )),
+        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai => {
+            Err(format!(
+                "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
+                format.label()
+            ))
+        }
         _ => {
             let mut doc = open_raster_bytes(name, bytes)?;
             doc.file_path = None;
@@ -225,8 +229,8 @@ pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
 
 fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
     if looks_like_svg(bytes) {
-        let text = std::str::from_utf8(bytes)
-            .map_err(|e| format!("SVG file is not valid UTF-8: {e}"))?;
+        let text =
+            std::str::from_utf8(bytes).map_err(|e| format!("SVG file is not valid UTF-8: {e}"))?;
         let mut doc = parse_svg_str(text);
         doc.name = path
             .file_name()
@@ -429,7 +433,10 @@ pub fn parse_svg_str(text: &str) -> Document {
                     continue;
                 }
 
-                if matches!(tag.as_str(), "defs" | "lineargradient" | "radialgradient" | "clippath" | "mask") {
+                if matches!(
+                    tag.as_str(),
+                    "defs" | "lineargradient" | "radialgradient" | "clippath" | "mask"
+                ) {
                     if !self_closing {
                         stack.push(stack.last().cloned().unwrap_or_default());
                     }
@@ -583,7 +590,8 @@ pub fn parse_svg_str(text: &str) -> Document {
                                 if pts.len() < 2 {
                                     continue;
                                 }
-                                let tpts: Vec<Vec2> = pts.into_iter().map(|p| xf.apply(p)).collect();
+                                let tpts: Vec<Vec2> =
+                                    pts.into_iter().map(|p| xf.apply(p)).collect();
                                 let thandles: Vec<crate::doc::PathHandles> = handles
                                     .into_iter()
                                     .map(|h| crate::doc::PathHandles {
@@ -609,11 +617,7 @@ pub fn parse_svg_str(text: &str) -> Document {
                                     push_obj(single);
                                 }
                             } else if objs.len() > 1 {
-                                let mut grp = Obj::new(
-                                    Shape::Group { children: objs },
-                                    None,
-                                    None,
-                                );
+                                let mut grp = Obj::new(Shape::Group { children: objs }, None, None);
                                 grp.name = attrs
                                     .get("id")
                                     .cloned()
@@ -633,7 +637,9 @@ pub fn parse_svg_str(text: &str) -> Document {
                                     at: xf.apply(Vec2::new(x, y)),
                                     text: content.to_string(),
                                     size,
-                                    bold: attrs.get("font-weight").is_some_and(|w| w == "bold" || w == "700"),
+                                    bold: attrs
+                                        .get("font-weight")
+                                        .is_some_and(|w| w == "bold" || w == "700"),
                                     italic: attrs.get("font-style").is_some_and(|s| s == "italic"),
                                     font_family: attrs
                                         .get("font-family")
@@ -752,10 +758,7 @@ fn merge_style_attr(attrs: &mut std::collections::HashMap<String, String>) {
 
 fn parse_svg_paint(raw: &str) -> Option<Color32> {
     let s = raw.trim();
-    if s.is_empty()
-        || s.eq_ignore_ascii_case("none")
-        || s.eq_ignore_ascii_case("transparent")
-    {
+    if s.is_empty() || s.eq_ignore_ascii_case("none") || s.eq_ignore_ascii_case("transparent") {
         return None;
     }
     if let Some(hex) = crate::colors::from_hex(s) {
@@ -1566,9 +1569,8 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
                         };
                         let act = b.action.replace('"', "&quot;");
                         let info = b.info.replace('"', "&quot;");
-                        events_attr.push_str(&format!(
-                            " {attr}=\"fwBehavior(this,'{act}','{info}')\""
-                        ));
+                        events_attr
+                            .push_str(&format!(" {attr}=\"fwBehavior(this,'{act}','{info}')\""));
                     }
                     hotspots.push_str(&format!(
                         "    <a class=\"fw-slice\" href=\"{}\" target=\"{}\" title=\"{}\" style=\"left:{:.0}px;top:{:.0}px;width:{:.0}px;height:{:.0}px;{}\"{}></a>\n",
@@ -1766,12 +1768,10 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
             } else {
                 layer.blend_mode
             };
-            let has_color_adjust = obj.effects.iter().any(|e| {
-                matches!(
-                    e,
-                    LiveEffect::ColorAdjust { enabled: true, .. }
-                )
-            });
+            let has_color_adjust = obj
+                .effects
+                .iter()
+                .any(|e| matches!(e, LiveEffect::ColorAdjust { enabled: true, .. }));
             if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
                 draw_obj(&mut img, obj, combined_alpha);
             } else {
@@ -2549,7 +2549,11 @@ pub fn export_animation_video(
     let avg_cs: f32 = if page.states.is_empty() {
         8.0
     } else {
-        page.states.iter().map(|s| s.delay_cs.max(1) as f32).sum::<f32>() / count as f32
+        page.states
+            .iter()
+            .map(|s| s.delay_cs.max(1) as f32)
+            .sum::<f32>()
+            / count as f32
     };
     let fps = (100.0 / avg_cs.max(1.0)).clamp(1.0, 60.0);
     let stamp = std::time::SystemTime::now()
@@ -2591,13 +2595,21 @@ pub fn export_animation_video(
     if format == Format::Webm {
         cmd.args(["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p"]);
     } else {
-        cmd.args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]);
+        cmd.args([
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+        ]);
     }
     cmd.arg(&out_path);
     let output = cmd.output();
     let result = match output {
-        Ok(res) if res.status.success() => std::fs::read(&out_path)
-            .map_err(|e| format!("Could not read encoded {out_ext}: {e}")),
+        Ok(res) if res.status.success() => {
+            std::fs::read(&out_path).map_err(|e| format!("Could not read encoded {out_ext}: {e}"))
+        }
         Ok(res) => {
             let stderr = String::from_utf8_lossy(&res.stderr);
             Err(format!("ffmpeg {out_ext} export failed: {stderr}"))

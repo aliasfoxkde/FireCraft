@@ -1361,7 +1361,13 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Manage Saved Commands…", "") {
         app.show_commands_dialog = true;
     }
-    if nav.row(ui, p, true, "Repeat Last Command / Replay Steps", "Ctrl+Shift+Y") {
+    if nav.row(
+        ui,
+        p,
+        true,
+        "Repeat Last Command / Replay Steps",
+        "Ctrl+Shift+Y",
+    ) {
         app.replay_last_action();
     }
     ui.separator();

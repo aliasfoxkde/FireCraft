@@ -130,7 +130,11 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.tween_selected_across_states();
                 }
                 if ui
-                    .small_button(if app.anim_playing { "■ Stop" } else { "▶ Play" })
+                    .small_button(if app.anim_playing {
+                        "■ Stop"
+                    } else {
+                        "▶ Play"
+                    })
                     .clicked()
                 {
                     app.anim_playing = !app.anim_playing;
@@ -348,14 +352,8 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 } else {
                                     icons::Icon::Unlock
                                 };
-                                if small_icon_cell(
-                                    ui,
-                                    p,
-                                    o_lock,
-                                    obj.locked,
-                                    "Toggle Object Lock",
-                                )
-                                .clicked()
+                                if small_icon_cell(ui, p, o_lock, obj.locked, "Toggle Object Lock")
+                                    .clicked()
                                 {
                                     app.push_undo("Toggle Object Lock");
                                     if let Some(o) = app
@@ -426,7 +424,8 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         } else {
                             let count = app.doc().page().layers.len();
                             if count > 1 && app.selected_layer < count {
-                                let is_web = app.doc().page().layers[app.selected_layer].is_web_layer;
+                                let is_web =
+                                    app.doc().page().layers[app.selected_layer].is_web_layer;
                                 if !is_web {
                                     app.push_undo("Delete Layer");
                                     let sel_layer = app.selected_layer;

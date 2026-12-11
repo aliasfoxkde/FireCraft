@@ -862,7 +862,10 @@ mod tests {
         app.current_path = Some(named_path.clone());
 
         assert_eq!(app.save_all_and_quit_step(), Ok(true));
-        assert_eq!(app.active_session, 1, "Save As should target the untitled tab");
+        assert_eq!(
+            app.active_session, 1,
+            "Save As should target the untitled tab"
+        );
         assert!(app.pending_quit_after_save);
         assert!(app.show_file_dialog);
         assert_eq!(app.file_mode, FileMode::Save);

@@ -64,7 +64,11 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Scale",
-                members: &[spec(icons::Icon::Scale, Tool::Scale, "Scale / Transform (Q)")],
+                members: &[spec(
+                    icons::Icon::Scale,
+                    Tool::Scale,
+                    "Scale / Transform (Q)",
+                )],
             },
             ToolGroup {
                 name: "Mirror",

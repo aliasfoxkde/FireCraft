@@ -1861,7 +1861,8 @@ impl FireCraft {
     }
 
     fn find_bitmap_target_in_bounds(&self, lo: Vec2, hi: Vec2) -> Option<(usize, usize)> {
-        let intersects = |a: Vec2, b: Vec2| b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y;
+        let intersects =
+            |a: Vec2, b: Vec2| b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y;
         let page = self.doc().page();
         if let Some(sel) = self.selected
             && let Some(obj) = page
@@ -2616,7 +2617,9 @@ impl FireCraft {
             .layers
             .get(self.selected_layer)
             .and_then(|l| l.objects.get(idx))
-            .is_some_and(|o| matches!(&o.kind, Shape::Slice { behaviors, .. } if !behaviors.is_empty()));
+            .is_some_and(
+                |o| matches!(&o.kind, Shape::Slice { behaviors, .. } if !behaviors.is_empty()),
+            );
         if !has_behaviors {
             return;
         }
@@ -2716,7 +2719,9 @@ impl FireCraft {
         self.pending_fit = true;
         let suffix = match clear_res {
             Ok(()) => "and cleared stored workspace/browser data",
-            Err(ref e) => return self.status = format!("Reset session defaults (storage note: {e})"),
+            Err(ref e) => {
+                return self.status = format!("Reset session defaults (storage note: {e})");
+            }
         };
         self.update_status = format!("Application data reset to defaults ({suffix}).");
         self.status = "Application data reset to factory defaults".to_string();
@@ -3077,14 +3082,14 @@ impl FireCraft {
                     let tol = 10.0 / self.doc().zoom.max(0.1);
                     if let Some(points) = pts
                         && let Some((node_idx, _)) = points
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, pt)| (**pt - raw_doc_pos).length() <= tol)
-                        .min_by(|(_, a), (_, b)| {
-                            (**a - raw_doc_pos)
-                                .length_sq()
-                                .total_cmp(&(**b - raw_doc_pos).length_sq())
-                        })
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, pt)| (**pt - raw_doc_pos).length() <= tol)
+                            .min_by(|(_, a), (_, b)| {
+                                (**a - raw_doc_pos)
+                                    .length_sq()
+                                    .total_cmp(&(**b - raw_doc_pos).length_sq())
+                            })
                     {
                         if shift {
                             if let Some(pos) = self
@@ -3648,7 +3653,9 @@ impl FireCraft {
         feather_override: Option<f32>,
     ) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
-        let feather = feather_override.unwrap_or(self.brush_feather).clamp(0.0, 1.0);
+        let feather = feather_override
+            .unwrap_or(self.brush_feather)
+            .clamp(0.0, 1.0);
         let opacity = self.brush_opacity.clamp(0.01, 1.0);
         let shape = self.brush_shape;
         let fill = self.fill;
@@ -4206,9 +4213,8 @@ impl FireCraft {
                         }
                     }
                     if lo.x.is_finite() && hi.x.is_finite() {
-                        let tol =
-                            (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
-                                .clamp(5.0, 16.0);
+                        let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
+                            .clamp(5.0, 16.0);
                         let page_ref = self.sessions[self.active_session].doc.page();
                         let pw = page_ref.width;
                         let ph = page_ref.height;
@@ -5186,7 +5192,10 @@ impl FireCraft {
 
     pub fn estimated_export_kb(&self) -> usize {
         // Preview estimate for the optimize panel: keyed off the Optimize dialog's format key.
-        self.estimated_kb_for(self.doc().optimize.format.as_str(), self.doc().optimize.quality)
+        self.estimated_kb_for(
+            self.doc().optimize.format.as_str(),
+            self.doc().optimize.quality,
+        )
     }
 
     /// Estimate for the export dialog, keyed off the file format chosen there so the
@@ -5252,7 +5261,9 @@ impl FireCraft {
     pub fn add_page(&mut self) {
         let (w, h) = (self.doc().page().width, self.doc().page().height);
         let n = self.doc().pages.len() + 1;
-        self.doc_mut().pages.push(Page::new(&format!("Page {n}"), w, h));
+        self.doc_mut()
+            .pages
+            .push(Page::new(&format!("Page {n}"), w, h));
         self.doc_mut().current_page = self.doc_mut().pages.len() - 1;
         self.selected = None;
         self.selected_layer = 0;
@@ -6336,7 +6347,11 @@ impl FireCraft {
 
     pub fn check_for_updates(&mut self) {
         fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
-            let clean = v.trim_start_matches('v').split(['-', '+']).next().unwrap_or("");
+            let clean = v
+                .trim_start_matches('v')
+                .split(['-', '+'])
+                .next()
+                .unwrap_or("");
             let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
             (
                 parts.next().unwrap_or(0),
@@ -6365,9 +6380,11 @@ impl FireCraft {
                 Ok(out) if out.status.success() => {
                     let body = String::from_utf8_lossy(&out.stdout);
                     if let Some(tag) = crate::mcp::extract_json_str(&body, "tag_name") {
-                        let url = crate::mcp::extract_json_str(&body, "html_url").unwrap_or_else(|| {
-                            "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string()
-                        });
+                        let url =
+                            crate::mcp::extract_json_str(&body, "html_url").unwrap_or_else(|| {
+                                "https://github.com/aliasfoxkde/FireCraft/releases/latest"
+                                    .to_string()
+                            });
                         let clean_tag = tag.trim_start_matches('v');
                         self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);

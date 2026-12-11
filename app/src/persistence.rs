@@ -376,12 +376,14 @@ pub fn restore_str_with_migration(raw: &str, app: &mut FireCraft) -> Result<bool
 /// Preserves the original snapshot bytes at `<path>.bak` before migrating and
 /// rewriting `<path>`. If migration fails, `<path>.bak` retains the original bytes.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn backup_and_migrate_file(path: &std::path::Path, app: &mut FireCraft) -> Result<bool, String> {
+pub fn backup_and_migrate_file(
+    path: &std::path::Path,
+    app: &mut FireCraft,
+) -> Result<bool, String> {
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("Could not read snapshot for migration: {e}"))?;
     let bak = path.with_extension("json.bak");
-    std::fs::write(&bak, &raw)
-        .map_err(|e| format!("Could not write recoverable backup: {e}"))?;
+    std::fs::write(&bak, &raw).map_err(|e| format!("Could not write recoverable backup: {e}"))?;
     restore_str_with_migration(&raw, app)?;
     let (migrated_json, _) = serialize_snapshot(app);
     write_stored_to(path, &migrated_json)?;
@@ -392,8 +394,8 @@ pub fn backup_and_migrate_file(path: &std::path::Path, app: &mut FireCraft) -> R
 #[cfg(not(target_arch = "wasm32"))]
 pub fn rollback_from_backup(path: &std::path::Path) -> Result<(), String> {
     let bak = path.with_extension("json.bak");
-    let orig = std::fs::read_to_string(&bak)
-        .map_err(|e| format!("No recoverable backup found: {e}"))?;
+    let orig =
+        std::fs::read_to_string(&bak).map_err(|e| format!("No recoverable backup found: {e}"))?;
     write_stored_to(path, &orig)
 }
 
@@ -601,7 +603,10 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&bak).expect("bak"), future_json);
         write_stored_to(&path, "{\"corrupt\":true}").expect("simulate interrupted write");
         rollback_from_backup(&path).expect("rollback");
-        assert_eq!(std::fs::read_to_string(&path).expect("restored"), future_json);
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("restored"),
+            future_json
+        );
 
         std::fs::remove_file(&path).ok();
         std::fs::remove_file(&bak).ok();

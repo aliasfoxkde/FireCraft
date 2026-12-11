@@ -87,10 +87,7 @@ impl CommandRegistry {
     /// Validates that `id` is registered and its preconditions are satisfied.
     pub fn validate(app: &FireCraft, id: &str) -> Result<CommandSpec, CommandError> {
         let spec = Self::lookup(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
-        if spec.requires_selection
-            && app.selected.is_none()
-            && app.selected_set.is_empty()
-        {
+        if spec.requires_selection && app.selected.is_none() && app.selected_set.is_empty() {
             return Err(CommandError::PreconditionFailed(format!(
                 "Command '{id}' requires an active selection"
             )));
@@ -119,8 +116,8 @@ impl CommandRegistry {
             return Ok("Opened Intelligence panel".to_string());
         }
         let rev_before = app.session().revision;
-        let result = mcp::execute_catalog_command(app, id)
-            .map_err(CommandError::ExecutionFailed)?;
+        let result =
+            mcp::execute_catalog_command(app, id).map_err(CommandError::ExecutionFailed)?;
         if spec.scope == CommandScope::DocumentMutation && app.session().revision != rev_before {
             app.textures.clear();
         }

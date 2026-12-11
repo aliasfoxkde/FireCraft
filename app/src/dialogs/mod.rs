@@ -221,7 +221,10 @@ pub(crate) fn dialog_action_bar(
             } else {
                 p.stroke
             };
-            btn = btn.stroke(egui::Stroke::new(if focused { 1.8 } else { 1.0 }, stroke_col));
+            btn = btn.stroke(egui::Stroke::new(
+                if focused { 1.8 } else { 1.0 },
+                stroke_col,
+            ));
             if ui.add(btn).clicked() {
                 focus_idx = idx;
                 triggered = Some(idx);
@@ -234,7 +237,8 @@ pub(crate) fn dialog_action_bar(
                 }
                 let focused = idx == focus_idx;
                 let text_col = if spec.primary { p.accent_text } else { p.text };
-                let job = mnemonic_layout_job(spec.label, spec.mnemonic_idx, text_col, spec.primary);
+                let job =
+                    mnemonic_layout_job(spec.label, spec.mnemonic_idx, text_col, spec.primary);
                 let mut btn = egui::Button::new(job);
                 if spec.primary {
                     btn = btn.fill(p.accent);
@@ -246,7 +250,10 @@ pub(crate) fn dialog_action_bar(
                 } else {
                     p.stroke
                 };
-                btn = btn.stroke(egui::Stroke::new(if focused { 1.8 } else { 1.0 }, stroke_col));
+                btn = btn.stroke(egui::Stroke::new(
+                    if focused { 1.8 } else { 1.0 },
+                    stroke_col,
+                ));
                 if ui.add(btn).clicked() {
                     focus_idx = idx;
                     triggered = Some(idx);

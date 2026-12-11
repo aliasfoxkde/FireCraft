@@ -75,7 +75,11 @@ pub(super) fn shortcuts(ui: &mut Ui, app: &mut FireCraft) {
     let _ = shortcuts_with_deferred_close(ui, app, false);
 }
 
-pub(super) fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, defer_close: bool) -> bool {
+pub(super) fn shortcuts_with_deferred_close(
+    ui: &mut Ui,
+    app: &mut FireCraft,
+    defer_close: bool,
+) -> bool {
     // Check the pen state first: `consume_key` removes the event, so consuming it here and then
     // testing `pen_nodes` would swallow Escape whenever no pen path is being drawn.
     if !app.pen_nodes.is_empty()
@@ -89,9 +93,8 @@ pub(super) fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, de
         if let Some(fid) = ui.ctx().memory(|m| m.focused()) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
-        let closed_popup = app.active_menu.is_some()
-            || app.context_menu_pos.is_some()
-            || app.has_open_modal();
+        let closed_popup =
+            app.active_menu.is_some() || app.context_menu_pos.is_some() || app.has_open_modal();
         app.active_menu = None;
         app.context_menu_pos = None;
         app.show_command_palette = false;
@@ -356,9 +359,12 @@ pub(super) fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, de
                             Some(Shortcut::ReorderFront(true))
                         }
                         (Key::ArrowDown, true, true, false)
-                        | (Key::ArrowDown, false, true, true) => Some(Shortcut::ReorderFront(false)),
-                        (Key::ArrowUp, true, false, false)
-                        | (Key::ArrowUp, false, false, true) => Some(Shortcut::ReorderStep(true)),
+                        | (Key::ArrowDown, false, true, true) => {
+                            Some(Shortcut::ReorderFront(false))
+                        }
+                        (Key::ArrowUp, true, false, false) | (Key::ArrowUp, false, false, true) => {
+                            Some(Shortcut::ReorderStep(true))
+                        }
                         (Key::ArrowDown, true, false, false)
                         | (Key::ArrowDown, false, false, true) => {
                             Some(Shortcut::ReorderStep(false))
@@ -561,7 +567,9 @@ pub(super) fn shortcuts_with_deferred_close(ui: &mut Ui, app: &mut FireCraft, de
         }
         Some(Shortcut::StateLast) => {
             let count = app.doc().page().states.len();
-            app.doc_mut().page_mut().select_state(count.saturating_sub(1));
+            app.doc_mut()
+                .page_mut()
+                .select_state(count.saturating_sub(1));
             app.clear_selection();
             app.status = format!("Last Animation State ({count} of {count})");
         }

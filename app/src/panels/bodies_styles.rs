@@ -97,7 +97,11 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                             };
                             for ry in 0..rows {
                                 for rx in 0..cols {
-                                    let c = if (rx + ry) % 2 == 0 { chk_light } else { chk_dark };
+                                    let c = if (rx + ry) % 2 == 0 {
+                                        chk_light
+                                    } else {
+                                        chk_dark
+                                    };
                                     let x0 = cell_bg.left() + rx as f32 * check_sz;
                                     let y0 = cell_bg.top() + ry as f32 * check_sz;
                                     let r = Rect::from_min_max(
@@ -127,13 +131,19 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     crate::doc::LiveEffect::DropShadow { .. } => {
                                         for (spread, alpha) in [(2.5, 45), (1.2, 95)] {
                                             painter.rect_filled(
-                                                inner.translate(Vec2::new(1.5, 1.8)).expand(spread - 1.0),
+                                                inner
+                                                    .translate(Vec2::new(1.5, 1.8))
+                                                    .expand(spread - 1.0),
                                                 6.0,
                                                 Color32::from_black_alpha(alpha),
                                             );
                                         }
                                     }
-                                    crate::doc::LiveEffect::Glow { color, inner: false, .. } => {
+                                    crate::doc::LiveEffect::Glow {
+                                        color,
+                                        inner: false,
+                                        ..
+                                    } => {
                                         for (expand, alpha_scale) in [(2.6, 0.30), (1.3, 0.65)] {
                                             painter.rect_stroke(
                                                 inner.expand(expand),
@@ -169,7 +179,8 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 let mut r = top_c.r() as f32 * (1.0 - t) + bot_c.r() as f32 * t;
                                 let mut g = top_c.g() as f32 * (1.0 - t) + bot_c.g() as f32 * t;
                                 let mut bl = top_c.b() as f32 * (1.0 - t) + bot_c.b() as f32 * t;
-                                let al = (top_c.a() as f32 * (1.0 - t) + bot_c.a() as f32 * t) as u8;
+                                let al =
+                                    (top_c.a() as f32 * (1.0 - t) + bot_c.a() as f32 * t) as u8;
                                 if is_chrome {
                                     // Crisp CS6 chrome horizon step around 48% height
                                     let horizon = if (0.44..=0.52).contains(&t) {
@@ -184,9 +195,19 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     bl = (bl + horizon).clamp(0.0, 255.0);
                                 }
                                 let rounding = if b == 0 {
-                                    egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }
+                                    egui::CornerRadius {
+                                        nw: 5,
+                                        ne: 5,
+                                        sw: 0,
+                                        se: 0,
+                                    }
                                 } else if b + 1 == bands {
-                                    egui::CornerRadius { nw: 0, ne: 0, sw: 5, se: 5 }
+                                    egui::CornerRadius {
+                                        nw: 0,
+                                        ne: 0,
+                                        sw: 5,
+                                        se: 5,
+                                    }
                                 } else {
                                     egui::CornerRadius::ZERO
                                 };
@@ -196,12 +217,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         Vec2::new(inner.width(), band_h + 0.5),
                                     ),
                                     rounding,
-                                    Color32::from_rgba_unmultiplied(
-                                        r as u8,
-                                        g as u8,
-                                        bl as u8,
-                                        al,
-                                    ),
+                                    Color32::from_rgba_unmultiplied(r as u8, g as u8, bl as u8, al),
                                 );
                             }
 
@@ -213,7 +229,12 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                                 painter.rect_filled(
                                     gloss,
-                                    egui::CornerRadius { nw: 4, ne: 4, sw: 2, se: 2 },
+                                    egui::CornerRadius {
+                                        nw: 4,
+                                        ne: 4,
+                                        sw: 2,
+                                        se: 2,
+                                    },
                                     Color32::from_white_alpha(if is_glass { 78 } else { 48 }),
                                 );
                             }
@@ -238,7 +259,9 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         );
                                     }
                                     crate::doc::LiveEffect::InnerShadow { color, .. }
-                                    | crate::doc::LiveEffect::Glow { color, inner: true, .. } => {
+                                    | crate::doc::LiveEffect::Glow {
+                                        color, inner: true, ..
+                                    } => {
                                         painter.rect_stroke(
                                             inner.shrink(1.0),
                                             4.0,

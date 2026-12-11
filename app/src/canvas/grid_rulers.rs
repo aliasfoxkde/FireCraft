@@ -1,6 +1,13 @@
 use super::*;
 
-pub(super) fn draw_grid(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, step: f32, _stroke: Color32) {
+pub(super) fn draw_grid(
+    painter: &Painter,
+    rect: Rect,
+    origin: Vec2,
+    zoom: f32,
+    step: f32,
+    _stroke: Color32,
+) {
     let mut screen_step = step.max(4.0) * zoom.max(0.01);
     while screen_step < 10.0 {
         screen_step *= 2.0;

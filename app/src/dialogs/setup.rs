@@ -1,4 +1,6 @@
-use super::{DialogButtonSpec, dialog_action_bar, dialog_footer_rule, dialog_header, primary_button};
+use super::{
+    DialogButtonSpec, dialog_action_bar, dialog_footer_rule, dialog_header, primary_button,
+};
 use crate::app::FireCraft;
 use crate::constants;
 use eframe::egui::{self, Color32, Key, RichText, Vec2};
@@ -597,8 +599,7 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                     close_now = true;
                 }
                 Some(2) => {
-                    app.status =
-                        format!("Page Setup updated ({})", app.page_setup.paper.label());
+                    app.status = format!("Page Setup updated ({})", app.page_setup.paper.label());
                     close_now = true;
                 }
                 _ => {}
@@ -767,8 +768,14 @@ pub fn preferences_dialog(app: &mut FireCraft) {
             ui.add_space(6.0);
             ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
             ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
-            ui.checkbox(&mut app.prefs_draft_snap_objects, "Smart Guides (Snap to Objects)");
-            ui.checkbox(&mut app.prefs_draft_align_canvas, "Align Selection Relative to Canvas");
+            ui.checkbox(
+                &mut app.prefs_draft_snap_objects,
+                "Smart Guides (Snap to Objects)",
+            );
+            ui.checkbox(
+                &mut app.prefs_draft_align_canvas,
+                "Align Selection Relative to Canvas",
+            );
             ui.add_space(4.0);
             if ui.button("Customize Theme Colors…").clicked() {
                 app.show_custom_theme_dialog = true;
@@ -876,7 +883,8 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
                         app.view_mode = crate::app::CanvasViewMode::TwoUp;
                         app.status = format!(
                             "Image Preview updated ({} @ {}%)",
-                            app.doc().optimize.format, app.doc().optimize.quality
+                            app.doc().optimize.format,
+                            app.doc().optimize.quality
                         );
                         close_now = true;
                     }

@@ -540,8 +540,7 @@ fn itxt_corpus_round_trip_and_malformed_cases() {
         kind: "Button".to_string(),
         objects: vec![],
     });
-    doc.pages
-        .push(crate::doc::Page::new("Page 2", 64.0, 64.0));
+    doc.pages.push(crate::doc::Page::new("Page 2", 64.0, 64.0));
 
     let png_bytes = save_bytes(&doc, Path::new("corpus.fw.png")).expect("layered iTXt PNG encode");
     let decoded = open_bytes(Path::new("corpus.fw.png"), &png_bytes).expect("layered iTXt decode");
@@ -575,32 +574,34 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
     core.info.canvas.width = 160.0;
     core.info.canvas.height = 120.0;
     core.info.canvas.resolution = 72.0;
-    let path_id = core.registry.insert(::doc::ObjectData::Path(::doc::model::PathObject::neutral(vec![
-        ::doc::model::Contour {
-            closed: true,
-            point_count: 3,
-            points: vec![
-                ::doc::model::PathPoint {
-                    anchor: ::geom::Point::new(10.0, 10.0),
-                    primary: None,
-                    secondary: None,
-                    is_curve: false,
-                },
-                ::doc::model::PathPoint {
-                    anchor: ::geom::Point::new(80.0, 10.0),
-                    primary: None,
-                    secondary: None,
-                    is_curve: false,
-                },
-                ::doc::model::PathPoint {
-                    anchor: ::geom::Point::new(80.0, 60.0),
-                    primary: None,
-                    secondary: None,
-                    is_curve: false,
-                },
-            ],
-        },
-    ])));
+    let path_id = core
+        .registry
+        .insert(::doc::ObjectData::Path(::doc::model::PathObject::neutral(
+            vec![::doc::model::Contour {
+                closed: true,
+                point_count: 3,
+                points: vec![
+                    ::doc::model::PathPoint {
+                        anchor: ::geom::Point::new(10.0, 10.0),
+                        primary: None,
+                        secondary: None,
+                        is_curve: false,
+                    },
+                    ::doc::model::PathPoint {
+                        anchor: ::geom::Point::new(80.0, 10.0),
+                        primary: None,
+                        secondary: None,
+                        is_curve: false,
+                    },
+                    ::doc::model::PathPoint {
+                        anchor: ::geom::Point::new(80.0, 60.0),
+                        primary: None,
+                        secondary: None,
+                        is_curve: false,
+                    },
+                ],
+            }],
+        )));
     let cell = ::doc::model::Cell {
         locked: false,
         visible: true,
@@ -636,7 +637,9 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
         page_id: None,
         last_export_dir: None,
         last_export_file: None,
-        layers: ::doc::model::LayerList { layers: vec![layer] },
+        layers: ::doc::model::LayerList {
+            layers: vec![layer],
+        },
         grid: None,
         guides: ::doc::model::Guides::default(),
         export: None,
@@ -649,7 +652,8 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
         DetectedFormat::NativeFireworksPng
     );
 
-    let opened = open_bytes(Path::new("native.fw.png"), &fw_bytes).expect("dual-read native .fw.png");
+    let opened =
+        open_bytes(Path::new("native.fw.png"), &fw_bytes).expect("dual-read native .fw.png");
     assert_eq!(opened.width, 160.0);
     assert_eq!(opened.height, 120.0);
     assert_eq!(opened.pages.len(), 1);
@@ -670,7 +674,10 @@ fn json_unknown_fields_preserved_across_round_trip() {
     let mut doc = golden_doc();
     let mut json = serde_json::to_value(&doc).expect("serialize doc");
     let obj = json.as_object_mut().expect("object");
-    obj.insert("future_schema_flag".to_string(), serde_json::json!({ "v": 42 }));
+    obj.insert(
+        "future_schema_flag".to_string(),
+        serde_json::json!({ "v": 42 }),
+    );
 
     let decoded: Document = serde_json::from_value(json).expect("deserialize with unknown field");
     assert_eq!(
@@ -709,7 +716,11 @@ fn hostile_input_bounds_and_malformed_fireworks_streams_are_rejected_cleanly() {
 
     // 3. Corrupt mkTS chunk (valid PNG signature + mkTS header, garbage zlib body) fails without panic.
     let mut corrupt_fw = Vec::from([137, 80, 78, 71, 13, 10, 26, 10]);
-    ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"IHDR", &[0, 0, 0, 10, 0, 0, 0, 10, 8, 6, 0, 0, 0]);
+    ::fwpng::chunk::write_chunk(
+        &mut corrupt_fw,
+        b"IHDR",
+        &[0, 0, 0, 10, 0, 0, 0, 10, 8, 6, 0, 0, 0],
+    );
     ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"mkTS", b"not-valid-zlib-stream");
     ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"IEND", &[]);
     assert!(open_bytes(Path::new("corrupt_mkts.fw.png"), &corrupt_fw).is_err());
@@ -742,7 +753,9 @@ fn corpus_fw_png_edit_save_reopen_fidelity() {
 
         // Representative edit: add a named rectangle on page 0 layer 0.
         if doc.page_mut().layers.is_empty() {
-            doc.page_mut().layers.push(crate::doc::Layer::new("Layer 1"));
+            doc.page_mut()
+                .layers
+                .push(crate::doc::Layer::new("Layer 1"));
         }
         let orig_objs = doc.page().layers[0].objects.len();
         let mut added = Obj::new(
@@ -764,7 +777,11 @@ fn corpus_fw_png_edit_save_reopen_fidelity() {
 
         assert_eq!(reopened.width, orig_w, "{file}: width preserved");
         assert_eq!(reopened.height, orig_h, "{file}: height preserved");
-        assert_eq!(reopened.pages.len(), orig_pages, "{file}: page count preserved");
+        assert_eq!(
+            reopened.pages.len(),
+            orig_pages,
+            "{file}: page count preserved"
+        );
         assert_eq!(
             reopened.pages[0].layers[0].objects.len(),
             orig_objs + 1,
@@ -821,7 +838,8 @@ fn saved_fw_png_carries_native_fireworks_mkts_layers_and_text() {
         "saved .fw.png must embed native mkTS chunks for Adobe Fireworks CS6"
     );
 
-    let loaded = ::io::fireworks::open(&saved).expect("io::fireworks::open must decode saved .fw.png");
+    let loaded =
+        ::io::fireworks::open(&saved).expect("io::fireworks::open must decode saved .fw.png");
     assert_eq!(loaded.document.pages.len(), 1);
     assert_eq!(loaded.document.pages[0].layers.layers[0].name, "Artwork");
     assert_eq!(
@@ -862,9 +880,8 @@ fn animated_gif_export_encodes_all_states_with_netscape_loop() {
     doc.page_mut().states.push(s2);
     doc.page_mut().states.push(s3);
 
-    let gif_bytes =
-        save_bytes_with_scale(&doc, std::path::Path::new("anim.gif"), 100, None)
-            .expect("animated gif encode");
+    let gif_bytes = save_bytes_with_scale(&doc, std::path::Path::new("anim.gif"), 100, None)
+        .expect("animated gif encode");
     assert!(gif_bytes.starts_with(b"GIF89a"));
     assert!(
         gif_bytes.windows(11).any(|w| w == b"NETSCAPE2.0"),

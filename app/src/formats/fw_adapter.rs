@@ -2,8 +2,7 @@
 //! with the `app` document model while preserving opaque `UnknownBag` and PNG chunks.
 
 use crate::doc::{
-    AnimationState, BlendMode, CowPixels, Document, Layer, Obj, Page, PathHandles, Shape,
-    SymbolDef,
+    AnimationState, BlendMode, CowPixels, Document, Layer, Obj, Page, PathHandles, Shape, SymbolDef,
 };
 use crate::formats::{Format, extract_firecraft_payload};
 use doc::model::{
@@ -271,11 +270,7 @@ fn convert_layer_list(
     out
 }
 
-fn convert_object_by_id(
-    core: &doc::Document,
-    id: doc::ObjectId,
-    depth: usize,
-) -> Option<Obj> {
+fn convert_object_by_id(core: &doc::Document, id: doc::ObjectId, depth: usize) -> Option<Obj> {
     if depth > 64 {
         return None;
     }
@@ -331,7 +326,14 @@ fn convert_path(p: &PathObject) -> Obj {
         fill,
         stroke,
     );
-    apply_common_meta(&mut obj, p.name.as_deref(), p.visible, p.locked, p.opacity, p.blend);
+    apply_common_meta(
+        &mut obj,
+        p.name.as_deref(),
+        p.visible,
+        p.locked,
+        p.opacity,
+        p.blend,
+    );
     obj
 }
 
@@ -376,7 +378,14 @@ fn convert_text(t: &TextObject) -> Obj {
         fill,
         None,
     );
-    apply_common_meta(&mut obj, t.name.as_deref(), t.visible, t.locked, t.opacity, t.blend);
+    apply_common_meta(
+        &mut obj,
+        t.name.as_deref(),
+        t.visible,
+        t.locked,
+        t.opacity,
+        t.blend,
+    );
     obj
 }
 
@@ -387,7 +396,14 @@ fn convert_group(core: &doc::Document, g: &GroupObject, depth: usize) -> Obj {
         .filter_map(|&cid| convert_object_by_id(core, cid, depth))
         .collect();
     let mut obj = Obj::new(Shape::Group { children }, None, None);
-    apply_common_meta(&mut obj, g.name.as_deref(), g.visible, g.locked, g.opacity, g.blend);
+    apply_common_meta(
+        &mut obj,
+        g.name.as_deref(),
+        g.visible,
+        g.locked,
+        g.opacity,
+        g.blend,
+    );
     obj
 }
 
@@ -429,9 +445,7 @@ fn convert_image(core: &doc::Document, img: &ImageObject) -> Obj {
                         let dst_start = (((oy + row) * w + ox) as usize) * 4;
                         let src_start = (row * tile_side) as usize * 4;
                         let len = (tw as usize) * 4;
-                        if dst_start + len <= rgba.len()
-                            && src_start + len <= pixels.len()
-                        {
+                        if dst_start + len <= rgba.len() && src_start + len <= pixels.len() {
                             rgba[dst_start..dst_start + len]
                                 .copy_from_slice(&pixels[src_start..src_start + len]);
                         }
@@ -563,7 +577,16 @@ fn abgr_to_color32(raw: i64) -> Color32 {
     let g = ((u >> 8) & 0xFF) as u8;
     let b = ((u >> 16) & 0xFF) as u8;
     let a = ((u >> 24) & 0xFF) as u8;
-    Color32::from_rgba_unmultiplied(r, g, b, if a == 0 && (u & 0x00FF_FFFF) != 0 { 255 } else { a })
+    Color32::from_rgba_unmultiplied(
+        r,
+        g,
+        b,
+        if a == 0 && (u & 0x00FF_FFFF) != 0 {
+            255
+        } else {
+            a
+        },
+    )
 }
 
 fn color32_to_abgr(c: Color32) -> i64 {
@@ -804,10 +827,18 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 .enumerate()
                 .map(|(i, &pt)| {
                     let h = handles.get(i).copied().unwrap_or_default();
-                    let primary = (h.incoming != Vec2::ZERO)
-                        .then(|| geom::Point::new(f64::from(pt.x + h.incoming.x), f64::from(pt.y + h.incoming.y)));
-                    let secondary = (h.outgoing != Vec2::ZERO)
-                        .then(|| geom::Point::new(f64::from(pt.x + h.outgoing.x), f64::from(pt.y + h.outgoing.y)));
+                    let primary = (h.incoming != Vec2::ZERO).then(|| {
+                        geom::Point::new(
+                            f64::from(pt.x + h.incoming.x),
+                            f64::from(pt.y + h.incoming.y),
+                        )
+                    });
+                    let secondary = (h.outgoing != Vec2::ZERO).then(|| {
+                        geom::Point::new(
+                            f64::from(pt.x + h.outgoing.x),
+                            f64::from(pt.y + h.outgoing.y),
+                        )
+                    });
                     doc::model::PathPoint {
                         anchor: geom::Point::new(f64::from(pt.x), f64::from(pt.y)),
                         primary,
@@ -874,26 +905,50 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             let pts = vec![
                 doc::model::PathPoint {
                     anchor: geom::Point::new(f64::from(center.x), f64::from(center.y - ry)),
-                    primary: Some(geom::Point::new(f64::from(center.x - rx * k), f64::from(center.y - ry))),
-                    secondary: Some(geom::Point::new(f64::from(center.x + rx * k), f64::from(center.y - ry))),
+                    primary: Some(geom::Point::new(
+                        f64::from(center.x - rx * k),
+                        f64::from(center.y - ry),
+                    )),
+                    secondary: Some(geom::Point::new(
+                        f64::from(center.x + rx * k),
+                        f64::from(center.y - ry),
+                    )),
                     is_curve: true,
                 },
                 doc::model::PathPoint {
                     anchor: geom::Point::new(f64::from(center.x + rx), f64::from(center.y)),
-                    primary: Some(geom::Point::new(f64::from(center.x + rx), f64::from(center.y - ry * k))),
-                    secondary: Some(geom::Point::new(f64::from(center.x + rx), f64::from(center.y + ry * k))),
+                    primary: Some(geom::Point::new(
+                        f64::from(center.x + rx),
+                        f64::from(center.y - ry * k),
+                    )),
+                    secondary: Some(geom::Point::new(
+                        f64::from(center.x + rx),
+                        f64::from(center.y + ry * k),
+                    )),
                     is_curve: true,
                 },
                 doc::model::PathPoint {
                     anchor: geom::Point::new(f64::from(center.x), f64::from(center.y + ry)),
-                    primary: Some(geom::Point::new(f64::from(center.x + rx * k), f64::from(center.y + ry))),
-                    secondary: Some(geom::Point::new(f64::from(center.x - rx * k), f64::from(center.y + ry))),
+                    primary: Some(geom::Point::new(
+                        f64::from(center.x + rx * k),
+                        f64::from(center.y + ry),
+                    )),
+                    secondary: Some(geom::Point::new(
+                        f64::from(center.x - rx * k),
+                        f64::from(center.y + ry),
+                    )),
                     is_curve: true,
                 },
                 doc::model::PathPoint {
                     anchor: geom::Point::new(f64::from(center.x - rx), f64::from(center.y)),
-                    primary: Some(geom::Point::new(f64::from(center.x - rx), f64::from(center.y + ry * k))),
-                    secondary: Some(geom::Point::new(f64::from(center.x - rx), f64::from(center.y - ry * k))),
+                    primary: Some(geom::Point::new(
+                        f64::from(center.x - rx),
+                        f64::from(center.y + ry * k),
+                    )),
+                    secondary: Some(geom::Point::new(
+                        f64::from(center.x - rx),
+                        f64::from(center.y - ry * k),
+                    )),
                     is_curve: true,
                 },
             ];
