@@ -6782,5 +6782,5 @@ fn point_in_polygon(pt: Vec2, poly: &[Vec2]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "app/tests.rs"]
+#[path = "app/tests/mod.rs"]
 mod tests;
