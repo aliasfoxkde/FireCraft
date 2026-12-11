@@ -243,9 +243,12 @@ fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
         ("coverage", coverage::run),
         ("fmt", || {
             util::cargo(&["fmt", "--all", "--", "--check"]).and_then(|()| {
-                // `web` is workspace-excluded (trunk) — `--all` never
-                // sees it, so it is checked here explicitly.
+                // `web` and `app` are workspace-excluded — `--all` never
+                // sees them, so each is checked here explicitly.
                 util::cargo(&["fmt", "--manifest-path", "web/Cargo.toml", "--", "--check"])
+                    .and_then(|()| {
+                        util::cargo(&["fmt", "--manifest-path", "app/Cargo.toml", "--", "--check"])
+                    })
             })
         }),
         ("clippy", || {
@@ -266,13 +269,27 @@ fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
                     &["clippy", "--all-targets", "--", "-D", "warnings"],
                 )
             })
+            .and_then(|()| {
+                // `app` is workspace-excluded (own lockfile) — same story.
+                util::run_in(
+                    Some(std::path::Path::new("app")),
+                    "cargo",
+                    &["clippy", "--all-targets", "--", "-D", "warnings"],
+                )
+            })
         }),
         ("test", || {
-            // `--workspace` builds the default feature sets; `app`'s native
-            // surface (dialogs, import/export, scripting files) sits behind
-            // `feature = "native"`, so its unit tests ride this second run.
+            // `--workspace` builds the default feature sets; `crates/app`'s
+            // native surface (the CLI) sits behind `feature = "native"`, so
+            // its unit tests ride this second run.
             util::cargo(&["test", "--workspace"])
                 .and_then(|()| util::cargo(&["test", "-p", "app", "--features", "native"]))
+                .and_then(|()| {
+                    // The standalone `app/` shell (package `firecraft`) is
+                    // workspace-excluded with its own lockfile; its lib,
+                    // cli, hygiene and MCP tests ride this third run.
+                    util::cargo(&["test", "--manifest-path", "app/Cargo.toml"])
+                })
         }),
         ("layers", layers::run),
         ("wasm", wasm::run),
