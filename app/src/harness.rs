@@ -149,5 +149,5 @@ impl Harness {
 }
 
 #[cfg(test)]
-#[path = "harness_tests.rs"]
+#[path = "harness_tests/mod.rs"]
 mod tests;
