@@ -15,7 +15,6 @@ pub fn color_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
-
     // Top CS6 segmented sub-tabs: Selector | Mixers | Blender
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(1.0, 1.0);

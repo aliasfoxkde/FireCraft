@@ -32,4 +32,3 @@ pub fn text_width(text: &str, size: f32) -> f32 {
         .max(1);
     (0.55 * size * widest as f32).max(size * 0.5)
 }
-

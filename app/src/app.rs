@@ -5308,7 +5308,7 @@ impl FireCraft {
     }
 
     pub fn create_template_document(&mut self, title: &str, w: f32, h: f32) {
-        if self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(&self.doc()) {
+        if self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc()) {
             // Replace the single untouched blank tab in place so template
             // load does not leave a stray blank tab behind.
             let session = &mut self.sessions[self.active_session];

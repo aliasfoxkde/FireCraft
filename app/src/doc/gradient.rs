@@ -337,4 +337,3 @@ impl GradientFill {
         self.stops[n - 1].color
     }
 }
-

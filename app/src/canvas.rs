@@ -1322,13 +1322,8 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                 }
                 ui.separator();
                 ui.menu_button("  Magnification", |ui| {
-                    if ctx_submenu_row(
-                        ui,
-                        p,
-                        has_sel || has_objects,
-                        "Fit Selection",
-                        "Ctrl+Alt+0",
-                    ) {
+                    if ctx_submenu_row(ui, p, has_sel || has_objects, "Fit Selection", "Ctrl+Alt+0")
+                    {
                         app.fit_selection_in_window();
                         close_menu = true;
                         ui.close();

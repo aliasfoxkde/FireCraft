@@ -540,4 +540,3 @@ impl StylePreset {
         ]
     }
 }
-
