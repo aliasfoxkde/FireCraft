@@ -1,4 +1,6 @@
-# Execution Plan — Phases H0–H6
+# Execution Plan — Phases H0–H7
+
+> **[PLAN-ATOMIC.md](PLAN-ATOMIC.md) is the authoritative atomic breakdown** (input/action/output/verify per task). This file is the phase overview and rationale; where they differ, PLAN-ATOMIC.md wins.
 
 Format per task: **ID — Title**. *Files*, *Do*, *Acceptance*, *Verify*. Tasks inside a phase are ordered; a phase starts only when the previous phase's gate passes (except where marked parallel).
 
