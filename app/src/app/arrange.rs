@@ -400,16 +400,13 @@ impl FireCraft {
     }
 
     pub fn rotate_ccw_90(&mut self) {
-        let Some(obj) = self.selected_object() else {
+        let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;
         };
-        let Some((lo, hi)) = obj.bounds() else {
-            return;
-        };
+        let centre = (lo + hi) * 0.5;
         self.push_undo("Rotate 90° CCW");
-        let center = (lo + hi) * 0.5;
-        let half = Vec2::new((hi.y - lo.y) * 0.5, (hi.x - lo.x) * 0.5);
-        self.set_selected_bounds(center - half, center + half);
+        self.with_selected_mut(|obj| Self::rotate_obj_quarter(obj, centre, false));
+        self.textures.clear();
         self.status = "Rotated selection 90° counter-clockwise".to_string();
     }
 
