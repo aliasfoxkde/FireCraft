@@ -1320,6 +1320,120 @@ fn at10_sharpen_changes_bitmap_pixels() {
 }
 
 #[test]
+fn at10_menu_bar_actions_are_wired() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let ctrl_alt = Modifiers {
+        ctrl: true,
+        alt: true,
+        ..Default::default()
+    };
+    let ctrl_shift = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Default::default()
+    };
+
+    // Edit: undo / redo.
+    press(&mut harness, W, H, Key::Z, Modifiers::CTRL);
+    assert_eq!(harness.app.doc().total_objects_on_page(), 0);
+    press(&mut harness, W, H, Key::Z, ctrl_shift);
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+
+    // Select: all / inverse / deselect.
+    press(&mut harness, W, H, Key::A, Modifiers::CTRL);
+    assert_eq!(harness.app.selected_set.len(), 1);
+    press(&mut harness, W, H, Key::I, ctrl_shift);
+    assert!(harness.app.selected_set.is_empty());
+    press(&mut harness, W, H, Key::A, Modifiers::CTRL);
+    press(&mut harness, W, H, Key::D, Modifiers::CTRL);
+    assert!(harness.app.selected_set.is_empty() && harness.app.selected.is_none());
+
+    // View: rulers / grid / guides.
+    let rulers = harness.app.show_rulers;
+    press(&mut harness, W, H, Key::R, ctrl_alt);
+    assert_ne!(harness.app.show_rulers, rulers);
+    let grid = harness.app.show_grid;
+    press(&mut harness, W, H, Key::G, ctrl_alt);
+    assert_ne!(harness.app.show_grid, grid);
+    let guides = harness.app.show_guides;
+    press(&mut harness, W, H, Key::Semicolon, Modifiers::CTRL);
+    assert_ne!(harness.app.show_guides, guides);
+
+    // Modify: rotate the canvas.
+    let (w, h) = (
+        harness.app.doc().page().width,
+        harness.app.doc().page().height,
+    );
+    press(&mut harness, W, H, Key::Num9, Modifiers::CTRL);
+    assert_eq!(
+        (
+            harness.app.doc().page().width,
+            harness.app.doc().page().height
+        ),
+        (h, w)
+    );
+
+    // Filters: invert the selected object's fill.
+    press(&mut harness, W, H, Key::A, Modifiers::CTRL);
+    let fill = harness.app.selected_object().expect("object selected").fill;
+    press(
+        &mut harness,
+        W,
+        H,
+        Key::I,
+        Modifiers {
+            ctrl: true,
+            shift: true,
+            alt: true,
+            ..Default::default()
+        },
+    );
+    assert_ne!(
+        harness.app.selected_object().expect("still selected").fill,
+        fill,
+        "Invert Colors must change the fill"
+    );
+
+    // File: Ctrl+N opens the New Document dialog.
+    press(&mut harness, W, H, Key::N, Modifiers::CTRL);
+    assert!(harness.app.show_new_dialog);
+    harness.app.show_new_dialog = false;
+
+    // Help: F1 opens the shortcut reference.
+    press(&mut harness, W, H, Key::F1, Modifiers::NONE);
+    assert!(harness.app.show_shortcuts_dialog);
+}
+
+#[test]
+fn at10_text_style_shortcuts_toggle_bold_and_italic() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Text);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    // Leave the inline editor so the shortcut, not the text field, sees the key.
+    harness.app.set_selected_text("Hi".to_string());
+    harness.app.inline_text_edit_obj = None;
+    press(&mut harness, W, H, Key::B, Modifiers::CTRL);
+    let Shape::Text { bold, .. } = harness.app.selected_object().expect("text selected").kind
+    else {
+        panic!("expected text");
+    };
+    assert!(bold, "Ctrl+B must bold the selected text");
+    press(&mut harness, W, H, Key::I, Modifiers::CTRL);
+    let Shape::Text { italic, .. } = harness.app.selected_object().expect("text selected").kind
+    else {
+        panic!("expected text");
+    };
+    assert!(italic, "Ctrl+I must italicize the selected text");
+}
+
+#[test]
 fn at10_html_setup_options_change_the_export() {
     let mut harness = Harness::new();
     blank(&mut harness);
