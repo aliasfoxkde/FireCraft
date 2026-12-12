@@ -769,3 +769,86 @@ fn at10_pencil_draws_opaque_pixels() {
         "the pencil's hard edge must be fully opaque"
     );
 }
+
+/// Sum of the RGB channels over every bitmap object on the page.
+fn bitmap_rgb(harness: &Harness) -> u64 {
+    harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .filter_map(|obj| match &obj.kind {
+            Shape::Bitmap { pixels, .. } => Some(
+                pixels
+                    .chunks_exact(4)
+                    .map(|px| u64::from(px[0]) + u64::from(px[1]) + u64::from(px[2]))
+                    .sum::<u64>(),
+            ),
+            _ => None,
+        })
+        .sum()
+}
+
+#[test]
+fn at10_fit_tool_fits_the_page_in_the_window() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_zoom(3.0);
+    let before = harness.app.doc().zoom;
+    harness.app.set_tool(crate::app::Tool::Fit);
+    harness.click(W, H, Pos2::new(600.0, 380.0));
+    let after = harness.app.doc().zoom;
+    assert!(
+        after < before,
+        "Fit must zoom out from {before}×, got {after}×"
+    );
+}
+
+#[test]
+fn at10_replace_color_tool_primes_find_replace() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let red = egui::Color32::from_rgb(200, 20, 20);
+    harness.app.fill = red;
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    harness.app.set_tool(crate::app::Tool::ReplaceColor);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    assert!(harness.app.show_find_replace);
+    assert_eq!(harness.app.find_color, red);
+    assert_eq!(
+        harness.app.find_replace_mode,
+        crate::app::FindReplaceMode::FillColor
+    );
+}
+
+#[test]
+fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.brush_size = 24.0;
+    harness.app.fill = egui::Color32::from_rgb(120, 20, 20);
+    harness.app.set_tool(crate::app::Tool::Brush);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(600.0, 360.0),
+    );
+    let before = bitmap_rgb(&harness);
+    assert!(before > 0, "the brush must leave colored pixels");
+
+    harness.app.set_tool(crate::app::Tool::Dodge);
+    harness.click(W, H, Pos2::new(560.0, 360.0));
+    let dodged = bitmap_rgb(&harness);
+    assert!(dodged > before, "Dodge must brighten: {before} -> {dodged}");
+
+    harness.app.set_tool(crate::app::Tool::Burn);
+    harness.click(W, H, Pos2::new(560.0, 360.0));
+    let burned = bitmap_rgb(&harness);
+    assert!(burned < dodged, "Burn must darken: {dodged} -> {burned}");
+}
