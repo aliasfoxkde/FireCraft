@@ -872,6 +872,75 @@ fn at10_freeform_draws_a_vector_path() {
     assert!(!closed, "a freeform stroke is open");
 }
 
+/// How many distinct red-channel values the page's bitmaps carry.
+fn bitmap_distinct_red(harness: &Harness) -> usize {
+    let mut values = std::collections::BTreeSet::new();
+    for obj in harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+    {
+        if let Shape::Bitmap { pixels, .. } = &obj.kind {
+            for px in pixels.chunks_exact(4) {
+                values.insert(px[0]);
+            }
+        }
+    }
+    values.len()
+}
+
+#[test]
+fn at10_blur_smooths_hard_edges() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.brush_size = 16.0;
+    harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
+    harness.app.set_tool(crate::app::Tool::Pencil);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(640.0, 360.0),
+    );
+    let before = bitmap_distinct_red(&harness);
+    harness.app.set_tool(crate::app::Tool::Blur);
+    harness.click(W, H, Pos2::new(560.0, 360.0));
+    let after = bitmap_distinct_red(&harness);
+    assert!(
+        after > before,
+        "Blur must introduce intermediate values: {before} -> {after}"
+    );
+}
+
+#[test]
+fn at10_stamp_clones_pixels_from_an_alt_clicked_source() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.brush_size = 20.0;
+    harness.app.fill = egui::Color32::from_rgb(40, 200, 40);
+    harness.app.set_tool(crate::app::Tool::Brush);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(600.0, 360.0),
+    );
+    let before = bitmap_alpha(&harness).0;
+    harness.app.set_tool(crate::app::Tool::Stamp);
+    click_with(&mut harness, Pos2::new(560.0, 360.0), Modifiers::ALT);
+    drag(
+        &mut harness,
+        Pos2::new(720.0, 360.0),
+        Pos2::new(780.0, 360.0),
+    );
+    let after = bitmap_alpha(&harness).0;
+    assert!(
+        after > before,
+        "Rubber Stamp must clone pixels into the empty area: {before} -> {after}"
+    );
+}
+
 #[test]
 fn at10_red_eye_removal_neutralizes_red_pixels() {
     let mut harness = Harness::new();
