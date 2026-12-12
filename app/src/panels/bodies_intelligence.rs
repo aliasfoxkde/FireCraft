@@ -165,14 +165,25 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.set_api_access_enabled(api_on);
                 }
+                // Port/token are staged so typing does not reconfigure the server per keystroke.
+                let api_draft_id = ui.make_persistent_id("intel_api_draft");
+                let (mut port_draft, mut token_draft) = ui
+                    .ctx()
+                    .data(|d| d.get_temp::<(u16, String)>(api_draft_id))
+                    .unwrap_or((app.api_config.port, app.api_config.bearer_token.clone()));
                 ui.label(RichText::new("Port:").small().color(p.text_dim));
-                ui.add(egui::DragValue::new(&mut app.api_config.port).range(1024..=65535));
+                ui.add(egui::DragValue::new(&mut port_draft).range(1024..=65535));
                 ui.label(RichText::new("Token:").small().color(p.text_dim));
                 ui.add(
-                    egui::TextEdit::singleline(&mut app.api_config.bearer_token)
+                    egui::TextEdit::singleline(&mut token_draft)
                         .password(true)
                         .desired_width(120.0),
                 );
+                if ui.small_button("Apply").clicked() {
+                    app.api_config.port = port_draft;
+                    app.api_config.bearer_token = token_draft.clone();
+                    app.status = "Applied API port and token".to_string();
+                }
                 if ui.small_button("Regen").clicked() {
                     let frames = app.frames as u64;
                     // Real entropy, not the frame counter: the token must not be
@@ -186,6 +197,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .unwrap_or(0)
                         ^ frames.rotate_left(17);
                     app.api_config.regenerate_token(seed);
+                    token_draft = app.api_config.bearer_token.clone();
                     app.status = "Generated new API Bearer token".to_string();
                 }
                 if ui.small_button("Revoke").clicked() {
@@ -197,6 +209,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.ctx.copy_text(url.clone());
                     app.status = format!("Copied API docs URL: {url}");
                 }
+                ui.ctx()
+                    .data_mut(|d| d.insert_temp(api_draft_id, (port_draft, token_draft)));
             });
             ui.horizontal(|ui| {
                 ui.label(RichText::new("3rd-Party MCP:").small().color(p.text_dim));
