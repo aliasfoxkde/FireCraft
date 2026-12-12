@@ -1440,11 +1440,28 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         );
         text_left = logo_r.right() + 10.0;
     }
+    // CS6's "Fw" mark is a simple serif wordmark with an inset feel: a dark lower
+    // shadow and a light upper edge rather than a flat silhouette.
+    let logo_pos = pos2(text_left, title_bar.top() + 27.0);
     painter.text(
-        pos2(text_left, title_bar.top() + 26.0),
+        logo_pos + Vec2::new(1.0, 1.0),
         Align2::LEFT_CENTER,
         "Fc",
-        FontId::proportional(32.0),
+        FontId::proportional(33.0),
+        Color32::from_black_alpha(140),
+    );
+    painter.text(
+        logo_pos - Vec2::new(1.0, 1.0),
+        Align2::LEFT_CENTER,
+        "Fc",
+        FontId::proportional(33.0),
+        Color32::from_white_alpha(55),
+    );
+    painter.text(
+        logo_pos,
+        Align2::LEFT_CENTER,
+        "Fc",
+        FontId::proportional(33.0),
         p.banner_text,
     );
     painter.text(

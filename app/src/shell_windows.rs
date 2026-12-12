@@ -136,6 +136,7 @@ unsafe fn new_link(
 /// web), but on Windows File > Open should use the shell dialog: it has the places
 /// bar, remembers the last folder, and handles UNC/network paths that the built-in
 /// browser mishandles (issue #249).
+#[cfg_attr(test, allow(dead_code))]
 pub fn open_file_dialog(title: &str) -> Result<Option<PathBuf>, String> {
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain(std::iter::once(0)).collect()

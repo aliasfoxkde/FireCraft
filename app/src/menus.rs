@@ -1070,7 +1070,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
         app.select_all();
     }
-    if nav.row(ui, p, has_sel, "Deselect", "Ctrl+D") {
+    if nav.row(ui, p, has_sel, "Deselect", "Ctrl+Shift+A") {
         app.clear_selection();
         app.status = "Deselected".to_string();
     }
@@ -1480,6 +1480,16 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 });
                 ui.close();
             }
+            if ui.button("Hue / Saturation").clicked() {
+                app.add_live_effect(LiveEffect::ColorAdjust {
+                    brightness: 0.0,
+                    contrast: 0.0,
+                    saturation: 25.0,
+                    enabled: true,
+                });
+                ui.close();
+            }
+            ui.separator();
             if ui
                 .button("Invert")
                 .on_hover_text("Ctrl+Alt+Shift+I")
@@ -1544,6 +1554,15 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     radius: 6.0,
                     color: Color32::from_rgba_unmultiplied(255, 190, 40, 180),
                     inner: false,
+                    enabled: true,
+                });
+                ui.close();
+            }
+            if ui.button("Inner Glow").clicked() {
+                app.add_live_effect(LiveEffect::Glow {
+                    radius: 5.0,
+                    color: Color32::from_rgba_unmultiplied(255, 240, 190, 170),
+                    inner: true,
                     enabled: true,
                 });
                 ui.close();

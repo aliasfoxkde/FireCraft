@@ -49,7 +49,7 @@ jobs:
           mkdir -p dist/wasm
           wasm-bindgen --out-dir dist/wasm --target web --no-typescript \
             target/wasm32-unknown-unknown/release/firecraft.wasm
-          cp favicon.png index.html dist/wasm/
+          cp favicon.png index.html manifest.webmanifest sw.js dist/wasm/
           printf 'FireCraft %s\nsource: %s\n' "$version" "$(git rev-parse HEAD)" > dist/wasm/BUILD-INFO.txt
           test -s dist/wasm/index.html
           test -s dist/wasm/firecraft.js
@@ -88,6 +88,8 @@ jobs:
           curl --fail --silent --show-error "$base/app/firecraft.js" > /dev/null
           curl --fail --silent --show-error "$base/app/firecraft_bg.wasm" > /dev/null
           curl --fail --silent --show-error "$base/app/favicon.png" > /dev/null
+          curl --fail --silent --show-error "$base/app/manifest.webmanifest" > /dev/null
+          curl --fail --silent --show-error "$base/app/sw.js" > /dev/null
           curl --fail --silent --show-error "$base/app/BUILD-INFO.txt" \
             | grep -Fx "FireCraft $version"
       - name: Deploy WASM app to Cloudflare Pages (firecraft-web production)

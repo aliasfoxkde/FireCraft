@@ -1395,6 +1395,7 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
             dot_col,
         );
     }
+    let pending_tools_drag = ui.make_persistent_id("tools_drag_pending");
     if grip_resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
     }
@@ -1406,13 +1407,30 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
         if let Some(ptr) = ui.ctx().pointer_interact_pos() {
             let delta = grip_resp.drag_delta();
             match app.tools_zone {
+                // Never reparent the strip mid-gesture: switching the zone recreates
+                // the grip under a new layout and egui drops the drag. Record the
+                // intended transition and commit it on release instead.
                 crate::app::ToolsDockMode::Left if ptr.x > screen.left() + 48.0 => {
-                    app.tools_zone = crate::app::ToolsDockMode::Floating;
-                    app.tools_floating_pos = egui::pos2(ptr.x - 16.0, ptr.y - 6.0);
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(
+                            pending_tools_drag,
+                            (
+                                None::<crate::app::ToolsDockMode>,
+                                egui::pos2(ptr.x - 16.0, ptr.y - 6.0),
+                            ),
+                        )
+                    });
                 }
                 crate::app::ToolsDockMode::Right if ptr.x < screen.right() - 48.0 => {
-                    app.tools_zone = crate::app::ToolsDockMode::Floating;
-                    app.tools_floating_pos = egui::pos2(ptr.x - 16.0, ptr.y - 6.0);
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(
+                            pending_tools_drag,
+                            (
+                                None::<crate::app::ToolsDockMode>,
+                                egui::pos2(ptr.x - 16.0, ptr.y - 6.0),
+                            ),
+                        )
+                    });
                 }
                 crate::app::ToolsDockMode::Floating => {
                     app.tools_floating_pos += delta;
@@ -1430,15 +1448,36 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
                         screen.top() + 50.0,
                         (screen.bottom() - 120.0).max(screen.top() + 50.0),
                     );
-                    if ptr.x <= screen.left() + 28.0 {
-                        app.tools_zone = crate::app::ToolsDockMode::Left;
+                    let snap = if ptr.x <= screen.left() + 28.0 {
+                        Some(crate::app::ToolsDockMode::Left)
                     } else if ptr.x >= screen.right() - 28.0 {
-                        app.tools_zone = crate::app::ToolsDockMode::Right;
+                        Some(crate::app::ToolsDockMode::Right)
+                    } else {
+                        None
+                    };
+                    if let Some(zone) = snap {
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(
+                                pending_tools_drag,
+                                (Some(zone), app.tools_floating_pos),
+                            )
+                        });
                     }
                 }
                 _ => {}
             }
         }
+    }
+    if grip_resp.drag_stopped()
+        && let Some((zone, pos)) = ui.ctx().data(|d| {
+            d.get_temp::<(Option<crate::app::ToolsDockMode>, egui::Pos2)>(pending_tools_drag)
+        })
+    {
+        app.tools_floating_pos = pos;
+        app.tools_zone = zone.unwrap_or(crate::app::ToolsDockMode::Floating);
+        ui.ctx().data_mut(|d| {
+            d.remove::<(Option<crate::app::ToolsDockMode>, egui::Pos2)>(pending_tools_drag)
+        });
     }
     grip_resp.on_hover_text(
         "Drag to float Tools or snap to Left/Right edge · Double-click to collapse/expand",

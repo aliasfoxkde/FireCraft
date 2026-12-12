@@ -307,7 +307,7 @@ impl FontCatalog {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn discover_system_fonts(&mut self) -> usize {
-        const MAX_SYSTEM_FONTS: usize = 512;
+        const MAX_SYSTEM_FONTS: usize = 2048;
         let mut dirs: Vec<PathBuf> = Vec::new();
         #[cfg(windows)]
         {
@@ -318,7 +318,14 @@ impl FontCatalog {
             }
             if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
                 dirs.push(
-                    PathBuf::from(local_app)
+                    PathBuf::from(&local_app)
+                        .join("Microsoft")
+                        .join("Windows")
+                        .join("Fonts"),
+                );
+                // Some installers put user fonts under the roaming profile instead.
+                dirs.push(
+                    PathBuf::from(local_app.replace("Local", "Roaming"))
                         .join("Microsoft")
                         .join("Windows")
                         .join("Fonts"),
@@ -328,19 +335,28 @@ impl FontCatalog {
         #[cfg(target_os = "macos")]
         {
             dirs.push(PathBuf::from("/System/Library/Fonts"));
+            dirs.push(PathBuf::from("/System/Library/Fonts/Supplemental"));
             dirs.push(PathBuf::from("/Library/Fonts"));
             if let Ok(home) = std::env::var("HOME") {
-                dirs.push(PathBuf::from(home).join("Library/Fonts"));
+                dirs.push(PathBuf::from(&home).join("Library/Fonts"));
             }
         }
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             dirs.push(PathBuf::from("/usr/share/fonts"));
             dirs.push(PathBuf::from("/usr/local/share/fonts"));
+            if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+                dirs.push(PathBuf::from(xdg).join("fonts"));
+            }
             if let Ok(home) = std::env::var("HOME") {
-                dirs.push(PathBuf::from(home).join(".local/share/fonts"));
+                dirs.push(PathBuf::from(&home).join(".local/share/fonts"));
+                dirs.push(PathBuf::from(&home).join(".fonts"));
             }
         }
+        // De-duplicate overlapping roots (e.g. /usr/share/fonts and a symlink to it)
+        // so a family is not scanned twice.
+        let mut seen = BTreeSet::new();
+        dirs.retain(|dir| seen.insert(dir.clone()));
 
         let mut discovered = 0usize;
         for dir in dirs {
@@ -621,5 +637,33 @@ mod tests {
         assert!(parse_sfnt_family_name(&[0x00, 0x01, 0x00, 0x00, 0xFF, 0xFF]).is_none());
         let mut cat = FontCatalog::new();
         assert!(cat.load_font_bytes(None, vec![1, 2, 3]).is_err());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn system_scan_covers_the_platform_font_roots() {
+        let mut cat = FontCatalog::new();
+        let found = cat.discover_system_fonts();
+        assert!(cat.system_scan_done);
+        let platform_root_exists = (if cfg!(windows) {
+            std::env::var("WINDIR")
+                .map(|w| Path::new(&w).join("Fonts"))
+                .unwrap_or_else(|_| PathBuf::from(r"C:\Windows\Fonts"))
+        } else {
+            PathBuf::from("/usr/share/fonts")
+        })
+        .is_dir();
+        if platform_root_exists {
+            assert!(
+                found > 0,
+                "system font discovery should find at least one font under the platform font root"
+            );
+            assert!(
+                cat.entries
+                    .values()
+                    .filter(|entry| matches!(entry.origin, FontOrigin::System))
+                    .all(|entry| !entry.family.trim().is_empty())
+            );
+        }
     }
 }

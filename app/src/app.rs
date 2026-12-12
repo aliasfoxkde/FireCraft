@@ -5411,8 +5411,9 @@ impl FireCraft {
         self.file_dialog_export_scale = 100;
         // Windows File > Open uses the real shell dialog (network/UNC paths,
         // places bar, recent folders). Other modes and platforms keep the
-        // in-app browser, which is the only option on the web.
-        #[cfg(windows)]
+        // in-app browser, which is the only option on the web. Never run a
+        // modal OS dialog under `cargo test`: it would block the suite.
+        #[cfg(all(windows, not(test)))]
         if mode == FileMode::Open {
             match crate::shell_windows::open_file_dialog("Open Document") {
                 Ok(Some(path)) => {
