@@ -483,12 +483,33 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     Vec2::new(LAYERS_ICON_W, 14.0),
                                     Sense::hover(),
                                 );
-                                let folder_ic = if layer.is_web_layer {
-                                    icons::Icon::Slice
+                                if layer.is_web_layer {
+                                    icons::draw(
+                                        ui.painter(),
+                                        icon_r,
+                                        icons::Icon::Slice,
+                                        p.accent,
+                                        1.0,
+                                    );
                                 } else {
-                                    icons::Icon::Folder
-                                };
-                                icons::draw(ui.painter(), icon_r, folder_ic, p.accent, 1.0);
+                                    // CS6 shows a content thumbnail; use the topmost
+                                    // visible object's color as a cheap preview.
+                                    let thumb = icon_r.shrink(1.0);
+                                    let col = layer
+                                        .objects
+                                        .iter()
+                                        .rev()
+                                        .find(|o| o.visible)
+                                        .and_then(|o| o.fill.or(o.stroke))
+                                        .unwrap_or(p.panel_alt);
+                                    ui.painter().rect_filled(thumb, 0.0, col);
+                                    ui.painter().rect_stroke(
+                                        thumb,
+                                        0.0,
+                                        Stroke::new(0.8, p.stroke),
+                                        egui::StrokeKind::Middle,
+                                    );
+                                }
 
                                 let suffix = format!(" ({})", layer.objects.len());
                                 let (clicked, renamed, cell_rect) = name_cell(
