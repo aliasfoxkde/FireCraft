@@ -4,6 +4,7 @@ use super::*;
 
 impl FireCraft {
     pub fn duplicate_state(&mut self) {
+        self.push_undo("Duplicate State");
         let page = self.doc_mut().page_mut();
         page.sync_state();
         let cur = page.current_state.min(page.states.len() - 1);
@@ -16,6 +17,7 @@ impl FireCraft {
     }
 
     pub fn tween_selected_across_states(&mut self) {
+        self.push_undo("Tween States");
         let Some(obj) = self.selected_object() else {
             self.status = "Select an object to tween across 3 animation states".to_string();
             return;

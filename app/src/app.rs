@@ -5380,6 +5380,7 @@ impl FireCraft {
     }
 
     pub fn add_page(&mut self) {
+        self.push_undo("New Page");
         let (w, h) = (self.doc().page().width, self.doc().page().height);
         let n = self.doc().pages.len() + 1;
         self.doc_mut()
@@ -5392,6 +5393,7 @@ impl FireCraft {
     }
 
     pub fn add_state(&mut self) {
+        self.push_undo("New State");
         let page = self.doc_mut().page_mut();
         page.sync_state();
         let n = page.states.len() + 1;
