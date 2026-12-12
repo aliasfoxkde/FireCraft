@@ -130,6 +130,8 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("filter.outerGlow", "Add Live Filter: Outer Glow"),
     ("filter.innerBevel", "Add Live Filter: Inner Bevel"),
     ("filter.gaussianBlur", "Add Live Filter: Gaussian Blur"),
+    ("filter.levels", "Add Live Filter: Levels"),
+    ("filter.curves", "Add Live Filter: Curves"),
     ("filter.brighten", "Adjust Color: Brightness +"),
     ("filter.darken", "Adjust Color: Darken -"),
     ("filter.invert", "Adjust Color: Invert Colors"),
@@ -602,6 +604,22 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
         "filter.gaussianBlur" => {
             app.add_live_effect(LiveEffect::GaussianBlur {
                 radius: 4.0,
+                enabled: true,
+            });
+            Ok(app.status.clone())
+        }
+        "filter.levels" => {
+            app.add_live_effect(LiveEffect::Levels {
+                black: 0.0,
+                white: 255.0,
+                gamma: 1.0,
+                enabled: true,
+            });
+            Ok(app.status.clone())
+        }
+        "filter.curves" => {
+            app.add_live_effect(LiveEffect::Curves {
+                points: vec![(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)],
                 enabled: true,
             });
             Ok(app.status.clone())
