@@ -213,3 +213,64 @@ fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
     );
     app.on_pointer_up(Vec2::new(317.0, 63.0), false);
 }
+
+#[test]
+fn fit_canvas_expands_to_contents_without_moving_objects() {
+    let mut app = FireCraft::new(None);
+    let (w, h) = (app.doc().page().width, app.doc().page().height);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(w + 40.0, h + 30.0),
+            max: Vec2::new(w + 140.0, h + 130.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        None,
+        None,
+    ));
+    app.fit_canvas_to_contents();
+    assert!(app.doc().page().width >= w + 140.0);
+    assert!(app.doc().page().height >= h + 130.0);
+    let (lo, _) = app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .find_map(|obj| obj.bounds())
+        .expect("object bounds");
+    assert!(
+        (lo.x - (w + 40.0)).abs() < 0.01 && (lo.y - (h + 30.0)).abs() < 0.01,
+        "fit must not move objects, got {lo:?}"
+    );
+}
+
+#[test]
+fn trim_canvas_crops_to_bounds_and_offsets_content_to_origin() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 50.0),
+            max: Vec2::new(300.0, 150.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        None,
+        None,
+    ));
+    app.trim_canvas_to_contents();
+    assert!((app.doc().page().width - 200.0).abs() < 0.01);
+    assert!((app.doc().page().height - 100.0).abs() < 0.01);
+    let (lo, _) = app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .find_map(|obj| obj.bounds())
+        .expect("object bounds");
+    assert!(
+        lo.x.abs() < 0.01 && lo.y.abs() < 0.01,
+        "trim should move content to the origin, got {lo:?}"
+    );
+}

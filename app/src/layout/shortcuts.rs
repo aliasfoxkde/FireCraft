@@ -41,6 +41,19 @@ enum Shortcut {
     Find,
     FitWindow,
     FitCanvas,
+    FitSelection,
+    TrimCanvas,
+    RotateCw90,
+    RotateCcw90,
+    FeatherEdge,
+    InvertColors,
+    ToggleSnapToGrid,
+    PasteAttributes,
+    PreviewInBrowser,
+    CheckSpelling,
+    ConvertToPath,
+    InsertButton,
+    InsertSymbol,
     ZoomIn,
     ZoomOut,
     ZoomTo(f32),
@@ -287,14 +300,18 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::F5, false, false, false) => Some(Shortcut::FocusRightPanel(1, 0)), // Pages
                         (Key::F6, false, false, false) => Some(Shortcut::FocusRightPanel(0, 0)), // Optimize
                         (Key::F7, false, false, false) => Some(Shortcut::FocusRightPanel(3, 3)), // Library
+                        (Key::F7, false, true, false) => Some(Shortcut::CheckSpelling),
                         (Key::F7, true, false, false) => Some(Shortcut::FocusRightPanel(3, 4)), // CSS
                         (Key::F9, true, false, false) => Some(Shortcut::FocusRightPanel(2, 2)), // Swatches
                         (Key::F9, false, true, false) => Some(Shortcut::FocusRightPanel(2, 1)), // Color Mixer
                         (Key::F10, false, true, false) => Some(Shortcut::FocusRightPanel(0, 1)), // History
                         (Key::F11, true, false, false) => Some(Shortcut::FocusRightPanel(2, 0)), // Styles
+                        (Key::F12, false, false, false) => Some(Shortcut::PreviewInBrowser),
                         (Key::F12, false, true, true) => Some(Shortcut::FocusRightPanel(2, 3)), // Info
                         (Key::F8, false, false, false) => Some(Shortcut::ConvertSymbol),
                         (Key::F8, false, true, true) => Some(Shortcut::TweenSymbol),
+                        (Key::F8, true, false, false) => Some(Shortcut::InsertSymbol),
+                        (Key::F8, true, true, false) => Some(Shortcut::InsertButton),
 
                         // File & Edit commands
                         (Key::Z, true, false, false) => Some(Shortcut::Undo),
@@ -321,30 +338,44 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::K, true, _, false) | (Key::P, true, false, false) => {
                             Some(Shortcut::CommandPalette)
                         }
+                        (Key::P, true, true, false) => Some(Shortcut::ConvertToPath),
                         (Key::C, true, false, false) => Some(Shortcut::Copy),
                         (Key::C, true, true, false) | (Key::C, true, false, true) => {
                             Some(Shortcut::CopyCss)
                         }
                         (Key::X, true, false, false) => Some(Shortcut::Cut),
                         (Key::V, true, _, false) => Some(Shortcut::Paste(None)),
-                        (Key::D, true, false, _) => Some(Shortcut::Duplicate),
+                        (Key::V, true, true, true) => Some(Shortcut::PasteAttributes),
+                        (Key::D, true, false, true) => Some(Shortcut::Duplicate),
+                        (Key::D, true, false, false) => Some(Shortcut::Deselect),
                         (Key::D, true, true, false) => Some(Shortcut::Clone),
+                        (Key::D, true, true, true) => Some(Shortcut::FeatherEdge),
                         (Key::F, true, false, false) => Some(Shortcut::Find),
                         (Key::U, true, false, false) => Some(Shortcut::Preferences),
                         (Key::F, true, false, true) => Some(Shortcut::FitCanvas),
+                        (Key::T, true, false, true) => Some(Shortcut::TrimCanvas),
 
                         // View & Magnification
+                        (Key::Num0, true, false, true) => Some(Shortcut::FitSelection),
                         (Key::Num0, true, _, false) => Some(Shortcut::FitWindow),
                         (Key::Insert, false, false, false) => Some(Shortcut::FitWindow),
                         (Key::Num1, true, false, false) => Some(Shortcut::ZoomTo(1.0)),
                         (Key::Num2, true, false, false) => Some(Shortcut::ZoomTo(2.0)),
+                        (Key::Num3, true, false, false) => Some(Shortcut::ZoomTo(3.0)),
+                        (Key::Num4, true, false, false) => Some(Shortcut::ZoomTo(4.0)),
                         (Key::Num5, true, false, false) => Some(Shortcut::ZoomTo(0.5)),
+                        (Key::Num6, true, false, false) => Some(Shortcut::ZoomTo(16.0)),
+                        (Key::Num7, true, false, false) => Some(Shortcut::RotateCcw90),
+                        (Key::Num8, true, false, false) => Some(Shortcut::ZoomTo(8.0)),
+                        (Key::Num9, true, false, false) => Some(Shortcut::RotateCw90),
                         (Key::Plus | Key::Equals, true, _, false) => Some(Shortcut::ZoomIn),
                         (Key::Minus, true, _, false) => Some(Shortcut::ZoomOut),
                         (Key::R, true, false, true) => Some(Shortcut::ToggleRulers),
                         (Key::G, true, false, true) => Some(Shortcut::ToggleGrid),
+                        (Key::G, true, true, true) => Some(Shortcut::ToggleSnapToGrid),
                         (Key::Semicolon, true, false, false) => Some(Shortcut::ToggleGuides),
                         (Key::I, true, false, true) => Some(Shortcut::FocusIntelligence),
+                        (Key::I, true, true, true) => Some(Shortcut::InvertColors),
                         (Key::F, true, true, false) => Some(Shortcut::InfiniteCanvas),
                         (Key::Q, false, true, false) => Some(Shortcut::PreviousTool),
                         (Key::OpenBracket, false, false, false) => Some(Shortcut::BrushSize(-1.0)),
@@ -377,6 +408,7 @@ pub(super) fn shortcuts_with_deferred_close(
                             Some(Shortcut::FlattenBitmap)
                         }
                         (Key::L, true, false, true) => Some(Shortcut::ToggleLockSelection),
+                        (Key::L, true, true, false) => Some(Shortcut::InfiniteCanvas),
                         (Key::B, true, false, false) => Some(Shortcut::ToggleBold),
                         (Key::I, true, false, false) => Some(Shortcut::ToggleItalic),
 
@@ -509,12 +541,20 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => app.cut_selected(),
         Some(Shortcut::Paste(txt)) => app.paste_with_text(txt.as_deref()),
+        Some(Shortcut::PasteAttributes) => app.paste_attributes(),
         Some(Shortcut::Duplicate) => app.duplicate_selected(),
         Some(Shortcut::Clone) => app.clone_selected(),
         Some(Shortcut::Delete) => app.delete_selected(),
         Some(Shortcut::Find) => app.show_find_replace = true,
+        Some(Shortcut::CheckSpelling) => app.check_spelling(),
+        Some(Shortcut::PreviewInBrowser) => app.preview_in_browser(),
         Some(Shortcut::FitWindow) => app.fit_in_window(),
         Some(Shortcut::FitCanvas) => app.fit_canvas_to_contents(),
+        Some(Shortcut::FitSelection) => app.fit_selection_in_window(),
+        Some(Shortcut::TrimCanvas) => app.trim_canvas_to_contents(),
+        Some(Shortcut::RotateCw90) => app.rotate_90(),
+        Some(Shortcut::RotateCcw90) => app.rotate_ccw_90(),
+        Some(Shortcut::FeatherEdge) => app.feather_selection_edge(),
         Some(Shortcut::ZoomIn) => app.zoom_by(constants::ZOOM_STEP),
         Some(Shortcut::ZoomOut) => app.zoom_by(1.0 / constants::ZOOM_STEP),
         Some(Shortcut::ZoomTo(z)) => app.set_zoom(z),
@@ -543,8 +583,15 @@ pub(super) fn shortcuts_with_deferred_close(
             app.stroke = egui::Color32::BLACK;
             app.status = "Reset default Stroke (Black) & Fill (White) colors (D)".to_string();
         }
+        Some(Shortcut::InvertColors) => app.apply_color_command("invert"),
         Some(Shortcut::Nudge(delta)) => app.nudge_selected(delta),
         Some(Shortcut::ConvertSymbol) => app.convert_selection_to_symbol(),
+        Some(Shortcut::InsertSymbol) => {
+            app.insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
+            app.convert_selection_to_symbol();
+        }
+        Some(Shortcut::InsertButton) => app.insert_common_library_item("Primary Button"),
+        Some(Shortcut::ConvertToPath) => app.convert_selected_to_path(),
         Some(Shortcut::TweenSymbol) => app.tween_selected_across_states(),
         Some(Shortcut::ReorderFront(front)) => app.reorder_selected(front),
         Some(Shortcut::ReorderStep(fwd)) => app.reorder_selected_step(fwd),
@@ -554,6 +601,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
         Some(Shortcut::ToggleRulers) => app.show_rulers = !app.show_rulers,
         Some(Shortcut::ToggleGrid) => app.show_grid = !app.show_grid,
+        Some(Shortcut::ToggleSnapToGrid) => app.snap_to_grid = !app.snap_to_grid,
         Some(Shortcut::ToggleGuides) => app.show_guides = !app.show_guides,
         Some(Shortcut::ToggleBold) => app.toggle_selected_text_bold(),
         Some(Shortcut::ToggleItalic) => app.toggle_selected_text_italic(),

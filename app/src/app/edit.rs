@@ -284,7 +284,12 @@ impl FireCraft {
                 }
             }
         }
-        self.status = format!("Spelling check complete: {text_objects} text object(s) verified");
+        // The spelling engine is not part of this build (the canonical shell
+        // reports the same gap); claiming a verification would be false.
+        self.status = format!(
+            "Check Spelling needs the spelling engine, which this build does not ship \
+             ({text_objects} text object(s) on this page)"
+        );
     }
 
     fn extract_bitmap_selection_obj(&self, sel: &BitmapSelection) -> Option<Obj> {
@@ -1254,7 +1259,8 @@ mod tests {
         app.check_spelling();
         assert_eq!(
             app.status,
-            "Spelling check complete: 0 text object(s) verified"
+            "Check Spelling needs the spelling engine, which this build does not ship \
+             (0 text object(s) on this page)"
         );
         app.selected = None;
         app.selected_set.clear();

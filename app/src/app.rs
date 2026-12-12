@@ -5134,7 +5134,9 @@ impl FireCraft {
         );
     }
 
-    pub fn fit_canvas_to_contents(&mut self) {
+    /// The union of every visible object's bounds, or `None` when the
+    /// page holds no drawable object.
+    fn visible_object_bounds(&self) -> Option<(Vec2, Vec2)> {
         let mut min_pt = Vec2::splat(f32::MAX);
         let mut max_pt = Vec2::splat(f32::MIN);
         let mut found = false;
@@ -5150,11 +5152,53 @@ impl FireCraft {
                 }
             }
         }
-        if !found {
+        found.then_some((min_pt, max_pt))
+    }
+
+    /// Expand the canvas (never shrink it) until every object is inside
+    /// it. Objects keep their document position: only the canvas rect
+    /// grows, plus a translation when content sits above/left of the
+    /// origin.
+    pub fn fit_canvas_to_contents(&mut self) {
+        let Some((min_pt, max_pt)) = self.visible_object_bounds() else {
             self.status = "No objects on canvas to fit".to_string();
+            return;
+        };
+        let offset = Vec2::new((-min_pt.x).max(0.0), (-min_pt.y).max(0.0));
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
+        let new_w = (max_pt.x + offset.x).max(w).max(16.0);
+        let new_h = (max_pt.y + offset.y).max(h).max(16.0);
+        if new_w <= w && new_h <= h && offset == Vec2::ZERO {
+            self.status = "Canvas already fits all objects".to_string();
             return;
         }
         self.push_undo("Fit Canvas");
+        let page = self.doc_mut().page_mut();
+        if offset != Vec2::ZERO {
+            for layer in &mut page.layers {
+                for obj in &mut layer.objects {
+                    obj.translate(offset);
+                }
+            }
+        }
+        page.width = new_w;
+        page.height = new_h;
+        page.sync_state();
+        self.doc_mut().width = new_w;
+        self.doc_mut().height = new_h;
+        // Reframe the view to the fitted canvas so the result is visible immediately.
+        self.pending_fit = true;
+        self.status = format!("Fit canvas to {new_w:.0} × {new_h:.0} px");
+    }
+
+    /// Crop the canvas to the objects' bounding box, moving the content so
+    /// its top-left corner lands at the origin.
+    pub fn trim_canvas_to_contents(&mut self) {
+        let Some((min_pt, max_pt)) = self.visible_object_bounds() else {
+            self.status = "No objects on canvas to trim".to_string();
+            return;
+        };
+        self.push_undo("Trim Canvas");
         let offset = -min_pt;
         let new_w = (max_pt.x - min_pt.x).max(16.0);
         let new_h = (max_pt.y - min_pt.y).max(16.0);
@@ -5169,9 +5213,23 @@ impl FireCraft {
         page.sync_state();
         self.doc_mut().width = new_w;
         self.doc_mut().height = new_h;
-        // Reframe the view to the fitted canvas so the result is visible immediately.
         self.pending_fit = true;
-        self.status = format!("Fit canvas to {new_w:.0} × {new_h:.0} px");
+        self.status = format!("Trimmed canvas to {new_w:.0} × {new_h:.0} px");
+    }
+
+    /// Soften the selection's edge with a Gaussian blur. The object
+    /// selection has no pixel mask, so the visible edge is the object's
+    /// own alpha edge.
+    pub fn feather_selection_edge(&mut self) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            self.status = "Select an object to feather".to_string();
+            return;
+        }
+        self.add_live_effect(LiveEffect::GaussianBlur {
+            radius: 3.0,
+            enabled: true,
+        });
+        self.status = "Feathered edges with a 3 px blur".to_string();
     }
 
     pub fn crop_canvas_to_rect(&mut self, lo: Vec2, hi: Vec2) {
