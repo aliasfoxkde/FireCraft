@@ -1320,6 +1320,64 @@ fn at10_sharpen_changes_bitmap_pixels() {
 }
 
 #[test]
+fn at10_panel_visibility_toggles() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let id = crate::app::PanelId::Layers;
+    assert!(harness.app.is_panel_open(id));
+    harness.app.toggle_panel_visibility(id);
+    assert!(
+        !harness.app.is_panel_open(id),
+        "toggling closes an open panel"
+    );
+    harness.app.toggle_panel_visibility(id);
+    assert!(harness.app.is_panel_open(id), "toggling again reopens it");
+}
+
+#[test]
+fn at10_document_tabs_open_switch_and_close() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let before = harness.app.sessions.len();
+    harness.app.new_document_tab(320.0, 240.0);
+    assert_eq!(harness.app.sessions.len(), before + 1);
+    let added = harness.app.active_session;
+    assert_eq!(harness.app.doc().page().width, 320.0);
+    harness.app.switch_document_tab(0);
+    assert_eq!(harness.app.active_session, 0, "switching activates the tab");
+    harness.app.close_document_tab(added);
+    assert_eq!(harness.app.sessions.len(), before, "closing drops the tab");
+}
+
+#[test]
+fn at10_repeat_last_action_duplicates_the_selection() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let before = harness.app.doc().total_objects_on_page();
+    press(
+        &mut harness,
+        W,
+        H,
+        Key::Y,
+        Modifiers {
+            ctrl: true,
+            shift: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        before + 1,
+        "Repeat duplicates the selected object"
+    );
+}
+
+#[test]
 fn at10_menu_bar_actions_are_wired() {
     let mut harness = Harness::new();
     blank(&mut harness);
