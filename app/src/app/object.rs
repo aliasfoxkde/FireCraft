@@ -1355,6 +1355,115 @@ impl FireCraft {
         self.status = format!("Converted {} point(s) to smooth", selected.len());
     }
 
+    /// Cuts each selected anchor into two corner points on its adjacent edges,
+    /// producing a chamfered corner.
+    pub fn chamfer_selected_path_points(&mut self, amount: f32) {
+        let selected = self.selected_path_nodes.clone();
+        if selected.is_empty() {
+            self.status = "Select one or more anchors with Subselection first".to_string();
+            return;
+        }
+        self.push_undo("Chamfer Path Points");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points,
+                handles,
+                closed,
+            } = &mut obj.kind
+            {
+                let original_len = points.len();
+                let mut targets: Vec<usize> = selected
+                    .iter()
+                    .copied()
+                    .filter(|&index| index < original_len)
+                    .collect();
+                targets.sort_unstable();
+                targets.dedup();
+                // Descending order so insertions never invalidate a pending index.
+                for &index in targets.iter().rev() {
+                    let prev = if index > 0 {
+                        Some(index - 1)
+                    } else if *closed {
+                        Some(original_len - 1)
+                    } else {
+                        None
+                    };
+                    let next = if index + 1 < original_len {
+                        Some(index + 1)
+                    } else if *closed {
+                        Some(0)
+                    } else {
+                        None
+                    };
+                    let (Some(prev), Some(next)) = (prev, next) else {
+                        continue;
+                    };
+                    let anchor = points[index];
+                    let in_dir = points[prev] - anchor;
+                    let out_dir = points[next] - anchor;
+                    let in_len = in_dir.length();
+                    let out_len = out_dir.length();
+                    if in_len <= f32::EPSILON || out_len <= f32::EPSILON {
+                        continue;
+                    }
+                    let cut = amount.min(in_len * 0.45).min(out_len * 0.45);
+                    if cut < 0.5 {
+                        continue;
+                    }
+                    points[index] = anchor + in_dir / in_len * cut;
+                    if let Some(handle) = handles.get_mut(index) {
+                        *handle = PathHandles::default();
+                    }
+                    points.insert(index + 1, anchor + out_dir / out_len * cut);
+                    handles.insert(index + 1, PathHandles::default());
+                }
+            }
+        });
+        self.status = format!("Chamfered {} point(s)", selected.len());
+    }
+
+    /// Appends one segment to the end of the selected open path, continuing in
+    /// the direction of its last segment, and selects the new endpoint.
+    pub fn extend_selected_path(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select an open path first".to_string();
+            return;
+        };
+        match &obj.kind {
+            Shape::Path { points, closed, .. } if !*closed && points.len() >= 2 => {}
+            Shape::Path { .. } => {
+                self.status = "Extend Path needs an open path with at least two points"
+                    .to_string();
+                return;
+            }
+            _ => {
+                self.status = "Convert the selection to a path first".to_string();
+                return;
+            }
+        }
+        self.push_undo("Extend Path");
+        let mut new_len = 0usize;
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
+                let Some(&tail) = points.last() else {
+                    return;
+                };
+                let prev = points[points.len().saturating_sub(2)];
+                points.push(tail + (tail - prev));
+                handles.push(PathHandles::default());
+                new_len = points.len();
+            }
+        });
+        if new_len > 0 {
+            self.selected_path_nodes = vec![new_len - 1];
+            self.set_tool(Tool::Subselect);
+            self.status = "Extended path by one segment".to_string();
+        }
+    }
+
     pub fn round_selected_path_points(&mut self, delta_radius: f32) {
         let Some(obj) = self.selected_object() else {
             return;

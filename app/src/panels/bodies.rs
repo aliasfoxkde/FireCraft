@@ -873,7 +873,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.convert_selected_to_path();
+            app.chamfer_selected_path_points(10.0);
         }
     });
     ui.horizontal(|ui| {
@@ -934,12 +934,12 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         if path_icon_btn(ui, p, icons::PathIcon::ExtendPath, has_sel, "Extend Path").clicked()
             && has_sel
         {
-            app.add_points_to_selected_path();
+            app.extend_selected_path();
         }
         if path_icon_btn(ui, p, icons::PathIcon::SharpApex, has_sel, "Sharpen Corner").clicked()
             && has_sel
         {
-            app.simplify_selected_path();
+            app.convert_selected_path_points_to_corner();
         }
     });
 
