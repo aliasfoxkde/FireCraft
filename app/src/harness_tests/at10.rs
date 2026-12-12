@@ -1248,3 +1248,32 @@ fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
     let burned = bitmap_rgb(&harness);
     assert!(burned < dodged, "Burn must darken: {dodged} -> {burned}");
 }
+
+#[test]
+fn at10_knife_tool_splits_the_selected_shape() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let before = harness.app.doc().total_objects_on_page();
+    harness.app.set_tool(crate::app::Tool::Knife);
+    // A vertical cut through the middle of the rect.
+    drag(
+        &mut harness,
+        Pos2::new(570.0, 320.0),
+        Pos2::new(570.0, 440.0),
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        before + 1,
+        "the knife splits the shape into two pieces"
+    );
+    assert!(
+        harness.app.status.contains("Knife cut"),
+        "got {:?}",
+        harness.app.status
+    );
+}
