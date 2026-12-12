@@ -428,20 +428,44 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
         } => {
             let weight = if *bold { "bold" } else { "normal" };
             let style = if *italic { "italic" } else { "normal" };
-            format!(
-                "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" font-weight=\"{}\" font-style=\"{}\" fill=\"{}\" opacity=\"{:.2}\">{}</text>",
-                at.x,
-                at.y,
-                font_family,
-                size,
-                weight,
-                style,
-                fill,
-                op,
-                text.replace('&', "&amp;")
-                    .replace('<', "&lt;")
-                    .replace('>', "&gt;")
-            )
+            let escaped = text
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            let attachment = obj.effects.iter().find_map(|effect| match effect {
+                LiveEffect::TextOnPath {
+                    points,
+                    offset,
+                    enabled: true,
+                } => Some((points, *offset)),
+                _ => None,
+            });
+            if let Some((points, offset)) = attachment {
+                // SVG has no rotated per-glyph text primitive, but <textPath>
+                // keeps the text editable and follows the same polyline.
+                let d = points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, q)| {
+                        if i == 0 {
+                            format!("M {} {}", q.x, q.y)
+                        } else {
+                            format!("L {} {}", q.x, q.y)
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let pid = format!("text_path_{idx}");
+                format!(
+                    "<path id=\"{pid}\" d=\"{d}\" fill=\"none\"/><text font-family=\"{}\" font-size=\"{}\" font-weight=\"{}\" font-style=\"{}\" fill=\"{}\" opacity=\"{:.2}\"><textPath href=\"#{pid}\" startOffset=\"{}\">{}</textPath></text>",
+                    font_family, size, weight, style, fill, op, offset, escaped
+                )
+            } else {
+                format!(
+                    "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" font-weight=\"{}\" font-style=\"{}\" fill=\"{}\" opacity=\"{:.2}\">{}</text>",
+                    at.x, at.y, font_family, size, weight, style, fill, op, escaped
+                )
+            }
         }
         Shape::Gradient {
             min,
