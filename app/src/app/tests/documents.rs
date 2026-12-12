@@ -159,6 +159,22 @@ fn moving_an_object_reorders_within_its_layer() {
 }
 
 #[test]
+fn canvas_size_cancel_keeps_document_dpi_and_apply_commits_it() {
+    let mut app = FireCraft::new(None);
+    let original = app.doc().dpi;
+    app.open_canvas_size_dialog();
+    assert_eq!(app.canvas_dpi_draft, original);
+    app.canvas_dpi_draft = original + 96;
+    // Cancel: the dialog closes without committing the draft.
+    app.show_canvas_size_dialog = false;
+    assert_eq!(app.doc().dpi, original);
+    // Apply commits the staged resolution together with the resize.
+    app.canvas_dpi_draft = original + 96;
+    app.apply_canvas_size_dialog();
+    assert_eq!(app.doc().dpi, original + 96);
+}
+
+#[test]
 fn deleting_a_parent_layer_reparents_its_sublayers() {
     let mut app = FireCraft::new(None);
     app.selected_layer = 0;

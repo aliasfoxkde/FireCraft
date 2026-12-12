@@ -326,7 +326,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     });
                 ui.label("Resolution:");
                 ui.add(
-                    egui::DragValue::new(&mut app.doc_mut().dpi)
+                    egui::DragValue::new(&mut app.canvas_dpi_draft)
                         .speed(5.0)
                         .range(36..=1200)
                         .suffix(" ppi"),
@@ -337,23 +337,23 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     .show_ui(ui, |ui| {
                         for &dpi in constants::DPI_PRESETS {
                             if ui
-                                .selectable_label(app.doc().dpi == dpi, format!("{dpi} ppi"))
+                                .selectable_label(app.canvas_dpi_draft == dpi, format!("{dpi} ppi"))
                                 .clicked()
                             {
-                                app.doc_mut().dpi = dpi;
+                                app.canvas_dpi_draft = dpi;
                             }
                         }
                     });
             });
             // Physical size + computed pixel size, shown once under the inputs.
-            let mm_w = app.new_doc_width * 25.4 / app.doc().dpi as f32;
-            let mm_h = app.new_doc_height * 25.4 / app.doc().dpi as f32;
-            let in_w = app.new_doc_width / app.doc().dpi as f32;
-            let in_h = app.new_doc_height / app.doc().dpi as f32;
+            let mm_w = app.new_doc_width * 25.4 / app.canvas_dpi_draft as f32;
+            let mm_h = app.new_doc_height * 25.4 / app.canvas_dpi_draft as f32;
+            let in_w = app.new_doc_width / app.canvas_dpi_draft as f32;
+            let in_h = app.new_doc_height / app.canvas_dpi_draft as f32;
             ui.label(
                 RichText::new(format!(
                     "≈ {mm_w:.1} × {mm_h:.1} mm  ·  {in_w:.2} × {in_h:.2} in  ·  {:.0} × {:.0} px @ {} ppi",
-                    app.new_doc_width, app.new_doc_height, app.doc().dpi
+                    app.new_doc_width, app.new_doc_height, app.canvas_dpi_draft
                 ))
                 .small()
                 .color(p.text_dim),
@@ -377,13 +377,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     close_now = true;
                 }
                 Some(2) => {
-                    app.resize_canvas_anchored(
-                        app.new_doc_width.max(1.0),
-                        app.new_doc_height.max(1.0),
-                        app.canvas_anchor,
-                    );
-                    // Reframe the view to the resized canvas so the result is visible.
-                    app.pending_fit = true;
+                    app.apply_canvas_size_dialog();
                     close_now = true;
                 }
                 _ => {}

@@ -740,6 +740,9 @@ pub struct FireCraft {
     pub canvas_constrain: bool,
     pub canvas_size_original: (f32, f32),
     pub new_doc_dpi: u32,
+    /// Staged Resolution for the Canvas Size dialog; committed only on Apply so
+    /// Cancel really cancels.
+    pub canvas_dpi_draft: u32,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
     pub show_file_dialog: bool,
@@ -1002,6 +1005,7 @@ impl FireCraft {
             canvas_constrain: false,
             canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
+    canvas_dpi_draft: constants::EXPORT_DEFAULT_DPI,
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
             show_file_dialog: false,
@@ -4959,7 +4963,21 @@ impl FireCraft {
             self.doc().page().width.max(1.0),
             self.doc().page().height.max(1.0),
         );
+        self.canvas_dpi_draft = self.doc().dpi;
         self.show_canvas_size_dialog = true;
+    }
+
+    /// Commits the Canvas Size dialog: staged DPI plus the anchored resize, as
+    /// one action. Cancel simply closes the dialog without calling this.
+    pub fn apply_canvas_size_dialog(&mut self) {
+        self.doc_mut().dpi = self.canvas_dpi_draft;
+        self.resize_canvas_anchored(
+            self.new_doc_width.max(1.0),
+            self.new_doc_height.max(1.0),
+            self.canvas_anchor,
+        );
+        // Reframe the view to the resized canvas so the result is visible.
+        self.pending_fit = true;
     }
 
     pub fn open_image_size_dialog(&mut self) {
