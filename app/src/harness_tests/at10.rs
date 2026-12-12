@@ -1071,6 +1071,56 @@ fn at10_slice_url_and_behavior_panels_edit_the_slice() {
 }
 
 #[test]
+fn at10_combine_paths_union_merges_two_shapes() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(560.0, 380.0),
+        Pos2::new(640.0, 460.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Marquee);
+    drag(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(660.0, 480.0),
+    );
+    assert_eq!(harness.app.selected_set.len(), 2);
+    harness.app.combine_paths_op("union");
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        1,
+        "union merges both shapes into one path"
+    );
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("union result selected");
+    let Shape::Path { points, .. } = obj.kind else {
+        panic!("union must produce a Path, got {:?}", obj.kind);
+    };
+    assert!(!points.is_empty(), "the merged path keeps its outline");
+}
+
+#[test]
+fn at10_command_palette_opens_and_closes() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    press(&mut harness, W, H, Key::K, Modifiers::CTRL);
+    assert!(harness.app.show_command_palette, "Ctrl+K opens the palette");
+    press(&mut harness, W, H, Key::Escape, Modifiers::NONE);
+    assert!(
+        !harness.app.show_command_palette,
+        "Escape closes the palette"
+    );
+}
+
+#[test]
 fn at10_css_properties_panel_generates_rules_and_copy() {
     let mut harness = Harness::new();
     blank(&mut harness);
