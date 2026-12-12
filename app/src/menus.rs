@@ -1435,6 +1435,14 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Manage Saved Commands…", "") {
         app.show_commands_dialog = true;
     }
+    ui.menu_button("Gradient Presets", |ui| {
+        for (name, preset) in crate::doc::GradientFill::presets() {
+            if ui.button(name).clicked() {
+                app.set_selected_gradient(Some(preset));
+                ui.close();
+            }
+        }
+    });
     if nav.row(
         ui,
         p,
