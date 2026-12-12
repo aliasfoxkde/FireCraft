@@ -942,6 +942,67 @@ fn at10_stamp_clones_pixels_from_an_alt_clicked_source() {
 }
 
 #[test]
+fn at10_auto_shape_gallery_inserts_the_requested_shape() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness
+        .app
+        .insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+    let obj = harness.app.selected_object().expect("auto shape selected");
+    let Shape::Rect { corner_radius, .. } = obj.kind else {
+        panic!(
+            "the rounded-rect auto shape must be a Rect, got {:?}",
+            obj.kind
+        );
+    };
+    assert!(
+        corner_radius > 0.0,
+        "the gallery's rounded rect keeps its corners"
+    );
+}
+
+#[test]
+fn at10_symbol_library_and_styles_round_trip() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    harness.app.convert_selection_to_symbol();
+    assert_eq!(harness.app.doc().symbols.len(), 1);
+    let before = harness.app.doc().total_objects_on_page();
+    harness.app.place_symbol_instance(0);
+    assert_eq!(harness.app.doc().total_objects_on_page(), before + 1);
+    assert!(matches!(
+        harness
+            .app
+            .selected_object()
+            .expect("instance selected")
+            .kind,
+        Shape::SymbolInstance { symbol_id: 0, .. }
+    ));
+
+    let green = egui::Color32::from_rgb(10, 200, 30);
+    harness.app.set_selected_fill(Some(green));
+    let styles_before = harness.app.doc().styles.len();
+    harness.app.save_selection_as_style();
+    assert_eq!(harness.app.doc().styles.len(), styles_before + 1);
+    let style = harness.app.doc().styles[styles_before].clone();
+    harness
+        .app
+        .set_selected_fill(Some(egui::Color32::from_rgb(200, 10, 30)));
+    harness.app.apply_style_preset_value(&style);
+    assert_eq!(
+        harness.app.selected_object().expect("still selected").fill,
+        Some(green),
+        "applying the saved style restores its fill"
+    );
+}
+
+#[test]
 fn at10_red_eye_removal_neutralizes_red_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
