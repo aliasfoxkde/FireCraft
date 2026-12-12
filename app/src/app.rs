@@ -1051,9 +1051,8 @@ impl FireCraft {
                 id: 1,
                 tabs: vec![
                     PanelId::Optimize,
-                    PanelId::Align,
-                    PanelId::Path,
                     PanelId::History,
+                    PanelId::Align,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
@@ -1103,6 +1102,7 @@ impl FireCraft {
                     PanelId::ImageEditing,
                     PanelId::Info,
                     PanelId::SpecialChars,
+                    PanelId::Path,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
