@@ -827,6 +827,74 @@ fn at10_replace_color_tool_primes_find_replace() {
     );
 }
 
+/// Sum of the red channel over every bitmap object on the page.
+fn bitmap_red(harness: &Harness) -> u64 {
+    harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .filter_map(|obj| match &obj.kind {
+            Shape::Bitmap { pixels, .. } => Some(
+                pixels
+                    .chunks_exact(4)
+                    .map(|px| u64::from(px[0]))
+                    .sum::<u64>(),
+            ),
+            _ => None,
+        })
+        .sum()
+}
+
+#[test]
+fn at10_freeform_draws_a_vector_path() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Freeform);
+    drag_path(
+        &mut harness,
+        &[
+            Pos2::new(520.0, 360.0),
+            Pos2::new(560.0, 380.0),
+            Pos2::new(600.0, 350.0),
+        ],
+    );
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("freeform path selected");
+    let Shape::Path { points, closed, .. } = obj.kind else {
+        panic!("Freeform must draw a Path, got {:?}", obj.kind);
+    };
+    assert!(points.len() >= 2, "the path keeps the dragged points");
+    assert!(!closed, "a freeform stroke is open");
+}
+
+#[test]
+fn at10_red_eye_removal_neutralizes_red_pixels() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.brush_size = 24.0;
+    harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
+    harness.app.set_tool(crate::app::Tool::Brush);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(600.0, 360.0),
+    );
+    let before = bitmap_red(&harness);
+    assert!(before > 0, "the brush must leave red pixels");
+    harness.app.set_tool(crate::app::Tool::RedEye);
+    harness.click(W, H, Pos2::new(560.0, 360.0));
+    let after = bitmap_red(&harness);
+    assert!(
+        after < before,
+        "Red Eye Removal must reduce the red channel: {before} -> {after}"
+    );
+}
+
 #[test]
 fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
     let mut harness = Harness::new();
