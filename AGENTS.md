@@ -26,3 +26,14 @@ Clean-room reimplementation of Adobe Fireworks CS6 in pure Rust (Apache-2.0).
 - **No rubber-stamping:** Never mark any feature `PASS` in `docs/planning/v1-quality-program/` without build-matched functional + visual screenshot evidence.
 - **Aegis PII gate:** Avoid the standalone 3-letter word `p-a-n` in docs/comments (`xtask aegis` flags it under `pci-cardholder-data`; use `scroll` or `viewport drag`).
 - **Remotes & commits:** Conventional commits (`fix(ui): ...`); push `gitforge` first (if configured), then `origin`.
+
+
+## Architecture & integration program
+
+- **Two-tree audit and consolidation plan:** [docs/audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](docs/audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md), [docs/planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md](docs/planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md), [atomic task ledger](docs/tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md).
+- **`app/src` modularization:** [module audit and plan](docs/planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md). Treat it as the source-module execution blueprint; refactor by cohesive responsibility and interface, never by line count alone. Reuse `crates/engine` session/command authorities rather than creating local duplicates.
+- **Official application integrations:** [docs/standards/APP-INTEGRATION-CONTRACT.md](docs/standards/APP-INTEGRATION-CONTRACT.md). Future applications should provide a canonical operation contract, official API/backend mode, SDK, CLI and MCP adapters. Local listeners are opt-in and disabled by default; remote mode requires standard authentication and authorization.
+- **Agent skills:** see [.agents/skills/README.md](.agents/skills/README.md). Use app-integration-architecture for integration surfaces, codebase-design before designing/refactoring modules, and code-review for separate Standards and Spec reviews.
+- **Reference research:** [VectorCraft, PhotoCraft, OxyBrush and skill audit](docs/research/two-tree-reference-project-audit-2026-12-07.md).
+
+The root workspace architecture document describes the root implementation. It does not imply that the excluded standalone app is only a thin UI shell; the two-tree audit documents its independent editor behavior and release use. Do not retire either tree until the owner decision and migration gates pass.

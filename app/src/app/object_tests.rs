@@ -1,0 +1,608 @@
+use super::*;
+
+fn rect(app: &mut FireCraft, lo: Vec2, hi: Vec2) -> usize {
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: lo,
+            max: hi,
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(60, 120, 180)),
+        Some(Color32::BLACK),
+    ))
+}
+
+#[test]
+fn convert_ellipse_line_and_gradient_to_editable_contours() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(40.0, 50.0),
+            radius: Vec2::new(20.0, 10.0),
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(0));
+    app.convert_selected_to_path();
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points, handles, closed: true } if points.len() == 4 && handles.len() == 4
+    ));
+
+    app.push_object(Obj::new(
+        Shape::Line {
+            a: Vec2::new(3.0, 7.0),
+            b: Vec2::new(13.0, 17.0),
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(1));
+    app.convert_selected_to_path();
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points, closed: false, .. } if points == &[Vec2::new(3.0, 7.0), Vec2::new(13.0, 17.0)]
+    ));
+
+    let from = Color32::from_rgb(12, 34, 56);
+    app.push_object(Obj::new(
+        Shape::Gradient {
+            min: Vec2::new(5.0, 9.0),
+            max: Vec2::new(25.0, 39.0),
+            from,
+            to: Color32::WHITE,
+            radial: false,
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(2));
+    app.convert_selected_to_path();
+    let converted = app.selected_object().unwrap();
+    assert_eq!(converted.fill, Some(from));
+    assert!(matches!(converted.kind, Shape::Path { closed: true, .. }));
+}
+
+#[test]
+fn path_edits_preserve_endpoints_and_snap_fractional_nodes() {
+    let mut app = FireCraft::new(None);
+    let points = vec![
+        Vec2::new(0.2, 0.3),
+        Vec2::new(5.1, 0.1),
+        Vec2::new(10.2, 0.4),
+        Vec2::new(10.1, 5.2),
+        Vec2::new(10.3, 10.2),
+        Vec2::new(5.2, 10.1),
+        Vec2::new(0.1, 10.3),
+        Vec2::new(0.3, 5.1),
+    ];
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: points.clone(),
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(0));
+
+    app.simplify_selected_path();
+    let Shape::Path {
+        points: simplified,
+        closed,
+        ..
+    } = &app.selected_object().unwrap().kind
+    else {
+        panic!("simplifying a path must keep it a path");
+    };
+    assert!(*closed);
+    assert_eq!(simplified.len(), 4);
+    assert_eq!(simplified.first(), points.first());
+    assert!((polygon_area(simplified) - polygon_area(&points)).abs() < 5.0);
+
+    app.add_points_to_selected_path();
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points, closed: true, .. } if points.len() == 8
+    ));
+    app.selected_path_nodes = vec![1];
+    let deleted_anchor = match &app.selected_object().unwrap().kind {
+        Shape::Path { points, .. } => points[1],
+        _ => unreachable!(),
+    };
+    app.delete_point_from_selected_path();
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points, closed: true, .. } if points.len() == 7 && !points.contains(&deleted_anchor)
+    ));
+    app.snap_selected_to_pixel();
+    let Shape::Path { points, .. } = &app.selected_object().unwrap().kind else {
+        panic!("snapping must keep the path type");
+    };
+    assert!(
+        points
+            .iter()
+            .all(|point| point.x.fract() == 0.0 && point.y.fract() == 0.0)
+    );
+}
+
+#[test]
+fn add_path_points_splits_cubic_segments_without_flattening_the_curve() {
+    let points = [Vec2::new(0.0, 0.0), Vec2::new(100.0, 0.0)];
+    let handles = [
+        PathHandles {
+            outgoing: Vec2::new(0.0, 100.0),
+            ..PathHandles::default()
+        },
+        PathHandles {
+            incoming: Vec2::new(0.0, 100.0),
+            ..PathHandles::default()
+        },
+    ];
+    let before = crate::geometry::flatten_path(&points, &handles, false, 0.1);
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: points.to_vec(),
+            closed: false,
+            handles: handles.to_vec(),
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(0));
+    app.add_points_to_selected_path();
+
+    let Shape::Path {
+        points,
+        handles,
+        closed,
+    } = &app.selected_object().expect("path stays selected").kind
+    else {
+        panic!("subdivision must preserve the path type");
+    };
+    assert!(!closed);
+    assert_eq!(
+        points.len(),
+        3,
+        "one midpoint should be inserted per segment"
+    );
+    assert_eq!(handles.len(), points.len());
+    let after = crate::geometry::flatten_path(points, handles, false, 0.1);
+    for sample in before {
+        assert!(
+            after
+                .iter()
+                .any(|candidate| (*candidate - sample).length() <= 0.25),
+            "subdivision changed the curve near {sample:?}"
+        );
+    }
+}
+
+#[test]
+fn delete_point_keeps_closed_path_triangle_minimum() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0)],
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(0));
+    app.selected_path_nodes = vec![0];
+    app.delete_point_from_selected_path();
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points, closed: true, .. } if points.len() == 3
+    ));
+    assert_eq!(app.status, "A closed path needs at least 3 anchors");
+}
+
+#[test]
+fn join_closes_single_open_path_selection() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0)],
+            closed: false,
+            handles: vec![],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(0));
+    app.combine_paths_op("join");
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { closed: true, .. }
+    ));
+    assert_eq!(app.status, "Closed path endpoints (Join)");
+}
+
+#[test]
+fn open_path_can_be_reduced_to_two_anchors_and_undo_restores_it() {
+    let original = vec![
+        Vec2::new(2.0, 3.0),
+        Vec2::new(10.0, 12.0),
+        Vec2::new(30.0, 40.0),
+    ];
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: original.clone(),
+            closed: false,
+            handles: vec![],
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(0));
+    app.selected_path_nodes = vec![1];
+
+    app.delete_point_from_selected_path();
+
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points, closed: false, .. }
+            if points == &[original[0], original[2]]
+    ));
+    assert!(app.selected_path_nodes.is_empty());
+    assert_eq!(app.status, "Deleted 1 selected anchor(s)");
+
+    app.undo_action();
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points, closed: false, .. } if points == &original
+    ));
+}
+
+#[test]
+fn align_path_nodes_moves_all_selected_anchors_and_preserves_others() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(0.0, 0.0),
+                Vec2::new(10.0, 10.0),
+                Vec2::new(20.0, 30.0),
+            ],
+            closed: false,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(0));
+    app.selected_path_nodes = vec![0, 1];
+    app.align_selected_path_points(true);
+    let Shape::Path { points, .. } = &app.selected_object().unwrap().kind else {
+        panic!("alignment must preserve path type");
+    };
+    assert_eq!(points[0].y, 5.0);
+    assert_eq!(points[1].y, 5.0);
+    assert_eq!(points[2], Vec2::new(20.0, 30.0));
+}
+
+#[test]
+fn unsupported_freeform_rounding_leaves_geometry_unchanged() {
+    let mut app = FireCraft::new(None);
+    let points = vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0)];
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: points.clone(),
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(0));
+    app.round_selected_path_points(6.0);
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { points: current, closed: true, .. } if current == &points
+    ));
+    assert!(app.status.contains("left unchanged"));
+}
+
+#[test]
+fn bitmap_color_filters_transform_channels_and_preserve_alpha() {
+    let mut app = FireCraft::new(None);
+    let alpha = 91;
+    let index = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            size: Vec2::new(1.0, 1.0),
+            pixels: vec![10, 100, 200, alpha].into(),
+            pixel_size: Vec2::new(1.0, 1.0),
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(index));
+
+    for command in [
+        "brighten",
+        "darken",
+        "contrast",
+        "invert",
+        "grayscale",
+        "sepia",
+    ] {
+        app.apply_color_command(command);
+        let Shape::Bitmap { pixels, .. } = &app.selected_object().unwrap().kind else {
+            panic!("color filters must keep bitmap data");
+        };
+        assert_eq!(pixels[3], alpha, "{command} changed pixel alpha");
+        assert_eq!(app.status, format!("Applied color filter: {command}"));
+    }
+}
+
+#[test]
+fn symbol_conversion_and_placement_keep_definition_and_instance_linked() {
+    let mut app = FireCraft::new(None);
+    rect(&mut app, Vec2::new(12.0, 20.0), Vec2::new(52.0, 60.0));
+    app.select_single(Some(0));
+    let symbol_id = app.doc().symbols.len();
+    app.convert_selection_to_symbol();
+
+    assert_eq!(app.doc().symbols.len(), symbol_id + 1);
+    assert_eq!(app.doc().symbols[symbol_id].id, symbol_id);
+    assert_eq!(app.doc().symbols[symbol_id].objects.len(), 1);
+    assert_eq!(app.doc().symbols[symbol_id].name, "Rectangle Symbol");
+    assert!(matches!(
+        app.selected_object().unwrap().kind,
+        Shape::SymbolInstance { symbol_id: id, .. } if id == symbol_id
+    ));
+
+    app.place_symbol_instance(symbol_id);
+    assert!(matches!(
+        app.selected_object().unwrap().kind,
+        Shape::SymbolInstance { symbol_id: id, .. } if id == symbol_id
+    ));
+    assert!(
+        app.status
+            .contains(&format!("Placed Symbol #{}", symbol_id + 1))
+    );
+}
+
+#[test]
+fn tween_without_selection_is_a_noop_and_selected_tween_adds_three_states() {
+    let mut app = FireCraft::new(None);
+    app.tween_selected_across_states();
+    assert_eq!(app.doc().page().states.len(), 1);
+    assert!(app.status.contains("Select an object"));
+
+    let index = rect(&mut app, Vec2::new(10.0, 20.0), Vec2::new(30.0, 40.0));
+    app.select_single(Some(index));
+    app.tween_selected_across_states();
+    let page = app.doc().page();
+    assert_eq!(page.states.len(), 4);
+    for (step, state) in page.states.iter().skip(1).enumerate() {
+        let obj = &state.layers[0].objects[1];
+        assert!((obj.bounds().unwrap().0.x - (10.0 + (step + 1) as f32 * 36.0)).abs() < 0.001);
+        assert!((obj.opacity - (1.0 - (step + 1) as f32 * 0.18)).abs() < 0.001);
+    }
+}
+
+#[test]
+fn knife_cut_slices_rectangle_into_two_closed_halves() {
+    let mut app = FireCraft::new(None);
+    let idx = rect(&mut app, Vec2::new(10.0, 10.0), Vec2::new(110.0, 110.0));
+    app.select_single(Some(idx));
+    let before_count = app.doc().page().layers[0].objects.len();
+
+    app.knife_cut_along_segment(Vec2::new(60.0, 0.0), Vec2::new(60.0, 120.0));
+
+    assert_eq!(app.doc().page().layers[0].objects.len(), before_count + 1);
+    assert!(app.status.contains("Knife cut object into 2 pieces"));
+}
+
+#[test]
+fn knife_cut_slices_open_path_into_two_segments() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::new(0.0, 50.0), Vec2::new(100.0, 50.0)],
+            closed: false,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::WHITE),
+    ));
+    app.select_single(Some(idx));
+    let before_count = app.doc().page().layers[0].objects.len();
+
+    app.knife_cut_along_segment(Vec2::new(50.0, 0.0), Vec2::new(50.0, 100.0));
+
+    assert_eq!(app.doc().page().layers[0].objects.len(), before_count + 1);
+    assert!(app.status.contains("Knife cut path into 2 segments"));
+}
+
+#[test]
+fn join_paths_preserves_bezier_handles_and_rejects_two_point_close() {
+    let mut app = FireCraft::new(None);
+    let two_pt = app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::ZERO, Vec2::new(40.0, 0.0)],
+            closed: false,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::WHITE),
+    ));
+    app.select_single(Some(two_pt));
+    app.combine_paths_op("join");
+    assert!(matches!(
+        &app.selected_object().unwrap().kind,
+        Shape::Path { closed: false, .. }
+    ));
+
+    let mut app2 = FireCraft::new(None);
+    let h1 = crate::doc::PathHandles {
+        incoming: Vec2::new(-5.0, 0.0),
+        outgoing: Vec2::new(5.0, 0.0),
+    };
+    let a = app2.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::new(0.0, 0.0), Vec2::new(20.0, 0.0)],
+            closed: false,
+            handles: vec![h1, crate::doc::PathHandles::default()],
+        },
+        None,
+        Some(Color32::WHITE),
+    ));
+    let b = app2.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::new(25.0, 0.0), Vec2::new(50.0, 0.0)],
+            closed: false,
+            handles: vec![crate::doc::PathHandles::default(), h1],
+        },
+        None,
+        Some(Color32::WHITE),
+    ));
+    app2.selected = Some(a);
+    app2.selected_set = vec![a, b];
+    app2.combine_paths_op("join");
+    let joined = &app2.selected_object().unwrap().kind;
+    match joined {
+        Shape::Path {
+            handles, points, ..
+        } => {
+            assert_eq!(points.len(), 4);
+            assert_eq!(handles.len(), 4);
+            assert_eq!(handles[0].outgoing, Vec2::new(5.0, 0.0));
+        }
+        _ => panic!("expected joined Path"),
+    }
+}
+
+#[test]
+fn knife_cut_preserves_smooth_bezier_arcs_on_circle() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(100.0, 100.0),
+            radius: Vec2::splat(50.0),
+            filled: true,
+        },
+        Some(Color32::from_rgb(56, 132, 244)),
+        None,
+    ));
+    app.select_single(Some(0));
+    app.knife_cut_along_segment(Vec2::new(30.0, 100.0), Vec2::new(170.0, 100.0));
+    let objs = &app.doc().page().layers[app.selected_layer].objects;
+    assert_eq!(objs.len(), 2, "circle cut should produce 2 halves");
+    for obj in objs {
+        match &obj.kind {
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            } => {
+                assert!(closed, "cut semicircle half must stay closed");
+                assert_eq!(points.len(), handles.len());
+                assert!(
+                    handles
+                        .iter()
+                        .any(|h| h.incoming.length() > 5.0 || h.outgoing.length() > 5.0),
+                    "cut circle must retain smooth cubic Bezier curve handles"
+                );
+            }
+            other => panic!("expected closed Path half, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn smart_shape_pie_and_arrow_drag_updates_geometry() {
+    let mut app = FireCraft::new(None);
+    app.insert_auto_shape(AutoShapeKind::Pie);
+    let idx = app.selected.expect("pie selected");
+    let smart_before = app.doc().page().layers[app.selected_layer].objects[idx]
+        .smart_shape
+        .expect("smart shape params present");
+    let mut smart_after = smart_before;
+    let msg = smart_after.update_from_drag(smart_before.center + Vec2::new(-50.0, -20.0));
+    assert!(msg.contains("Sweep"));
+    app.update_selected_smart_shape(smart_after);
+    let obj = &app.doc().page().layers[app.selected_layer].objects[idx];
+    assert_ne!(
+        obj.smart_shape.expect("updated smart").param1,
+        smart_before.param1
+    );
+    assert!(matches!(obj.kind, Shape::Path { closed: true, .. }));
+}
+
+#[test]
+fn flatten_selection_preserves_drop_shadow_feather_beyond_shape_bounds() {
+    let mut app = FireCraft::new(None);
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(160.0, 160.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(56, 132, 244)),
+        None,
+    );
+    rect.effects.push(crate::doc::LiveEffect::DropShadow {
+        enabled: true,
+        distance: 8.0,
+        angle_deg: 45.0,
+        blur: 10.0,
+        color: Color32::from_rgba_unmultiplied(0, 0, 0, 180),
+    });
+    app.push_object(rect);
+    app.select_single(Some(0));
+    app.flatten_selected_to_bitmap();
+    let flat = &app.doc().page().layers[app.selected_layer].objects[0];
+    let Shape::Bitmap { at, size, .. } = &flat.kind else {
+        panic!("expected flattened Bitmap");
+    };
+    assert!(
+        size.x > 60.0 && size.y > 60.0,
+        "flattened bitmap size ({size:?}) must expand beyond 60x60 to preserve feathered drop shadow"
+    );
+    assert!(at.x < 100.0 && at.y < 100.0);
+}
+
+#[test]
+fn motion_tween_keyframes_interpolates_position_scale_and_opacity_with_easing() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(50.0, 50.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    app.select_single(Some(0));
+    app.tween_frames = 4;
+    app.tween_easing = crate::doc::EasingKind::EaseInOut;
+    app.tween_delta = Vec2::new(100.0, 0.0);
+    app.tween_end_opacity = 0.2;
+    app.anim_fps = 24;
+    app.tween_selected_keyframes();
+
+    let states = &app.doc().page().states;
+    assert_eq!(states.len(), 5, "base state + 4 generated keyframes");
+    let last_obj = states[4].layers[0]
+        .objects
+        .last()
+        .expect("final keyframe object");
+    assert!((last_obj.opacity - 0.2).abs() < 0.02);
+    let (lo, _) = last_obj.bounds().expect("bounds");
+    assert!((lo.x - 110.0).abs() < 1.0);
+}

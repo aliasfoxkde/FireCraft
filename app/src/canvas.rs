@@ -47,115 +47,129 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         app.apply_fit_from_canvas();
     }
 
+    let content_rect = if app.show_rulers {
+        Rect::from_min_max(
+            pos2(
+                (rect.left() + 22.0).min(rect.right()),
+                (rect.top() + 22.0).min(rect.bottom()),
+            ),
+            rect.max,
+        )
+    } else {
+        rect
+    };
+    let mut badges: Vec<(Rect, String)> = Vec::new();
+
     match app.view_mode {
         CanvasViewMode::TwoUp => {
-            let half_w = rect.width() * 0.5;
-            let left_rect = Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, rect.height()));
+            let half_w = content_rect.width() * 0.5;
+            let left_rect = Rect::from_min_size(
+                content_rect.min,
+                Vec2::new(half_w - 1.0, content_rect.height()),
+            );
             let right_rect = Rect::from_min_size(
-                pos2(rect.min.x + half_w + 1.0, rect.min.y),
-                Vec2::new(half_w - 1.0, rect.height()),
+                pos2(content_rect.min.x + half_w + 1.0, content_rect.min.y),
+                Vec2::new(half_w - 1.0, content_rect.height()),
             );
-            render_viewport(&painter, left_rect, app, false, "Original (PNG32)");
-            render_viewport(
-                &painter,
-                right_rect,
-                app,
-                true,
-                &format!(
-                    "Preview ({} · ~{} KB)",
-                    app.doc.optimize.format,
-                    app.estimated_export_kb()
-                ),
+            let right_badge = format!(
+                "Preview ({} · ~{} KB)",
+                app.doc().optimize.format,
+                app.estimated_export_kb()
             );
+            render_viewport(&painter, left_rect, app, false, "");
+            render_viewport(&painter, right_rect, app, true, "");
+            badges.push((left_rect, "Original (PNG32)".to_string()));
+            badges.push((right_rect, right_badge));
             painter.vline(
-                rect.min.x + half_w,
-                rect.top()..=rect.bottom(),
+                content_rect.min.x + half_w,
+                content_rect.top()..=content_rect.bottom(),
                 Stroke::new(2.0, app.palette.stroke),
             );
         }
         CanvasViewMode::FourUp => {
-            let half_w = rect.width() * 0.5;
-            let half_h = rect.height() * 0.5;
-            let q1 = Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, half_h - 1.0));
+            let half_w = content_rect.width() * 0.5;
+            let half_h = content_rect.height() * 0.5;
+            let q1 = Rect::from_min_size(content_rect.min, Vec2::new(half_w - 1.0, half_h - 1.0));
             let q2 = Rect::from_min_size(
-                pos2(rect.min.x + half_w + 1.0, rect.min.y),
+                pos2(content_rect.min.x + half_w + 1.0, content_rect.min.y),
                 Vec2::new(half_w - 1.0, half_h - 1.0),
             );
             let q3 = Rect::from_min_size(
-                pos2(rect.min.x, rect.min.y + half_h + 1.0),
+                pos2(content_rect.min.x, content_rect.min.y + half_h + 1.0),
                 Vec2::new(half_w - 1.0, half_h - 1.0),
             );
             let q4 = Rect::from_min_size(
-                pos2(rect.min.x + half_w + 1.0, rect.min.y + half_h + 1.0),
+                pos2(
+                    content_rect.min.x + half_w + 1.0,
+                    content_rect.min.y + half_h + 1.0,
+                ),
                 Vec2::new(half_w - 1.0, half_h - 1.0),
             );
             let kb = app.estimated_export_kb();
-            render_viewport(&painter, q1, app, false, "Original");
-            render_viewport(
-                &painter,
-                q2,
-                app,
-                true,
-                &format!("{} ({kb} KB)", app.doc.optimize.format),
-            );
-            render_viewport(
-                &painter,
-                q3,
-                app,
-                true,
-                &format!("GIF Web216 ({} KB)", (kb / 2).max(2)),
-            );
-            render_viewport(
-                &painter,
-                q4,
-                app,
-                true,
-                &format!("JPEG 60% ({} KB)", (kb / 3).max(1)),
-            );
+            render_viewport(&painter, q1, app, false, "");
+            render_viewport(&painter, q2, app, true, "");
+            render_viewport(&painter, q3, app, true, "");
+            render_viewport(&painter, q4, app, true, "");
+            badges.push((q1, "Original".to_string()));
+            badges.push((q2, format!("{} ({kb} KB)", app.doc_mut().optimize.format)));
+            badges.push((q3, format!("GIF Web216 ({} KB)", (kb / 2).max(2))));
+            badges.push((q4, format!("JPEG 60% ({} KB)", (kb / 3).max(1))));
             painter.vline(
-                rect.min.x + half_w,
-                rect.top()..=rect.bottom(),
+                content_rect.min.x + half_w,
+                content_rect.top()..=content_rect.bottom(),
                 Stroke::new(1.5, app.palette.stroke),
             );
             painter.hline(
-                rect.left()..=rect.right(),
-                rect.min.y + half_h,
+                content_rect.left()..=content_rect.right(),
+                content_rect.min.y + half_h,
                 Stroke::new(1.5, app.palette.stroke),
             );
         }
         CanvasViewMode::Original | CanvasViewMode::Preview => {
             let is_preview = app.view_mode == CanvasViewMode::Preview;
-            let badge = if is_preview {
-                format!(
-                    "Preview: {} · ~{} KB",
-                    app.doc.optimize.format,
-                    app.estimated_export_kb()
-                )
-            } else {
-                String::new()
-            };
-            render_viewport(&painter, rect, app, is_preview, &badge);
+            render_viewport(&painter, content_rect, app, is_preview, "");
+            if is_preview {
+                badges.push((
+                    content_rect,
+                    format!(
+                        "Preview: {} · ~{} KB",
+                        app.doc().optimize.format,
+                        app.estimated_export_kb()
+                    ),
+                ));
+            }
         }
     }
 
-    let zoom = app.doc.zoom;
-    let page = app.doc.page();
+    let zoom = app.doc().zoom;
+    let page = app.doc().page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
-    let viewport_offset = app.doc.pan;
+    let viewport_offset = app.doc().pan;
     let origin: Vec2 = (rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
 
-    if app.show_grid {
-        draw_grid(
-            &painter,
-            rect,
-            origin,
-            zoom,
-            app.grid_size,
-            app.palette.stroke,
-        );
+    if app.show_grid && app.view_mode == CanvasViewMode::Original {
+        let grid_clip = if app.infinite_canvas {
+            content_rect
+        } else {
+            let page_rect = Rect::from_min_size(origin.to_pos2(), page_size);
+            content_rect.intersect(page_rect)
+        };
+        if grid_clip.width() > 0.0 && grid_clip.height() > 0.0 {
+            draw_grid(
+                &painter,
+                grid_clip,
+                origin,
+                zoom,
+                app.grid_size,
+                app.palette.stroke,
+            );
+        }
     }
-    if app.show_guides {
-        draw_guides(&painter, rect, origin, zoom, app);
+    if app.show_guides && app.view_mode == CanvasViewMode::Original {
+        draw_guides(&painter, content_rect, origin, zoom, app);
+    }
+    for (vp_rect, badge_label) in &badges {
+        paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
     if app.show_rulers {
         draw_rulers(
@@ -165,9 +179,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             zoom,
             app.palette,
             app.ruler_unit,
-            app.doc.dpi as f32,
+            app.doc().dpi as f32,
         );
-        let corner = Rect::from_min_size(rect.min, Vec2::splat(16.0));
+        let corner = Rect::from_min_size(rect.min, Vec2::splat(22.0));
         if ui
             .interact(
                 corner,
@@ -327,7 +341,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             || app.alt_hand_pan)
             && pointer_delta.length_sq() > 0.01
         {
-            app.doc.pan += pointer_delta;
+            app.doc_mut().pan += pointer_delta;
             ui.ctx().request_repaint();
         } else {
             if pressed {
@@ -355,7 +369,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             if canvas_resp.double_clicked()
                 && let Some((li, oi)) = hit_test(app, doc_pos)
                 && matches!(
-                    app.doc.page().layers[li].objects[oi].kind,
+                    app.doc().page().layers[li].objects[oi].kind,
                     Shape::Text { .. }
                 )
             {
@@ -367,15 +381,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
                     app.finish_pen_path(false);
                 } else {
-                    // CS6 context-menu pick: if right-click hits an unselected object, select it first
-                    if let Some((li, oi)) = hit_test(app, doc_pos)
-                        && (app.selected_layer != li || !app.is_selected(oi))
-                    {
-                        app.selected_layer = li;
-                        app.select_single(Some(oi));
+                    // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
+                    if let Some((li, oi)) = hit_test(app, doc_pos) {
+                        if app.selected_layer != li || !app.is_selected(oi) {
+                            app.selected_layer = li;
+                            app.select_single(Some(oi));
+                        }
+                    } else {
+                        app.clear_selection();
                     }
                     app.context_menu_pos = Some(pointer_pos);
                 }
+            }
+            if app.drag.is_some() && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape)) {
+                app.cancel_active_gesture();
             }
             if down && dragged {
                 if app.tool == Tool::Path {
@@ -414,11 +433,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 } else {
                     1.0 / 1.12
                 };
-                app.doc.zoom =
-                    (app.doc.zoom * factor).clamp(constants::ZOOM_MIN, constants::ZOOM_MAX);
+                app.doc_mut().zoom =
+                    (app.doc().zoom * factor).clamp(constants::ZOOM_MIN, constants::ZOOM_MAX);
                 let new_page_size = Vec2::new(
-                    app.doc.page().width * app.doc.zoom,
-                    app.doc.page().height * app.doc.zoom,
+                    app.doc().page().width * app.doc().zoom,
+                    app.doc().page().height * app.doc().zoom,
                 );
                 if !app.infinite_canvas
                     && new_page_size.x <= rect.width() - 48.0
@@ -426,27 +445,27 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 {
                     // Gently ease pan toward center when zoomed out smaller than viewport.
                     // God view keeps the user's chosen position instead of snapping back.
-                    app.doc.pan *= 0.45;
-                    if app.doc.pan.length() < 2.0 {
-                        app.doc.pan = Vec2::ZERO;
+                    app.doc_mut().pan *= 0.45;
+                    if app.doc().pan.length() < 2.0 {
+                        app.doc_mut().pan = Vec2::ZERO;
                     }
                 } else {
-                    let new_origin = pointer_pos - before * app.doc.zoom;
-                    app.doc.pan =
+                    let new_origin = pointer_pos - before * app.doc().zoom;
+                    app.doc_mut().pan =
                         new_origin.to_vec2() - (rect.center() - new_page_size / 2.0).to_vec2();
                 }
-                app.status = format!("Zoom: {:.0}% (Ctrl+Scroll)", app.doc.zoom * 100.0);
+                app.status = format!("Zoom: {:.0}% (Ctrl+Scroll)", app.doc().zoom * 100.0);
             } else if alt {
                 app.alt_hand_pan = true;
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                app.doc.pan += Vec2::new(scroll_vec.x, scroll_vec.y) * 1.25;
+                app.doc_mut().pan += Vec2::new(scroll_vec.x, scroll_vec.y) * 1.25;
                 app.status =
                     "Hand Pan active (move mouse while holding Alt, or middle-drag to pan)"
                         .to_string();
             } else if shift {
-                let cur_page_w = app.doc.page().width * app.doc.zoom;
+                let cur_page_w = app.doc().page().width * app.doc().zoom;
                 let can_scroll_h = cur_page_w > rect.width() - 64.0
-                    || app.doc.pan.x.abs() > 1.0
+                    || app.doc().pan.x.abs() > 1.0
                     || app.infinite_canvas;
                 if can_scroll_h {
                     let max_pan_x = if app.infinite_canvas {
@@ -454,26 +473,26 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         ((cur_page_w - rect.width() * 0.55) * 0.5 + 140.0).max(60.0)
                     };
-                    app.doc.pan.x =
-                        (app.doc.pan.x + wheel_delta * 1.4).clamp(-max_pan_x, max_pan_x);
+                    app.doc_mut().pan.x =
+                        (app.doc().pan.x + wheel_delta * 1.4).clamp(-max_pan_x, max_pan_x);
                     app.status = format!(
                         "Horizontal scroll: X {:+.0} px (Shift+Scroll)",
-                        -app.doc.pan.x
+                        -app.doc().pan.x
                     );
                 } else {
-                    app.doc.pan.x = 0.0;
+                    app.doc_mut().pan.x = 0.0;
                     app.status =
                         "Canvas fits horizontally — Ctrl+Scroll to zoom in before horizontal scrolling"
                             .to_string();
                 }
             } else {
-                let cur_page_w = app.doc.page().width * app.doc.zoom;
-                let cur_page_h = app.doc.page().height * app.doc.zoom;
+                let cur_page_w = app.doc().page().width * app.doc().zoom;
+                let cur_page_h = app.doc().page().height * app.doc().zoom;
                 let can_scroll_v = cur_page_h > rect.height() - 64.0
-                    || app.doc.pan.y.abs() > 1.0
+                    || app.doc().pan.y.abs() > 1.0
                     || app.infinite_canvas;
                 let can_scroll_h = cur_page_w > rect.width() - 64.0
-                    || app.doc.pan.x.abs() > 1.0
+                    || app.doc().pan.x.abs() > 1.0
                     || app.infinite_canvas;
                 if can_scroll_v {
                     let max_pan_y = if app.infinite_canvas {
@@ -481,10 +500,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         ((cur_page_h - rect.height() * 0.55) * 0.5 + 140.0).max(60.0)
                     };
-                    app.doc.pan.y =
-                        (app.doc.pan.y + scroll_vec.y * 1.4).clamp(-max_pan_y, max_pan_y);
+                    app.doc_mut().pan.y =
+                        (app.doc().pan.y + scroll_vec.y * 1.4).clamp(-max_pan_y, max_pan_y);
                 } else {
-                    app.doc.pan.y = 0.0;
+                    app.doc_mut().pan.y = 0.0;
                 }
                 if can_scroll_h && scroll_vec.x.abs() > 0.1 {
                     let max_pan_x = if app.infinite_canvas {
@@ -492,8 +511,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         ((cur_page_w - rect.width() * 0.55) * 0.5 + 140.0).max(60.0)
                     };
-                    app.doc.pan.x =
-                        (app.doc.pan.x + scroll_vec.x * 1.4).clamp(-max_pan_x, max_pan_x);
+                    app.doc_mut().pan.x =
+                        (app.doc().pan.x + scroll_vec.x * 1.4).clamp(-max_pan_x, max_pan_x);
                 }
                 if !can_scroll_v && !can_scroll_h {
                     app.status =
@@ -720,6 +739,76 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
     }
 
+    if let Some(bsel) = &app.bitmap_selection {
+        let dark = Stroke::new(2.0, Color32::from_rgba_unmultiplied(15, 23, 42, 210));
+        let light = Stroke::new(1.2, Color32::WHITE);
+        match &bsel.outline {
+            crate::app::BitmapSelectionOutline::Rect { min, max } => {
+                let r = Rect::from_min_max(
+                    to_screen(origin, zoom, *min),
+                    to_screen(origin, zoom, *max),
+                );
+                painter.rect_stroke(r, 0.0, dark, egui::StrokeKind::Middle);
+                painter.add(egui::Shape::dashed_line(
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
+                    light,
+                    4.0,
+                    4.0,
+                ));
+            }
+            crate::app::BitmapSelectionOutline::Oval { min, max } => {
+                let r = Rect::from_min_max(
+                    to_screen(origin, zoom, *min),
+                    to_screen(origin, zoom, *max),
+                );
+                painter.add(egui::Shape::ellipse_stroke(
+                    r.center(),
+                    r.size() * 0.5,
+                    dark,
+                ));
+                painter.add(egui::Shape::ellipse_stroke(
+                    r.center(),
+                    r.size() * 0.5,
+                    Stroke::new(1.1, Color32::from_rgb(125, 211, 252)),
+                ));
+            }
+            crate::app::BitmapSelectionOutline::Lasso(pts) if pts.len() >= 2 => {
+                let mut spts: Vec<Pos2> = pts.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                if let Some(&first) = spts.first() {
+                    spts.push(first);
+                }
+                painter.add(egui::Shape::line(spts.clone(), dark));
+                painter.add(egui::Shape::dashed_line(&spts, light, 4.0, 4.0));
+            }
+            crate::app::BitmapSelectionOutline::PixelBounds { min, max } => {
+                let r = Rect::from_min_max(
+                    to_screen(origin, zoom, *min),
+                    to_screen(origin, zoom, *max),
+                );
+                painter.rect_stroke(r, 0.0, dark, egui::StrokeKind::Middle);
+                painter.add(egui::Shape::dashed_line(
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
+                    light,
+                    4.0,
+                    4.0,
+                ));
+            }
+            _ => {}
+        }
+    }
+
     inline_text_editor(ui, app, origin, zoom);
     canvas_context_menu(ui, app);
 }
@@ -747,7 +836,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     };
     let layer = app.selected_layer;
     let Some((at, mut text, size, fill)) = app
-        .doc
+        .doc()
         .page()
         .layers
         .get(layer)
@@ -796,7 +885,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         });
 
     if let Some(obj) = app
-        .doc
+        .doc_mut()
         .page_mut()
         .layers
         .get_mut(layer)
@@ -822,13 +911,13 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
 
     if finish {
         if text.trim().is_empty()
-            && let Some(l) = app.doc.page_mut().layers.get_mut(layer)
+            && let Some(l) = app.doc_mut().page_mut().layers.get_mut(layer)
             && obj_idx < l.objects.len()
         {
             l.objects.remove(obj_idx);
             app.clear_selection();
         }
-        app.doc.page_mut().sync_state();
+        app.doc_mut().page_mut().sync_state();
         app.inline_text_edit_obj = None;
         app.set_tool(Tool::Select);
     }
@@ -841,7 +930,28 @@ fn ctx_menu_row(
     label: &str,
     shortcut: &str,
 ) -> bool {
-    let width = ui.available_width().max(252.0);
+    ctx_menu_row_sized(ui, p, enabled, label, shortcut, 252.0)
+}
+
+fn ctx_submenu_row(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    enabled: bool,
+    label: &str,
+    shortcut: &str,
+) -> bool {
+    ctx_menu_row_sized(ui, p, enabled, label, shortcut, 212.0)
+}
+
+fn ctx_menu_row_sized(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    enabled: bool,
+    label: &str,
+    shortcut: &str,
+    min_width: f32,
+) -> bool {
+    let width = ui.available_width().max(min_width);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::click());
     if enabled && resp.hovered() {
         ui.painter()
@@ -944,11 +1054,11 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
             if has_sel {
-                if ctx_menu_row(ui, p, !app.undo.is_empty(), "Undo", "Ctrl+Z") {
+                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
                     app.undo_action();
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, !app.redo.is_empty(), "Redo", "Ctrl+Y") {
+                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
                     app.redo_action();
                     close_menu = true;
                 }
@@ -996,45 +1106,45 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.ungroup_selected();
                     close_menu = true;
                 }
-                ui.menu_button("  Arrange  ▸", |ui| {
-                    if ui.button("Bring to Front (Ctrl+Shift+↑)").clicked() {
+                ui.menu_button("  Arrange", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Bring to Front", "Ctrl+Shift+↑") {
                         app.reorder_selected(true);
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Bring Forward (Ctrl+↑)").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Bring Forward", "Ctrl+↑") {
                         app.reorder_selected_step(true);
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Send Backward (Ctrl+↓)").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Send Backward", "Ctrl+↓") {
                         app.reorder_selected_step(false);
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Send to Back (Ctrl+Shift+↓)").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Send to Back", "Ctrl+Shift+↓") {
                         app.reorder_selected(false);
                         close_menu = true;
                         ui.close();
                     }
                 });
-                ui.menu_button("  Transform  ▸", |ui| {
-                    if ui.button("Rotate 90° CW (Ctrl+9)").clicked() {
+                ui.menu_button("  Transform", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CW", "Ctrl+9") {
                         app.rotate_90();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Rotate 90° CCW (Ctrl+7)").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CCW", "Ctrl+7") {
                         app.rotate_ccw_90();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Flip Horizontal").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Flip Horizontal", "") {
                         app.flip_horizontal();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Flip Vertical").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Flip Vertical", "") {
                         app.flip_vertical();
                         close_menu = true;
                         ui.close();
@@ -1051,14 +1161,14 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         close_menu = true;
                     }
                 } else if is_bitmap {
-                    ui.menu_button("  Bitmap Filter  ▸", |ui| {
+                    ui.menu_button("  Bitmap Filter", |ui| {
                         for (tool, lbl) in [
                             (Tool::Sharpen, "Sharpen Bitmap"),
                             (Tool::Blur, "Blur Bitmap"),
                             (Tool::Dodge, "Dodge (+15%)"),
                             (Tool::Burn, "Burn (-15%)"),
                         ] {
-                            if ui.button(lbl).clicked() {
+                            if ctx_submenu_row(ui, p, true, lbl, "") {
                                 app.run_bitmap_filter(tool);
                                 close_menu = true;
                                 ui.close();
@@ -1112,7 +1222,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
                 if multi_sel || is_path {
-                    ui.menu_button("  Combine Paths  ▸", |ui| {
+                    ui.menu_button("  Combine Paths", |ui| {
                         for (op, lbl, needs_two) in [
                             ("union", "Union", true),
                             ("intersect", "Intersect", true),
@@ -1121,10 +1231,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             ("join", "Join Endpoints", false),
                             ("split", "Split Path", false),
                         ] {
-                            if ui
-                                .add_enabled(!needs_two || multi_sel, egui::Button::new(lbl))
-                                .clicked()
-                            {
+                            if ctx_submenu_row(ui, p, !needs_two || multi_sel, lbl, "") {
                                 app.combine_paths_op(op);
                                 close_menu = true;
                                 ui.close();
@@ -1132,24 +1239,22 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     });
                 }
-                if multi_sel {
-                    ui.menu_button("  Align Selection  ▸", |ui| {
-                        for (op, lbl) in [
-                            ("left", "Align Left"),
-                            ("center_x", "Align Horizontal Center"),
-                            ("right", "Align Right"),
-                            ("top", "Align Top"),
-                            ("center_y", "Align Vertical Center"),
-                            ("bottom", "Align Bottom"),
-                        ] {
-                            if ui.button(lbl).clicked() {
-                                app.align_selected_to_canvas(op);
-                                close_menu = true;
-                                ui.close();
-                            }
+                ui.menu_button("  Align Selection", |ui| {
+                    for (op, lbl) in [
+                        ("left", "Align Left"),
+                        ("center_x", "Align Horizontal Center"),
+                        ("right", "Align Right"),
+                        ("top", "Align Top"),
+                        ("center_y", "Align Vertical Center"),
+                        ("bottom", "Align Bottom"),
+                    ] {
+                        if ctx_submenu_row(ui, p, true, lbl, "") {
+                            app.align_selected_to_canvas(op);
+                            close_menu = true;
+                            ui.close();
                         }
-                    });
-                }
+                    }
+                });
                 if ctx_menu_row(ui, p, true, "Snap To Pixel", "") {
                     app.snap_selected_to_pixel();
                     close_menu = true;
@@ -1191,7 +1296,12 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
             } else {
-                let has_objects = app.doc.page().layers.iter().any(|l| !l.objects.is_empty());
+                let has_objects = app
+                    .doc()
+                    .page()
+                    .layers
+                    .iter()
+                    .any(|l| !l.objects.is_empty());
                 if ctx_menu_row(ui, p, app.clipboard.is_some(), "Paste", "Ctrl+V") {
                     app.paste();
                     close_menu = true;
@@ -1211,44 +1321,43 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
                 ui.separator();
-                ui.menu_button("  Magnification  ▸", |ui| {
-                    if ui
-                        .add_enabled(false, egui::Button::new("Fit Selection  (Ctrl+Alt+0)"))
-                        .clicked()
+                ui.menu_button("  Magnification", |ui| {
+                    if ctx_submenu_row(ui, p, has_sel || has_objects, "Fit Selection", "Ctrl+Alt+0")
                     {
+                        app.fit_selection_in_window();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Fit All  (Ctrl+0)").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Fit All", "Ctrl+0") {
                         app.fit_in_window();
                         close_menu = true;
                         ui.close();
                     }
                     ui.separator();
-                    let zoom_levels: &[(f32, &str)] = &[
-                        (0.06, "6%"),
-                        (0.12, "12%"),
-                        (0.25, "25%"),
-                        (0.50, "50%  (Ctrl+5)"),
-                        (0.66, "66%"),
-                        (1.00, "100%  (Ctrl+1)"),
-                        (1.50, "150%"),
-                        (2.00, "200%  (Ctrl+2)"),
-                        (3.00, "300%  (Ctrl+3)"),
-                        (4.00, "400%  (Ctrl+4)"),
-                        (8.00, "800%  (Ctrl+8)"),
-                        (16.00, "1600%  (Ctrl+6)"),
-                        (32.00, "3200%"),
-                        (64.00, "6400%"),
+                    let zoom_levels: &[(f32, &str, &str)] = &[
+                        (0.06, "6%", ""),
+                        (0.12, "12%", ""),
+                        (0.25, "25%", ""),
+                        (0.50, "50%", "Ctrl+5"),
+                        (0.66, "66%", ""),
+                        (1.00, "100%", "Ctrl+1"),
+                        (1.50, "150%", ""),
+                        (2.00, "200%", "Ctrl+2"),
+                        (3.00, "300%", "Ctrl+3"),
+                        (4.00, "400%", "Ctrl+4"),
+                        (8.00, "800%", "Ctrl+8"),
+                        (16.00, "1600%", "Ctrl+6"),
+                        (32.00, "3200%", ""),
+                        (64.00, "6400%", ""),
                     ];
-                    for &(z, lbl) in zoom_levels {
-                        let active = (app.doc.zoom - z).abs() < 0.005;
+                    for &(z, lbl, sc) in zoom_levels {
+                        let active = (app.doc().zoom - z).abs() < 0.005;
                         let text = if active {
                             format!("✓ {lbl}")
                         } else {
                             format!("  {lbl}")
                         };
-                        if ui.button(text).clicked() {
+                        if ctx_submenu_row(ui, p, true, &text, sc) {
                             app.set_zoom(z);
                             close_menu = true;
                             ui.close();
@@ -1265,51 +1374,47 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
                 ui.separator();
-                ui.menu_button("  Modify Canvas  ▸", |ui| {
-                    if ui.button("Image Size…").clicked() {
+                ui.menu_button("  Modify Canvas", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Image Size…", "") {
                         app.open_image_size_dialog();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Canvas Size…").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Canvas Size…", "") {
                         app.open_canvas_size_dialog();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Canvas Color…").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Canvas Color…", "") {
                         app.bottom_collapsed = false;
                         app.clear_selection();
                         close_menu = true;
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("Trim Canvas  (Ctrl+Alt+T)").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Trim Canvas", "Ctrl+Alt+T") {
                         app.fit_canvas_to_contents();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Fit Canvas  (Ctrl+Alt+F)").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Fit Canvas", "Ctrl+Alt+F") {
                         app.fit_canvas_to_contents();
                         close_menu = true;
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("Rotate 180°").clicked() {
-                        app.select_all();
-                        app.rotate_90();
-                        app.rotate_90();
+                    if ctx_submenu_row(ui, p, true, "Rotate 180°", "") {
+                        app.rotate_canvas_180();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Rotate 90° CW").clicked() {
-                        app.select_all();
-                        app.rotate_90();
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CW", "") {
+                        app.rotate_canvas_90();
                         close_menu = true;
                         ui.close();
                     }
-                    if ui.button("Rotate 90° CCW").clicked() {
-                        app.select_all();
-                        app.rotate_ccw_90();
+                    if ctx_submenu_row(ui, p, true, "Rotate 90° CCW", "") {
+                        app.rotate_canvas_ccw_90();
                         close_menu = true;
                         ui.close();
                     }
@@ -1343,144 +1448,89 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
                 ui.separator();
-                ui.menu_button("  Toolbars  ▸", |ui| {
-                    let rulers_lbl = if app.show_rulers {
-                        "✓ Rulers  (Ctrl+Alt+R)"
-                    } else {
-                        "  Rulers  (Ctrl+Alt+R)"
-                    };
-                    if ui.button(rulers_lbl).clicked() {
-                        app.show_rulers = !app.show_rulers;
-                        close_menu = true;
-                        ui.close();
-                    }
-                    let grid_lbl = if app.show_grid {
-                        "✓ Grid  (Ctrl+Alt+G)"
-                    } else {
-                        "  Grid  (Ctrl+Alt+G)"
-                    };
-                    if ui.button(grid_lbl).clicked() {
-                        app.show_grid = !app.show_grid;
-                        close_menu = true;
-                        ui.close();
-                    }
-                    let guides_lbl = if app.show_guides {
-                        "✓ Guides  (Ctrl+;)"
-                    } else {
-                        "  Guides  (Ctrl+;)"
-                    };
-                    if ui.button(guides_lbl).clicked() {
-                        app.show_guides = !app.show_guides;
-                        close_menu = true;
-                        ui.close();
+                ui.menu_button("  Toolbars", |ui| {
+                    for (checked, lbl, sc, action) in [
+                        (app.show_rulers, "Rulers", "Ctrl+Alt+R", 0u8),
+                        (app.show_grid, "Grid", "Ctrl+Alt+G", 1u8),
+                        (app.show_guides, "Guides", "Ctrl+;", 2u8),
+                    ] {
+                        let text = if checked {
+                            format!("✓ {lbl}")
+                        } else {
+                            format!("  {lbl}")
+                        };
+                        if ctx_submenu_row(ui, p, true, &text, sc) {
+                            match action {
+                                0 => app.show_rulers = !app.show_rulers,
+                                1 => app.show_grid = !app.show_grid,
+                                _ => app.show_guides = !app.show_guides,
+                            }
+                            close_menu = true;
+                            ui.close();
+                        }
                     }
                     ui.separator();
-                    if ui.button("Load FireCraft Demo").clicked() {
+                    if ctx_submenu_row(ui, p, true, "Load FireCraft Demo", "") {
                         app.load_demo_showcase();
                         close_menu = true;
                         ui.close();
                     }
                 });
-                ui.menu_button("  Panels  ▸", |ui| {
+                ui.menu_button("  Panels", |ui| {
                     use crate::app::PanelId;
                     let tools_lbl = if !app.tools_collapsed {
-                        "✓ Tools  (Ctrl+F2)"
+                        "✓ Tools"
                     } else {
-                        "  Tools  (Ctrl+F2)"
+                        "  Tools"
                     };
-                    if ui.button(tools_lbl).clicked() {
+                    if ctx_submenu_row(ui, p, true, tools_lbl, "Ctrl+F2") {
                         app.tools_collapsed = !app.tools_collapsed;
                         close_menu = true;
                         ui.close();
                     }
                     let props_lbl = if !app.bottom_collapsed {
-                        "✓ Properties  (Ctrl+F3)"
+                        "✓ Properties"
                     } else {
-                        "  Properties  (Ctrl+F3)"
+                        "  Properties"
                     };
-                    if ui.button(props_lbl).clicked() {
+                    if ctx_submenu_row(ui, p, true, props_lbl, "Ctrl+F3") {
                         app.bottom_collapsed = !app.bottom_collapsed;
                         close_menu = true;
                         ui.close();
                     }
                     ui.separator();
-                    for (pid, lbl) in [
-                        (PanelId::Optimize, "Optimize  (F6)"),
-                        (PanelId::Layers, "Layers  (F2)"),
-                        (PanelId::States, "States  (Shift+F2)"),
-                        (PanelId::History, "History  (Shift+F10)"),
+                    for (pid, lbl, sc) in [
+                        (PanelId::Optimize, "Optimize", "F6"),
+                        (PanelId::Layers, "Layers", "F2"),
+                        (PanelId::States, "States", "Shift+F2"),
+                        (PanelId::History, "History", "Shift+F10"),
+                        (PanelId::AutoShapes, "Auto Shapes", ""),
+                        (PanelId::Styles, "Styles", "Ctrl+F11"),
+                        (PanelId::CommonLibrary, "Library", "F7"),
+                        (PanelId::Url, "URL", "Alt+Shift+F10"),
+                        (PanelId::ColorMixer, "Color Mixer", "Shift+F9"),
+                        (PanelId::Swatches, "Swatches", "Ctrl+F9"),
+                        (PanelId::Info, "Info", "Alt+Shift+F12"),
+                        (PanelId::Behaviors, "Behaviors", "Shift+F3"),
                     ] {
-                        let open = app.is_panel_open(pid);
+                        let open = app.is_panel_visible(pid);
                         let text = if open {
                             format!("✓ {lbl}")
                         } else {
                             format!("  {lbl}")
                         };
-                        if ui.button(text).clicked() {
-                            app.toggle_panel_visibility(pid);
-                            close_menu = true;
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    for (pid, lbl) in [
-                        (PanelId::AutoShapes, "Auto Shapes"),
-                        (PanelId::Styles, "Styles  (Ctrl+F11)"),
-                        (PanelId::CommonLibrary, "Library  (F11)"),
-                        (PanelId::Url, "URL  (Alt+Shift+F10)"),
-                    ] {
-                        let open = app.is_panel_open(pid);
-                        let text = if open {
-                            format!("✓ {lbl}")
-                        } else {
-                            format!("  {lbl}")
-                        };
-                        if ui.button(text).clicked() {
-                            app.toggle_panel_visibility(pid);
-                            close_menu = true;
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    for (pid, lbl) in [
-                        (PanelId::ColorMixer, "Color Mixer  (Shift+F9)"),
-                        (PanelId::Swatches, "Swatches  (Ctrl+F9)"),
-                    ] {
-                        let open = app.is_panel_open(pid);
-                        let text = if open {
-                            format!("✓ {lbl}")
-                        } else {
-                            format!("  {lbl}")
-                        };
-                        if ui.button(text).clicked() {
-                            app.toggle_panel_visibility(pid);
-                            close_menu = true;
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    for (pid, lbl) in [
-                        (PanelId::Info, "Info  (Alt+Shift+F12)"),
-                        (PanelId::Behaviors, "Behaviors  (Shift+F3)"),
-                    ] {
-                        let open = app.is_panel_open(pid);
-                        let text = if open {
-                            format!("✓ {lbl}")
-                        } else {
-                            format!("  {lbl}")
-                        };
-                        if ui.button(text).clicked() {
+                        if ctx_submenu_row(ui, p, true, &text, sc) {
                             app.toggle_panel_visibility(pid);
                             close_menu = true;
                             ui.close();
                         }
                     }
                     let find_lbl = if app.show_find_replace {
-                        "✓ Find  (Ctrl+F)"
+                        "✓ Find and Replace"
                     } else {
-                        "  Find  (Ctrl+F)"
+                        "  Find and Replace"
                     };
-                    if ui.button(find_lbl).clicked() {
+                    if ctx_submenu_row(ui, p, true, find_lbl, "Ctrl+F") {
                         app.show_find_replace = !app.show_find_replace;
                         close_menu = true;
                         ui.close();
@@ -1502,7 +1552,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     },
                     "",
                 ) {
-                    app.toggle_fullscreen(ui.ctx());
+                    app.toggle_fullscreen();
                     close_menu = true;
                 }
             }
@@ -1522,13 +1572,31 @@ fn render_viewport(
     badge: &str,
 ) {
     let clip_vp = painter.with_clip_rect(viewport_rect);
-    let zoom = app.doc.zoom;
+    let page = app.doc().page();
+    let zoom = if matches!(
+        app.view_mode,
+        CanvasViewMode::TwoUp | CanvasViewMode::FourUp
+    ) {
+        let fit_w = ((viewport_rect.width() - 24.0) / page.width.max(1.0)).max(0.05);
+        let fit_h = ((viewport_rect.height() - 36.0) / page.height.max(1.0)).max(0.05);
+        app.doc().zoom.min(fit_w).min(fit_h)
+    } else {
+        app.doc().zoom
+    };
     // God view is an editing view: it deliberately exposes the whole object graph. Preview
     // remains an export-faithful rendering, so it never leaks out-of-page or hidden content.
     let god_view = app.infinite_canvas && !preview_mode;
-    let page = app.doc.page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
-    let origin: Vec2 = (viewport_rect.center() - page_size / 2.0 + app.doc.pan).to_vec2();
+    let header_reserve = if preview_mode || !matches!(app.view_mode, CanvasViewMode::Original) {
+        26.0
+    } else {
+        0.0
+    };
+    let art_center = pos2(
+        viewport_rect.center().x,
+        viewport_rect.top() + header_reserve + (viewport_rect.height() - header_reserve) * 0.5,
+    );
+    let origin: Vec2 = (art_center - page_size / 2.0 + app.doc().pan).to_vec2();
     let page_rect = Rect::from_min_size(origin.to_pos2(), page_size);
 
     if god_view {
@@ -1549,8 +1617,8 @@ fn render_viewport(
         if page.transparent_bg {
             draw_checkerboard(&clip_vp, page_rect);
         } else {
-            let bg = if preview_mode && !app.doc.optimize.transparency {
-                app.doc.optimize.matte
+            let bg = if preview_mode && !app.doc().optimize.transparency {
+                app.doc().optimize.matte
             } else {
                 page.bg_color
             };
@@ -1618,30 +1686,100 @@ fn render_viewport(
     }
 
     if !badge.is_empty() {
-        let badge_font = FontId::proportional(11.0);
-        let badge_text = elide_to_width(
-            &clip_vp,
-            badge,
-            &badge_font,
-            (viewport_rect.width() - 32.0).max(24.0),
-        );
-        let text_width = clip_vp
-            .layout_no_wrap(badge_text.clone(), badge_font.clone(), Color32::WHITE)
-            .size()
-            .x;
-        let badge_rect = Rect::from_min_size(
-            pos2(viewport_rect.left() + 8.0, viewport_rect.top() + 8.0),
-            Vec2::new(
-                (text_width + 16.0).min((viewport_rect.width() - 16.0).max(0.0)),
-                20.0,
-            ),
-        );
-        clip_vp.rect_filled(badge_rect, 3.0, Color32::from_black_alpha(175));
-        clip_vp.text(
-            badge_rect.center(),
-            Align2::CENTER_CENTER,
-            badge_text,
-            badge_font,
+        paint_viewport_badge(&clip_vp, viewport_rect, badge);
+    }
+}
+
+fn paint_viewport_badge(painter: &Painter, viewport_rect: Rect, badge: &str) {
+    let clip_vp = painter.with_clip_rect(viewport_rect);
+    let badge_font = FontId::proportional(11.0);
+    let badge_text = elide_to_width(
+        &clip_vp,
+        badge,
+        &badge_font,
+        (viewport_rect.width() - 32.0).max(24.0),
+    );
+    let text_width = clip_vp
+        .layout_no_wrap(badge_text.clone(), badge_font.clone(), Color32::WHITE)
+        .size()
+        .x;
+    let badge_rect = Rect::from_min_size(
+        pos2(viewport_rect.left() + 8.0, viewport_rect.top() + 8.0),
+        Vec2::new(
+            (text_width + 16.0).min((viewport_rect.width() - 16.0).max(0.0)),
+            20.0,
+        ),
+    );
+    clip_vp.rect_filled(badge_rect, 3.0, Color32::from_black_alpha(175));
+    clip_vp.text(
+        badge_rect.center(),
+        Align2::CENTER_CENTER,
+        badge_text,
+        badge_font,
+        Color32::WHITE,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_bitmap_alpha_shadow(
+    painter: &Painter,
+    app: &mut FireCraft,
+    at: Vec2,
+    pixels: &[u8],
+    size: Vec2,
+    pixel_size: Vec2,
+    origin: Vec2,
+    zoom: f32,
+    blur: f32,
+    color: Color32,
+    alpha: f32,
+    offset: Vec2,
+) {
+    let pw = (pixel_size.x.round() as u32).max(1);
+    let ph = (pixel_size.y.round() as u32).max(1);
+    if pixels.len() < (pw as usize).saturating_mul(ph as usize).saturating_mul(4) {
+        return;
+    }
+    let pad = (blur.clamp(0.0, 64.0) * 2.5).ceil() as u32;
+    let sw = pw.saturating_add(pad * 2).min(4096);
+    let sh = ph.saturating_add(pad * 2).min(4096);
+    let mut alpha_mask = image::GrayImage::new(sw, sh);
+    for y in 0..ph.min(sh.saturating_sub(pad)) {
+        for x in 0..pw.min(sw.saturating_sub(pad)) {
+            let a = pixels[((y * pw + x) as usize) * 4 + 3];
+            alpha_mask.put_pixel(x + pad, y + pad, image::Luma([a]));
+        }
+    }
+    let blurred = if blur > 0.1 {
+        image::imageops::blur(&alpha_mask, blur.clamp(0.1, 64.0))
+    } else {
+        alpha_mask
+    };
+    let mut shadow_rgba = vec![0u8; (sw as usize) * (sh as usize) * 4];
+    let color_a = (f32::from(color.a()) / 255.0) * alpha.clamp(0.0, 1.0);
+    for (i, luma) in blurred.as_raw().iter().enumerate() {
+        let out_a = ((f32::from(*luma) * color_a).round() as u32).min(255) as u8;
+        let base = i * 4;
+        shadow_rgba[base] = color.r();
+        shadow_rgba[base + 1] = color.g();
+        shadow_rgba[base + 2] = color.b();
+        shadow_rgba[base + 3] = out_a;
+    }
+    if let Some(tex) = FireCraft::bitmap_texture(
+        &app.ctx,
+        &mut app.textures,
+        &shadow_rgba,
+        Vec2::new(sw as f32, sh as f32),
+    ) {
+        let sx = size.x / pw as f32;
+        let sy = size.y / ph as f32;
+        let pad_doc = Vec2::new(pad as f32 * sx, pad as f32 * sy);
+        let min_s = to_screen(origin, zoom, at - pad_doc) + offset;
+        let max_s = to_screen(origin, zoom, at + size + pad_doc) + offset;
+        painter.image(
+            tex.id(),
+            Rect::from_min_max(min_s, max_s),
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
             Color32::WHITE,
         );
     }
@@ -1649,8 +1787,10 @@ fn render_viewport(
 
 /// Paints a solid, optionally expanded silhouette of `obj` for shadows and glows. Expansion is
 /// applied in document space so the falloff stays proportional at every zoom level.
+#[allow(clippy::too_many_arguments)]
 fn paint_silhouette(
     painter: &Painter,
+    app: &FireCraft,
     obj: &Obj,
     origin: Vec2,
     zoom: f32,
@@ -1732,6 +1872,36 @@ fn paint_silhouette(
                 }
             }
         }
+        Shape::Text {
+            at,
+            text,
+            size,
+            font_family,
+            ..
+        } => {
+            let p = to_screen(origin, zoom, *at) + offset;
+            let family = if app
+                .font_catalog
+                .custom_bytes
+                .contains_key(font_family.as_str())
+            {
+                egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
+            } else {
+                egui::FontFamily::Proportional
+            };
+            painter.text(
+                p,
+                Align2::LEFT_BOTTOM,
+                text,
+                FontId::new((size * zoom).max(6.0), family),
+                color,
+            );
+        }
+        Shape::Group { children } => {
+            for ch in children {
+                paint_silhouette(painter, app, ch, origin, zoom, color, expand_screen, offset);
+            }
+        }
         _ => {
             if let Some((lo, hi)) = obj.bounds() {
                 let a = to_screen(origin, zoom, lo) + offset;
@@ -1785,10 +1955,7 @@ fn paint_gradient(
     let clip = painter.clip_rect();
     for i in 0..steps {
         let t = (i as f32 + 0.5) / steps as f32;
-        let color = gradient
-            .start
-            .lerp_to_gamma(gradient.end, gradient.t_at(Vec2::new(0.5, t)))
-            .gamma_multiply(alpha);
+        let color = gradient.sample(Vec2::new(0.5, t)).gamma_multiply(alpha);
         let y0 = bounds.top() + bounds.height() * (i as f32 / steps as f32);
         let y1 = bounds.top() + bounds.height() * ((i + 1) as f32 / steps as f32) + 0.6;
         let band = Rect::from_min_max(
@@ -1819,10 +1986,7 @@ fn paint_gradient_mesh(
             (point.x - bounds.left()) / width,
             (point.y - bounds.top()) / height,
         );
-        let color = gradient
-            .start
-            .lerp_to_gamma(gradient.end, gradient.t_at(normalized))
-            .gamma_multiply(alpha);
+        let color = gradient.sample(normalized).gamma_multiply(alpha);
         mesh.colored_vertex(*point, color);
     }
     for [a, b, c] in triangles {
@@ -1930,185 +2094,9 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
     }
 }
 
-fn draw_grid(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, step: f32, _stroke: Color32) {
-    let mut screen_step = step.max(4.0) * zoom.max(0.01);
-    while screen_step < 10.0 {
-        screen_step *= 2.0;
-    }
-    let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
-    let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
-    let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
-    let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
-    let line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 68));
-    for i in first_x..=last_x {
-        let x = origin.x + i as f32 * screen_step;
-        painter.vline(x, rect.top()..=rect.bottom(), line);
-    }
-    for i in first_y..=last_y {
-        let y = origin.y + i as f32 * screen_step;
-        painter.hline(rect.left()..=rect.right(), y, line);
-    }
-}
-
-fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
-    let stroke = Stroke::new(1.0, app.palette.guide);
-    for &gy in &app.doc.page().guides_h {
-        let y = origin.y + gy * zoom;
-        if y >= rect.top() && y <= rect.bottom() {
-            painter.hline(rect.left()..=rect.right(), y, stroke);
-        }
-    }
-    for &gx in &app.doc.page().guides_v {
-        let x = origin.x + gx * zoom;
-        if x >= rect.left() && x <= rect.right() {
-            painter.vline(x, rect.top()..=rect.bottom(), stroke);
-        }
-    }
-}
-
-fn draw_rulers(
-    painter: &Painter,
-    rect: Rect,
-    origin: Vec2,
-    zoom: f32,
-    palette: crate::theme::Palette,
-    unit: crate::app::RulerUnit,
-    dpi: f32,
-) {
-    const RULER: f32 = 16.0;
-    let strip_h = Rect::from_min_max(
-        pos2(rect.left(), rect.top()),
-        pos2(rect.right(), rect.top() + RULER),
-    );
-    let strip_v = Rect::from_min_max(
-        pos2(rect.left(), rect.top()),
-        pos2(rect.left() + RULER, rect.bottom()),
-    );
-    painter.rect_filled(strip_h, 0.0, palette.panel);
-    painter.rect_filled(strip_v, 0.0, palette.panel);
-
-    let px_per_unit = unit.px_per_unit(dpi);
-    let candidates: &[f32] = match unit {
-        crate::app::RulerUnit::Pixels => &[10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0],
-        crate::app::RulerUnit::Inches => &[0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0],
-        crate::app::RulerUnit::Centimeters => &[0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0],
-        crate::app::RulerUnit::Millimeters => &[5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0],
-    };
-    let unit_step = candidates
-        .iter()
-        .copied()
-        .find(|&c| c * px_per_unit * zoom >= 42.0)
-        .unwrap_or(*candidates.last().unwrap_or(&100.0));
-    let step_px = unit_step * px_per_unit;
-    let subs = unit.subdivisions();
-    let major_line = Stroke::new(0.8, palette.text_dim);
-    let minor_line = Stroke::new(0.5, palette.text_dim.gamma_multiply(0.55));
-
-    let fmt_val = |v: f32| -> String {
-        if (v - v.round()).abs() < 0.01 {
-            format!("{:.0}", v.round())
-        } else {
-            format!("{v:.2}")
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string()
-        }
-    };
-
-    let h_painter = painter.with_clip_rect(strip_h);
-    let start_x = ((rect.left() - origin.x) / (step_px * zoom)).floor() as i64;
-    let end_x = ((rect.right() - origin.x) / (step_px * zoom)).ceil() as i64;
-    for i in start_x..=end_x {
-        let x = origin.x + i as f32 * step_px * zoom;
-        if x >= strip_h.left() + RULER && x <= strip_h.right() {
-            h_painter.vline(x, strip_h.top()..=strip_h.bottom(), major_line);
-            let label = fmt_val(i as f32 * unit_step);
-            // Skip tick labels that would clip against the right edge of the ruler strip.
-            if x + 2.0 + (label.len() as f32 * 5.2) <= strip_h.right() - 2.0 {
-                h_painter.text(
-                    pos2(x + 2.0, strip_h.top() + 1.0),
-                    Align2::LEFT_TOP,
-                    label,
-                    FontId::proportional(8.5),
-                    palette.text_dim,
-                );
-            }
-        }
-        // Fractional sub-ticks
-        if step_px * zoom >= 24.0 {
-            for s in 1..subs {
-                let sx = origin.x + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sx < strip_h.left() + RULER || sx > strip_h.right() {
-                    continue;
-                }
-                let tick_h = if s * 2 == subs {
-                    9.0
-                } else if subs == 8 && s % 2 == 0 {
-                    6.5
-                } else {
-                    4.0
-                };
-                h_painter.vline(
-                    sx,
-                    (strip_h.bottom() - tick_h)..=strip_h.bottom(),
-                    minor_line,
-                );
-            }
-        }
-    }
-
-    let v_painter = painter.with_clip_rect(strip_v);
-    let start_y = ((rect.top() - origin.y) / (step_px * zoom)).floor() as i64;
-    let end_y = ((rect.bottom() - origin.y) / (step_px * zoom)).ceil() as i64;
-    for i in start_y..=end_y {
-        let y = origin.y + i as f32 * step_px * zoom;
-        if y >= strip_v.top() + RULER && y <= strip_v.bottom() {
-            v_painter.hline(strip_v.left()..=strip_v.right(), y, major_line);
-            if y + 10.0 <= strip_v.bottom() - 2.0 {
-                v_painter.text(
-                    pos2(strip_v.left() + 2.0, y + 1.0),
-                    Align2::LEFT_TOP,
-                    fmt_val(i as f32 * unit_step),
-                    FontId::proportional(8.0),
-                    palette.text_dim,
-                );
-            }
-        }
-        if step_px * zoom >= 24.0 {
-            for s in 1..subs {
-                let sy = origin.y + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sy < strip_v.top() + RULER || sy > strip_v.bottom() {
-                    continue;
-                }
-                let tick_w = if s * 2 == subs {
-                    9.0
-                } else if subs == 8 && s % 2 == 0 {
-                    6.5
-                } else {
-                    4.0
-                };
-                painter.hline((strip_v.right() - tick_w)..=strip_v.right(), sy, minor_line);
-            }
-        }
-    }
-
-    // Top-left corner unit badge
-    let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER));
-    painter.rect_filled(corner, 0.0, palette.panel_alt);
-    painter.rect_stroke(
-        corner,
-        0.0,
-        Stroke::new(1.0, palette.stroke),
-        egui::StrokeKind::Inside,
-    );
-    painter.text(
-        corner.center(),
-        Align2::CENTER_CENTER,
-        unit.short_code(),
-        FontId::proportional(8.5),
-        palette.accent,
-    );
-}
+#[path = "canvas/grid_rulers.rs"]
+mod grid_rulers;
+use grid_rulers::*;
 
 fn draw_page(
     painter: &Painter,
@@ -2118,7 +2106,7 @@ fn draw_page(
     preview_mode: bool,
     god_view: bool,
 ) {
-    let doc = app.doc.clone();
+    let doc = app.doc().clone();
     if app.onion_skin && !preview_mode && doc.page().states.len() > 1 {
         let cur = doc.page().current_state;
         if cur > 0 {
@@ -2136,6 +2124,42 @@ fn draw_page(
         }
     }
 
+    let has_blend = !god_view
+        && doc.page().layers.iter().any(|l| {
+            l.visible
+                && !l.is_web_layer
+                && (l.blend_mode != crate::doc::BlendMode::Normal
+                    || l.objects
+                        .iter()
+                        .any(|o| o.visible && o.blend_mode != crate::doc::BlendMode::Normal))
+        });
+    if has_blend {
+        let mut comp_doc = doc.clone();
+        if !comp_doc.page().transparent_bg && preview_mode && !comp_doc.optimize.transparency {
+            let matte = comp_doc.optimize.matte;
+            comp_doc.page_mut().bg_color = matte;
+        }
+        let rgba = crate::formats::rasterize(&comp_doc);
+        let (w, h) = rgba.dimensions();
+        if let Some(tex) = FireCraft::bitmap_texture(
+            &app.ctx,
+            &mut app.textures,
+            rgba.as_raw(),
+            Vec2::new(w as f32, h as f32),
+        ) {
+            let page_rect = Rect::from_min_size(
+                origin.to_pos2(),
+                Vec2::new(doc.page().width * zoom, doc.page().height * zoom),
+            );
+            painter.image(
+                tex.id(),
+                page_rect,
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+    }
+
     for (li, layer) in doc.page().layers.iter().enumerate() {
         if !layer.visible && !god_view {
             continue;
@@ -2148,6 +2172,12 @@ fn draw_page(
         let layer_alpha = layer.opacity * if layer.visible { 1.0 } else { 0.28 };
         for (oi, obj) in layer.objects.iter().enumerate() {
             if !obj.visible && !god_view {
+                continue;
+            }
+            if has_blend && !layer.is_web_layer {
+                if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
+                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode);
+                }
                 continue;
             }
             if app.inline_text_edit_obj == Some(oi) && li == app.selected_layer {
@@ -2288,11 +2318,42 @@ fn draw_obj(
                 } => {
                     let rad = angle_deg.to_radians();
                     let offset = Vec2::new(distance * rad.cos(), distance * rad.sin()) * zoom;
-                    let steps = (blur.ceil() as i32).clamp(1, 6);
-                    for s in (1..=steps).rev() {
-                        let expand = (s as f32 / steps as f32) * blur * zoom * 0.5;
-                        let c = color.gamma_multiply(alpha / (steps as f32 * 0.9));
-                        paint_silhouette(painter, obj, origin, zoom, c, expand, offset);
+                    if let Shape::Bitmap {
+                        at,
+                        pixels,
+                        size,
+                        pixel_size,
+                    } = &obj.kind
+                    {
+                        paint_bitmap_alpha_shadow(
+                            painter,
+                            app,
+                            *at,
+                            pixels.as_slice(),
+                            *size,
+                            *pixel_size,
+                            origin,
+                            zoom,
+                            *blur,
+                            *color,
+                            alpha,
+                            offset,
+                        );
+                    } else {
+                        let steps = (*blur * 1.5).ceil().clamp(6.0, 12.0) as i32;
+                        let weights: Vec<f32> = (1..=steps)
+                            .map(|s| {
+                                let t = (s - 1) as f32 / steps.max(1) as f32;
+                                (1.0 - t * 0.85).powi(2)
+                            })
+                            .collect();
+                        let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                        for idx in (0..steps as usize).rev() {
+                            let s = idx + 1;
+                            let expand = (s as f32 / steps as f32) * blur * zoom * 0.65;
+                            let c = color.gamma_multiply((alpha * weights[idx] / w_sum) * 1.35);
+                            paint_silhouette(painter, app, obj, origin, zoom, c, expand, offset);
+                        }
                     }
                 }
                 LiveEffect::Glow {
@@ -2301,11 +2362,44 @@ fn draw_obj(
                     inner: false,
                     ..
                 } => {
-                    let steps = 4;
-                    for s in (1..=steps).rev() {
-                        let expand = (s as f32 / steps as f32) * radius * zoom * 0.6;
-                        let c = color.gamma_multiply(alpha * 0.35);
-                        paint_silhouette(painter, obj, origin, zoom, c, expand, Vec2::ZERO);
+                    if let Shape::Bitmap {
+                        at,
+                        pixels,
+                        size,
+                        pixel_size,
+                    } = &obj.kind
+                    {
+                        paint_bitmap_alpha_shadow(
+                            painter,
+                            app,
+                            *at,
+                            pixels.as_slice(),
+                            *size,
+                            *pixel_size,
+                            origin,
+                            zoom,
+                            *radius,
+                            *color,
+                            alpha,
+                            Vec2::ZERO,
+                        );
+                    } else {
+                        let steps = 8;
+                        for s in (1..=steps).rev() {
+                            let expand = (s as f32 / steps as f32) * radius * zoom * 0.6;
+                            let t = (s - 1) as f32 / steps as f32;
+                            let c = color.gamma_multiply(alpha * 0.28 * (1.0 - t * 0.75).powi(2));
+                            paint_silhouette(
+                                painter,
+                                app,
+                                obj,
+                                origin,
+                                zoom,
+                                c,
+                                expand,
+                                Vec2::ZERO,
+                            );
+                        }
                     }
                 }
                 LiveEffect::GaussianBlur { radius, .. } => {
@@ -2314,7 +2408,16 @@ fn draw_obj(
                         for s in (1..=steps).rev() {
                             let expand = (s as f32 / steps as f32) * radius * zoom * 0.45;
                             let c = blur_fill.gamma_multiply(0.22 / steps as f32);
-                            paint_silhouette(painter, obj, origin, zoom, c, expand, Vec2::ZERO);
+                            paint_silhouette(
+                                painter,
+                                app,
+                                obj,
+                                origin,
+                                zoom,
+                                c,
+                                expand,
+                                Vec2::ZERO,
+                            );
                         }
                     }
                 }
@@ -2437,18 +2540,45 @@ fn draw_obj(
             ..
         } => {
             let p = to_screen(origin, zoom, *at);
-            let family = if app.font_catalog.custom_bytes.contains_key(font_family.as_str()) {
+            let family = if app
+                .font_catalog
+                .custom_bytes
+                .contains_key(font_family.as_str())
+            {
                 egui::FontFamily::Name(std::sync::Arc::from(font_family.as_str()))
             } else {
                 egui::FontFamily::Proportional
             };
-            painter.text(
-                p,
-                Align2::LEFT_BOTTOM,
-                text,
-                FontId::new((size * zoom).max(6.0), family),
-                fill.unwrap_or(Color32::BLACK),
-            );
+            let font_id = FontId::new((size * zoom).max(6.0), family);
+            let text_align = match obj.text_style.align {
+                crate::doc::TextAlign::Left => Align2::LEFT_BOTTOM,
+                crate::doc::TextAlign::Center => Align2::CENTER_BOTTOM,
+                crate::doc::TextAlign::Right => Align2::RIGHT_BOTTOM,
+            };
+            if obj.stroke.is_some() && stroke.a() > 0 && obj.width > 0.0 {
+                let r = (obj.width * zoom * 0.5).clamp(0.75, 6.0);
+                for k in 0..8 {
+                    let ang = (k as f32) * std::f32::consts::TAU / 8.0;
+                    let dp = Vec2::new(ang.cos() * r, ang.sin() * r);
+                    painter.text(p + dp, text_align, text, font_id.clone(), stroke);
+                }
+            }
+            let text_col = if let Some(fill_col) = fill {
+                fill_col
+            } else if obj.stroke.is_none() {
+                Color32::BLACK
+            } else {
+                Color32::TRANSPARENT
+            };
+            let galley = painter.text(p, text_align, text, font_id, text_col);
+            if obj.text_style.underline && !text.is_empty() {
+                let y_line = galley.bottom() - (size * zoom * 0.08).max(1.0);
+                let u_stroke = Stroke::new((size * zoom * 0.06).max(1.0), text_col);
+                painter.line_segment(
+                    [pos2(galley.left(), y_line), pos2(galley.right(), y_line)],
+                    u_stroke,
+                );
+            }
         }
         Shape::Gradient {
             min,
@@ -2460,7 +2590,29 @@ fn draw_obj(
             let a = to_screen(origin, zoom, *min);
             let b = to_screen(origin, zoom, *max);
             let r = Rect::from_min_max(a.min(b), a.max(b));
-            if *radial {
+            if let Some(grad) = obj.gradient {
+                let grid = 14usize;
+                let mut pts = Vec::with_capacity((grid + 1) * (grid + 1));
+                let mut tris = Vec::with_capacity(grid * grid * 2);
+                for gy in 0..=grid {
+                    let fy = gy as f32 / grid as f32;
+                    for gx in 0..=grid {
+                        let fx = gx as f32 / grid as f32;
+                        pts.push(pos2(r.left() + r.width() * fx, r.top() + r.height() * fy));
+                    }
+                }
+                for gy in 0..grid {
+                    for gx in 0..grid {
+                        let i0 = gy * (grid + 1) + gx;
+                        let i1 = i0 + 1;
+                        let i2 = i0 + (grid + 1);
+                        let i3 = i2 + 1;
+                        tris.push([i0, i1, i3]);
+                        tris.push([i0, i3, i2]);
+                    }
+                }
+                paint_gradient_mesh(painter, r, &pts, &tris, grad, alpha);
+            } else if *radial {
                 // Concentric circles must stay inside the object: without this clip a radial
                 // gradient paints a disc over neighbouring objects and outside page bounds.
                 let radial_painter = painter.with_clip_rect(r.intersect(painter.clip_rect()));
@@ -2644,34 +2796,78 @@ fn draw_obj(
                     color,
                     ..
                 } => {
-                    let band = ((*distance + *blur * 0.5) * zoom).clamp(1.0, base_rect.width().min(base_rect.height()) * 0.35);
-                    let inset_c = color.gamma_multiply(alpha * 0.55);
-                    match &obj.kind {
-                        Shape::Ellipse { .. } => {
-                            painter.circle_stroke(
-                                base_rect.center(),
-                                (base_rect.width().min(base_rect.height()) * 0.5 - band * 0.5).max(1.0),
-                                Stroke::new(band, inset_c),
-                            );
-                        }
-                        Shape::Rect { corner_radius, .. } => {
-                            let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
-                            painter.rect_stroke(
-                                base_rect.shrink(band * 0.5),
-                                cr,
-                                Stroke::new(band, inset_c),
-                                egui::StrokeKind::Middle,
-                            );
-                        }
-                        _ => {
-                            painter.line_segment(
-                                [base_rect.left_top(), base_rect.right_top()],
-                                Stroke::new(band, inset_c),
-                            );
-                            painter.line_segment(
-                                [base_rect.left_top(), base_rect.left_bottom()],
-                                Stroke::new(band, inset_c),
-                            );
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.42;
+                    let total_band = ((*distance + *blur * 0.75) * zoom).clamp(1.0, max_band);
+                    let steps = 12usize;
+                    let weights: Vec<f32> = (0..steps)
+                        .map(|s| {
+                            let t = s as f32 / (steps - 1).max(1) as f32;
+                            (1.0 - t * 0.85).powi(2)
+                        })
+                        .collect();
+                    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                    for (s, &weight) in weights.iter().enumerate() {
+                        let frac = (s + 1) as f32 / steps as f32;
+                        let w = (total_band * frac).max(1.0);
+                        let inset_c = color.gamma_multiply((alpha * 0.65 * weight / w_sum) * 1.4);
+                        match &obj.kind {
+                            Shape::Ellipse { .. } => {
+                                let rx = (base_rect.width() * 0.5 - w * 0.5).max(1.0);
+                                let ry = (base_rect.height() * 0.5 - w * 0.5).max(1.0);
+                                let c = base_rect.center();
+                                let pts: Vec<Pos2> = (0..48)
+                                    .map(|i| {
+                                        let a = i as f32 / 48.0 * std::f32::consts::TAU;
+                                        pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
+                                    })
+                                    .collect();
+                                painter.add(egui::Shape::closed_line(pts, Stroke::new(w, inset_c)));
+                            }
+                            Shape::Rect { corner_radius, .. } => {
+                                let max_cr = base_rect.width().min(base_rect.height()) * 0.5;
+                                let cr = (*corner_radius * zoom).clamp(0.0, max_cr);
+                                painter.rect_stroke(
+                                    base_rect,
+                                    cr,
+                                    Stroke::new(w, inset_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            Shape::Path {
+                                points,
+                                closed: true,
+                                handles,
+                            } => {
+                                let flat =
+                                    crate::geometry::flatten_path(points, handles, true, 1.0);
+                                if flat.len() >= 3 {
+                                    let c = flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p)
+                                        / flat.len() as f32;
+                                    let inset_pts: Vec<Pos2> = flat
+                                        .iter()
+                                        .map(|&pt| {
+                                            let dir = (c - pt).normalized();
+                                            to_screen(
+                                                origin,
+                                                zoom,
+                                                pt + dir * (w * 0.5 / zoom.max(0.1)),
+                                            )
+                                        })
+                                        .collect();
+                                    painter.add(egui::Shape::closed_line(
+                                        inset_pts,
+                                        Stroke::new(w, inset_c),
+                                    ));
+                                }
+                            }
+                            _ => {
+                                painter.rect_stroke(
+                                    base_rect,
+                                    0.0,
+                                    Stroke::new(w, inset_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
                         }
                     }
                 }
@@ -2681,32 +2877,51 @@ fn draw_obj(
                     inner: true,
                     ..
                 } => {
-                    let bw = (*radius * zoom * 0.5).clamp(1.0, base_rect.width().min(base_rect.height()) * 0.3);
-                    let glow_c = color.gamma_multiply(alpha * 0.45);
-                    match &obj.kind {
-                        Shape::Ellipse { .. } => {
-                            painter.circle_stroke(
-                                base_rect.center(),
-                                (base_rect.width().min(base_rect.height()) * 0.5 - bw * 0.5).max(1.0),
-                                Stroke::new(bw, glow_c),
-                            );
-                        }
-                        Shape::Rect { corner_radius, .. } => {
-                            let cr = (*corner_radius * zoom).min(base_rect.width() * 0.5);
-                            painter.rect_stroke(
-                                base_rect.shrink(bw * 0.5),
-                                cr,
-                                Stroke::new(bw, glow_c),
-                                egui::StrokeKind::Middle,
-                            );
-                        }
-                        _ => {
-                            painter.rect_stroke(
-                                base_rect.shrink(bw * 0.5),
-                                0.0,
-                                Stroke::new(bw, glow_c),
-                                egui::StrokeKind::Middle,
-                            );
+                    let max_band = base_rect.width().min(base_rect.height()) * 0.35;
+                    let total_bw = (*radius * zoom * 0.85).clamp(1.0, max_band);
+                    let steps = 10usize;
+                    let weights: Vec<f32> = (0..steps)
+                        .map(|s| {
+                            let t = s as f32 / (steps - 1).max(1) as f32;
+                            (1.0 - t * 0.85).powi(2)
+                        })
+                        .collect();
+                    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+                    for (s, &weight) in weights.iter().enumerate() {
+                        let frac = (s + 1) as f32 / steps as f32;
+                        let bw = (total_bw * frac).max(1.0);
+                        let glow_c = color.gamma_multiply((alpha * 0.55 * weight / w_sum) * 1.4);
+                        match &obj.kind {
+                            Shape::Ellipse { .. } => {
+                                let rx = (base_rect.width() * 0.5 - bw * 0.5).max(1.0);
+                                let ry = (base_rect.height() * 0.5 - bw * 0.5).max(1.0);
+                                let c = base_rect.center();
+                                let pts: Vec<Pos2> = (0..48)
+                                    .map(|i| {
+                                        let a = i as f32 / 48.0 * std::f32::consts::TAU;
+                                        pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
+                                    })
+                                    .collect();
+                                painter.add(egui::Shape::closed_line(pts, Stroke::new(bw, glow_c)));
+                            }
+                            Shape::Rect { corner_radius, .. } => {
+                                let max_cr = base_rect.width().min(base_rect.height()) * 0.5;
+                                let cr = (*corner_radius * zoom).clamp(0.0, max_cr);
+                                painter.rect_stroke(
+                                    base_rect,
+                                    cr,
+                                    Stroke::new(bw, glow_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            _ => {
+                                painter.rect_stroke(
+                                    base_rect,
+                                    0.0,
+                                    Stroke::new(bw, glow_c),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
                         }
                     }
                 }
@@ -2742,7 +2957,13 @@ fn draw_obj(
                             star_inner,
                             angle_rad,
                         } => {
-                            let verts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                            let verts = Obj::polygon_vertices(
+                                *center,
+                                *radius,
+                                *sides,
+                                *star_inner,
+                                *angle_rad,
+                            );
                             for i in 0..verts.len() {
                                 let v0 = to_screen(origin, zoom, verts[i]);
                                 let v1 = to_screen(origin, zoom, verts[(i + 1) % verts.len()]);
@@ -2752,10 +2973,22 @@ fn draw_obj(
                             }
                         }
                         _ => {
-                            painter.line_segment([base_rect.left_top(), base_rect.right_top()], Stroke::new(bw, hl));
-                            painter.line_segment([base_rect.left_top(), base_rect.left_bottom()], Stroke::new(bw, hl));
-                            painter.line_segment([base_rect.left_bottom(), base_rect.right_bottom()], Stroke::new(bw, sh));
-                            painter.line_segment([base_rect.right_top(), base_rect.right_bottom()], Stroke::new(bw, sh));
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.right_top()],
+                                Stroke::new(bw, hl),
+                            );
+                            painter.line_segment(
+                                [base_rect.left_top(), base_rect.left_bottom()],
+                                Stroke::new(bw, hl),
+                            );
+                            painter.line_segment(
+                                [base_rect.left_bottom(), base_rect.right_bottom()],
+                                Stroke::new(bw, sh),
+                            );
+                            painter.line_segment(
+                                [base_rect.right_top(), base_rect.right_bottom()],
+                                Stroke::new(bw, sh),
+                            );
                         }
                     }
                 }
@@ -2766,7 +2999,7 @@ fn draw_obj(
 
     // Selection handles (8-point resize box for every selected object in `selected_set`)
     if !preview_mode
-        && matches!(app.tool, Tool::Select | Tool::Scale)
+        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
             || app
                 .selected_extra_layers
@@ -2807,62 +3040,139 @@ fn draw_obj(
                 Stroke::new(1.2, Color32::from_rgb(32, 24, 12)),
             ));
         }
-        if app.tool == Tool::Subselect
-            && let Shape::Path {
-                points, handles, ..
-            } = &obj.kind
-        {
-            for (node_idx, p) in points.iter().enumerate() {
-                let handle = handles.get(node_idx).copied().unwrap_or_default();
-                let sp = to_screen(origin, zoom, *p);
-                if app.selected_path_nodes.contains(&node_idx) {
-                    for offset in [handle.incoming, handle.outgoing] {
-                        if offset.length_sq() <= f32::EPSILON {
-                            continue;
-                        }
-                        let control = to_screen(origin, zoom, *p + offset);
-                        painter
-                            .line_segment([sp, control], Stroke::new(1.0, app.palette.selection));
-                        let hr = Rect::from_center_size(control, Vec2::splat(6.0));
-                        painter.rect_filled(hr, 0.0, app.palette.panel);
-                        painter.rect_stroke(
-                            hr,
-                            0.0,
-                            Stroke::new(1.0, app.palette.selection),
-                            egui::StrokeKind::Middle,
-                        );
+    }
+
+    // Subselection tool: contour-hugging selection outline + draggable path/line anchor points
+    if !preview_mode
+        && app.tool == Tool::Subselect
+        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+            || app
+                .selected_extra_layers
+                .contains(&(layer_index, obj_index)))
+    {
+        match &obj.kind {
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            } => {
+                let flat = crate::geometry::flatten_path(points, handles, *closed, 0.75);
+                if flat.len() >= 2 {
+                    let screen_pts: Vec<Pos2> =
+                        flat.iter().map(|&p| to_screen(origin, zoom, p)).collect();
+                    if *closed {
+                        painter.add(egui::Shape::closed_line(
+                            screen_pts,
+                            Stroke::new(1.2, app.palette.selection),
+                        ));
+                    } else {
+                        painter.add(egui::Shape::line(
+                            screen_pts,
+                            Stroke::new(1.2, app.palette.selection),
+                        ));
                     }
                 }
-                let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
-                let color = if app.selected_path_nodes.contains(&node_idx) {
-                    app.palette.selection
-                } else {
-                    app.palette.accent
-                };
-                painter.rect_filled(nr, 1.0, color);
-                painter.rect_stroke(
-                    nr,
-                    1.0,
-                    Stroke::new(1.0, Color32::WHITE),
-                    egui::StrokeKind::Middle,
-                );
+                for (node_idx, p) in points.iter().enumerate() {
+                    let handle = handles.get(node_idx).copied().unwrap_or_default();
+                    let sp = to_screen(origin, zoom, *p);
+                    if app.selected_path_nodes.contains(&node_idx) {
+                        for offset in [handle.incoming, handle.outgoing] {
+                            if offset.length_sq() <= f32::EPSILON {
+                                continue;
+                            }
+                            let control = to_screen(origin, zoom, *p + offset);
+                            painter.line_segment(
+                                [sp, control],
+                                Stroke::new(1.0, app.palette.selection),
+                            );
+                            let hr = Rect::from_center_size(control, Vec2::splat(6.0));
+                            painter.rect_filled(hr, 0.0, app.palette.panel);
+                            painter.rect_stroke(
+                                hr,
+                                0.0,
+                                Stroke::new(1.0, app.palette.selection),
+                                egui::StrokeKind::Middle,
+                            );
+                        }
+                    }
+                    let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                    let color = if app.selected_path_nodes.contains(&node_idx) {
+                        app.palette.selection
+                    } else {
+                        Color32::WHITE
+                    };
+                    painter.rect_filled(nr, 1.0, color);
+                    painter.rect_stroke(
+                        nr,
+                        1.0,
+                        Stroke::new(1.2, app.palette.selection),
+                        egui::StrokeKind::Middle,
+                    );
+                }
+            }
+            Shape::Line { a, b } => {
+                let sa = to_screen(origin, zoom, *a);
+                let sb = to_screen(origin, zoom, *b);
+                painter.line_segment([sa, sb], Stroke::new(1.2, app.palette.selection));
+                for (node_idx, sp) in [(0usize, sa), (1usize, sb)] {
+                    let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+                    let color = if app.selected_path_nodes.contains(&node_idx) {
+                        app.palette.selection
+                    } else {
+                        Color32::WHITE
+                    };
+                    painter.rect_filled(nr, 1.0, color);
+                    painter.rect_stroke(
+                        nr,
+                        1.0,
+                        Stroke::new(1.2, app.palette.selection),
+                        egui::StrokeKind::Middle,
+                    );
+                }
+            }
+            _ => {
+                if let Some((lo, hi)) = obj.bounds() {
+                    let a = to_screen(origin, zoom, lo);
+                    let b = to_screen(origin, zoom, hi);
+                    let sel = Rect::from_min_max(a.min(b), a.max(b));
+                    painter.rect_stroke(
+                        sel,
+                        0.0,
+                        Stroke::new(1.0, app.palette.selection),
+                        egui::StrokeKind::Middle,
+                    );
+                }
             }
         }
     }
 
+    let active_grad = obj.gradient.or_else(|| match &obj.kind {
+        Shape::Gradient { from, to, .. } => Some(GradientFill::new(*from, *to)),
+        _ => None,
+    });
     if !preview_mode
-        && app.tool == Tool::Gradient
         && app.selected_layer == layer_index
         && app.is_selected(obj_index)
-        && let Some(gradient) = obj.gradient
+        && let Some(gradient) = active_grad
         && let Some((start, end)) = gradient_handle_points(obj, gradient)
     {
         let start_screen = to_screen(origin, zoom, start);
         let end_screen = to_screen(origin, zoom, end);
         painter.line_segment(
             [start_screen, end_screen],
+            Stroke::new(2.0, Color32::BLACK.gamma_multiply(0.45)),
+        );
+        painter.line_segment(
+            [start_screen, end_screen],
             Stroke::new(1.5, app.palette.accent),
         );
+        let stop_count = gradient.active_stop_count();
+        for si in 1..stop_count.saturating_sub(1) {
+            let stop = gradient.stop_at(si);
+            let pt = start_screen.lerp(end_screen, stop.offset);
+            painter.circle_filled(pt, 4.0, Color32::WHITE);
+            painter.circle_filled(pt, 2.5, stop.color);
+        }
         for (point, color) in [(start_screen, gradient.start), (end_screen, gradient.end)] {
             painter.circle_filled(point, 6.0, Color32::WHITE);
             painter.circle_filled(point, 4.0, color);
@@ -2885,6 +3195,9 @@ pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
 }
 
 pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
+    if let Some(smart) = &obj.smart_shape {
+        return Some((2, smart.handle_pos()));
+    }
     match &obj.kind {
         Shape::Rect {
             min,
@@ -2912,199 +3225,9 @@ pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
     }
 }
 
-/// The editable endpoint selected by the Gradient tool.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GradientHandle {
-    Start,
-    End,
-}
-
-pub fn gradient_handle_positions(app: &FireCraft) -> Option<(Vec2, Vec2)> {
-    let obj = app.selected_object()?;
-    gradient_handle_points(&obj, obj.gradient?)
-}
-
-pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<GradientHandle> {
-    let (start, end) = gradient_handle_positions(app)?;
-    let tolerance = 8.0 / app.doc.zoom.max(0.1);
-    let start_distance = (start - doc_pos).length();
-    let end_distance = (end - doc_pos).length();
-    let start_hit = start_distance <= tolerance;
-    let end_hit = end_distance <= tolerance;
-    match (start_hit, end_hit) {
-        (true, true) if start_distance <= end_distance => Some(GradientHandle::Start),
-        (true, true) => Some(GradientHandle::End),
-        (true, false) => Some(GradientHandle::Start),
-        (false, true) => Some(GradientHandle::End),
-        (false, false) => None,
-    }
-}
-
-/// Check if `doc_pos` hits the CS6 amber diamond Auto Shape control handle.
-pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
-    let idx = app.selected?;
-    let obj = app
-        .doc
-        .page()
-        .layers
-        .get(app.selected_layer)
-        .and_then(|l| l.objects.get(idx))?;
-    let (kind_id, h_pos) = auto_handle_for(obj)?;
-    let tol = 9.0 / app.doc.zoom.max(0.1);
-    if (h_pos - doc_pos).length() <= tol {
-        Some(kind_id)
-    } else {
-        None
-    }
-}
-
-/// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
-pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
-    let idx = app.selected?;
-    let obj = app
-        .doc
-        .page()
-        .layers
-        .get(app.selected_layer)
-        .and_then(|l| l.objects.get(idx))?;
-    let (lo, hi) = obj.bounds()?;
-    let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
-    let tol = 7.0 / app.doc.zoom.max(0.1);
-    for (i, h) in selection_handles(sel).iter().enumerate() {
-        if (h.to_vec2() - doc_pos).length() <= tol {
-            return Some(i);
-        }
-    }
-    None
-}
-
-/// Return the closest editable cubic control handle on the selected path. Incoming handles are
-/// reported as `true`; outgoing handles are `false`.
-pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, bool)> {
-    let obj = app.selected_object()?;
-    let Shape::Path {
-        points, handles, ..
-    } = &obj.kind
-    else {
-        return None;
-    };
-    let tolerance = 9.0 / app.doc.zoom.max(0.1);
-    let mut best: Option<(usize, bool, f32)> = None;
-    for (index, (anchor, handle)) in points.iter().zip(handles).enumerate() {
-        for (incoming, offset) in [(true, handle.incoming), (false, handle.outgoing)] {
-            if offset.length_sq() <= f32::EPSILON {
-                continue;
-            }
-            let distance_sq = (*anchor + offset - doc_pos).length_sq();
-            if distance_sq <= tolerance * tolerance
-                && best.is_none_or(|(_, _, best_distance)| distance_sq < best_distance)
-            {
-                best = Some((index, incoming, distance_sq));
-            }
-        }
-    }
-    best.map(|(index, incoming, _)| (index, incoming))
-}
-
-pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
-    let doc = &app.doc;
-    for (li, layer) in doc.page().layers.iter().enumerate().rev() {
-        if !layer.visible || layer.locked {
-            continue;
-        }
-        if layer.is_web_layer && !app.show_slices {
-            continue;
-        }
-        for (oi, obj) in layer.objects.iter().enumerate().rev() {
-            if !obj.visible || obj.locked {
-                continue;
-            }
-            if hit_obj(obj, p) {
-                return Some((li, oi));
-            }
-        }
-    }
-    None
-}
-
-fn hit_obj(obj: &Obj, p: Vec2) -> bool {
-    match &obj.kind {
-        Shape::Rect { min, max, .. }
-        | Shape::Gradient { min, max, .. }
-        | Shape::Slice { min, max, .. } => {
-            let lo = min.min(*max);
-            let hi = min.max(*max);
-            p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y
-        }
-        Shape::Ellipse { center, radius, .. } => {
-            let rx = radius.x.abs().max(0.001);
-            let ry = radius.y.abs().max(0.001);
-            let dx = (p.x - center.x) / rx;
-            let dy = (p.y - center.y) / ry;
-            dx * dx + dy * dy <= 1.0
-        }
-        Shape::Polygon { center, radius, .. } => (p - *center).length() <= radius.max(4.0),
-        Shape::Line { a, b } => {
-            let dir = *b - *a;
-            let len2 = dir.length_sq();
-            if len2 <= f32::EPSILON {
-                return (*a - p).length() < 6.0;
-            }
-            let t = ((p - *a).dot(dir) / len2).clamp(0.0, 1.0);
-            let proj = *a + dir * t;
-            (proj - p).length() < 6.0
-        }
-        Shape::Path {
-            points,
-            closed,
-            handles,
-        } => {
-            let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.5);
-            if *closed
-                && (obj.fill.is_some_and(|color| color.a() > 0) || obj.gradient.is_some())
-                && obj
-                    .path_triangulation_cache
-                    .triangulate(&path_points)
-                    .is_some()
-                && point_in_polygon(&path_points, p)
-            {
-                return true;
-            }
-            let segment_count = if *closed {
-                path_points.len()
-            } else {
-                path_points.len().saturating_sub(1)
-            };
-            for index in 0..segment_count {
-                let a = path_points[index];
-                let b = path_points[(index + 1) % path_points.len()];
-                let dir = b - a;
-                let len2 = dir.length_sq();
-                if len2 <= f32::EPSILON {
-                    continue;
-                }
-                let t = ((p - a).dot(dir) / len2).clamp(0.0, 1.0);
-                let proj = a + dir * t;
-                if (proj - p).length() < 6.0 {
-                    return true;
-                }
-            }
-            false
-        }
-        Shape::Text { at, text, size, .. } => {
-            let w = crate::doc::text_width(text, *size);
-            p.x >= at.x && p.x <= at.x + w && p.y >= at.y - size * 1.2 && p.y <= at.y
-        }
-        Shape::Bitmap { at, size, .. } => {
-            p.x >= at.x && p.x <= at.x + size.x && p.y >= at.y && p.y <= at.y + size.y
-        }
-        Shape::SymbolInstance { at, scale, .. } => {
-            let s = Vec2::new(64.0 * scale.x.abs(), 64.0 * scale.y.abs());
-            p.x >= at.x && p.x <= at.x + s.x && p.y >= at.y && p.y <= at.y + s.y
-        }
-        Shape::Group { children } => children.iter().any(|ch| hit_obj(ch, p)),
-    }
-}
+#[path = "canvas/hit_test.rs"]
+pub mod hit_test;
+pub use hit_test::*;
 
 pub fn tool_button(
     ui: &mut egui::Ui,
@@ -3147,874 +3270,5 @@ pub fn tool_button(
 pub type TextureCache = std::collections::HashMap<(u64, usize, usize), TextureHandle>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::doc::{Document, Layer, Page, PathHandles};
-
-    #[test]
-    fn pen_preview_uses_the_last_anchor_outgoing_handle() {
-        let nodes = [Vec2::ZERO, Vec2::new(100.0, 0.0)];
-        let handles = [
-            PathHandles::default(),
-            PathHandles {
-                incoming: Vec2::ZERO,
-                outgoing: Vec2::new(0.0, 120.0),
-            },
-        ];
-
-        let preview = pen_preview_points(&nodes, &handles, Some(Vec2::new(200.0, 0.0)), 0.25);
-
-        assert!(
-            preview.iter().any(|point| point.y > 20.0),
-            "the live segment after a dragged tangent should curve before the next anchor is placed; got {preview:?}"
-        );
-    }
-
-    fn app_with_objects(objects: Vec<Obj>) -> FireCraft {
-        let mut app = FireCraft::new(None);
-        let mut page = Page::new("Hit testing", 200.0, 200.0);
-        page.layers = vec![Layer::new("Artwork"), Layer::web_layer()];
-        page.layers[0].objects = objects;
-        app.doc = Document::new(200.0, 200.0);
-        app.doc.pages = vec![page];
-        app.selected_layer = 0;
-        app
-    }
-
-    fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Obj {
-        Obj::new(
-            Shape::Rect {
-                min: Vec2::new(x0, y0),
-                max: Vec2::new(x1, y1),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::WHITE),
-            None,
-        )
-    }
-
-    fn render_bitmap_ids(app: &mut FireCraft) -> Vec<(Rect, egui::TextureId)> {
-        let ctx = app.ctx.clone();
-        let objects = app.doc.page().layers[0].objects.clone();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            for (index, object) in objects.iter().enumerate() {
-                draw_obj(
-                    ui.painter(),
-                    app,
-                    object,
-                    Vec2::ZERO,
-                    1.0,
-                    1.0,
-                    (0, index),
-                    false,
-                );
-            }
-        });
-        let rendered = output
-            .shapes
-            .iter()
-            .filter_map(|clipped| match &clipped.shape {
-                egui::Shape::Mesh(mesh) => Some((mesh.calc_bounds(), mesh.texture_id)),
-                _ => None,
-            })
-            .collect();
-        output.textures_delta.clear();
-        rendered
-    }
-
-    fn mesh_covers_point(mesh: &egui::Mesh, point: Pos2) -> bool {
-        let cross = |a: Vec2, b: Vec2| a.x * b.y - a.y * b.x;
-        let (triangles, _) = mesh.indices.as_chunks::<3>();
-        triangles.iter().any(|&[a_index, b_index, c_index]| {
-            let a = mesh.vertices[a_index as usize].pos;
-            let b = mesh.vertices[b_index as usize].pos;
-            let c = mesh.vertices[c_index as usize].pos;
-            let ab = cross(b - a, point - a);
-            let bc = cross(c - b, point - b);
-            let ca = cross(a - c, point - c);
-            (ab >= -0.001 && bc >= -0.001 && ca >= -0.001)
-                || (ab <= 0.001 && bc <= 0.001 && ca <= 0.001)
-        })
-    }
-
-    fn rendered_path_fill_mesh(object: Obj) -> egui::Mesh {
-        let mut app = app_with_objects(vec![object.clone()]);
-        let ctx = app.ctx.clone();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            draw_obj(
-                ui.painter(),
-                &mut app,
-                &object,
-                Vec2::ZERO,
-                1.0,
-                1.0,
-                (0, 0),
-                false,
-            );
-        });
-        let mesh = output
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Mesh(mesh) => Some(mesh.as_ref().clone()),
-                _ => None,
-            });
-        output.textures_delta.clear();
-        mesh.expect("closed paths with fills should render as a triangulated mesh")
-    }
-
-    fn concave_l_path(gradient: Option<GradientFill>) -> Obj {
-        let mut object = Obj::new(
-            Shape::Path {
-                points: vec![
-                    Vec2::new(10.0, 10.0),
-                    Vec2::new(50.0, 10.0),
-                    Vec2::new(50.0, 20.0),
-                    Vec2::new(20.0, 20.0),
-                    Vec2::new(20.0, 50.0),
-                    Vec2::new(10.0, 50.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            Some(Color32::from_rgb(230, 110, 30)),
-            Some(Color32::BLACK),
-        );
-        object.gradient = gradient;
-        object
-    }
-
-    #[test]
-    fn concave_closed_path_solid_fill_leaves_the_notch_unpainted() {
-        let mesh = rendered_path_fill_mesh(concave_l_path(None));
-        assert!(mesh_covers_point(&mesh, pos2(15.0, 15.0)));
-        assert!(
-            !mesh_covers_point(&mesh, pos2(40.0, 40.0)),
-            "the concave notch must remain transparent instead of being filled by a convex hull"
-        );
-    }
-
-    #[test]
-    fn concave_closed_path_gradient_leaves_the_notch_unpainted() {
-        let gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-        let mesh = rendered_path_fill_mesh(concave_l_path(Some(gradient)));
-        assert!(mesh_covers_point(&mesh, pos2(15.0, 15.0)));
-        assert!(
-            !mesh_covers_point(&mesh, pos2(40.0, 40.0)),
-            "gradient triangles must follow the path contour and leave its notch transparent"
-        );
-    }
-
-    #[test]
-    fn concave_closed_path_hit_testing_ignores_the_empty_notch() {
-        let app = app_with_objects(vec![concave_l_path(None)]);
-        assert_eq!(hit_test(&app, Vec2::new(15.0, 15.0)), Some((0, 0)));
-        assert_eq!(
-            hit_test(&app, Vec2::new(40.0, 40.0)),
-            None,
-            "path hit testing must respect the contour instead of its rectangular bounds"
-        );
-    }
-
-    #[test]
-    fn coordinate_conversion_and_resize_handle_order_are_stable() {
-        assert_eq!(
-            to_screen(Vec2::new(10.0, 20.0), 2.0, Vec2::new(3.0, 4.0)),
-            pos2(16.0, 28.0)
-        );
-        let handles = selection_handles(Rect::from_min_max(pos2(0.0, 0.0), pos2(20.0, 10.0)));
-        assert_eq!(
-            handles,
-            [
-                pos2(0.0, 0.0),
-                pos2(10.0, 0.0),
-                pos2(20.0, 0.0),
-                pos2(20.0, 5.0),
-                pos2(20.0, 10.0),
-                pos2(10.0, 10.0),
-                pos2(0.0, 10.0),
-                pos2(0.0, 5.0),
-            ]
-        );
-    }
-
-    #[test]
-    fn auto_shape_handles_are_specific_to_rectangles_and_polygons() {
-        let rectangle = rect(10.0, 20.0, 110.0, 80.0);
-        let (kind, point) = auto_handle_for(&rectangle).unwrap();
-        assert_eq!(kind, 0);
-        assert_eq!(point, Vec2::new(20.0, 30.0));
-
-        let star = Obj::new(
-            Shape::Polygon {
-                center: Vec2::new(50.0, 50.0),
-                radius: 20.0,
-                sides: 5,
-                star_inner: 0.5,
-                angle_rad: 0.0,
-            },
-            None,
-            None,
-        );
-        let (kind, point) = auto_handle_for(&star).unwrap();
-        assert_eq!(kind, 1);
-        assert!((point - Vec2::new(50.0, 50.0) - Vec2::new(0.5, 0.0) * 20.0).length() > 0.0);
-        assert_eq!(
-            auto_handle_for(&Obj::new(
-                Shape::Line {
-                    a: Vec2::ZERO,
-                    b: Vec2::splat(1.0),
-                },
-                None,
-                None
-            )),
-            None
-        );
-    }
-
-    #[test]
-    fn selected_star_uses_a_seamless_fill_mesh_without_transform_box_in_shape_tool() {
-        let mut app = app_with_objects(vec![Obj::new(
-            Shape::Polygon {
-                center: Vec2::new(50.0, 50.0),
-                radius: 30.0,
-                sides: 5,
-                star_inner: 0.45,
-                angle_rad: 0.0,
-            },
-            Some(Color32::from_rgb(240, 120, 30)),
-            None,
-        )]);
-        app.selected = Some(0);
-        app.tool = Tool::Star;
-        let star = app.doc.page().layers[0].objects[0].clone();
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            draw_obj(
-                ui.painter(),
-                &mut app,
-                &star,
-                Vec2::ZERO,
-                1.0,
-                1.0,
-                (0, 0),
-                false,
-            );
-        });
-        assert!(
-            output
-                .shapes
-                .iter()
-                .any(|clipped| matches!(clipped.shape, egui::Shape::Mesh(_))),
-            "concave star fill must use one shared-edge triangle mesh"
-        );
-        assert!(
-            output.shapes.iter().all(|clipped| !matches!(
-                clipped.shape,
-                egui::Shape::Rect(_) | egui::Shape::Circle(_)
-            )),
-            "drawing with the Star tool should not leave a selection box or handles"
-        );
-        output.textures_delta.clear();
-    }
-
-    #[test]
-    fn gradient_fill_mesh_uses_its_editable_axis_endpoints() {
-        let mut object = rect(0.0, 0.0, 100.0, 80.0);
-        let mut gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-        gradient.start_pos = Vec2::new(0.0, 0.5);
-        gradient.end_pos = Vec2::new(1.0, 0.5);
-        object.gradient = Some(gradient);
-        let mut app = app_with_objects(vec![object.clone()]);
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            draw_obj(
-                ui.painter(),
-                &mut app,
-                &object,
-                Vec2::ZERO,
-                1.0,
-                1.0,
-                (0, 0),
-                false,
-            );
-        });
-        let mesh = output
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Mesh(mesh) => Some(mesh),
-                _ => None,
-            })
-            .expect("gradient fills render through a colored mesh");
-        let left = mesh
-            .vertices
-            .iter()
-            .min_by(|a, b| a.pos.x.total_cmp(&b.pos.x))
-            .unwrap();
-        let right = mesh
-            .vertices
-            .iter()
-            .max_by(|a, b| a.pos.x.total_cmp(&b.pos.x))
-            .unwrap();
-        assert_eq!(left.color, Color32::BLACK);
-        assert_eq!(right.color, Color32::WHITE);
-        assert!(
-            mesh.vertices.len() >= 5,
-            "rounded rectangle adds corner samples"
-        );
-        output.textures_delta.clear();
-    }
-
-    #[test]
-    fn bitmap_rendering_keeps_each_image_texture_after_hotkey_reorder() {
-        let bitmap = |at: Vec2, rgba: [u8; 4]| {
-            Obj::new(
-                Shape::Bitmap {
-                    at,
-                    pixels: rgba.to_vec().into(),
-                    size: Vec2::splat(10.0),
-                    pixel_size: Vec2::splat(1.0),
-                },
-                None,
-                None,
-            )
-        };
-        let mut app = app_with_objects(vec![
-            bitmap(Vec2::new(5.0, 10.0), [255, 0, 0, 255]),
-            bitmap(Vec2::new(40.0, 10.0), [0, 0, 255, 255]),
-        ]);
-
-        let before = render_bitmap_ids(&mut app);
-        assert_eq!(before.len(), 2, "both bitmap objects should render");
-        let red_texture = before
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 5.0)
-            .expect("red bitmap should render at its original position")
-            .1;
-        let blue_texture = before
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 40.0)
-            .expect("blue bitmap should render at its original position")
-            .1;
-        assert_ne!(red_texture, blue_texture);
-
-        app.select_single(Some(0));
-        app.reorder_selected_step(true);
-        let after = render_bitmap_ids(&mut app);
-        assert_eq!(
-            after.len(),
-            2,
-            "both reordered bitmap objects should render"
-        );
-        assert_eq!(
-            after
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 5.0)
-                .expect("red bitmap should remain at its original position")
-                .1,
-            red_texture,
-            "the red image must retain its texture after its object index changes"
-        );
-        assert_eq!(
-            after
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 40.0)
-                .expect("blue bitmap should remain at its original position")
-                .1,
-            blue_texture,
-            "the blue image must retain its texture after its object index changes"
-        );
-    }
-
-    #[test]
-    fn bitmap_texture_identity_survives_duplicate_undo_redo_and_delete_add() {
-        let bitmap = |at: Vec2, rgba: [u8; 4]| {
-            Obj::new(
-                Shape::Bitmap {
-                    at,
-                    pixels: rgba.to_vec().into(),
-                    size: Vec2::splat(10.0),
-                    pixel_size: Vec2::splat(1.0),
-                },
-                None,
-                None,
-            )
-        };
-        let mut app = app_with_objects(vec![
-            bitmap(Vec2::new(5.0, 10.0), [255, 0, 0, 255]),
-            bitmap(Vec2::new(40.0, 10.0), [0, 0, 255, 255]),
-        ]);
-
-        let initial = render_bitmap_ids(&mut app);
-        let red = initial
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 5.0)
-            .expect("red bitmap should render")
-            .1;
-        let blue = initial
-            .iter()
-            .find(|(bounds, _)| bounds.min.x == 40.0)
-            .expect("blue bitmap should render")
-            .1;
-        assert_ne!(red, blue);
-
-        app.select_single(Some(0));
-        app.duplicate_selected();
-        let duplicated = render_bitmap_ids(&mut app);
-        assert_eq!(duplicated.len(), 3);
-        assert_eq!(
-            duplicated
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 19.0)
-                .expect("duplicate should render at its translated position")
-                .1,
-            red,
-            "a cloned bitmap should share the texture for identical pixel content"
-        );
-        assert_eq!(
-            duplicated
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 40.0)
-                .expect("blue bitmap should remain rendered")
-                .1,
-            blue
-        );
-
-        app.undo_action();
-        let undone = render_bitmap_ids(&mut app);
-        assert_eq!(undone.len(), 2, "undo should remove the duplicate");
-        assert_ne!(
-            undone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 5.0)
-                .expect("red bitmap should be restored")
-                .1,
-            undone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 40.0)
-                .expect("blue bitmap should be restored")
-                .1
-        );
-
-        app.redo_action();
-        let redone = render_bitmap_ids(&mut app);
-        assert_eq!(redone.len(), 3, "redo should restore the duplicate");
-        assert_eq!(
-            redone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 5.0)
-                .expect("original red bitmap should return")
-                .1,
-            redone
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 19.0)
-                .expect("duplicated red bitmap should return")
-                .1,
-            "redo must restore the same source pixels for both red objects"
-        );
-
-        app.select_single(Some(0));
-        app.delete_selected();
-        app.push_object(bitmap(Vec2::new(80.0, 10.0), [0, 255, 0, 255]));
-        let replaced = render_bitmap_ids(&mut app);
-        assert_eq!(replaced.len(), 3);
-        assert_eq!(
-            replaced
-                .iter()
-                .find(|(bounds, _)| bounds.min.x == 80.0)
-                .expect("new green bitmap should render")
-                .1,
-            FireCraft::bitmap_texture(
-                &app.ctx,
-                &mut app.textures,
-                &[0, 255, 0, 255],
-                Vec2::splat(1.0),
-            )
-            .expect("green texture should be cacheable")
-            .id(),
-            "adding a new bitmap after deletion must render its own pixels"
-        );
-    }
-
-    #[test]
-    fn flattening_bitmaps_creates_a_new_rendered_texture_for_the_composite_pixels() {
-        let bitmap = |at: Vec2, rgba: [u8; 4]| {
-            Obj::new(
-                Shape::Bitmap {
-                    at,
-                    pixels: rgba.to_vec().into(),
-                    size: Vec2::splat(10.0),
-                    pixel_size: Vec2::splat(1.0),
-                },
-                None,
-                None,
-            )
-        };
-        let mut app = app_with_objects(vec![
-            bitmap(Vec2::new(5.0, 10.0), [255, 0, 0, 255]),
-            bitmap(Vec2::new(40.0, 10.0), [0, 0, 255, 255]),
-        ]);
-        app.selected = Some(1);
-        app.selected_set = vec![0, 1];
-
-        let source_textures = render_bitmap_ids(&mut app);
-        assert_eq!(source_textures.len(), 2);
-        app.flatten_selected_to_bitmap();
-
-        let objects = &app.doc.page().layers[0].objects;
-        assert_eq!(objects.len(), 1, "flatten should replace selected bitmaps");
-        let (pixels, pixel_size, at) = match &objects[0].kind {
-            Shape::Bitmap {
-                pixels,
-                pixel_size,
-                at,
-                ..
-            } => (pixels.clone(), *pixel_size, *at),
-            _ => panic!("flattened selection should be a bitmap"),
-        };
-        let flattened_texture = render_bitmap_ids(&mut app);
-        assert_eq!(flattened_texture.len(), 1, "composite bitmap should render");
-        assert_eq!(flattened_texture[0].0.min.x, at.x);
-        let expected_texture =
-            FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &pixels, pixel_size)
-                .expect("flattened pixel data should produce a texture")
-                .id();
-        assert_eq!(
-            flattened_texture[0].1, expected_texture,
-            "the renderer must upload the flattened document pixels"
-        );
-        assert!(
-            source_textures
-                .iter()
-                .all(|(_, source)| *source != flattened_texture[0].1),
-            "the composite must not reuse either source image texture"
-        );
-    }
-
-    #[test]
-    fn hit_testing_obeys_topmost_order_visibility_locks_and_web_layer_toggle() {
-        let mut back = rect(0.0, 0.0, 50.0, 50.0);
-        back.name = "back".into();
-        let mut top = rect(10.0, 10.0, 40.0, 40.0);
-        top.name = "top".into();
-        let mut app = app_with_objects(vec![back, top]);
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((0, 1)));
-        app.doc.page_mut().layers[0].objects[1].visible = false;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((0, 0)));
-        app.doc.page_mut().layers[0].objects[0].locked = true;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
-
-        let mut web = rect(0.0, 0.0, 50.0, 50.0);
-        web.visible = true;
-        app.doc.page_mut().layers[1].objects.push(web);
-        app.show_slices = false;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
-        app.show_slices = true;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((1, 0)));
-        app.doc.page_mut().layers[1].locked = true;
-        assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
-    }
-
-    #[test]
-    fn hit_testing_covers_shape_geometry_and_nested_groups() {
-        let cases = [
-            (
-                Shape::Ellipse {
-                    center: Vec2::new(20.0, 20.0),
-                    radius: Vec2::splat(10.0),
-                    filled: true,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Polygon {
-                    center: Vec2::new(20.0, 20.0),
-                    radius: 10.0,
-                    sides: 5,
-                    star_inner: 1.0,
-                    angle_rad: 0.0,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Line {
-                    a: Vec2::new(0.0, 20.0),
-                    b: Vec2::new(40.0, 20.0),
-                },
-                Vec2::new(20.0, 24.0),
-            ),
-            (
-                Shape::Path {
-                    points: vec![Vec2::new(0.0, 20.0), Vec2::new(40.0, 20.0)],
-                    closed: false,
-                    handles: vec![],
-                },
-                Vec2::new(20.0, 24.0),
-            ),
-            (
-                Shape::Text {
-                    at: Vec2::new(10.0, 30.0),
-                    text: "abc".into(),
-                    size: 12.0,
-                    bold: false,
-                    italic: false,
-                    font_family: "sans-serif".into(),
-                },
-                Vec2::new(11.0, 25.0),
-            ),
-            (
-                Shape::Bitmap {
-                    at: Vec2::new(10.0, 10.0),
-                    pixels: vec![].into(),
-                    size: Vec2::splat(20.0),
-                    pixel_size: Vec2::splat(20.0),
-                },
-                Vec2::new(15.0, 15.0),
-            ),
-            (
-                Shape::SymbolInstance {
-                    symbol_id: 0,
-                    at: Vec2::new(10.0, 10.0),
-                    scale: Vec2::splat(0.5),
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Gradient {
-                    min: Vec2::new(10.0, 10.0),
-                    max: Vec2::new(30.0, 30.0),
-                    from: Color32::BLACK,
-                    to: Color32::WHITE,
-                    radial: false,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Slice {
-                    min: Vec2::new(10.0, 10.0),
-                    max: Vec2::new(30.0, 30.0),
-                    url: String::new(),
-                    alt: String::new(),
-                    target: String::new(),
-                    format: String::new(),
-                    is_hotspot: false,
-                    hotspot_shape: crate::doc::HotspotShape::Rectangle,
-                    behaviors: Vec::new(),
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Group {
-                    children: vec![rect(10.0, 10.0, 30.0, 30.0)],
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-        ];
-        for (shape, point) in cases {
-            let app = app_with_objects(vec![Obj::new(shape, None, None)]);
-            assert_eq!(hit_test(&app, point), Some((0, 0)));
-            assert_eq!(hit_test(&app, Vec2::new(190.0, 190.0)), None);
-        }
-
-        let closed_path = Obj::new(
-            Shape::Path {
-                points: vec![
-                    Vec2::new(10.0, 10.0),
-                    Vec2::new(30.0, 30.0),
-                    Vec2::new(10.0, 30.0),
-                ],
-                closed: true,
-                handles: vec![],
-            },
-            None,
-            None,
-        );
-        let app = app_with_objects(vec![closed_path]);
-        assert_eq!(hit_test(&app, Vec2::new(15.0, 25.0)), Some((0, 0)));
-    }
-
-    #[test]
-    fn selected_object_resize_and_auto_shape_handles_use_zoom_adjusted_tolerance() {
-        let mut app = app_with_objects(vec![rect(10.0, 10.0, 50.0, 50.0)]);
-        app.selected = Some(0);
-        app.doc.zoom = 1.0;
-        assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), Some(0));
-        assert_eq!(hit_test_handle(&app, Vec2::new(100.0, 100.0)), None);
-        assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), Some(0));
-        assert_eq!(hit_test_auto_handle(&app, Vec2::new(100.0, 100.0)), None);
-        app.selected = None;
-        assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), None);
-        assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), None);
-    }
-
-    #[test]
-    fn hit_test_handles_degenerate_and_reversed_geometry_boundaries() {
-        let shapes = [
-            (
-                Shape::Rect {
-                    min: Vec2::new(30.0, 30.0),
-                    max: Vec2::new(10.0, 10.0),
-                    corner_radius: 0.0,
-                    filled: true,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Ellipse {
-                    center: Vec2::new(20.0, 20.0),
-                    radius: Vec2::ZERO,
-                    filled: true,
-                },
-                Vec2::new(20.0, 20.0),
-            ),
-            (
-                Shape::Line {
-                    a: Vec2::new(20.0, 20.0),
-                    b: Vec2::new(20.0, 20.0),
-                },
-                Vec2::new(24.0, 20.0),
-            ),
-            (
-                Shape::Path {
-                    points: vec![
-                        Vec2::new(20.0, 20.0),
-                        Vec2::new(20.0, 20.0),
-                        Vec2::new(40.0, 20.0),
-                    ],
-                    closed: false,
-                    handles: vec![],
-                },
-                Vec2::new(30.0, 20.0),
-            ),
-        ];
-        for (shape, point) in shapes {
-            let app = app_with_objects(vec![Obj::new(shape, None, None)]);
-            assert_eq!(hit_test(&app, point), Some((0, 0)));
-        }
-
-        let app = app_with_objects(vec![Obj::new(
-            Shape::Path {
-                points: vec![Vec2::ZERO],
-                closed: false,
-                handles: vec![],
-            },
-            None,
-            None,
-        )]);
-        assert_eq!(hit_test(&app, Vec2::ZERO), None);
-    }
-
-    #[test]
-    fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
-        let ctx = egui::Context::default();
-        let mut app = FireCraft::new(None);
-        app.doc.page_mut().guides_h = vec![10.0, 1_000.0];
-        app.doc.page_mut().guides_v = vec![20.0, -1_000.0];
-        let input = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(320.0, 240.0))),
-            ..Default::default()
-        };
-        let mut output = ctx.run_ui(input, |ui| {
-            let rect = ui.max_rect();
-            let painter = ui.painter().clone();
-            draw_checkerboard(&painter, rect);
-            draw_grid(&painter, rect, Vec2::ZERO, 1.0, 20.0, Color32::GRAY);
-            // A sub-8px screen grid is intentionally suppressed.
-            draw_grid(&painter, rect, Vec2::ZERO, 0.1, 20.0, Color32::GRAY);
-            draw_guides(&painter, rect, Vec2::ZERO, 1.0, &app);
-            draw_rulers(
-                &painter,
-                rect,
-                Vec2::ZERO,
-                1.0,
-                app.palette,
-                crate::app::RulerUnit::Pixels,
-                96.0,
-            );
-            draw_dotted_rect(
-                &painter,
-                Rect::from_min_max(pos2(20.0, 20.0), pos2(80.0, 80.0)),
-                Stroke::new(1.0, Color32::WHITE),
-                5.0,
-                3.0,
-            );
-            let gradient = GradientFill::new(Color32::BLACK, Color32::WHITE);
-            paint_gradient(
-                &painter,
-                Rect::from_min_max(pos2(100.0, 20.0), pos2(150.0, 80.0)),
-                gradient,
-                0.8,
-                |p, color| {
-                    p.rect_filled(
-                        Rect::from_min_max(pos2(100.0, 20.0), pos2(150.0, 80.0)),
-                        0.0,
-                        color,
-                    );
-                },
-            );
-            // Very short gradients take the single-stop path rather than generating bands.
-            paint_gradient(
-                &painter,
-                Rect::from_min_max(pos2(160.0, 20.0), pos2(180.0, 20.2)),
-                gradient,
-                1.0,
-                |p, color| {
-                    p.rect_filled(
-                        Rect::from_min_size(pos2(160.0, 20.0), Vec2::new(20.0, 1.0)),
-                        0.0,
-                        color,
-                    );
-                },
-            );
-            fill_polygon(
-                &painter,
-                &[pos2(200.0, 20.0), pos2(240.0, 20.0), pos2(220.0, 60.0)],
-                1.0,
-                pos2(220.0, 40.0),
-                Color32::RED,
-            );
-            fill_polygon(
-                &painter,
-                &[pos2(250.0, 20.0), pos2(290.0, 20.0), pos2(270.0, 60.0)],
-                0.5,
-                pos2(270.0, 40.0),
-                Color32::BLUE,
-            );
-        });
-        assert!(
-            output.shapes.len() > 100,
-            "expected overlays and gradient bands to paint"
-        );
-        output.textures_delta.clear();
-    }
-
-    #[test]
-    fn preview_badge_elides_to_the_available_canvas_width() {
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(
-            egui::RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(220.0, 80.0))),
-                ..Default::default()
-            },
-            |ui| {
-                let font = FontId::proportional(11.0);
-                let badge = elide_to_width(
-                    ui.painter(),
-                    "Preview: PNG · ~12345678901234567890 KB",
-                    &font,
-                    60.0,
-                );
-                let width = ui
-                    .painter()
-                    .layout_no_wrap(badge.clone(), font, Color32::WHITE)
-                    .size()
-                    .x;
-                assert!(width <= 60.0);
-                assert!(badge.ends_with('…'));
-            },
-        );
-        output.textures_delta.clear();
-    }
-}
+#[path = "canvas/tests.rs"]
+mod tests;

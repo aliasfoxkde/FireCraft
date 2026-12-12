@@ -194,8 +194,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .spacing([4.0, 2.0])
                             .show(ui, |ui| {
                                 ui.label(RichText::new("W:").small().color(p.text_dim));
-                                let w_resp = ui
-                                    .add(egui::DragValue::new(&mut w).speed(1.0).range(1.0..=16384.0));
+                                let w_resp = ui.add(
+                                    egui::DragValue::new(&mut w).speed(1.0).range(1.0..=16384.0),
+                                );
                                 if w_resp.drag_started() || w_resp.gained_focus() {
                                     app.push_undo("Resize Object");
                                 }
@@ -209,8 +210,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 ui.end_row();
 
                                 ui.label(RichText::new("H:").small().color(p.text_dim));
-                                let h_resp = ui
-                                    .add(egui::DragValue::new(&mut h).speed(1.0).range(1.0..=16384.0));
+                                let h_resp = ui.add(
+                                    egui::DragValue::new(&mut h).speed(1.0).range(1.0..=16384.0),
+                                );
                                 if h_resp.drag_started() || h_resp.gained_focus() {
                                     app.push_undo("Resize Object");
                                 }
@@ -225,7 +227,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             });
                         let lock_label = if app.prop_aspect_lock { "Lock" } else { "Free" };
                         if ui
-                            .selectable_label(app.prop_aspect_lock, RichText::new(lock_label).small())
+                            .selectable_label(
+                                app.prop_aspect_lock,
+                                RichText::new(lock_label).small(),
+                            )
                             .on_hover_text("Constrain Width/Height aspect ratio")
                             .clicked()
                         {
@@ -345,286 +350,449 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     });
 
                     // Shape-specific secondary row
-                    ui.horizontal(|ui| match &obj.kind {
-                        Shape::Rect { corner_radius, .. } => {
-                            ui.label(RichText::new("Roundness:").small().color(p.text_dim));
-                            let mut cr = *corner_radius;
-                            if ui
-                                .add(egui::Slider::new(&mut cr, 0.0..=120.0).suffix(" px"))
-                                .changed()
-                            {
-                                app.set_selected_corner_radius(cr);
+                    ui.horizontal(|ui| {
+                        if let Some(mut smart) = obj.smart_shape {
+                            ui.label(
+                                RichText::new(format!("◆ {}:", smart.kind.label()))
+                                    .small()
+                                    .strong()
+                                    .color(p.accent),
+                            );
+                            let mut changed = false;
+                            match smart.kind {
+                                crate::doc::AutoShapeKind::RoundedRect
+                                | crate::doc::AutoShapeKind::ChamferRect => {
+                                    let max_r = smart.half_size.x.min(smart.half_size.y).max(1.0);
+                                    ui.label(RichText::new("Corner:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param1, 0.0..=max_r)
+                                                .suffix(" px"),
+                                        )
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Star
+                                | crate::doc::AutoShapeKind::Polygon
+                                | crate::doc::AutoShapeKind::Gear => {
+                                    let mut sides = smart.param2.round().clamp(3.0, 36.0) as u32;
+                                    ui.label(RichText::new("Sides:").small().color(p.text_dim));
+                                    if ui
+                                        .add(egui::DragValue::new(&mut sides).range(3..=36))
+                                        .changed()
+                                    {
+                                        smart.param2 = sides as f32;
+                                        changed = true;
+                                    }
+                                    ui.label(RichText::new("Inner:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 0.12..=1.0))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Pie => {
+                                    ui.label(RichText::new("Sweep:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param1, 15.0..=350.0)
+                                                .suffix("°"),
+                                        )
+                                        .changed();
+                                    ui.label(RichText::new("Start:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param2, -180.0..=180.0)
+                                                .suffix("°"),
+                                        )
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Donut => {
+                                    ui.label(RichText::new("Hole:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 0.15..=0.88))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Spiral => {
+                                    ui.label(RichText::new("Turns:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 1.0..=6.0))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Arrow
+                                | crate::doc::AutoShapeKind::Cross
+                                | crate::doc::AutoShapeKind::LShape => {
+                                    ui.label(RichText::new("Ratio:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 0.15..=0.85))
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::Callout => {
+                                    ui.label(RichText::new("Tail:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param1, -55.0..=55.0)
+                                                .suffix(" px"),
+                                        )
+                                        .changed();
+                                }
                             }
+                            if changed {
+                                app.update_selected_smart_shape(smart);
+                            }
+                            return;
                         }
-                        Shape::Polygon {
-                            sides, star_inner, ..
-                        } => {
-                            let mut s = *sides;
-                            let mut inner = *star_inner;
-                            ui.label(RichText::new("Sides:").small().color(p.text_dim));
-                            if ui.add(egui::DragValue::new(&mut s).range(3..=36)).changed() {
-                                app.set_selected_polygon_params(s, inner);
+                        match &obj.kind {
+                            Shape::Rect { corner_radius, .. } => {
+                                ui.label(RichText::new("Roundness:").small().color(p.text_dim));
+                                let mut cr = *corner_radius;
+                                if ui
+                                    .add(egui::Slider::new(&mut cr, 0.0..=120.0).suffix(" px"))
+                                    .changed()
+                                {
+                                    app.set_selected_corner_radius(cr);
+                                }
                             }
-                            ui.label(RichText::new("Star Ratio:").small().color(p.text_dim));
-                            if ui.add(egui::Slider::new(&mut inner, 0.15..=1.0)).changed() {
-                                app.set_selected_polygon_params(s, inner);
+                            Shape::Polygon {
+                                sides, star_inner, ..
+                            } => {
+                                let mut s = *sides;
+                                let mut inner = *star_inner;
+                                ui.label(RichText::new("Sides:").small().color(p.text_dim));
+                                if ui.add(egui::DragValue::new(&mut s).range(3..=36)).changed() {
+                                    app.set_selected_polygon_params(s, inner);
+                                }
+                                ui.label(RichText::new("Star Ratio:").small().color(p.text_dim));
+                                if ui.add(egui::Slider::new(&mut inner, 0.15..=1.0)).changed() {
+                                    app.set_selected_polygon_params(s, inner);
+                                }
                             }
-                        }
-                        Shape::Text {
-                            text,
-                            size,
-                            bold,
-                            italic,
-                            font_family,
-                            ..
-                        } => {
-                            ui.label(RichText::new("Text:").small().color(p.text_dim));
-                            let mut edit = text.clone();
-                            if ui
-                                .add(TextEdit::singleline(&mut edit).desired_width(140.0))
-                                .changed()
-                            {
-                                app.set_selected_text(edit);
-                            }
-                            let mut sz = *size;
-                            if ui
-                                .add(
-                                    egui::DragValue::new(&mut sz)
-                                        .range(6.0..=240.0)
-                                        .suffix(" pt"),
-                                )
-                                .changed()
-                            {
-                                app.set_selected_text_size(sz);
-                            }
-                            let mut family = font_family.clone();
-                            let all_families = app.font_catalog.family_names();
-                            egui::ComboBox::from_id_salt("prop_text_font")
-                                .width(116.0)
-                                .selected_text(family.as_str())
-                                .show_ui(ui, |ui| {
-                                    ui.horizontal(|ui| {
-                                        ui.add(
-                                            TextEdit::singleline(&mut app.font_catalog.search_query)
+                            Shape::Text {
+                                text,
+                                size,
+                                bold,
+                                italic,
+                                font_family,
+                                ..
+                            } => {
+                                if ui
+                                    .small_button(format!(
+                                        "✎ Edit Text ({} chars)",
+                                        text.chars().count()
+                                    ))
+                                    .on_hover_text(
+                                        "Edit text inline on the canvas (double-click text)",
+                                    )
+                                    .clicked()
+                                {
+                                    app.tool = Tool::Text;
+                                    app.focus_canvas = true;
+                                    app.status = "Text tool active — click text on canvas to edit"
+                                        .to_string();
+                                }
+                                let mut sz = *size;
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut sz)
+                                            .range(6.0..=240.0)
+                                            .suffix(" pt"),
+                                    )
+                                    .changed()
+                                {
+                                    app.set_selected_text_size(sz);
+                                }
+                                let mut family = font_family.clone();
+                                let all_families = app.font_catalog.family_names();
+                                egui::ComboBox::from_id_salt("prop_text_font")
+                                    .width(116.0)
+                                    .selected_text(family.as_str())
+                                    .show_ui(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.add(
+                                                TextEdit::singleline(
+                                                    &mut app.font_catalog.search_query,
+                                                )
                                                 .hint_text("Filter fonts…")
                                                 .desired_width(110.0),
-                                        );
-                                        if ui
-                                            .small_button("↻")
-                                            .on_hover_text("Reload OS System Fonts")
-                                            .clicked()
-                                        {
-                                            app.reload_system_fonts();
-                                        }
-                                    });
-                                    ui.separator();
-                                    let q = app.font_catalog.search_query.to_ascii_lowercase();
-                                    egui::ScrollArea::vertical()
-                                        .max_height(240.0)
-                                        .show(ui, |ui| {
-                                            for fam in &all_families {
-                                                if !q.is_empty()
-                                                    && !fam.to_ascii_lowercase().contains(&q)
-                                                {
-                                                    continue;
+                                            );
+                                            if ui
+                                                .small_button("↻")
+                                                .on_hover_text("Reload OS System Fonts")
+                                                .clicked()
+                                            {
+                                                app.reload_system_fonts();
+                                            }
+                                        });
+                                        ui.separator();
+                                        let q = app.font_catalog.search_query.to_ascii_lowercase();
+                                        egui::ScrollArea::vertical().max_height(240.0).show(
+                                            ui,
+                                            |ui| {
+                                                for fam in &all_families {
+                                                    if !q.is_empty()
+                                                        && !fam.to_ascii_lowercase().contains(&q)
+                                                    {
+                                                        continue;
+                                                    }
+                                                    let tag = app
+                                                        .font_catalog
+                                                        .entries
+                                                        .get(fam)
+                                                        .map(|e| e.origin.label())
+                                                        .unwrap_or("");
+                                                    let label =
+                                                        if tag.is_empty() || tag == "Built-in" {
+                                                            fam.clone()
+                                                        } else {
+                                                            format!("{fam}  ({tag})")
+                                                        };
+                                                    if ui
+                                                        .selectable_label(family == *fam, label)
+                                                        .clicked()
+                                                    {
+                                                        family = fam.clone();
+                                                        app.set_selected_font_family(fam);
+                                                    }
                                                 }
-                                                let tag = app
-                                                    .font_catalog
-                                                    .entries
-                                                    .get(fam)
-                                                    .map(|e| e.origin.label())
-                                                    .unwrap_or("");
-                                                let label = if tag.is_empty() || tag == "Built-in" {
-                                                    fam.clone()
-                                                } else {
-                                                    format!("{fam}  ({tag})")
-                                                };
+                                            },
+                                        );
+                                        ui.separator();
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{} loaded · {} OS fonts",
+                                                app.font_catalog.loaded_count(),
+                                                app.font_catalog.system_count()
+                                            ))
+                                            .small()
+                                            .color(p.text_dim),
+                                        );
+                                    });
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("B").strong())
+                                            .selected(*bold),
+                                    )
+                                    .on_hover_text("Toggle Bold (Ctrl+B)")
+                                    .clicked()
+                                {
+                                    app.toggle_selected_text_bold();
+                                }
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("I").italics())
+                                            .selected(*italic),
+                                    )
+                                    .on_hover_text("Toggle Italic (Ctrl+I)")
+                                    .clicked()
+                                {
+                                    app.toggle_selected_text_italic();
+                                }
+                                if ui
+                                    .selectable_label(
+                                        obj.text_style.underline,
+                                        RichText::new("U").underline(),
+                                    )
+                                    .on_hover_text("Underline")
+                                    .clicked()
+                                {
+                                    app.toggle_selected_text_underline();
+                                }
+                                ui.separator();
+                                for (align, glyph, tip) in [
+                                    (crate::doc::TextAlign::Left, "◧", "Align Left"),
+                                    (crate::doc::TextAlign::Center, "◫", "Align Center"),
+                                    (crate::doc::TextAlign::Right, "◨", "Align Right"),
+                                ] {
+                                    if ui
+                                        .selectable_label(obj.text_style.align == align, glyph)
+                                        .on_hover_text(tip)
+                                        .clicked()
+                                    {
+                                        app.set_selected_text_align(align);
+                                    }
+                                }
+                            }
+                            Shape::Slice {
+                                url,
+                                alt,
+                                target,
+                                format,
+                                is_hotspot,
+                                hotspot_shape,
+                                ..
+                            } => {
+                                let mut u_edit = url.clone();
+                                let mut a_edit = alt.clone();
+                                let mut t_edit = target.clone();
+                                let mut f_edit = match format.as_str() {
+                                    "PNG 32" => "PNG32".to_string(),
+                                    "PNG 24" => "PNG24".to_string(),
+                                    "PNG 8" => "PNG8".to_string(),
+                                    "" => "PNG32".to_string(),
+                                    _ => format.clone(),
+                                };
+                                let mut sl_changed = false;
+                                if *is_hotspot {
+                                    ui.label(RichText::new("Shape:").small().color(p.text_dim));
+                                    egui::ComboBox::from_id_salt("prop_hotspot_shape")
+                                        .width(86.0)
+                                        .selected_text(hotspot_shape.label())
+                                        .show_ui(ui, |ui| {
+                                            for hs in crate::doc::HotspotShape::ALL {
                                                 if ui
-                                                    .selectable_label(family == *fam, label)
+                                                    .selectable_label(
+                                                        *hotspot_shape == hs,
+                                                        hs.label(),
+                                                    )
                                                     .clicked()
                                                 {
-                                                    family = fam.clone();
-                                                    app.set_selected_font_family(fam);
+                                                    app.set_selected_hotspot_shape(hs);
                                                 }
                                             }
                                         });
-                                    ui.separator();
-                                    ui.label(
-                                        RichText::new(format!(
-                                            "{} loaded · {} OS fonts",
-                                            app.font_catalog.loaded_count(),
-                                            app.font_catalog.system_count()
-                                        ))
-                                        .small()
-                                        .color(p.text_dim),
-                                    );
-                                });
-                            if ui
-                                .selectable_label(*bold, RichText::new("B").strong())
-                                .clicked()
-                            {
-                                app.toggle_selected_text_bold();
-                            }
-                            if ui
-                                .selectable_label(*italic, RichText::new("I").italics())
-                                .clicked()
-                            {
-                                app.toggle_selected_text_italic();
-                            }
-                        }
-                        Shape::Slice {
-                            url,
-                            alt,
-                            target,
-                            format,
-                            is_hotspot,
-                            hotspot_shape,
-                            ..
-                        } => {
-                            let mut u_edit = url.clone();
-                            let mut a_edit = alt.clone();
-                            let mut t_edit = target.clone();
-                            let mut f_edit = match format.as_str() {
-                                "PNG 32" => "PNG32".to_string(),
-                                "PNG 24" => "PNG24".to_string(),
-                                "PNG 8" => "PNG8".to_string(),
-                                "" => "PNG32".to_string(),
-                                _ => format.clone(),
-                            };
-                            let mut sl_changed = false;
-                            if *is_hotspot {
-                                ui.label(RichText::new("Shape:").small().color(p.text_dim));
-                                egui::ComboBox::from_id_salt("prop_hotspot_shape")
-                                    .width(86.0)
-                                    .selected_text(hotspot_shape.label())
-                                    .show_ui(ui, |ui| {
-                                        for hs in crate::doc::HotspotShape::ALL {
-                                            if ui
-                                                .selectable_label(*hotspot_shape == hs, hs.label())
-                                                .clicked()
-                                            {
-                                                app.set_selected_hotspot_shape(hs);
+                                } else {
+                                    ui.label(RichText::new("Export:").small().color(p.text_dim));
+                                    let display_fmt = match f_edit.as_str() {
+                                        "PNG32" => "PNG 32",
+                                        "PNG24" => "PNG 24",
+                                        "PNG8" => "PNG 8",
+                                        other => other,
+                                    };
+                                    egui::ComboBox::from_id_salt("prop_slice_format")
+                                        .width(86.0)
+                                        .selected_text(display_fmt)
+                                        .show_ui(ui, |ui| {
+                                            for (val, lbl) in [
+                                                ("PNG32", "PNG 32"),
+                                                ("PNG24", "PNG 24"),
+                                                ("PNG8", "PNG 8"),
+                                                ("JPEG", "JPEG"),
+                                                ("GIF", "GIF"),
+                                                ("WebP", "WebP"),
+                                                ("SVG", "SVG"),
+                                            ] {
+                                                if ui.selectable_label(f_edit == val, lbl).clicked()
+                                                {
+                                                    app.push_undo("Change Slice Format");
+                                                    f_edit = val.to_string();
+                                                    sl_changed = true;
+                                                }
                                             }
-                                        }
-                                    });
-                            } else {
-                                ui.label(RichText::new("Export:").small().color(p.text_dim));
-                                let display_fmt = match f_edit.as_str() {
-                                    "PNG32" => "PNG 32",
-                                    "PNG24" => "PNG 24",
-                                    "PNG8" => "PNG 8",
-                                    other => other,
-                                };
-                                egui::ComboBox::from_id_salt("prop_slice_format")
-                                    .width(86.0)
-                                    .selected_text(display_fmt)
+                                        });
+                                }
+                                ui.label(RichText::new("Link:").small().color(p.text_dim));
+                                let u_resp =
+                                    ui.add(TextEdit::singleline(&mut u_edit).desired_width(136.0));
+                                if u_resp.gained_focus() {
+                                    app.push_undo("Edit Slice Link");
+                                }
+                                sl_changed |= u_resp.changed();
+                                ui.label(RichText::new("Alt:").small().color(p.text_dim));
+                                let a_resp =
+                                    ui.add(TextEdit::singleline(&mut a_edit).desired_width(96.0));
+                                if a_resp.gained_focus() {
+                                    app.push_undo("Edit Slice Alt");
+                                }
+                                sl_changed |= a_resp.changed();
+                                ui.label(RichText::new("Target:").small().color(p.text_dim));
+                                egui::ComboBox::from_id_salt("prop_slice_target")
+                                    .width(72.0)
+                                    .selected_text(if t_edit.is_empty() {
+                                        "(None)"
+                                    } else {
+                                        t_edit.as_str()
+                                    })
                                     .show_ui(ui, |ui| {
                                         for (val, lbl) in [
-                                            ("PNG32", "PNG 32"),
-                                            ("PNG24", "PNG 24"),
-                                            ("PNG8", "PNG 8"),
-                                            ("JPEG", "JPEG"),
-                                            ("GIF", "GIF"),
-                                            ("WebP", "WebP"),
-                                            ("SVG", "SVG"),
+                                            ("", "(None)"),
+                                            ("_self", "_self"),
+                                            ("_blank", "_blank"),
+                                            ("_parent", "_parent"),
+                                            ("_top", "_top"),
                                         ] {
-                                            if ui.selectable_label(f_edit == val, lbl).clicked() {
-                                                app.push_undo("Change Slice Format");
-                                                f_edit = val.to_string();
+                                            if ui.selectable_label(t_edit == val, lbl).clicked() {
+                                                app.push_undo("Change Slice Target");
+                                                t_edit = val.to_string();
                                                 sl_changed = true;
                                             }
                                         }
                                     });
+                                if ui.small_button("Behaviors…").clicked() {
+                                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                                }
+                                if sl_changed {
+                                    app.set_selected_slice_details(u_edit, a_edit, t_edit, f_edit);
+                                }
                             }
-                            ui.label(RichText::new("Link:").small().color(p.text_dim));
-                            let u_resp =
-                                ui.add(TextEdit::singleline(&mut u_edit).desired_width(136.0));
-                            if u_resp.gained_focus() {
-                                app.push_undo("Edit Slice Link");
+                            Shape::Gradient { radial, .. } => {
+                                let mut r = *radial;
+                                if ui.checkbox(&mut r, "Radial Gradient").changed() {
+                                    app.set_selected_gradient_radial(r);
+                                }
                             }
-                            sl_changed |= u_resp.changed();
-                            ui.label(RichText::new("Alt:").small().color(p.text_dim));
-                            let a_resp =
-                                ui.add(TextEdit::singleline(&mut a_edit).desired_width(96.0));
-                            if a_resp.gained_focus() {
-                                app.push_undo("Edit Slice Alt");
+                            Shape::Group { children } => {
+                                ui.label(
+                                    RichText::new(format!("Group ({} members)", children.len()))
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                                if ui.small_button("Ungroup (Ctrl+Shift+G)").clicked() {
+                                    app.ungroup_selected();
+                                }
                             }
-                            sl_changed |= a_resp.changed();
-                            ui.label(RichText::new("Target:").small().color(p.text_dim));
-                            egui::ComboBox::from_id_salt("prop_slice_target")
-                                .width(72.0)
-                                .selected_text(if t_edit.is_empty() {
-                                    "(None)"
-                                } else {
-                                    t_edit.as_str()
-                                })
-                                .show_ui(ui, |ui| {
-                                    for (val, lbl) in [
-                                        ("", "(None)"),
-                                        ("_self", "_self"),
-                                        ("_blank", "_blank"),
-                                        ("_parent", "_parent"),
-                                        ("_top", "_top"),
-                                    ] {
-                                        if ui.selectable_label(t_edit == val, lbl).clicked() {
-                                            app.push_undo("Change Slice Target");
-                                            t_edit = val.to_string();
-                                            sl_changed = true;
+                            _ => {
+                                ui.label(
+                                    RichText::new(format!("Layer: {}", app.selected_layer + 1))
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                            }
+                        };
+                    });
+
+                    // Enhanced multi-stop gradient fill editor (Linear, Radial, Reflected, Diamond, presets, angle, stops).
+                    if !is_bitmap_or_slice {
+                        if let Some(mut g) = obj.gradient {
+                            g.normalize_stops();
+                            let stop_count = g.active_stop_count();
+                            app.selected_gradient_stop =
+                                app.selected_gradient_stop.min(stop_count.saturating_sub(1));
+                            let mut grad_changed = false;
+
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Gradient:").small().color(p.text_dim));
+                                egui::ComboBox::from_id_salt("prop_grad_kind")
+                                    .width(78.0)
+                                    .selected_text(g.kind.label())
+                                    .show_ui(ui, |ui| {
+                                        for kind in crate::doc::GradientKind::all() {
+                                            if ui
+                                                .selectable_label(g.kind == kind, kind.label())
+                                                .clicked()
+                                            {
+                                                g.kind = kind;
+                                                grad_changed = true;
+                                            }
+                                        }
+                                    });
+                                ui.menu_button("Presets", |ui| {
+                                    for (name, preset) in GradientFill::presets() {
+                                        if ui.button(name).clicked() {
+                                            let prev_start = g.start_pos;
+                                            let prev_end = g.end_pos;
+                                            g = preset;
+                                            g.start_pos = prev_start;
+                                            g.end_pos = prev_end;
+                                            app.selected_gradient_stop = 0;
+                                            grad_changed = true;
+                                            ui.close();
                                         }
                                     }
                                 });
-                            if ui.small_button("Behaviors…").clicked() {
-                                app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                            }
-                            if sl_changed {
-                                app.set_selected_slice_details(u_edit, a_edit, t_edit, f_edit);
-                            }
-                        }
-                        Shape::Gradient { radial, .. } => {
-                            let mut r = *radial;
-                            if ui.checkbox(&mut r, "Radial Gradient").changed() {
-                                app.set_selected_gradient_radial(r);
-                            }
-                        }
-                        Shape::Group { children } => {
-                            ui.label(
-                                RichText::new(format!("Group ({} members)", children.len()))
-                                    .small()
-                                    .color(p.text_dim),
-                            );
-                            if ui.small_button("Ungroup (Ctrl+Shift+G)").clicked() {
-                                app.ungroup_selected();
-                            }
-                        }
-                        _ => {
-                            ui.label(
-                                RichText::new(format!("Layer: {}", app.selected_layer + 1))
-                                    .small()
-                                    .color(p.text_dim),
-                            );
-                        }
-                    });
-
-                    // Gradient fill editor (styles with gradient_end create these automatically).
-                    if !is_bitmap_or_slice {
-                        ui.horizontal(|ui| {
-                            if let Some(g) = obj.gradient {
-                                ui.label(RichText::new("Gradient:").small().color(p.text_dim));
-                                let mut start = g.start;
-                                let mut end = g.end;
-                                let mut changed = false;
-                                if cs6_color_button(ui, "prop_grad_start", p, &mut start, None) {
-                                    changed = true;
-                                }
-                                ui.label(RichText::new("→").small().color(p.text_dim));
-                                if cs6_color_button(ui, "prop_grad_end", p, &mut end, None) {
-                                    changed = true;
-                                }
-                                if changed {
-                                    let mut gradient = g;
-                                    gradient.start = start;
-                                    gradient.end = end;
-                                    app.set_selected_gradient(Some(gradient));
+                                if ui
+                                    .small_button("⇄")
+                                    .on_hover_text("Reverse gradient stops")
+                                    .clicked()
+                                {
+                                    g.reverse();
+                                    grad_changed = true;
                                 }
                                 if ui
                                     .small_button("Remove")
@@ -633,16 +801,173 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 {
                                     app.set_selected_gradient(None);
                                 }
-                            } else if ui
-                                .small_button("+ Gradient")
-                                .on_hover_text("Use a linear start→end gradient as this object's fill")
-                                .clicked()
-                            {
-                                let start = obj.fill.unwrap_or(app.fill);
-                                let end = obj.stroke.unwrap_or(app.stroke);
-                                app.set_selected_gradient(Some(GradientFill::new(start, end)));
+                            });
+
+                            // Live multi-stop ramp bar with clickable stop thumbs.
+                            ui.horizontal(|ui| {
+                                let (ramp_rect, ramp_resp) = ui.allocate_exact_size(
+                                    Vec2::new(152.0, 16.0),
+                                    egui::Sense::click(),
+                                );
+                                let painter = ui.painter();
+                                let segs = 32usize;
+                                for s in 0..segs {
+                                    let t0 = s as f32 / segs as f32;
+                                    let t1 = (s + 1) as f32 / segs as f32;
+                                    let col = g.sample_t((t0 + t1) * 0.5);
+                                    let seg_r = egui::Rect::from_min_max(
+                                        egui::pos2(
+                                            ramp_rect.left() + ramp_rect.width() * t0,
+                                            ramp_rect.top(),
+                                        ),
+                                        egui::pos2(
+                                            ramp_rect.left() + ramp_rect.width() * t1,
+                                            ramp_rect.bottom(),
+                                        ),
+                                    );
+                                    painter.rect_filled(seg_r, 0.0, col);
+                                }
+                                painter.rect_stroke(
+                                    ramp_rect,
+                                    2.0,
+                                    egui::Stroke::new(1.0, p.stroke),
+                                    egui::StrokeKind::Middle,
+                                );
+                                for si in 0..stop_count {
+                                    let st = g.stop_at(si);
+                                    let tx = ramp_rect.left() + ramp_rect.width() * st.offset;
+                                    let thumb = egui::Rect::from_center_size(
+                                        egui::pos2(tx, ramp_rect.bottom()),
+                                        Vec2::new(8.0, 8.0),
+                                    );
+                                    let selected = si == app.selected_gradient_stop;
+                                    painter.rect_filled(thumb, 1.5, st.color);
+                                    painter.rect_stroke(
+                                        thumb,
+                                        1.5,
+                                        egui::Stroke::new(
+                                            if selected { 2.0 } else { 1.0 },
+                                            if selected { p.accent } else { Color32::WHITE },
+                                        ),
+                                        egui::StrokeKind::Middle,
+                                    );
+                                }
+                                if ramp_resp.clicked()
+                                    && let Some(pos) = ramp_resp.interact_pointer_pos()
+                                {
+                                    let t = ((pos.x - ramp_rect.left())
+                                        / ramp_rect.width().max(1.0))
+                                    .clamp(0.0, 1.0);
+                                    let mut best = 0usize;
+                                    let mut best_d = f32::INFINITY;
+                                    for si in 0..stop_count {
+                                        let d = (g.stop_at(si).offset - t).abs();
+                                        if d < best_d {
+                                            best_d = d;
+                                            best = si;
+                                        }
+                                    }
+                                    app.selected_gradient_stop = best;
+                                }
+
+                                if stop_count < 6
+                                    && ui
+                                        .small_button("+")
+                                        .on_hover_text("Add color stop")
+                                        .clicked()
+                                {
+                                    let cur = g.stop_at(app.selected_gradient_stop);
+                                    let next_off = if app.selected_gradient_stop + 1 < stop_count {
+                                        (cur.offset
+                                            + g.stop_at(app.selected_gradient_stop + 1).offset)
+                                            * 0.5
+                                    } else {
+                                        (cur.offset * 0.5).clamp(0.05, 0.95)
+                                    };
+                                    let mid_col = g.sample_t(next_off);
+                                    if let Some(new_idx) = g.add_stop(next_off, mid_col) {
+                                        app.selected_gradient_stop = new_idx;
+                                        grad_changed = true;
+                                    }
+                                }
+                                if stop_count > 2
+                                    && ui
+                                        .small_button("−")
+                                        .on_hover_text("Remove selected stop")
+                                        .clicked()
+                                    && g.remove_stop(app.selected_gradient_stop)
+                                {
+                                    app.selected_gradient_stop =
+                                        app.selected_gradient_stop.min(g.active_stop_count() - 1);
+                                    grad_changed = true;
+                                }
+                            });
+
+                            ui.horizontal(|ui| {
+                                let sel_idx =
+                                    app.selected_gradient_stop.min(g.active_stop_count() - 1);
+                                let mut stop_col = g.stops[sel_idx].color;
+                                let mut stop_pct = g.stops[sel_idx].offset * 100.0;
+                                let mut angle = g.angle_deg();
+                                ui.label(RichText::new("Stop:").small().color(p.text_dim));
+                                if cs6_color_button(
+                                    ui,
+                                    "prop_grad_stop_col",
+                                    p,
+                                    &mut stop_col,
+                                    None,
+                                ) {
+                                    g.stops[sel_idx].color = stop_col;
+                                    g.normalize_stops();
+                                    grad_changed = true;
+                                }
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut stop_pct)
+                                            .range(0.0..=100.0)
+                                            .speed(1.0)
+                                            .suffix("%"),
+                                    )
+                                    .changed()
+                                {
+                                    g.stops[sel_idx].offset = (stop_pct / 100.0).clamp(0.0, 1.0);
+                                    g.normalize_stops();
+                                    grad_changed = true;
+                                }
+                                ui.label(RichText::new("∠").small().color(p.text_dim));
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut angle)
+                                            .range(0.0..=360.0)
+                                            .speed(1.0)
+                                            .suffix("°"),
+                                    )
+                                    .changed()
+                                {
+                                    g.set_angle_deg(angle);
+                                    grad_changed = true;
+                                }
+                            });
+
+                            if grad_changed {
+                                app.set_selected_gradient(Some(g));
                             }
-                        });
+                        } else {
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .small_button("+ Gradient")
+                                    .on_hover_text(
+                                        "Use a multi-stop gradient as this object's fill",
+                                    )
+                                    .clicked()
+                                {
+                                    let start = obj.fill.unwrap_or(app.fill);
+                                    let end = obj.stroke.unwrap_or(app.stroke);
+                                    app.selected_gradient_stop = 0;
+                                    app.set_selected_gradient(Some(GradientFill::new(start, end)));
+                                }
+                            });
+                        }
                     }
                 });
 
@@ -717,12 +1042,17 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 ui.close();
                             }
                         });
+                        let target_remove = app
+                            .selected_effect_idx
+                            .filter(|&i| i < obj.effects.len())
+                            .or_else(|| obj.effects.len().checked_sub(1));
                         if ui
-                            .add_enabled(!obj.effects.is_empty(), egui::Button::new(" - ").small())
-                            .on_hover_text("Remove all live filters")
+                            .add_enabled(target_remove.is_some(), egui::Button::new(" - ").small())
+                            .on_hover_text("Remove selected live filter")
                             .clicked()
+                            && let Some(ri) = target_remove
                         {
-                            app.clear_live_effects();
+                            app.remove_live_effect(ri);
                         }
                     });
                     egui::Frame::new()
@@ -730,10 +1060,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         .stroke(Stroke::new(1.0, p.stroke))
                         .inner_margin(egui::Margin::symmetric(6, 4))
                         .show(ui, |ui| {
-                            ui.set_min_width(240.0);
+                            ui.set_min_width(ui.available_width().max(260.0));
                             egui::ScrollArea::vertical()
                                 .id_salt("prop_filters_list_scroll")
-                                .max_height(60.0)
+                                .max_height(88.0)
                                 .show(ui, |ui| {
                                     if obj.effects.is_empty() {
                                         ui.label(
@@ -743,206 +1073,295 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         );
                                     } else {
                                         let mut remove_idx: Option<usize> = None;
+                                        let mut move_op: Option<(usize, usize)> = None;
+                                        let drag_id = ui.make_persistent_id("prop_filter_drag_idx");
+                                        let mut dragging_from: Option<usize> =
+                                            ui.ctx().data(|d| d.get_temp(drag_id));
+                                        let eff_count = obj.effects.len();
                                         for (ei, eff) in obj.effects.iter().enumerate() {
-                                            ui.horizontal(|ui| {
-                                                let mut enabled = eff.is_enabled();
-                                                if ui.checkbox(&mut enabled, eff.label()).changed()
-                                                {
-                                                    app.toggle_live_effect(ei, enabled);
-                                                }
-                                                ui.label(
-                                                    RichText::new(eff.summary())
-                                                        .small()
-                                                        .color(p.text_dim),
-                                                );
-                                                ui.with_layout(
-                                                    egui::Layout::right_to_left(
-                                                        egui::Align::Center,
-                                                    ),
-                                                    |ui| {
-                                                        if ui
-                                                            .small_button("×")
-                                                            .on_hover_text("Remove filter")
-                                                            .clicked()
-                                                        {
-                                                            remove_idx = Some(ei);
-                                                        }
-                                                        ui.menu_button("⚙", |ui| {
-                                                            let mut edited = eff.clone();
-                                                            let mut changed = false;
-                                                            match &mut edited {
-                                                                LiveEffect::DropShadow {
-                                                                    distance,
-                                                                    angle_deg,
-                                                                    blur,
-                                                                    color,
-                                                                    ..
-                                                                } => {
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                distance,
-                                                                                0.0..=80.0,
+                                            let is_sel_eff = app.selected_effect_idx == Some(ei);
+                                            let row_frame = egui::Frame::new()
+                                                .fill(if is_sel_eff {
+                                                    p.selection.gamma_multiply(0.24)
+                                                } else {
+                                                    Color32::TRANSPARENT
+                                                })
+                                                .corner_radius(2.0)
+                                                .inner_margin(egui::Margin::symmetric(3, 1));
+                                            let row_resp = row_frame.show(ui, |ui| {
+                                                ui.horizontal(|ui| {
+                                                    let grip = ui
+                                                        .add(
+                                                            egui::Label::new(
+                                                                RichText::new("⋮⋮")
+                                                                    .small()
+                                                                    .color(p.text_dim),
+                                                            )
+                                                            .sense(Sense::drag()),
+                                                        )
+                                                        .on_hover_text("Drag to reorder filter");
+                                                    if grip.drag_started() {
+                                                        dragging_from = Some(ei);
+                                                        app.selected_effect_idx = Some(ei);
+                                                        ui.ctx().data_mut(|d| {
+                                                            d.insert_temp(drag_id, ei);
+                                                        });
+                                                    }
+                                                    let mut enabled = eff.is_enabled();
+                                                    if ui
+                                                        .checkbox(&mut enabled, eff.label())
+                                                        .changed()
+                                                    {
+                                                        app.selected_effect_idx = Some(ei);
+                                                        app.toggle_live_effect(ei, enabled);
+                                                    }
+                                                    if ui
+                                                        .add(
+                                                            egui::Label::new(
+                                                                RichText::new(eff.summary())
+                                                                    .small()
+                                                                    .color(if is_sel_eff {
+                                                                        p.text
+                                                                    } else {
+                                                                        p.text_dim
+                                                                    }),
+                                                            )
+                                                            .sense(Sense::click()),
+                                                        )
+                                                        .on_hover_text("Click to select filter")
+                                                        .clicked()
+                                                    {
+                                                        app.selected_effect_idx = Some(ei);
+                                                    }
+                                                    ui.with_layout(
+                                                        egui::Layout::right_to_left(
+                                                            egui::Align::Center,
+                                                        ),
+                                                        |ui| {
+                                                            if ui
+                                                                .small_button("×")
+                                                                .on_hover_text("Remove filter")
+                                                                .clicked()
+                                                            {
+                                                                remove_idx = Some(ei);
+                                                            }
+                                                            if ui
+                                                                .add_enabled(
+                                                                    ei + 1 < eff_count,
+                                                                    egui::Button::new("↓").small(),
+                                                                )
+                                                                .on_hover_text("Move filter down")
+                                                                .clicked()
+                                                            {
+                                                                move_op = Some((ei, ei + 1));
+                                                            }
+                                                            if ui
+                                                                .add_enabled(
+                                                                    ei > 0,
+                                                                    egui::Button::new("↑").small(),
+                                                                )
+                                                                .on_hover_text("Move filter up")
+                                                                .clicked()
+                                                            {
+                                                                move_op = Some((ei, ei - 1));
+                                                            }
+                                                            ui.menu_button("⚙", |ui| {
+                                                                let mut edited = eff.clone();
+                                                                let mut changed = false;
+                                                                match &mut edited {
+                                                                    LiveEffect::DropShadow {
+                                                                        distance,
+                                                                        angle_deg,
+                                                                        blur,
+                                                                        color,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    distance,
+                                                                                    0.0..=80.0,
+                                                                                )
+                                                                                .text("Distance"),
                                                                             )
-                                                                            .text("Distance"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                angle_deg,
-                                                                                0.0..=360.0,
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    angle_deg,
+                                                                                    0.0..=360.0,
+                                                                                )
+                                                                                .text("Angle"),
                                                                             )
-                                                                            .text("Angle"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                blur,
-                                                                                0.0..=40.0,
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    blur,
+                                                                                    0.0..=40.0,
+                                                                                )
+                                                                                .text("Blur"),
                                                                             )
-                                                                            .text("Blur"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
+                                                                            .changed();
+                                                                        changed |= ui
                                                                         .color_edit_button_srgba(
                                                                             color,
                                                                         )
                                                                         .changed();
-                                                                }
-                                                                LiveEffect::InnerShadow {
-                                                                    distance,
-                                                                    blur,
-                                                                    color,
-                                                                    ..
-                                                                } => {
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                distance,
-                                                                                0.0..=40.0,
+                                                                    }
+                                                                    LiveEffect::InnerShadow {
+                                                                        distance,
+                                                                        blur,
+                                                                        color,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    distance,
+                                                                                    0.0..=40.0,
+                                                                                )
+                                                                                .text("Distance"),
                                                                             )
-                                                                            .text("Distance"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                blur,
-                                                                                0.0..=40.0,
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    blur,
+                                                                                    0.0..=40.0,
+                                                                                )
+                                                                                .text("Blur"),
                                                                             )
-                                                                            .text("Blur"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
+                                                                            .changed();
+                                                                        changed |= ui
                                                                         .color_edit_button_srgba(
                                                                             color,
                                                                         )
                                                                         .changed();
-                                                                }
-                                                                LiveEffect::Glow {
-                                                                    radius,
-                                                                    color,
-                                                                    ..
-                                                                } => {
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                radius,
-                                                                                0.0..=60.0,
+                                                                    }
+                                                                    LiveEffect::Glow {
+                                                                        radius,
+                                                                        color,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    radius,
+                                                                                    0.0..=60.0,
+                                                                                )
+                                                                                .text("Radius"),
                                                                             )
-                                                                            .text("Radius"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
+                                                                            .changed();
+                                                                        changed |= ui
                                                                         .color_edit_button_srgba(
                                                                             color,
                                                                         )
                                                                         .changed();
-                                                                }
-                                                                LiveEffect::Bevel {
-                                                                    width,
-                                                                    highlight,
-                                                                    shadow,
-                                                                    ..
-                                                                } => {
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                width,
-                                                                                0.0..=24.0,
+                                                                    }
+                                                                    LiveEffect::Bevel {
+                                                                        width,
+                                                                        highlight,
+                                                                        shadow,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    width,
+                                                                                    0.0..=24.0,
+                                                                                )
+                                                                                .text("Width"),
                                                                             )
-                                                                            .text("Width"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
+                                                                            .changed();
+                                                                        changed |= ui
                                                                         .color_edit_button_srgba(
                                                                             highlight,
                                                                         )
                                                                         .changed();
-                                                                    changed |= ui
+                                                                        changed |= ui
                                                                         .color_edit_button_srgba(
                                                                             shadow,
                                                                         )
                                                                         .changed();
+                                                                    }
+                                                                    LiveEffect::GaussianBlur {
+                                                                        radius,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    radius,
+                                                                                    0.0..=40.0,
+                                                                                )
+                                                                                .text("Radius"),
+                                                                            )
+                                                                            .changed();
+                                                                    }
+                                                                    LiveEffect::ColorAdjust {
+                                                                        brightness,
+                                                                        contrast,
+                                                                        saturation,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    brightness,
+                                                                                    -100.0..=100.0,
+                                                                                )
+                                                                                .text("Brightness"),
+                                                                            )
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    contrast,
+                                                                                    -100.0..=100.0,
+                                                                                )
+                                                                                .text("Contrast"),
+                                                                            )
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    saturation,
+                                                                                    -100.0..=100.0,
+                                                                                )
+                                                                                .text("Saturation"),
+                                                                            )
+                                                                            .changed();
+                                                                    }
                                                                 }
-                                                                LiveEffect::GaussianBlur {
-                                                                    radius,
-                                                                    ..
-                                                                } => {
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                radius,
-                                                                                0.0..=40.0,
-                                                                            )
-                                                                            .text("Radius"),
-                                                                        )
-                                                                        .changed();
+                                                                if changed {
+                                                                    app.update_live_effect(
+                                                                        ei, edited,
+                                                                    );
                                                                 }
-                                                                LiveEffect::ColorAdjust {
-                                                                    brightness,
-                                                                    contrast,
-                                                                    saturation,
-                                                                    ..
-                                                                } => {
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                brightness,
-                                                                                -100.0..=100.0,
-                                                                            )
-                                                                            .text("Brightness"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                contrast,
-                                                                                -100.0..=100.0,
-                                                                            )
-                                                                            .text("Contrast"),
-                                                                        )
-                                                                        .changed();
-                                                                    changed |= ui
-                                                                        .add(
-                                                                            egui::Slider::new(
-                                                                                saturation,
-                                                                                -100.0..=100.0,
-                                                                            )
-                                                                            .text("Saturation"),
-                                                                        )
-                                                                        .changed();
-                                                                }
-                                                            }
-                                                            if changed {
-                                                                app.update_live_effect(ei, edited);
-                                                            }
-                                                        });
-                                                    },
-                                                );
+                                                            });
+                                                        },
+                                                    );
+                                                });
                                             });
+                                            if let Some(from) = dragging_from
+                                                && from != ei
+                                                && row_resp.response.hovered()
+                                                && ui.input(|i| i.pointer.any_released())
+                                            {
+                                                move_op = Some((from, ei));
+                                                ui.ctx().data_mut(|d| {
+                                                    d.remove::<usize>(drag_id);
+                                                });
+                                            }
+                                        }
+                                        if ui.input(|i| !i.pointer.any_down()) {
+                                            ui.ctx().data_mut(|d| {
+                                                d.remove::<usize>(drag_id);
+                                            });
+                                        }
+                                        if let Some((from, to)) = move_op {
+                                            app.move_live_effect(from, to);
                                         }
                                         if let Some(ri) = remove_idx {
                                             app.remove_live_effect(ri);
@@ -958,7 +1377,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 let (doc_thumb, _) = ui.allocate_exact_size(Vec2::new(30.0, 38.0), Sense::hover());
                 ui.painter()
-                    .rect_filled(doc_thumb, 0.0, app.doc.page().bg_color);
+                    .rect_filled(doc_thumb, 0.0, app.doc().page().bg_color);
                 ui.painter().rect_stroke(
                     doc_thumb,
                     0.0,
@@ -967,14 +1386,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 );
                 ui.vertical(|ui| {
                     ui.label(RichText::new("Document").small().strong().color(p.accent));
-                    ui.label(RichText::new(&app.doc.name).small().color(p.text_dim));
+                    ui.label(RichText::new(&app.doc().name).small().color(p.text_dim));
                 });
                 ui.separator();
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Canvas:").small().color(p.text_dim));
-                        let mut bg_c = app.doc.page().bg_color;
-                        let mut opaque_bg = !app.doc.page().transparent_bg;
+                        let mut bg_c = app.doc().page().bg_color;
+                        let mut opaque_bg = !app.doc().page().transparent_bg;
                         if cs6_color_button(
                             ui,
                             "prop_canvas_bg_swatch",
@@ -982,7 +1401,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             &mut bg_c,
                             Some(&mut opaque_bg),
                         ) {
-                            let page = app.doc.page_mut();
+                            let page = app.doc_mut().page_mut();
                             page.bg_color = bg_c;
                             page.transparent_bg = !opaque_bg;
                         }
@@ -1000,15 +1419,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         ui.label(RichText::new("Export:").small().color(p.text_dim));
                         egui::ComboBox::from_id_salt("inspector_export_format_combo")
                             .width(120.0)
-                            .selected_text(app.doc.optimize.format.as_str())
+                            .selected_text(app.doc().optimize.format.as_str())
                             .show_ui(ui, |ui| {
                                 for fmt in [
                                     "PNG 32", "PNG 24", "PNG 8", "JPEG", "GIF", "WebP", "SVG",
                                     "AVIF",
                                 ] {
-                                    let active = app.doc.optimize.format == fmt;
+                                    let active = app.doc().optimize.format == fmt;
                                     if ui.selectable_label(active, fmt).clicked() {
-                                        app.doc.optimize.format = fmt.to_string();
+                                        app.doc_mut().optimize.format = fmt.to_string();
                                         app.status = format!("Export format set to {fmt}");
                                     }
                                 }
@@ -1016,9 +1435,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         ui.label(
                             RichText::new(format!(
                                 "{:.0}×{:.0} px @ {} dpi",
-                                app.doc.page().width,
-                                app.doc.page().height,
-                                app.doc.dpi
+                                app.doc().page().width,
+                                app.doc().page().height,
+                                app.doc().dpi
                             ))
                             .small()
                             .color(p.text_dim),
@@ -1026,10 +1445,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     });
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("State:").small().color(p.text_dim));
-                        let state_count = app.doc.page().states.len().max(1);
-                        let cur_state = app.doc.page().current_state.min(state_count - 1);
+                        let state_count = app.doc().page().states.len().max(1);
+                        let cur_state = app.doc().page().current_state.min(state_count - 1);
                         let cur_state_name = app
-                            .doc
+                            .doc()
                             .page()
                             .states
                             .get(cur_state)
@@ -1041,14 +1460,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .show_ui(ui, |ui| {
                                 for si in 0..state_count {
                                     let sname = app
-                                        .doc
+                                        .doc()
                                         .page()
                                         .states
                                         .get(si)
                                         .map(|s| s.name.clone())
                                         .unwrap_or_else(|| format!("State {}", si + 1));
                                     if ui.selectable_label(cur_state == si, sname).clicked() {
-                                        app.doc.page_mut().select_state(si);
+                                        app.doc_mut().page_mut().select_state(si);
                                         app.clear_selection();
                                     }
                                 }
@@ -1073,7 +1492,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 _ => "Brush Size:",
                             };
                             ui.label(RichText::new(size_label).small().color(p.text_dim));
-                            ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
+                            ui.add(
+                                egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"),
+                            );
                         });
                         if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Stamp) {
                             let feather = if app.tool == Tool::Eraser {
@@ -1083,55 +1504,63 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             };
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("Feather:").small().color(p.text_dim));
-                            ui.add(
-                                egui::Slider::new(feather, 0.0..=1.0)
-                                    .custom_formatter(|value, _| format!("{:.0}%", value * 100.0))
-                                    .custom_parser(|text| {
-                                        text.trim_end_matches('%')
-                                            .parse::<f64>()
-                                            .ok()
-                                            .map(|value| value / 100.0)
-                                    }),
-                            );
-                        });
-                    }
-                    if app.tool == Tool::Brush {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Opacity:").small().color(p.text_dim));
-                            ui.add(
-                                egui::Slider::new(&mut app.brush_opacity, 0.05..=1.0)
-                                    .custom_formatter(|value, _| format!("{:.0}%", value * 100.0))
-                                    .custom_parser(|text| {
-                                        text.trim_end_matches('%')
-                                            .parse::<f64>()
-                                            .ok()
-                                            .map(|value| value / 100.0)
-                                    }),
-                            );
-                        });
-                    }
-                    if matches!(app.tool, Tool::Brush | Tool::Eraser) {
-                        let shape = if app.tool == Tool::Eraser {
-                            &mut app.eraser_shape
-                        } else {
-                            &mut app.brush_shape
-                        };
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Tip Shape:").small().color(p.text_dim));
-                            ui.selectable_value(shape, crate::app::BrushShape::Round, "Round");
-                            ui.selectable_value(shape, crate::app::BrushShape::Square, "Square");
-                        });
-                    }
-                    if app.tool == Tool::Stamp {
-                        let hint = if let Some(src) = app.stamp_source {
-                            format!(
-                                "Source: ({:.0}, {:.0}) — Alt+Click to resample",
-                                src.x, src.y
-                            )
-                        } else {
-                            "Alt+Click on a bitmap to set clone source".to_string()
-                        };
-                        ui.label(RichText::new(hint).small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(feather, 0.0..=1.0)
+                                        .custom_formatter(|value, _| {
+                                            format!("{:.0}%", value * 100.0)
+                                        })
+                                        .custom_parser(|text| {
+                                            text.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|value| value / 100.0)
+                                        }),
+                                );
+                            });
+                        }
+                        if app.tool == Tool::Brush {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Opacity:").small().color(p.text_dim));
+                                ui.add(
+                                    egui::Slider::new(&mut app.brush_opacity, 0.05..=1.0)
+                                        .custom_formatter(|value, _| {
+                                            format!("{:.0}%", value * 100.0)
+                                        })
+                                        .custom_parser(|text| {
+                                            text.trim_end_matches('%')
+                                                .parse::<f64>()
+                                                .ok()
+                                                .map(|value| value / 100.0)
+                                        }),
+                                );
+                            });
+                        }
+                        if matches!(app.tool, Tool::Brush | Tool::Eraser) {
+                            let shape = if app.tool == Tool::Eraser {
+                                &mut app.eraser_shape
+                            } else {
+                                &mut app.brush_shape
+                            };
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Tip Shape:").small().color(p.text_dim));
+                                ui.selectable_value(shape, crate::app::BrushShape::Round, "Round");
+                                ui.selectable_value(
+                                    shape,
+                                    crate::app::BrushShape::Square,
+                                    "Square",
+                                );
+                            });
+                        }
+                        if app.tool == Tool::Stamp {
+                            let hint = if let Some(src) = app.stamp_source {
+                                format!(
+                                    "Source: ({:.0}, {:.0}) — Alt+Click to resample",
+                                    src.x, src.y
+                                )
+                            } else {
+                                "Alt+Click on a bitmap to set clone source".to_string()
+                            };
+                            ui.label(RichText::new(hint).small().color(p.text_dim));
                         }
                     });
                 }
@@ -1147,7 +1576,7 @@ pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
         && let Shape::SymbolInstance { symbol_id, .. } = obj.kind
     {
         let (sym_name, sym_kind, count) = app
-            .doc
+            .doc()
             .symbols
             .iter()
             .find(|s| s.id == symbol_id)
@@ -1266,7 +1695,7 @@ mod tests {
 
     fn app_with_object(kind: Shape) -> FireCraft {
         let mut app = FireCraft::new(None);
-        app.doc.page_mut().layers[0].objects.push(Obj::new(
+        app.doc_mut().page_mut().layers[0].objects.push(Obj::new(
             kind,
             Some(Color32::LIGHT_BLUE),
             Some(Color32::BLACK),
@@ -1410,7 +1839,7 @@ mod tests {
     #[test]
     fn multi_selection_group_button_creates_one_group_and_changes_inspector_mode() {
         let mut app = app_with_object(rectangle());
-        app.doc.page_mut().layers[0].objects.push(Obj::new(
+        app.doc_mut().page_mut().layers[0].objects.push(Obj::new(
             rectangle(),
             Some(Color32::LIGHT_BLUE),
             None,
@@ -1424,7 +1853,7 @@ mod tests {
         assert!(!selected.is_empty());
         click_text(&ctx, &mut app, "Group (Ctrl+G)");
 
-        let objects = &app.doc.page().layers[0].objects;
+        let objects = &app.doc().page().layers[0].objects;
         assert_eq!(objects.len(), 1);
         assert!(matches!(&objects[0].kind, Shape::Group { children } if children.len() == 2));
         assert_eq!(app.selected_set.len(), 1);

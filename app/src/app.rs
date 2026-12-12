@@ -7,7 +7,7 @@ use crate::constants;
 use crate::demo;
 use crate::doc::{
     AnimationState, AutoShapeKind, Document, GradientFill, Layer, LiveEffect, Obj, Page,
-    PathHandles, Shape, Snapshot, StylePreset, SymbolDef,
+    PathHandles, Shape, StylePreset, SymbolDef,
 };
 use crate::theme::{self, Palette, ThemeMode};
 
@@ -123,6 +123,7 @@ pub enum Tool {
     Select,
     Subselect,
     Scale,
+    Mirror,
     Marquee,
     OvalMarquee,
     Lasso,
@@ -164,6 +165,7 @@ impl Tool {
             Tool::Select => "Pointer",
             Tool::Subselect => "Subselection",
             Tool::Scale => "Scale / Transform",
+            Tool::Mirror => "Mirror",
             Tool::Marquee => "Marquee Select",
             Tool::OvalMarquee => "Oval Marquee",
             Tool::Lasso => "Lasso Select",
@@ -304,7 +306,7 @@ impl PanelId {
             PanelId::States => "Shift+F2",
             PanelId::History => "Shift+F10",
             PanelId::Styles => "Ctrl+F11",
-            PanelId::DocumentLibrary => "F11",
+            PanelId::DocumentLibrary => "Shift+F11",
             PanelId::Url => "Alt+Shift+F10",
             PanelId::ColorMixer => "Shift+F9",
             PanelId::Swatches => "Ctrl+F9",
@@ -407,6 +409,7 @@ pub enum DragKind {
     MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
+    AdjustSmartParam,
     GradientStart,
     GradientEnd,
     Resize(usize),
@@ -414,6 +417,7 @@ pub enum DragKind {
     Paint,
     Lasso,
     KnifeCut,
+    Mirror,
 }
 
 pub struct Drag {
@@ -422,6 +426,24 @@ pub struct Drag {
     pub current: Vec2,
     pub orig_bounds: Option<(Vec2, Vec2)>,
     pub path: Vec<Vec2>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum BitmapSelectionOutline {
+    Rect { min: Vec2, max: Vec2 },
+    Oval { min: Vec2, max: Vec2 },
+    Lasso(Vec<Vec2>),
+    PixelBounds { min: Vec2, max: Vec2 },
+}
+
+#[derive(Clone, Debug)]
+pub struct BitmapSelection {
+    pub layer: usize,
+    pub object: usize,
+    pub width: usize,
+    pub height: usize,
+    pub mask: Vec<bool>,
+    pub outline: BitmapSelectionOutline,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -495,9 +517,10 @@ pub struct FireCraft {
     pub ctx: Context,
     /// Document I/O boundary; defaults to `FormatFileService` (real disk I/O).
     pub file_io: Box<dyn files::FileService>,
-    pub doc: Document,
-    pub open_docs: Vec<Document>,
-    pub active_doc: usize,
+    /// Canonical per-document sessions (each owns its `Document`, undo/redo history, and revision).
+    pub sessions: Vec<crate::session::DocumentSession>,
+    pub active_session: usize,
+    pub next_session_id: u64,
     /// Most-recently-used document indices, newest first. The tab strip uses this to keep the
     /// newest documents visible and fold the rest into the overflow menu.
     pub doc_tab_history: Vec<usize>,
@@ -528,8 +551,6 @@ pub struct FireCraft {
     pub mcp_input: String,
     pub mcp_output: String,
     pub drag: Option<Drag>,
-    pub undo: Vec<Snapshot>,
-    pub redo: Vec<Snapshot>,
     pub status: String,
     pub top_right_tab: usize,
     pub layers_tab: usize,
@@ -587,6 +608,13 @@ pub struct FireCraft {
     pub workspace_preset: &'static str,
     pub anim_playing: bool,
     pub anim_last_tick: f64,
+    pub anim_fps: u32,
+    pub anim_loop_mode: crate::doc::AnimationLoopMode,
+    pub tween_frames: usize,
+    pub tween_easing: crate::doc::EasingKind,
+    pub tween_delta: Vec2,
+    pub tween_end_opacity: f32,
+    pub tween_end_scale: f32,
     pub prop_aspect_lock: bool,
     pub new_url_input: String,
     #[allow(dead_code)]
@@ -664,6 +692,19 @@ pub struct FireCraft {
     pub page_setup: PageSetupConfig,
     pub style_library: crate::doc::StyleLibrary,
     pub selected_style_idx: Option<usize>,
+    pub selected_effect_idx: Option<usize>,
+    pub api_config: crate::api_server::ApiAccessConfig,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub api_server: Option<crate::api_server::ApiServerHandle>,
+    pub intel_subtab: usize,
+    pub rag_enabled: bool,
+    pub rag_knowledge_dir: String,
+    pub rag_max_snippets: usize,
+    pub memory_entries: Vec<String>,
+    pub memory_draft: String,
+    pub mcp_third_party_servers: Vec<(String, String, bool)>,
+    pub mcp_name_draft: String,
+    pub mcp_endpoint_draft: String,
     pub show_find_replace: bool,
     pub show_commands_dialog: bool,
     pub show_about_dialog: bool,
@@ -717,6 +758,14 @@ pub struct FireCraft {
     pub file_dialog_type_filter: usize,
     pub clipboard: Option<Obj>,
     pub clipboard_set: Vec<Obj>,
+    /// Fingerprint `(width, height, fnv1a_hash)` of the last RGBA image written to the system
+    /// clipboard by FireCraft, so pasting back into FireCraft preserves internal objects while
+    /// external clipboard images still take precedence.
+    pub clipboard_image_hash: Option<(u32, u32, u64)>,
+    /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
+    pub bitmap_selection: Option<BitmapSelection>,
+    /// Selected stop index in the Properties inspector gradient ramp editor.
+    pub selected_gradient_stop: usize,
     pub last_effect: Option<LiveEffect>,
     pub ai_base_url: String,
     pub ai_model: String,
@@ -748,9 +797,12 @@ impl FireCraft {
         let mut app = Self {
             ctx: Context::default(),
             file_io: Box::new(files::FormatFileService),
-            doc: initial_doc.clone(),
-            open_docs: vec![initial_doc],
-            active_doc: 0,
+            sessions: vec![crate::session::DocumentSession::new(
+                crate::session::SessionId(1),
+                initial_doc,
+            )],
+            active_session: 0,
+            next_session_id: 2,
             doc_tab_history: vec![0],
             theme_mode,
             custom_palette,
@@ -760,7 +812,7 @@ impl FireCraft {
             view_mode: CanvasViewMode::Original,
             tool: Tool::Select,
             previous_tool: None,
-            fill: Color32::from_rgb(232, 163, 61),
+            fill: Color32::from_rgb(56, 132, 244),
             stroke: Color32::from_rgb(24, 24, 28),
             swatches: colors::swatch_grid(),
             selected: None,
@@ -775,8 +827,6 @@ impl FireCraft {
             mcp_input: r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_string(),
             mcp_output: String::new(),
             drag: None,
-            undo: Vec::new(),
-            redo: Vec::new(),
             status: "Ready — FireCraft".to_string(),
             top_right_tab: 0,
             layers_tab: 2,
@@ -826,6 +876,13 @@ impl FireCraft {
             workspace_preset: "Expanded Mode",
             anim_playing: false,
             anim_last_tick: 0.0,
+            anim_fps: 12,
+            anim_loop_mode: crate::doc::AnimationLoopMode::Loop,
+            tween_frames: 6,
+            tween_easing: crate::doc::EasingKind::EaseInOut,
+            tween_delta: Vec2::new(120.0, 0.0),
+            tween_end_opacity: 1.0,
+            tween_end_scale: 1.0,
             prop_aspect_lock: false,
             new_url_input: "https://github.com/aliasfoxkde/FireCraft".to_string(),
             rename_page_idx: None,
@@ -896,6 +953,19 @@ impl FireCraft {
             page_setup: PageSetupConfig::default(),
             style_library: crate::doc::StyleLibrary::DarkChrome,
             selected_style_idx: None,
+            selected_effect_idx: None,
+            api_config: crate::api_server::ApiAccessConfig::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            api_server: None,
+            intel_subtab: 0,
+            rag_enabled: false,
+            rag_knowledge_dir: String::new(),
+            rag_max_snippets: 5,
+            memory_entries: Vec::new(),
+            memory_draft: String::new(),
+            mcp_third_party_servers: Vec::new(),
+            mcp_name_draft: String::new(),
+            mcp_endpoint_draft: String::new(),
             show_find_replace: false,
             show_commands_dialog: false,
             show_about_dialog: false,
@@ -949,6 +1019,9 @@ impl FireCraft {
             file_dialog_type_filter: 0,
             clipboard: None,
             clipboard_set: Vec::new(),
+            clipboard_image_hash: None,
+            bitmap_selection: None,
+            selected_gradient_stop: 0,
             last_effect: None,
             ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")
                 .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
@@ -978,9 +1051,9 @@ impl FireCraft {
                 id: 1,
                 tabs: vec![
                     PanelId::Optimize,
-                    PanelId::History,
                     PanelId::Align,
                     PanelId::Path,
+                    PanelId::History,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
@@ -993,12 +1066,12 @@ impl FireCraft {
             PanelGroup {
                 id: 2,
                 tabs: vec![
+                    PanelId::Layers,
                     PanelId::Pages,
                     PanelId::States,
-                    PanelId::Layers,
                     PanelId::Behaviors,
                 ],
-                active_tab: 2,
+                active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 body_height: 220.0,
@@ -1009,12 +1082,12 @@ impl FireCraft {
             PanelGroup {
                 id: 3,
                 tabs: vec![
-                    PanelId::Styles,
                     PanelId::ColorPalette,
                     PanelId::ColorMixer,
                     PanelId::Swatches,
+                    PanelId::Styles,
                 ],
-                active_tab: 1,
+                active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 body_height: 176.0,
@@ -1025,13 +1098,13 @@ impl FireCraft {
             PanelGroup {
                 id: 4,
                 tabs: vec![
-                    PanelId::Info,
-                    PanelId::SpecialChars,
-                    PanelId::ImageEditing,
                     PanelId::AutoShapes,
                     PanelId::AutoShapeProps,
+                    PanelId::ImageEditing,
+                    PanelId::Info,
+                    PanelId::SpecialChars,
                 ],
-                active_tab: 3,
+                active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 body_height: 104.0,
@@ -1322,6 +1395,16 @@ impl FireCraft {
     #[allow(dead_code)]
     pub fn is_panel_open(&self, id: PanelId) -> bool {
         self.panel_groups.iter().any(|g| g.tabs.contains(&id))
+    }
+
+    /// True when `id` is the active tab of an uncollapsed panel group in the visible right dock.
+    pub fn is_panel_visible(&self, id: PanelId) -> bool {
+        !self.full_screen_canvas
+            && self.show_right_dock
+            && self
+                .panel_groups
+                .iter()
+                .any(|g| !g.collapsed && g.tabs.get(g.active_tab) == Some(&id))
     }
 
     #[allow(dead_code)]
@@ -1724,7 +1807,7 @@ impl FireCraft {
 
     pub fn selected_object(&self) -> Option<Obj> {
         let idx = self.selected?;
-        self.doc
+        self.doc()
             .page()
             .layers
             .get(self.selected_layer)
@@ -1741,6 +1824,7 @@ impl FireCraft {
         self.selected_set = idx.into_iter().collect();
         self.selected_path_nodes.clear();
         self.selected_extra_layers.clear();
+        self.bitmap_selection = None;
     }
 
     pub fn toggle_select(&mut self, idx: usize) {
@@ -1758,6 +1842,354 @@ impl FireCraft {
         self.selected_set.clear();
         self.selected_path_nodes.clear();
         self.selected_extra_layers.clear();
+        self.bitmap_selection = None;
+    }
+
+    /// True when any modal/popup dialog is currently open and should own keyboard navigation.
+    pub fn has_open_modal(&self) -> bool {
+        self.show_command_palette
+            || self.show_find_replace
+            || self.show_new_dialog
+            || self.show_canvas_size_dialog
+            || self.show_image_size_dialog
+            || self.show_preferences_dialog
+            || self.show_image_preview_dialog
+            || self.show_shortcuts_dialog
+            || self.show_html_setup_dialog
+            || self.show_page_setup_dialog
+            || self.show_custom_theme_dialog
+            || self.show_ai_settings
+            || self.ai_chat_open
+            || self.show_commands_dialog
+            || self.show_mcp_dialog
+            || self.show_about_dialog
+            || self.show_update_dialog
+            || self.show_quit_confirm
+            || self.pending_close_tab.is_some()
+            || self.show_file_dialog
+            || self.show_welcome
+    }
+
+    fn find_bitmap_target_in_bounds(&self, lo: Vec2, hi: Vec2) -> Option<(usize, usize)> {
+        let intersects =
+            |a: Vec2, b: Vec2| b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y;
+        let page = self.doc().page();
+        if let Some(sel) = self.selected
+            && let Some(obj) = page
+                .layers
+                .get(self.selected_layer)
+                .and_then(|l| l.objects.get(sel))
+            && obj.visible
+            && !obj.locked
+            && matches!(obj.kind, Shape::Bitmap { .. })
+            && let Some((a, b)) = obj.bounds()
+            && intersects(a, b)
+        {
+            return Some((self.selected_layer, sel));
+        }
+        for (li, layer) in page.layers.iter().enumerate().rev() {
+            if !layer.visible || layer.locked {
+                continue;
+            }
+            for (oi, obj) in layer.objects.iter().enumerate().rev() {
+                if !obj.visible || obj.locked || !matches!(obj.kind, Shape::Bitmap { .. }) {
+                    continue;
+                }
+                if let Some((a, b)) = obj.bounds()
+                    && intersects(a, b)
+                {
+                    return Some((li, oi));
+                }
+            }
+        }
+        None
+    }
+
+    fn commit_bitmap_selection(&mut self, mut sel: BitmapSelection, union: bool) -> bool {
+        if union
+            && let Some(prev) = &self.bitmap_selection
+            && prev.layer == sel.layer
+            && prev.object == sel.object
+            && prev.width == sel.width
+            && prev.height == sel.height
+            && prev.mask.len() == sel.mask.len()
+        {
+            for (dst, &src) in sel.mask.iter_mut().zip(prev.mask.iter()) {
+                *dst |= src;
+            }
+            if let (Some((pa, pb)), Some((na, nb))) = (
+                Self::outline_bounds(&prev.outline),
+                Self::outline_bounds(&sel.outline),
+            ) {
+                sel.outline = BitmapSelectionOutline::PixelBounds {
+                    min: pa.min(na),
+                    max: pb.max(nb),
+                };
+            }
+        }
+        let count = sel.mask.iter().filter(|&&b| b).count();
+        if count == 0 {
+            return false;
+        }
+        let layer = sel.layer;
+        let object = sel.object;
+        self.selected_layer = layer;
+        self.select_single(Some(object));
+        self.bitmap_selection = Some(sel);
+        let name = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(object))
+            .map(|o| o.name.as_str())
+            .unwrap_or("Bitmap");
+        self.status = format!("Selected {count} pixel(s) in {name}");
+        true
+    }
+
+    fn outline_bounds(outline: &BitmapSelectionOutline) -> Option<(Vec2, Vec2)> {
+        match outline {
+            BitmapSelectionOutline::Rect { min, max }
+            | BitmapSelectionOutline::Oval { min, max }
+            | BitmapSelectionOutline::PixelBounds { min, max } => Some((*min, *max)),
+            BitmapSelectionOutline::Lasso(pts) => {
+                let first = *pts.first()?;
+                let mut lo = first;
+                let mut hi = first;
+                for &p in pts {
+                    lo = lo.min(p);
+                    hi = hi.max(p);
+                }
+                Some((lo, hi))
+            }
+        }
+    }
+
+    fn try_select_bitmap_marquee(&mut self, lo: Vec2, hi: Vec2, oval: bool, union: bool) -> bool {
+        let Some((li, oi)) = self.find_bitmap_target_in_bounds(lo, hi) else {
+            return false;
+        };
+        let Some((at, size, pw, ph)) = self
+            .doc()
+            .page()
+            .layers
+            .get(li)
+            .and_then(|l| l.objects.get(oi))
+            .and_then(|obj| match &obj.kind {
+                Shape::Bitmap {
+                    at,
+                    size,
+                    pixel_size,
+                    ..
+                } => {
+                    let pw = (pixel_size.x.round() as usize).max(1);
+                    let ph = (pixel_size.y.round() as usize).max(1);
+                    Some((*at, *size, pw, ph))
+                }
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        let sx = size.x.max(1e-3) / pw as f32;
+        let sy = size.y.max(1e-3) / ph as f32;
+        let center = (lo + hi) * 0.5;
+        let radius = ((hi - lo) * 0.5).max(Vec2::splat(1.0));
+        let mut mask = vec![false; pw * ph];
+        for py in 0..ph {
+            let doc_y = at.y + (py as f32 + 0.5) * sy;
+            for px in 0..pw {
+                let doc_x = at.x + (px as f32 + 0.5) * sx;
+                let inside = if oval {
+                    let d = (Vec2::new(doc_x, doc_y) - center) / radius;
+                    d.x * d.x + d.y * d.y <= 1.0
+                } else {
+                    doc_x >= lo.x && doc_x <= hi.x && doc_y >= lo.y && doc_y <= hi.y
+                };
+                mask[py * pw + px] = inside;
+            }
+        }
+        let outline = if oval {
+            BitmapSelectionOutline::Oval { min: lo, max: hi }
+        } else {
+            BitmapSelectionOutline::Rect {
+                min: lo.max(at),
+                max: hi.min(at + size),
+            }
+        };
+        self.commit_bitmap_selection(
+            BitmapSelection {
+                layer: li,
+                object: oi,
+                width: pw,
+                height: ph,
+                mask,
+                outline,
+            },
+            union,
+        )
+    }
+
+    fn try_select_bitmap_lasso(&mut self, poly: &[Vec2], union: bool) -> bool {
+        if poly.len() < 3 {
+            return false;
+        }
+        let mut lo = poly[0];
+        let mut hi = poly[0];
+        for &p in poly {
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+        let Some((li, oi)) = self.find_bitmap_target_in_bounds(lo, hi) else {
+            return false;
+        };
+        let Some((at, size, pw, ph)) = self
+            .doc()
+            .page()
+            .layers
+            .get(li)
+            .and_then(|l| l.objects.get(oi))
+            .and_then(|obj| match &obj.kind {
+                Shape::Bitmap {
+                    at,
+                    size,
+                    pixel_size,
+                    ..
+                } => {
+                    let pw = (pixel_size.x.round() as usize).max(1);
+                    let ph = (pixel_size.y.round() as usize).max(1);
+                    Some((*at, *size, pw, ph))
+                }
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        let sx = size.x.max(1e-3) / pw as f32;
+        let sy = size.y.max(1e-3) / ph as f32;
+        let mut mask = vec![false; pw * ph];
+        for py in 0..ph {
+            let doc_y = at.y + (py as f32 + 0.5) * sy;
+            if doc_y < lo.y || doc_y > hi.y {
+                continue;
+            }
+            for px in 0..pw {
+                let doc_x = at.x + (px as f32 + 0.5) * sx;
+                if doc_x >= lo.x && doc_x <= hi.x && point_in_polygon(Vec2::new(doc_x, doc_y), poly)
+                {
+                    mask[py * pw + px] = true;
+                }
+            }
+        }
+        self.commit_bitmap_selection(
+            BitmapSelection {
+                layer: li,
+                object: oi,
+                width: pw,
+                height: ph,
+                mask,
+                outline: BitmapSelectionOutline::Lasso(poly.to_vec()),
+            },
+            union,
+        )
+    }
+
+    fn try_select_bitmap_wand(
+        &mut self,
+        layer: usize,
+        index: usize,
+        raw_doc_pos: Vec2,
+        union: bool,
+    ) -> bool {
+        let Some((at, size, pw, ph, pixels)) = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(index))
+            .and_then(|obj| match &obj.kind {
+                Shape::Bitmap {
+                    at,
+                    size,
+                    pixel_size,
+                    pixels,
+                } => {
+                    let pw = (pixel_size.x.round() as usize).max(1);
+                    let ph = (pixel_size.y.round() as usize).max(1);
+                    Some((*at, *size, pw, ph, pixels.clone()))
+                }
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        if pixels.len() < pw * ph * 4 {
+            return false;
+        }
+        let rel_x = ((raw_doc_pos.x - at.x) / size.x.max(1e-3) * pw as f32).floor() as isize;
+        let rel_y = ((raw_doc_pos.y - at.y) / size.y.max(1e-3) * ph as f32).floor() as isize;
+        let sx = rel_x.clamp(0, pw as isize - 1) as usize;
+        let sy = rel_y.clamp(0, ph as isize - 1) as usize;
+        let seed_off = (sy * pw + sx) * 4;
+        let seed = [
+            pixels[seed_off],
+            pixels[seed_off + 1],
+            pixels[seed_off + 2],
+            pixels[seed_off + 3],
+        ];
+        let mut mask = vec![false; pw * ph];
+        let mut queue = std::collections::VecDeque::new();
+        mask[sy * pw + sx] = true;
+        queue.push_back((sx, sy));
+        let mut min_px = sx;
+        let mut min_py = sy;
+        let mut max_px = sx;
+        let mut max_py = sy;
+        while let Some((x, y)) = queue.pop_front() {
+            min_px = min_px.min(x);
+            min_py = min_py.min(y);
+            max_px = max_px.max(x);
+            max_py = max_py.max(y);
+            let neighbors = [
+                x.checked_sub(1).map(|nx| (nx, y)),
+                (x + 1 < pw).then_some((x + 1, y)),
+                y.checked_sub(1).map(|ny| (x, ny)),
+                (y + 1 < ph).then_some((x, y + 1)),
+            ];
+            for (nx, ny) in neighbors.into_iter().flatten() {
+                let idx = ny * pw + nx;
+                if mask[idx] {
+                    continue;
+                }
+                let off = idx * 4;
+                let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                    + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                    + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                    + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                if diff <= 64 {
+                    mask[idx] = true;
+                    queue.push_back((nx, ny));
+                }
+            }
+        }
+        let px_w = size.x.max(1e-3) / pw as f32;
+        let px_h = size.y.max(1e-3) / ph as f32;
+        let outline = BitmapSelectionOutline::PixelBounds {
+            min: at + Vec2::new(min_px as f32 * px_w, min_py as f32 * px_h),
+            max: at + Vec2::new((max_px + 1) as f32 * px_w, (max_py + 1) as f32 * px_h),
+        };
+        self.commit_bitmap_selection(
+            BitmapSelection {
+                layer,
+                object: index,
+                width: pw,
+                height: ph,
+                mask,
+                outline,
+            },
+            union,
+        )
     }
 
     /// Replace the selection with the picked `(layer, index)` objects, keeping any existing
@@ -1808,20 +2240,20 @@ impl FireCraft {
 
     pub fn push_object(&mut self, obj: Obj) -> usize {
         let target_layer = if matches!(obj.kind, Shape::Slice { .. }) {
-            self.doc
+            self.doc()
                 .page()
                 .layers
                 .iter()
                 .position(|l| l.is_web_layer)
                 .unwrap_or(self.selected_layer)
         } else if self
-            .doc
+            .doc()
             .page()
             .layers
             .get(self.selected_layer)
             .is_some_and(|l| l.is_web_layer)
         {
-            self.doc
+            self.doc()
                 .page()
                 .layers
                 .iter()
@@ -1830,7 +2262,7 @@ impl FireCraft {
         } else {
             self.selected_layer
         };
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let layer_idx = target_layer.min(page.layers.len().saturating_sub(1));
         let Some(layer) = page.layers.get_mut(layer_idx) else {
             return 0;
@@ -1839,7 +2271,7 @@ impl FireCraft {
         let obj_idx = layer.objects.len() - 1;
         page.sync_state();
         self.selected_layer = layer_idx;
-        self.doc.dirty = true;
+        self.doc_mut().dirty = true;
         obj_idx
     }
 
@@ -1908,7 +2340,7 @@ impl FireCraft {
     fn with_selected_mut(&mut self, f: impl FnOnce(&mut Obj)) {
         if let Some(index) = self.selected {
             let layer = self.selected_layer;
-            let page = self.doc.page_mut();
+            let page = self.doc_mut().page_mut();
             if let Some(obj) = page
                 .layers
                 .get_mut(layer)
@@ -1916,7 +2348,7 @@ impl FireCraft {
             {
                 f(obj);
                 page.sync_state();
-                self.doc.dirty = true;
+                self.doc_mut().dirty = true;
             }
         }
     }
@@ -1938,7 +2370,7 @@ impl FireCraft {
         targets.dedup();
         let layer = self.selected_layer;
         if let Some(objs) = self
-            .doc
+            .doc_mut()
             .page_mut()
             .layers
             .get_mut(layer)
@@ -1953,7 +2385,7 @@ impl FireCraft {
         let extras = self.selected_extra_layers.clone();
         for (li, oi) in extras {
             if let Some(obj) = self
-                .doc
+                .doc_mut()
                 .page_mut()
                 .layers
                 .get_mut(li)
@@ -1962,8 +2394,8 @@ impl FireCraft {
                 f(obj);
             }
         }
-        self.doc.page_mut().sync_state();
-        self.doc.dirty = true;
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
     }
 
     pub fn set_selected_fill(&mut self, color: Option<Color32>) {
@@ -2089,6 +2521,22 @@ impl FireCraft {
         });
     }
 
+    pub fn toggle_selected_text_underline(&mut self) {
+        self.with_selected_mut(|obj| {
+            if matches!(obj.kind, Shape::Text { .. }) {
+                obj.text_style.underline = !obj.text_style.underline;
+            }
+        });
+    }
+
+    pub fn set_selected_text_align(&mut self, align: crate::doc::TextAlign) {
+        self.with_selected_mut(|obj| {
+            if matches!(obj.kind, Shape::Text { .. }) {
+                obj.text_style.align = align;
+            }
+        });
+    }
+
     pub fn set_selected_slice_meta(&mut self, new_url: String, new_alt: String) {
         self.with_selected_mut(|obj| {
             if let Shape::Slice { url, alt, .. } = &mut obj.kind {
@@ -2151,7 +2599,7 @@ impl FireCraft {
             return;
         };
         let is_slice = self
-            .doc
+            .doc()
             .page()
             .layers
             .get(self.selected_layer)
@@ -2174,12 +2622,14 @@ impl FireCraft {
             return;
         };
         let has_behaviors = self
-            .doc
+            .doc()
             .page()
             .layers
             .get(self.selected_layer)
             .and_then(|l| l.objects.get(idx))
-            .is_some_and(|o| matches!(&o.kind, Shape::Slice { behaviors, .. } if !behaviors.is_empty()));
+            .is_some_and(
+                |o| matches!(&o.kind, Shape::Slice { behaviors, .. } if !behaviors.is_empty()),
+            );
         if !has_behaviors {
             return;
         }
@@ -2221,8 +2671,104 @@ impl FireCraft {
                 obj.effects.remove(eff_idx);
             }
         });
+        if let Some(sel) = self.selected_effect_idx {
+            if sel == eff_idx {
+                self.selected_effect_idx = None;
+            } else if sel > eff_idx {
+                self.selected_effect_idx = Some(sel - 1);
+            }
+        }
         self.textures.clear();
         self.status = "Removed live effect".to_string();
+    }
+
+    pub fn move_live_effect(&mut self, from: usize, to: usize) {
+        if from == to {
+            return;
+        }
+        self.push_undo("Reorder Live Filter");
+        self.with_selection_mut(|obj| {
+            if from < obj.effects.len() && to < obj.effects.len() {
+                let eff = obj.effects.remove(from);
+                obj.effects.insert(to, eff);
+            }
+        });
+        self.selected_effect_idx = Some(to);
+        self.textures.clear();
+        self.status = "Reordered live filter".to_string();
+    }
+
+    pub fn reset_application_data(&mut self) {
+        self.set_api_access_enabled(false);
+        let clear_res = crate::persistence::clear_stored_data();
+        let sid = self.allocate_session_id();
+        self.sessions = vec![crate::session::DocumentSession::new(
+            sid,
+            crate::doc::Document::new(1920.0, 1080.0),
+        )];
+        self.active_session = 0;
+        self.selected_layer = 0;
+        self.clear_selection();
+        self.selected_style_idx = None;
+        self.selected_effect_idx = None;
+        self.show_rulers = true;
+        self.show_grid = false;
+        self.snap_to_grid = true;
+        self.snap_to_guides = true;
+        self.snap_to_objects = true;
+        self.show_guides = true;
+        self.show_slices = true;
+        self.infinite_canvas = true;
+        self.onion_skin = false;
+        self.api_config = crate::api_server::ApiAccessConfig::default();
+        self.memory_entries.clear();
+        self.memory_draft.clear();
+        self.mcp_third_party_servers.clear();
+        self.textures.clear();
+        self.workspace_preset = "Expanded Mode";
+        self.pending_fit = true;
+        let suffix = match clear_res {
+            Ok(()) => "and cleared stored workspace/browser data",
+            Err(ref e) => {
+                return self.status = format!("Reset session defaults (storage note: {e})");
+            }
+        };
+        self.update_status = format!("Application data reset to defaults ({suffix}).");
+        self.status = "Application data reset to factory defaults".to_string();
+    }
+
+    pub fn set_api_access_enabled(&mut self, enable: bool) {
+        self.api_config.enabled = enable;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if enable {
+                if self.api_server.is_none() {
+                    match crate::api_server::ApiServerHandle::start(self.api_config.clone()) {
+                        Ok(handle) => {
+                            let url = format!("http://{}/docs", handle.bound_addr);
+                            self.api_server = Some(handle);
+                            self.status = format!("Local API & Webhook Docs live at {url}");
+                        }
+                        Err(err) => {
+                            self.api_config.enabled = false;
+                            self.status = format!("API server failed: {err}");
+                        }
+                    }
+                }
+            } else {
+                self.api_server = None;
+                self.status = "Local API server stopped".to_string();
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.status = if enable {
+                "Browser build: use WebOS postMessage host bridge or run native `firecraft mcp`"
+                    .to_string()
+            } else {
+                "Local API access disabled".to_string()
+            };
+        }
     }
 
     pub fn toggle_live_effect(&mut self, eff_idx: usize, enabled: bool) {
@@ -2289,12 +2835,12 @@ impl FireCraft {
         // Canvas clicks reach this method directly; snap here as the single Pen placement seam
         // so the normal pointer dispatcher and accessibility/test callers behave identically.
         let doc_pos = self.snap_pos(doc_pos);
-        let tol = 8.0 / self.doc.zoom.max(0.1);
+        let tol = 8.0 / self.doc().zoom.max(0.1);
         if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - doc_pos).length() <= tol {
             self.finish_pen_path(true);
             return;
         }
-        let dup_tol = 2.0 / self.doc.zoom.max(0.1);
+        let dup_tol = 2.0 / self.doc().zoom.max(0.1);
         if self
             .pen_nodes
             .last()
@@ -2371,7 +2917,7 @@ impl FireCraft {
     /// the fonts they actually contain.
     pub fn text_font_families(&self) -> Vec<String> {
         let mut families = Vec::new();
-        for layer in &self.doc.page().layers {
+        for layer in &self.doc().page().layers {
             for obj in &layer.objects {
                 if let Shape::Text { font_family, .. } = &obj.kind
                     && !families.iter().any(|f| f == font_family)
@@ -2392,7 +2938,7 @@ impl FireCraft {
     /// The common preset ladder. The menu marks the selected text's size.
     pub fn text_sizes(&self) -> Vec<f32> {
         let mut sizes = Vec::new();
-        for layer in &self.doc.page().layers {
+        for layer in &self.doc().page().layers {
             for obj in &layer.objects {
                 if let Shape::Text { size, .. } = &obj.kind
                     && !sizes.iter().any(|s: &f32| (*s - *size).abs() < 0.01)
@@ -2423,9 +2969,9 @@ impl FireCraft {
     // ---- Pointer handling --------------------------------------------------
 
     pub fn snap_pos(&self, mut p: Vec2) -> Vec2 {
-        let tol = 6.0 / self.doc.zoom.max(0.25);
+        let tol = 6.0 / self.doc().zoom.max(0.25);
         if self.snap_to_guides {
-            let page = self.doc.page();
+            let page = self.doc().page();
             let mut best_dx = tol;
             let mut best_dy = tol;
             let mut snap_x = p.x;
@@ -2496,12 +3042,29 @@ impl FireCraft {
                 } else {
                     constants::ZOOM_STEP
                 };
-                self.set_zoom(self.doc.zoom * factor);
+                self.set_zoom(self.doc().zoom * factor);
             }
             Tool::Fit => {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
+                if self.tool == Tool::Select
+                    && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
+                {
+                    self.push_undo("Edit Gradient Direction");
+                    let kind = match handle {
+                        canvas::GradientHandle::Start => DragKind::GradientStart,
+                        canvas::GradientHandle::End => DragKind::GradientEnd,
+                    };
+                    self.drag = Some(Drag {
+                        kind,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
+                    return;
+                }
                 if self.tool == Tool::Subselect
                     && let Some((node_idx, incoming)) =
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
@@ -2520,18 +3083,23 @@ impl FireCraft {
                 }
                 if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
-                    && let Shape::Path { points, .. } = &obj.kind
                 {
-                    let tol = 10.0 / self.doc.zoom.max(0.1);
-                    if let Some((node_idx, _)) = points
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, pt)| (**pt - raw_doc_pos).length() <= tol)
-                        .min_by(|(_, a), (_, b)| {
-                            (**a - raw_doc_pos)
-                                .length_sq()
-                                .total_cmp(&(**b - raw_doc_pos).length_sq())
-                        })
+                    let pts: Option<Vec<Vec2>> = match &obj.kind {
+                        Shape::Path { points, .. } => Some(points.clone()),
+                        Shape::Line { a, b } => Some(vec![*a, *b]),
+                        _ => None,
+                    };
+                    let tol = 10.0 / self.doc().zoom.max(0.1);
+                    if let Some(points) = pts
+                        && let Some((node_idx, _)) = points
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, pt)| (**pt - raw_doc_pos).length() <= tol)
+                            .min_by(|(_, a), (_, b)| {
+                                (**a - raw_doc_pos)
+                                    .length_sq()
+                                    .total_cmp(&(**b - raw_doc_pos).length_sq())
+                            })
                     {
                         if shift {
                             if let Some(pos) = self
@@ -2561,12 +3129,19 @@ impl FireCraft {
                     }
                 }
                 if let Some(auto_h) = canvas::hit_test_auto_handle(self, raw_doc_pos) {
-                    let kind = if auto_h == 0 {
-                        self.push_undo("Adjust Corner Radius");
-                        DragKind::AdjustCornerRadius
-                    } else {
-                        self.push_undo("Adjust Star Pointiness");
-                        DragKind::AdjustStarInner
+                    let kind = match auto_h {
+                        0 => {
+                            self.push_undo("Adjust Corner Radius");
+                            DragKind::AdjustCornerRadius
+                        }
+                        2 => {
+                            self.push_undo("Adjust Smart Shape");
+                            DragKind::AdjustSmartParam
+                        }
+                        _ => {
+                            self.push_undo("Adjust Star Pointiness");
+                            DragKind::AdjustStarInner
+                        }
                     };
                     self.drag = Some(Drag {
                         kind,
@@ -2685,14 +3260,21 @@ impl FireCraft {
             }
             Tool::Wand => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    let target_fill = self.doc.page().layers[layer].objects[index].fill;
+                    if matches!(
+                        self.doc().page().layers[layer].objects[index].kind,
+                        Shape::Bitmap { .. }
+                    ) && self.try_select_bitmap_wand(layer, index, raw_doc_pos, shift)
+                    {
+                        return;
+                    }
+                    let target_fill = self.doc().page().layers[layer].objects[index].fill;
                     let mut picked = if shift {
                         self.selected_set.clone()
                     } else {
                         Vec::new()
                     };
                     self.selected_layer = layer;
-                    for (idx, obj) in self.doc.page().layers[layer].objects.iter().enumerate() {
+                    for (idx, obj) in self.doc().page().layers[layer].objects.iter().enumerate() {
                         if !obj.visible || obj.locked {
                             continue;
                         }
@@ -2755,6 +3337,19 @@ impl FireCraft {
                     path: vec![],
                 });
             }
+            Tool::Mirror => {
+                if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                    self.selected_layer = layer;
+                    self.select_single(Some(index));
+                }
+                self.drag = Some(Drag {
+                    kind: DragKind::Mirror,
+                    start: doc_pos,
+                    current: doc_pos,
+                    orig_bounds: None,
+                    path: vec![],
+                });
+            }
             Tool::Text => {
                 self.push_undo("Add Text");
                 let obj = Obj::new(
@@ -2780,14 +3375,14 @@ impl FireCraft {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
                     self.selected_layer = layer;
                     self.select_single(Some(index));
-                    if let Some(color) = self.doc.page().layers[layer].objects[index].fill {
+                    if let Some(color) = self.doc().page().layers[layer].objects[index].fill {
                         self.find_color = color;
                         self.find_replace_mode = FindReplaceMode::FillColor;
                         self.show_find_replace = true;
                         self.status = format!(
                             "Replace Color: {} primed from {} — choose a replacement color",
                             colors::hex_of(color),
-                            self.doc.page().layers[layer].objects[index].name
+                            self.doc().page().layers[layer].objects[index].name
                         );
                     } else {
                         self.status =
@@ -2800,13 +3395,13 @@ impl FireCraft {
             }
             Tool::Picker => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    let color = self.doc.page().layers[layer].objects[index].fill;
+                    let color = self.doc().page().layers[layer].objects[index].fill;
                     if let Some(c) = color {
                         self.fill = c;
                         self.status = format!("Picked {}", colors::hex_of(c));
                     }
                 } else {
-                    self.fill = self.doc.page().bg_color;
+                    self.fill = self.doc().page().bg_color;
                     self.status = format!("Picked canvas {}", colors::hex_of(self.fill));
                 }
             }
@@ -2831,8 +3426,8 @@ impl FireCraft {
                 } else {
                     self.push_undo("Fill Canvas Background");
                     let fill = self.fill;
-                    self.doc.page_mut().bg_color = fill;
-                    self.doc.page_mut().sync_state();
+                    self.doc_mut().page_mut().bg_color = fill;
+                    self.doc_mut().page_mut().sync_state();
                     self.textures.clear();
                     self.status = "Filled canvas background".to_string();
                 }
@@ -2931,7 +3526,7 @@ impl FireCraft {
     }
 
     fn bitmap_target_at(&self, pos: Vec2) -> bool {
-        self.doc
+        self.doc()
             .page()
             .layers
             .get(self.selected_layer)
@@ -2954,7 +3549,7 @@ impl FireCraft {
         let feather = self.eraser_feather.clamp(0.0, 1.0);
         let shape = self.eraser_shape;
         let layer = self.selected_layer;
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
         };
@@ -3044,8 +3639,8 @@ impl FireCraft {
             return;
         }
         let (pw, ph) = (
-            self.doc.page().width.round().clamp(1.0, 4096.0) as usize,
-            self.doc.page().height.round().clamp(1.0, 4096.0) as usize,
+            self.doc().page().width.round().clamp(1.0, 4096.0) as usize,
+            self.doc().page().height.round().clamp(1.0, 4096.0) as usize,
         );
         let mut obj = Obj::new(
             Shape::Bitmap {
@@ -3068,12 +3663,14 @@ impl FireCraft {
         feather_override: Option<f32>,
     ) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
-        let feather = feather_override.unwrap_or(self.brush_feather).clamp(0.0, 1.0);
+        let feather = feather_override
+            .unwrap_or(self.brush_feather)
+            .clamp(0.0, 1.0);
         let opacity = self.brush_opacity.clamp(0.01, 1.0);
         let shape = self.brush_shape;
         let fill = self.fill;
         let layer = self.selected_layer;
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
         };
@@ -3181,7 +3778,7 @@ impl FireCraft {
         let radius = (self.brush_size / 2.0).max(0.5);
         let feather = self.brush_feather.clamp(0.0, 1.0);
         let layer = self.selected_layer;
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
         };
@@ -3290,7 +3887,7 @@ impl FireCraft {
         };
         let layer = self.selected_layer;
         let is_bitmap = self
-            .doc
+            .doc()
             .page()
             .layers
             .get(layer)
@@ -3300,7 +3897,7 @@ impl FireCraft {
             self.push_undo(filter_tool.name());
         }
         let Some(obj) = self
-            .doc
+            .doc_mut()
             .page_mut()
             .layers
             .get_mut(layer)
@@ -3403,7 +4000,7 @@ impl FireCraft {
                 _ => {}
             }
         }
-        self.doc.page_mut().sync_state();
+        self.doc_mut().page_mut().sync_state();
         self.textures.remove(&old_key);
         self.status = format!("{} applied", filter_tool.name());
     }
@@ -3417,7 +4014,7 @@ impl FireCraft {
         };
         let layer = self.selected_layer;
         let is_bitmap = self
-            .doc
+            .doc()
             .page()
             .layers
             .get(layer)
@@ -3432,7 +4029,7 @@ impl FireCraft {
         self.push_undo("Red Eye Removal");
         let mut corrected = 0usize;
         if let Some(obj) = self
-            .doc
+            .doc_mut()
             .page_mut()
             .layers
             .get_mut(layer)
@@ -3450,7 +4047,7 @@ impl FireCraft {
             }
         }
         self.textures.clear();
-        self.doc.dirty = true;
+        self.doc_mut().dirty = true;
         self.status = format!("Red Eye Removal corrected {corrected} red-dominant pixel(s)");
     }
 
@@ -3539,14 +4136,34 @@ impl FireCraft {
                 self.star_ratio = new_ratio;
                 self.status = format!("Star Inner Ratio: {:.0}%", new_ratio * 100.0);
             }
+            DragKind::AdjustSmartParam => {
+                drag.current = doc_pos;
+                let mut status_msg = String::new();
+                self.with_selected_mut(|obj| {
+                    if let Some(mut smart) = obj.smart_shape {
+                        status_msg = smart.update_from_drag(doc_pos);
+                        obj.kind = smart.build_shape();
+                        obj.smart_shape = Some(smart);
+                    }
+                });
+                if !status_msg.is_empty() {
+                    self.status = status_msg;
+                }
+            }
             DragKind::MoveNode(node_idx) => {
                 drag.current = doc_pos;
-                self.with_selected_mut(|obj| {
-                    if let Shape::Path { points, .. } = &mut obj.kind
-                        && node_idx < points.len()
-                    {
+                self.with_selected_mut(|obj| match &mut obj.kind {
+                    Shape::Path { points, .. } if node_idx < points.len() => {
                         points[node_idx] = doc_pos;
                     }
+                    Shape::Line { a, b } => {
+                        if node_idx == 0 {
+                            *a = doc_pos;
+                        } else if node_idx == 1 {
+                            *b = doc_pos;
+                        }
+                    }
+                    _ => {}
                 });
             }
             DragKind::MovePathHandle(node_idx, incoming) => {
@@ -3577,7 +4194,7 @@ impl FireCraft {
                     indices.push(s);
                 }
                 let layer = self.selected_layer;
-                let page = self.doc.page_mut();
+                let page = self.sessions[self.active_session].doc.page_mut();
                 for &idx in &indices {
                     if let Some(obj) = page
                         .layers
@@ -3589,83 +4206,92 @@ impl FireCraft {
                 }
                 page.sync_state();
                 self.smart_guides_lines.clear();
-                if (self.snap_to_guides || self.snap_to_objects)
-                    && let Some(sel_idx) = self.selected
-                    && let Some((lo, hi)) = self
+                if self.snap_to_guides || self.snap_to_objects {
+                    let mut lo = Vec2::splat(f32::INFINITY);
+                    let mut hi = Vec2::splat(f32::NEG_INFINITY);
+                    if let Some(l) = self.sessions[self.active_session]
                         .doc
                         .page()
                         .layers
                         .get(layer)
-                        .and_then(|l| l.objects.get(sel_idx))
-                        .and_then(|o| o.bounds())
-                {
-                    let tol = (6.0 / self.doc.zoom.max(0.25)).clamp(3.0, 14.0);
-                    let pw = self.doc.page().width;
-                    let ph = self.doc.page().height;
-                    let mut x_targets: Vec<f32> = Vec::new();
-                    let mut y_targets: Vec<f32> = Vec::new();
-                    if self.snap_to_guides {
-                        x_targets.extend([0.0, pw * 0.5, pw]);
-                        y_targets.extend([0.0, ph * 0.5, ph]);
-                        x_targets.extend(self.doc.page().guides_v.iter().copied());
-                        y_targets.extend(self.doc.page().guides_h.iter().copied());
-                    }
-                    if self.snap_to_objects
-                        && let Some(l) = self.doc.page().layers.get(layer)
                     {
-                        for (oi, other) in l.objects.iter().enumerate() {
-                            if oi == sel_idx || self.selected_set.contains(&oi) || !other.visible {
-                                continue;
-                            }
-                            if let Some((oa, ob)) = other.bounds() {
-                                x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
-                                y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
-                            }
-                        }
-                    }
-                    let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
-                    let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
-                    let mut best_dx: Option<(f32, f32)> = None;
-                    for &sx in &sel_xs {
-                        for &tx in &x_targets {
-                            let diff = tx - sx;
-                            if diff.abs() <= tol
-                                && best_dx.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                            {
-                                best_dx = Some((diff, tx));
-                            }
-                        }
-                    }
-                    let mut best_dy: Option<(f32, f32)> = None;
-                    for &sy in &sel_ys {
-                        for &ty in &y_targets {
-                            let diff = ty - sy;
-                            if diff.abs() <= tol
-                                && best_dy.is_none_or(|(bd, _)| diff.abs() < bd.abs())
-                            {
-                                best_dy = Some((diff, ty));
-                            }
-                        }
-                    }
-                    let snap_delta = Vec2::new(
-                        best_dx.map_or(0.0, |(d, _)| d),
-                        best_dy.map_or(0.0, |(d, _)| d),
-                    );
-                    if snap_delta != Vec2::ZERO {
-                        drag.current += snap_delta;
-                        let page = self.doc.page_mut();
                         for &idx in &indices {
-                            if let Some(obj) = page
-                                .layers
-                                .get_mut(layer)
-                                .and_then(|l| l.objects.get_mut(idx))
-                            {
-                                obj.translate(snap_delta);
+                            if let Some((a, b)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                                lo = lo.min(a);
+                                hi = hi.max(b);
                             }
                         }
-                        page.sync_state();
                     }
-                    if self.show_guides {
+                    if lo.x.is_finite() && hi.x.is_finite() {
+                        let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
+                            .clamp(5.0, 16.0);
+                        let page_ref = self.sessions[self.active_session].doc.page();
+                        let pw = page_ref.width;
+                        let ph = page_ref.height;
+                        let mut x_targets: Vec<f32> = vec![0.0, pw * 0.5, pw];
+                        let mut y_targets: Vec<f32> = vec![0.0, ph * 0.5, ph];
+                        if self.snap_to_guides {
+                            x_targets.extend(page_ref.guides_v.iter().copied());
+                            y_targets.extend(page_ref.guides_h.iter().copied());
+                        }
+                        if self.snap_to_objects {
+                            for (li, l) in page_ref.layers.iter().enumerate() {
+                                if !l.visible {
+                                    continue;
+                                }
+                                for (oi, other) in l.objects.iter().enumerate() {
+                                    if (li == layer && indices.contains(&oi)) || !other.visible {
+                                        continue;
+                                    }
+                                    if let Some((oa, ob)) = other.bounds() {
+                                        x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
+                                        y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
+                                    }
+                                }
+                            }
+                        }
+                        let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
+                        let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
+                        let mut best_dx: Option<(f32, f32)> = None;
+                        for &sx in &sel_xs {
+                            for &tx in &x_targets {
+                                let diff = tx - sx;
+                                if diff.abs() <= tol
+                                    && best_dx.is_none_or(|(bd, _)| diff.abs() < bd.abs())
+                                {
+                                    best_dx = Some((diff, tx));
+                                }
+                            }
+                        }
+                        let mut best_dy: Option<(f32, f32)> = None;
+                        for &sy in &sel_ys {
+                            for &ty in &y_targets {
+                                let diff = ty - sy;
+                                if diff.abs() <= tol
+                                    && best_dy.is_none_or(|(bd, _)| diff.abs() < bd.abs())
+                                {
+                                    best_dy = Some((diff, ty));
+                                }
+                            }
+                        }
+                        let snap_delta = Vec2::new(
+                            best_dx.map_or(0.0, |(d, _)| d),
+                            best_dy.map_or(0.0, |(d, _)| d),
+                        );
+                        if snap_delta != Vec2::ZERO {
+                            drag.current += snap_delta;
+                            let page = self.doc_mut().page_mut();
+                            for &idx in &indices {
+                                if let Some(obj) = page
+                                    .layers
+                                    .get_mut(layer)
+                                    .and_then(|l| l.objects.get_mut(idx))
+                                {
+                                    obj.translate(snap_delta);
+                                }
+                            }
+                            page.sync_state();
+                        }
                         if let Some((_, tx)) = best_dx {
                             self.smart_guides_lines
                                 .push((Vec2::new(tx, 0.0), Vec2::new(tx, ph)));
@@ -3753,9 +4379,12 @@ impl FireCraft {
         }
         match drag.kind {
             DragKind::Lasso => {
+                if drag.path.len() >= 3 && self.try_select_bitmap_lasso(&drag.path, shift) {
+                    return;
+                }
                 let mut picked: Vec<(usize, usize)> = Vec::new();
                 if drag.path.len() >= 3 {
-                    let page = self.doc.page();
+                    let page = self.doc().page();
                     for (li, layer) in page.layers.iter().enumerate() {
                         if !layer.visible || layer.locked {
                             continue;
@@ -3794,6 +4423,12 @@ impl FireCraft {
                 }
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
                 let oval = self.tool == Tool::OvalMarquee;
+                if is_box
+                    && matches!(self.tool, Tool::Marquee | Tool::OvalMarquee)
+                    && self.try_select_bitmap_marquee(lo, hi, oval, shift)
+                {
+                    return;
+                }
                 let mut picked: Vec<(usize, usize)> = Vec::new();
                 if !is_box {
                     if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
@@ -3806,7 +4441,7 @@ impl FireCraft {
                         let d = (p - center) / radius;
                         d.x * d.x + d.y * d.y <= 1.0
                     };
-                    let page = self.doc.page();
+                    let page = self.doc().page();
                     for (li, layer) in page.layers.iter().enumerate() {
                         if !layer.visible || layer.locked {
                             continue;
@@ -3968,28 +4603,105 @@ impl FireCraft {
                     self.split_selected_path();
                 }
             }
+            DragKind::Mirror => {
+                let d = doc_pos - drag.start;
+                if d.length() >= 6.0 {
+                    if d.x.abs() > d.y.abs() {
+                        self.flip_vertical();
+                    } else {
+                        self.flip_horizontal();
+                    }
+                } else if shift {
+                    self.flip_vertical();
+                } else {
+                    self.flip_horizontal();
+                }
+            }
             _ => {}
         }
     }
 
-    // ---- Multi-Document Tabs & Document Lifecycle --------------------------
-
-    pub fn sync_active_doc_slot(&mut self) {
-        if self.active_doc < self.open_docs.len() {
-            self.open_docs[self.active_doc] = self.doc.clone();
+    /// Explicit gesture lifecycle phase (`CT-33`).
+    #[allow(dead_code)]
+    pub fn gesture_phase(&self) -> &'static str {
+        if self.drag.is_some() {
+            "Preview"
+        } else {
+            "Idle"
         }
     }
 
+    /// Cancels an active pointer gesture (on `Escape` or window focus loss),
+    /// restoring any pre-drag snapshot so no partial mutation or stray undo remains.
+    pub fn cancel_active_gesture(&mut self) -> bool {
+        let Some(drag) = self.drag.take() else {
+            return false;
+        };
+        self.smart_guides_lines.clear();
+        let pushed_snapshot = matches!(
+            drag.kind,
+            DragKind::Move
+                | DragKind::Resize(_)
+                | DragKind::AdjustCornerRadius
+                | DragKind::AdjustStarInner
+                | DragKind::AdjustSmartParam
+                | DragKind::MoveNode(_)
+                | DragKind::MovePathHandle(_, _)
+                | DragKind::GradientStart
+                | DragKind::GradientEnd
+                | DragKind::Paint
+        );
+        if pushed_snapshot && let Some(snap) = self.session_mut().undo.pop() {
+            self.doc_mut().restore(&snap);
+            self.textures.clear();
+        }
+        self.status = "Gesture cancelled".to_string();
+        true
+    }
+
+    // ---- Multi-Document Tabs & Document Lifecycle --------------------------
+
+    #[inline]
+    pub fn session(&self) -> &crate::session::DocumentSession {
+        let idx = self
+            .active_session
+            .min(self.sessions.len().saturating_sub(1));
+        &self.sessions[idx]
+    }
+
+    #[inline]
+    pub fn session_mut(&mut self) -> &mut crate::session::DocumentSession {
+        let idx = self
+            .active_session
+            .min(self.sessions.len().saturating_sub(1));
+        &mut self.sessions[idx]
+    }
+
+    #[inline]
+    pub fn doc(&self) -> &Document {
+        &self.session().doc
+    }
+
+    #[inline]
+    pub fn doc_mut(&mut self) -> &mut Document {
+        &mut self.session_mut().doc
+    }
+
+    pub fn allocate_session_id(&mut self) -> crate::session::SessionId {
+        let id = crate::session::SessionId(self.next_session_id);
+        self.next_session_id = self.next_session_id.saturating_add(1);
+        id
+    }
+
     pub fn swap_document_tabs(&mut self, a: usize, b: usize) {
-        if a == b || a >= self.open_docs.len() || b >= self.open_docs.len() {
+        if a == b || a >= self.sessions.len() || b >= self.sessions.len() {
             return;
         }
-        self.sync_active_doc_slot();
-        self.open_docs.swap(a, b);
-        if self.active_doc == a {
-            self.active_doc = b;
-        } else if self.active_doc == b {
-            self.active_doc = a;
+        self.sessions.swap(a, b);
+        if self.active_session == a {
+            self.active_session = b;
+        } else if self.active_session == b {
+            self.active_session = a;
         }
         for fi in &mut self.floating_doc_tabs {
             if *fi == a {
@@ -4008,53 +4720,47 @@ impl FireCraft {
     }
 
     /// Move a document to the front of the tab MRU list. Missing or stale indices are ignored;
-    /// `active_doc` is always reinserted so an overflow strip can never hide every tab.
+    /// `active_session` is always reinserted so an overflow strip can never hide every tab.
     pub fn touch_document_tab(&mut self, idx: usize) {
-        if idx >= self.open_docs.len() {
+        if idx >= self.sessions.len() {
             return;
         }
         self.doc_tab_history
-            .retain(|&i| i != idx && i < self.open_docs.len());
+            .retain(|&i| i != idx && i < self.sessions.len());
         self.doc_tab_history.insert(0, idx);
     }
 
     pub fn new_document_tab(&mut self, width: f32, height: f32) {
-        self.sync_active_doc_slot();
         let mut d = Document::new(width, height);
-        d.name = format!("Untitled-{}.fw.png", self.open_docs.len() + 1);
-        self.open_docs.push(d.clone());
-        self.active_doc = self.open_docs.len() - 1;
-        self.touch_document_tab(self.active_doc);
-        self.doc = d;
+        d.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        let id = self.allocate_session_id();
+        self.sessions
+            .push(crate::session::DocumentSession::new(id, d));
+        self.active_session = self.sessions.len() - 1;
+        self.touch_document_tab(self.active_session);
         self.selected = None;
         self.selected_layer = 0;
-        self.undo.clear();
-        self.redo.clear();
         self.textures.clear();
-        self.status = format!("New document tab: {}", self.doc.name);
+        self.status = format!("New document tab: {}", self.doc().name);
     }
 
     pub fn switch_document_tab(&mut self, idx: usize) {
-        if idx < self.open_docs.len() {
-            self.sync_active_doc_slot();
-            self.active_doc = idx;
+        if idx < self.sessions.len() {
+            self.active_session = idx;
             self.touch_document_tab(idx);
-            self.doc = self.open_docs[idx].clone();
-            self.current_path = self.doc.file_path.clone();
+            self.current_path = self.doc().file_path.clone();
             self.selected = None;
             self.selected_layer = 0;
-            self.undo.clear();
-            self.redo.clear();
             self.textures.clear();
             // Return keyboard ownership to the canvas so the next shortcut or view toggle
             // is not swallowed by the tab strip that was just clicked.
             self.focus_canvas = true;
-            self.status = format!("Switched to {}", self.doc.name);
+            self.status = format!("Switched to {}", self.doc().name);
         }
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        self.doc.dirty || self.open_docs.iter().any(|d| d.dirty)
+        self.sessions.iter().any(|s| s.is_dirty())
     }
 
     /// Saves every dirty document that already has a file path. Untitled documents cannot be
@@ -4131,20 +4837,18 @@ impl FireCraft {
         bg_color: Color32,
         transparent: bool,
     ) {
-        self.sync_active_doc_slot();
         let mut doc = Document::new(width, height);
-        doc.name = format!("Untitled-{}.fw.png", self.open_docs.len() + 1);
+        doc.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
         doc.dpi = dpi;
         doc.page_mut().bg_color = bg_color;
         doc.page_mut().transparent_bg = transparent;
-        self.open_docs.push(doc.clone());
-        self.active_doc = self.open_docs.len() - 1;
-        self.touch_document_tab(self.active_doc);
-        self.doc = doc;
+        let id = self.allocate_session_id();
+        self.sessions
+            .push(crate::session::DocumentSession::new(id, doc));
+        self.active_session = self.sessions.len() - 1;
+        self.touch_document_tab(self.active_session);
         self.selected = None;
         self.selected_layer = 0;
-        self.undo.clear();
-        self.redo.clear();
         self.textures.clear();
         self.current_path = None;
         // Frame the new canvas to the window so a resized document is visible immediately.
@@ -4153,37 +4857,36 @@ impl FireCraft {
     }
 
     pub fn close_document(&mut self) {
-        self.doc = Document::new(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
-        self.open_docs = vec![self.doc.clone()];
+        let id = self.allocate_session_id();
+        let doc = Document::new(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
+        self.sessions = vec![crate::session::DocumentSession::new(id, doc)];
         self.floating_doc_tabs.clear();
-        self.active_doc = 0;
+        self.active_session = 0;
         self.doc_tab_history = vec![0];
         self.selected = None;
         self.selected_layer = 0;
-        self.undo.clear();
-        self.redo.clear();
         self.textures.clear();
         self.status = "Document closed".to_string();
     }
 
     pub fn open_canvas_size_dialog(&mut self) {
-        self.new_doc_width = self.doc.page().width;
-        self.new_doc_height = self.doc.page().height;
+        self.new_doc_width = self.doc().page().width;
+        self.new_doc_height = self.doc().page().height;
         self.canvas_size_original = (
-            self.doc.page().width.max(1.0),
-            self.doc.page().height.max(1.0),
+            self.doc().page().width.max(1.0),
+            self.doc().page().height.max(1.0),
         );
         self.show_canvas_size_dialog = true;
     }
 
     pub fn open_image_size_dialog(&mut self) {
-        self.new_doc_width = self.doc.page().width;
-        self.new_doc_height = self.doc.page().height;
+        self.new_doc_width = self.doc().page().width;
+        self.new_doc_height = self.doc().page().height;
         self.canvas_size_original = (
-            self.doc.page().width.max(1.0),
-            self.doc.page().height.max(1.0),
+            self.doc().page().width.max(1.0),
+            self.doc().page().height.max(1.0),
         );
-        self.new_doc_dpi = self.doc.dpi;
+        self.new_doc_dpi = self.doc().dpi;
         self.image_size_resample = true;
         self.show_image_size_dialog = true;
     }
@@ -4193,7 +4896,7 @@ impl FireCraft {
         let new_h = new_h.max(1.0);
         let new_dpi = new_dpi.clamp(36, 1200);
         self.push_undo("Image Size");
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let sx = new_w / page.width.max(1.0);
         let sy = new_h / page.height.max(1.0);
         for layer in &mut page.layers {
@@ -4243,8 +4946,8 @@ impl FireCraft {
         page.width = new_w;
         page.height = new_h;
         page.sync_state();
-        self.doc.dpi = new_dpi;
-        self.doc.dirty = true;
+        self.doc_mut().dpi = new_dpi;
+        self.doc_mut().dirty = true;
         self.textures.clear();
         self.status = format!(
             "Image resized to {:.0}×{:.0} px @ {} DPI",
@@ -4263,8 +4966,8 @@ impl FireCraft {
     }
 
     pub fn open_image_preview_dialog(&mut self) {
-        self.preview_draft_format = self.doc.optimize.format.clone();
-        self.preview_draft_quality = self.doc.optimize.quality;
+        self.preview_draft_format = self.doc().optimize.format.clone();
+        self.preview_draft_quality = self.doc().optimize.quality;
         self.preview_draft_scale = 100.0;
         self.show_image_preview_dialog = true;
     }
@@ -4288,7 +4991,7 @@ impl FireCraft {
         anchor: constants::CanvasAnchor,
     ) {
         self.push_undo("Canvas Size");
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let delta_w = width - page.width;
         let delta_h = height - page.height;
         let tx = delta_w * anchor.fx;
@@ -4302,31 +5005,50 @@ impl FireCraft {
             }
             page.sync_state();
         }
-        self.doc.width = width;
-        self.doc.height = height;
-        let page = self.doc.page_mut();
+        self.doc_mut().width = width;
+        self.doc_mut().height = height;
+        let page = self.doc_mut().page_mut();
         page.width = width;
         page.height = height;
         self.status = format!("Canvas resized to {width:.0} × {height:.0} px");
     }
 
     pub fn preview_in_browser(&mut self) {
-        let html = crate::formats::export_html_with_options(&self.doc, &self.html_setup);
-        let path =
-            std::env::temp_dir().join(format!("firecraft_preview{}", self.html_setup.extension));
-        match std::fs::write(&path, html) {
-            Ok(()) => {
-                open_in_default_app(&path);
-                self.status = format!("Opened browser preview: {}", path.display());
+        let html = crate::formats::export_html_with_options(self.doc(), &self.html_setup);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = std::env::temp_dir()
+                .join(format!("firecraft_preview{}", self.html_setup.extension));
+            match std::fs::write(&path, html) {
+                Ok(()) => {
+                    open_in_default_app(&path);
+                    self.status = format!("Opened browser preview: {}", path.display());
+                }
+                Err(e) => {
+                    self.status = format!("Preview failed: {e}");
+                }
             }
-            Err(e) => {
-                self.status = format!("Preview failed: {e}");
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let filename = format!("firecraft_preview{}", self.html_setup.extension);
+            match crate::open_browser_html_preview(&html, &filename) {
+                Ok(true) => {
+                    self.status = "Opened HTML preview in a new browser tab".to_string();
+                }
+                Ok(false) => {
+                    self.status =
+                        format!("Popup blocked — downloaded {filename} for browser preview");
+                }
+                Err(e) => {
+                    self.status = format!("Preview failed: {e}");
+                }
             }
         }
     }
 
     pub fn build_print_html(&self) -> String {
-        let svg = crate::formats::export_svg(&self.doc);
+        let svg = crate::formats::export_svg(self.doc());
         let orient = if self.page_setup.landscape {
             "landscape"
         } else {
@@ -4342,41 +5064,58 @@ impl FireCraft {
         };
         format!(
             "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Print — {}</title>\n  <style>\n    @page {{ size: {paper} {orient}; margin: {margin:.2}in; }}\n    body {{ margin: 0; background: #fff; display: flex; justify-content: center; align-items: flex-start; }}\n    .fc-print-sheet svg {{ {scale_css} display: block; }}\n  </style>\n</head>\n<body onload=\"window.print()\">\n  <div class=\"fc-print-sheet\">{svg}</div>\n</body>\n</html>\n",
-            self.doc.name
+            self.doc().name
         )
     }
 
     pub fn print_document(&mut self) {
         let html = self.build_print_html();
-        let path = std::env::temp_dir().join("firecraft_print.html");
-        match std::fs::write(&path, html) {
-            Ok(()) => {
-                open_in_default_app(&path);
-                self.status = format!(
-                    "Sent {} to print preview ({})",
-                    self.doc.name,
-                    self.page_setup.paper.label()
-                );
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = std::env::temp_dir().join("firecraft_print.html");
+            match std::fs::write(&path, html) {
+                Ok(()) => {
+                    open_in_default_app(&path);
+                    self.status = format!(
+                        "Sent {} to print preview ({})",
+                        self.doc().name,
+                        self.page_setup.paper.label()
+                    );
+                }
+                Err(e) => {
+                    self.status = format!("Print setup failed: {e}");
+                }
             }
-            Err(e) => {
-                self.status = format!("Print setup failed: {e}");
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            match crate::open_browser_html_preview(&html, "firecraft_print.html") {
+                Ok(_) => {
+                    self.status = format!(
+                        "Opened print preview for {} ({})",
+                        self.doc().name,
+                        self.page_setup.paper.label()
+                    );
+                }
+                Err(e) => {
+                    self.status = format!("Print setup failed: {e}");
+                }
             }
         }
     }
 
     pub fn save_all_documents(&mut self) {
-        self.sync_active_doc_slot();
         let mut saved = 0usize;
         let mut first_untitled: Option<usize> = None;
-        for idx in 0..self.open_docs.len() {
-            if !self.open_docs[idx].dirty {
+        for idx in 0..self.sessions.len() {
+            if !self.sessions[idx].doc.dirty {
                 continue;
             }
-            if let Some(path) = self.open_docs[idx].file_path.clone() {
-                if self.file_io.save(&self.open_docs[idx], &path).is_ok() {
-                    self.open_docs[idx].dirty = false;
-                    if idx == self.active_doc {
-                        self.doc.dirty = false;
+            if let Some(path) = self.sessions[idx].doc.file_path.clone() {
+                if self.file_io.save(&self.sessions[idx].doc, &path).is_ok() {
+                    self.sessions[idx].doc.dirty = false;
+                    if idx == self.active_session {
+                        self.doc_mut().dirty = false;
                     }
                     saved += 1;
                 }
@@ -4388,10 +5127,10 @@ impl FireCraft {
             self.switch_document_tab(idx);
             self.begin_file_dialog(FileMode::Save);
         }
-        let clean_count = self.open_docs.iter().filter(|d| !d.dirty).count();
+        let clean_count = self.sessions.iter().filter(|s| !s.is_dirty()).count();
         self.status = format!(
             "Saved {saved} document(s) ({clean_count}/{} open tabs clean)",
-            self.open_docs.len()
+            self.sessions.len()
         );
     }
 
@@ -4399,7 +5138,7 @@ impl FireCraft {
         let mut min_pt = Vec2::splat(f32::MAX);
         let mut max_pt = Vec2::splat(f32::MIN);
         let mut found = false;
-        for layer in &self.doc.page().layers {
+        for layer in &self.doc().page().layers {
             if !layer.visible {
                 continue;
             }
@@ -4419,7 +5158,7 @@ impl FireCraft {
         let offset = -min_pt;
         let new_w = (max_pt.x - min_pt.x).max(16.0);
         let new_h = (max_pt.y - min_pt.y).max(16.0);
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         for layer in &mut page.layers {
             for obj in &mut layer.objects {
                 obj.translate(offset);
@@ -4428,8 +5167,8 @@ impl FireCraft {
         page.width = new_w;
         page.height = new_h;
         page.sync_state();
-        self.doc.width = new_w;
-        self.doc.height = new_h;
+        self.doc_mut().width = new_w;
+        self.doc_mut().height = new_h;
         // Reframe the view to the fitted canvas so the result is visible immediately.
         self.pending_fit = true;
         self.status = format!("Fit canvas to {new_w:.0} × {new_h:.0} px");
@@ -4440,7 +5179,7 @@ impl FireCraft {
         let offset = -lo;
         let new_w = (hi.x - lo.x).max(16.0);
         let new_h = (hi.y - lo.y).max(16.0);
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         for layer in &mut page.layers {
             for obj in &mut layer.objects {
                 obj.translate(offset);
@@ -4449,21 +5188,39 @@ impl FireCraft {
         page.width = new_w;
         page.height = new_h;
         page.sync_state();
-        self.doc.width = new_w;
-        self.doc.height = new_h;
+        self.doc_mut().width = new_w;
+        self.doc_mut().height = new_h;
         self.set_tool(Tool::Select);
         self.status = format!("Cropped canvas to {new_w:.0} × {new_h:.0} px");
     }
 
     pub fn rotate_canvas_90(&mut self) {
-        let (w, h) = (self.doc.page().width, self.doc.page().height);
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
         self.resize_canvas(h, w);
-        self.status = "Rotated canvas 90°".to_string();
+        self.status = "Rotated canvas 90° CW".to_string();
+    }
+
+    pub fn rotate_canvas_ccw_90(&mut self) {
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
+        self.resize_canvas(h, w);
+        self.status = "Rotated canvas 90° CCW".to_string();
+    }
+
+    pub fn rotate_canvas_180(&mut self) {
+        self.push_undo("Rotate Canvas 180°");
+        self.select_all();
+        self.rotate_90();
+        self.rotate_90();
+        self.clear_selection();
+        self.status = "Rotated canvas 180°".to_string();
     }
 
     pub fn estimated_export_kb(&self) -> usize {
         // Preview estimate for the optimize panel: keyed off the Optimize dialog's format key.
-        self.estimated_kb_for(self.doc.optimize.format.as_str(), self.doc.optimize.quality)
+        self.estimated_kb_for(
+            self.doc().optimize.format.as_str(),
+            self.doc().optimize.quality,
+        )
     }
 
     /// Estimate for the export dialog, keyed off the file format chosen there so the
@@ -4476,7 +5233,9 @@ impl FireCraft {
             crate::formats::Format::WebP => "JPEG - Smaller File",
             crate::formats::Format::Bmp | crate::formats::Format::Tiff => "PNG32",
             crate::formats::Format::Svg | crate::formats::Format::Html => "SVG Vector",
-            crate::formats::Format::Avif
+            crate::formats::Format::Mp4
+            | crate::formats::Format::Webm
+            | crate::formats::Format::Avif
             | crate::formats::Format::Heic
             | crate::formats::Format::Psd
             | crate::formats::Format::Ai => "PNG32",
@@ -4488,11 +5247,11 @@ impl FireCraft {
         // Rough sizing heuristic; scale each page dimension by the export scale.
         let scale = self.file_dialog_export_scale as f32 / 100.0;
         let (w, h) = (
-            self.doc.page().width * scale,
-            self.doc.page().height * scale,
+            self.doc().page().width * scale,
+            self.doc().page().height * scale,
         );
         let pixels = (w * h) as usize;
-        let obj_factor = self.doc.total_objects_on_page().max(1) * 3;
+        let obj_factor = self.doc().total_objects_on_page().max(1) * 3;
         let base = match format_key {
             "PNG32" => pixels / 3200 + obj_factor,
             "PNG24" => pixels / 4000 + obj_factor,
@@ -4509,9 +5268,9 @@ impl FireCraft {
 
     pub fn add_layer(&mut self) {
         self.push_undo("New Layer");
-        let n = self.doc.page().layers.len() + 1;
+        let n = self.doc().page().layers.len() + 1;
         let layer = Layer::new(&format!("Layer {n}"));
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         // Insert below the Web Layer if present
         let insert_idx = page
             .layers
@@ -4525,17 +5284,19 @@ impl FireCraft {
     }
 
     pub fn add_page(&mut self) {
-        let (w, h) = (self.doc.page().width, self.doc.page().height);
-        let n = self.doc.pages.len() + 1;
-        self.doc.pages.push(Page::new(&format!("Page {n}"), w, h));
-        self.doc.current_page = self.doc.pages.len() - 1;
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
+        let n = self.doc().pages.len() + 1;
+        self.doc_mut()
+            .pages
+            .push(Page::new(&format!("Page {n}"), w, h));
+        self.doc_mut().current_page = self.doc_mut().pages.len() - 1;
         self.selected = None;
         self.selected_layer = 0;
         self.status = format!("Added Page {n}");
     }
 
     pub fn add_state(&mut self) {
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         page.sync_state();
         let n = page.states.len() + 1;
         let st = AnimationState::new(&format!("State {n}"));
@@ -4547,16 +5308,29 @@ impl FireCraft {
     }
 
     pub fn create_template_document(&mut self, title: &str, w: f32, h: f32) {
-        self.new_document(w, h);
-        self.doc.name = format!("{}.fw.png", title.replace(' ', "_"));
-        self.load_demo_showcase();
+        if self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc()) {
+            // Replace the single untouched blank tab in place so template
+            // load does not leave a stray blank tab behind.
+            let session = &mut self.sessions[self.active_session];
+            session.doc = Document::new(w, h);
+            session.undo.clear();
+            session.redo.clear();
+            session.revision = 0;
+            session.saved_revision = 0;
+            self.doc_mut().name = format!("{}.fw.png", title.replace(' ', "_"));
+            self.load_demo_showcase();
+        } else {
+            self.new_document(w, h);
+            self.doc_mut().name = format!("{}.fw.png", title.replace(' ', "_"));
+            self.load_demo_showcase();
+        }
         self.status = format!("Created document from template: {title}");
     }
 
     /// Populate the active page with a rich vector + live-effect + web slice showcase.
     pub fn load_demo_showcase(&mut self) {
         self.push_undo("Load Demo Showcase");
-        let (w, h) = (self.doc.page().width, self.doc.page().height);
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
         for obj in demo::showcase(w, h) {
             self.push_object(obj);
         }
@@ -4570,8 +5344,8 @@ impl FireCraft {
 
     pub fn begin_file_dialog(&mut self, mode: FileMode) {
         self.file_mode = mode;
-        self.file_dialog_export_quality = self.doc.optimize.quality;
-        self.file_dialog_export_transparent_bg = self.doc.page().transparent_bg;
+        self.file_dialog_export_quality = self.doc().optimize.quality;
+        self.file_dialog_export_transparent_bg = self.doc().page().transparent_bg;
         self.file_dialog_export_scale = 100;
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
@@ -4606,7 +5380,7 @@ impl FireCraft {
                         format!("{stem}.fw.png")
                     }
                 })
-                .unwrap_or_else(|| self.doc.name.clone()),
+                .unwrap_or_else(|| self.doc().name.clone()),
             FileMode::Export => self
                 .current_path
                 .as_ref()
@@ -4678,7 +5452,7 @@ impl FireCraft {
             HostRequestType::Apply => self.apply_host_request(request),
             HostRequestType::ExportPng => {
                 match crate::formats::save_bytes(
-                    &self.doc,
+                    self.doc(),
                     std::path::Path::new("firecraft-export.png"),
                 ) {
                     Ok(bytes) => {
@@ -4690,7 +5464,7 @@ impl FireCraft {
             }
             HostRequestType::ExportDocument => {
                 match crate::formats::save_bytes(
-                    &self.doc,
+                    self.doc(),
                     std::path::Path::new("firecraft-document.fw.png"),
                 ) {
                     Ok(bytes) => {
@@ -4707,7 +5481,7 @@ impl FireCraft {
     /// bridge command the WebOS probe drives; any other catalog command runs through the
     /// canonical registry (same commands the CLI/MCP/palette use) and ignores the payload.
     #[cfg(any(target_arch = "wasm32", test))]
-    fn apply_host_request(
+    pub(crate) fn apply_host_request(
         &mut self,
         request: &crate::host_client::HostRequest,
     ) -> crate::host_client::HostReply {
@@ -4720,7 +5494,7 @@ impl FireCraft {
                 None => Err("object.createPath requires a payload".to_string()),
             }
         } else {
-            crate::mcp::execute_catalog_command(self, name)
+            crate::commands::CommandRegistry::execute(self, name).map_err(|e| e.to_string())
         };
         match outcome {
             Ok(_message) => {
@@ -4776,15 +5550,15 @@ impl FireCraft {
             );
         }
         if let Some(page) = payload.page {
-            if page >= self.doc.pages.len() {
+            if page >= self.doc().pages.len() {
                 return Err(format!(
                     "object.createPath: page {page} out of range (0..{})",
-                    self.doc.pages.len()
+                    self.doc().pages.len()
                 ));
             }
-            self.doc.current_page = page;
+            self.doc_mut().current_page = page;
         }
-        let layer_count = self.doc.page().layers.len();
+        let layer_count = self.doc().page().layers.len();
         if let Some(layer) = payload.layer {
             if layer >= layer_count {
                 return Err(format!(
@@ -4935,28 +5709,59 @@ impl FireCraft {
                     if res.is_ok() {
                         self.show_welcome = false;
                     }
-                } else if let Ok(bytes) = file.bytes()
-                    && let Ok(img) = image::load_from_memory(&bytes)
-                {
-                    let rgba = img.to_rgba8();
-                    let (w, h) = (rgba.width().max(1), rgba.height().max(1));
-                    self.push_undo("Drop Image");
-                    let mut obj = Obj::new(
-                        Shape::Bitmap {
-                            at: Vec2::new(40.0, 40.0),
-                            size: Vec2::new(w as f32, h as f32),
-                            pixels: rgba.into_raw().into(),
-                            pixel_size: Vec2::new(w as f32, h as f32),
-                        },
-                        None,
-                        None,
-                    );
-                    obj.name = "Bitmap".to_string();
-                    let idx = self.push_object(obj);
-                    self.select_single(Some(idx));
-                    self.textures.clear();
-                    self.show_welcome = false;
-                    self.status = format!("Imported dropped image ({w}×{h})");
+                } else if let Ok(bytes) = file.bytes() {
+                    let drop_name = file
+                        .path()
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| {
+                            if crate::formats::looks_like_svg(&bytes) {
+                                "Dropped.svg".to_string()
+                            } else {
+                                "Dropped.png".to_string()
+                            }
+                        });
+                    if crate::formats::looks_like_svg(&bytes)
+                        && let Ok(imported) =
+                            crate::formats::open_bytes(std::path::Path::new(&drop_name), &bytes)
+                    {
+                        self.push_undo("Drop SVG");
+                        let mut count = 0usize;
+                        for layer in imported.page().layers.clone() {
+                            if layer.is_web_layer {
+                                continue;
+                            }
+                            for object in layer.objects {
+                                let idx = self.push_object(object);
+                                self.selected = Some(idx);
+                                count += 1;
+                            }
+                        }
+                        self.textures.clear();
+                        self.show_welcome = false;
+                        self.status = format!("Imported dropped SVG ({count} object(s))");
+                    } else if let Ok(img) = image::load_from_memory(&bytes) {
+                        let rgba = img.to_rgba8();
+                        let (w, h) = (rgba.width().max(1), rgba.height().max(1));
+                        self.push_undo("Drop Image");
+                        let mut obj = Obj::new(
+                            Shape::Bitmap {
+                                at: Vec2::new(40.0, 40.0),
+                                size: Vec2::new(w as f32, h as f32),
+                                pixels: rgba.into_raw().into(),
+                                pixel_size: Vec2::new(w as f32, h as f32),
+                            },
+                            None,
+                            None,
+                        );
+                        obj.name = "Bitmap".to_string();
+                        let idx = self.push_object(obj);
+                        self.select_single(Some(idx));
+                        self.textures.clear();
+                        self.show_welcome = false;
+                        self.status = format!("Imported dropped image ({w}×{h})");
+                    }
                 }
             }
 
@@ -4988,18 +5793,58 @@ impl FireCraft {
     // ---- Clipboard & Selection ---------------------------------------------
 
     pub fn set_zoom(&mut self, zoom: f32) {
-        self.doc.zoom = zoom.clamp(constants::ZOOM_MIN, constants::ZOOM_MAX);
-        self.status = format!("Zoom: {:.0}%", self.doc.zoom * 100.0);
+        self.doc_mut().zoom = zoom.clamp(constants::ZOOM_MIN, constants::ZOOM_MAX);
+        self.status = format!("Zoom: {:.0}%", self.doc().zoom * 100.0);
     }
 
     pub fn zoom_by(&mut self, factor: f32) {
-        let zoom = self.doc.zoom * factor;
+        let zoom = self.doc().zoom * factor;
         self.set_zoom(zoom);
     }
 
     pub fn fit_in_window(&mut self) {
         self.apply_fit();
         self.status = "Fit in window".to_string();
+    }
+
+    pub fn fit_selection_in_window(&mut self) {
+        let mut min = Vec2::splat(f32::INFINITY);
+        let mut max = Vec2::splat(f32::NEG_INFINITY);
+        let mut found = false;
+        let indices: Vec<usize> = if !self.selected_set.is_empty() {
+            self.selected_set.clone()
+        } else {
+            self.selected.into_iter().collect()
+        };
+        for idx in indices {
+            if let Some((lo, hi)) = self
+                .doc()
+                .page()
+                .layers
+                .get(self.selected_layer)
+                .and_then(|l| l.objects.get(idx))
+                .and_then(|o| o.bounds())
+            {
+                min = min.min(lo);
+                max = max.max(hi);
+                found = true;
+            }
+        }
+        if !found {
+            self.fit_in_window();
+            return;
+        }
+        let bw = (max.x - min.x).max(16.0);
+        let bh = (max.y - min.y).max(16.0);
+        let (cw, ch) = (self.canvas_size.x.max(1.0), self.canvas_size.y.max(1.0));
+        let zoom = ((cw * 0.80) / bw).min((ch * 0.80) / bh);
+        self.set_zoom(zoom);
+        let page = self.doc().page();
+        let sel_center = (min + max) * 0.5;
+        let page_center = Vec2::new(page.width * 0.5, page.height * 0.5);
+        let doc = self.doc_mut();
+        doc.pan = (page_center - sel_center) * doc.zoom;
+        self.status = "Fit selection in window".to_string();
     }
 
     /// Fit the page once the live canvas rect is known (first frame after a demo/open).
@@ -5009,18 +5854,18 @@ impl FireCraft {
 
     /// Frame the page in the current canvas rect without touching the status text.
     fn apply_fit(&mut self) {
-        let page = self.doc.page();
+        let page = self.doc().page();
         let (pw, ph) = (page.width.max(1.0), page.height.max(1.0));
         let (cw, ch) = (self.canvas_size.x.max(1.0), self.canvas_size.y.max(1.0));
         let zoom = ((cw * 0.90) / pw).min((ch * 0.90) / ph);
         self.set_zoom(zoom);
-        self.doc.pan = Vec2::ZERO;
+        self.doc_mut().pan = Vec2::ZERO;
     }
 
     pub fn insert_common_library_item(&mut self, item: &str) {
         self.push_undo("Insert Common Library Widget");
-        let cx = self.doc.page().width * 0.5;
-        let cy = self.doc.page().height * 0.5;
+        let cx = self.doc().page().width * 0.5;
+        let cy = self.doc().page().height * 0.5;
         let mut children = Vec::new();
         match item {
             "Primary Button" => {
@@ -5306,17 +6151,17 @@ impl FireCraft {
         if !self.anim_playing {
             return;
         }
-        let state_count = self.doc.page().states.len();
+        let state_count = self.doc().page().states.len();
         if state_count <= 1 {
             self.anim_playing = false;
             return;
         }
-        let cur = self.doc.page().current_state.min(state_count - 1);
-        let delay_sec = (self.doc.page().states[cur].delay_cs as f64 * 0.01).max(0.05);
+        let cur = self.doc().page().current_state.min(state_count - 1);
+        let delay_sec = (self.doc().page().states[cur].delay_cs as f64 * 0.01).max(0.05);
         if now - self.anim_last_tick >= delay_sec {
             self.anim_last_tick = now;
             let next = (cur + 1) % state_count;
-            self.doc.page_mut().select_state(next);
+            self.doc_mut().page_mut().select_state(next);
             self.selected = None;
             self.selected_set.clear();
         }
@@ -5339,7 +6184,7 @@ impl FireCraft {
     /// selected, and RAG/memory retrieval is not wired up — the context is purely
     /// structural editor metadata, never fabricated retrieval results.
     pub fn ai_context_summary(&self) -> String {
-        let page = self.doc.page();
+        let page = self.doc().page();
         let mut parts = Vec::new();
         match self.ai_context_scope {
             AiContextScope::Selection => {
@@ -5357,10 +6202,10 @@ impl FireCraft {
                 } else {
                     parts.push(format!(
                         "No object selected. Document '{}' is {:.0}x{:.0} px at {} dpi with {} layer(s) and {} state(s).",
-                        self.doc.name,
+                        self.doc().name,
                         page.width,
                         page.height,
-                        self.doc.dpi,
+                        self.doc().dpi,
                         page.layers.len(),
                         page.states.len()
                     ));
@@ -5369,12 +6214,12 @@ impl FireCraft {
             AiContextScope::Page => {
                 parts.push(format!(
                     "Page '{}' — {:.0}x{:.0} px at {} ppi, {} layer(s), {} object(s), {} state(s), {} background.",
-                    self.doc.name,
+                    self.doc().name,
                     page.width,
                     page.height,
-                    self.doc.dpi,
+                    self.doc().dpi,
                     page.layers.len(),
-                    self.doc.total_objects_on_page(),
+                    self.doc().total_objects_on_page(),
                     page.states.len(),
                     if page.transparent_bg { "transparent" } else { "opaque" },
                 ));
@@ -5382,12 +6227,12 @@ impl FireCraft {
             AiContextScope::Document => {
                 parts.push(format!(
                     "Document '{}' — page {:.0}x{:.0} px at {} ppi, {} layer(s), {} object(s), {} state(s).",
-                    self.doc.name,
+                    self.doc().name,
                     page.width,
                     page.height,
-                    self.doc.dpi,
+                    self.doc().dpi,
                     page.layers.len(),
-                    self.doc.total_objects_on_page(),
+                    self.doc().total_objects_on_page(),
                     page.states.len(),
                 ));
                 let layer_names: Vec<&str> = page
@@ -5579,8 +6424,13 @@ impl FireCraft {
     }
 
     pub fn check_for_updates(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
         fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
-            let clean = v.trim_start_matches('v').split(['-', '+']).next().unwrap_or("");
+            let clean = v
+                .trim_start_matches('v')
+                .split(['-', '+'])
+                .next()
+                .unwrap_or("");
             let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
             (
                 parts.next().unwrap_or(0),
@@ -5609,9 +6459,11 @@ impl FireCraft {
                 Ok(out) if out.status.success() => {
                     let body = String::from_utf8_lossy(&out.stdout);
                     if let Some(tag) = crate::mcp::extract_json_str(&body, "tag_name") {
-                        let url = crate::mcp::extract_json_str(&body, "html_url").unwrap_or_else(|| {
-                            "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string()
-                        });
+                        let url =
+                            crate::mcp::extract_json_str(&body, "html_url").unwrap_or_else(|| {
+                                "https://github.com/aliasfoxkde/FireCraft/releases/latest"
+                                    .to_string()
+                            });
                         let clean_tag = tag.trim_start_matches('v');
                         self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);
@@ -5656,7 +6508,7 @@ impl FireCraft {
         }
     }
 
-    pub fn toggle_fullscreen(&mut self, ctx: &Context) {
+    pub fn toggle_fullscreen(&mut self) {
         self.toggle_full_screen_canvas();
         #[cfg(target_arch = "wasm32")]
         {
@@ -5670,10 +6522,6 @@ impl FireCraft {
                     let _ = func.call0(&w);
                 }
             }
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let _ = ctx;
         }
     }
 
@@ -5894,6 +6742,7 @@ fn ai_extract_content(json: &str) -> Option<String> {
     None
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn open_in_default_app(path: &std::path::Path) {
     #[cfg(target_os = "windows")]
     {
@@ -5933,2035 +6782,5 @@ fn point_in_polygon(pt: Vec2, poly: &[Vec2]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::object::{polygon_area, polygon_boolean};
-    use super::*;
-
-    #[test]
-    fn initial_status_does_not_claim_complete_feature_parity() {
-        let app = FireCraft::new(None);
-        let wasm_shell = include_str!("../index.html");
-
-        assert_eq!(app.status, "Ready — FireCraft");
-        assert!(!app.status.contains("Feature Parity"));
-        assert!(
-            wasm_shell.contains(
-                "<title>FireCraft — Open Source Raster and Vector Graphics Editor</title>"
-            )
-        );
-        assert!(!wasm_shell.contains("Adobe Fireworks CS6 Edition"));
-        assert!(!wasm_shell.contains("Adobe Fireworks CS6 parity"));
-    }
-
-    /// Intent-level test fixture from the architecture review. It absorbs the layer,
-    /// visibility, and selection setup that command tests used to repeat.
-    struct DocumentFixture {
-        app: FireCraft,
-        last: Option<usize>,
-    }
-
-    impl DocumentFixture {
-        fn new() -> Self {
-            Self {
-                app: FireCraft::new(None),
-                last: None,
-            }
-        }
-
-        fn push(mut self, kind: Shape, fill: Option<Color32>) -> Self {
-            let idx = self.app.push_object(Obj::new(kind, fill, None));
-            self.last = Some(idx);
-            self
-        }
-
-        fn rect(self) -> Self {
-            self.push(
-                Shape::Rect {
-                    min: Vec2::new(20.0, 20.0),
-                    max: Vec2::new(120.0, 80.0),
-                    corner_radius: 0.0,
-                    filled: true,
-                },
-                Some(Color32::from_rgb(40, 90, 160)),
-            )
-        }
-
-        fn text(self, value: &str) -> Self {
-            self.push(
-                Shape::Text {
-                    at: Vec2::new(24.0, 100.0),
-                    text: value.to_string(),
-                    size: 24.0,
-                    bold: false,
-                    italic: false,
-                    font_family: "Serif".to_string(),
-                },
-                Some(Color32::BLACK),
-            )
-        }
-
-        fn hidden(mut self) -> Self {
-            if let Some(idx) = self.last {
-                let layer = self.app.selected_layer;
-                if let Some(obj) = self.app.doc.page_mut().layers[layer].objects.get_mut(idx) {
-                    obj.visible = false;
-                }
-            }
-            self
-        }
-
-        fn selected(mut self) -> Self {
-            self.app.select_single(self.last);
-            self
-        }
-
-        fn build(self) -> FireCraft {
-            self.app
-        }
-    }
-
-    #[test]
-    fn expanded_mode_is_the_startup_workspace() {
-        let app = FireCraft::new(None);
-        assert_eq!(app.workspace_preset, "Expanded Mode");
-        assert!(app.show_main_toolbar);
-        assert!(app.show_tools_dock);
-        assert!(app.show_right_dock);
-        assert_eq!(
-            app.panel_groups
-                .iter()
-                .filter(|g| g.zone == DockZone::RightOuter && !g.tabs.is_empty())
-                .count(),
-            5
-        );
-    }
-
-    #[test]
-    fn pen_builds_a_path_from_clicks_and_commits_it() {
-        let mut app = FireCraft::new(None);
-        app.set_tool(Tool::Path);
-        app.pen_add_node(Vec2::new(20.0, 20.0));
-        app.pen_add_node(Vec2::new(120.0, 30.0));
-        app.pen_add_node(Vec2::new(80.0, 100.0));
-        assert_eq!(app.pen_nodes.len(), 3);
-        app.finish_pen_path(true);
-        assert!(app.pen_nodes.is_empty());
-        let obj = app.selected_object().expect("committed path is selected");
-        match obj.kind {
-            Shape::Path { points, closed, .. } => {
-                assert_eq!(points.len(), 3);
-                assert!(closed);
-            }
-            other => panic!("expected path, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn pen_anchors_snap_to_grid_and_guides() {
-        let mut app = FireCraft::new(None);
-        app.set_tool(Tool::Path);
-        app.snap_to_guides = false;
-        app.snap_to_grid = true;
-        app.grid_size = 10.0;
-        app.pen_add_node(Vec2::new(12.0, 13.0));
-        assert_eq!(app.pen_nodes, vec![Vec2::new(10.0, 10.0)]);
-
-        app.pen_nodes.clear();
-        app.snap_to_grid = false;
-        app.snap_to_guides = true;
-        app.doc.page_mut().guides_v = vec![30.0];
-        app.doc.page_mut().guides_h = vec![40.0];
-        app.pen_add_node(Vec2::new(27.0, 43.0));
-        assert_eq!(app.pen_nodes, vec![Vec2::new(30.0, 40.0)]);
-    }
-
-    #[test]
-    fn switching_tabs_preserves_view_and_returns_canvas_focus() {
-        let mut app = FireCraft::new(None);
-        app.view_mode = CanvasViewMode::TwoUp;
-        app.new_document_tab(800.0, 600.0);
-        app.switch_document_tab(0);
-        assert_eq!(app.view_mode, CanvasViewMode::TwoUp);
-        assert!(app.focus_canvas);
-    }
-
-    #[test]
-    fn discard_and_quit_arms_the_close_gate() {
-        let mut app = DocumentFixture::new().rect().selected().build();
-        app.doc.dirty = true;
-        app.show_quit_confirm = true;
-        assert!(app.should_intercept_close());
-        app.confirm_discard_and_quit();
-        assert!(!app.show_quit_confirm);
-        assert!(!app.should_intercept_close());
-    }
-
-    #[test]
-    fn closing_an_earlier_tab_keeps_the_active_document() {
-        let mut app = FireCraft::new(None);
-        app.doc.name = "First".to_string();
-        app.doc.dirty = true;
-        app.sync_active_doc_slot();
-        app.new_document_tab(800.0, 600.0);
-        app.doc.name = "Second".to_string();
-        app.doc.dirty = true;
-        app.sync_active_doc_slot();
-        app.request_close_document_tab(0);
-        assert_eq!(app.pending_close_tab, Some(0));
-        app.close_document_tab(0);
-        assert_eq!(app.open_docs.len(), 1);
-        assert_eq!(app.active_doc, 0);
-        assert_eq!(app.doc.name, "Second");
-    }
-
-    #[test]
-    fn tab_history_tracks_recent_switches_and_close_remaps() {
-        let mut app = FireCraft::new(None);
-        app.new_document_tab(800.0, 600.0);
-        app.new_document_tab(800.0, 600.0);
-        app.switch_document_tab(0);
-        app.switch_document_tab(1);
-        assert_eq!(&app.doc_tab_history[..3], &[1, 0, 2]);
-        app.close_document_tab(0);
-        assert_eq!(&app.doc_tab_history[..2], &[0, 1]);
-    }
-
-    #[test]
-    fn bulk_close_stops_for_dirty_tab_and_then_finishes() {
-        let mut app = FireCraft::new(None);
-        app.new_document_tab(800.0, 600.0);
-        app.new_document_tab(800.0, 600.0);
-        app.open_docs[1].dirty = true;
-        app.request_close_document_tabs(vec![0, 1, 2]);
-        assert_eq!(app.open_docs.len(), 2);
-        assert_eq!(app.pending_close_tab, Some(1));
-        assert_eq!(app.pending_close_tabs, vec![0]);
-        app.close_document_tab(1);
-        app.pending_close_tab = None;
-        app.continue_pending_tab_closes();
-        assert_eq!(app.open_docs.len(), 1);
-        assert_eq!(app.active_doc, 0);
-        assert!(!app.doc.dirty);
-    }
-
-    #[test]
-    fn file_intent_saves_and_clears_dirty_state() {
-        let mut app = DocumentFixture::new().rect().selected().build();
-        app.doc.dirty = true;
-        let path = std::env::temp_dir().join("firecraft-file-intent-test.fw.png");
-        let outcome = app.run_file_intent(FileIntent::SaveAs(path.clone()));
-        assert_eq!(outcome, FileOutcome::Saved(path.clone()));
-        assert!(!app.doc.dirty);
-        assert_eq!(app.current_path, Some(path.clone()));
-        let _ = std::fs::remove_file(path);
-    }
-
-    #[test]
-    fn text_menu_lists_document_fonts_and_sizes() {
-        let app = DocumentFixture::new()
-            .rect()
-            .text("Dynamic type")
-            .selected()
-            .build();
-        assert!(app.text_font_families().iter().any(|f| f == "Serif"));
-        assert!(app.text_sizes().iter().any(|s| (*s - 24.0).abs() < 0.01));
-        assert_eq!(app.selected_text_style().unwrap().0, "Serif");
-    }
-
-    #[test]
-    fn hidden_fixture_can_be_selected_for_command_tests() {
-        let app = DocumentFixture::new()
-            .rect()
-            .text("Hidden label")
-            .hidden()
-            .selected()
-            .build();
-        let obj = app.selected_object().expect("fixture stays selected");
-        assert!(!obj.visible);
-    }
-
-    #[test]
-    fn app_workflow_auto_shapes_effects_and_undo() {
-        let mut app = FireCraft::new(None);
-        assert_eq!(app.open_docs.len(), 1);
-        assert_eq!(app.doc.symbols.len(), 1);
-
-        app.insert_auto_shape(AutoShapeKind::Star);
-        assert!(app.selected.is_some());
-        assert_eq!(app.doc.total_objects_on_page(), 1);
-
-        app.add_live_effect(LiveEffect::DropShadow {
-            distance: 5.0,
-            angle_deg: 45.0,
-            blur: 4.0,
-            color: Color32::BLACK,
-            enabled: true,
-        });
-        assert_eq!(app.selected_object().unwrap().effects.len(), 1);
-
-        app.flip_horizontal();
-        app.rotate_90();
-        app.undo_action(); // undo rotate
-        app.undo_action(); // undo flip
-        app.undo_action(); // undo live filter
-        assert_eq!(app.selected_object().unwrap().effects.len(), 0);
-        app.redo_action();
-        assert_eq!(app.selected_object().unwrap().effects.len(), 1);
-    }
-
-    #[test]
-    fn polygon_booleans_are_area_correct() {
-        let a = vec![
-            Vec2::new(0.0, 0.0),
-            Vec2::new(100.0, 0.0),
-            Vec2::new(100.0, 100.0),
-            Vec2::new(0.0, 100.0),
-        ];
-        let b = vec![
-            Vec2::new(50.0, 50.0),
-            Vec2::new(150.0, 50.0),
-            Vec2::new(150.0, 150.0),
-            Vec2::new(50.0, 150.0),
-        ];
-        let union = polygon_boolean(&a, &b, "union").expect("union");
-        assert!((polygon_area(&union).abs() - 17_500.0).abs() < 1.0);
-        let intersect = polygon_boolean(&a, &b, "intersect").expect("intersect");
-        assert!((polygon_area(&intersect).abs() - 2_500.0).abs() < 1.0);
-        let punch = polygon_boolean(&a, &b, "punch").expect("punch");
-        assert!((polygon_area(&punch).abs() - 7_500.0).abs() < 1.0);
-    }
-
-    #[test]
-    fn polygon_boolean_area_identities_hold() {
-        let square = |x: f32, y: f32, size: f32| {
-            vec![
-                Vec2::new(x, y),
-                Vec2::new(x + size, y),
-                Vec2::new(x + size, y + size),
-                Vec2::new(x, y + size),
-            ]
-        };
-        let a = square(0.0, 0.0, 100.0);
-        for offset in [0.0, 25.0, 50.0, 99.0] {
-            let b = square(offset, offset * 0.5, 100.0);
-            let area_a = polygon_area(&a).abs();
-            let area_b = polygon_area(&b).abs();
-            let union = polygon_area(&polygon_boolean(&a, &b, "union").unwrap()).abs();
-            let inter =
-                polygon_area(&polygon_boolean(&a, &b, "intersect").unwrap_or_default()).abs();
-            let punch = polygon_area(&polygon_boolean(&a, &b, "punch").unwrap_or_default()).abs();
-
-            assert!(
-                (union + inter - (area_a + area_b)).abs() < 2.0,
-                "offset {offset}: union {union} + intersect {inter} != {area_a} + {area_b}"
-            );
-            assert!(
-                (punch - (area_a - inter)).abs() < 2.0,
-                "offset {offset}: punch {punch} != area {area_a} - intersect {inter}"
-            );
-            let self_union = polygon_boolean(&a, &a, "union").expect("a union a");
-            assert!((polygon_area(&self_union).abs() - area_a).abs() < 1.0);
-            let self_inter = polygon_boolean(&a, &a, "intersect").expect("a intersect a");
-            assert!((polygon_area(&self_inter).abs() - area_a).abs() < 1.0);
-        }
-
-        // Disjoint and holed results cannot be stored in a single closed path. Reject them rather
-        // than silently keeping only the largest region.
-        let far = square(500.0, 500.0, 100.0);
-        assert!(polygon_boolean(&a, &far, "union").is_none());
-        let island = square(40.0, 40.0, 20.0);
-        assert!(
-            polygon_boolean(&a, &island, "punch").is_none(),
-            "punch that leaves a hole must be reported, not filled"
-        );
-    }
-
-    #[test]
-    fn four_quarter_turns_restore_the_bounds() {
-        let mut app = FireCraft::new(None);
-        app.insert_auto_shape(AutoShapeKind::ChamferRect);
-        app.select_all();
-        let (before_min, before_max) = app
-            .selected_object()
-            .expect("selection")
-            .bounds()
-            .expect("bounds");
-        let before_w = before_max.x - before_min.x;
-        let before_h = before_max.y - before_min.y;
-        for turn in 0..4 {
-            app.rotate_90();
-            let (min, max) = app
-                .selected_object()
-                .expect("selection")
-                .bounds()
-                .expect("bounds");
-            let w = max.x - min.x;
-            let h = max.y - min.y;
-            if turn < 3 {
-                let same = (w - before_w).abs() < 0.5 && (h - before_h).abs() < 0.5;
-                let swapped = (w - before_h).abs() < 0.5 && (h - before_w).abs() < 0.5;
-                assert!(
-                    same || swapped,
-                    "turn {}: {w}x{h} vs {before_w}x{before_h}",
-                    turn + 1
-                );
-            } else {
-                assert!(
-                    (w - before_w).abs() < 0.5 && (h - before_h).abs() < 0.5,
-                    "four quarter turns should restore {before_w}x{before_h}, got {w}x{h}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn style_gradient_applies_to_every_selected_object() {
-        let mut app = FireCraft::new(None);
-        app.insert_auto_shape(AutoShapeKind::RoundedRect);
-        app.insert_auto_shape(AutoShapeKind::Star);
-        app.select_all();
-        let preset = StylePreset {
-            name: "Test Gradient".to_string(),
-            fill: Some(Color32::from_rgb(255, 0, 0)),
-            gradient_end: Some(Color32::from_rgb(0, 0, 255)),
-            stroke: Some(Color32::BLACK),
-            stroke_width: 2.0,
-            effects: Vec::new(),
-        };
-        app.apply_style_preset_value(&preset);
-        let objects = &app.doc.page().layers[0].objects;
-        assert_eq!(objects.len(), 2);
-        for obj in objects {
-            let gradient = obj.gradient.expect("gradient applied");
-            assert_eq!(gradient.end, Color32::from_rgb(0, 0, 255));
-        }
-    }
-
-    #[test]
-    fn gradient_tool_drag_changes_selected_fill_direction_and_undo_restores_it() {
-        let mut fixture = DocumentFixture::new().rect();
-        let index = fixture.last.expect("rectangle fixture selects its object");
-        fixture.app.select_single(Some(index));
-        fixture
-            .app
-            .set_selected_gradient(Some(GradientFill::new(Color32::BLACK, Color32::WHITE)));
-        fixture.app.set_tool(Tool::Gradient);
-
-        let start = Vec2::new(70.0, 20.0);
-        assert_eq!(
-            canvas::hit_test_gradient_handle(&fixture.app, start),
-            Some(canvas::GradientHandle::Start)
-        );
-        let original_bounds = fixture.app.selected_object().unwrap().bounds();
-        fixture
-            .app
-            .on_pointer_down(start, Vec2::ZERO, false, false, false);
-        assert!(matches!(
-            fixture.app.drag.as_ref().map(|drag| drag.kind),
-            Some(DragKind::GradientStart)
-        ));
-
-        fixture.app.on_pointer_drag(Vec2::new(20.0, 50.0), false);
-        let gradient = fixture
-            .app
-            .selected_object()
-            .and_then(|obj| obj.gradient)
-            .expect("gradient fill remains attached");
-        assert!((gradient.start_pos - Vec2::new(0.0, 0.5)).length() < 0.001);
-        assert_eq!(
-            fixture.app.selected_object().unwrap().bounds(),
-            original_bounds
-        );
-
-        fixture.app.on_pointer_up(Vec2::new(20.0, 50.0), false);
-        fixture.app.undo_action();
-        let restored = fixture
-            .app
-            .selected_object()
-            .and_then(|obj| obj.gradient)
-            .expect("undo preserves the gradient fill");
-        assert_eq!(restored.start_pos, Vec2::new(0.5, 0.0));
-    }
-
-    #[test]
-    fn multi_tab_and_demo_showcase() {
-        let mut app = FireCraft::new(None);
-        app.load_demo_showcase();
-        assert!(app.doc.total_objects_on_page() >= 6);
-
-        app.new_document_tab(1024.0, 768.0);
-        assert_eq!(app.open_docs.len(), 2);
-        assert_eq!(app.active_doc, 1);
-        assert_eq!(app.doc.page().width, 1024.0);
-
-        app.switch_document_tab(0);
-        assert_eq!(app.active_doc, 0);
-        assert!(app.doc.total_objects_on_page() >= 6);
-    }
-
-    #[test]
-    fn multi_selection_and_group_ungroup() {
-        let mut app = FireCraft::new(None);
-        app.insert_auto_shape(AutoShapeKind::RoundedRect);
-        app.insert_auto_shape(AutoShapeKind::Star);
-        assert_eq!(app.doc.total_objects_on_page(), 2);
-
-        app.select_all();
-        assert_eq!(app.selected_set.len(), 2);
-
-        app.group_selected();
-        assert_eq!(app.doc.total_objects_on_page(), 1);
-        assert!(matches!(
-            app.selected_object().unwrap().kind,
-            Shape::Group { .. }
-        ));
-
-        app.ungroup_selected();
-        assert_eq!(app.doc.total_objects_on_page(), 2);
-        assert_eq!(app.selected_set.len(), 2);
-    }
-
-    #[test]
-    fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
-        let mut app = FireCraft::new(None);
-        assert!(!app.show_welcome);
-        app.insert_auto_shape(AutoShapeKind::RoundedRect);
-        app.insert_auto_shape(AutoShapeKind::Star);
-        app.select_all();
-        app.copy_selected();
-        assert_eq!(app.clipboard_set.len(), 2);
-        app.paste_with_text(Some("FIRECRAFT_CLIPBOARD:2"));
-        assert_eq!(app.doc.total_objects_on_page(), 4);
-        assert_eq!(app.selected_set.len(), 2);
-
-        app.paste_with_text(Some("External Pasted Headline"));
-        assert_eq!(app.doc.total_objects_on_page(), 5);
-
-        app.select_inverse();
-        assert_eq!(app.selected_set.len(), 4);
-
-        app.toggle_full_screen_canvas();
-        assert!(app.full_screen_canvas);
-        assert!(!app.show_tools_dock);
-        assert!(!app.show_right_dock);
-        assert!(!app.show_bottom_inspector);
-        assert!(!app.show_main_toolbar);
-
-        app.toggle_full_screen_canvas();
-        assert!(!app.full_screen_canvas);
-        assert!(app.show_tools_dock);
-        assert!(app.show_right_dock);
-        assert!(app.show_bottom_inspector);
-        assert!(app.show_main_toolbar);
-    }
-
-    #[test]
-    fn floating_group_rects_reports_unpinned_group_without_published_rects() {
-        // The canvas guard must see a freshly-unpinned window in the same frame it became
-        // floating, before the egui Area has published its rect back to
-        // `floating_window_rects` (which is empty the first frame).
-        let mut app = FireCraft::new(None);
-        let gid = app.panel_groups[0].id;
-        app.move_group_to_zone(gid, DockZone::Floating, Some(egui::pos2(120.0, 80.0)));
-        assert!(app.floating_window_rects.is_empty());
-        let rects = app.floating_group_rects();
-        assert_eq!(rects.len(), 1, "only the floating group is reported");
-        let r = rects[0];
-        assert_eq!(r.min, egui::pos2(120.0, 80.0));
-        assert!(r.width() >= 160.0 && r.height() >= 60.0);
-        assert!(r.contains(egui::pos2(130.0, 95.0)));
-        // A docked group must not leak into the fresh set.
-        assert!(!rects.iter().any(|r| r.min.x < 100.0));
-        // Pinned back to the dock, the group disappears from the fresh set.
-        app.move_group_to_zone(gid, DockZone::RightOuter, None);
-        assert!(app.floating_group_rects().is_empty());
-    }
-
-    #[test]
-    fn select_all_and_delete_across_layers() {
-        let mut app = FireCraft::new(None);
-        app.insert_auto_shape(AutoShapeKind::RoundedRect);
-        app.add_layer();
-        app.insert_auto_shape(AutoShapeKind::Star);
-        app.insert_slice(false); // goes to Web Layer
-        assert_eq!(app.doc.total_objects_on_page(), 3);
-
-        // Select all even when current selected_layer is empty or different
-        app.clear_selection();
-        app.select_all();
-        assert!(!app.selected_set.is_empty());
-        assert!(!app.selected_extra_layers.is_empty());
-
-        app.delete_selected();
-        assert_eq!(app.doc.total_objects_on_page(), 0);
-    }
-
-    #[test]
-    fn combine_paths_boolean_ops() {
-        let mut app = FireCraft::new(None);
-        app.push_object(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(100.0, 100.0),
-                max: Vec2::new(220.0, 220.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::RED),
-            None,
-        ));
-        app.push_object(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(160.0, 140.0),
-                max: Vec2::new(280.0, 260.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::BLUE),
-            None,
-        ));
-        app.select_all();
-        app.combine_paths_op("intersect");
-        assert_eq!(app.doc.total_objects_on_page(), 1);
-        let (lo, hi) = app.selected_object().unwrap().bounds().unwrap();
-        assert!((lo.x - 160.0).abs() < 1.0 && (lo.y - 140.0).abs() < 1.0);
-        assert!((hi.x - 220.0).abs() < 1.0 && (hi.y - 220.0).abs() < 1.0);
-    }
-
-    #[test]
-    fn flip_horizontal_and_vertical_keeps_bounds() {
-        let mut app = FireCraft::new(None);
-        app.push_object(Obj::new(
-            Shape::Polygon {
-                center: Vec2::new(300.0, 300.0),
-                radius: 60.0,
-                sides: 5,
-                star_inner: 0.45,
-                angle_rad: 0.3,
-            },
-            Some(Color32::GOLD),
-            None,
-        ));
-        app.select_single(Some(0));
-        let before_bounds = app.selected_object().unwrap().bounds().unwrap();
-        app.flip_horizontal();
-        let after_h = app.selected_object().unwrap();
-        let (blo, bhi) = before_bounds;
-        let (alo, ahi) = after_h.bounds().unwrap();
-        assert!((alo.x - blo.x).abs() < 1e-3 && (ahi.x - bhi.x).abs() < 1e-3);
-        assert!((alo.y - blo.y).abs() < 1e-3 && (ahi.y - bhi.y).abs() < 1e-3);
-        if let Shape::Polygon { angle_rad, .. } = after_h.kind {
-            assert!((angle_rad - (-0.3)).abs() < 1e-4);
-        } else {
-            panic!("Expected Polygon");
-        }
-    }
-
-    #[test]
-    fn file_menu_html_and_print_setup_generation() {
-        let mut app = FireCraft::new(None);
-        app.html_setup.style = crate::formats::HtmlStyle::CssGrid;
-        app.html_setup.include_viewport_meta = true;
-        app.html_setup.center_in_browser = true;
-        let html = crate::formats::export_html_with_options(&app.doc, &app.html_setup);
-        assert!(html.contains("<!DOCTYPE html>"));
-        assert!(html.contains("display: grid"));
-        assert!(html.contains("viewport"));
-
-        app.page_setup.paper = PaperSize::A4;
-        app.page_setup.landscape = true;
-        app.page_setup.margin_in = 0.25;
-        let print_html = app.build_print_html();
-        assert!(print_html.contains("@page { size: A4 landscape; margin: 0.25in; }"));
-        assert!(print_html.contains("window.print()"));
-    }
-
-    #[test]
-    fn styles_library_categories_and_apply() {
-        let mut app = FireCraft::new(None);
-        for lib in crate::doc::StyleLibrary::ALL {
-            let list = StylePreset::library_styles(lib);
-            assert!(
-                !list.is_empty(),
-                "Expected non-empty style library for {:?}",
-                lib
-            );
-        }
-        let dark_chrome = StylePreset::library_styles(crate::doc::StyleLibrary::DarkChrome);
-        assert!(dark_chrome.len() >= 20);
-        let layer_idx = app.selected_layer;
-        app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 10.0),
-                max: Vec2::new(100.0, 60.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::GRAY),
-            None,
-        ));
-        app.select_single(Some(0));
-        app.apply_style_preset_value(&dark_chrome[0]);
-        let obj = app.selected_object().unwrap();
-        assert_eq!(obj.fill, dark_chrome[0].fill);
-        assert_eq!(obj.stroke, dark_chrome[0].stroke);
-    }
-
-    #[test]
-    fn document_tabs_swap_keeps_active_doc() {
-        let mut app = FireCraft::new(None);
-        app.doc.name = "First".to_string();
-        app.new_document_tab(800.0, 600.0);
-        app.doc.name = "Second".to_string();
-        app.sync_active_doc_slot();
-        assert_eq!(app.active_doc, 1);
-        app.swap_document_tabs(0, 1);
-        assert_eq!(app.active_doc, 0);
-        assert_eq!(app.open_docs[0].name, "Second");
-        assert_eq!(app.open_docs[1].name, "First");
-    }
-
-    #[test]
-    fn lasso_and_wand_selection_tools() {
-        let mut app = FireCraft::new(None);
-        let layer_idx = app.selected_layer;
-        app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(100.0, 100.0),
-                max: Vec2::new(160.0, 160.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::from_rgb(200, 60, 40)),
-            None,
-        ));
-        app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(400.0, 400.0),
-                max: Vec2::new(460.0, 460.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::from_rgb(200, 60, 40)),
-            None,
-        ));
-
-        // Lasso around first rectangle only
-        app.tool = Tool::Lasso;
-        app.on_pointer_down(Vec2::new(80.0, 80.0), Vec2::ZERO, false, false, false);
-        app.on_pointer_drag(Vec2::new(180.0, 80.0), false);
-        app.on_pointer_drag(Vec2::new(180.0, 180.0), false);
-        app.on_pointer_drag(Vec2::new(80.0, 180.0), false);
-        app.on_pointer_up(Vec2::new(80.0, 80.0), false);
-        assert_eq!(app.selected_set, vec![0]);
-
-        // Magic Wand clicks first rectangle and selects both color-matched rectangles
-        app.tool = Tool::Wand;
-        app.on_pointer_down(Vec2::new(120.0, 120.0), Vec2::ZERO, false, false, false);
-        assert_eq!(app.selected_set, vec![0, 1]);
-    }
-
-    #[test]
-    fn convert_to_path_converts_shapes_and_preserves_unsupported_text() {
-        let mut app = FireCraft::new(None);
-        let layer_idx = app.selected_layer;
-        app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 10.0),
-                max: Vec2::new(110.0, 70.0),
-                corner_radius: 12.0,
-                filled: true,
-            },
-            Some(Color32::BLUE),
-            None,
-        ));
-        app.select_single(Some(0));
-        app.convert_selected_to_path();
-        assert!(matches!(
-            app.selected_object().unwrap().kind,
-            Shape::Path { ref points, closed: true, .. } if points.len() == 16
-        ));
-
-        app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
-            Shape::Text {
-                at: Vec2::new(40.0, 100.0),
-                text: "FireCraft".to_string(),
-                size: 24.0,
-                bold: false,
-                italic: false,
-                font_family: "Sans-Serif".to_string(),
-            },
-            Some(Color32::WHITE),
-            None,
-        ));
-        app.select_single(Some(1));
-        app.convert_selected_to_path();
-        assert!(matches!(
-            app.selected_object().unwrap().kind,
-            Shape::Text { .. }
-        ));
-        assert!(app.status.contains("Text outlines are not available"));
-    }
-
-    #[test]
-    fn flatten_selection_renders_transparent_glyphs_not_solid_box() {
-        let mut app = FireCraft::new(None);
-        let layer_idx = app.selected_layer;
-        app.doc.page_mut().layers[layer_idx].objects.push(Obj::new(
-            Shape::Text {
-                at: Vec2::new(40.0, 100.0),
-                text: "HI".to_string(),
-                size: 28.0,
-                bold: false,
-                italic: false,
-                font_family: "Sans-Serif".to_string(),
-            },
-            Some(Color32::from_rgb(255, 80, 20)),
-            None,
-        ));
-        app.select_single(Some(0));
-        app.flatten_selected_to_bitmap();
-        let flat = app.selected_object().unwrap();
-        if let Shape::Bitmap { pixels, .. } = &flat.kind {
-            let alphas: Vec<u8> = pixels.as_chunks::<4>().0.iter().map(|p| p[3]).collect();
-            assert!(
-                alphas.contains(&0),
-                "Expected transparent background pixels"
-            );
-            assert!(
-                alphas.iter().any(|&a| a > 0),
-                "Expected rasterized glyph pixels"
-            );
-        } else {
-            panic!("Expected flattened Bitmap");
-        }
-    }
-
-    #[test]
-    fn flatten_selected_bitmaps_is_pixel_exact_and_undo_restores_sources_and_order() {
-        let bitmap = |name: &str, at: Vec2, rgba: [u8; 4]| {
-            let mut obj = Obj::new(
-                Shape::Bitmap {
-                    at,
-                    pixels: rgba.repeat(16).into(),
-                    size: Vec2::splat(4.0),
-                    pixel_size: Vec2::splat(4.0),
-                },
-                None,
-                None,
-            );
-            obj.name = name.to_string();
-            obj
-        };
-        let mut app = FireCraft::new(None);
-        let layer_idx = app.selected_layer;
-        let originals = vec![
-            bitmap("below", Vec2::new(1.0, 2.0), [0, 255, 0, 255]),
-            bitmap("red", Vec2::new(10.0, 20.0), [255, 0, 0, 255]),
-            bitmap("blue", Vec2::new(12.0, 20.0), [0, 0, 255, 128]),
-            bitmap("above", Vec2::new(30.0, 40.0), [255, 255, 0, 255]),
-        ];
-        app.doc.page_mut().layers[layer_idx].objects = originals.clone();
-        let (page_width, page_height) = (app.doc.page().width, app.doc.page().height);
-        app.selected = Some(2);
-        app.selected_set = vec![2, 1];
-
-        app.flatten_selected_to_bitmap();
-
-        let objects = &app.doc.page().layers[layer_idx].objects;
-        assert_eq!(
-            objects
-                .iter()
-                .map(|obj| obj.name.as_str())
-                .collect::<Vec<_>>(),
-            vec!["below", "Flattened Bitmap (6×4)", "above"],
-            "the flattened bitmap must occupy the selected objects' stack position"
-        );
-        let Shape::Bitmap {
-            at,
-            pixels,
-            size,
-            pixel_size,
-        } = &objects[1].kind
-        else {
-            panic!("flattening should produce a bitmap");
-        };
-        assert_eq!(*at, Vec2::new(10.0, 20.0));
-        assert_eq!(*size, Vec2::new(6.0, 4.0));
-        assert_eq!(*pixel_size, Vec2::new(6.0, 4.0));
-        assert_eq!(pixels.len(), 6 * 4 * 4);
-        assert_eq!(&pixels[0..4], &[255, 0, 0, 255]);
-        assert_eq!(
-            &pixels[8..12],
-            &[127, 0, 128, 255],
-            "the later blue bitmap must source-over the earlier red bitmap"
-        );
-        assert_eq!(&pixels[16..20], &[0, 0, 255, 128]);
-        assert_eq!(
-            (app.doc.page().width, app.doc.page().height),
-            (page_width, page_height),
-            "flattening must not change the document canvas dimensions"
-        );
-        let flattened_pixels = pixels.clone();
-
-        app.undo_action();
-        assert_eq!(app.doc.page().layers[layer_idx].objects, originals);
-        assert_eq!(
-            (app.doc.page().width, app.doc.page().height),
-            (page_width, page_height),
-            "undo must restore the page dimensions"
-        );
-        app.redo_action();
-        let Shape::Bitmap {
-            pixels: redone_pixels,
-            ..
-        } = &app.doc.page().layers[layer_idx].objects[1].kind
-        else {
-            panic!("redo should restore the flattened bitmap");
-        };
-        assert_eq!(
-            redone_pixels, &flattened_pixels,
-            "redo must restore exact composite bytes"
-        );
-    }
-
-    #[test]
-    fn smart_snapping_aligns_object_to_canvas_center_and_guides() {
-        let app = FireCraft::new(None);
-        assert!(app.snap_to_guides);
-        assert!(app.snap_to_objects);
-        let pw = app.doc.page().width;
-        let ph = app.doc.page().height;
-        let snapped = app.snap_pos(Vec2::new(pw * 0.5 + 3.0, ph * 0.5 - 2.0));
-        assert!((snapped.x - pw * 0.5).abs() < 1e-3);
-        assert!((snapped.y - ph * 0.5).abs() < 1e-3);
-    }
-
-    #[test]
-    fn find_replace_color_slots_and_live_effects() {
-        let mut app = FireCraft::new(None);
-        let from = Color32::from_rgb(20, 40, 60);
-        let to = Color32::from_rgb(200, 120, 40);
-        let mut obj = Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 10.0),
-                max: Vec2::new(80.0, 80.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(from),
-            Some(from),
-        );
-        obj.gradient = Some(GradientFill::new(from, from));
-        obj.effects.push(LiveEffect::DropShadow {
-            distance: 4.0,
-            angle_deg: 45.0,
-            blur: 3.0,
-            color: from,
-            enabled: true,
-        });
-        app.push_object(obj);
-        app.select_single(Some(0));
-        app.find_replace_mode = FindReplaceMode::AnyColor;
-        app.find_color = from;
-        app.replace_color = to;
-        assert_eq!(app.find_replace_match_count(), 1);
-        app.run_find_and_replace();
-        let replaced = app.selected_object().unwrap();
-        assert_eq!(replaced.fill, Some(to));
-        assert_eq!(replaced.stroke, Some(to));
-        let gradient = replaced.gradient.unwrap();
-        assert_eq!(gradient.start, to);
-        assert_eq!(gradient.end, to);
-        match &replaced.effects[0] {
-            LiveEffect::DropShadow { color, .. } => assert_eq!(*color, to),
-            other => panic!("unexpected effect {other:?}"),
-        }
-        assert!(app.doc.dirty);
-    }
-
-    #[test]
-    fn find_replace_text_matches_names_and_hidden_text_objects() {
-        let mut app = FireCraft::new(None);
-        let mut hidden = Obj::new(
-            Shape::Text {
-                at: Vec2::new(20.0, 40.0),
-                text: "brand headline".to_string(),
-                size: 24.0,
-                bold: false,
-                italic: false,
-                font_family: "Sans-Serif".to_string(),
-            },
-            Some(Color32::BLACK),
-            None,
-        );
-        hidden.name = "Brand Layer Asset".to_string();
-        hidden.visible = false;
-        app.push_object(hidden);
-        app.select_single(Some(0));
-        app.find_replace_mode = FindReplaceMode::Text;
-        app.find_query = "brand".to_string();
-        app.replace_query = "Studio".to_string();
-        app.find_case_sensitive = false;
-        assert_eq!(app.find_replace_match_count(), 1);
-        app.run_find_and_replace();
-        let obj = app.selected_object().unwrap();
-        assert_eq!(obj.name, "Studio Layer Asset");
-        if let Shape::Text { text, .. } = &obj.kind {
-            assert_eq!(text, "Studio headline");
-        } else {
-            panic!("expected text object");
-        }
-    }
-
-    #[test]
-    fn join_and_split_paths_preserve_contiguous_geometry() {
-        let mut app = FireCraft::new(None);
-        app.push_object(Obj::new(
-            Shape::Path {
-                points: vec![Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)],
-                closed: false,
-                handles: vec![],
-            },
-            None,
-            Some(Color32::BLACK),
-        ));
-        app.push_object(Obj::new(
-            Shape::Path {
-                points: vec![Vec2::new(20.0, 0.0), Vec2::new(30.0, 0.0)],
-                closed: false,
-                handles: vec![],
-            },
-            None,
-            Some(Color32::BLACK),
-        ));
-        app.select_single(Some(0));
-        app.selected_set = vec![0, 1];
-        app.combine_paths_op("join");
-        assert_eq!(app.doc.total_objects_on_page(), 1);
-        let joined = app.selected_object().unwrap();
-        if let Shape::Path { points, closed, .. } = joined.kind {
-            assert!(!closed);
-            assert_eq!(points.len(), 4);
-            assert!((points[1] - Vec2::new(10.0, 0.0)).length() < 1e-3);
-            assert!((points[2] - Vec2::new(20.0, 0.0)).length() < 1e-3);
-        } else {
-            panic!("expected joined path");
-        }
-
-        app.doc.page_mut().layers[0].objects[0].kind = Shape::Path {
-            points: (0..6).map(|i| Vec2::new(i as f32 * 10.0, 0.0)).collect(),
-            closed: false,
-            handles: vec![],
-        };
-        app.select_single(Some(0));
-        app.split_selected_path();
-        assert_eq!(
-            app.doc.total_objects_on_page(),
-            2,
-            "split should create a second contour"
-        );
-    }
-
-    #[test]
-    fn join_orders_three_paths_by_proximity_instead_of_selection_order() {
-        let mut app = FireCraft::new(None);
-        for (start, end) in [(100.0, 110.0), (0.0, 10.0), (12.0, 20.0)] {
-            app.push_object(Obj::new(
-                Shape::Path {
-                    points: vec![Vec2::new(start, 0.0), Vec2::new(end, 0.0)],
-                    closed: false,
-                    handles: vec![],
-                },
-                None,
-                Some(Color32::BLACK),
-            ));
-        }
-        app.select_single(Some(0));
-        app.selected_set = vec![0, 1, 2];
-
-        app.combine_paths_op("join");
-
-        let Shape::Path { points, closed, .. } = &app.selected_object().unwrap().kind else {
-            panic!("join should retain a single open path");
-        };
-        assert!(!closed);
-        assert_eq!(
-            points,
-            &[
-                Vec2::new(0.0, 0.0),
-                Vec2::new(10.0, 0.0),
-                Vec2::new(12.0, 0.0),
-                Vec2::new(20.0, 0.0),
-                Vec2::new(100.0, 0.0),
-                Vec2::new(110.0, 0.0),
-            ],
-            "join should preserve every source segment and connect paths in nearest-endpoint order"
-        );
-    }
-
-    // ---- Intelligence panel paths (task 18.4) ----
-    // The codebase forbids `unsafe`, so tests never mutate the process
-    // environment; the no-key path is exercised via an empty inline key
-    // only when the ambient variable is absent, which CI guarantees.
-
-    fn ai_fixture() -> FireCraft {
-        let mut app = FireCraft::new(None);
-        app.ai_key.clear();
-        app.ai_model.clear();
-        app.ai_prompt.clear();
-        app.ai_base_url = "https://api.example.com/v1".to_string();
-        app.ai_status.clear();
-        app
-    }
-
-    /// Skips if the ambient env has the key set, since env mutation is
-    /// `unsafe` and forbidden here.
-    #[test]
-    fn ai_missing_key_is_rejected_without_channel() {
-        if std::env::var("FIRECRAFT_AI_API_KEY").is_ok() {
-            return; // ambient key set; cannot safely clear it in tests
-        }
-        let mut app = ai_fixture();
-        app.ai_model = "test-model".to_string();
-        app.ai_prompt = "What is selected?".to_string();
-        app.start_ai_request();
-        assert!(app.ai_rx.is_none(), "no channel without a key");
-        assert!(
-            app.ai_status.contains("Missing API key"),
-            "status should name the missing key, got: {}",
-            app.ai_status
-        );
-    }
-
-    #[test]
-    fn ai_missing_model_is_rejected() {
-        let mut app = ai_fixture();
-        app.ai_key = "k".to_string();
-        app.ai_model = "  ".to_string();
-        app.ai_prompt = "hi".to_string();
-        app.start_ai_request();
-        assert!(app.ai_rx.is_none());
-        assert!(app.ai_status.contains("Missing model"), "{}", app.ai_status);
-    }
-
-    #[test]
-    fn ai_empty_prompt_is_rejected() {
-        let mut app = ai_fixture();
-        app.ai_key = "k".to_string();
-        app.ai_model = "m".to_string();
-        app.ai_prompt = "   ".to_string();
-        app.start_ai_request();
-        assert!(app.ai_rx.is_none());
-        assert!(
-            app.ai_status.contains("Enter a question"),
-            "{}",
-            app.ai_status
-        );
-    }
-
-    #[test]
-    fn ai_success_path_sets_response_and_clears_channel() {
-        let mut app = ai_fixture();
-        let (tx, rx) = std::sync::mpsc::channel();
-        app.ai_rx = Some(rx);
-        tx.send(Ok("Assistant answer.".to_string())).unwrap();
-        app.poll_ai();
-        let assistant = app
-            .ai_chat_messages
-            .last()
-            .expect("assistant turn recorded");
-        assert_eq!(assistant.role, AiChatRole::Assistant);
-        assert_eq!(assistant.text, "Assistant answer.");
-        assert_eq!(app.ai_status, "Response received.");
-        assert!(app.ai_rx.is_none());
-    }
-
-    #[test]
-    fn ai_error_path_surfaces_status_without_fabricated_output() {
-        let mut app = ai_fixture();
-        let (tx, rx) = std::sync::mpsc::channel();
-        app.ai_rx = Some(rx);
-        tx.send(Err("Request failed (401).".to_string())).unwrap();
-        app.poll_ai();
-        let error_turn = app
-            .ai_chat_messages
-            .last()
-            .expect("error turn recorded so the widget shows it");
-        assert!(error_turn.text.contains("401"), "{}", error_turn.text);
-        assert!(app.ai_status.contains("401"), "{}", app.ai_status);
-        assert!(app.ai_rx.is_none());
-    }
-
-    #[test]
-    fn ai_worker_disconnect_reports_stopped() {
-        let mut app = ai_fixture();
-        let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
-        app.ai_rx = Some(rx);
-        drop(tx);
-        app.poll_ai();
-        assert!(
-            app.ai_status.contains("worker stopped"),
-            "{}",
-            app.ai_status
-        );
-        assert!(app.ai_rx.is_none());
-    }
-
-    #[test]
-    fn previous_tool_shortcut_toggles_between_distinct_tools() {
-        let mut app = FireCraft::new(None);
-        assert_eq!(app.previous_tool, None);
-
-        app.set_tool(Tool::Path);
-        assert_eq!(app.previous_tool, Some(Tool::Select));
-        app.select_previous_tool();
-        assert_eq!(app.tool, Tool::Select);
-        assert_eq!(app.previous_tool, Some(Tool::Path));
-        app.select_previous_tool();
-        assert_eq!(app.tool, Tool::Path);
-        assert_eq!(app.previous_tool, Some(Tool::Select));
-
-        // Selecting the active tool must not erase the remembered tool.
-        app.set_tool(Tool::Path);
-        assert_eq!(app.previous_tool, Some(Tool::Select));
-    }
-
-    #[test]
-    fn eraser_reduces_bitmap_alpha_without_deleting_the_image_and_undo_restores_it() {
-        let mut app = FireCraft::new(None);
-        let index = app.push_object(Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(32 * 32).into(),
-                size: Vec2::splat(32.0),
-                pixel_size: Vec2::splat(32.0),
-            },
-            None,
-            None,
-        ));
-        app.brush_size = 8.0;
-        app.eraser_feather = 0.0;
-        app.set_tool(Tool::Eraser);
-        app.on_pointer_down(Vec2::splat(16.0), Vec2::ZERO, false, false, false);
-
-        let objects = &app.doc.page().layers[app.selected_layer].objects;
-        assert_eq!(objects.len(), 1, "erasing must preserve the bitmap object");
-        let Shape::Bitmap { pixels, .. } = &objects[index].kind else {
-            panic!("bitmap object must remain editable");
-        };
-        assert_eq!(pixels[(16 * 32 + 16) * 4 + 3], 0);
-        assert_eq!(pixels[3], 255, "pixels outside the brush remain unchanged");
-
-        app.undo_action();
-        let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
-        else {
-            panic!("undo must restore the bitmap object");
-        };
-        assert_eq!(pixels[(16 * 32 + 16) * 4 + 3], 255);
-    }
-
-    #[test]
-    fn eraser_does_not_edit_bitmap_on_hidden_layer() {
-        let mut app = FireCraft::new(None);
-        let index = app.push_object(Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(8 * 8).into(),
-                size: Vec2::splat(8.0),
-                pixel_size: Vec2::splat(8.0),
-            },
-            None,
-            None,
-        ));
-        let layer_index = app.selected_layer;
-        app.doc.page_mut().layers[layer_index].visible = false;
-        app.set_tool(Tool::Eraser);
-
-        assert!(
-            !app.erase_at(Vec2::splat(4.0)),
-            "the mutation seam must independently reject a hidden layer"
-        );
-        app.on_pointer_down(Vec2::splat(4.0), Vec2::ZERO, false, false, false);
-
-        let Shape::Bitmap { pixels, .. } = &app.doc.page().layers[layer_index].objects[index].kind
-        else {
-            panic!("eraser must preserve the hidden bitmap object");
-        };
-        assert_eq!(
-            pixels[(4 * 8 + 4) * 4 + 3],
-            255,
-            "eraser must not mutate pixels on a hidden layer"
-        );
-        assert!(
-            !app.bitmap_target_at(Vec2::splat(4.0)),
-            "hidden-layer bitmaps should not be eligible eraser targets"
-        );
-    }
-
-    #[test]
-    fn eraser_rejects_locked_layers_and_locked_bitmaps() {
-        for (lock_layer, lock_bitmap) in [(true, false), (false, true)] {
-            let mut app = FireCraft::new(None);
-            let index = app.push_object(Obj::new(
-                Shape::Bitmap {
-                    at: Vec2::ZERO,
-                    pixels: [255, 80, 20, 255].repeat(8 * 8).into(),
-                    size: Vec2::splat(8.0),
-                    pixel_size: Vec2::splat(8.0),
-                },
-                None,
-                None,
-            ));
-            let layer_index = app.selected_layer;
-            app.doc.page_mut().layers[layer_index].locked = lock_layer;
-            app.doc.page_mut().layers[layer_index].objects[index].locked = lock_bitmap;
-            app.set_tool(Tool::Eraser);
-            let position = Vec2::splat(4.0);
-
-            assert!(
-                !app.bitmap_target_at(position),
-                "locked layer={lock_layer}, bitmap={lock_bitmap} must not be an eraser target"
-            );
-            assert!(
-                !app.erase_at(position),
-                "the mutation seam must reject locked layer={lock_layer}, bitmap={lock_bitmap}"
-            );
-            app.on_pointer_down(position, Vec2::ZERO, false, false, false);
-
-            let Shape::Bitmap { pixels, .. } =
-                &app.doc.page().layers[layer_index].objects[index].kind
-            else {
-                panic!("the eraser must preserve a locked bitmap object");
-            };
-            assert_eq!(
-                pixels[(4 * 8 + 4) * 4 + 3],
-                255,
-                "locked layer={lock_layer}, bitmap={lock_bitmap} pixels must remain unchanged"
-            );
-        }
-    }
-
-    #[test]
-    fn bitmap_texture_cache_uses_content_and_reuses_across_clones() {
-        let mut app = FireCraft::new(None);
-        let red = vec![255, 0, 0, 255];
-        let blue = vec![0, 0, 255, 255];
-        let red_texture =
-            FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &red, Vec2::splat(1.0)).unwrap();
-        let blue_texture =
-            FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &blue, Vec2::splat(1.0))
-                .unwrap();
-        assert_ne!(red_texture.id(), blue_texture.id());
-        assert_eq!(
-            FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &red, Vec2::splat(1.0))
-                .unwrap()
-                .id(),
-            red_texture.id(),
-            "repainting the same image should reuse its texture"
-        );
-        let cloned_red = red.clone();
-        assert_eq!(
-            FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &cloned_red, Vec2::splat(1.0))
-                .unwrap()
-                .id(),
-            red_texture.id(),
-            "a renderer snapshot clone should reuse the existing texture"
-        );
-        let edited_red = vec![254, 0, 0, 255];
-        assert_ne!(
-            FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &edited_red, Vec2::splat(1.0))
-                .unwrap()
-                .id(),
-            red_texture.id(),
-            "pixel edits must produce a new texture"
-        );
-    }
-
-    #[test]
-    fn eraser_feather_partially_reduces_edge_alpha() {
-        let mut app = FireCraft::new(None);
-        let index = app.push_object(Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: [255, 80, 20, 255].repeat(32 * 32).into(),
-                size: Vec2::splat(32.0),
-                pixel_size: Vec2::splat(32.0),
-            },
-            None,
-            None,
-        ));
-        app.brush_size = 16.0;
-        app.eraser_feather = 0.5;
-        app.set_tool(Tool::Eraser);
-        app.on_pointer_down(Vec2::splat(16.0), Vec2::ZERO, false, false, false);
-        let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
-        else {
-            panic!("bitmap object must remain editable");
-        };
-        let edge_alpha = pixels[(16 * 32 + 23) * 4 + 3];
-        assert!(
-            edge_alpha > 0 && edge_alpha < 255,
-            "feathered edge alpha was {edge_alpha}"
-        );
-    }
-
-    #[test]
-    fn eraser_drag_interpolates_pixels_and_undoes_as_one_gesture() {
-        let mut app = FireCraft::new(None);
-        let index = app.push_object(Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: [200, 120, 40, 255].repeat(32 * 8).into(),
-                size: Vec2::new(32.0, 8.0),
-                pixel_size: Vec2::new(32.0, 8.0),
-            },
-            None,
-            None,
-        ));
-        app.brush_size = 2.0;
-        app.eraser_feather = 0.0;
-        app.snap_to_guides = true;
-        app.set_tool(Tool::Eraser);
-        assert!(app.bitmap_target_at(Vec2::new(2.0, 4.0)));
-        app.on_pointer_down(Vec2::new(2.0, 4.0), Vec2::ZERO, false, false, false);
-        assert_eq!(app.tool, Tool::Eraser);
-        assert!(matches!(
-            app.drag,
-            Some(Drag {
-                kind: DragKind::Paint,
-                ..
-            })
-        ));
-        let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
-        else {
-            panic!("eraser should keep the bitmap editable");
-        };
-        assert_eq!(pixels[(4 * 32 + 2) * 4 + 3], 0, "pointer-down should erase");
-        app.on_pointer_drag(Vec2::new(29.0, 4.0), false);
-        let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
-        else {
-            panic!("eraser should keep the bitmap editable");
-        };
-        assert_eq!(pixels[(4 * 32 + 16) * 4 + 3], 0, "drag should interpolate");
-        app.on_pointer_up(Vec2::new(29.0, 4.0), false);
-
-        let objects = &app.doc.page().layers[app.selected_layer].objects;
-        assert_eq!(objects.len(), 1, "a stroke must preserve the bitmap object");
-        let Shape::Bitmap { pixels, .. } = &objects[index].kind else {
-            panic!("eraser should keep the image editable");
-        };
-        assert_eq!(
-            pixels[(4 * 32 + 16) * 4 + 3],
-            0,
-            "the stroke must fill gaps"
-        );
-
-        app.undo_action();
-        let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
-        else {
-            panic!("undo should restore the bitmap");
-        };
-        assert_eq!(pixels[(4 * 32 + 16) * 4 + 3], 255);
-    }
-
-    #[test]
-    fn ai_inflight_request_blocks_new_start() {
-        let mut app = ai_fixture();
-        let (_tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
-        app.ai_rx = Some(rx);
-        app.ai_key = "k".to_string();
-        app.ai_model = "m".to_string();
-        app.ai_prompt = "q".to_string();
-        app.start_ai_request();
-        assert!(
-            app.ai_rx.is_some(),
-            "existing in-flight request should be preserved"
-        );
-    }
-
-    #[test]
-    fn ai_extract_content_parses_provider_shapes() {
-        assert_eq!(
-            ai_extract_content(r#"{"choices":[{"message":{"content":"Hello"}}]"#),
-            Some("Hello".to_string())
-        );
-        assert_eq!(
-            ai_extract_content(r#"{"error":{"message":"bad key"}}"#),
-            None,
-            "no content field means no fabricated answer"
-        );
-        assert_eq!(ai_extract_content("not json"), None);
-    }
-
-    // --- Host protocol: handle_host_request ---
-
-    fn host_request(
-        message_type: crate::host_client::HostRequestType,
-        bytes: Option<Vec<u8>>,
-    ) -> crate::host_client::HostRequest {
-        crate::host_client::HostRequest {
-            request_id: Some("req-1".to_string()),
-            message_type,
-            document_bytes: bytes,
-            apply_name: None,
-            apply_payload: None,
-        }
-    }
-
-    fn host_reply(
-        app: &mut FireCraft,
-        ty: crate::host_client::HostRequestType,
-        bytes: Option<Vec<u8>>,
-    ) -> crate::host_client::HostReply {
-        app.handle_host_request(&host_request(ty, bytes))
-    }
-
-    #[test]
-    fn host_ping_replies_ok_and_notifies_ready() {
-        let mut app = FireCraft::new(None);
-        let reply = host_reply(&mut app, crate::host_client::HostRequestType::Ping, None);
-        assert!(reply.ok);
-        assert_eq!(reply.request_id.as_deref(), Some("req-1"));
-        let notifications = crate::take_host_notifications();
-        assert!(notifications.iter().any(|n| n.message_type
-            == crate::host_client::HostNotificationType::Ready
-            && n.ok == Some(true)));
-    }
-
-    #[test]
-    fn host_open_document_requires_bytes() {
-        let mut app = FireCraft::new(None);
-        let reply = host_reply(
-            &mut app,
-            crate::host_client::HostRequestType::OpenDocument,
-            None,
-        );
-        assert!(!reply.ok);
-        assert!(reply.error.unwrap().contains("bytes"));
-        let notifications = crate::take_host_notifications();
-        assert!(notifications.iter().any(|n| n.message_type
-            == crate::host_client::HostNotificationType::Opened
-            && n.ok == Some(false)));
-    }
-
-    #[test]
-    fn host_open_document_loads_document_and_replies_ok() {
-        let mut app = FireCraft::new(None);
-        let dir =
-            std::env::temp_dir().join(format!("firecraft-host-open-{}.fw.png", std::process::id()));
-        let bytes = crate::formats::save_bytes(&app.doc.clone(), &dir).expect("encode a document");
-        let reply = host_reply(
-            &mut app,
-            crate::host_client::HostRequestType::OpenDocument,
-            Some(bytes),
-        );
-        assert!(reply.ok, "{:?}", reply.error);
-        assert_eq!(reply.request_id.as_deref(), Some("req-1"));
-        let notifications = crate::take_host_notifications();
-        assert!(notifications.iter().any(|n| n.message_type
-            == crate::host_client::HostNotificationType::Opened
-            && n.ok == Some(true)));
-    }
-
-    #[test]
-    fn host_export_png_replies_with_png_bytes_and_notifies_png() {
-        let mut app = FireCraft::new(None);
-        let reply = host_reply(
-            &mut app,
-            crate::host_client::HostRequestType::ExportPng,
-            None,
-        );
-        assert!(reply.ok, "{:?}", reply.error);
-        let bytes = reply.bytes.expect("exportPng reply carries bytes");
-        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
-        let notifications = crate::take_host_notifications();
-        assert!(notifications.iter().any(|n| n.message_type
-            == crate::host_client::HostNotificationType::Png
-            && n.bytes.as_deref() == Some(&bytes[..])));
-    }
-
-    #[test]
-    fn host_export_document_replies_with_layered_png_and_notifies_document() {
-        let mut app = FireCraft::new(None);
-        let reply = host_reply(
-            &mut app,
-            crate::host_client::HostRequestType::ExportDocument,
-            None,
-        );
-        assert!(reply.ok, "{:?}", reply.error);
-        let bytes = reply.bytes.expect("exportDocument reply carries bytes");
-        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
-        assert!(
-            bytes.len() > 100,
-            "layered PNG carries an embedded project payload"
-        );
-        let notifications = crate::take_host_notifications();
-        assert!(notifications.iter().any(|n| n.message_type
-            == crate::host_client::HostNotificationType::Document
-            && n.bytes.as_deref() == Some(&bytes[..])));
-    }
-
-    fn apply_request(
-        apply_name: &str,
-        payload: serde_json::Value,
-    ) -> crate::host_client::HostRequest {
-        crate::host_client::HostRequest {
-            request_id: Some("req-1".to_string()),
-            message_type: crate::host_client::HostRequestType::Apply,
-            document_bytes: None,
-            apply_name: Some(apply_name.to_string()),
-            apply_payload: Some(payload),
-        }
-    }
-
-    #[test]
-    fn host_apply_create_path_creates_object_and_notifies_applied() {
-        let mut app = FireCraft::new(None);
-        let before = app.doc.page().layers[0].objects.len();
-        let request = apply_request(
-            "object.createPath",
-            serde_json::json!({"kind": "rect", "x": 10.0, "y": 10.0, "width": 40.0, "height": 20.0, "page": 0, "layer": 0, "cell": 0}),
-        );
-        let reply = app.handle_host_request(&request);
-        assert!(reply.ok, "{:?}", reply.error);
-        assert_eq!(app.doc.page().layers[0].objects.len(), before + 1);
-        let notifications = crate::take_host_notifications();
-        assert!(notifications.iter().any(|n| n.message_type
-            == crate::host_client::HostNotificationType::Applied
-            && n.ok == Some(true)));
-    }
-
-    #[test]
-    fn host_apply_rejects_bad_payload_and_notifies_failed_applied() {
-        let mut app = FireCraft::new(None);
-        let request = apply_request(
-            "object.createPath",
-            serde_json::json!({"kind": "triangle", "x": 0.0, "y": 0.0, "width": 10.0, "height": 10.0}),
-        );
-        let reply = app.handle_host_request(&request);
-        assert!(!reply.ok);
-        let notifications = crate::take_host_notifications();
-        assert!(notifications.iter().any(|n| n.message_type
-            == crate::host_client::HostNotificationType::Applied
-            && n.ok == Some(false)));
-    }
-
-    #[test]
-    fn tablet_and_mobile_presets_configure_touch_friendly_docks() {
-        let mut app = FireCraft::new(None);
-        app.apply_workspace_preset("Tablet Mode");
-        assert_eq!(app.workspace_preset, "Tablet Mode");
-        assert!(app.tools_collapsed);
-        assert!(app.right_dock_collapsed);
-        assert!(app.bottom_collapsed);
-        assert!(app.pending_fit);
-
-        app.apply_workspace_preset("Mobile Mode");
-        assert_eq!(app.workspace_preset, "Mobile Mode");
-        assert!(!app.show_main_toolbar);
-        assert!(!app.show_right_dock);
-        assert!(!app.show_bottom_inspector);
-        assert!(app.tools_collapsed);
-        assert!(app.pending_fit);
-    }
-
-    #[test]
-    fn host_apply_catalog_command_replies_ok() {
-        let mut app = FireCraft::new(None);
-        let request = apply_request("view.fitInWindow", serde_json::json!({}));
-        let reply = app.handle_host_request(&request);
-        assert!(reply.ok, "{:?}", reply.error);
-    }
-
-    #[test]
-    fn brush_paints_raster_bitmap_with_feather_and_opacity_instead_of_vector_path() {
-        let mut app = FireCraft::new(None);
-        app.set_tool(Tool::Brush);
-        app.fill = Color32::from_rgb(200, 40, 20);
-        app.brush_size = 10.0;
-        app.brush_feather = 0.0;
-        app.brush_opacity = 0.5;
-        let before = app.doc.page().layers[0].objects.len();
-
-        app.on_pointer_down(
-            Vec2::new(20.0, 20.0),
-            Vec2::new(20.0, 20.0),
-            false,
-            false,
-            false,
-        );
-        if let Shape::Bitmap {
-            pixels, pixel_size, ..
-        } = &app.doc.page().layers[0].objects.last().unwrap().kind
-        {
-            let pw = pixel_size.x as usize;
-            let idx = (20 * pw + 20) * 4;
-            assert!(
-                pixels[idx + 3] > 100 && pixels[idx + 3] < 160,
-                "single dab alpha={}",
-                pixels[idx + 3]
-            );
-        }
-        app.on_pointer_drag(Vec2::new(30.0, 20.0), false);
-        app.on_pointer_up(Vec2::new(30.0, 20.0), false);
-
-        assert_eq!(app.doc.page().layers[0].objects.len(), before + 1);
-        let created = app.doc.page().layers[0].objects.last().unwrap();
-        assert!(
-            matches!(created.kind, Shape::Bitmap { .. }),
-            "Brush must paint raster pixels, not create a vector Shape::Path"
-        );
-        if let Shape::Bitmap {
-            pixels, pixel_size, ..
-        } = &created.kind
-        {
-            let pw = pixel_size.x as usize;
-            let idx = (20 * pw + 30) * 4;
-            assert!(
-                pixels[idx + 3] > 100,
-                "stroke end alpha={}",
-                pixels[idx + 3]
-            );
-        }
-    }
-
-    #[test]
-    fn eraser_square_shape_erases_corners_within_half_width() {
-        let mut app = FireCraft::new(None);
-        let mut pixels = vec![255u8; 20 * 20 * 4];
-        let bmp = Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: std::mem::take(&mut pixels).into(),
-                size: Vec2::new(20.0, 20.0),
-                pixel_size: Vec2::new(20.0, 20.0),
-            },
-            None,
-            None,
-        );
-        let idx = app.push_object(bmp);
-        app.select_single(Some(idx));
-        app.set_tool(Tool::Eraser);
-        app.brush_size = 8.0;
-        app.eraser_feather = 0.0;
-        app.eraser_shape = BrushShape::Square;
-
-        app.erase_at(Vec2::new(10.0, 10.0));
-        if let Shape::Bitmap { pixels, .. } = &app.doc.page().layers[0].objects[idx].kind {
-            // (13, 13) is dx=3.5, dy=3.5 => hypot=4.95 (>4.0 round) but max=3.5 (<=4.0 square)
-            let corner_alpha = pixels[(13 * 20 + 13) * 4 + 3];
-            assert_eq!(corner_alpha, 0);
-        }
-    }
-
-    #[test]
-    fn rubber_stamp_clones_pixels_from_alt_click_source_without_duplicating_object() {
-        let mut app = FireCraft::new(None);
-        let mut pixels = vec![0u8; 40 * 40 * 4];
-        for y in 4..12 {
-            for x in 4..12 {
-                let i = (y * 40 + x) * 4;
-                pixels[i] = 10;
-                pixels[i + 1] = 200;
-                pixels[i + 2] = 30;
-                pixels[i + 3] = 255;
-            }
-        }
-        let bmp = Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: pixels.into(),
-                size: Vec2::new(40.0, 40.0),
-                pixel_size: Vec2::new(40.0, 40.0),
-            },
-            None,
-            None,
-        );
-        let idx = app.push_object(bmp);
-        app.select_single(Some(idx));
-        app.set_tool(Tool::Stamp);
-        app.brush_size = 6.0;
-        app.brush_feather = 0.0;
-        let count_before = app.doc.page().layers[0].objects.len();
-
-        // Alt+Click samples at (8, 8)
-        app.on_pointer_down(Vec2::new(8.0, 8.0), Vec2::new(8.0, 8.0), true, false, false);
-        // Click at (28, 28) clones pixels without duplicating the object
-        app.on_pointer_down(
-            Vec2::new(28.0, 28.0),
-            Vec2::new(28.0, 28.0),
-            false,
-            false,
-            false,
-        );
-        app.on_pointer_up(Vec2::new(28.0, 28.0), false);
-
-        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
-        if let Shape::Bitmap { pixels, .. } = &app.doc.page().layers[0].objects[idx].kind {
-            let dst = (28 * 40 + 28) * 4;
-            assert_eq!(pixels[dst + 1], 200);
-            assert_eq!(pixels[dst + 3], 255);
-        }
-    }
-
-    #[test]
-    fn paint_bucket_respects_selection_and_does_not_paint_page_when_object_selected() {
-        let mut app = FireCraft::new(None);
-        let idx = app.push_object(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 10.0),
-                max: Vec2::new(50.0, 50.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::BLACK),
-            None,
-        ));
-        app.select_single(Some(idx));
-        app.set_tool(Tool::Fill);
-        app.fill = Color32::from_rgb(0, 120, 255);
-        let count_before = app.doc.page().layers[0].objects.len();
-
-        // Clicking outside with an object selected must NOT create a full-page rect
-        app.on_pointer_down(
-            Vec2::new(900.0, 900.0),
-            Vec2::new(900.0, 900.0),
-            false,
-            false,
-            false,
-        );
-        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
-        assert_eq!(
-            app.doc.page().layers[0].objects[idx].fill,
-            Some(Color32::BLACK)
-        );
-
-        // Clicking inside the selected object fills ONLY that object
-        app.on_pointer_down(
-            Vec2::new(25.0, 25.0),
-            Vec2::new(25.0, 25.0),
-            false,
-            false,
-            false,
-        );
-        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
-        assert_eq!(
-            app.doc.page().layers[0].objects[idx].fill,
-            Some(Color32::from_rgb(0, 120, 255))
-        );
-    }
-
-    #[test]
-    fn host_apply_requires_name() {
-        let mut app = FireCraft::new(None);
-        let request = crate::host_client::HostRequest {
-            request_id: Some("req-1".to_string()),
-            message_type: crate::host_client::HostRequestType::Apply,
-            document_bytes: None,
-            apply_name: None,
-            apply_payload: None,
-        };
-        let reply = app.handle_host_request(&request);
-        assert!(!reply.ok);
-    }
-
-    #[test]
-    fn pencil_tool_stamps_hard_edged_pixels_onto_bitmap_with_undo() {
-        let mut app = FireCraft::new(None);
-        app.set_tool(Tool::Pencil);
-        app.fill = Color32::from_rgb(200, 30, 40);
-        let count_before = app.doc.page().layers[0].objects.len();
-
-        app.on_pointer_down(
-            Vec2::new(20.0, 20.0),
-            Vec2::new(20.0, 20.0),
-            false,
-            false,
-            false,
-        );
-        app.on_pointer_drag(Vec2::new(30.0, 20.0), false);
-        app.on_pointer_up(Vec2::new(30.0, 20.0), false);
-
-        let objects = &app.doc.page().layers[0].objects;
-        assert_eq!(objects.len(), count_before + 1);
-        assert!(matches!(objects.last().map(|o| &o.kind), Some(Shape::Bitmap { .. })));
-
-        app.undo_action();
-        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
-    }
-
-    #[test]
-    fn run_bitmap_filter_pushes_undo_on_bitmap() {
-        let mut app = FireCraft::new(None);
-        let pixels = vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];
-        let idx = app.push_object(Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: pixels.clone().into(),
-                size: Vec2::new(2.0, 2.0),
-                pixel_size: Vec2::new(2.0, 2.0),
-            },
-            None,
-            None,
-        ));
-        app.select_single(Some(idx));
-        app.run_bitmap_filter(Tool::Blur);
-        let blurred = match &app.doc.page().layers[0].objects[idx].kind {
-            Shape::Bitmap { pixels, .. } => pixels.to_vec(),
-            _ => panic!("expected bitmap"),
-        };
-        assert_ne!(blurred, pixels);
-
-        app.undo_action();
-        let restored = match &app.doc.page().layers[0].objects[idx].kind {
-            Shape::Bitmap { pixels, .. } => pixels.to_vec(),
-            _ => panic!("expected bitmap"),
-        };
-        assert_eq!(restored, pixels);
-    }
-
-    #[test]
-    fn knife_cut_rejects_bitmap_and_slice() {
-        let mut app = FireCraft::new(None);
-        let idx = app.push_object(Obj::new(
-            Shape::Bitmap {
-                at: Vec2::ZERO,
-                pixels: vec![0; 16].into(),
-                size: Vec2::new(20.0, 20.0),
-                pixel_size: Vec2::new(2.0, 2.0),
-            },
-            None,
-            None,
-        ));
-        app.select_single(Some(idx));
-        let count_before = app.doc.page().layers[0].objects.len();
-        app.knife_cut_along_segment(Vec2::new(0.0, 10.0), Vec2::new(20.0, 10.0));
-        assert_eq!(app.doc.page().layers[0].objects.len(), count_before);
-        assert!(app.status.contains("vector"));
-    }
-
-    #[test]
-    fn slice_behaviors_live_on_slice_object_with_undo() {
-        let mut app = FireCraft::new(None);
-        app.insert_slice(true);
-        app.add_selected_slice_behavior(WebBehavior {
-            event: "onMouseOver".to_string(),
-            action: "Swap Image".to_string(),
-            info: "State 2".to_string(),
-        });
-        let web_layer = app
-            .doc
-            .page()
-            .layers
-            .iter()
-            .position(|l| l.is_web_layer)
-            .expect("web layer");
-        let count_with_behavior = match &app.doc.page().layers[web_layer].objects.last().unwrap().kind {
-            Shape::Slice { behaviors, .. } => behaviors.len(),
-            _ => panic!("expected slice"),
-        };
-        assert_eq!(count_with_behavior, 1);
-
-        app.undo_action();
-        let count_after_undo = match &app.doc.page().layers[web_layer].objects.last().unwrap().kind {
-            Shape::Slice { behaviors, .. } => behaviors.len(),
-            _ => panic!("expected slice"),
-        };
-        assert_eq!(count_after_undo, 0);
-    }
-
-    #[test]
-    fn properties_undo_on_fill_blend_and_hotspot_shape() {
-        let mut app = FireCraft::new(None);
-        let idx = app.push_object(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 10.0),
-                max: Vec2::new(50.0, 50.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::RED),
-            None,
-        ));
-        app.select_single(Some(idx));
-        app.set_selected_fill(Some(Color32::BLUE));
-        app.set_selected_blend_mode(crate::doc::BlendMode::Multiply);
-        assert_eq!(
-            app.doc.page().layers[0].objects[idx].blend_mode,
-            crate::doc::BlendMode::Multiply
-        );
-        app.undo_action();
-        assert_eq!(
-            app.doc.page().layers[0].objects[idx].blend_mode,
-            crate::doc::BlendMode::Normal
-        );
-        assert_eq!(app.doc.page().layers[0].objects[idx].fill, Some(Color32::BLUE));
-        app.undo_action();
-        assert_eq!(app.doc.page().layers[0].objects[idx].fill, Some(Color32::RED));
-
-        app.insert_slice(true);
-        app.set_selected_hotspot_shape(HotspotShape::Circle);
-        let web_layer = app
-            .doc
-            .page()
-            .layers
-            .iter()
-            .position(|l| l.is_web_layer)
-            .expect("web layer");
-        let shape_after = match &app.doc.page().layers[web_layer].objects.last().unwrap().kind {
-            Shape::Slice { hotspot_shape, .. } => *hotspot_shape,
-            _ => panic!("expected hotspot"),
-        };
-        assert_eq!(shape_after, HotspotShape::Circle);
-    }
-
-    #[test]
-    fn image_size_scales_objects_and_resamples_bitmaps_with_undo() {
-        let mut app = FireCraft::new(None);
-        app.doc = Document::new(100.0, 100.0);
-        let r_idx = app.push_object(Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 10.0),
-                max: Vec2::new(50.0, 50.0),
-                corner_radius: 0.0,
-                filled: true,
-            },
-            Some(Color32::RED),
-            None,
-        ));
-        let b_idx = app.push_object(Obj::new(
-            Shape::Bitmap {
-                at: Vec2::new(0.0, 0.0),
-                pixels: vec![255; 2 * 2 * 4].into(),
-                size: Vec2::new(10.0, 10.0),
-                pixel_size: Vec2::new(2.0, 2.0),
-            },
-            None,
-            None,
-        ));
-
-        app.apply_image_size(200.0, 200.0, 144, true);
-        assert_eq!(app.doc.page().width, 200.0);
-        assert_eq!(app.doc.dpi, 144);
-        assert_eq!(
-            app.doc.page().layers[0].objects[r_idx].bounds(),
-            Some((Vec2::new(20.0, 20.0), Vec2::new(100.0, 100.0)))
-        );
-        assert_eq!(
-            app.doc.page().layers[0].objects[b_idx].bitmap_pixel_size(),
-            Some(Vec2::new(4.0, 4.0))
-        );
-
-        app.undo_action();
-        assert_eq!(app.doc.page().width, 100.0);
-        assert_eq!(
-            app.doc.page().layers[0].objects[b_idx].bitmap_pixel_size(),
-            Some(Vec2::new(2.0, 2.0))
-        );
-    }
-}
+#[path = "app/tests/mod.rs"]
+mod tests;

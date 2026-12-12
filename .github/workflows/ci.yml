@@ -178,6 +178,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Check web formatting
         run: cargo fmt --manifest-path web/Cargo.toml -- --check
+      - name: Check app formatting
+        run: cargo fmt --manifest-path app/Cargo.toml -- --check
 
       # The GitForge pipeline definition is parsed server-side by
       # `PipelineDefinition::parse`, which has no dry-run endpoint: a

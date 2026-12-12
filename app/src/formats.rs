@@ -4,15 +4,20 @@
 //! SVG and HTML5 (+ CSS/Slices/Hotspots) are generated natively so vectors and web overlays stay editable.
 
 use crate::doc::{Document, GradientFill, LiveEffect, Obj, Shape};
-use eframe::egui::{Color32, Vec2};
+use eframe::egui::Vec2;
 use std::path::Path;
 
+#[path = "formats/fw_adapter.rs"]
+pub mod fw_adapter;
 #[path = "formats/raster_effects.rs"]
 mod raster_effects;
 #[path = "formats/raster_shapes.rs"]
 mod raster_shapes;
+#[path = "formats/svg_import.rs"]
+mod svg_import;
 #[path = "formats/svg_paths.rs"]
 mod svg_paths;
+pub use svg_import::{looks_like_svg, open_svg, parse_svg_str};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
@@ -25,6 +30,8 @@ pub enum Format {
     Ico,
     Svg,
     Html,
+    Mp4,
+    Webm,
     Avif,
     Heic,
     Psd,
@@ -53,6 +60,8 @@ impl Format {
             "ico" => Format::Ico,
             "svg" => Format::Svg,
             "html" | "htm" => Format::Html,
+            "mp4" | "mpeg" | "mpg" => Format::Mp4,
+            "webm" => Format::Webm,
             "avif" | "avifs" => Format::Avif,
             "heic" | "heif" => Format::Heic,
             "psd" | "psb" => Format::Psd,
@@ -78,6 +87,8 @@ impl Format {
             "ico" => Format::Ico,
             "svg" => Format::Svg,
             "html" | "htm" => Format::Html,
+            "mp4" | "mpeg" | "mpg" => Format::Mp4,
+            "webm" => Format::Webm,
             "avif" | "avifs" => Format::Avif,
             "heic" | "heif" => Format::Heic,
             "psd" | "psb" => Format::Psd,
@@ -97,6 +108,8 @@ impl Format {
             Format::Ico => "ICO",
             Format::Svg => "SVG",
             Format::Html => "HTML5",
+            Format::Mp4 => "MP4",
+            Format::Webm => "WebM",
             Format::Avif => "AVIF",
             Format::Heic => "HEIC",
             Format::Psd => "PSD",
@@ -107,7 +120,9 @@ impl Format {
     /// Human-readable description of what the extension is best used for.
     pub fn purpose(self) -> &'static str {
         match self {
-            Format::Png => "PNG (.fw.png / .png) — lossless raster; .fw.png keeps live layers & pages",
+            Format::Png => {
+                "PNG (.fw.png / .png) — lossless raster; .fw.png keeps live layers & pages"
+            }
             Format::Jpeg => "JPEG (.jpg) — compressed photo raster (flattened, opaque)",
             Format::Gif => "GIF (.gif) — 256-color indexed web & animated raster",
             Format::WebP => "WebP (.webp) — modern web raster with transparency",
@@ -116,6 +131,8 @@ impl Format {
             Format::Ico => "ICO (.ico) — Windows app icon (auto-scaled ≤256×256)",
             Format::Svg => "SVG (.svg) — resolution-independent vector artwork",
             Format::Html => "HTML5 (.html) — exported web slices, links & table/CSS layout",
+            Format::Mp4 => "MP4 (.mp4) — H.264/MPEG-4 animation export across page states",
+            Format::Webm => "WebM (.webm) — VP9 animation export across page states",
             Format::Avif => "AVIF (.avif) — modern compressed image (decode roadmap)",
             Format::Heic => "HEIC (.heic) — Apple photo container (import)",
             Format::Psd => "PSD (.psd) — Photoshop layered document (import)",
@@ -134,6 +151,8 @@ impl Format {
             Format::Ico => "ico",
             Format::Svg => "svg",
             Format::Html => "html",
+            Format::Mp4 => "mp4",
+            Format::Webm => "webm",
             Format::Avif => "avif",
             Format::Heic => "heic",
             Format::Psd => "psd",
@@ -142,7 +161,17 @@ impl Format {
     }
 
     pub fn writeable(self) -> bool {
-        !matches!(self, Format::Avif | Format::Heic | Format::Psd | Format::Ai)
+        #[cfg(target_arch = "wasm32")]
+        {
+            !matches!(
+                self,
+                Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai
+            )
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            !matches!(self, Format::Avif | Format::Heic | Format::Psd | Format::Ai)
+        }
     }
     /// Formats the editor can actually encode, in dialog display order.
     pub const WRITEABLE: &'static [Format] = &[
@@ -155,6 +184,10 @@ impl Format {
         Format::Ico,
         Format::Svg,
         Format::Html,
+        #[cfg(not(target_arch = "wasm32"))]
+        Format::Mp4,
+        #[cfg(not(target_arch = "wasm32"))]
+        Format::Webm,
     ];
 }
 
@@ -183,308 +216,18 @@ pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
             doc.dirty = false;
             Ok(doc)
         }
-        Format::Avif | Format::Heic | Format::Psd | Format::Ai => Err(format!(
-            "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
-            format.label()
-        )),
+        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai => {
+            Err(format!(
+                "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
+                format.label()
+            ))
+        }
         _ => {
-            let mut doc = open_raster_bytes(name, bytes)?;
+            let mut doc = svg_import::open_raster_bytes(name, bytes)?;
             doc.file_path = None;
             Ok(doc)
         }
     }
-}
-
-fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, String> {
-    if let Some(payload) = extract_firecraft_payload(bytes)
-        && let Ok(mut doc) = serde_json::from_slice::<Document>(&payload)
-    {
-        doc.file_path = Some(path.to_path_buf());
-        doc.dirty = false;
-        doc.name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(&doc.name)
-            .to_string();
-        doc.current_page = doc.current_page.min(doc.pages.len().saturating_sub(1));
-        return Ok(doc);
-    }
-    let img =
-        image::load_from_memory(bytes).map_err(|e| format!("Could not read the image: {e}"))?;
-    let rgba = img.to_rgba8();
-    let (w, h) = rgba.dimensions();
-    let mut doc = Document::new(w as f32, h as f32);
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("Imported")
-        .to_string();
-    doc.name = name;
-    let mut obj = Obj::new(
-        Shape::Bitmap {
-            at: Vec2::new(0.0, 0.0),
-            pixels: rgba.into_raw().into(),
-            size: Vec2::new(w as f32, h as f32),
-            pixel_size: Vec2::new(w as f32, h as f32),
-        },
-        None,
-        None,
-    );
-    obj.name = "Bitmap".to_string();
-    doc.page_mut().layers[0].objects.push(obj);
-    doc.page_mut().sync_state();
-    Ok(doc)
-}
-
-/// Reads an SVG file into editable vector objects.
-pub fn open_svg(path: &Path) -> Result<Document, String> {
-    let text =
-        std::fs::read_to_string(path).map_err(|e| format!("Could not read the file: {e}"))?;
-    let mut doc = parse_svg_str(&text);
-    doc.name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("Vector.svg")
-        .to_string();
-    Ok(doc)
-}
-
-pub fn parse_svg_str(text: &str) -> Document {
-    let mut doc = Document::new(800.0, 600.0);
-    let mut max_x = 0.0f32;
-    let mut max_y = 0.0f32;
-    for (tag, attrs) in tags(text) {
-        if tag == "svg" {
-            let sw = num(&attrs, "width");
-            let sh = num(&attrs, "height");
-            if sw > 0.0 && sh > 0.0 {
-                doc.width = sw;
-                doc.height = sh;
-                doc.page_mut().width = sw;
-                doc.page_mut().height = sh;
-            }
-            continue;
-        }
-        let stroke_col = stroke_attr(&attrs);
-        let sw = num_or(&attrs, "stroke-width", 1.0);
-        let obj = match tag.as_str() {
-            "rect" => {
-                let x = num(&attrs, "x");
-                let y = num(&attrs, "y");
-                let w = num(&attrs, "width");
-                let h = num(&attrs, "height");
-                let rx = num(&attrs, "rx");
-                max_x = max_x.max(x + w);
-                max_y = max_y.max(y + h);
-                let mut o = Obj::new(
-                    Shape::Rect {
-                        min: Vec2::new(x, y),
-                        max: Vec2::new(x + w, y + h),
-                        corner_radius: rx,
-                        filled: true,
-                    },
-                    paint(&attrs),
-                    stroke_col,
-                );
-                o.width = sw;
-                o
-            }
-            "ellipse" => {
-                let cx = num(&attrs, "cx");
-                let cy = num(&attrs, "cy");
-                let rx = num(&attrs, "rx");
-                let ry = num(&attrs, "ry");
-                max_x = max_x.max(cx + rx);
-                max_y = max_y.max(cy + ry);
-                let mut o = Obj::new(
-                    Shape::Ellipse {
-                        center: Vec2::new(cx, cy),
-                        radius: Vec2::new(rx, ry),
-                        filled: true,
-                    },
-                    paint(&attrs),
-                    stroke_col,
-                );
-                o.width = sw;
-                o
-            }
-            "circle" => {
-                let cx = num(&attrs, "cx");
-                let cy = num(&attrs, "cy");
-                let r = num(&attrs, "r");
-                max_x = max_x.max(cx + r);
-                max_y = max_y.max(cy + r);
-                let mut o = Obj::new(
-                    Shape::Ellipse {
-                        center: Vec2::new(cx, cy),
-                        radius: Vec2::new(r, r),
-                        filled: true,
-                    },
-                    paint(&attrs),
-                    stroke_col,
-                );
-                o.width = sw;
-                o
-            }
-            "line" => {
-                let x1 = num(&attrs, "x1");
-                let y1 = num(&attrs, "y1");
-                let x2 = num(&attrs, "x2");
-                let y2 = num(&attrs, "y2");
-                max_x = max_x.max(x1).max(x2);
-                max_y = max_y.max(y1).max(y2);
-                let mut o = Obj::new(
-                    Shape::Line {
-                        a: Vec2::new(x1, y1),
-                        b: Vec2::new(x2, y2),
-                    },
-                    None,
-                    stroke_col.or_else(|| paint(&attrs)),
-                );
-                o.width = sw;
-                o
-            }
-            "polygon" | "polyline" => {
-                let pts = attrs
-                    .get("points")
-                    .map(|p| parse_points(p))
-                    .unwrap_or_default();
-                for p in &pts {
-                    max_x = max_x.max(p.x);
-                    max_y = max_y.max(p.y);
-                }
-                let mut o = Obj::new(
-                    Shape::Path {
-                        points: pts,
-                        closed: tag == "polygon",
-                        handles: vec![],
-                    },
-                    paint(&attrs),
-                    stroke_col,
-                );
-                o.width = sw;
-                o
-            }
-            _ => continue,
-        };
-        doc.page_mut().layers[0].objects.push(obj);
-    }
-    if doc.width <= 0.0 && max_x > 0.0 {
-        doc.width = max_x;
-        doc.height = max_y;
-        doc.page_mut().width = max_x;
-        doc.page_mut().height = max_y;
-    }
-    doc.page_mut().sync_state();
-    doc
-}
-
-fn tags(text: &str) -> Vec<(String, std::collections::HashMap<String, String>)> {
-    let mut out = Vec::new();
-    let bytes = text.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'<' {
-            let end = match text[i..].find('>') {
-                Some(e) => i + e,
-                None => break,
-            };
-            let chunk = &text[i + 1..end];
-            let name: String = chunk
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric())
-                .collect();
-            if !name.is_empty() {
-                out.push((name.to_ascii_lowercase(), parse_attrs(chunk)));
-            }
-            i = end + 1;
-        } else {
-            i += 1;
-        }
-    }
-    out
-}
-
-fn parse_attrs(chunk: &str) -> std::collections::HashMap<String, String> {
-    let mut map = std::collections::HashMap::new();
-    let bytes = chunk.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'=' {
-            let mut key_end = i;
-            while key_end > 0 && (bytes[key_end - 1] as char).is_whitespace() {
-                key_end -= 1;
-            }
-            let key_start = key_end
-                - chunk[..key_end]
-                    .char_indices()
-                    .rev()
-                    .take_while(|(_, c)| c.is_ascii_alphanumeric() || *c == '-' || *c == ':')
-                    .count();
-            let key = chunk[key_start..key_end].to_ascii_lowercase();
-            let mut value = String::new();
-            let mut j = i + 1;
-            while j < bytes.len() && (bytes[j] as char).is_whitespace() {
-                j += 1;
-            }
-            if j < bytes.len() && (bytes[j] == b'"' || bytes[j] == b'\'') {
-                let quote = bytes[j];
-                j += 1;
-                while j < bytes.len() && bytes[j] != quote {
-                    value.push(bytes[j] as char);
-                    j += 1;
-                }
-            }
-            if !key.is_empty() {
-                map.insert(key, value);
-            }
-            i = j;
-        } else {
-            i += 1;
-        }
-    }
-    map
-}
-
-fn num(attrs: &std::collections::HashMap<String, String>, key: &str) -> f32 {
-    num_or(attrs, key, 0.0)
-}
-
-fn num_or(attrs: &std::collections::HashMap<String, String>, key: &str, default: f32) -> f32 {
-    attrs
-        .get(key)
-        .and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok())
-        .unwrap_or(default)
-}
-
-fn paint(attrs: &std::collections::HashMap<String, String>) -> Option<Color32> {
-    let fill = attrs.get("fill")?;
-    if fill == "none" {
-        return None;
-    }
-    crate::colors::from_hex(fill.trim())
-}
-
-fn stroke_attr(attrs: &std::collections::HashMap<String, String>) -> Option<Color32> {
-    let st = attrs.get("stroke")?;
-    if st == "none" {
-        return None;
-    }
-    crate::colors::from_hex(st.trim())
-}
-
-fn parse_points(text: &str) -> Vec<Vec2> {
-    let numbers: Vec<f32> = text
-        .split(|c: char| c == ',' || c.is_whitespace())
-        .filter(|s| !s.is_empty())
-        .filter_map(|s| s.parse::<f32>().ok())
-        .collect();
-    numbers
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|c| Vec2::new(c[0], c[1]))
-        .collect()
 }
 
 /// Writes the document's objects as SVG.
@@ -819,9 +562,8 @@ pub fn export_html_with_options(doc: &Document, opts: &HtmlExportOptions) -> Str
                         };
                         let act = b.action.replace('"', "&quot;");
                         let info = b.info.replace('"', "&quot;");
-                        events_attr.push_str(&format!(
-                            " {attr}=\"fwBehavior(this,'{act}','{info}')\""
-                        ));
+                        events_attr
+                            .push_str(&format!(" {attr}=\"fwBehavior(this,'{act}','{info}')\""));
                     }
                     hotspots.push_str(&format!(
                         "    <a class=\"fw-slice\" href=\"{}\" target=\"{}\" title=\"{}\" style=\"left:{:.0}px;top:{:.0}px;width:{:.0}px;height:{:.0}px;{}\"{}></a>\n",
@@ -1019,12 +761,10 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
             } else {
                 layer.blend_mode
             };
-            let has_color_adjust = obj.effects.iter().any(|e| {
-                matches!(
-                    e,
-                    LiveEffect::ColorAdjust { enabled: true, .. }
-                )
-            });
+            let has_color_adjust = obj
+                .effects
+                .iter()
+                .any(|e| matches!(e, LiveEffect::ColorAdjust { enabled: true, .. }));
             if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
                 draw_obj(&mut img, obj, combined_alpha);
             } else {
@@ -1132,10 +872,9 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 (y - lo.y) / (hi.y - lo.y).abs().max(1.0),
             )
         });
-        let c = gradient
-            .start
-            .lerp_to_gamma(gradient.end, gradient.t_at(normalized));
-        image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+        let c = gradient.sample(normalized);
+        let out_a = ((c.a() as f32 / 255.0) * alpha as f32).round() as u8;
+        image::Rgba::<u8>([c.r(), c.g(), c.b(), out_a])
     };
     match &obj.kind {
         Shape::Rect { min, max, .. } => {
@@ -1423,6 +1162,8 @@ pub fn save_bytes_with_scale(
     match format {
         Format::Svg => Ok(export_svg(doc).into_bytes()),
         Format::Html => Ok(export_html_with_options(doc, html_opts).into_bytes()),
+        Format::Gif if doc.page().states.len() > 1 => export_animated_gif(doc, scale_pct as u32),
+        Format::Mp4 | Format::Webm => export_animation_video(doc, scale_pct as u32, format),
         _ => {
             let mut img = rasterize(doc);
             if scale_pct != 100 && scale_pct > 0 {
@@ -1452,6 +1193,8 @@ pub fn save_bytes_with_scale(
                 Format::Ico => image::ImageFormat::Ico,
                 Format::Svg
                 | Format::Html
+                | Format::Mp4
+                | Format::Webm
                 | Format::Avif
                 | Format::Heic
                 | Format::Psd
@@ -1488,6 +1231,7 @@ pub fn save_bytes_with_scale(
                 let json = serde_json::to_vec(doc)
                     .map_err(|e| format!("Could not encode layered project: {e}"))?;
                 bytes = embed_firecraft_payload_bytes(&bytes, &json)?;
+                bytes = fw_adapter::embed_fireworks_chunks(&bytes, doc)?;
             }
             Ok(bytes)
         }
@@ -1557,10 +1301,17 @@ fn extract_firecraft_payload(png: &[u8]) -> Option<Vec<u8>> {
     if png.len() < 8 || &png[..8] != b"\x89PNG\r\n\x1a\n" {
         return None;
     }
+    const MAX_ITXT_PAYLOAD: usize = 64 * 1024 * 1024;
     let mut off = 8usize;
     while off + 12 <= png.len() {
         let len = u32::from_be_bytes([png[off], png[off + 1], png[off + 2], png[off + 3]]) as usize;
-        if off + 12 + len > png.len() {
+        if len > MAX_ITXT_PAYLOAD {
+            break;
+        }
+        let Some(end) = off.checked_add(12).and_then(|v| v.checked_add(len)) else {
+            break;
+        };
+        if end > png.len() {
             break;
         }
         let ty = &png[off + 4..off + 8];
@@ -1738,3 +1489,140 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
 #[cfg(test)]
 #[path = "formats/tests.rs"]
 mod tests;
+
+/// Encode every `AnimationState` of the current page as an infinitely looping Animated GIF.
+pub fn export_animated_gif(doc: &Document, scale_pct: u32) -> Result<Vec<u8>, String> {
+    use image::codecs::gif::{GifEncoder, Repeat};
+    let page = doc.page();
+    let count = page.states.len().max(1);
+    let mut frames = Vec::with_capacity(count);
+    for s_idx in 0..count {
+        let mut frame_doc = doc.clone();
+        if let Some(st) = page.states.get(s_idx) {
+            if s_idx != page.current_state {
+                frame_doc.page_mut().layers = st.layers.clone();
+            }
+            let delay_ms = (st.delay_cs.max(2) * 10).min(60_000);
+            let mut img = rasterize(&frame_doc);
+            if scale_pct != 100 && scale_pct > 0 {
+                let sw = ((img.width() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+                let sh = ((img.height() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+                img = image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Lanczos3);
+            }
+            frames.push(image::Frame::from_parts(
+                img,
+                0,
+                0,
+                image::Delay::from_numer_denom_ms(delay_ms, 1),
+            ));
+        }
+    }
+    let mut out = Vec::new();
+    {
+        let mut encoder = GifEncoder::new(&mut out);
+        encoder
+            .set_repeat(Repeat::Infinite)
+            .map_err(|e| format!("GIF repeat failed: {e}"))?;
+        encoder
+            .encode_frames(frames)
+            .map_err(|e| format!("Animated GIF encode failed: {e}"))?;
+    }
+    Ok(out)
+}
+
+/// Encode all page `AnimationState` frames into MP4 (`H.264`) or WebM (`VP9`) using `ffmpeg`.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn export_animation_video(
+    doc: &Document,
+    scale_pct: u32,
+    format: Format,
+) -> Result<Vec<u8>, String> {
+    let page = doc.page();
+    let count = page.states.len().max(1);
+    let avg_cs: f32 = if page.states.is_empty() {
+        8.0
+    } else {
+        page.states
+            .iter()
+            .map(|s| s.delay_cs.max(1) as f32)
+            .sum::<f32>()
+            / count as f32
+    };
+    let fps = (100.0 / avg_cs.max(1.0)).clamp(1.0, 60.0);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let work_dir = std::env::temp_dir().join(format!("firecraft-vid-{stamp}"));
+    std::fs::create_dir_all(&work_dir)
+        .map_err(|e| format!("Could not create temp video folder: {e}"))?;
+
+    for s_idx in 0..count {
+        let mut frame_doc = doc.clone();
+        if let Some(st) = page.states.get(s_idx)
+            && s_idx != page.current_state
+        {
+            frame_doc.page_mut().layers = st.layers.clone();
+        }
+        let mut img = rasterize(&frame_doc);
+        if scale_pct != 100 && scale_pct > 0 {
+            let sw = ((img.width() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+            let sh = ((img.height() as f32 * scale_pct as f32 / 100.0).round() as u32).max(1);
+            img = image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Lanczos3);
+        }
+        let frame_path = work_dir.join(format!("frame_{s_idx:04}.png"));
+        img.save(&frame_path)
+            .map_err(|e| format!("Could not write frame PNG: {e}"))?;
+    }
+
+    let out_ext = format.extension();
+    let out_path = work_dir.join(format!("out.{out_ext}"));
+    let mut cmd = std::process::Command::new("ffmpeg");
+    cmd.arg("-y")
+        .arg("-framerate")
+        .arg(format!("{fps:.2}"))
+        .arg("-i")
+        .arg(work_dir.join("frame_%04d.png"))
+        .arg("-vf")
+        .arg("pad=ceil(iw/2)*2:ceil(ih/2)*2");
+    if format == Format::Webm {
+        cmd.args(["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p"]);
+    } else {
+        cmd.args([
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+        ]);
+    }
+    cmd.arg(&out_path);
+    let output = cmd.output();
+    let result = match output {
+        Ok(res) if res.status.success() => {
+            std::fs::read(&out_path).map_err(|e| format!("Could not read encoded {out_ext}: {e}"))
+        }
+        Ok(res) => {
+            let stderr = String::from_utf8_lossy(&res.stderr);
+            Err(format!("ffmpeg {out_ext} export failed: {stderr}"))
+        }
+        Err(e) => Err(format!(
+            "ffmpeg not found for {out_ext} export ({e}). Install ffmpeg or export as Animated GIF (.gif)."
+        )),
+    };
+    let _ = std::fs::remove_dir_all(&work_dir);
+    result
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn export_animation_video(
+    _doc: &Document,
+    _scale_pct: u32,
+    format: Format,
+) -> Result<Vec<u8>, String> {
+    Err(format!(
+        "{} video export requires the desktop build with ffmpeg; export Animated GIF (.gif) in the browser.",
+        format.label()
+    ))
+}

@@ -36,8 +36,10 @@ fn primary_panel_bodies_render_empty_and_populated_states() {
 
     app.load_demo_showcase();
     app.select_all();
-    app.undo.push(app.doc.snapshot("Render history entry"));
-    app.redo.push(app.doc.snapshot("Render redo entry"));
+    let hist_snap = app.doc().snapshot("Render history entry");
+    let redo_snap = app.doc().snapshot("Render redo entry");
+    app.session_mut().undo.push(hist_snap);
+    app.session_mut().redo.push(redo_snap);
     assert_panel_renders(&mut app, history_panel);
     assert_panel_renders(&mut app, align_panel);
     assert_panel_renders(&mut app, info_panel);
@@ -86,7 +88,7 @@ fn library_tabs_render_empty_and_populated_content() {
 
     app.load_demo_showcase();
     app.select_all();
-    app.doc.symbols.push(crate::doc::SymbolDef {
+    app.doc_mut().symbols.push(crate::doc::SymbolDef {
         id: 0,
         name: "Panel symbol".to_string(),
         kind: "Graphic".to_string(),
