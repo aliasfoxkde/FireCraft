@@ -57,6 +57,46 @@ struct WorkspaceSnapshot {
     active_doc: usize,
 }
 
+/// True when `doc` is an unmodified, empty canvas with no objects, guides,
+/// symbols, styles, extra pages/states, or backing file path.
+pub(crate) fn is_untouched_blank_doc(doc: &Document) -> bool {
+    !doc.dirty
+        && doc.file_path.is_none()
+        && doc.pages.len() == 1
+        && doc.pages[0].states.len() <= 1
+        && doc.pages[0].layers.iter().all(|l| l.objects.is_empty())
+        && doc.pages[0].guides_h.is_empty()
+        && doc.pages[0].guides_v.is_empty()
+}
+
+/// Collapse redundant untouched blank tabs so stale multi-tab blank sessions
+/// cannot accumulate across reloads.
+fn normalized_documents(docs: &[Document], active_doc: usize) -> (Vec<Document>, usize) {
+    if docs.is_empty() {
+        return (Vec::new(), 0);
+    }
+    let clamped_active = active_doc.min(docs.len() - 1);
+    if docs.iter().all(is_untouched_blank_doc) {
+        let mut single = docs[clamped_active].clone();
+        if single.name.starts_with("Untitled-") {
+            single.name = "Untitled-1.fw.png".to_string();
+        }
+        return (vec![single], 0);
+    }
+    let mut kept = Vec::with_capacity(docs.len());
+    let mut new_active = 0;
+    for (idx, doc) in docs.iter().enumerate() {
+        if is_untouched_blank_doc(doc) {
+            continue;
+        }
+        if idx == clamped_active {
+            new_active = kept.len();
+        }
+        kept.push(doc.clone());
+    }
+    (kept, new_active)
+}
+
 /// Applies a snapshot to the app. Returns `Ok(false)` when the snapshot was
 /// discarded in full (version mismatch); partial application is never
 /// attempted.
@@ -79,16 +119,26 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.snap_to_grid = snap.snap_to_grid;
     app.snap_to_objects = snap.snap_to_objects;
     app.infinite_canvas = snap.infinite_canvas;
+    app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
         return;
     }
-    app.open_docs = snap.documents.clone();
-    let active = snap.active_doc.min(app.open_docs.len().saturating_sub(1));
-    app.active_doc = active;
-    let active_doc = app.open_docs[active].clone();
-    app.doc = active_doc;
-    app.doc_tab_history = vec![active];
+    let (normalized, active) = normalized_documents(&snap.documents, snap.active_doc);
+    app.sessions = normalized
+        .iter()
+        .cloned()
+        .map(|doc| {
+            let id = app.allocate_session_id();
+            crate::session::DocumentSession::new(id, doc)
+        })
+        .collect();
+    app.active_session = active;
+    app.floating_doc_tabs.clear();
+    app.doc_tab_history = std::iter::once(active)
+        .chain((0..app.sessions.len()).filter(|&i| i != active))
+        .collect();
+    app.pending_fit = true;
     app.selected = None;
     app.selected_set.clear();
     app.selected_path_nodes.clear();
@@ -123,6 +173,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
     })
     .unwrap_or_default();
 
+    let docs: Vec<Document> = app.sessions.iter().map(|s| s.doc.clone()).collect();
+    let (documents, active_doc) = normalized_documents(&docs, app.active_session);
     let full_json = serde_json::to_string(&WorkspaceSnapshot {
         version: SNAPSHOT_VERSION,
         theme_mode: app.theme_mode,
@@ -142,8 +194,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
-        documents: app.open_docs.clone(),
-        active_doc: app.active_doc,
+        documents,
+        active_doc,
     })
     .unwrap_or_default();
 
@@ -186,7 +238,7 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
 }
 
 fn any_docs_dirty(app: &FireCraft) -> bool {
-    app.doc.dirty || app.open_docs.iter().any(|d| d.dirty)
+    app.sessions.iter().any(|s| s.is_dirty())
 }
 
 /// Where the native snapshot lives.
@@ -284,12 +336,113 @@ fn set_dirty_flag(dirty: bool) {
     }
 }
 
+/// Clear persisted workspace/browser storage (`localStorage` on WASM or `workspace.json` on native).
+pub fn clear_stored_data() -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let window =
+            web_sys::window().ok_or_else(|| "No browser window is available".to_string())?;
+        let storage = window
+            .local_storage()
+            .ok()
+            .flatten()
+            .ok_or_else(|| "localStorage unavailable".to_string())?;
+        let _ = storage.remove_item(SNAPSHOT_KEY);
+        let _ = storage.remove_item(DIRTY_KEY);
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if let Some(path) = native_storage_path() {
+            if path.exists() {
+                std::fs::remove_file(&path)
+                    .map_err(|e| format!("Could not remove workspace snapshot: {e}"))?;
+            }
+            let bak = path.with_extension("json.bak");
+            if bak.exists() {
+                let _ = std::fs::remove_file(&bak);
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Push the browser save-prompt flag only when it changes.
 fn set_flag_once(app: &mut FireCraft, dirty: bool) {
     if app.last_dirty_flag != dirty {
         app.last_dirty_flag = dirty;
         set_dirty_flag(dirty);
     }
+}
+
+/// Migrates a v0/legacy workspace snapshot JSON value to [`SNAPSHOT_VERSION`] (v1).
+fn migrate_snapshot_value(mut val: serde_json::Value) -> Result<WorkspaceSnapshot, String> {
+    let obj = val
+        .as_object_mut()
+        .ok_or_else(|| "Workspace snapshot root must be a JSON object".to_string())?;
+    let version = obj.get("version").and_then(|v| v.as_u64()).unwrap_or(0);
+    match version {
+        0 => {
+            obj.insert(
+                "version".to_string(),
+                serde_json::Value::from(SNAPSHOT_VERSION),
+            );
+            obj.entry("next_panel_group_id".to_string())
+                .or_insert_with(|| serde_json::Value::from(1u64));
+            obj.entry("show_guides".to_string())
+                .or_insert_with(|| serde_json::Value::from(true));
+            obj.entry("infinite_canvas".to_string())
+                .or_insert_with(|| serde_json::Value::from(false));
+            obj.entry("documents".to_string())
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+            obj.entry("active_doc".to_string())
+                .or_insert_with(|| serde_json::Value::from(0u64));
+            serde_json::from_value::<WorkspaceSnapshot>(val)
+                .map_err(|e| format!("Could not migrate v0 workspace snapshot: {e}"))
+        }
+        v if v == u64::from(SNAPSHOT_VERSION) => serde_json::from_value::<WorkspaceSnapshot>(val)
+            .map_err(|e| format!("Could not parse v1 workspace snapshot: {e}")),
+        v => Err(format!(
+            "Unsupported workspace snapshot version {v} (max supported: {SNAPSHOT_VERSION})"
+        )),
+    }
+}
+
+/// Restores workspace state from `raw`, migrating older versions safely without
+/// partially mutating `app` if migration fails.
+pub fn restore_str_with_migration(raw: &str, app: &mut FireCraft) -> Result<bool, String> {
+    let val: serde_json::Value =
+        serde_json::from_str(raw).map_err(|e| format!("Invalid workspace JSON: {e}"))?;
+    let snap = migrate_snapshot_value(val)?;
+    apply(app, &snap);
+    set_flag_once(app, any_docs_dirty(app));
+    Ok(true)
+}
+
+/// Preserves the original snapshot bytes at `<path>.bak` before migrating and
+/// rewriting `<path>`. If migration fails, `<path>.bak` retains the original bytes.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn backup_and_migrate_file(
+    path: &std::path::Path,
+    app: &mut FireCraft,
+) -> Result<bool, String> {
+    let raw = std::fs::read_to_string(path)
+        .map_err(|e| format!("Could not read snapshot for migration: {e}"))?;
+    let bak = path.with_extension("json.bak");
+    std::fs::write(&bak, &raw).map_err(|e| format!("Could not write recoverable backup: {e}"))?;
+    restore_str_with_migration(&raw, app)?;
+    let (migrated_json, _) = serialize_snapshot(app);
+    write_stored_to(path, &migrated_json)?;
+    Ok(true)
+}
+
+/// Restores `<path>` from `<path>.bak` if a migration was interrupted or failed.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn rollback_from_backup(path: &std::path::Path) -> Result<(), String> {
+    let bak = path.with_extension("json.bak");
+    let orig =
+        std::fs::read_to_string(&bak).map_err(|e| format!("No recoverable backup found: {e}"))?;
+    write_stored_to(path, &orig)
 }
 
 /// Load the persisted snapshot and apply it. Returns `true` when a snapshot
@@ -300,15 +453,7 @@ pub fn restore(app: &mut FireCraft) -> bool {
         let Some(raw) = read_stored() else {
             return false;
         };
-        let Ok(snap) = serde_json::from_str::<WorkspaceSnapshot>(&raw) else {
-            return false;
-        };
-        if snap.version != SNAPSHOT_VERSION {
-            return false;
-        }
-        apply(app, &snap);
-        set_flag_once(app, any_docs_dirty(app));
-        return true;
+        restore_str_with_migration(&raw, app).unwrap_or(false)
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -325,15 +470,20 @@ fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
     let Some(raw) = read_stored_from(path) else {
         return false;
     };
-    let Ok(snap) = serde_json::from_str::<WorkspaceSnapshot>(&raw) else {
-        return false;
-    };
-    if snap.version != SNAPSHOT_VERSION {
-        return false;
+    let is_legacy = serde_json::from_str::<serde_json::Value>(&raw)
+        .ok()
+        .and_then(|v| v.get("version").and_then(|n| n.as_u64()))
+        .is_some_and(|v| v < u64::from(SNAPSHOT_VERSION));
+    if is_legacy {
+        match backup_and_migrate_file(path, app) {
+            Ok(ok) => return ok,
+            Err(_) => {
+                let _ = rollback_from_backup(path);
+                return false;
+            }
+        }
     }
-    apply(app, &snap);
-    set_flag_once(app, any_docs_dirty(app));
-    true
+    restore_str_with_migration(&raw, app).unwrap_or(false)
 }
 
 /// Save the snapshot to storage. Returns `true` when a snapshot was written.
@@ -417,7 +567,7 @@ mod tests {
         assert!(restored.show_grid);
         assert_eq!(restored.panel_groups[0].tabs.len(), 2);
         assert_eq!(restored.panel_groups[0].active_tab, 1);
-        assert_eq!(restored.open_docs.len(), app.open_docs.len());
+        assert_eq!(restored.sessions.len(), app.sessions.len());
         std::fs::remove_file(&path).ok();
     }
 
@@ -433,7 +583,7 @@ mod tests {
     fn oversized_documents_degrade_to_workspace_only() {
         let mut app = FireCraft::new(None);
         for _ in 0..300 {
-            app.open_docs[0].pages[0].layers[0]
+            app.sessions[0].doc.pages[0].layers[0]
                 .objects
                 .push(crate::doc::Obj::new(
                     crate::doc::Shape::Text {
@@ -454,5 +604,120 @@ mod tests {
             "oversized documents must degrade to workspace-only"
         );
         assert!(json.len() <= MAX_DOC_BYTES);
+    }
+
+    #[test]
+    fn v0_snapshot_migrates_to_v1_with_defaults() {
+        let base_app = FireCraft::new(None);
+        let (v1_json, _) = serialize_snapshot(&base_app);
+        let mut val: serde_json::Value = serde_json::from_str(&v1_json).expect("parse v1");
+        let obj = val.as_object_mut().expect("object");
+        obj.insert("version".to_string(), serde_json::Value::from(0u32));
+        obj.remove("infinite_canvas");
+        obj.remove("show_guides");
+        let v0_json = serde_json::to_string(&val).expect("serialize v0");
+
+        let mut restored = FireCraft::new(None);
+        restored.infinite_canvas = true;
+        assert!(restore_str_with_migration(&v0_json, &mut restored).expect("v0 migrates"));
+        assert!(!restored.infinite_canvas);
+        assert!(restored.show_guides);
+    }
+
+    #[test]
+    fn interrupted_migration_preserves_backup_and_rolls_back() {
+        let mut app = FireCraft::new(None);
+        app.show_grid = false;
+        let path = temp_path("migrate-rollback");
+        let bak = path.with_extension("json.bak");
+
+        // Write a future-version snapshot that fails migration.
+        let (v1_json, _) = serialize_snapshot(&app);
+        let mut val: serde_json::Value = serde_json::from_str(&v1_json).expect("parse v1");
+        val.as_object_mut()
+            .expect("object")
+            .insert("version".to_string(), serde_json::Value::from(99u32));
+        let future_json = serde_json::to_string(&val).expect("serialize v99");
+        write_stored_to(&path, &future_json).expect("write v99");
+
+        let mut target = FireCraft::new(None);
+        target.show_grid = true;
+        assert!(backup_and_migrate_file(&path, &mut target).is_err());
+        // App state must remain untouched after failed migration.
+        assert!(target.show_grid);
+        // Backup must contain the exact original bytes, and rollback restores them.
+        assert_eq!(std::fs::read_to_string(&bak).expect("bak"), future_json);
+        write_stored_to(&path, "{\"corrupt\":true}").expect("simulate interrupted write");
+        rollback_from_backup(&path).expect("rollback");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("restored"),
+            future_json
+        );
+
+        std::fs::remove_file(&path).ok();
+        std::fs::remove_file(&bak).ok();
+    }
+
+    #[test]
+    fn reset_application_data_clears_state_and_restores_defaults() {
+        let mut app = FireCraft::new(None);
+        app.show_grid = true;
+        app.memory_entries.push("custom note".to_string());
+        app.api_config.enabled = true;
+        app.reset_application_data();
+        assert!(!app.show_grid);
+        assert!(app.memory_entries.is_empty());
+        assert!(!app.api_config.enabled);
+        assert_eq!(app.sessions.len(), 1);
+        assert_eq!(app.active_session, 0);
+    }
+
+    #[test]
+    fn restore_collapses_stray_untouched_blank_tabs_to_one() {
+        let mut app = FireCraft::new(None);
+        app.new_document_tab(1920.0, 1080.0);
+        app.new_document_tab(1920.0, 1080.0);
+        assert_eq!(app.sessions.len(), 3);
+
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snap: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
+        assert_eq!(snap.documents.len(), 1);
+        assert_eq!(snap.documents[0].name, "Untitled-1.fw.png");
+
+        // Even if an older localStorage snapshot already saved 3 blank tabs, restore heals it.
+        let mut legacy_snap = snap;
+        let mut b2 = Document::new(1920.0, 1080.0);
+        b2.name = "Untitled-2.fw.png".to_string();
+        let mut b3 = Document::new(1920.0, 1080.0);
+        b3.name = "Untitled-3.fw.png".to_string();
+        legacy_snap.documents.push(b2);
+        legacy_snap.documents.push(b3);
+        legacy_snap.active_doc = 1;
+
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &legacy_snap);
+        assert_eq!(restored.sessions.len(), 1);
+        assert_eq!(restored.active_session, 0);
+        assert_eq!(restored.doc().name, "Untitled-1.fw.png");
+    }
+
+    #[test]
+    fn restore_prunes_stray_blank_tabs_around_real_work() {
+        let mut app = FireCraft::new(None);
+        app.create_template_document("Full_HD_1080p_Showcase", 1920.0, 1080.0);
+        // Template replaces the single untouched blank tab instead of leaving 2 tabs.
+        assert_eq!(app.sessions.len(), 1);
+        assert_eq!(app.doc().name, "Full_HD_1080p_Showcase.fw.png");
+
+        // Adding a stray blank tab alongside real work prunes only the stray blank tab on restore.
+        app.new_document_tab(1920.0, 1080.0);
+        assert_eq!(app.sessions.len(), 2);
+        let (json, _) = serialize_snapshot(&app);
+        let snap: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snap);
+        assert_eq!(restored.sessions.len(), 1);
+        assert_eq!(restored.doc().name, "Full_HD_1080p_Showcase.fw.png");
     }
 }

@@ -3,9 +3,11 @@
 //! FireCraft — a modern, dark-first raster and vector editor in the shape of
 //! Adobe Fireworks CS6, with an embedded MCP JSON-RPC 2.0 server and headless CLI.
 
+mod api_server;
 mod app;
 mod canvas;
 mod colors;
+mod commands;
 mod constants;
 mod demo;
 mod dialogs;
@@ -18,6 +20,7 @@ mod harness;
 #[cfg(any(target_arch = "wasm32", test))]
 mod host_client;
 mod icons;
+mod jobs;
 mod layout;
 mod mcp;
 mod menus;
@@ -25,6 +28,7 @@ mod page;
 mod panels;
 mod persistence;
 mod product_copy;
+mod session;
 #[cfg(windows)]
 mod shell_windows;
 mod theme;
@@ -248,6 +252,53 @@ pub(crate) fn queue_browser_paste(payload: String) {
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn take_browser_pastes() -> Vec<String> {
     BROWSER_PASTE_QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen(inline_js = "
+export function fc_write_clipboard_png(bytes) {
+  try {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
+    const blob = new Blob([bytes], { type: 'image/png' });
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(() => {});
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+")]
+extern "C" {
+    fn fc_write_clipboard_png(bytes: &[u8]) -> bool;
+}
+
+/// Write an encoded PNG image to the browser's system clipboard so external apps (e.g. Fireworks)
+/// receive a real raster image instead of an internal text marker.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn copy_browser_png(png_bytes: &[u8]) -> bool {
+    fc_write_clipboard_png(png_bytes)
+}
+
+/// Open generated HTML in a new browser tab (or download on mobile if popups are blocked),
+/// avoiding `std::env::temp_dir()` which panics on `wasm32-unknown-unknown`.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn open_browser_html_preview(html: &str, filename: &str) -> Result<bool, String> {
+    let window = web_sys::window().ok_or_else(|| "No browser window is available".to_string())?;
+    let parts = js_sys::Array::new();
+    parts.push(&wasm_bindgen::JsValue::from_str(html));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type("text/html;charset=utf-8");
+    let blob = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options)
+        .map_err(|_| "Could not build HTML preview blob".to_string())?;
+    let url = web_sys::Url::create_object_url_with_blob(&blob)
+        .map_err(|_| "Could not create preview URL".to_string())?;
+    match window.open_with_url_and_target(&url, "_blank") {
+        Ok(Some(_)) => Ok(true),
+        _ => {
+            let _ = web_sys::Url::revoke_object_url(&url);
+            download_browser_file(filename, html.as_bytes(), "text/html;charset=utf-8")?;
+            Ok(false)
+        }
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

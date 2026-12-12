@@ -14,6 +14,8 @@ workflow-evidence map. That work follows the
 | [Working with Pages & States](pages-and-states.md) | Organize a multi-page document and animation states | Create a document | [Feature Surface](../features/README.md) |
 | [Optimize & Export](optimize-and-export.md) | Preview and export a web graphic | Complete a small design | [File Browser](../features/file-browser.md) |
 | [Keybindings](keybindings.md) | Look up the current keyboard shortcuts | None | [Accessibility checklist](../A11Y.md) |
+| [All 36 Tools Reference](../features/TOOLS-REFERENCE.md) | Systematic guide to every tool, shortcut, and known gap | Launch the app | [Panels & Effects](../features/PANELS-AND-EFFECTS.md) |
+| [API, MCP & SDK Guide](../features/API-MCP-SDK-REFERENCE.md) | Use CLI, MCP stdio, opt-in HTTP API (`/docs`), and Intelligence | Build or install FireCraft | [Docs Capture Pipeline](../planning/DOCS-PIPELINE-AND-AI-POLISH.md) |
 
 ## Evidence status
 

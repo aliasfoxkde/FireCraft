@@ -12,7 +12,7 @@ impl FireCraft {
         } else {
             self.selected_set.clone()
         };
-        let (cw, ch) = (self.doc.page().width, self.doc.page().height);
+        let (cw, ch) = (self.doc().page().width, self.doc().page().height);
         let layer = self.selected_layer;
         let use_canvas = self.align_to_canvas || indices.len() <= 1 || mode == "center_canvas";
         let (ref_lo, ref_hi) = if use_canvas {
@@ -20,7 +20,7 @@ impl FireCraft {
         } else {
             let mut u_lo = Vec2::splat(f32::MAX);
             let mut u_hi = Vec2::splat(f32::MIN);
-            if let Some(l) = self.doc.page().layers.get(layer) {
+            if let Some(l) = self.doc().page().layers.get(layer) {
                 for &idx in &indices {
                     if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
                         u_lo = u_lo.min(lo);
@@ -36,7 +36,7 @@ impl FireCraft {
         };
         let ref_size = ref_hi - ref_lo;
         self.push_undo("Align");
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {
             for &idx in &indices {
                 if let Some(obj) = l.objects.get_mut(idx)
@@ -97,7 +97,7 @@ impl FireCraft {
         }
         let layer = self.selected_layer;
         let mut items: Vec<(usize, Vec2, Vec2)> = Vec::new();
-        if let Some(l) = self.doc.page().layers.get(layer) {
+        if let Some(l) = self.doc().page().layers.get(layer) {
             for &idx in &indices {
                 if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
                     items.push((idx, lo, hi));
@@ -113,7 +113,7 @@ impl FireCraft {
             let kb = if vertical { b.1.y } else { b.1.x };
             ka.partial_cmp(&kb).unwrap_or(std::cmp::Ordering::Equal)
         });
-        let (cw, ch) = (self.doc.page().width, self.doc.page().height);
+        let (cw, ch) = (self.doc().page().width, self.doc().page().height);
         let first_val = match mode {
             "top" => {
                 if self.align_to_canvas {
@@ -204,7 +204,7 @@ impl FireCraft {
         };
         self.push_undo("Distribute");
         let n = (items.len() - 1).max(1) as f32;
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {
             for (step, (idx, lo, hi)) in items.into_iter().enumerate() {
                 let target = first_val + (last_val - first_val) * (step as f32 / n);
@@ -236,14 +236,14 @@ impl FireCraft {
             return;
         }
         let layer = self.selected_layer;
-        let (cw, ch) = (self.doc.page().width, self.doc.page().height);
+        let (cw, ch) = (self.doc().page().width, self.doc().page().height);
         let use_canvas = self.align_to_canvas || indices.len() == 1;
         let (target_w, target_h) = if use_canvas {
             (cw, ch)
         } else {
             let mut max_w = 1.0f32;
             let mut max_h = 1.0f32;
-            if let Some(l) = self.doc.page().layers.get(layer) {
+            if let Some(l) = self.doc().page().layers.get(layer) {
                 for &idx in &indices {
                     if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
                         max_w = max_w.max(hi.x - lo.x);
@@ -254,7 +254,7 @@ impl FireCraft {
             (max_w, max_h)
         };
         self.push_undo("Match Size");
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {
             for &idx in &indices {
                 if let Some(obj) = l.objects.get_mut(idx)
@@ -296,7 +296,7 @@ impl FireCraft {
         let fixed_gap: Option<f32> = self.space_mode.trim_end_matches(" px").parse::<f32>().ok();
         let layer = self.selected_layer;
         let mut items: Vec<(usize, Vec2, Vec2)> = Vec::new();
-        if let Some(l) = self.doc.page().layers.get(layer) {
+        if let Some(l) = self.doc().page().layers.get(layer) {
             for &idx in &indices {
                 if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
                     items.push((idx, lo, hi));
@@ -333,7 +333,7 @@ impl FireCraft {
         } else {
             items[0].1.y
         };
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {
             for (idx, lo, hi) in items {
                 let size = hi - lo;
@@ -366,7 +366,7 @@ impl FireCraft {
         };
         let layer = self.selected_layer;
         let len = self
-            .doc
+            .doc()
             .page()
             .layers
             .get(layer)
@@ -388,7 +388,7 @@ impl FireCraft {
         } else {
             "Send Backward"
         });
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         page.layers[layer].objects.swap(index, target);
         page.sync_state();
         self.select_single(Some(target));
@@ -574,7 +574,7 @@ impl FireCraft {
         let mut lo = Vec2::splat(f32::MAX);
         let mut hi = Vec2::splat(f32::MIN);
         let mut any = false;
-        if let Some(l) = self.doc.page().layers.get(layer) {
+        if let Some(l) = self.doc().page().layers.get(layer) {
             for &idx in &indices {
                 if let Some((olo, ohi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
                     lo = lo.min(olo);
@@ -588,7 +588,7 @@ impl FireCraft {
         }
         self.push_undo("Flip");
         let axis = if horizontal { lo.x + hi.x } else { lo.y + hi.y };
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {
             for idx in indices {
                 if let Some(obj) = l.objects.get_mut(idx) {
@@ -598,7 +598,7 @@ impl FireCraft {
         }
         page.sync_state();
         self.textures.clear();
-        self.doc.dirty = true;
+        self.doc_mut().dirty = true;
         self.status = if horizontal {
             "Flipped horizontally".to_string()
         } else {
@@ -670,7 +670,7 @@ impl FireCraft {
         };
         let layer = self.selected_layer;
         self.push_undo("Reorder");
-        let page = self.doc.page_mut();
+        let page = self.doc_mut().page_mut();
         let Some(objects) = page.layers.get_mut(layer).map(|l| &mut l.objects) else {
             return;
         };
@@ -715,7 +715,7 @@ mod tests {
     }
 
     fn bounds(app: &FireCraft, index: usize) -> (Vec2, Vec2) {
-        app.doc.page().layers[app.selected_layer].objects[index]
+        app.doc().page().layers[app.selected_layer].objects[index]
             .bounds()
             .expect("test rectangle has bounds")
     }
@@ -749,13 +749,16 @@ mod tests {
     fn single_object_alignment_is_relative_to_canvas_and_empty_selection_is_noop() {
         let mut app = FireCraft::new(None);
         app.align_selected_to_canvas("left");
-        assert!(app.undo.is_empty());
+        assert!(app.session().undo.is_empty());
         let index = rect(&mut app, Vec2::new(25.0, 30.0), Vec2::new(75.0, 55.0));
         app.select_single(Some(index));
 
         app.align_selected_to_canvas("center_x");
 
-        close(bounds(&app, index).0.x, (app.doc.page().width - 50.0) / 2.0);
+        close(
+            bounds(&app, index).0.x,
+            (app.doc().page().width - 50.0) / 2.0,
+        );
         assert!(app.status.contains("Relative to Canvas"));
     }
 
@@ -775,7 +778,7 @@ mod tests {
         close(bounds(&app, a).0.x, 200.0);
         app.select_single(Some(c));
         app.distribute_selected("right");
-        close(bounds(&app, c).0.x, app.doc.page().width - 20.0);
+        close(bounds(&app, c).0.x, app.doc().page().width - 20.0);
     }
 
     #[test]
@@ -817,15 +820,15 @@ mod tests {
         let b = rect(&mut app, Vec2::splat(20.0), Vec2::splat(30.0));
         app.select_single(Some(a));
         app.reorder_selected_step(false);
-        assert!(app.undo.is_empty());
+        assert!(app.session().undo.is_empty());
         app.reorder_selected_step(true);
         assert_eq!(app.selected, Some(1));
         assert_eq!(
-            app.doc.page().layers[app.selected_layer].objects[1].name,
+            app.doc().page().layers[app.selected_layer].objects[1].name,
             "Rectangle"
         );
         app.undo_action();
-        assert_eq!(app.doc.page().layers[app.selected_layer].objects.len(), 2);
+        assert_eq!(app.doc().page().layers[app.selected_layer].objects.len(), 2);
         app.select_single(Some(b));
         app.reorder_selected(true);
         assert_eq!(app.selected, Some(1));
@@ -853,7 +856,8 @@ mod tests {
         let (red_before, blue_before) = {
             let ctx = &app.ctx;
             let cache = &mut app.textures;
-            let objects = &app.doc.page().layers[app.selected_layer].objects;
+            let objects =
+                &app.sessions[app.active_session].doc.page().layers[app.selected_layer].objects;
             let Shape::Bitmap {
                 pixels: red,
                 size: red_size,
@@ -884,7 +888,8 @@ mod tests {
         {
             let ctx = &app.ctx;
             let cache = &mut app.textures;
-            let objects = &app.doc.page().layers[app.selected_layer].objects;
+            let objects =
+                &app.sessions[app.active_session].doc.page().layers[app.selected_layer].objects;
             let Shape::Bitmap {
                 pixels: blue,
                 size: blue_size,
@@ -956,7 +961,7 @@ mod tests {
         close(hi.x - lo.x, 8.0);
         close(hi.y - lo.y, 4.0);
         let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
+            &app.doc().page().layers[app.selected_layer].objects[index].kind
         else {
             panic!("bitmap shape should remain a bitmap");
         };
@@ -970,7 +975,7 @@ mod tests {
         app.set_tool(Tool::Eraser);
         app.on_pointer_down(Vec2::new(9.0, 20.0), Vec2::ZERO, false, false, false);
         let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
+            &app.doc().page().layers[app.selected_layer].objects[index].kind
         else {
             panic!("bitmap shape should remain a bitmap after erasing");
         };
@@ -998,7 +1003,7 @@ mod tests {
         app.flip_horizontal();
 
         let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
+            &app.doc().page().layers[app.selected_layer].objects[index].kind
         else {
             panic!("bitmap shape should remain a bitmap");
         };
@@ -1006,7 +1011,7 @@ mod tests {
         assert_eq!(&pixels[8..12], &[4, 0, 0, 255]);
         app.flip_vertical();
         let Shape::Bitmap { pixels, .. } =
-            &app.doc.page().layers[app.selected_layer].objects[index].kind
+            &app.doc().page().layers[app.selected_layer].objects[index].kind
         else {
             panic!("bitmap shape should remain a bitmap");
         };

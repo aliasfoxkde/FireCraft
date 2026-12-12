@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.3.17**.
+Current version: **0.3.19**.
 
 ## 0.3.0
 
@@ -1333,6 +1333,27 @@ Current version: **0.3.17**.
 
 ### Features
 
+- **ui,svg,api**: dialog mnemonics/arrows, full SVG paths, 2-col panel grouping, command parity (49a0a0ec)
+- **gradient,wasm**: multi-stop gradient controls and mobile HTML preview fix (0b45e9de)
+- **snap,tools**: snap to canvas center/layers and add Mirror tool (e5d62765)
+- **updates,persistence**: add Reset Application Data / Clear Browser Storage to Check for Updates (5913685a)
+- **animation,export,branding**: Animated GIF, MP4/WebM export, eased Motion Tween keyframes, and 1280x640 Social Preview (7e8f907d)
+- **api,intelligence,mcp**: opt-in local API + interactive webhook /docs, RAG/Memory, 3rd-party MCP, and SDK reference (a805f4b7)
+- **styles,filters,refactor**: multi-filter styles, drag-reorder filters, interior InnerShadow, and module extractions (1cea4e1e)
+- **commands,jobs**: complete Gate 4 (CT-35 cross-surface conformance and CT-36 background jobs) (deb70f30)
+- **shapes,tools**: parametric Smart Shapes and Bezier-preserving Knife cuts (c278aaf8)
+- **canvas,gesture**: complete CT-33/CT-34, live BlendModes, cubic Bezier Convert to Path, Bitmap/Text DropShadow & Text Stroke (75d7de0d)
+- **dialogs**: add selection color extraction & swap to Find & Replace, center all modal popups (a8426f10)
+- **engine**: bridge CommandRegistry & DocumentSession onto crates/engine (CT-31/CT-32) (c3427349)
+- **commands**: complete CT-31/CT-32 unified CommandRegistry across UI, CLI, MCP, and WebOS (9296d63d)
+- **fonts,formats**: bundle 5 OFL fonts, dynamic Google Fonts loading, and emit native Fireworks mkTS/mkBT in .fw.png (45c522eb)
+- **session**: complete CT-29/CT-30 DocumentSession & add app/src modularization plan (8b2987f8)
+- **formats,persistence**: complete CT-26..CT-28 Gate 3 and fix Win11 Jump List error (9d13ad91)
+- **formats**: add CT-24/CT-25 dual-read Fireworks adapter and opaque field preservation (fe49512b)
+- **effects**: complete Wave C AT-08 dialogs and AT-09 live effects (#240) (2e597d04)
+- **ui**: visual Auto Shapes, Common Library cards, Color Harmonies & Optimize presets (#220) (89ccd150)
+- **app,sdk,fonts**: Repeat Last shortcut, CLI/MCP parity, lightweight SDK & font catalog (#221) (db65f508)
+- **ui**: align Document & Symbol Properties inspector with Fireworks CS6 (#211) (d79b7b1e)
 - **ui**: visual Auto Shapes, Common Library cards, Color Harmonies & Optimize presets (#220) (89ccd15)
 - **app,sdk,fonts**: Repeat Last shortcut, CLI/MCP parity, lightweight SDK & font catalog (#221) (db65f50)
 - **ui**: align Document & Symbol Properties inspector with Fireworks CS6 (#211) (d79b7b1)
@@ -1354,6 +1375,28 @@ Current version: **0.3.17**.
 
 ### Fixes
 
+- **ui**: polish menus, context menu, rulers, panel scroll, and restore Intelligence tab (fa9ebc0f)
+- **ui**: collapse stray blank tabs on startup restore and template load (bb9ede0b)
+- **wasm**: repair browser download arg order and gate native-only helpers (e9e175b9)
+- **raster,clipboard**: pixel-level marquee cut/copy and real OS/web image clipboard (387fab12)
+- **shortcuts,selection**: Layers-panel-ordered Ctrl+Arrow cycling and Alt+Arrow depth reordering (d70beb88)
+- **filters,clean-room**: smooth InnerShadow feathering, selectable filter rows, Apache-2.0 clean-room cleanup, and test/body splits (d1de69ec)
+- **subselect,text,flatten**: contour-hugging subselection, text align/underline, shadow bounds, and Jump List PKEY_Title (dbcead3d)
+- **ui,doc,canvas**: RLE-compress CowPixels, restore Intelligence tab, show gradient handle line, fix Web icons & Image scroll (1c1c7b70)
+- **ui,canvas,properties**: alpha-aware bitmap hit-test, 2-Up/4-Up/grid isolation, single filter remove, CSS panel, menu width (488b88f4)
+- **ui,win**: keep Preview/2-Up/4-Up badges clear of rulers/grid, add Jump List step diagnostics, align Section 5.2 with ADR-0133 (ef914b36)
+- **release**: zip firecraft-web bundle into repo root dist/ (#245) (045fcc82)
+- **ui**: add Edit > Preferences menu item and center About dialog (#243) (8ea41ee6)
+- **ui**: complete Wave B (AT-04..AT-07) and update README cards (#239) (4b870128)
+- **ui**: Wave B P0 fixes (Properties layout, Web Layer protection, panel chrome, header) (#238) (c65cd91d)
+- **ui,menus,dialogs**: preserve Phosphor font on font load, fix modal drafts/Escape, SaveAll/Revert/CloseAll/SelectSimilar/Shortcuts (#237) (4131c069)
+- **audit**: hardening, metainfo URL fix, and architecture/issue audit report (#234) (6cfea06c)
+- **app**: import wasm_bindgen::JsCast for wasm32 builds (#218) (5bee80e6)
+- **release**: add AppImage, Windows, macOS, PWA assets, and unwrap release notes (#212) (0abf24f4)
+- **app**: v1 fit-and-finish tool fixes, chrome polish, and deterministic audit (#210) (f900c1f5)
+- **pages**: install wasm32 target explicitly before the WASM build (#206) (aa299997)
+- **dist**: resolve provenance subjects via the release spec table (#205) (1dd54654)
+- **app**: regenerate app/Cargo.lock for 0.3.16 (#204) (d0a5310a)
 - **audit**: hardening, metainfo URL fix, and architecture/issue audit report (#234) (6cfea06)
 - **app**: import wasm_bindgen::JsCast for wasm32 builds (#218) (5bee80e)
 - **release**: add AppImage, Windows, macOS, PWA assets, and unwrap release notes (#212) (0abf24f)
@@ -1374,10 +1417,33 @@ Current version: **0.3.17**.
 
 ### Performance
 
+- **doc**: CowPixels O(1) undo snapshots (152x faster) + dirty texture invalidation (#213) (f653dd88)
 - **doc**: CowPixels O(1) undo snapshots (152x faster) + dirty texture invalidation (#213) (f653dd8)
 
 ### Documentation
 
+- **release**: v0.3.19 release notes (a0c14133)
+- **audit**: MS-01 baseline receipt and ownership map (c232346d)
+- **pipeline,media**: add comprehensive Tool/Panel/API/SDK guides and Playwright+FFmpeg capture pipeline (aa7900db)
+- **tasks**: record verified Gate 4 and Gate 5 (CT-35..CT-39, CT-42) proofs (5386a005)
+- **tasks**: reflect approved consolidation execution status (85d3baed)
+- **architecture**: reconcile accepted repo authority decisions (546cbd24)
+- **architecture**: connect module plan to consolidation phases (fc4939b1)
+- **agents**: require app module deepening plan (3f6f4753)
+- **readme**: index app source modularization plan (c06c2d03)
+- **handoff**: scope next agent slice to app module audit (2a62c5de)
+- **tasks**: link app source modularization work packages (0ead5193)
+- **architecture**: refine app source modularization plan (f3f8b97f)
+- **consolidation**: complete Gate 2 reference architecture and skill workflow (CT-16..CT-20) (b65560ac)
+- **integrations**: specify INT-01..INT-10 contract and OpenAPI v1 (386fafa4)
+- **adr**: record Gate 1 consolidation decisions (CT-10..CT-15) (283fab40)
+- **consolidation**: record Gate 0 (CT-01..CT-08) and CT-09 comparison (b6a6a4a6)
+- **architecture**: fix stale format research link (a0ccb650)
+- **integrations**: clarify local MCP process security (9fefe024)
+- **architecture**: plan FireCraft editor consolidation and official integrations (11c226df)
+- **audit**: record v1 quality audit receipts for all 99 features (#219) (ee6edf8c)
+- **audit**: maintainability report + fix optimize_panel dirty tracking (F-06) (#214) (11673de4)
+- **release**: note review-preview branch deploy in v0.3.16 notes (3c89f231)
 - **audit**: record v1 quality audit receipts for all 99 features (#219) (ee6edf8)
 - **audit**: maintainability report + fix optimize_panel dirty tracking (F-06) (#214) (11673de)
 - **release**: note review-preview branch deploy in v0.3.16 notes (3c89f23)
@@ -1395,15 +1461,35 @@ Current version: **0.3.17**.
 
 ### Tests
 
+- **formats**: add standalone iTXt corpus, field mapper, and overflow guard (CT-21..CT-23) (50305024)
 - **app**: the Optimize preview is the export, byte for byte (#156) (978215e)
 - **app**: the web panels dispatch their commands (#152) (02b9cec)
 
+### Refactoring
+
+- **app**: split SVG import path out of the formats module (15451514)
+- **app**: split doc module into per-concern child modules (38cdc50c)
+- **app**: split harness test module into per-area child modules (f22333fd)
+- **app**: split app test module into per-area child modules (d2ccb8c0)
+
+### Style
+
+- **app**: rustfmt normalization after module splits (90a243a2)
+
 ### Continuous Integration
 
+- **gate**: cover the standalone app/ shell in fmt, clippy and test steps (f7c7bb27)
+- **release**: deploy and verify the review-preview branch, carry both links in release notes (49e1ebfa)
 - **release**: deploy and verify the review-preview branch, carry both links in release notes (49e1ebf)
 
 ### Build
 
+- **deps**: bump windows from 0.62.2 to 0.101.0 in /app (#203) (51f481c2)
+- **deps**: bump cloudflare/wrangler-action from 3.15.0 to 4.1.3 (#201) (8743469e)
+- **deps**: bump actions/cache from 4.3.0 to 6.1.0 (#200) (b26f340f)
+- **deps**: bump actions/checkout from 4.4.0 to 7.0.1 (#199) (10310543)
+- **deps**: bump taiki-e/install-action from 2.90.11 to 2.90.12 (#198) (bbf6467e)
+- **deps**: bump actions/upload-artifact from 4.6.2 to 7.0.2 (#197) (7b97f09d)
 - **deps**: bump windows from 0.62.2 to 0.101.0 in /app (#203) (51f481c)
 - **deps**: bump cloudflare/wrangler-action from 3.15.0 to 4.1.3 (#201) (8743469)
 - **deps**: bump actions/cache from 4.3.0 to 6.1.0 (#200) (b26f340)
@@ -1412,8 +1498,19 @@ Current version: **0.3.17**.
 - **deps**: bump actions/upload-artifact from 4.6.2 to 7.0.2 (#197) (7b97f09)
 - **release**: the board and its tickets must agree; the coverage gate prints its inputs; the altimeter measures the scoreboard (#149) (1536f58)
 
+### Chores
+
+- **release**: prepare v0.3.19 (4bce3c33)
+- **fmt**: rustfmt pass over app/ with pinned 1.99.1 toolchain (ef356349)
+- **assets**: update app/assets/logo.svg (cc4b65f1)
+- **aegis**: rename EasingKind::sample and refresh Aegis baseline (9374aa5b)
+- **release**: prepare v0.3.18 (#241) (fa7b85e7)
+- **repo,docs**: clean repo bloat, invalidate fake 9.2 receipts, add atomic CS6 audit & fix AppImage (#236) (ea1095aa)
+- **release**: bump version to 0.3.17 and sync Cloudflare Pages (#235) (f969a4b9)
+
 ### Other
 
+- brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f3)
 - brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f)
 - release: 0.3.0 release prep — stamps, changelog, coverage gate (afaa863)
 - The last eight verbs reach their named surfaces #150 (23f872e)

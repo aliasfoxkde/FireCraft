@@ -516,7 +516,11 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
     }
 
     if app.file_mode == FileMode::Save {
-        let (save_ext, save_note) = if app.file_dialog_name.to_ascii_lowercase().ends_with(".fw.png") {
+        let (save_ext, save_note) = if app
+            .file_dialog_name
+            .to_ascii_lowercase()
+            .ends_with(".fw.png")
+        {
             (
                 "Fireworks Layered PNG (.fw.png)",
                 "Preserves all pages, layers, editable vectors, text, slices, and live filters.",
@@ -546,7 +550,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                         ("Standard PNG (.png) — lossless RGBA", ".png"),
                         ("Scalable Vector (.svg) — vector paths", ".svg"),
                     ] {
-                        if ui.selectable_label(save_ext.starts_with(&lbl[..12]), lbl).clicked() {
+                        if ui
+                            .selectable_label(save_ext.starts_with(&lbl[..12]), lbl)
+                            .clicked()
+                        {
                             let raw = app.file_dialog_name.trim();
                             let base = raw
                                 .strip_suffix(".fw.png")
@@ -570,7 +577,12 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         ui.horizontal(|ui| {
             ui.add_sized(
                 Vec2::new(96.0, 20.0),
-                egui::Label::new(RichText::new("Export format:").small().strong().color(p.text)),
+                egui::Label::new(
+                    RichText::new("Export format:")
+                        .small()
+                        .strong()
+                        .color(p.text),
+                ),
             );
             egui::ComboBox::from_id_salt("export_format_combo")
                 .width(240.0)
@@ -623,8 +635,8 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                     ui.label(
                         RichText::new(format!(
                             "{:.0}×{:.0} px",
-                            app.doc.page().width * app.file_dialog_export_scale as f32 / 100.0,
-                            app.doc.page().height * app.file_dialog_export_scale as f32 / 100.0
+                            app.doc().page().width * app.file_dialog_export_scale as f32 / 100.0,
+                            app.doc().page().height * app.file_dialog_export_scale as f32 / 100.0
                         ))
                         .small()
                         .color(p.text_dim),
@@ -727,8 +739,17 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             .num_columns(2)
             .spacing([10.0, 3.0])
             .show(ui, |ui| {
-                ui.label(RichText::new("Document:").small().strong().color(p.text_dim));
-                ui.label(RichText::new(".fw.png (Fireworks/FireCraft layered PNG)").small().color(p.text_dim));
+                ui.label(
+                    RichText::new("Document:")
+                        .small()
+                        .strong()
+                        .color(p.text_dim),
+                );
+                ui.label(
+                    RichText::new(".fw.png (Fireworks/FireCraft layered PNG)")
+                        .small()
+                        .color(p.text_dim),
+                );
                 ui.end_row();
                 ui.label(RichText::new("Raster:").small().strong().color(p.text_dim));
                 ui.label(
@@ -738,7 +759,11 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 );
                 ui.end_row();
                 ui.label(RichText::new("Vector:").small().strong().color(p.text_dim));
-                ui.label(RichText::new(".svg (editable vector paths & text)").small().color(p.text_dim));
+                ui.label(
+                    RichText::new(".svg (editable vector paths & text)")
+                        .small()
+                        .color(p.text_dim),
+                );
                 ui.end_row();
             });
     }
@@ -784,7 +809,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             if ui.add_sized(Vec2::new(96.0, 24.0), action_button).clicked() {
                 commit_clicked = true;
             }
-            if ui.add_sized(Vec2::new(72.0, 24.0), egui::Button::new("Cancel")).clicked() {
+            if ui
+                .add_sized(Vec2::new(72.0, 24.0), egui::Button::new("Cancel"))
+                .clicked()
+            {
                 cancel_clicked = true;
             }
         });
@@ -994,17 +1022,17 @@ mod tests {
         app.file_mode = FileMode::Export;
         app.file_dialog_name = "image.png".into();
         app.show_file_dialog = true;
-        app.doc.optimize.quality = 73;
-        app.doc.page_mut().transparent_bg = false;
+        app.doc_mut().optimize.quality = 73;
+        app.doc_mut().page_mut().transparent_bg = false;
 
         let shapes = render_body_with_events(&mut app, Vec::new()).0;
         let transparent = text_bounds(&shapes, "Transparent background");
         let _ = click_at(&mut app, transparent.center());
 
         assert!(app.file_dialog_export_transparent_bg);
-        assert_eq!(app.doc.optimize.quality, 73);
+        assert_eq!(app.doc().optimize.quality, 73);
         assert!(
-            !app.doc.page().transparent_bg,
+            !app.doc().page().transparent_bg,
             "changing an export option must not mutate the working document before confirmation"
         );
 
@@ -1013,8 +1041,8 @@ mod tests {
         let (shapes, close_now) = click_at(&mut app, cancel.center());
         let _ = shapes;
         assert!(close_now, "Cancel should close the file browser");
-        assert_eq!(app.doc.optimize.quality, 73);
-        assert!(!app.doc.page().transparent_bg);
+        assert_eq!(app.doc().optimize.quality, 73);
+        assert!(!app.doc().page().transparent_bg);
     }
 
     #[test]

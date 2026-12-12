@@ -97,11 +97,11 @@ impl FireCraft {
                 Err(err) => FileOutcome::Failed(err),
             },
             FileIntent::CloseActiveTab => {
-                if self.doc.dirty {
+                if self.doc().dirty {
                     self.request_close_active_tab();
                     FileOutcome::WaitingForCloseConfirmation
                 } else {
-                    self.close_document_tab(self.active_doc);
+                    self.close_document_tab(self.active_session);
                     FileOutcome::Closed
                 }
             }
@@ -129,15 +129,14 @@ impl FireCraft {
     }
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), String> {
-        self.file_io.save(&self.doc, path)?;
+        self.file_io.save(self.doc(), path)?;
         let pb = path.to_path_buf();
         self.current_path = Some(pb.clone());
-        self.doc.file_path = Some(pb.clone());
-        self.doc.dirty = false;
+        self.doc_mut().file_path = Some(pb.clone());
+        self.session_mut().mark_clean();
         if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-            self.doc.name = name.to_string();
+            self.doc_mut().name = name.to_string();
         }
-        self.sync_active_doc_slot();
         if !self.recent_files.contains(&pb) {
             self.recent_files.push(pb);
             #[cfg(windows)]
@@ -147,11 +146,22 @@ impl FireCraft {
         Ok(())
     }
 
+    pub fn export_file_as_extension(&mut self, ext: &str) {
+        self.begin_file_dialog(FileMode::Export);
+        let stem = self
+            .doc()
+            .name
+            .trim_end_matches(".fw.png")
+            .trim_end_matches(".png");
+        let stem = if stem.is_empty() { "animation" } else { stem };
+        self.file_dialog_name = format!("{stem}.{ext}");
+    }
+
     pub fn export_to(&mut self, path: &Path) -> Result<(), String> {
         self.export_to_with_options(
             path,
-            self.doc.optimize.quality,
-            self.doc.page().transparent_bg,
+            self.doc().optimize.quality,
+            self.doc().page().transparent_bg,
             100,
         )
     }
@@ -172,7 +182,7 @@ impl FireCraft {
             self.status = msg.clone();
             return Err(msg);
         }
-        let mut export_doc = self.doc.clone();
+        let mut export_doc = self.doc().clone();
         export_doc.optimize.quality = quality.clamp(10, 100);
         export_doc.page_mut().transparent_bg = transparent_bg;
         let bytes = crate::formats::save_bytes_with_scale(
@@ -189,16 +199,14 @@ impl FireCraft {
     pub fn open_path(&mut self, path: &Path) -> Result<(), String> {
         match self.file_io.open(path) {
             Ok(mut doc) => {
-                self.sync_active_doc_slot();
                 doc.file_path = Some(path.to_path_buf());
-                self.open_docs.push(doc.clone());
-                self.active_doc = self.open_docs.len() - 1;
-                self.touch_document_tab(self.active_doc);
-                self.doc = doc;
+                let id = self.allocate_session_id();
+                self.sessions
+                    .push(crate::session::DocumentSession::new(id, doc));
+                self.active_session = self.sessions.len() - 1;
+                self.touch_document_tab(self.active_session);
                 self.selected = None;
                 self.selected_layer = 0;
-                self.undo.clear();
-                self.redo.clear();
                 self.textures.clear();
                 let pb = path.to_path_buf();
                 self.current_path = Some(pb.clone());
@@ -229,14 +237,15 @@ impl FireCraft {
             Ok(mut doc) => {
                 doc.file_path = Some(path.clone());
                 doc.dirty = false;
-                if self.active_doc < self.open_docs.len() {
-                    self.open_docs[self.active_doc] = doc.clone();
+                if self.active_session < self.sessions.len() {
+                    let s = &mut self.sessions[self.active_session];
+                    s.doc = doc;
+                    s.undo.clear();
+                    s.redo.clear();
+                    s.mark_clean();
                 }
-                self.doc = doc;
                 self.clear_selection();
                 self.selected_layer = 0;
-                self.undo.clear();
-                self.redo.clear();
                 self.textures.clear();
                 self.status = format!("Reverted {}", path.display());
             }
@@ -272,16 +281,14 @@ impl FireCraft {
 
         match mode {
             FileMode::Open => {
-                self.sync_active_doc_slot();
                 imported.dirty = false;
-                self.open_docs.push(imported.clone());
-                self.active_doc = self.open_docs.len() - 1;
-                self.touch_document_tab(self.active_doc);
-                self.doc = imported;
+                let id = self.allocate_session_id();
+                self.sessions
+                    .push(crate::session::DocumentSession::new(id, imported));
+                self.active_session = self.sessions.len() - 1;
+                self.touch_document_tab(self.active_session);
                 self.selected = None;
                 self.selected_layer = 0;
-                self.undo.clear();
-                self.redo.clear();
                 self.textures.clear();
                 self.current_path = None;
                 self.focus_canvas = true;
@@ -314,7 +321,7 @@ impl FireCraft {
     /// Encodes a document and asks the browser to download the bytes.
     #[cfg(target_arch = "wasm32")]
     pub fn save_browser_file(&mut self, path: &Path, mark_clean: bool) -> Result<(), String> {
-        let doc = self.doc.clone();
+        let doc = self.doc().clone();
         self.download_browser_document(path, &doc, mark_clean, 100)
     }
 
@@ -326,7 +333,7 @@ impl FireCraft {
         transparent_bg: bool,
         scale_pct: u16,
     ) -> Result<(), String> {
-        let mut export_doc = self.doc.clone();
+        let mut export_doc = self.doc().clone();
         export_doc.optimize.quality = quality.clamp(10, 100);
         export_doc.page_mut().transparent_bg = transparent_bg;
         self.download_browser_document(path, &export_doc, false, scale_pct)
@@ -360,6 +367,8 @@ impl FireCraft {
             crate::formats::Format::Tiff => "image/tiff",
             crate::formats::Format::Bmp => "image/bmp",
             crate::formats::Format::Ico => "image/x-icon",
+            crate::formats::Format::Mp4 => "video/mp4",
+            crate::formats::Format::Webm => "video/webm",
             _ => "image/png",
         };
         // Embedded inside a host (WebOS): iframe downloads are unreliable and the
@@ -371,11 +380,10 @@ impl FireCraft {
         }
         crate::download_browser_file(name, &bytes, mime)?;
         if mark_clean {
-            self.doc.name = name.to_string();
-            self.doc.file_path = None;
-            self.doc.dirty = false;
+            self.doc_mut().name = name.to_string();
+            self.doc_mut().file_path = None;
+            self.doc_mut().dirty = false;
             self.current_path = None;
-            self.sync_active_doc_slot();
             self.status = format!("Downloaded {name}");
         } else {
             self.status = format!("Exported {name}");
@@ -404,22 +412,20 @@ impl FireCraft {
     /// Saves every dirty document that already has a file path. Untitled documents cannot be
     /// saved without asking for a path, so they are reported rather than silently discarded.
     pub fn save_all_for_quit(&mut self) -> Result<(), String> {
-        self.sync_active_doc_slot();
-        for doc in &mut self.open_docs {
-            if !doc.dirty {
+        for session in &mut self.sessions {
+            if !session.is_dirty() {
                 continue;
             }
-            let Some(path) = doc.file_path.clone() else {
+            let Some(path) = session.doc.file_path.clone() else {
                 return Err(format!(
                     "\"{}\" has no file path yet. Save it before closing.",
-                    doc.name
+                    session.doc.name
                 ));
             };
-            self.file_io.save(doc, &path)?;
-            doc.dirty = false;
+            self.file_io.save(&session.doc, &path)?;
+            session.mark_clean();
         }
-        self.doc = self.open_docs[self.active_doc.min(self.open_docs.len() - 1)].clone();
-        self.current_path = self.doc.file_path.clone();
+        self.current_path = self.doc().file_path.clone();
         Ok(())
     }
 
@@ -452,13 +458,12 @@ impl FireCraft {
     /// and the caller must wait; `Ok(false)` means every dirty document is saved and the app can
     /// close. Untitled documents are never silently discarded.
     pub fn save_all_and_quit_step(&mut self) -> Result<bool, String> {
-        self.sync_active_doc_slot();
         let untitled = self
-            .open_docs
+            .sessions
             .iter()
-            .position(|d| d.dirty && d.file_path.is_none());
+            .position(|s| s.is_dirty() && s.doc.file_path.is_none());
         if let Some(idx) = untitled {
-            if idx != self.active_doc {
+            if idx != self.active_session {
                 self.switch_document_tab(idx);
             }
             self.pending_quit_after_save = true;
@@ -470,11 +475,7 @@ impl FireCraft {
     }
 
     pub fn request_close_document_tab(&mut self, idx: usize) {
-        let is_dirty = if idx == self.active_doc {
-            self.doc.dirty
-        } else {
-            self.open_docs.get(idx).is_some_and(|d| d.dirty)
-        };
+        let is_dirty = self.sessions.get(idx).is_some_and(|s| s.is_dirty());
         if is_dirty {
             self.pending_close_tab = Some(idx);
         } else {
@@ -483,7 +484,7 @@ impl FireCraft {
     }
 
     pub fn request_close_active_tab(&mut self) {
-        self.request_close_document_tab(self.active_doc);
+        self.request_close_document_tab(self.active_session);
     }
 
     /// Close several tabs, one at a time. Clean tabs close immediately; dirty tabs stop the queue
@@ -491,7 +492,7 @@ impl FireCraft {
     /// Targets are de-duplicated and sorted descending so closing a later tab cannot shift an
     /// earlier target out from under the queue.
     pub fn request_close_document_tabs(&mut self, mut targets: Vec<usize>) {
-        targets.retain(|&i| i < self.open_docs.len());
+        targets.retain(|&i| i < self.sessions.len());
         targets.sort_unstable_by(|a, b| b.cmp(a));
         targets.dedup();
         self.pending_close_tabs = targets;
@@ -506,13 +507,13 @@ impl FireCraft {
         }
         while !self.pending_close_tabs.is_empty() {
             let idx = self.pending_close_tabs.remove(0);
-            if idx >= self.open_docs.len() {
+            if idx >= self.sessions.len() {
                 continue;
             }
-            let dirty = if idx == self.active_doc {
-                self.doc.dirty
+            let dirty = if idx == self.active_session {
+                self.doc().dirty
             } else {
-                self.open_docs[idx].dirty
+                self.sessions[idx].doc.dirty
             };
             if dirty {
                 self.pending_close_tab = Some(idx);
@@ -523,17 +524,16 @@ impl FireCraft {
     }
 
     pub fn close_document_tab(&mut self, idx: usize) {
-        if self.open_docs.len() <= 1 {
+        if self.sessions.len() <= 1 {
             self.close_document();
             return;
         }
-        if idx >= self.open_docs.len() {
+        if idx >= self.sessions.len() {
             return;
         }
-        self.sync_active_doc_slot();
-        let closing_active = idx == self.active_doc;
-        let closing_before_active = idx < self.active_doc;
-        self.open_docs.remove(idx);
+        let closing_active = idx == self.active_session;
+        let closing_before_active = idx < self.active_session;
+        self.sessions.remove(idx);
         self.floating_doc_tabs.retain(|&i| i != idx);
         for i in &mut self.floating_doc_tabs {
             if *i > idx {
@@ -547,14 +547,13 @@ impl FireCraft {
             }
         }
         if closing_active {
-            self.active_doc = self.active_doc.min(self.open_docs.len() - 1);
+            self.active_session = self.active_session.min(self.sessions.len() - 1);
         } else if closing_before_active {
-            self.active_doc = self.active_doc.saturating_sub(1);
+            self.active_session = self.active_session.saturating_sub(1);
         }
-        self.active_doc = self.active_doc.min(self.open_docs.len() - 1);
-        self.touch_document_tab(self.active_doc);
-        self.doc = self.open_docs[self.active_doc].clone();
-        self.current_path = self.doc.file_path.clone();
+        self.active_session = self.active_session.min(self.sessions.len() - 1);
+        self.touch_document_tab(self.active_session);
+        self.current_path = self.doc().file_path.clone();
         self.selected = None;
         self.selected_set.clear();
         self.selected_layer = 0;
@@ -641,15 +640,15 @@ mod tests {
             app.run_file_intent(FileIntent::Open(path.clone())),
             FileOutcome::Opened
         );
-        assert_eq!(app.doc.width, 64.0);
+        assert_eq!(app.doc().width, 64.0);
         assert_eq!(app.current_path.as_deref(), Some(path.as_path()));
 
-        app.doc.dirty = true;
+        app.doc_mut().dirty = true;
         assert_eq!(
             app.run_file_intent(FileIntent::SaveCurrent),
             FileOutcome::Saved(path.clone())
         );
-        assert!(!app.doc.dirty);
+        assert!(!app.doc().dirty);
         assert_eq!(fake.saved.borrow().as_slice(), &[path]);
     }
 
@@ -660,15 +659,15 @@ mod tests {
 
         app.open_browser_file(FileMode::Open, "browser-scene.svg", svg)
             .expect("browser Open should decode the chosen SVG");
-        assert_eq!(app.doc.name, "browser-scene.svg");
-        assert_eq!(app.doc.page().layers[0].objects.len(), 1);
+        assert_eq!(app.doc().name, "browser-scene.svg");
+        assert_eq!(app.doc().page().layers[0].objects.len(), 1);
         assert!(app.current_path.is_none());
-        assert!(app.doc.file_path.is_none());
-        assert!(!app.doc.dirty);
+        assert!(app.doc().file_path.is_none());
+        assert!(!app.doc().dirty);
 
         app.open_browser_file(FileMode::Import, "browser-shape.svg", svg)
             .expect("browser Import should place the chosen SVG");
-        assert_eq!(app.doc.page().layers[0].objects.len(), 2);
+        assert_eq!(app.doc().page().layers[0].objects.len(), 2);
         assert!(app.selected.is_some());
         assert!(app.current_path.is_none());
     }
@@ -681,28 +680,28 @@ mod tests {
             FileOutcome::Failed(err) => assert!(err.contains("no such file")),
             other => panic!("expected failure, got {other:?}"),
         }
-        assert!(!app.doc.dirty);
+        assert!(!app.doc().dirty);
     }
 
     #[test]
     fn save_current_without_a_path_asks_for_one_instead_of_failing() {
         let mut app = FireCraft::new(None);
-        app.doc.dirty = true;
+        app.doc_mut().dirty = true;
         assert_eq!(
             app.run_file_intent(FileIntent::SaveCurrent),
             FileOutcome::WaitingForPath
         );
-        assert!(app.doc.dirty, "an unsaved document must stay dirty");
+        assert!(app.doc().dirty, "an unsaved document must stay dirty");
     }
 
     #[test]
     fn save_as_writes_the_file_and_clears_dirty() {
         let mut app = FireCraft::new(None);
         let path = temp("saved.png");
-        app.doc.dirty = true;
+        app.doc_mut().dirty = true;
         let outcome = app.run_file_intent(FileIntent::SaveAs(path.clone()));
         assert_eq!(outcome, FileOutcome::Saved(path.clone()));
-        assert!(!app.doc.dirty);
+        assert!(!app.doc().dirty);
         assert_eq!(app.current_path.as_deref(), Some(path.as_path()));
         assert!(app.recent_files.contains(&path));
         let bytes = std::fs::read(&path).unwrap();
@@ -714,9 +713,9 @@ mod tests {
     fn export_options_affect_the_export_without_mutating_document_settings() {
         let mut app = FireCraft::new(None);
         let path = temp("options.png");
-        app.doc.optimize.quality = 73;
-        app.doc.page_mut().transparent_bg = false;
-        app.doc.dirty = true;
+        app.doc_mut().optimize.quality = 73;
+        app.doc_mut().page_mut().transparent_bg = false;
+        app.doc_mut().dirty = true;
 
         app.export_to_with_options(&path, 42, true, 100).unwrap();
 
@@ -725,9 +724,9 @@ mod tests {
             .expect("PNG export should decode")
             .to_rgba8();
         assert_eq!(exported.get_pixel(0, 0).0[3], 0);
-        assert_eq!(app.doc.optimize.quality, 73);
-        assert!(!app.doc.page().transparent_bg);
-        assert!(app.doc.dirty, "export should not mark the document clean");
+        assert_eq!(app.doc().optimize.quality, 73);
+        assert!(!app.doc().page().transparent_bg);
+        assert!(app.doc().dirty, "export should not mark the document clean");
         std::fs::remove_file(path).ok();
     }
 
@@ -764,7 +763,7 @@ mod tests {
             image::load_from_memory(&high_quality).unwrap().dimensions(),
             (1920, 1080)
         );
-        assert_eq!(app.doc.optimize.quality, 90);
+        assert_eq!(app.doc().optimize.quality, 90);
         std::fs::remove_file(low_path).ok();
         std::fs::remove_file(high_path).ok();
     }
@@ -772,7 +771,7 @@ mod tests {
     #[test]
     fn saving_into_a_missing_directory_fails_and_keeps_dirty_state() {
         let mut app = FireCraft::new(None);
-        app.doc.dirty = true;
+        app.doc_mut().dirty = true;
         let outcome = app.run_file_intent(FileIntent::SaveAs(PathBuf::from(
             "/nonexistent-firecraft-dir/out.png",
         )));
@@ -780,38 +779,38 @@ mod tests {
             FileOutcome::Failed(err) => assert!(err.contains("Could not write")),
             other => panic!("expected failure, got {other:?}"),
         }
-        assert!(app.doc.dirty);
+        assert!(app.doc().dirty);
         assert!(app.current_path.is_none());
     }
 
     #[test]
     fn opening_a_missing_file_reports_failure() {
         let mut app = FireCraft::new(None);
-        let before = app.doc.total_objects_on_page();
+        let before = app.doc().total_objects_on_page();
         match app.run_file_intent(FileIntent::Open(temp("absent.png"))) {
             FileOutcome::Failed(err) => assert!(!err.is_empty()),
             other => panic!("expected failure, got {other:?}"),
         }
-        assert_eq!(app.doc.total_objects_on_page(), before);
+        assert_eq!(app.doc().total_objects_on_page(), before);
     }
 
     #[test]
     fn closing_a_clean_tab_is_immediate_and_a_dirty_one_asks() {
         let mut app = FireCraft::new(None);
-        app.doc.dirty = false;
+        app.doc_mut().dirty = false;
         assert_eq!(
             app.run_file_intent(FileIntent::CloseActiveTab),
             FileOutcome::Closed
         );
 
         let mut app = FireCraft::new(None);
-        app.doc.dirty = true;
+        app.doc_mut().dirty = true;
         assert_eq!(
             app.run_file_intent(FileIntent::CloseActiveTab),
             FileOutcome::WaitingForCloseConfirmation
         );
         assert!(
-            app.doc.dirty,
+            app.doc().dirty,
             "a dirty document must not be discarded silently"
         );
     }
@@ -819,7 +818,7 @@ mod tests {
     #[test]
     fn quit_with_unsaved_changes_asks_first() {
         let mut app = FireCraft::new(None);
-        app.doc.dirty = true;
+        app.doc_mut().dirty = true;
         assert_eq!(
             app.run_file_intent(FileIntent::Quit),
             FileOutcome::WaitingForQuitConfirmation
@@ -831,8 +830,8 @@ mod tests {
     #[test]
     fn save_all_for_quit_refuses_an_untitled_document() {
         let mut app = FireCraft::new(None);
-        app.doc.dirty = true;
-        assert!(app.doc.file_path.is_none());
+        app.doc_mut().dirty = true;
+        assert!(app.doc().file_path.is_none());
         let err = app.save_all_for_quit().unwrap_err();
         assert!(err.contains("has no file path yet"), "{err}");
     }
@@ -853,13 +852,20 @@ mod tests {
         untitled.name = "Untitled".into();
         untitled.dirty = true;
 
-        app.open_docs = vec![named, untitled.clone()];
-        app.active_doc = 0;
-        app.doc = app.open_docs[0].clone();
+        let id1 = app.allocate_session_id();
+        let id2 = app.allocate_session_id();
+        app.sessions = vec![
+            crate::session::DocumentSession::new(id1, named),
+            crate::session::DocumentSession::new(id2, untitled.clone()),
+        ];
+        app.active_session = 0;
         app.current_path = Some(named_path.clone());
 
         assert_eq!(app.save_all_and_quit_step(), Ok(true));
-        assert_eq!(app.active_doc, 1, "Save As should target the untitled tab");
+        assert_eq!(
+            app.active_session, 1,
+            "Save As should target the untitled tab"
+        );
         assert!(app.pending_quit_after_save);
         assert!(app.show_file_dialog);
         assert_eq!(app.file_mode, FileMode::Save);
@@ -875,7 +881,7 @@ mod tests {
             !app.should_intercept_close(),
             "all dirty documents must be saved before quit"
         );
-        assert!(app.open_docs.iter().all(|doc| !doc.dirty));
+        assert!(app.sessions.iter().all(|s| !s.is_dirty()));
         assert_eq!(app.current_path.as_deref(), Some(untitled_path.as_path()));
         assert_eq!(
             fake.saved.borrow().as_slice(),

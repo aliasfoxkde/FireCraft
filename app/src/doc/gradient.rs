@@ -1,0 +1,339 @@
+use eframe::egui::{Color32, Vec2};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum GradientKind {
+    #[default]
+    Linear,
+    Radial,
+    Reflected,
+    Diamond,
+}
+
+impl GradientKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            GradientKind::Linear => "Linear",
+            GradientKind::Radial => "Radial",
+            GradientKind::Reflected => "Reflected",
+            GradientKind::Diamond => "Diamond",
+        }
+    }
+
+    pub fn all() -> [GradientKind; 4] {
+        [
+            GradientKind::Linear,
+            GradientKind::Radial,
+            GradientKind::Reflected,
+            GradientKind::Diamond,
+        ]
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct GradientStop {
+    pub offset: f32,
+    pub color: Color32,
+}
+
+/// Per-object gradient fill with type, multi-stop ramp (up to 6 stops), and normalized axis.
+/// `fill` in `Obj` remains the representative/fallback color used by thumbnails and CSS export.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct GradientFill {
+    pub start: Color32,
+    pub end: Color32,
+    /// Gradient axis endpoints in normalized object-bounds coordinates. Missing values in older
+    /// project files retain the historic top-to-bottom gradient direction.
+    #[serde(default = "default_gradient_start_pos")]
+    pub start_pos: Vec2,
+    #[serde(default = "default_gradient_end_pos")]
+    pub end_pos: Vec2,
+    #[serde(default)]
+    pub kind: GradientKind,
+    #[serde(default)]
+    pub stops: [GradientStop; 6],
+    #[serde(default)]
+    pub stop_count: u8,
+}
+
+fn default_gradient_start_pos() -> Vec2 {
+    Vec2::new(0.5, 0.0)
+}
+
+fn default_gradient_end_pos() -> Vec2 {
+    Vec2::new(0.5, 1.0)
+}
+
+impl GradientFill {
+    pub fn new(start: Color32, end: Color32) -> Self {
+        let mut stops = [GradientStop::default(); 6];
+        stops[0] = GradientStop {
+            offset: 0.0,
+            color: start,
+        };
+        stops[1] = GradientStop {
+            offset: 1.0,
+            color: end,
+        };
+        Self {
+            start,
+            end,
+            start_pos: default_gradient_start_pos(),
+            end_pos: default_gradient_end_pos(),
+            kind: GradientKind::Linear,
+            stops,
+            stop_count: 2,
+        }
+    }
+
+    pub fn with_stops(kind: GradientKind, list: &[(f32, Color32)]) -> Self {
+        let first = list.first().map(|s| s.1).unwrap_or(Color32::BLACK);
+        let last = list.last().map(|s| s.1).unwrap_or(Color32::WHITE);
+        let mut g = Self::new(first, last);
+        g.kind = kind;
+        let count = list.len().clamp(2, 6);
+        for (i, &(offset, color)) in list.iter().take(count).enumerate() {
+            g.stops[i] = GradientStop {
+                offset: offset.clamp(0.0, 1.0),
+                color,
+            };
+        }
+        g.stop_count = count as u8;
+        g.normalize_stops();
+        g
+    }
+
+    pub fn active_stop_count(self) -> usize {
+        if self.stop_count >= 2 {
+            (self.stop_count as usize).min(6)
+        } else {
+            2
+        }
+    }
+
+    pub fn stop_at(&self, index: usize) -> GradientStop {
+        if self.stop_count < 2 {
+            if index == 0 {
+                GradientStop {
+                    offset: 0.0,
+                    color: self.start,
+                }
+            } else {
+                GradientStop {
+                    offset: 1.0,
+                    color: self.end,
+                }
+            }
+        } else {
+            self.stops[index.min(self.active_stop_count() - 1)]
+        }
+    }
+
+    pub fn normalize_stops(&mut self) {
+        if self.stop_count < 2 {
+            self.stops[0] = GradientStop {
+                offset: 0.0,
+                color: self.start,
+            };
+            self.stops[1] = GradientStop {
+                offset: 1.0,
+                color: self.end,
+            };
+            self.stop_count = 2;
+        }
+        let n = (self.stop_count as usize).min(6);
+        self.stops[..n].sort_by(|a, b| a.offset.total_cmp(&b.offset));
+        self.start = self.stops[0].color;
+        self.end = self.stops[n - 1].color;
+    }
+
+    pub fn add_stop(&mut self, offset: f32, color: Color32) -> Option<usize> {
+        self.normalize_stops();
+        let n = self.active_stop_count();
+        if n >= 6 {
+            return None;
+        }
+        self.stops[n] = GradientStop {
+            offset: offset.clamp(0.0, 1.0),
+            color,
+        };
+        self.stop_count = (n + 1) as u8;
+        self.normalize_stops();
+        self.stops[..=n]
+            .iter()
+            .position(|s| (s.offset - offset.clamp(0.0, 1.0)).abs() < 1e-4 && s.color == color)
+    }
+
+    pub fn remove_stop(&mut self, index: usize) -> bool {
+        self.normalize_stops();
+        let n = self.active_stop_count();
+        if n <= 2 || index >= n {
+            return false;
+        }
+        for i in index..(n - 1) {
+            self.stops[i] = self.stops[i + 1];
+        }
+        self.stop_count = (n - 1) as u8;
+        self.normalize_stops();
+        true
+    }
+
+    pub fn reverse(&mut self) {
+        self.normalize_stops();
+        let n = self.active_stop_count();
+        for s in &mut self.stops[..n] {
+            s.offset = (1.0 - s.offset).clamp(0.0, 1.0);
+        }
+        self.stops[..n].reverse();
+        self.normalize_stops();
+    }
+
+    pub fn angle_deg(self) -> f32 {
+        let d = self.end_pos - self.start_pos;
+        if d.length_sq() <= 1e-8 {
+            90.0
+        } else {
+            let deg = d.y.atan2(d.x).to_degrees();
+            if deg < 0.0 { deg + 360.0 } else { deg }
+        }
+    }
+
+    pub fn set_angle_deg(&mut self, deg: f32) {
+        let rad = deg.to_radians();
+        let half = Vec2::new(rad.cos(), rad.sin()) * 0.5;
+        let center = (self.start_pos + self.end_pos) * 0.5;
+        self.start_pos = center - half;
+        self.end_pos = center + half;
+    }
+
+    pub fn presets() -> Vec<(&'static str, GradientFill)> {
+        vec![
+            (
+                "Sunset",
+                GradientFill::with_stops(
+                    GradientKind::Linear,
+                    &[
+                        (0.0, Color32::from_rgb(255, 94, 98)),
+                        (0.5, Color32::from_rgb(255, 195, 113)),
+                        (1.0, Color32::from_rgb(106, 48, 147)),
+                    ],
+                ),
+            ),
+            (
+                "Ocean",
+                GradientFill::with_stops(
+                    GradientKind::Linear,
+                    &[
+                        (0.0, Color32::from_rgb(0, 210, 255)),
+                        (0.55, Color32::from_rgb(58, 123, 213)),
+                        (1.0, Color32::from_rgb(15, 32, 75)),
+                    ],
+                ),
+            ),
+            (
+                "Chrome",
+                GradientFill::with_stops(
+                    GradientKind::Reflected,
+                    &[
+                        (0.0, Color32::from_rgb(48, 54, 66)),
+                        (0.45, Color32::from_rgb(236, 242, 248)),
+                        (0.55, Color32::from_rgb(110, 118, 132)),
+                        (1.0, Color32::from_rgb(218, 224, 232)),
+                    ],
+                ),
+            ),
+            (
+                "Gold",
+                GradientFill::with_stops(
+                    GradientKind::Linear,
+                    &[
+                        (0.0, Color32::from_rgb(179, 121, 22)),
+                        (0.5, Color32::from_rgb(255, 229, 127)),
+                        (1.0, Color32::from_rgb(138, 86, 12)),
+                    ],
+                ),
+            ),
+            (
+                "Radial Spotlight",
+                GradientFill::with_stops(
+                    GradientKind::Radial,
+                    &[
+                        (0.0, Color32::from_rgb(255, 255, 255)),
+                        (0.6, Color32::from_rgb(96, 165, 250)),
+                        (1.0, Color32::from_rgb(15, 23, 42)),
+                    ],
+                ),
+            ),
+            (
+                "Neon Pulse",
+                GradientFill::with_stops(
+                    GradientKind::Diamond,
+                    &[
+                        (0.0, Color32::from_rgb(244, 63, 94)),
+                        (0.5, Color32::from_rgb(168, 85, 247)),
+                        (1.0, Color32::from_rgb(6, 182, 212)),
+                    ],
+                ),
+            ),
+        ]
+    }
+
+    /// Return the clamped interpolation parameter for a normalized point inside the object's
+    /// bounds according to `self.kind`.
+    pub fn t_at(self, normalized_pos: Vec2) -> f32 {
+        let axis = self.end_pos - self.start_pos;
+        let length_sq = axis.length_sq();
+        if !length_sq.is_finite() || length_sq <= 1.0e-12 {
+            return 0.5;
+        }
+        let raw = match self.kind {
+            GradientKind::Linear => (normalized_pos - self.start_pos).dot(axis) / length_sq,
+            GradientKind::Radial => {
+                let len = length_sq.sqrt();
+                (normalized_pos - self.start_pos).length() / len
+            }
+            GradientKind::Reflected => {
+                let t = ((normalized_pos - self.start_pos).dot(axis) / length_sq).clamp(0.0, 1.0);
+                (t * 2.0 - 1.0).abs()
+            }
+            GradientKind::Diamond => {
+                let len = length_sq.sqrt();
+                let d = normalized_pos - self.start_pos;
+                (d.x.abs() + d.y.abs()) / len
+            }
+        };
+        if raw.is_finite() {
+            raw.clamp(0.0, 1.0)
+        } else {
+            0.5
+        }
+    }
+
+    /// Sample the gradient color at normalized coordinates `normalized_pos` across all stops.
+    pub fn sample(self, normalized_pos: Vec2) -> Color32 {
+        self.sample_t(self.t_at(normalized_pos))
+    }
+
+    /// Sample the gradient color at parameter `t` in `0.0..=1.0`.
+    pub fn sample_t(self, t: f32) -> Color32 {
+        let t = t.clamp(0.0, 1.0);
+        if self.stop_count < 2 {
+            return self.start.lerp_to_gamma(self.end, t);
+        }
+        let n = self.active_stop_count();
+        let first = self.stops[0];
+        if t <= first.offset {
+            return first.color;
+        }
+        for i in 1..n {
+            let prev = self.stops[i - 1];
+            let curr = self.stops[i];
+            if t <= curr.offset {
+                let span = (curr.offset - prev.offset).max(1.0e-5);
+                let local_t = ((t - prev.offset) / span).clamp(0.0, 1.0);
+                return prev.color.lerp_to_gamma(curr.color, local_t);
+            }
+        }
+        self.stops[n - 1].color
+    }
+}

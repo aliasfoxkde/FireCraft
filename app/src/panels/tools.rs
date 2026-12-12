@@ -63,11 +63,19 @@ static SECTIONS: &[ToolSection] = &[
                 )],
             },
             ToolGroup {
-                name: "Transform",
+                name: "Scale",
                 members: &[spec(
                     icons::Icon::Scale,
                     Tool::Scale,
                     "Scale / Transform (Q)",
+                )],
+            },
+            ToolGroup {
+                name: "Mirror",
+                members: &[spec(
+                    icons::Icon::FlipH,
+                    Tool::Mirror,
+                    "Mirror — flip selected raster or vector object (Shift: vertical, drag axis)",
                 )],
             },
             ToolGroup {
@@ -111,10 +119,15 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Eraser, Tool::Eraser, "Eraser (E)")],
             },
             ToolGroup {
-                name: "Retouch",
+                name: "Blur / Sharpen",
                 members: &[
                     spec(icons::Icon::Blur, Tool::Blur, "Blur"),
                     spec(icons::Icon::Sharpen, Tool::Sharpen, "Sharpen"),
+                ],
+            },
+            ToolGroup {
+                name: "Dodge / Burn",
+                members: &[
                     spec(icons::Icon::Dodge, Tool::Dodge, "Dodge — lighten"),
                     spec(icons::Icon::Burn, Tool::Burn, "Burn — darken"),
                 ],
@@ -482,43 +495,40 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
         }
         if section.name == "WEB" {
             let web_layout = |ui: &mut Ui, app: &mut FireCraft, side: f32| {
-                if ui
-                    .add_sized(
-                        [side, side],
-                        egui::Button::new(egui::RichText::new("⊘").size(11.0).color(
-                            if !app.show_slices {
-                                app.palette.accent
-                            } else {
-                                app.palette.text_dim
-                            },
-                        ))
-                        .selected(!app.show_slices)
-                        .corner_radius(2.0),
-                    )
-                    .on_hover_text("Hide Slices and Hotspots")
-                    .clicked()
-                {
-                    app.show_slices = false;
-                    app.status = "Slices and Hotspots hidden".to_string();
-                }
-                if ui
-                    .add_sized(
-                        [side, side],
-                        egui::Button::new(egui::RichText::new("⊞").size(11.0).color(
-                            if app.show_slices {
-                                app.palette.accent
-                            } else {
-                                app.palette.text_dim
-                            },
-                        ))
-                        .selected(app.show_slices)
-                        .corner_radius(2.0),
-                    )
-                    .on_hover_text("Show Slices and Hotspots")
-                    .clicked()
-                {
-                    app.show_slices = true;
-                    app.status = "Slices and Hotspots visible".to_string();
+                for (show_val, icon, tip) in [
+                    (false, icons::Icon::EyeOff, "Hide Slices and Hotspots"),
+                    (true, icons::Icon::Slice, "Show Slices and Hotspots"),
+                ] {
+                    let active = app.show_slices == show_val;
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+                    if ui.is_rect_visible(rect) {
+                        let painter = ui.painter();
+                        if active {
+                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.active.bg_fill);
+                            painter.rect_stroke(
+                                rect,
+                                2.0,
+                                egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
+                                egui::StrokeKind::Middle,
+                            );
+                        } else if resp.hovered() {
+                            painter.rect_filled(rect, 2.0, ui.visuals().widgets.hovered.bg_fill);
+                        }
+                        let col = if active {
+                            Color32::WHITE
+                        } else {
+                            app.palette.text_dim
+                        };
+                        icons::draw(painter, rect.shrink(3.0), icon, col, 1.0);
+                    }
+                    if resp.on_hover_text(tip).clicked() {
+                        app.show_slices = show_val;
+                        app.status = if show_val {
+                            "Slices and Hotspots visible".to_string()
+                        } else {
+                            "Slices and Hotspots hidden".to_string()
+                        };
+                    }
                 }
             };
             let side = if compact { 20.0 } else { 24.0 };
