@@ -1320,6 +1320,47 @@ fn at10_sharpen_changes_bitmap_pixels() {
 }
 
 #[test]
+fn at10_quit_confirm_guards_unsaved_changes() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    harness.app.request_quit();
+    assert!(
+        harness.app.show_quit_confirm,
+        "unsaved work must prompt before quitting"
+    );
+    assert!(!harness.app.allow_close);
+    harness.app.confirm_discard_and_quit();
+    assert!(!harness.app.show_quit_confirm);
+    assert!(harness.app.allow_close, "discarding arms the close");
+}
+
+#[test]
+fn at10_page_setup_orientation_reaches_the_print_sheet() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    harness.app.page_setup.landscape = false;
+    let portrait = harness.app.build_print_html();
+    harness.app.page_setup.landscape = true;
+    let landscape = harness.app.build_print_html();
+    assert!(portrait.contains("portrait"), "got {portrait}");
+    assert!(landscape.contains("landscape"), "got {landscape}");
+    assert_ne!(
+        portrait, landscape,
+        "the orientation must reach the @page rule"
+    );
+}
+
+#[test]
 fn at10_raster_formats_export_and_reimport() {
     let dir = std::env::temp_dir().join(format!("firecraft-at10-formats-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
