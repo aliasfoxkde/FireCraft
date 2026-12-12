@@ -29,6 +29,31 @@ deflate, inflate), not on document data.
 | `transaction_fold_10_calls` | 8.05 µs | 7.43–9.12 µs |
 | `undo_redo_cycle` | 210 ns | 204–216 ns |
 
+## Encode phase split (`encode_knobs_1024x1024`, 1024×1024 gradient)
+
+| Knobs | Mean | 95% CI |
+| --- | --- | --- |
+| `balanced_adaptive` (crate default) | 17.00 ms | 16.74–17.27 ms |
+| `fast_adaptive` | 4.36 ms | 4.30–4.43 ms |
+| `fastest_adaptive` | 4.61 ms | 4.51–4.73 ms |
+| `balanced_nofilter` | 203.06 ms | 200.76–205.51 ms |
+| `fast_nofilter` | 19.63 ms | 19.27–20.01 ms |
+
+Reading: the per-row `Adaptive` filter is a large win (without it, deflate
+sees near-incompressible raw rows and the encode costs 12× more); the
+deflate level is the second lever (`Fast` is ~4× faster than the
+`Balanced` default at some size cost). Switching the writer's default
+compression is a file-size/compatibility behavior change — owner decision,
+not a silent tweak.
+
+## Profiling-tool blocker
+
+`perf record` is unavailable in this container: `perf_event_paranoid=3`
+and no `CAP_PERFMON` (non-root), software events included; `samp` has no
+installable binary. Flame graphs are therefore out of reach here; CT-53
+profiling evidence is criterion phase-split benches plus targeted
+micro-measurement until a host with PMU access runs the flame-graph slice.
+
 ## Observations
 
 - Encode is ~3.5× decode at both sizes: the writer's filter search plus
