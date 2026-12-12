@@ -513,7 +513,8 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         });
                         if open {
                             for (oi, obj) in layer.objects.iter().enumerate().rev() {
-                            ui.horizontal(|ui| {
+                            let mut obj_name_rect = egui::Rect::NOTHING;
+                            let obj_row = ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
                                 ui.add_space(LAYERS_ICON_W);
                                 let o_eye = if obj.visible {
@@ -602,7 +603,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
 
                                 let is_sel = app.selected_layer == li && app.is_selected(oi);
                                 let suffix = format!(" [{}]", obj.type_label());
-                                let (clicked, renamed, _) = name_cell(
+                                let (clicked, renamed, cell_rect) = name_cell(
                                     ui,
                                     ("object", li, oi),
                                     &obj.name,
@@ -610,6 +611,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     is_sel,
                                     false,
                                 );
+                                obj_name_rect = cell_rect;
                                 if let Some(new_name) = renamed {
                                     app.push_undo("Rename Object");
                                     if let Some(o) = app
@@ -632,6 +634,50 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     } else {
                                         app.select_single(Some(oi));
                                     }
+                                }
+                            });
+                            // Drag-to-reorder inside the layer, mirroring the layer rows.
+                            let obj_row_rect = obj_row.response.rect;
+                            let drag_state = ui.make_persistent_id("objects_drag_state");
+                            let mut dragging: Option<(usize, usize)> =
+                                ui.ctx().data(|d| d.get_temp(drag_state));
+                            let drag_resp = ui.interact(
+                                obj_name_rect,
+                                ui.make_persistent_id(("object_drag", li, oi)),
+                                Sense::click_and_drag(),
+                            );
+                            if drag_resp.drag_started() {
+                                dragging = Some((li, oi));
+                            }
+                            if let Some((from_layer, from_oi)) = dragging {
+                                let over_row = ui.rect_contains_pointer(obj_row_rect);
+                                if over_row {
+                                    let y = if oi < from_oi {
+                                        obj_row_rect.top()
+                                    } else {
+                                        obj_row_rect.bottom()
+                                    };
+                                    ui.painter().line_segment(
+                                        [
+                                            pos2(obj_row_rect.left(), y),
+                                            pos2(obj_row_rect.right(), y),
+                                        ],
+                                        Stroke::new(2.0, p.selection),
+                                    );
+                                }
+                                if ui.input(|i| i.pointer.any_released()) {
+                                    if over_row && from_layer == li {
+                                        app.move_object(li, from_oi, oi);
+                                    }
+                                    dragging = None;
+                                }
+                            }
+                            ui.ctx().data_mut(|d| match dragging {
+                                Some(value) => {
+                                    d.insert_temp(drag_state, value);
+                                }
+                                None => {
+                                    d.remove::<(usize, usize)>(drag_state);
                                 }
                             });
                         }

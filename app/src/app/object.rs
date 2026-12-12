@@ -1464,6 +1464,31 @@ impl FireCraft {
         }
     }
 
+    /// Moves an object inside a layer to another index in one undoable step.
+    pub fn move_object(&mut self, layer: usize, from: usize, to: usize) {
+        let count = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .map(|l| l.objects.len())
+            .unwrap_or(0);
+        if from >= count || to >= count || from == to {
+            return;
+        }
+        self.push_undo("Reorder Objects");
+        if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
+            let obj = l.objects.remove(from);
+            l.objects.insert(to, obj);
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.selected_layer = layer;
+        self.selected = Some(to);
+        self.selected_set.clear();
+        self.status = format!("Moved object to position {}", to + 1);
+    }
+
     /// Moves a layer to another index in one undoable step, keeping it selected.
     pub fn move_layer(&mut self, from: usize, to: usize) {
         let count = self.doc().page().layers.len();

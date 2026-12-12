@@ -138,3 +138,22 @@ fn moving_a_layer_reorders_and_selects_it() {
     app.move_layer(0, 0); // no-op keeps the document unchanged
     assert_eq!(app.selected_layer, 1);
 }
+
+#[test]
+fn moving_an_object_reorders_within_its_layer() {
+    let mut app = FireCraft::new(None);
+    app.load_demo_showcase();
+    let layer = app.selected_layer;
+    let names: Vec<String> = app.doc().page().layers[layer]
+        .objects
+        .iter()
+        .map(|object| object.name.clone())
+        .collect();
+    assert!(names.len() >= 2);
+    app.move_object(layer, 0, 1);
+    assert_eq!(app.doc().page().layers[layer].objects[1].name, names[0]);
+    assert_eq!(app.doc().page().layers[layer].objects[0].name, names[1]);
+    assert_eq!(app.selected, Some(1));
+    app.move_object(layer, 0, 0); // no-op
+    assert_eq!(app.selected, Some(1));
+}
