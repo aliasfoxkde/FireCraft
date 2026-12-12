@@ -979,7 +979,10 @@ impl FireCraft {
             pending_quit_after_save: false,
             show_quit_confirm: false,
             allow_close: false,
-            update_status: format!("Current version: v{}", crate::product_copy::display_version()),
+            update_status: format!(
+                "Current version: v{}",
+                crate::product_copy::display_version()
+            ),
             update_latest_version: None,
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
@@ -1005,7 +1008,7 @@ impl FireCraft {
             canvas_constrain: false,
             canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
-    canvas_dpi_draft: constants::EXPORT_DEFAULT_DPI,
+            canvas_dpi_draft: constants::EXPORT_DEFAULT_DPI,
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
             show_file_dialog: false,
@@ -1053,11 +1056,7 @@ impl FireCraft {
         vec![
             PanelGroup {
                 id: 1,
-                tabs: vec![
-                    PanelId::Optimize,
-                    PanelId::History,
-                    PanelId::Align,
-                ],
+                tabs: vec![PanelId::Optimize, PanelId::History, PanelId::Align],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
@@ -3168,10 +3167,8 @@ impl FireCraft {
                         },
                         None => Vec::new(),
                     };
-                    if let Some((node_idx, _)) = points
-                        .iter()
-                        .enumerate()
-                        .min_by(|(_, a), (_, b)| {
+                    if let Some((node_idx, _)) =
+                        points.iter().enumerate().min_by(|(_, a), (_, b)| {
                             (**a - raw_doc_pos)
                                 .length_sq()
                                 .total_cmp(&(**b - raw_doc_pos).length_sq())

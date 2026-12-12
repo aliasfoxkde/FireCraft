@@ -1436,8 +1436,7 @@ impl FireCraft {
         match &obj.kind {
             Shape::Path { points, closed, .. } if !*closed && points.len() >= 2 => {}
             Shape::Path { .. } => {
-                self.status = "Extend Path needs an open path with at least two points"
-                    .to_string();
+                self.status = "Extend Path needs an open path with at least two points".to_string();
                 return;
             }
             _ => {

@@ -68,7 +68,8 @@ impl MenuNav {
             + (shortcut.chars().count() as f32 * 6.4)
             + if shortcut.is_empty() { 36.0 } else { 52.0 };
         let width = ui.available_width().max(needed_w).max(248.0);
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
+        let (rect, resp) =
+            ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
         if let Some(i) = idx
             && resp.hovered()
             && ui.input(|inp| inp.pointer.delta().length_sq() > 0.01)
@@ -162,7 +163,8 @@ impl MenuNav {
             + (shortcut.chars().count() as f32 * 6.4)
             + if shortcut.is_empty() { 36.0 } else { 52.0 };
         let width = ui.available_width().max(needed_w).max(248.0);
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
+        let (rect, resp) =
+            ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
         if resp.hovered() && ui.input(|i| i.pointer.delta().length_sq() > 0.01) {
             self.active_idx = idx;
         }

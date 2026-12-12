@@ -1457,10 +1457,7 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     if let Some(zone) = snap {
                         ui.ctx().data_mut(|d| {
-                            d.insert_temp(
-                                pending_tools_drag,
-                                (Some(zone), app.tools_floating_pos),
-                            )
+                            d.insert_temp(pending_tools_drag, (Some(zone), app.tools_floating_pos))
                         });
                     }
                 }

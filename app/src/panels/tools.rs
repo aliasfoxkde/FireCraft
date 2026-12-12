@@ -231,12 +231,10 @@ static SECTIONS: &[ToolSection] = &[
     },
     ToolSection {
         name: "COLORS",
-        groups: &[
-            ToolGroup {
-                name: "Gradient",
-                members: &[spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)")],
-            },
-        ],
+        groups: &[ToolGroup {
+            name: "Gradient",
+            members: &[spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)")],
+        }],
     },
     ToolSection {
         name: "VIEW",
