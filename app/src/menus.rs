@@ -1381,6 +1381,22 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 }
             });
     });
+    ui.menu_button("Align", |ui| {
+        ui.set_min_width(120.0);
+        for (align, label) in [
+            (crate::doc::TextAlign::Left, "Left"),
+            (crate::doc::TextAlign::Center, "Center"),
+            (crate::doc::TextAlign::Right, "Right"),
+        ] {
+            let checked = app
+                .selected_object()
+                .is_some_and(|obj| obj.text_style.align == align);
+            if ui.selectable_label(checked, label).clicked() {
+                app.set_selected_text_align(align);
+                ui.close();
+            }
+        }
+    });
     ui.separator();
     if nav.row(ui, p, true, "Bold", "Ctrl+B") {
         app.toggle_selected_text_bold();
