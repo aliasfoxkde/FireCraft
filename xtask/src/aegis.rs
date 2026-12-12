@@ -168,7 +168,9 @@ const CLASS_NOTES: &[(&str, &str)] = &[
         "Matches the word \"pan\" in pan-zoom, hand-pan and two-finger pan \
          identifiers, in the Hand tool's \"Pan the artboard\" menu label, \
          including the Android feasibility note's touch gesture and the \
-         climb plan's modern-features gesture list, in the \
+         climb plan's modern-features gesture list, in the camera `pan` \
+         field of the document state and its default constructors \
+         (app/src/app.rs, app/src/doc/mod.rs), in the \
          session log's prose about that adjudication, and in decision \
          0074's table of adjudicated classes and the rule identifiers \
          quoted by the Aegis adjudication tickets; the five \
@@ -196,7 +198,8 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          maintainer address, prose naming the local GitForge API, the \
          local preview URL in the site deployment guide, the loopback \
          fixture server the Aegis installer's self-test binds to serve \
-         its tarball, and the loopback bind quoted by the Aegis \
+         its tarball, the loopback origins of the WebOS host \
+         integration test (web/test.spec.ts), and the loopback bind \
          adjudication tickets; the workspace has no HTTP client \
          dependency.",
     ),
@@ -237,7 +240,8 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          mock-up and in the decision record that adjudicates it, CVE id \
          suffixes, the civil-date epoch constant (36524) \
          in the SBOM \
-         timestamp builder, plus the headless-browser virtual-time \
+         timestamp builder, the poll timeouts of the WebOS host \
+         integration test (web/test.spec.ts), plus the headless-browser virtual-time \
          budget (60000), decision 0074's table of adjudicated classes \
          and the rule identifiers quoted by the Aegis adjudication \
          tickets, and the coverage counters decision 0103 quotes \
