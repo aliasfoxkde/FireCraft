@@ -179,3 +179,18 @@ fn moving_a_layer_remaps_sublayer_parent_indices() {
     app.move_layer(0, 1);
     assert_eq!(app.doc().page().layers[child].parent, Some(1));
 }
+
+#[test]
+fn nesting_layers_refuses_cycles() {
+    let mut app = FireCraft::new(None);
+    app.selected_layer = 0;
+    app.add_sublayer();
+    let child = app.selected_layer;
+    assert_eq!(app.doc().page().layers[child].parent, Some(0));
+    app.set_layer_parent(0, child); // would make 0 a descendant of its own child
+    assert_eq!(app.doc().page().layers[0].parent, None);
+    assert_eq!(
+        app.status,
+        "Cannot nest a layer inside its own sublayer".to_string()
+    );
+}

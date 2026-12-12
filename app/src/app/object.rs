@@ -1496,6 +1496,36 @@ impl FireCraft {
         self.status = "Deleted layer".to_string();
     }
 
+    /// Nests `child` under `parent`, refusing cycles (a layer cannot become a
+    /// descendant of itself) and recording one undo entry.
+    pub fn set_layer_parent(&mut self, child: usize, parent: usize) {
+        let count = self.doc().page().layers.len();
+        if child >= count || parent >= count || child == parent {
+            return;
+        }
+        let mut current = Some(parent);
+        let mut guard = 0usize;
+        while let Some(index) = current {
+            if index == child {
+                self.status = "Cannot nest a layer inside its own sublayer".to_string();
+                return;
+            }
+            if guard > count {
+                break;
+            }
+            current = self.doc().page().layers[index].parent;
+            guard += 1;
+        }
+        self.push_undo("Nest Layer");
+        if let Some(layer) = self.doc_mut().page_mut().layers.get_mut(child) {
+            layer.parent = Some(parent);
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.selected_layer = child;
+        self.status = "Nested layer".to_string();
+    }
+
     /// Moves an object inside a layer to another index in one undoable step.
     pub fn move_object(&mut self, layer: usize, from: usize, to: usize) {
         let count = self

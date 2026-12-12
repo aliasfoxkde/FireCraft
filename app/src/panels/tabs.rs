@@ -17,6 +17,14 @@ fn layers_name_offset(trailing_icon_cells: usize) -> f32 {
     LAYERS_EYE_W + LAYERS_LOCK_W + LAYERS_ICON_W * trailing_icon_cells as f32
 }
 
+/// A drop nests when the pointer is dragged past the row's Eye/Lock/disclosure
+/// columns into its name column; dropping on the row itself reorders.
+fn drop_nests(pointer_x: f32, row_left: f32, depth: usize) -> bool {
+    let name_x =
+        row_left + LAYERS_EYE_W + LAYERS_LOCK_W + 2.0 * LAYERS_ICON_W + depth as f32 * 10.0;
+    pointer_x > name_x
+}
+
 /// True when any ancestor group in the Layers tree is collapsed, so the row
 /// should not be drawn at all.
 fn layer_hidden_by_collapsed_group(ui: &Ui, layers: &[crate::doc::Layer], index: usize) -> bool {
@@ -522,7 +530,22 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                             if ui.input(|i| i.pointer.any_released()) {
                                 if over_row {
-                                    app.move_layer(from, li);
+                                    let pointer_x = ui
+                                        .ctx()
+                                        .pointer_interact_pos()
+                                        .map(|pos| pos.x)
+                                        .unwrap_or_default();
+                                    if drop_nests(pointer_x, row_rect.left(), depth) {
+                                        app.set_layer_parent(from, li);
+                                        ui.ctx().data_mut(|d| {
+                                            d.insert_temp(
+                                                ui.make_persistent_id(("layer_open", li)),
+                                                true,
+                                            );
+                                        });
+                                    } else {
+                                        app.move_layer(from, li);
+                                    }
                                 }
                                 dragging = None;
                             }
@@ -791,5 +814,16 @@ mod tests {
         let mut cyclic = layers.clone();
         cyclic[0].parent = Some(2);
         assert_eq!(crate::doc::layer_depth(&cyclic, 0), 3);
+    }
+
+    #[test]
+    fn dropping_over_the_name_column_nests_but_the_row_reorders() {
+        // Eye/Lock/disclosure area: treat as a reorder.
+        assert!(!drop_nests(10.0, 0.0, 0));
+        // Past the name column (64 px at depth 0): nest.
+        assert!(drop_nests(100.0, 0.0, 0));
+        // Deeper rows push their name column to the right.
+        assert!(!drop_nests(70.0, 0.0, 1));
+        assert!(drop_nests(80.0, 0.0, 1));
     }
 }
