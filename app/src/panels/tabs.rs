@@ -3,6 +3,65 @@
 use super::bodies::small_icon_cell;
 use super::*;
 
+/// Shared layer/object name cell with CS6-style inline rename: double-click the
+/// name to edit, Enter or focus loss commits, Escape cancels. Returns
+/// `(clicked, committed_name)` so callers can keep their own selection logic.
+fn name_cell(
+    ui: &mut Ui,
+    id_salt: impl std::hash::Hash + std::fmt::Debug,
+    name: &str,
+    suffix: &str,
+    selected: bool,
+    strong: bool,
+) -> (bool, Option<String>) {
+    let base = ui.make_persistent_id((id_salt, "rename"));
+    let mut state: Option<(String, bool)> = ui.ctx().data(|d| d.get_temp(base));
+    let mut clicked = false;
+    let mut committed = None;
+    if let Some((text, fresh)) = state.as_mut() {
+        let edit = ui.add(
+            egui::TextEdit::singleline(text)
+                .id(base.with("edit"))
+                .desired_width(f32::INFINITY)
+                .font(egui::TextStyle::Small),
+        );
+        if *fresh {
+            edit.request_focus();
+            *fresh = false;
+        }
+        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        if escape {
+            state = None;
+        } else if enter || edit.lost_focus() {
+            let new_name = text.trim().to_string();
+            state = None;
+            if !new_name.is_empty() && new_name != name {
+                committed = Some(new_name);
+            }
+        }
+    } else {
+        let resp = ui.selectable_label(selected, {
+            let label = RichText::new(format!("{name}{suffix}")).small();
+            if strong { label.strong() } else { label }
+        });
+        if resp.double_clicked() {
+            state = Some((name.to_string(), true));
+        } else if resp.clicked() {
+            clicked = true;
+        }
+    }
+    ui.ctx().data_mut(|d| match &state {
+        Some(value) => {
+            d.insert_temp(base, value.clone());
+        }
+        None => {
+            d.remove::<(String, bool)>(base);
+        }
+    });
+    (clicked, committed)
+}
+
 /// Pages, States (Animation frames), and Hierarchical Layers + Objects panel (`screenshots/Fireworks-All_Window_Panels.jpg`).
 pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
@@ -334,14 +393,23 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             };
                             icons::draw(ui.painter(), icon_r, folder_ic, p.accent, 1.0);
 
-                            let label = format!("{} ({})", layer.name, layer.objects.len());
-                            if ui
-                                .selectable_label(
-                                    app.selected_layer == li,
-                                    RichText::new(label).small().strong(),
-                                )
-                                .clicked()
-                            {
+                            let suffix = format!(" ({})", layer.objects.len());
+                            let (clicked, renamed) = name_cell(
+                                ui,
+                                ("layer", li),
+                                &layer.name,
+                                &suffix,
+                                app.selected_layer == li,
+                                true,
+                            );
+                            if let Some(new_name) = renamed {
+                                app.push_undo("Rename Layer");
+                                if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
+                                    l.name = new_name;
+                                }
+                                app.doc_mut().dirty = true;
+                            }
+                            if clicked {
                                 app.selected_layer = li;
                                 app.clear_selection();
                             }
@@ -419,10 +487,29 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 );
 
                                 let is_sel = app.selected_layer == li && app.is_selected(oi);
-                                let obj_label = format!("{} [{}]", obj.name, obj.type_label());
-                                let resp =
-                                    ui.selectable_label(is_sel, RichText::new(obj_label).small());
-                                if resp.clicked() {
+                                let suffix = format!(" [{}]", obj.type_label());
+                                let (clicked, renamed) = name_cell(
+                                    ui,
+                                    ("object", li, oi),
+                                    &obj.name,
+                                    &suffix,
+                                    is_sel,
+                                    false,
+                                );
+                                if let Some(new_name) = renamed {
+                                    app.push_undo("Rename Object");
+                                    if let Some(o) = app
+                                        .doc_mut()
+                                        .page_mut()
+                                        .layers
+                                        .get_mut(li)
+                                        .and_then(|l| l.objects.get_mut(oi))
+                                    {
+                                        o.name = new_name;
+                                    }
+                                    app.doc_mut().dirty = true;
+                                }
+                                if clicked {
                                     let shift_held =
                                         ui.input(|i| i.modifiers.shift || i.modifiers.ctrl);
                                     app.selected_layer = li;
