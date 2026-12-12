@@ -149,6 +149,11 @@ pub struct Shell {
     pub view: View,
     /// Cached page raster + the document stamp it was made from.
     raster: Option<(TextureHandle, (usize, usize, usize))>,
+    /// CPU pixels of the cached raster, keyed by its texture: the Info
+    /// panel samples the color under the cursor here. A buffer from
+    /// another tab or an older render is ignored because the texture
+    /// id no longer matches the live raster.
+    raster_cpu: Option<(TextureHandle, Vec<u8>, usize, usize)>,
     /// Zoom the cached raster was rendered at. The stamp alone doesn't
     /// cover view changes; the raster re-renders when zoom moves off
     /// the cached scale by more than ~2× (crisp enough everywhere in
@@ -739,6 +744,7 @@ impl Shell {
             editor,
             view: View::default(),
             raster: None,
+            raster_cpu: None,
             raster_scale: 1.0,
             optimize_preview: None,
             fs,

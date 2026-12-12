@@ -1394,6 +1394,7 @@ impl Shell {
         let document = self.editor.document();
         let canvas = &document.pages[0].info.canvas;
         ui.label(format!("canvas: {} × {}", canvas.width, canvas.height));
+        ui.label(format!("zoom: {:.0}%", self.view.zoom * 100.0));
         let ids = self.editor.live_selection();
         ui.label(format!("selected: {} object(s)", ids.len()));
         if let Some(bounds) = crate::editor::union_selection_bounds(document, &ids) {
@@ -1407,6 +1408,33 @@ impl Shell {
                 bounds.height()
             ));
         }
+        if let Some(pos) = self.cursor_doc_pos {
+            ui.label(format!("cursor: {:.1}, {:.1}", pos.x, pos.y));
+            if let Some(color) = self.cursor_color(pos) {
+                ui.horizontal(|ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+                    ui.painter().rect_filled(rect, 2.0, color);
+                    ui.label(format!(
+                        "#{:02X}{:02X}{:02X}",
+                        color.r(),
+                        color.g(),
+                        color.b()
+                    ));
+                });
+            }
+        }
+    }
+
+    /// The composed color under a document-space point, when the cached
+    /// raster and its CPU pixels still belong together.
+    pub(crate) fn cursor_color(&self, pos: Pos2) -> Option<Color32> {
+        let (texture, _) = self.raster.as_ref()?;
+        let (cpu_texture, pixels, width, height) = self.raster_cpu.as_ref()?;
+        if texture.id() != cpu_texture.id() {
+            return None;
+        }
+        sample_raster_pixel(pixels, *width, *height, self.raster_scale, pos)
     }
 
     /// Right panel: the align/distribute group, then properties of the
@@ -6045,5 +6073,110 @@ impl Shell {
                 );
             }
         }
+    }
+}
+
+/// Sample a premultiplied RGBA raster at a document-space point. The
+/// compositor stores premultiplied alpha, so the color is unmultiplied
+/// for display.
+pub(crate) fn sample_raster_pixel(
+    pixels: &[u8],
+    width: usize,
+    height: usize,
+    scale: f64,
+    pos: Pos2,
+) -> Option<Color32> {
+    if scale <= 0.0 || width == 0 || height == 0 {
+        return None;
+    }
+    let x = (f64::from(pos.x) * scale).floor();
+    let y = (f64::from(pos.y) * scale).floor();
+    if x < 0.0 || y < 0.0 {
+        return None;
+    }
+    let (x, y) = (x as usize, y as usize);
+    if x >= width || y >= height {
+        return None;
+    }
+    let index = (y * width + x) * 4;
+    let px = pixels.get(index..index + 4)?;
+    let alpha = px[3];
+    if alpha == 0 {
+        return Some(Color32::TRANSPARENT);
+    }
+    let unmultiply = |channel: u8| ((u16::from(channel) * 255) / u16::from(alpha)).min(255) as u8;
+    Some(Color32::from_rgba_unmultiplied(
+        unmultiply(px[0]),
+        unmultiply(px[1]),
+        unmultiply(px[2]),
+        alpha,
+    ))
+}
+
+#[cfg(test)]
+mod raster_sample_tests {
+    use super::sample_raster_pixel;
+    use egui::{Color32, Pos2};
+
+    /// 2×2 premultiplied RGBA: red, green, half-alpha blue, transparent.
+    fn pixels() -> Vec<u8> {
+        vec![
+            255, 0, 0, 255, // (0,0) opaque red
+            0, 255, 0, 255, // (1,0) opaque green
+            0, 0, 128, 128, // (0,1) 50% blue, premultiplied
+            0, 0, 0, 0, // (1,1) transparent
+        ]
+    }
+
+    #[test]
+    fn samples_the_pixel_under_the_point_at_scale_one() {
+        let pixels = pixels();
+        assert_eq!(
+            sample_raster_pixel(&pixels, 2, 2, 1.0, Pos2::new(0.2, 0.2)),
+            Some(Color32::RED)
+        );
+        assert_eq!(
+            sample_raster_pixel(&pixels, 2, 2, 1.0, Pos2::new(1.2, 0.2)),
+            Some(Color32::GREEN)
+        );
+        assert_eq!(
+            sample_raster_pixel(&pixels, 2, 2, 1.0, Pos2::new(0.2, 1.2)),
+            Some(Color32::from_rgba_unmultiplied(0, 0, 255, 128)),
+            "premultiplied alpha must be undone for display"
+        );
+        assert_eq!(
+            sample_raster_pixel(&pixels, 2, 2, 1.0, Pos2::new(1.2, 1.2)),
+            Some(Color32::TRANSPARENT)
+        );
+    }
+
+    #[test]
+    fn honours_the_render_scale() {
+        // At 2×, document x 0.6 lands in raster column 1.
+        assert_eq!(
+            sample_raster_pixel(&pixels(), 2, 2, 2.0, Pos2::new(0.6, 0.1)),
+            Some(Color32::GREEN)
+        );
+    }
+
+    #[test]
+    fn rejects_points_outside_the_raster() {
+        let pixels = pixels();
+        assert_eq!(
+            sample_raster_pixel(&pixels, 2, 2, 1.0, Pos2::new(-0.1, 0.0)),
+            None
+        );
+        assert_eq!(
+            sample_raster_pixel(&pixels, 2, 2, 1.0, Pos2::new(2.0, 0.0)),
+            None
+        );
+        assert_eq!(
+            sample_raster_pixel(&pixels, 2, 2, 0.0, Pos2::new(0.0, 0.0)),
+            None
+        );
+        assert_eq!(
+            sample_raster_pixel(&[], 0, 0, 1.0, Pos2::new(0.0, 0.0)),
+            None
+        );
     }
 }

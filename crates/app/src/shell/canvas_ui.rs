@@ -585,11 +585,15 @@ impl Shell {
                 };
                 match result {
                     Ok(rendered) => {
-                        let image = ColorImage::from_rgba_premultiplied(
-                            [rendered.width as usize, rendered.height as usize],
-                            &rendered.pixels,
-                        );
+                        let width = rendered.width as usize;
+                        let height = rendered.height as usize;
+                        // Move the CPU pixels instead of copying them: the
+                        // Info panel samples this buffer for the color under
+                        // the cursor.
+                        let pixels = rendered.pixels;
+                        let image = ColorImage::from_rgba_premultiplied([width, height], &pixels);
                         let texture = ui.ctx().load_texture("page", image, TextureOptions::LINEAR);
+                        self.raster_cpu = Some((texture.clone(), pixels, width, height));
                         self.raster = Some((texture.clone(), stamp));
                         self.raster_scale = if at_one { 1.0 } else { desired_scale };
                         texture

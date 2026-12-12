@@ -23,23 +23,30 @@ fn blank(harness: &mut Harness) {
 }
 
 fn drag(harness: &mut Harness, from: Pos2, to: Pos2) {
-    harness.frame(W, H, vec![egui::Event::PointerMoved(from)]);
+    drag_path(harness, &[from, to]);
+}
+
+fn drag_path(harness: &mut Harness, points: &[Pos2]) {
+    let (first, last) = (points[0], points[points.len() - 1]);
+    harness.frame(W, H, vec![egui::Event::PointerMoved(first)]);
     harness.frame(
         W,
         H,
         vec![egui::Event::PointerButton {
-            pos: from,
+            pos: first,
             button: egui::PointerButton::Primary,
             pressed: true,
             modifiers: Modifiers::NONE,
         }],
     );
-    harness.frame(W, H, vec![egui::Event::PointerMoved(to)]);
+    for point in &points[1..] {
+        harness.frame(W, H, vec![egui::Event::PointerMoved(*point)]);
+    }
     harness.frame(
         W,
         H,
         vec![egui::Event::PointerButton {
-            pos: to,
+            pos: last,
             button: egui::PointerButton::Primary,
             pressed: false,
             modifiers: Modifiers::NONE,
@@ -432,5 +439,163 @@ fn at10_group_and_ungroup_round_trip() {
         harness.app.doc().total_objects_on_page(),
         2,
         "ungroup restores both"
+    );
+}
+
+#[test]
+fn at10_oval_marquee_selects_objects_inside_the_oval() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::OvalMarquee);
+    drag(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(700.0, 420.0),
+    );
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "oval marquee must select both objects inside the ellipse"
+    );
+}
+
+#[test]
+fn at10_lasso_selects_objects_inside_the_loop() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Lasso);
+    drag_path(
+        &mut harness,
+        &[
+            Pos2::new(500.0, 320.0),
+            Pos2::new(700.0, 320.0),
+            Pos2::new(700.0, 420.0),
+            Pos2::new(500.0, 420.0),
+            Pos2::new(500.0, 320.0),
+        ],
+    );
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "lasso must select both objects inside the loop"
+    );
+}
+
+#[test]
+fn at10_magic_wand_selects_objects_with_the_same_fill() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.fill = egui::Color32::from_rgb(200, 40, 40);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(560.0, 380.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(600.0, 340.0),
+        Pos2::new(640.0, 380.0),
+    );
+    harness.app.fill = egui::Color32::from_rgb(40, 40, 200);
+    draw_rect(
+        &mut harness,
+        Pos2::new(680.0, 340.0),
+        Pos2::new(720.0, 380.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Wand);
+    harness.click(W, H, Pos2::new(540.0, 360.0));
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "wand must select the two objects sharing the clicked fill"
+    );
+}
+
+#[test]
+fn at10_picker_samples_and_fill_paints() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let red = egui::Color32::from_rgb(220, 30, 30);
+    harness.app.fill = red;
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    harness.app.fill = egui::Color32::from_rgb(30, 30, 220);
+    harness.app.set_tool(crate::app::Tool::Picker);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    assert_eq!(harness.app.fill, red, "picker must sample the object fill");
+
+    let blue = egui::Color32::from_rgb(30, 30, 220);
+    harness.app.fill = blue;
+    harness.app.set_tool(crate::app::Tool::Fill);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("filled object selected");
+    assert_eq!(obj.fill, Some(blue), "paint bucket must apply the fill");
+}
+
+#[test]
+fn at10_gradient_tool_drag_creates_a_gradient() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Gradient);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(680.0, 420.0),
+    );
+    let obj = harness.app.selected_object().expect("gradient selected");
+    assert!(
+        matches!(obj.kind, Shape::Gradient { .. }),
+        "Gradient tool must draw a Gradient, got {:?}",
+        obj.kind
+    );
+}
+
+#[test]
+fn at10_crop_tool_resizes_the_canvas_to_the_drag() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Crop);
+    let zoom = harness.app.doc().zoom;
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let page = harness.app.doc().page();
+    assert!(
+        (page.width - 100.0 / zoom).abs() < 2.0,
+        "crop width {} should match the 100px drag at zoom {zoom}",
+        page.width
+    );
+    assert!(
+        (page.height - 80.0 / zoom).abs() < 2.0,
+        "crop height {} should match the 80px drag at zoom {zoom}",
+        page.height
     );
 }

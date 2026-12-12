@@ -162,7 +162,7 @@ Eighteen have a Window-menu row; five do not.
 | Document Library (43416, `cmd_Panels_SymLibrary`) | panel; symbol rows, enter/exit symbol | **implemented** | `S/panels.rs::library_panel` | — |
 | Color Mixer (43405) | panel; fill/stroke pickers + gradient editor | **implemented** | `S/panels.rs::fill_stroke_panel`, `S/panels.rs::gradient_editor_section` | — |
 | Swatches (43408) | panel; 6-column grid applying fill | **implemented** | `S/panels.rs::swatches_panel` | — |
-| Info (43404) | panel; canvas size, selection count, bounds — **read-only** | **partial** — CS6's Info panel is read-only too, but FireCraft's does not yet carry the per-object pixel statistics CS6 shows | `S/panels.rs::info_panel` | 22.1 |
+| Info (43404) | panel; canvas size, selection count, bounds, color under cursor — **read-only** | **implemented** — adds zoom, cursor x/y and the composed color under the cursor as a hex swatch | `S/panels.rs::info_panel`, `S/panels.rs::sample_raster_pixel` | 22.1 |
 | Auto Shapes (43422) | panel; shape gallery | **implemented** | `S/panels_web.rs::auto_shapes_panel` | — |
 | URL (43414, `cmd_Panels_URLMgr`) | panel; link + alt text, Apply | **implemented** | `S/panels_web.rs::url_panel` | — |
 | Behaviors (43413) | panel; list, Add menu, Add swap image | **implemented** | `S/panels_web.rs::behaviors_panel` | — |
