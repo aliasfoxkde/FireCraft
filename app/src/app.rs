@@ -2543,6 +2543,14 @@ impl FireCraft {
     }
 
     pub fn set_selected_slice_meta(&mut self, new_url: String, new_alt: String) {
+        let changed = match self.selected_object().map(|obj| obj.kind) {
+            Some(Shape::Slice { url, alt, .. }) => url != new_url || alt != new_alt,
+            _ => false,
+        };
+        if !changed {
+            return;
+        }
+        self.push_undo("Slice URL");
         self.with_selected_mut(|obj| {
             if let Shape::Slice { url, alt, .. } = &mut obj.kind {
                 *url = new_url;
