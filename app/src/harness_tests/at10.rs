@@ -1071,6 +1071,53 @@ fn at10_slice_url_and_behavior_panels_edit_the_slice() {
 }
 
 #[test]
+fn at10_saved_command_creates_a_slice() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    harness
+        .app
+        .execute_saved_command("Create Slice from Selection");
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        2,
+        "the saved command adds a slice next to the rect"
+    );
+    let obj = harness.app.selected_object().expect("slice selected");
+    assert!(matches!(obj.kind, Shape::Slice { .. }));
+}
+
+#[test]
+fn at10_custom_theme_applies_the_palette() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let mut palette = harness.app.palette;
+    palette.accent = egui::Color32::from_rgb(1, 2, 3);
+    harness.app.apply_custom_palette(palette);
+    assert_eq!(harness.app.palette.accent, egui::Color32::from_rgb(1, 2, 3));
+}
+
+#[test]
+fn at10_new_document_resets_the_workspace() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    harness.app.new_document(1024.0, 768.0);
+    assert_eq!(harness.app.doc().page().width, 1024.0);
+    assert_eq!(harness.app.doc().page().height, 768.0);
+    assert_eq!(harness.app.doc().total_objects_on_page(), 0);
+    assert_eq!(harness.app.doc().pages.len(), 1);
+}
+
+#[test]
 fn at10_combine_paths_union_merges_two_shapes() {
     let mut harness = Harness::new();
     blank(&mut harness);
