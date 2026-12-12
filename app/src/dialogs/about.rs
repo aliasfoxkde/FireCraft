@@ -24,7 +24,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                 "FireCraft can check GitHub Releases for a newer build.",
             );
             ui.label(
-                RichText::new(format!("FireCraft v{}", env!("CARGO_PKG_VERSION")))
+                RichText::new(format!("FireCraft v{}", crate::product_copy::display_version()))
                     .strong()
                     .color(p.accent),
             );
@@ -86,7 +86,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                 if ui.button("Copy Version Info").clicked() {
                     app.ctx.copy_text(format!(
                         "FireCraft v{} ({})",
-                        env!("CARGO_PKG_VERSION"),
+                        crate::product_copy::display_version(),
                         std::env::consts::OS
                     ));
                 }
@@ -117,7 +117,6 @@ pub fn about_dialog(app: &mut FireCraft) {
         .default_height(440.0)
         .min_height(360.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             ui.horizontal(|ui| {
                 if let Some(tex) = &app.logo_tex {
@@ -145,7 +144,7 @@ pub fn about_dialog(app: &mut FireCraft) {
                         RichText::new(format!(
                             "{} · v{} · {}",
                             crate::product_copy::ABOUT_VERSION_LABEL,
-                            env!("CARGO_PKG_VERSION"),
+                            crate::product_copy::display_version(),
                             os_label
                         ))
                         .small()

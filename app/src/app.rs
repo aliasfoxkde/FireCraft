@@ -976,7 +976,7 @@ impl FireCraft {
             pending_quit_after_save: false,
             show_quit_confirm: false,
             allow_close: false,
-            update_status: format!("Current version: v{}", env!("CARGO_PKG_VERSION")),
+            update_status: format!("Current version: v{}", crate::product_copy::display_version()),
             update_latest_version: None,
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
