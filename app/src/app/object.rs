@@ -691,6 +691,28 @@ impl FireCraft {
         self.status = "Attached text to path".to_string();
     }
 
+    /// Removes any path attachment from the selected text object.
+    pub fn detach_selected_text_from_path(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a text object first".to_string();
+            return;
+        };
+        if !obj
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, LiveEffect::TextOnPath { .. }))
+        {
+            self.status = "The selection has no path attachment".to_string();
+            return;
+        }
+        self.push_undo("Detach Text from Path");
+        self.with_selected_mut(|obj| {
+            obj.effects
+                .retain(|effect| !matches!(effect, LiveEffect::TextOnPath { .. }));
+        });
+        self.status = "Detached text from path".to_string();
+    }
+
     pub fn convert_selected_to_path(&mut self) {
         let Some(obj) = self.selected_object() else {
             return;
