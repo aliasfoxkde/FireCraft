@@ -130,6 +130,29 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
             });
+            // Session memory is only useful if it can be reviewed and pruned.
+            egui::ScrollArea::vertical()
+                .id_salt("intel_memory_list")
+                .max_height(90.0)
+                .show(ui, |ui| {
+                    let mut remove = None;
+                    for (idx, note) in app.memory_entries.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(format!("{}. {note}", idx + 1)).small());
+                            if ui
+                                .small_button("x")
+                                .on_hover_text("Forget this note")
+                                .clicked()
+                            {
+                                remove = Some(idx);
+                            }
+                        });
+                    }
+                    if let Some(idx) = remove {
+                        app.memory_entries.remove(idx);
+                        app.status = "Forgot an Intelligence memory note".to_string();
+                    }
+                });
         }
         2 => {
             // Third-Party MCP Tools & Opt-In Local HTTP API + Interactive Webhook Docs
@@ -150,7 +173,17 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .desired_width(120.0),
                 );
                 if ui.small_button("Regen").clicked() {
-                    let seed = app.frames as u64 + 17;
+                    let frames = app.frames as u64;
+                    // Real entropy, not the frame counter: the token must not be
+                    // guessable from observable state.
+                    #[cfg(target_arch = "wasm32")]
+                    let seed = (js_sys::Date::now() as u64) ^ frames.rotate_left(17);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    let seed = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_nanos() as u64)
+                        .unwrap_or(0)
+                        ^ frames.rotate_left(17);
                     app.api_config.regenerate_token(seed);
                     app.status = "Generated new API Bearer token".to_string();
                 }
@@ -194,6 +227,27 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
             });
+            // Added servers must be visible and removable, not just counted.
+            let mut remove_server = None;
+            for (idx, (name, endpoint, enabled)) in
+                app.mcp_third_party_servers.iter_mut().enumerate()
+            {
+                ui.horizontal(|ui| {
+                    ui.checkbox(enabled, name.as_str());
+                    ui.label(RichText::new(endpoint.as_str()).small().color(p.text_dim));
+                    if ui
+                        .small_button("x")
+                        .on_hover_text("Remove this MCP server")
+                        .clicked()
+                    {
+                        remove_server = Some(idx);
+                    }
+                });
+            }
+            if let Some(idx) = remove_server {
+                app.mcp_third_party_servers.remove(idx);
+                app.status = "Removed a third-party MCP server".to_string();
+            }
         }
         3 => {
             // SDK Documentation & Code Reference
