@@ -648,8 +648,10 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     app.doc_mut().page_mut().sync_state();
                                     app.doc_mut().dirty = true;
                                 }
-                                let (sw_r, _) =
-                                    ui.allocate_exact_size(Vec2::new(LAYERS_ICON_W, 10.0), Sense::hover());
+                                let (sw_r, _) = ui.allocate_exact_size(
+                                    Vec2::new(LAYERS_ICON_W, LAYERS_ICON_W),
+                                    Sense::hover(),
+                                );
                                 let sw_col = obj
                                     .fill
                                     .or(obj.stroke)
