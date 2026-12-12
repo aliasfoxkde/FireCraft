@@ -2597,14 +2597,36 @@ fn draw_obj(
             } else {
                 Color32::TRANSPARENT
             };
-            let galley = painter.text(p, text_align, text, font_id, text_col);
-            if obj.text_style.underline && !text.is_empty() {
-                let y_line = galley.bottom() - (size * zoom * 0.08).max(1.0);
-                let u_stroke = Stroke::new((size * zoom * 0.06).max(1.0), text_col);
-                painter.line_segment(
-                    [pos2(galley.left(), y_line), pos2(galley.right(), y_line)],
-                    u_stroke,
+            let path_attachment = obj.effects.iter().find_map(|effect| match effect {
+                LiveEffect::TextOnPath {
+                    points,
+                    offset,
+                    enabled: true,
+                } => Some((points.clone(), *offset)),
+                _ => None,
+            });
+            if let Some((points, offset)) = path_attachment {
+                crate::text_on_path::paint_text_on_path(
+                    &app.ctx,
+                    painter,
+                    &points,
+                    origin,
+                    zoom,
+                    text,
+                    font_id,
+                    text_col,
+                    offset,
                 );
+            } else {
+                let galley = painter.text(p, text_align, text, font_id, text_col);
+                if obj.text_style.underline && !text.is_empty() {
+                    let y_line = galley.bottom() - (size * zoom * 0.08).max(1.0);
+                    let u_stroke = Stroke::new((size * zoom * 0.06).max(1.0), text_col);
+                    painter.line_segment(
+                        [pos2(galley.left(), y_line), pos2(galley.right(), y_line)],
+                        u_stroke,
+                    );
+                }
             }
         }
         Shape::Gradient {

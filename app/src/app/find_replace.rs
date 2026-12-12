@@ -220,7 +220,8 @@ fn effect_has_color(effect: &LiveEffect, color: Color32) -> bool {
         LiveEffect::GaussianBlur { .. }
         | LiveEffect::ColorAdjust { .. }
         | LiveEffect::Levels { .. }
-        | LiveEffect::Curves { .. } => false,
+        | LiveEffect::Curves { .. }
+        | LiveEffect::TextOnPath { .. } => false,
     }
 }
 
@@ -275,7 +276,8 @@ fn replace_effect_colors(
             LiveEffect::GaussianBlur { .. }
             | LiveEffect::ColorAdjust { .. }
             | LiveEffect::Levels { .. }
-            | LiveEffect::Curves { .. } => {}
+            | LiveEffect::Curves { .. }
+            | LiveEffect::TextOnPath { .. } => {}
         }
     }
     count

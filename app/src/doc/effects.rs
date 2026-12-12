@@ -1,4 +1,4 @@
-use eframe::egui::Color32;
+use eframe::egui::{Color32, Vec2};
 use serde::{Deserialize, Serialize};
 
 /// Live non-destructive effects attached to an object (Fireworks CS6 Live Filters).
@@ -49,6 +49,12 @@ pub enum LiveEffect {
         points: Vec<(f32, f32)>,
         enabled: bool,
     },
+    /// Renders the text object's glyphs along a snapshot of a path.
+    TextOnPath {
+        points: Vec<Vec2>,
+        offset: f32,
+        enabled: bool,
+    },
 }
 
 impl LiveEffect {
@@ -63,6 +69,7 @@ impl LiveEffect {
             LiveEffect::ColorAdjust { .. } => "Brightness/Contrast",
             LiveEffect::Levels { .. } => "Levels",
             LiveEffect::Curves { .. } => "Curves",
+            LiveEffect::TextOnPath { .. } => "Text on Path",
         }
     }
 
@@ -75,7 +82,8 @@ impl LiveEffect {
             | LiveEffect::GaussianBlur { enabled, .. }
             | LiveEffect::ColorAdjust { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
-            | LiveEffect::Curves { enabled, .. } => *enabled,
+            | LiveEffect::Curves { enabled, .. }
+            | LiveEffect::TextOnPath { enabled, .. } => *enabled,
         }
     }
 
@@ -88,7 +96,8 @@ impl LiveEffect {
             | LiveEffect::GaussianBlur { enabled, .. }
             | LiveEffect::ColorAdjust { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
-            | LiveEffect::Curves { enabled, .. } => *enabled = val,
+            | LiveEffect::Curves { enabled, .. }
+            | LiveEffect::TextOnPath { enabled, .. } => *enabled = val,
         }
     }
 
@@ -163,6 +172,9 @@ impl LiveEffect {
             }
             LiveEffect::Bevel { width, .. } => format!("width {width:.0}"),
             LiveEffect::GaussianBlur { radius, .. } => format!("radius {radius:.1}"),
+            LiveEffect::TextOnPath {
+                points, offset, ..
+            } => format!("{} point(s) · offset {offset:.0}", points.len()),
             LiveEffect::Curves { points, .. } => format!("{} point(s)", points.len()),
             LiveEffect::Levels {
                 black,

@@ -643,6 +643,54 @@ impl FireCraft {
         self.status = format!("Applied Combine Paths: {op}");
     }
 
+    /// Attaches the selected text object to the selected path (Text > Attach to Path).
+    pub fn attach_selected_text_to_path(&mut self) {
+        let layer = self.selected_layer;
+        let mut indices: Vec<usize> = if self.selected_set.is_empty() {
+            self.selected.into_iter().collect()
+        } else {
+            self.selected_set.clone()
+        };
+        indices.sort_unstable();
+        let Some(objects) = self.doc().page().layers.get(layer).map(|l| &l.objects) else {
+            return;
+        };
+        let text_idx = indices.iter().copied().find(|&index| {
+            matches!(
+                objects.get(index).map(|o| &o.kind),
+                Some(Shape::Text { .. })
+            )
+        });
+        let path_points = indices.iter().find_map(|&index| {
+            match objects.get(index).map(|o| &o.kind) {
+                Some(Shape::Path { points, .. }) => Some(points.clone()),
+                _ => None,
+            }
+        });
+        let (Some(text_idx), Some(points)) = (text_idx, path_points) else {
+            self.status = "Select a text object and a vector path to attach".to_string();
+            return;
+        };
+        self.push_undo("Attach Text to Path");
+        if let Some(obj) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(text_idx))
+        {
+            obj.effects.push(LiveEffect::TextOnPath {
+                points,
+                offset: 0.0,
+                enabled: true,
+            });
+        }
+        self.selected = Some(text_idx);
+        self.selected_set.clear();
+        self.selected_path_nodes.clear();
+        self.status = "Attached text to path".to_string();
+    }
+
     pub fn convert_selected_to_path(&mut self) {
         let Some(obj) = self.selected_object() else {
             return;

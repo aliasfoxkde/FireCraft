@@ -1413,6 +1413,15 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
         }
     });
+    if nav.row(
+        ui,
+        p,
+        app.selected.is_some() || !app.selected_set.is_empty(),
+        "Attach Text to Path",
+        "",
+    ) {
+        app.attach_selected_text_to_path();
+    }
     ui.separator();
     if nav.row(ui, p, true, "Bold", "Ctrl+B") {
         app.toggle_selected_text_bold();

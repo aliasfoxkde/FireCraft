@@ -1300,6 +1300,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                             )
                                                                             .changed();
                                                                     }
+                                                                    LiveEffect::TextOnPath {
+                                                                        offset,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    offset,
+                                                                                    0.0..=2000.0,
+                                                                                )
+                                                                                .text("Offset"),
+                                                                            )
+                                                                            .changed();
+                                                                    }
                                                                     LiveEffect::Curves {
                                                                         points,
                                                                         ..
