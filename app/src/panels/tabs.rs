@@ -743,13 +743,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 let is_web =
                                     app.doc().page().layers[app.selected_layer].is_web_layer;
                                 if !is_web {
-                                    app.push_undo("Delete Layer");
-                                    let sel_layer = app.selected_layer;
-                                    app.doc_mut().page_mut().layers.remove(sel_layer);
-                                    app.selected_layer = app.selected_layer.saturating_sub(1);
-                                    app.clear_selection();
-                                    app.doc_mut().page_mut().sync_state();
-                                    app.doc_mut().dirty = true;
+                                    app.delete_layer_at(app.selected_layer);
                                 } else {
                                     app.status = "Web Layer cannot be deleted".to_string();
                                 }

@@ -157,3 +157,25 @@ fn moving_an_object_reorders_within_its_layer() {
     app.move_object(layer, 0, 0); // no-op
     assert_eq!(app.selected, Some(1));
 }
+
+#[test]
+fn deleting_a_parent_layer_reparents_its_sublayers() {
+    let mut app = FireCraft::new(None);
+    app.selected_layer = 0;
+    app.add_sublayer();
+    let child = app.selected_layer;
+    assert_eq!(app.doc().page().layers[child].parent, Some(0));
+    app.delete_layer_at(0);
+    assert_eq!(app.doc().page().layers[child - 1].parent, None);
+}
+
+#[test]
+fn moving_a_layer_remaps_sublayer_parent_indices() {
+    let mut app = FireCraft::new(None);
+    app.selected_layer = 0;
+    app.add_sublayer();
+    let child = app.selected_layer;
+    assert_eq!(app.doc().page().layers[child].parent, Some(0));
+    app.move_layer(0, 1);
+    assert_eq!(app.doc().page().layers[child].parent, Some(1));
+}

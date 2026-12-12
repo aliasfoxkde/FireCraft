@@ -450,6 +450,24 @@ pub fn layer_depth(layers: &[Layer], index: usize) -> usize {
     depth
 }
 
+/// Clears parent links that point at the layer itself or form a cycle, so the
+/// tree stays finite after reorders and deletions.
+pub fn sanitize_layer_parents(layers: &mut [Layer]) {
+    let len = layers.len();
+    for index in 0..len {
+        let mut current = layers[index].parent;
+        let mut guard = 0usize;
+        while let Some(parent) = current {
+            if parent >= len || parent == index || guard >= len {
+                layers[index].parent = None;
+                break;
+            }
+            current = layers[parent].parent;
+            guard += 1;
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct AnimationState {
     pub name: String,

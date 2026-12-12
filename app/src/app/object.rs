@@ -1464,6 +1464,38 @@ impl FireCraft {
         }
     }
 
+    /// Deletes a layer, reparenting its sublayers to its own parent and keeping
+    /// the remaining parent indices valid.
+    pub fn delete_layer_at(&mut self, index: usize) {
+        let count = self.doc().page().layers.len();
+        if index >= count || count <= 1 {
+            return;
+        }
+        if self.doc().page().layers[index].is_web_layer {
+            self.status = "Web Layer cannot be deleted".to_string();
+            return;
+        }
+        self.push_undo("Delete Layer");
+        {
+            let page = self.doc_mut().page_mut();
+            let inherited = page.layers[index].parent;
+            page.layers.remove(index);
+            for layer in page.layers.iter_mut() {
+                layer.parent = match layer.parent {
+                    Some(parent) if parent == index => inherited,
+                    Some(parent) if parent > index => Some(parent - 1),
+                    other => other,
+                };
+            }
+            crate::doc::sanitize_layer_parents(&mut page.layers);
+            page.sync_state();
+        }
+        self.selected_layer = index.saturating_sub(1);
+        self.clear_selection();
+        self.doc_mut().dirty = true;
+        self.status = "Deleted layer".to_string();
+    }
+
     /// Moves an object inside a layer to another index in one undoable step.
     pub fn move_object(&mut self, layer: usize, from: usize, to: usize) {
         let count = self
@@ -1500,6 +1532,22 @@ impl FireCraft {
             let page = self.doc_mut().page_mut();
             let layer = page.layers.remove(from);
             page.layers.insert(to, layer);
+            // Parent links are indices: remap them through the same permutation.
+            let remap = |index: usize| -> usize {
+                if index == from {
+                    to
+                } else if from < to && index > from && index <= to {
+                    index - 1
+                } else if to < from && index >= to && index < from {
+                    index + 1
+                } else {
+                    index
+                }
+            };
+            for layer in page.layers.iter_mut() {
+                layer.parent = layer.parent.map(remap);
+            }
+            crate::doc::sanitize_layer_parents(&mut page.layers);
             page.sync_state();
         }
         self.doc_mut().dirty = true;
