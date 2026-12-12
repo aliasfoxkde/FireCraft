@@ -210,6 +210,7 @@ pub(crate) fn dialog_action_bar(
     });
 
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
         for (idx, spec) in buttons.iter().enumerate() {
             if spec.right_aligned {
                 continue;
