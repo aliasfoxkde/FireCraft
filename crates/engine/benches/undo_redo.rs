@@ -60,5 +60,10 @@ fn bench_undo_redo_cycle(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, bench_record, bench_transaction, bench_undo_redo_cycle);
+criterion_group!(
+    benches,
+    bench_record,
+    bench_transaction,
+    bench_undo_redo_cycle
+);
 criterion_main!(benches);

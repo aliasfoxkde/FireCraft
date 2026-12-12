@@ -23,10 +23,7 @@ fn bench_encode(c: &mut Criterion) {
     for size in [512u32, 1024] {
         let rgba = gradient(size, size);
         group.bench_function(format!("{size}x{size}"), |b| {
-            b.iter(|| {
-                fwpng::image::encode_rgba8(size, size, black_box(&rgba))
-                    .expect("encode")
-            })
+            b.iter(|| fwpng::image::encode_rgba8(size, size, black_box(&rgba)).expect("encode"))
         });
     }
     group.finish();
@@ -35,8 +32,7 @@ fn bench_encode(c: &mut Criterion) {
 fn bench_decode(c: &mut Criterion) {
     let mut group = c.benchmark_group("decode_standard_rgba8");
     for size in [512u32, 1024] {
-        let png =
-            fwpng::image::encode_rgba8(size, size, &gradient(size, size)).expect("encode");
+        let png = fwpng::image::encode_rgba8(size, size, &gradient(size, size)).expect("encode");
         group.bench_function(format!("{size}x{size}"), |b| {
             b.iter(|| fwpng::image::decode_standard_rgba8(black_box(&png)).expect("decode"))
         });
