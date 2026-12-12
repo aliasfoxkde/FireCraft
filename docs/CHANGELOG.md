@@ -1333,6 +1333,8 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **app**: show page and zoom in the document inspector (1996a2b5)
+- **app**: show the color under the cursor in the Info panel (12d73961)
 - **app**: configure primary and secondary browsers for preview (b245016b)
 - **ui,svg,api**: dialog mnemonics/arrows, full SVG paths, 2-col panel grouping, command parity (49a0a0ec)
 - **gradient,wasm**: multi-stop gradient controls and mobile HTML preview fix (0b45e9de)
@@ -1376,6 +1378,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **app**: rotate the canvas from Ctrl+9 and Ctrl+7, verify the menu bar (480b22f7)
 - **app**: bind advertised menu shortcuts and separate trim from fit canvas (b6d4f00a)
 - **ui**: polish menus, context menu, rulers, panel scroll, and restore Intelligence tab (fa9ebc0f)
 - **ui**: collapse stray blank tabs on startup restore and template load (bb9ede0b)
@@ -1424,6 +1427,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **attribution**: add OFL rows and adjacent license for bundled UI fonts (4d6a2c83)
 - **audit**: record the AT-10 visual evidence slice (c318de97)
 - **release**: v0.3.19 release notes (a0c14133)
 - **audit**: MS-01 baseline receipt and ownership map (c232346d)
@@ -1464,6 +1468,23 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: verify scale and the optimize quality setting (33ca534e)
+- **app**: verify panel toggles, document tabs and repeat (65ef4519)
+- **app**: verify HTML setup options and dirty-tab close (59074de3)
+- **app**: verify quit confirmation and page setup (01a5e1a0)
+- **app**: verify the raster, SVG and HTML export formats (0a59febf)
+- **app**: verify sharpen and the PNG save/open round trip (e72810ec)
+- **app**: verify the knife tool (1c5d59c1)
+- **app**: verify saved commands, custom theme and new document (31507294)
+- **app**: verify path union and the command palette (c64cb4a4)
+- **app**: verify CSS panel and Common Library widgets (4c434683)
+- **app**: verify slice URL, behaviors and special characters (d4aa46dc)
+- **app**: verify auto shapes, symbol library and styles (bd6d9cbe)
+- **app**: verify blur and rubber stamp (dcb3ea68)
+- **app**: verify freeform paths and red-eye removal (3c187f5b)
+- **app**: verify fit, replace-color and dodge/burn (4c77b6a3)
+- **app**: verify bitmap tools, canvas anchoring and panel adds (17d260a6)
+- **app**: extend the AT-10 functional slice to fourteen features (d6d870c2)
 - **app**: verify nine core tools end-to-end and correct the group parity row (39187e91)
 - **formats**: add standalone iTXt corpus, field mapper, and overflow guard (CT-21..CT-23) (50305024)
 - **app**: the Optimize preview is the export, byte for byte (#156) (978215e)
@@ -1504,6 +1525,7 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **docs**: regenerate CHANGELOG after the audit-parity commits (8406e416)
 - **docs**: regenerate CHANGELOG from the conventional-commit log (b94d3beb)
 - **release**: prepare v0.3.19 (4bce3c33)
 - **fmt**: rustfmt pass over app/ with pinned 1.99.1 toolchain (ef356349)
