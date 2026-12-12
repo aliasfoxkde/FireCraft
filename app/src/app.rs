@@ -446,6 +446,17 @@ pub struct BitmapSelection {
     pub outline: BitmapSelectionOutline,
 }
 
+/// Snapshot of the full selection state for Select > Save/Restore Selection.
+#[derive(Clone, Debug, Default)]
+pub struct SavedSelection {
+    pub selected: Option<usize>,
+    pub selected_set: Vec<usize>,
+    pub selected_layer: usize,
+    pub selected_extra_layers: Vec<(usize, usize)>,
+    pub selected_path_nodes: Vec<usize>,
+    pub bitmap_selection: Option<BitmapSelection>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PaperSize {
     #[default]
@@ -768,6 +779,8 @@ pub struct FireCraft {
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
     /// Selected stop index in the Properties inspector gradient ramp editor.
+    /// Last selection saved with Select > Save Selection.
+    pub saved_selection: Option<SavedSelection>,
     pub selected_gradient_stop: usize,
     pub last_effect: Option<LiveEffect>,
     pub ai_base_url: String,
@@ -1028,6 +1041,7 @@ impl FireCraft {
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
             bitmap_selection: None,
+            saved_selection: None,
             selected_gradient_stop: 0,
             last_effect: None,
             ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")

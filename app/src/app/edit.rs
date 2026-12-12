@@ -738,6 +738,34 @@ impl FireCraft {
         self.status = format!("Pasted bitmap image ({width:.0}×{height:.0} px) from clipboard");
     }
 
+    /// Snapshots the whole selection (objects, layers, path nodes, bitmap marquee).
+    pub fn save_selection(&mut self) {
+        self.saved_selection = Some(SavedSelection {
+            selected: self.selected,
+            selected_set: self.selected_set.clone(),
+            selected_layer: self.selected_layer,
+            selected_extra_layers: self.selected_extra_layers.clone(),
+            selected_path_nodes: self.selected_path_nodes.clone(),
+            bitmap_selection: self.bitmap_selection.clone(),
+        });
+        self.status = "Selection saved".to_string();
+    }
+
+    /// Restores the selection saved by [`Self::save_selection`].
+    pub fn restore_selection(&mut self) {
+        let Some(saved) = self.saved_selection.clone() else {
+            self.status = "No saved selection to restore".to_string();
+            return;
+        };
+        self.selected = saved.selected;
+        self.selected_set = saved.selected_set;
+        self.selected_layer = saved.selected_layer;
+        self.selected_extra_layers = saved.selected_extra_layers;
+        self.selected_path_nodes = saved.selected_path_nodes;
+        self.bitmap_selection = saved.bitmap_selection;
+        self.status = "Selection restored".to_string();
+    }
+
     pub fn select_all(&mut self) {
         self.selected_extra_layers.clear();
         let mut total = 0usize;

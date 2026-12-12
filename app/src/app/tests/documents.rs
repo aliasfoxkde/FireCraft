@@ -159,6 +159,21 @@ fn moving_an_object_reorders_within_its_layer() {
 }
 
 #[test]
+fn save_and_restore_selection_round_trips() {
+    let mut app = FireCraft::new(None);
+    app.load_demo_showcase();
+    let layer = app.selected_layer;
+    app.select_single(Some(0));
+    app.save_selection();
+    app.clear_selection();
+    assert!(app.selected.is_none());
+    assert_eq!(app.saved_selection.as_ref().map(|s| s.selected), Some(Some(0)));
+    app.restore_selection();
+    assert_eq!(app.selected, Some(0));
+    assert_eq!(app.selected_layer, layer);
+}
+
+#[test]
 fn hiding_and_showing_objects_round_trips_visibility() {
     let mut app = FireCraft::new(None);
     app.load_demo_showcase();

@@ -1102,6 +1102,12 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
         app.select_inverse();
     }
+    if nav.row(ui, p, true, "Save Selection", "") {
+        app.save_selection();
+    }
+    if nav.row(ui, p, app.saved_selection.is_some(), "Restore Selection", "") {
+        app.restore_selection();
+    }
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
         app.add_live_effect(LiveEffect::GaussianBlur {
             radius: 3.0,
