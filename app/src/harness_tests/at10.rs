@@ -1320,6 +1320,57 @@ fn at10_sharpen_changes_bitmap_pixels() {
 }
 
 #[test]
+fn at10_scale_grows_the_selection_about_its_center() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let (lo, hi) = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.bounds())
+        .expect("rect bounds");
+    let center = (lo + hi) * 0.5;
+    harness.app.scale_selected(2.0);
+    let (lo2, hi2) = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.bounds())
+        .expect("scaled bounds");
+    assert!(((hi2.x - lo2.x) - (hi.x - lo.x) * 2.0).abs() < 0.01);
+    assert!(((hi2.y - lo2.y) - (hi.y - lo.y) * 2.0).abs() < 0.01);
+    assert!(
+        ((lo2 + hi2) * 0.5 - center).length() < 0.01,
+        "scaling keeps the center fixed"
+    );
+}
+
+#[test]
+fn at10_optimize_quality_changes_the_exported_size() {
+    let dir = std::env::temp_dir().join(format!("firecraft-at10-opt-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let mut harness = Harness::new();
+    harness.app.doc_mut().optimize.quality = 90;
+    let high = dir.join("high.jpg");
+    harness.app.export_to(&high).expect("high-quality export");
+    let high_size = std::fs::metadata(&high).expect("high metadata").len();
+    harness.app.doc_mut().optimize.quality = 10;
+    let low = dir.join("low.jpg");
+    harness.app.export_to(&low).expect("low-quality export");
+    let low_size = std::fs::metadata(&low).expect("low metadata").len();
+    assert!(
+        low_size < high_size,
+        "JPEG quality 10 ({low_size} B) must be smaller than 90 ({high_size} B)"
+    );
+    let _ = std::fs::remove_file(&high);
+    let _ = std::fs::remove_file(&low);
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
 fn at10_panel_visibility_toggles() {
     let mut harness = Harness::new();
     blank(&mut harness);
