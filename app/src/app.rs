@@ -6877,6 +6877,11 @@ fn ai_extract_content(json: &str) -> Option<String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn open_in_default_app(path: &std::path::Path) {
+    // Tests must never launch the user's browser: the menu harness triggers every
+    // row, including File > Preview in Browser.
+    if cfg!(test) {
+        return;
+    }
     #[cfg(target_os = "windows")]
     {
         let _ = std::process::Command::new("cmd")
