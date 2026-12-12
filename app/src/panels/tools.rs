@@ -78,14 +78,11 @@ static SECTIONS: &[ToolSection] = &[
                     "Mirror — flip selected raster or vector object (Shift: vertical, drag axis)",
                 )],
             },
-            ToolGroup {
-                name: "Crop",
-                members: &[spec(
-                    icons::Icon::Crop,
-                    Tool::Crop,
-                    "Crop (C) — drag to crop the canvas",
-                )],
-            },
+        ],
+    },
+    ToolSection {
+        name: "BITMAP",
+        groups: &[
             ToolGroup {
                 name: "Marquee",
                 members: &[
@@ -98,14 +95,17 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Lasso, Tool::Lasso, "Lasso Select (L)")],
             },
             ToolGroup {
+                name: "Crop",
+                members: &[spec(
+                    icons::Icon::Crop,
+                    Tool::Crop,
+                    "Crop (C) — drag to crop the canvas",
+                )],
+            },
+            ToolGroup {
                 name: "Magic Wand",
                 members: &[spec(icons::Icon::Wand, Tool::Wand, "Magic Wand (W)")],
             },
-        ],
-    },
-    ToolSection {
-        name: "BITMAP",
-        groups: &[
             ToolGroup {
                 name: "Brush",
                 members: &[spec(icons::Icon::Brush, Tool::Brush, "Brush (B)")],
