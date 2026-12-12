@@ -331,6 +331,13 @@ thread_local! {
     static HOST_NOTIFICATIONS: std::cell::RefCell<Vec<host_client::HostNotification>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+thread_local! {
+    /// The embedding host's origin, learned from the first inbound message's
+    /// `event.origin`. A cross-origin parent refuses `parent.location()`, so
+    /// the inbound event is the only readable source of the reply target.
+    static HOST_ORIGIN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
 /// The host window this app runs against, or `None` in standalone mode.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn host_parent_window() -> Option<web_sys::Window> {
@@ -371,17 +378,13 @@ pub(crate) fn take_host_notifications() -> Vec<host_client::HostNotification> {
     HOST_NOTIFICATIONS.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
 }
 
-/// The origin of the embedding host, used as the postMessage target. Refuses to
-/// send when the origin is unknown or opaque ("null") — the reply carries document
-/// bytes, so it must never leak to an unpinned origin.
+/// The origin to address the parent window with, learned from the first
+/// inbound `event.origin`. Reading `parent.location()` is not an option: a
+/// cross-origin parent throws on that getter, and in wasm a thrown getter is
+/// a panic. `None` means no origin is known yet (nothing inbound has arrived).
 #[cfg(target_arch = "wasm32")]
-fn host_target_origin(parent: &web_sys::Window) -> Option<String> {
-    let location = parent.location();
-    let origin = location.origin().ok()?;
-    if origin.is_empty() || origin == "null" {
-        return None;
-    }
-    Some(origin)
+fn host_target_origin() -> Option<String> {
+    HOST_ORIGIN.with(|cache| cache.borrow().clone())
 }
 
 /// Build a plain-object message for postMessage and tag it with the app source marker.
@@ -416,7 +419,9 @@ pub(crate) fn post_host_reply(reply: &host_client::HostReply) {
     if let Some(bytes) = &reply.bytes {
         fields.push(("bytes", js_sys::Uint8Array::from(bytes.as_slice()).into()));
     }
-    let Some(origin) = host_target_origin(&parent) else {
+    let Some(origin) =
+        host_client::reply_target_origin(host_target_origin().as_deref(), reply.bytes.is_some())
+    else {
         return;
     };
     let _ = parent.post_message(&host_message(&fields), &origin);
@@ -447,7 +452,10 @@ pub(crate) fn post_host_notification(notification: &host_client::HostNotificatio
     if let Some(bytes) = &notification.bytes {
         fields.push(("bytes", js_sys::Uint8Array::from(bytes.as_slice()).into()));
     }
-    let Some(origin) = host_target_origin(&parent) else {
+    let Some(origin) = host_client::reply_target_origin(
+        host_target_origin().as_deref(),
+        notification.bytes.is_some(),
+    ) else {
         return;
     };
     let _ = parent.post_message(&host_message(&fields), &origin);
@@ -478,6 +486,17 @@ fn install_host_listener() {
             let Some(source) = event.source() else { return };
             if source != parent.clone().into() {
                 return;
+            }
+            // Learn the host's origin for replies: cross-origin parents
+            // refuse `parent.location()`, and the event carries the truth.
+            let origin = event.origin();
+            if !origin.is_empty() && origin != "null" {
+                HOST_ORIGIN.with(|cache| {
+                    let mut cache = cache.borrow_mut();
+                    if cache.is_none() {
+                        *cache = Some(origin);
+                    }
+                });
             }
             let data = event.data();
             // Bare ArrayBuffer shorthand: "load these bytes as the document".
@@ -682,6 +701,9 @@ fn main() {
                     install_browser_image_paste(cc.egui_ctx.clone());
                     install_beforeunload_guard();
                     install_host_listener();
+                    // The documented startup notification: the host hears
+                    // `ready` without having to ping first (issue #248).
+                    queue_host_notification(host_client::HostNotification::ready());
                     let mut fc = app::FireCraft::new(None);
                     if crate::persistence::restore(&mut fc) {
                         fc.show_welcome = false;

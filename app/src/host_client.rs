@@ -375,6 +375,18 @@ impl HostNotification {
     }
 }
 
+/// The postMessage target origin for an outbound message. A message carrying
+/// document bytes must never leave for an unpinned origin; an inert message
+/// (status flags, errors) may fall back to the wildcard when the host origin
+/// is not yet known — a cross-origin parent refuses `parent.location()`.
+pub fn reply_target_origin(pinned: Option<&str>, carries_bytes: bool) -> Option<String> {
+    match pinned {
+        Some(origin) => Some(origin.to_owned()),
+        None if !carries_bytes => Some("*".to_owned()),
+        None => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -563,6 +575,24 @@ mod tests {
             HostNotificationType::Document
         );
         assert!(HostNotification::export_png().bytes.is_none());
+    }
+
+    #[test]
+    fn a_pinned_origin_always_wins() {
+        assert_eq!(
+            reply_target_origin(Some("https://host.example"), true).as_deref(),
+            Some("https://host.example")
+        );
+        assert_eq!(
+            reply_target_origin(Some("https://host.example"), false).as_deref(),
+            Some("https://host.example")
+        );
+    }
+
+    #[test]
+    fn an_unpinned_origin_gets_the_wildcard_only_for_inert_messages() {
+        assert_eq!(reply_target_origin(None, false).as_deref(), Some("*"));
+        assert_eq!(reply_target_origin(None, true), None);
     }
 
     #[test]
