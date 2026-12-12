@@ -640,3 +640,132 @@ fn at10_slice_and_hotspot_tools_create_web_objects() {
         "the Hotspot tool must mark the object as a hotspot"
     );
 }
+
+/// Sum of the alpha channel over every bitmap object on the page.
+fn bitmap_alpha(harness: &Harness) -> (u64, u8) {
+    let mut sum = 0u64;
+    let mut max = 0u8;
+    for obj in harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+    {
+        if let Shape::Bitmap { pixels, .. } = &obj.kind {
+            for alpha in pixels.chunks_exact(4).map(|px| px[3]) {
+                sum += u64::from(alpha);
+                max = max.max(alpha);
+            }
+        }
+    }
+    (sum, max)
+}
+
+#[test]
+fn at10_brush_paints_and_eraser_clears_pixels() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.brush_size = 20.0;
+    harness.app.fill = egui::Color32::from_rgb(230, 30, 30);
+    harness.app.set_tool(crate::app::Tool::Brush);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(600.0, 360.0),
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        1,
+        "the first stroke creates one paint layer"
+    );
+    let (painted, _) = bitmap_alpha(&harness);
+    assert!(painted > 0, "the brush must leave visible pixels");
+
+    harness.app.set_tool(crate::app::Tool::Eraser);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(600.0, 360.0),
+    );
+    let (erased, _) = bitmap_alpha(&harness);
+    assert!(
+        erased < painted,
+        "the eraser must clear painted pixels: {painted} -> {erased}"
+    );
+}
+
+#[test]
+fn at10_canvas_size_keeps_the_chosen_anchor_fixed() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    let first_origin = |harness: &Harness| {
+        harness
+            .app
+            .doc()
+            .page()
+            .layers
+            .iter()
+            .flat_map(|layer| layer.objects.iter())
+            .find_map(|obj| obj.bounds())
+            .expect("rect bounds")
+            .0
+    };
+    let before = first_origin(&harness);
+    harness
+        .app
+        .resize_canvas_anchored(900.0, 700.0, crate::constants::CanvasAnchor::CENTER);
+    assert_eq!(harness.app.doc().page().width, 900.0);
+    assert_eq!(harness.app.doc().page().height, 700.0);
+    let after = first_origin(&harness);
+    // 800×600 → 900×700 centered is +100/+100 around the content: +50/+50.
+    assert!((after.x - before.x - 50.0).abs() < 0.01);
+    assert!((after.y - before.y - 50.0).abs() < 0.01);
+}
+
+#[test]
+fn at10_add_layer_page_and_state() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let layers = harness.app.doc().page().layers.len();
+    harness.app.add_layer();
+    assert_eq!(harness.app.doc().page().layers.len(), layers + 1);
+    assert_eq!(
+        harness.app.doc().page().layers[harness.app.selected_layer].name,
+        format!("Layer {}", layers + 1),
+        "the new layer becomes current"
+    );
+
+    let pages = harness.app.doc().pages.len();
+    harness.app.add_page();
+    assert_eq!(harness.app.doc().pages.len(), pages + 1);
+    assert_eq!(harness.app.doc().current_page, pages);
+
+    let states = harness.app.doc().page().states.len();
+    harness.app.add_state();
+    assert_eq!(harness.app.doc().page().states.len(), states + 1);
+}
+
+#[test]
+fn at10_pencil_draws_opaque_pixels() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.brush_size = 10.0;
+    harness.app.set_tool(crate::app::Tool::Pencil);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(620.0, 360.0),
+    );
+    let (_, max_alpha) = bitmap_alpha(&harness);
+    assert_eq!(
+        max_alpha, 255,
+        "the pencil's hard edge must be fully opaque"
+    );
+}
