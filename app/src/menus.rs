@@ -1589,6 +1589,13 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 });
                 ui.close();
             }
+            if ui.button("Curves").clicked() {
+                app.add_live_effect(LiveEffect::Curves {
+                    points: vec![(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)],
+                    enabled: true,
+                });
+                ui.close();
+            }
             ui.separator();
             if ui
                 .button("Invert")

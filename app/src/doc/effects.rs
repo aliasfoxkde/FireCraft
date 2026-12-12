@@ -45,6 +45,10 @@ pub enum LiveEffect {
         gamma: f32,
         enabled: bool,
     },
+    Curves {
+        points: Vec<(f32, f32)>,
+        enabled: bool,
+    },
 }
 
 impl LiveEffect {
@@ -58,6 +62,7 @@ impl LiveEffect {
             LiveEffect::GaussianBlur { .. } => "Gaussian Blur",
             LiveEffect::ColorAdjust { .. } => "Brightness/Contrast",
             LiveEffect::Levels { .. } => "Levels",
+            LiveEffect::Curves { .. } => "Curves",
         }
     }
 
@@ -69,7 +74,8 @@ impl LiveEffect {
             | LiveEffect::Bevel { enabled, .. }
             | LiveEffect::GaussianBlur { enabled, .. }
             | LiveEffect::ColorAdjust { enabled, .. }
-            | LiveEffect::Levels { enabled, .. } => *enabled,
+            | LiveEffect::Levels { enabled, .. }
+            | LiveEffect::Curves { enabled, .. } => *enabled,
         }
     }
 
@@ -81,8 +87,47 @@ impl LiveEffect {
             | LiveEffect::Bevel { enabled, .. }
             | LiveEffect::GaussianBlur { enabled, .. }
             | LiveEffect::ColorAdjust { enabled, .. }
-            | LiveEffect::Levels { enabled, .. } => *enabled = val,
+            | LiveEffect::Levels { enabled, .. }
+            | LiveEffect::Curves { enabled, .. } => *enabled = val,
         }
+    }
+
+    /// Piecewise-linear tone curve as a 256-entry lookup table. Shared by the
+    /// canvas preview and the raster export so they always agree.
+    pub fn curves_lut(points: &[(f32, f32)]) -> [u8; 256] {
+        let mut pts: Vec<(f32, f32)> = points
+            .iter()
+            .map(|&(x, y)| (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)))
+            .collect();
+        pts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if pts.first().is_none_or(|p| p.0 > 0.0) {
+            pts.insert(0, (0.0, 0.0));
+        }
+        if pts.last().is_none_or(|p| p.0 < 1.0) {
+            pts.push((1.0, 1.0));
+        }
+        let mut lut = [0u8; 256];
+        for (index, slot) in lut.iter_mut().enumerate() {
+            let x = index as f32 / 255.0;
+            let mut y = 0.0;
+            for pair in pts.windows(2) {
+                let (x0, y0) = pair[0];
+                let (x1, y1) = pair[1];
+                if x >= x0 && x <= x1 {
+                    let span = x1 - x0;
+                    let t = if span.abs() < f32::EPSILON {
+                        1.0
+                    } else {
+                        (x - x0) / span
+                    };
+                    y = y0 + (y1 - y0) * t;
+                    break;
+                }
+                y = y1;
+            }
+            *slot = (y.clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+        lut
     }
 
     /// Maps one 8-bit channel through black/white points and midtone gamma.
@@ -118,6 +163,7 @@ impl LiveEffect {
             }
             LiveEffect::Bevel { width, .. } => format!("width {width:.0}"),
             LiveEffect::GaussianBlur { radius, .. } => format!("radius {radius:.1}"),
+            LiveEffect::Curves { points, .. } => format!("{} point(s)", points.len()),
             LiveEffect::Levels {
                 black,
                 white,
@@ -167,5 +213,30 @@ mod tests {
         assert_eq!(neutral, 128);
         assert!(brighter > neutral, "{brighter}");
         assert!(darker < neutral, "{darker}");
+    }
+
+    #[test]
+    fn curves_identity_lut_is_linear() {
+        let lut = LiveEffect::curves_lut(&[(0.0, 0.0), (1.0, 1.0)]);
+        assert_eq!(lut[0], 0);
+        assert_eq!(lut[128], 128);
+        assert_eq!(lut[255], 255);
+    }
+
+    #[test]
+    fn curves_lut_clamps_ends_and_stays_monotonic() {
+        let lut = LiveEffect::curves_lut(&[(0.25, 0.1), (0.75, 0.9)]);
+        assert_eq!(lut[0], 0);
+        assert_eq!(lut[255], 255);
+        for pair in lut.windows(2) {
+            assert!(pair[1] >= pair[0], "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn curves_invert_lut_maps_ends() {
+        let lut = LiveEffect::curves_lut(&[(0.0, 1.0), (1.0, 0.0)]);
+        assert_eq!(lut[0], 255);
+        assert_eq!(lut[255], 0);
     }
 }

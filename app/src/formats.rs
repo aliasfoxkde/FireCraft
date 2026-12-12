@@ -768,6 +768,7 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                     e,
                     LiveEffect::ColorAdjust { enabled: true, .. }
                         | LiveEffect::Levels { enabled: true, .. }
+                        | LiveEffect::Curves { enabled: true, .. }
                 )
             });
             if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
@@ -819,6 +820,21 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                                 px[0] = LiveEffect::apply_levels_channel(px[0], *black, *white, *gamma);
                                 px[1] = LiveEffect::apply_levels_channel(px[1], *black, *white, *gamma);
                                 px[2] = LiveEffect::apply_levels_channel(px[2], *black, *white, *gamma);
+                            }
+                        }
+                        if let LiveEffect::Curves {
+                            points,
+                            enabled: true,
+                        } = eff
+                        {
+                            let lut = LiveEffect::curves_lut(points);
+                            for px in temp.pixels_mut() {
+                                if px[3] == 0 {
+                                    continue;
+                                }
+                                px[0] = lut[px[0] as usize];
+                                px[1] = lut[px[1] as usize];
+                                px[2] = lut[px[2] as usize];
                             }
                         }
                     }

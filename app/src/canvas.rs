@@ -2305,6 +2305,19 @@ fn draw_obj(
                     c.a(),
                 );
             }
+            if let LiveEffect::Curves {
+                points,
+                enabled: true,
+            } = eff
+            {
+                let lut = LiveEffect::curves_lut(points);
+                c = Color32::from_rgba_unmultiplied(
+                    lut[c.r() as usize],
+                    lut[c.g() as usize],
+                    lut[c.b() as usize],
+                    c.a(),
+                );
+            }
         }
         c
     };

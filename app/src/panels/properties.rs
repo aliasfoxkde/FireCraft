@@ -1300,6 +1300,53 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                             )
                                                                             .changed();
                                                                     }
+                                                                    LiveEffect::Curves {
+                                                                        points,
+                                                                        ..
+                                                                    } => {
+                                                                        ui.label(
+                                                                            RichText::new(
+                                                                                "Tone curve (input → output)",
+                                                                            )
+                                                                            .small()
+                                                                            .color(p.text_dim),
+                                                                        );
+                                                                        let point_count = points.len();
+                                                                        let mut remove = None;
+                                                                        for (idx, (x, y)) in
+                                                                            points.iter_mut().enumerate()
+                                                                        {
+                                                                            ui.horizontal(|ui| {
+                                                                                changed |= ui
+                                                                                    .add(
+                                                                                        egui::DragValue::new(x)
+                                                                                            .speed(0.01)
+                                                                                            .range(0.0..=1.0),
+                                                                                    )
+                                                                                    .changed();
+                                                                                changed |= ui
+                                                                                    .add(
+                                                                                        egui::DragValue::new(y)
+                                                                                            .speed(0.01)
+                                                                                            .range(0.0..=1.0),
+                                                                                    )
+                                                                                    .changed();
+                                                                                if point_count > 2
+                                                                                    && ui.small_button("x").clicked()
+                                                                                {
+                                                                                    remove = Some(idx);
+                                                                                }
+                                                                            });
+                                                                        }
+                                                                        if let Some(idx) = remove {
+                                                                            points.remove(idx);
+                                                                            changed = true;
+                                                                        }
+                                                                        if ui.small_button("+ Point").clicked() {
+                                                                            points.push((0.5, 0.5));
+                                                                            changed = true;
+                                                                        }
+                                                                    }
                                                                     LiveEffect::Levels {
                                                                         black,
                                                                         white,

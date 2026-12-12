@@ -219,7 +219,8 @@ fn effect_has_color(effect: &LiveEffect, color: Color32) -> bool {
         } => *highlight == color || *shadow == color,
         LiveEffect::GaussianBlur { .. }
         | LiveEffect::ColorAdjust { .. }
-        | LiveEffect::Levels { .. } => false,
+        | LiveEffect::Levels { .. }
+        | LiveEffect::Curves { .. } => false,
     }
 }
 
@@ -273,7 +274,8 @@ fn replace_effect_colors(
             }
             LiveEffect::GaussianBlur { .. }
             | LiveEffect::ColorAdjust { .. }
-            | LiveEffect::Levels { .. } => {}
+            | LiveEffect::Levels { .. }
+            | LiveEffect::Curves { .. } => {}
         }
     }
     count
