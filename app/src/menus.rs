@@ -1281,6 +1281,14 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             nav.closed = true;
             ui.close();
         }
+        ui.separator();
+        for (factor, label) in [(1.25_f32, "Scale 125%"), (0.8, "Scale 80%")] {
+            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
+                app.scale_selected(factor);
+                nav.closed = true;
+                ui.close();
+            }
+        }
     });
     ui.separator();
     ui.menu_button("Combine Paths", |ui| {
