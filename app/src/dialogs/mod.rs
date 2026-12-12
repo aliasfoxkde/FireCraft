@@ -163,9 +163,16 @@ pub(crate) fn dialog_action_bar(
     }
     let focus_id = ui.scope_id().with(("dialog_focus", id_salt));
     let len = buttons.len();
+    // Enter should hit the dialog's primary action first, not whichever button
+    // happens to be laid out first (Template/Fit/Preview). Arrow/Tab still move
+    // focus away from this default.
+    let default_focus = buttons
+        .iter()
+        .position(|spec| spec.primary)
+        .unwrap_or(0);
     let mut focus_idx = ui
         .ctx()
-        .data_mut(|d| d.get_temp::<usize>(focus_id).unwrap_or(0))
+        .data_mut(|d| d.get_temp::<usize>(focus_id).unwrap_or(default_focus))
         .min(len - 1);
 
     let text_focused = ui.ctx().text_edit_focused();
