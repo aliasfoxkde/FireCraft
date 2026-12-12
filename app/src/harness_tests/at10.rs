@@ -599,3 +599,44 @@ fn at10_crop_tool_resizes_the_canvas_to_the_drag() {
         page.height
     );
 }
+
+#[test]
+fn at10_slice_and_hotspot_tools_create_web_objects() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Slice);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let obj = harness.app.selected_object().expect("slice selected");
+    let Shape::Slice { is_hotspot, .. } = obj.kind else {
+        panic!("Slice tool must draw a Slice, got {:?}", obj.kind);
+    };
+    assert!(!is_hotspot, "the Slice tool must not mark a hotspot");
+    assert!(
+        harness.app.show_slices,
+        "drawing a slice reveals the overlay"
+    );
+
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Hotspot);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let Shape::Slice { is_hotspot, .. } = harness
+        .app
+        .selected_object()
+        .expect("hotspot selected")
+        .kind
+    else {
+        panic!("Hotspot tool must draw a Slice");
+    };
+    assert!(
+        is_hotspot,
+        "the Hotspot tool must mark the object as a hotspot"
+    );
+}

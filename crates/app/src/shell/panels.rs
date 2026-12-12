@@ -3391,6 +3391,15 @@ impl Shell {
     /// background color, each writing through its document.* command.
     pub(super) fn document_properties(&mut self, ui: &mut egui::Ui) {
         ui.label("Document");
+        ui.horizontal(|ui| {
+            ui.label(format!(
+                "page {}/{}",
+                self.editor.page + 1,
+                self.editor.document().pages.len()
+            ));
+            ui.separator();
+            ui.label(format!("zoom {:.0}%", self.view.zoom * 100.0));
+        });
         let document = self.editor.session.document();
         let canvas = &document.info.canvas;
         let mut width = canvas.width as f32;
