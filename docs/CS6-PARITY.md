@@ -255,7 +255,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | GIF loop, repeat, crop/diff frames, dither | present (GIF-only controls) | **implemented** | `S/dialogs.rs` | — |
 | **Update HTML** (re-export an existing site) | reports the gap | **missing** (documented refusal) | `M` id 35416 | 20.7 |
 | **HTML Setup** (export options for a site) | reports the gap | **missing** (documented refusal) | `M` id 35452 | 20.7 |
-| **Set Primary / Secondary Browser** | reports the gap (system default is used) | **partial** — preview works; browser choice does not | `M` id 35314 / id 35316 | 20.7 |
+| **Set Primary / Secondary Browser** | File ▸ Preview ▸ Set Primary/Secondary Browser picks a command through the file dialog; the choice persists in the shell layout and Preview uses it (secondary falls back to primary, then the system handler) | **yes** | `S/file_operations.rs::set_browser`, `S/mod.rs::ShellLayout` | 20.7 |
 | Send to E-mail | reports the gap | **not applicable** | `M` (File ▸ Send to E-mail) | — |
 | Scan (TWAIN) | reports the gap | **not applicable** | `M` (File ▸ Scan) | — |
 | 2-Up export preview (export vs PNG reference) | present | **implemented** | `S/dialogs.rs` | — |

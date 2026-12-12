@@ -254,14 +254,11 @@ impl Shell {
     }
 
     /// File ▸ Preview in Browser: export the document to PNG file(s)
-    /// and open them in the system browser. Saved documents write next
-    /// to the document file; unsaved ones use a temp directory. The
-    /// secondary-browser row opens the same default handler — CS6's
-    /// per-browser configuration is not kept in this build (the Set
-    /// Browser rows say so).
+    /// and open them in the configured browser (the system default
+    /// handler when none was set). Saved documents write next to the
+    /// document file; unsaved ones use a temp directory.
     #[cfg(feature = "native")]
     pub(super) fn preview_in_browser(&mut self, secondary: bool, all_pages: bool) {
-        let _ = secondary;
         let dialog = ExportDialog::default();
         let document = self.editor.session.document().clone();
         let page_count = if all_pages { document.pages.len() } else { 1 };
@@ -288,9 +285,22 @@ impl Shell {
             let flags = Self::dialog_flags(&dialog);
             match app_cli::ops::export_raster(&export_document, &name, &flags) {
                 Ok(bytes) => {
-                    if std::fs::write(&name, &bytes).is_ok()
-                        && self.dialogs.open_url(&format!("file://{name}"))
-                    {
+                    let url = format!("file://{name}");
+                    let launched = if std::fs::write(&name, &bytes).is_ok() {
+                        match self.browser_command(secondary) {
+                            Some(command) => std::process::Command::new(command)
+                                .arg(&url)
+                                .stdin(std::process::Stdio::null())
+                                .stdout(std::process::Stdio::null())
+                                .stderr(std::process::Stdio::null())
+                                .spawn()
+                                .is_ok(),
+                            None => self.dialogs.open_url(&url),
+                        }
+                    } else {
+                        false
+                    };
+                    if launched {
                         opened += 1;
                     } else {
                         failed = true;

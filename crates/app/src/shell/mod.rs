@@ -416,6 +416,12 @@ pub struct Shell {
     pub(crate) html_setup: constants::HtmlExportOptions,
     /// Page setup settings.
     pub(crate) page_setup: constants::PageSetupConfig,
+    /// The command File ▸ Preview uses for the primary browser; `None`
+    /// hands the file to the system default handler.
+    pub(crate) primary_browser: Option<String>,
+    /// The command the secondary-browser preview rows use. Falls back
+    /// to the primary browser, then to the system default.
+    pub(crate) secondary_browser: Option<String>,
     /// Update dialog open flag.
     pub(crate) show_update_dialog: bool,
     /// Update status message.
@@ -625,6 +631,13 @@ struct ShellLayout {
     /// The palette's recently-run commands, most recent first.
     #[serde(default)]
     palette_recents: Vec<String>,
+    /// The primary-browser command set from File ▸ Preview ▸ Set
+    /// Primary Browser. `None` = the system default handler.
+    #[serde(default)]
+    primary_browser: Option<String>,
+    /// The secondary-browser command, if one was chosen.
+    #[serde(default)]
+    secondary_browser: Option<String>,
 }
 
 /// The persisted form of a tab group: the panels that share one
@@ -656,6 +669,8 @@ impl Default for ShellLayout {
             ui_scale: None,
             keymap: crate::keymap::KeymapSet::default(),
             palette_recents: Vec::new(),
+            primary_browser: None,
+            secondary_browser: None,
         }
     }
 }
@@ -809,6 +824,8 @@ impl Shell {
             ctx: None,
             fill_color: Color32::WHITE,
             stroke_color: Color32::BLACK,
+            primary_browser: None,
+            secondary_browser: None,
             style_library: constants::StyleLibrary::default(),
             color_tab: 0,
             color_subtab: 0,
@@ -964,6 +981,8 @@ impl Shell {
             .filter(|recent| engine::catalog::all_ids().contains(&recent.as_str()))
             .cloned()
             .collect();
+        self.primary_browser = self.layout.primary_browser.clone();
+        self.secondary_browser = self.layout.secondary_browser.clone();
     }
 
     /// Snapshots the live layout fields for `App::save`.
@@ -1001,6 +1020,43 @@ impl Shell {
             ui_scale: self.ui_scale,
             keymap: self.keymap,
             palette_recents: self.palette.recents.clone(),
+            primary_browser: self.primary_browser.clone(),
+            secondary_browser: self.secondary_browser.clone(),
+        }
+    }
+
+    /// File ▸ Preview ▸ Set Primary / Secondary Browser: pick the
+    /// browser command through the platform file dialog. The choice
+    /// rides the persisted shell layout, so it survives a restart.
+    pub(super) fn set_browser(&mut self, secondary: bool) {
+        let title = if secondary {
+            "Set Secondary Browser"
+        } else {
+            "Set Primary Browser"
+        };
+        let Some(path) = self.dialogs.open_path(title, &[]) else {
+            self.status = "browser selection cancelled".to_owned();
+            return;
+        };
+        if secondary {
+            self.status = format!("secondary browser: {path}");
+            self.secondary_browser = Some(path);
+        } else {
+            self.status = format!("primary browser: {path}");
+            self.primary_browser = Some(path);
+        }
+    }
+
+    /// The browser command the Preview rows use: the secondary browser
+    /// falls back to the primary, and `None` hands the file to the
+    /// system default handler.
+    pub(super) fn browser_command(&self, secondary: bool) -> Option<&str> {
+        if secondary {
+            self.secondary_browser
+                .as_deref()
+                .or(self.primary_browser.as_deref())
+        } else {
+            self.primary_browser.as_deref()
         }
     }
 
@@ -1687,6 +1743,7 @@ impl Shell {
                     let _ = (secondary, all_pages);
                 }
             }
+            menus::ShellAction::SetBrowser { secondary } => self.set_browser(secondary),
             menus::ShellAction::Quit => self.close_requested = true,
             menus::ShellAction::Undo => match self.editor.undo() {
                 Ok(name) => self.status = format!("undid {name}"),
@@ -4265,6 +4322,31 @@ mod tests {
     /// the shape eframe stores) → apply reproduces the panel set and
     /// dock folds, and a layout naming a panel this build does not
     /// have is dropped rather than resurrected.
+    #[test]
+    fn browser_choice_persists_and_secondary_falls_back() {
+        let mut shell = gui_shell(gui_editor());
+        assert_eq!(shell.browser_command(false), None);
+        assert_eq!(shell.browser_command(true), None);
+        shell.run_action(&menus::Action::Shell(menus::ShellAction::SetBrowser {
+            secondary: false,
+        }));
+        // FixedDialogs answers the document path for any non-Replay title.
+        assert_eq!(shell.browser_command(false), Some("/mem/doc.fw.png"));
+        assert_eq!(
+            shell.browser_command(true),
+            Some("/mem/doc.fw.png"),
+            "secondary falls back to the primary browser"
+        );
+
+        let saved = shell.capture_layout();
+        let encoded = ron_mid_encoded(&saved);
+        let decoded: ShellLayout = ron::from_str(&encoded).expect("layout decodes");
+        let mut restored = gui_shell(gui_editor());
+        restored.layout = decoded;
+        restored.apply_layout();
+        assert_eq!(restored.browser_command(false), Some("/mem/doc.fw.png"));
+    }
+
     #[test]
     fn shell_layout_round_trips_through_save() {
         let mut shell = gui_shell(gui_editor());

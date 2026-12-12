@@ -242,12 +242,18 @@ pub enum ShellAction {
     /// export the document to a PNG next to it (or in the temp dir for
     /// an unsaved document) and open it in the system browser.
     PreviewInBrowser {
-        /// `true` = the user's secondary browser row; CS6 lets the OS
-        /// default decide when no secondary is configured, and so does
-        /// this build (both rows open the default handler today).
+        /// `true` = the user's secondary browser row; it falls back to
+        /// the primary browser, then the OS default, when unset.
         secondary: bool,
         /// Preview All Pages: one PNG per page, all opened.
         all_pages: bool,
+    },
+    /// File ▸ Preview ▸ Set Primary / Secondary Browser: choose the
+    /// browser command through the platform file dialog. The choice
+    /// rides the persisted shell layout.
+    SetBrowser {
+        /// `true` for the secondary browser row.
+        secondary: bool,
     },
     /// A File row whose CS6 backing service does not exist in this
     /// build (Bridge, TWAIN scanners, printer stack, HTML round-trip,
@@ -740,17 +746,13 @@ pub static FILE: Menu = Menu {
                     35314,
                     "Set Primary Browser...",
                     "",
-                    Action::Shell(ShellAction::ReportGap(
-                        "Browser selection is not configurable in this build; the system default is used.",
-                    )),
+                    Action::Shell(ShellAction::SetBrowser { secondary: false }),
                 ),
                 item(
                     35316,
                     "Set Secondary Browser...",
                     "",
-                    Action::Shell(ShellAction::ReportGap(
-                        "Browser selection is not configurable in this build; the system default is used.",
-                    )),
+                    Action::Shell(ShellAction::SetBrowser { secondary: true }),
                 ),
             ],
         ),
@@ -3643,6 +3645,8 @@ pub fn action_name(action: Action) -> String {
             ShellAction::SingleDocument => "Single-document window command".into(),
             ShellAction::ReportGap(_) => "Not available in this build".into(),
             ShellAction::PreviewInBrowser { .. } => "Preview in browser".into(),
+            ShellAction::SetBrowser { secondary: false } => "Set primary browser".into(),
+            ShellAction::SetBrowser { secondary: true } => "Set secondary browser".into(),
             ShellAction::InsertWeb { what } => match what {
                 InsertWebKind::Hotspot => "Insert hotspot".into(),
                 InsertWebKind::RectSlice => "Insert rectangular slice".into(),
