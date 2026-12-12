@@ -1290,7 +1290,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         "Lock Selection"
                     },
-                    "Ctrl+L",
+                    "Ctrl+Alt+L",
                 ) {
                     app.toggle_lock_selection();
                     close_menu = true;
@@ -1368,7 +1368,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.select_all();
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, has_objects, "Flatten Layers", "Ctrl+Alt+E") {
+                if ctx_menu_row(ui, p, has_objects, "Flatten Layers", "Ctrl+E") {
                     app.select_all();
                     app.flatten_selected_to_bitmap();
                     close_menu = true;
@@ -1393,7 +1393,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     ui.separator();
                     if ctx_submenu_row(ui, p, true, "Trim Canvas", "Ctrl+Alt+T") {
-                        app.fit_canvas_to_contents();
+                        app.trim_canvas_to_contents();
                         close_menu = true;
                         ui.close();
                     }

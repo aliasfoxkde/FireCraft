@@ -20,8 +20,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
         let primary = app.selected_object();
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
+                let selected_count = app.selected_set.len() + app.selected_extra_layers.len();
                 ui.label(
-                    RichText::new(format!("{} Objects Selected", app.selected_set.len()))
+                    RichText::new(format!("{selected_count} Objects Selected"))
                         .strong()
                         .color(p.selection),
                 );

@@ -133,6 +133,114 @@ fn every_menu_row_triggers_and_closes_the_menu() {
 }
 
 #[test]
+fn ctrl_alt_d_duplicates_and_ctrl_d_deselects() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+    harness.app.select_single(Some(0));
+    let count = |harness: &Harness| {
+        harness
+            .app
+            .doc()
+            .page()
+            .layers
+            .iter()
+            .map(|layer| layer.objects.len())
+            .sum::<usize>()
+    };
+    let before = count(&harness);
+    let ctrl_alt = Modifiers {
+        ctrl: true,
+        alt: true,
+        ..Default::default()
+    };
+    press(&mut harness, 1360.0, 860.0, Key::D, ctrl_alt);
+    assert_eq!(
+        count(&harness),
+        before + 1,
+        "Ctrl+Alt+D should duplicate the selection"
+    );
+    press(&mut harness, 1360.0, 860.0, Key::D, Modifiers::CTRL);
+    assert!(
+        harness.app.selected.is_none() && harness.app.selected_set.is_empty(),
+        "Ctrl+D should deselect, not duplicate"
+    );
+}
+
+#[test]
+fn ctrl_alt_t_trims_and_ctrl_alt_f_fits_canvas_through_the_shortcut_path() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+    let ctrl_alt = Modifiers {
+        ctrl: true,
+        alt: true,
+        ..Default::default()
+    };
+    let first_bounds = |harness: &Harness| {
+        harness
+            .app
+            .doc()
+            .page()
+            .layers
+            .iter()
+            .flat_map(|layer| layer.objects.iter())
+            .find_map(|obj| obj.bounds())
+            .expect("demo content has bounds")
+    };
+
+    press(&mut harness, 1360.0, 860.0, Key::T, ctrl_alt);
+    let (lo, _) = first_bounds(&harness);
+    assert!(
+        lo.x.abs() < 0.5 && lo.y.abs() < 0.5,
+        "Ctrl+Alt+T should trim content to the origin, got {lo:?}"
+    );
+
+    let (w, h) = (
+        harness.app.doc().page().width,
+        harness.app.doc().page().height,
+    );
+    harness.app.push_object(crate::doc::Obj::new(
+        crate::doc::Shape::Rect {
+            min: Vec2::new(w + 50.0, h + 40.0),
+            max: Vec2::new(w + 150.0, h + 140.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        None,
+        None,
+    ));
+    let pushed = harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .filter_map(|obj| obj.bounds())
+        .map(|(lo, _)| lo)
+        .fold(Vec2::splat(f32::MIN), Vec2::max);
+
+    press(&mut harness, 1360.0, 860.0, Key::F, ctrl_alt);
+    assert!(harness.app.doc().page().width >= w + 150.0);
+    assert!(harness.app.doc().page().height >= h + 140.0);
+    let after = harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .filter_map(|obj| obj.bounds())
+        .map(|(lo, _)| lo)
+        .fold(Vec2::splat(f32::MIN), Vec2::max);
+    assert!(
+        (after.x - pushed.x).abs() < 0.01 && (after.y - pushed.y).abs() < 0.01,
+        "Ctrl+Alt+F must not move objects: {pushed:?} -> {after:?}"
+    );
+}
+
+#[test]
 fn unavailable_bridge_menu_entry_does_not_open_the_file_browser() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;

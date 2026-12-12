@@ -961,7 +961,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.delete_selected();
     }
     ui.separator();
-    if nav.row(ui, p, has_sel, "Duplicate", "Ctrl+D") {
+    if nav.row(ui, p, has_sel, "Duplicate", "Ctrl+Alt+D") {
         app.duplicate_selected();
     }
     if nav.row(ui, p, has_sel, "Clone", "Ctrl+Shift+D") {
@@ -1088,10 +1088,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.select_inverse();
     }
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
-        app.add_live_effect(LiveEffect::GaussianBlur {
-            radius: 3.0,
-            enabled: true,
-        });
+        app.feather_selection_edge();
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Expand Marquee (+4 px)…", "") {
@@ -1125,7 +1122,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
         if ui.button("Trim Canvas (Ctrl+Alt+T)").clicked() {
-            app.fit_canvas_to_contents();
+            app.trim_canvas_to_contents();
             nav.closed = true;
             ui.close();
         }
@@ -1544,6 +1541,15 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     radius: 6.0,
                     color: Color32::from_rgba_unmultiplied(255, 190, 40, 180),
                     inner: false,
+                    enabled: true,
+                });
+                ui.close();
+            }
+            if ui.button("Inner Glow").clicked() {
+                app.add_live_effect(LiveEffect::Glow {
+                    radius: 6.0,
+                    color: Color32::from_rgba_unmultiplied(255, 230, 120, 180),
+                    inner: true,
                     enabled: true,
                 });
                 ui.close();

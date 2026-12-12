@@ -20,6 +20,18 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [x] **AT-09** — Implement `InnerShadow`, `InnerGlow`, `GaussianBlur`, `ColorAdjust`, shape-masked `Bevel`, and `blend_mode` compositing in `canvas.rs` + `formats/`
 - [ ] **AT-10** — Execute genuine per-feature functional + visual screenshot audit for all 99 features in `docs/planning/v1-quality-program/`
 
+## Hill Climb 2026-12-12 (`climb/full-feature-audit-2026-12-12`)
+
+- [x] **HC-01** Aegis baseline portability: normalize scanned and baselined paths to `/` so the Windows-blessed `.aegis-baseline.tsv` covers a Linux scan (`xtask/src/aegis.rs`), and reconcile the baseline entries after the `doc.rs` → `doc/` module split. `cargo run -p xtask -- aegis` green.
+- [x] **HC-02** Rebind `Ctrl+D` to Deselect and `Ctrl+Alt+D` to Duplicate (CS6); the two menu rows no longer advertise the same chord (`app/src/layout/shortcuts.rs`, `app/src/menus.rs`).
+- [x] **HC-03** Wire every shortcut a menu advertised but nothing bound: `Ctrl+Alt+T` Trim Canvas, `Ctrl+9` / `Ctrl+7` rotate CW/CCW, `Ctrl+Alt+Shift+D` Feather, `Ctrl+Alt+Shift+I` Invert, `Ctrl+Alt+Shift+G` Snap to Grid, `Ctrl+Alt+Shift+V` Paste Attributes, `F12` Preview in Browser, `Shift+F7` Check Spelling, `Ctrl+Shift+P` Convert to Path, `Ctrl+3/4/6/8` zoom, `Ctrl+Alt+0` Fit Selection, `Ctrl+Shift+L` Show All, `Ctrl+F8` / `Ctrl+Shift+F8` insert symbol/button. Corrected the `Ctrl+L` → `Ctrl+Alt+L` (Lock) and `Ctrl+Alt+E` → `Ctrl+E` (Flatten) labels.
+- [x] **HC-04** Canvas verbs: `Fit Canvas` only expands and keeps objects in place; `Trim Canvas` crops to the object bounding box and offsets content to the origin. Both previously ran the same handler (`app/src/app.rs`).
+- [x] **HC-05** Filters ▸ Shadow and Glow gains an Inner Glow entry for the already-rendered `LiveEffect::Glow { inner: true }`.
+- [x] **HC-06** The Properties multi-selection count includes objects selected on extra layers (`app/src/panels/properties.rs`).
+- [x] **HC-07** Check Spelling reports the documented missing spelling engine instead of claiming objects were "verified" (`app/src/app/edit.rs`), matching the canonical shell.
+- Verification: `cargo test --manifest-path app/Cargo.toml` → 343 passed, 1 ignored, plus `cargo clippy --all-targets -- -D warnings` in `app/`; `cargo run -p xtask -- ci` green on the branch (the final test-only addition was re-checked with the app suite).
+- Remaining: the AT-10 per-feature visual audit, the parity partial/missing rows, and CT-40/41/43–51 in the consolidation ledger.
+
 ## Open GitHub Issues (Tracked)
 - `#31`, `#50`–`#53`, `#59`–`#64`, `#80`, `#95`, `#96`, `#126` (cross-platform packaging/DMG/Flatpak/AVIF/CI throughput).
 
