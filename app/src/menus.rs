@@ -1404,6 +1404,9 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Italic", "Ctrl+I") {
         app.toggle_selected_text_italic();
     }
+    if nav.row(ui, p, true, "Underline", "") {
+        app.toggle_selected_text_underline();
+    }
     ui.separator();
     if nav.row(ui, p, true, "Convert Text to Path", "Ctrl+Shift+P") {
         app.convert_selected_to_path();
