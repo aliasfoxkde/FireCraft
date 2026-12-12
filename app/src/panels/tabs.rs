@@ -27,11 +27,12 @@ fn name_cell(
     suffix: &str,
     selected: bool,
     strong: bool,
-) -> (bool, Option<String>) {
+) -> (bool, Option<String>, egui::Rect) {
     let base = ui.make_persistent_id((id_salt, "rename"));
     let mut state: Option<(String, bool)> = ui.ctx().data(|d| d.get_temp(base));
     let mut clicked = false;
     let mut committed = None;
+    let cell_rect;
     if let Some((text, fresh)) = state.as_mut() {
         let edit = ui.add(
             egui::TextEdit::singleline(text)
@@ -39,6 +40,7 @@ fn name_cell(
                 .desired_width(f32::INFINITY)
                 .font(egui::TextStyle::Small),
         );
+        cell_rect = edit.rect;
         if *fresh {
             edit.request_focus();
             *fresh = false;
@@ -59,6 +61,7 @@ fn name_cell(
             let label = RichText::new(format!("{name}{suffix}")).small();
             if strong { label.strong() } else { label }
         });
+        cell_rect = resp.rect;
         if resp.double_clicked() {
             state = Some((name.to_string(), true));
         } else if resp.clicked() {
@@ -73,7 +76,7 @@ fn name_cell(
             d.remove::<(String, bool)>(base);
         }
     });
-    (clicked, committed)
+    (clicked, committed, cell_rect)
 }
 
 /// Pages, States (Animation frames), and Hierarchical Layers + Objects panel (`screenshots/Fireworks-All_Window_Panels.jpg`).
@@ -337,7 +340,8 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .max_height((ui.available_height() - 32.0).max(120.0))
                 .show(ui, |ui| {
                     for (li, layer) in layers.iter().enumerate().rev() {
-                        ui.horizontal(|ui| {
+                        let mut name_rect = egui::Rect::NOTHING;
+                        let layer_row = ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
                             let eye_icon = if layer.visible {
                                 icons::Icon::Eye
@@ -438,7 +442,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             icons::draw(ui.painter(), icon_r, folder_ic, p.accent, 1.0);
 
                             let suffix = format!(" ({})", layer.objects.len());
-                            let (clicked, renamed) = name_cell(
+                            let (clicked, renamed, cell_rect) = name_cell(
                                 ui,
                                 ("layer", li),
                                 &layer.name,
@@ -446,6 +450,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 app.selected_layer == li,
                                 true,
                             );
+                            name_rect = cell_rect;
                             if let Some(new_name) = renamed {
                                 app.push_undo("Rename Layer");
                                 if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
@@ -456,6 +461,49 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             if clicked {
                                 app.selected_layer = li;
                                 app.clear_selection();
+                            }
+                        });
+                        // Pointer drag-to-reorder: dragging the name cell picks the row
+                        // up, the row under the pointer shows a drop indicator, and the
+                        // move is committed on release.
+                        let row_rect = layer_row.response.rect;
+                        let drag_state = ui.make_persistent_id("layers_drag_state");
+                        let mut dragging: Option<usize> =
+                            ui.ctx().data(|d| d.get_temp(drag_state));
+                        let drag_resp = ui.interact(
+                            name_rect,
+                            ui.make_persistent_id(("layer_drag", li)),
+                            Sense::click_and_drag(),
+                        );
+                        if drag_resp.drag_started() {
+                            dragging = Some(li);
+                        }
+                        if let Some(from) = dragging {
+                            let over_row = ui.rect_contains_pointer(row_rect);
+                            if over_row {
+                                let y = if li < from {
+                                    row_rect.top()
+                                } else {
+                                    row_rect.bottom()
+                                };
+                                ui.painter().line_segment(
+                                    [pos2(row_rect.left(), y), pos2(row_rect.right(), y)],
+                                    Stroke::new(2.0, p.selection),
+                                );
+                            }
+                            if ui.input(|i| i.pointer.any_released()) {
+                                if over_row {
+                                    app.move_layer(from, li);
+                                }
+                                dragging = None;
+                            }
+                        }
+                        ui.ctx().data_mut(|d| match dragging {
+                            Some(value) => {
+                                d.insert_temp(drag_state, value);
+                            }
+                            None => {
+                                d.remove::<usize>(drag_state);
                             }
                         });
                         // Expand objects inside the layer with Eye toggle + mini color swatch
@@ -554,7 +602,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
 
                                 let is_sel = app.selected_layer == li && app.is_selected(oi);
                                 let suffix = format!(" [{}]", obj.type_label());
-                                let (clicked, renamed) = name_cell(
+                                let (clicked, renamed, _) = name_cell(
                                     ui,
                                     ("object", li, oi),
                                     &obj.name,
