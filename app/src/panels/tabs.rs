@@ -376,7 +376,15 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         }
                         let group_open_id = ui.make_persistent_id(("layer_open", li));
                         let mut name_rect = egui::Rect::NOTHING;
-                        let layer_row = ui.horizontal(|ui| {
+                        let row_fill = if app.selected_layer == li {
+                            p.selection.gamma_multiply(0.22)
+                        } else if li % 2 == 0 {
+                            p.well
+                        } else {
+                            Color32::TRANSPARENT
+                        };
+                        let layer_row = egui::Frame::new().fill(row_fill).show(ui, |ui| {
+                            ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
                             let eye_icon = if layer.visible {
                                 icons::Icon::Eye
@@ -499,6 +507,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 app.selected_layer = li;
                                 app.clear_selection();
                             }
+                            });
                         });
                         // Pointer drag-to-reorder: dragging the name cell picks the row
                         // up, the row under the pointer shows a drop indicator, and the

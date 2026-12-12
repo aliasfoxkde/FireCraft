@@ -6432,8 +6432,7 @@ impl FireCraft {
         // The request path spawns a thread and shells out to curl; neither
         // exists in the wasm sandbox. Fail with a typed status instead of
         // panicking the frame (CORRECT-2).
-        #[cfg(target_arch = "wasm32")]
-        {
+        if cfg!(target_arch = "wasm32") {
             self.ai_status =
                 "AI chat needs the desktop build: the browser sandbox cannot run network requests."
                     .to_string();
