@@ -5343,11 +5343,16 @@ impl FireCraft {
     }
 
     pub fn rotate_canvas_180(&mut self) {
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
+        let centre = Vec2::new(w, h) * 0.5;
         self.push_undo("Rotate Canvas 180°");
-        self.select_all();
-        self.rotate_90();
-        self.rotate_90();
-        self.clear_selection();
+        for layer in self.doc_mut().page_mut().layers.iter_mut() {
+            for obj in layer.objects.iter_mut() {
+                Self::rotate_obj_quarter(obj, centre, true);
+                Self::rotate_obj_quarter(obj, centre, true);
+            }
+        }
+        self.textures.clear();
         self.status = "Rotated canvas 180°".to_string();
     }
 
