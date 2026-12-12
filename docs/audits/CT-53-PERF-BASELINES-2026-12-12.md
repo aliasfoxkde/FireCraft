@@ -1,17 +1,17 @@
-# CT-53 performance baselines — fwpng pixel paths (2026-12-12)
+# CT-53 performance baselines — codec and history paths (2026-12-12)
 
-First slice of CT-53 (performance and code-quality audit with profiling).
-Bench harness: `crates/fwpng/benches/roundtrip.rs` (criterion 0.7,
-`cargo bench -p fwpng --bench roundtrip`). Synthetic gradient inputs so the
-measurement stays on the codec (filter selection, deflate, inflate), not on
-document data.
+First slices of CT-53 (performance and code-quality audit with profiling).
+Bench harnesses: `crates/fwpng/benches/roundtrip.rs` and
+`crates/engine/benches/undo_redo.rs` (criterion 0.7). Synthetic gradient
+inputs keep the codec measurement on the codec itself (filter selection,
+deflate, inflate), not on document data.
 
 ## Environment
 
 - Host: Linux 6.12.107+deb13-amd64, x64, release profile, single run each.
 - Toolchain: repository-pinned (`rust-toolchain.toml`).
 
-## Baselines (mean of 100 samples)
+## fwpng baselines (mean of 100 samples)
 
 | Bench | Mean | 95% CI |
 | --- | --- | --- |
@@ -20,6 +20,14 @@ document data.
 | `decode_standard_rgba8/512x512` | 2.27 ms | 2.22–2.32 ms |
 | `decode_standard_rgba8/1024x1024` | 8.74 ms | 8.48–9.03 ms |
 | `encode_mkbt_128x128_tile` | 1.14 ms | 1.13–1.16 ms |
+
+## Engine undo/redo baselines (mean of 100 samples)
+
+| Bench | Mean | 95% CI |
+| --- | --- | --- |
+| `record_1000_steps` | 259.7 µs | 254.6–264.9 µs |
+| `transaction_fold_10_calls` | 8.05 µs | 7.43–9.12 µs |
+| `undo_redo_cycle` | 210 ns | 204–216 ns |
 
 ## Observations
 
@@ -30,11 +38,14 @@ document data.
 - mkbt tile encoding (128×128 plane) is sub-millisecond; a 1024×1024 page
   (64 tiles) encodes in ~73 ms of tile work alone — worth watching once
   document-level save benches exist.
+- The history stacks are amortized-O(1); the undo/redo cycle cost is
+  dominated by the `Step` clone the caller performs when filing across
+  stacks. No bottleneck here at editor-scale step counts (hundreds, not
+  millions).
 
 ## Next CT-53 slices
 
 1. Document-level save/open bench (fwpng writer + nodetree) on a real
    fixture document.
-2. Session undo/redo bench against `crates/engine::History`.
-3. Flame graphs (`perf`/`samp`) on a release build driving a scripted
+2. Flame graphs (`perf`/`samp`) on a release build driving a scripted
    workload; every fix carries a measured before/after in this ledger.
