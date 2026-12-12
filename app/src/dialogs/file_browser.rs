@@ -894,8 +894,23 @@ fn human_file_size(bytes: u64) -> String {
     }
 }
 
+/// Wall clock on native; wasm32-unknown-unknown has none, so callers fall back.
+fn system_now() -> Option<std::time::SystemTime> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        None
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Some(std::time::SystemTime::now())
+    }
+}
+
 fn relative_modified(time: std::time::SystemTime) -> String {
-    let Ok(age) = std::time::SystemTime::now().duration_since(time) else {
+    let Some(now) = system_now() else {
+        return String::new();
+    };
+    let Ok(age) = now.duration_since(time) else {
         return String::new();
     };
     let hours = age.as_secs() / 3600;
