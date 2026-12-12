@@ -1320,6 +1320,66 @@ fn at10_sharpen_changes_bitmap_pixels() {
 }
 
 #[test]
+fn at10_raster_formats_export_and_reimport() {
+    let dir = std::env::temp_dir().join(format!("firecraft-at10-formats-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    for ext in ["jpg", "gif", "webp", "tiff", "bmp", "ico"] {
+        let mut harness = Harness::new();
+        blank(&mut harness);
+        harness.app.fill = egui::Color32::from_rgb(200, 60, 20);
+        draw_rect(
+            &mut harness,
+            Pos2::new(520.0, 340.0),
+            Pos2::new(620.0, 420.0),
+        );
+        let path = dir.join(format!("at10.{ext}"));
+        harness
+            .app
+            .export_to(&path)
+            .unwrap_or_else(|error| panic!("export {ext}: {error}"));
+        assert!(path.exists(), "{ext} export wrote a file");
+        harness.app.new_document(800.0, 600.0);
+        harness
+            .app
+            .import_path(&path)
+            .unwrap_or_else(|error| panic!("import {ext}: {error}"));
+        assert!(
+            harness.app.doc().total_objects_on_page() >= 1,
+            "{ext} imports back as an object"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
+fn at10_svg_and_html_exports_contain_markup() {
+    let dir = std::env::temp_dir().join(format!("firecraft-at10-markup-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let svg = dir.join("at10.svg");
+    harness.app.export_to(&svg).expect("svg export");
+    let svg_text = std::fs::read_to_string(&svg).expect("svg text");
+    assert!(svg_text.contains("<svg"), "got {svg_text}");
+    let html = dir.join("at10.html");
+    harness.app.export_to(&html).expect("html export");
+    let html_text = std::fs::read_to_string(&html).expect("html text");
+    assert!(
+        html_text.to_ascii_lowercase().contains("<html"),
+        "got {html_text}"
+    );
+    let _ = std::fs::remove_file(&svg);
+    let _ = std::fs::remove_file(&html);
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
 fn at10_png_save_and_open_round_trip() {
     let mut harness = Harness::new();
     blank(&mut harness);
