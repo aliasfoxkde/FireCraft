@@ -825,7 +825,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.round_selected_path_points(-4.0);
+            app.convert_selected_path_points_to_corner();
         }
         if path_icon_btn(
             ui,
@@ -837,7 +837,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.round_selected_path_points(4.0);
+            app.convert_selected_path_points_to_smooth();
         }
         if path_icon_btn(
             ui,
@@ -947,27 +947,65 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.label(RichText::new("Select Points:").small().color(p.text_dim));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        for (icon, tip) in [
-            (
-                icons::PathIcon::InversePoints,
-                "Inverse Point Selection (Subselect Tool)",
-            ),
-            (
-                icons::PathIcon::SelectAllPoints,
-                "Select All Points on Path",
-            ),
-            (icons::PathIcon::FirstPoint, "Select First Point on Contour"),
-            (
-                icons::PathIcon::PrevPoint,
-                "Select Previous Point on Contour",
-            ),
-            (icons::PathIcon::NextPoint, "Select Next Point on Contour"),
-        ] {
-            if path_icon_btn(ui, p, icon, has_sel, tip).clicked() && has_sel {
-                app.convert_selected_to_path();
-                app.set_tool(Tool::Subselect);
-                app.status = format!("{tip} active");
-            }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::InversePoints,
+            has_sel,
+            "Inverse Point Selection (Subselect Tool)",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.invert_path_point_selection();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::SelectAllPoints,
+            has_sel,
+            "Select All Points on Path",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_all_path_points();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::FirstPoint,
+            has_sel,
+            "Select First Point on Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_first_path_point();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::PrevPoint,
+            has_sel,
+            "Select Previous Point on Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_previous_path_point();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::NextPoint,
+            has_sel,
+            "Select Next Point on Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_next_path_point();
         }
         // CS6 node-chain schematic graphic on the right side of Select Points
         let (diag_r, _) = ui.allocate_exact_size(Vec2::new(42.0, 20.0), Sense::hover());

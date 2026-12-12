@@ -1200,6 +1200,161 @@ impl FireCraft {
         self.status = format!("Deleted {} selected anchor(s)", selected.len());
     }
 
+    /// Makes sure the selection is an editable path (converting auto shapes once)
+    /// and returns its anchor count, or `None` with a status message.
+    fn editable_path_point_count(&mut self) -> Option<usize> {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a path first".to_string();
+            return None;
+        };
+        if !matches!(obj.kind, Shape::Path { .. }) {
+            self.convert_selected_to_path();
+        }
+        match self.selected_object().map(|o| o.kind) {
+            Some(Shape::Path { points, .. }) => Some(points.len()),
+            _ => {
+                self.status = "The selection has no editable points".to_string();
+                None
+            }
+        }
+    }
+
+    pub fn select_all_path_points(&mut self) {
+        if let Some(count) = self.editable_path_point_count() {
+            self.selected_path_nodes = (0..count).collect();
+            self.set_tool(Tool::Subselect);
+            self.status = format!("Selected all {count} path point(s)");
+        }
+    }
+
+    pub fn invert_path_point_selection(&mut self) {
+        if let Some(count) = self.editable_path_point_count() {
+            self.selected_path_nodes = (0..count)
+                .filter(|index| !self.selected_path_nodes.contains(index))
+                .collect();
+            self.set_tool(Tool::Subselect);
+            self.status = format!(
+                "Inverted point selection ({} selected)",
+                self.selected_path_nodes.len()
+            );
+        }
+    }
+
+    pub fn select_first_path_point(&mut self) {
+        if self.editable_path_point_count().is_some() {
+            self.selected_path_nodes = vec![0];
+            self.set_tool(Tool::Subselect);
+            self.status = "Selected the first point on the contour".to_string();
+        }
+    }
+
+    fn cycle_path_point_selection(&mut self, backwards: bool) {
+        let Some(count) = self.editable_path_point_count() else {
+            return;
+        };
+        if count == 0 {
+            return;
+        }
+        let current = self
+            .selected_path_nodes
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(if backwards { 0 } else { count - 1 });
+        let next = if backwards {
+            (current + count - 1) % count
+        } else {
+            (current + 1) % count
+        };
+        self.selected_path_nodes = vec![next];
+        self.set_tool(Tool::Subselect);
+        self.status = format!("Selected point {} of {count}", next + 1);
+    }
+
+    pub fn select_previous_path_point(&mut self) {
+        self.cycle_path_point_selection(true);
+    }
+
+    pub fn select_next_path_point(&mut self) {
+        self.cycle_path_point_selection(false);
+    }
+
+    /// Zeroes the Bezier handles of the selected anchors, turning them into
+    /// sharp corners.
+    pub fn convert_selected_path_points_to_corner(&mut self) {
+        let selected = self.selected_path_nodes.clone();
+        if selected.is_empty() {
+            self.status = "Select one or more anchors with Subselection first".to_string();
+            return;
+        }
+        self.push_undo("Convert to Corner Point");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path { handles, .. } = &mut obj.kind {
+                for &index in &selected {
+                    if let Some(handle) = handles.get_mut(index) {
+                        handle.incoming = Vec2::ZERO;
+                        handle.outgoing = Vec2::ZERO;
+                    }
+                }
+            }
+        });
+        self.status = format!("Converted {} point(s) to corner", selected.len());
+    }
+
+    /// Gives the selected anchors smooth, tangent-aligned handles derived from
+    /// their neighbours.
+    pub fn convert_selected_path_points_to_smooth(&mut self) {
+        let selected = self.selected_path_nodes.clone();
+        if selected.is_empty() {
+            self.status = "Select one or more anchors with Subselection first".to_string();
+            return;
+        }
+        self.push_undo("Convert to Smooth Point");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points,
+                handles,
+                closed,
+                ..
+            } = &mut obj.kind
+            {
+                let len = points.len();
+                for &index in &selected {
+                    if index >= len {
+                        continue;
+                    }
+                    let prev = if index > 0 {
+                        index - 1
+                    } else if *closed {
+                        len - 1
+                    } else {
+                        index
+                    };
+                    let next = if index + 1 < len {
+                        index + 1
+                    } else if *closed {
+                        0
+                    } else {
+                        index
+                    };
+                    let tangent = points[next] - points[prev];
+                    let tangent_len = tangent.length();
+                    if tangent_len <= f32::EPSILON {
+                        continue;
+                    }
+                    let dir = tangent / tangent_len;
+                    let in_len = (points[index] - points[prev]).length() / 3.0;
+                    let out_len = (points[next] - points[index]).length() / 3.0;
+                    if let Some(handle) = handles.get_mut(index) {
+                        handle.incoming = -dir * in_len;
+                        handle.outgoing = dir * out_len;
+                    }
+                }
+            }
+        });
+        self.status = format!("Converted {} point(s) to smooth", selected.len());
+    }
+
     pub fn round_selected_path_points(&mut self, delta_radius: f32) {
         let Some(obj) = self.selected_object() else {
             return;
