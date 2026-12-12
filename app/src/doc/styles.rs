@@ -537,6 +537,132 @@ impl StylePreset {
                     enabled: true,
                 }],
             },
+            // Additional CS6-flavoured starter styles: each carries the full
+            // fill + gradient + stroke + live-effect stack so the thumbnail
+            // preview matches what is applied.
+            Self::preset(
+                "Fireworks Orange Gloss",
+                Color32::from_rgb(255, 156, 40),
+                Some(Color32::from_rgb(206, 92, 10)),
+                Some(Color32::from_rgb(120, 52, 6)),
+                1.5,
+                vec![
+                    LiveEffect::Bevel {
+                        width: 1.5,
+                        highlight: Color32::from_white_alpha(170),
+                        shadow: Color32::from_black_alpha(150),
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 3.0,
+                        angle_deg: 90.0,
+                        blur: 4.0,
+                        color: Color32::from_black_alpha(110),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Glass Pill",
+                Color32::from_rgba_unmultiplied(210, 235, 255, 235),
+                Some(Color32::from_rgba_unmultiplied(120, 180, 230, 220)),
+                Some(Color32::from_rgba_unmultiplied(255, 255, 255, 200)),
+                1.0,
+                vec![
+                    LiveEffect::Glow {
+                        radius: 4.0,
+                        color: Color32::from_white_alpha(120),
+                        inner: true,
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 2.0,
+                        angle_deg: 90.0,
+                        blur: 4.0,
+                        color: Color32::from_black_alpha(90),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Steel Button",
+                Color32::from_rgb(170, 176, 186),
+                Some(Color32::from_rgb(92, 98, 108)),
+                Some(Color32::from_rgb(44, 48, 56)),
+                1.5,
+                vec![
+                    LiveEffect::Bevel {
+                        width: 2.0,
+                        highlight: Color32::from_white_alpha(200),
+                        shadow: Color32::from_black_alpha(170),
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 4.0,
+                        angle_deg: 90.0,
+                        blur: 5.0,
+                        color: Color32::from_black_alpha(120),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Green Web Badge",
+                Color32::from_rgb(126, 214, 92),
+                Some(Color32::from_rgb(46, 140, 40)),
+                Some(Color32::from_rgb(24, 86, 20)),
+                1.5,
+                vec![
+                    LiveEffect::Bevel {
+                        width: 1.5,
+                        highlight: Color32::from_white_alpha(160),
+                        shadow: Color32::from_black_alpha(140),
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 3.0,
+                        angle_deg: 90.0,
+                        blur: 4.0,
+                        color: Color32::from_black_alpha(100),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Red Alert Button",
+                Color32::from_rgb(238, 92, 84),
+                Some(Color32::from_rgb(168, 30, 28)),
+                Some(Color32::from_rgb(106, 12, 12)),
+                1.5,
+                vec![
+                    LiveEffect::Glow {
+                        radius: 5.0,
+                        color: Color32::from_rgba_unmultiplied(255, 80, 70, 150),
+                        inner: false,
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 3.0,
+                        angle_deg: 90.0,
+                        blur: 5.0,
+                        color: Color32::from_black_alpha(120),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Violet Text Glow",
+                Color32::from_rgb(158, 112, 236),
+                Some(Color32::from_rgb(86, 42, 160)),
+                Some(Color32::from_rgb(58, 24, 112)),
+                1.0,
+                vec![LiveEffect::Glow {
+                    radius: 5.0,
+                    color: Color32::from_rgba_unmultiplied(190, 140, 255, 160),
+                    inner: false,
+                    enabled: true,
+                }],
+            ),
         ]
     }
 }
