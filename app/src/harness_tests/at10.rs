@@ -1320,6 +1320,47 @@ fn at10_sharpen_changes_bitmap_pixels() {
 }
 
 #[test]
+fn at10_html_setup_options_change_the_export() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Slice);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let mut options = crate::formats::HtmlExportOptions::default();
+    options.include_slices = false;
+    let without = crate::formats::export_html_with_options(harness.app.doc(), &options);
+    options.include_slices = true;
+    let with = crate::formats::export_html_with_options(harness.app.doc(), &options);
+    assert_ne!(
+        without, with,
+        "the HTML Setup include-slices option must reach the export"
+    );
+}
+
+#[test]
+fn at10_closing_a_dirty_tab_prompts_before_discarding() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    assert!(harness.app.has_unsaved_changes());
+    let active = harness.app.active_session;
+    harness.app.request_close_active_tab();
+    assert_eq!(
+        harness.app.pending_close_tab,
+        Some(active),
+        "a dirty tab waits for Save / Don't Save / Cancel"
+    );
+    harness.app.pending_close_tab = None;
+}
+
+#[test]
 fn at10_quit_confirm_guards_unsaved_changes() {
     let mut harness = Harness::new();
     blank(&mut harness);
