@@ -27,7 +27,7 @@
 - [x] Fix `Modify Canvas > Rotate 180° / 90° CW / 90° CCW` to rotate canvas rather than selected objects
 - [x] Enable `Align Selection` for single-object alignment as well as multi-selection
 - [x] Fix `Panels` submenu checkmarks (`is_panel_visible`) and `CommonLibrary` shortcut (`F7`)
-- [ ] Verify right-click context menu positioning near bottom/right edges at `1280×800` — **blocked 2026-12-12:** interactive verification impossible in this environment; `canvas.rs:393` stores the raw pointer pos and the popup is not clamped to the viewport in code — edge overflow remains a live risk until verified interactively.
+- [ ] Verify right-click context menu positioning near bottom/right edges at `1280×800` — **code audit 2026-12-12:** popup position is clamped to the content rect (`canvas.rs:1021-1028`: x → `right-260`, y → `bottom-est_h` with est_h 440/520); interactive confirmation at `1280×800` still blocked in this environment (headless Chromium blocks on `getContext("webgl2")`).
 
 ## 4. Bottom Dock (`Properties | Symbol Properties | Intelligence`)
 - [x] Restore `Intelligence` tab in `bottom_properties_dock` (`chrome.rs` + `Ctrl+Alt+I` `FocusIntelligence`)
