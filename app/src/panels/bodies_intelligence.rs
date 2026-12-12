@@ -9,7 +9,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     let scope = app.ai_context_scope;
 
     // Compact header strip: status + sub-tab switcher + AI Chat CTA + More menu
-    ui.horizontal(|ui| {
+    // Wrapped so the controls do not clip in a narrow dock.
+    ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("●").color(if configured { p.accent } else { p.text_dim }));
         for (idx, label) in [
             (0usize, "Chat & Keys"),
