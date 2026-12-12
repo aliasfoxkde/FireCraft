@@ -4666,6 +4666,21 @@ impl FireCraft {
                     self.flip_horizontal();
                 }
             }
+            DragKind::Move
+            | DragKind::Resize(_)
+            | DragKind::AdjustCornerRadius
+            | DragKind::AdjustStarInner
+            | DragKind::AdjustSmartParam
+            | DragKind::MoveNode(_)
+            | DragKind::MovePathHandle(_, _)
+            | DragKind::GradientStart
+            | DragKind::GradientEnd
+            // A gesture that never moved must not leave a phantom undo step
+            // or a dirty document behind (ADR-0135 cancel semantics).
+            if (doc_pos - drag.start).length() < 0.5 =>
+            {
+                self.discard_gesture_snapshot();
+            }
             _ => {}
         }
     }
@@ -4700,12 +4715,23 @@ impl FireCraft {
                 | DragKind::GradientEnd
                 | DragKind::Paint
         );
-        if pushed_snapshot && let Some(snap) = self.session_mut().undo.pop() {
-            self.doc_mut().restore(&snap);
-            self.textures.clear();
+        if pushed_snapshot {
+            self.discard_gesture_snapshot();
         }
         self.status = "Gesture cancelled".to_string();
         true
+    }
+
+    /// Drops the undo step a gesture pushed at begin and restores the
+    /// pre-gesture dirty/revision state, so cancel leaves no trace (ADR-0135).
+    fn discard_gesture_snapshot(&mut self) {
+        if let Some(snap) = self.session_mut().undo.pop() {
+            self.doc_mut().restore(&snap);
+            self.textures.clear();
+            let session = self.session_mut();
+            session.revision = session.revision.saturating_sub(1);
+            session.doc.dirty = session.revision != session.saved_revision;
+        }
     }
 
     // ---- Multi-Document Tabs & Document Lifecycle --------------------------
@@ -6395,6 +6421,16 @@ impl FireCraft {
     }
 
     pub fn start_ai_request(&mut self) {
+        // The request path spawns a thread and shells out to curl; neither
+        // exists in the wasm sandbox. Fail with a typed status instead of
+        // panicking the frame (CORRECT-2).
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.ai_status =
+                "AI chat needs the desktop build: the browser sandbox cannot run network requests."
+                    .to_string();
+            return;
+        }
         if self.ai_rx.is_some() {
             return;
         }

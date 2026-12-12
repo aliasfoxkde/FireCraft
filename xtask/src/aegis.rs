@@ -458,11 +458,12 @@ fn parse_finding(value: &Value) -> Result<Finding, String> {
         .unwrap_or_default()
         .to_owned();
     let location = value.get("location");
-    let file = location
-        .and_then(|at| at.get("file"))
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
+    let file = normalize_path(
+        location
+            .and_then(|at| at.get("file"))
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    );
     let line = location
         .and_then(|at| at.get("line"))
         .and_then(Value::as_u64)
@@ -518,7 +519,7 @@ fn parse_baseline(text: &str) -> Result<BTreeMap<Key, usize>, String> {
             .map_err(|e| format!("{BASELINE}:{}: unreadable count: {e}", index + 1))?;
         let key = (
             fields[0].to_owned(),
-            fields[1].to_owned(),
+            normalize_path(fields[1]),
             fields[2].to_owned(),
         );
         if counts.insert(key.clone(), count).is_some() {
@@ -565,6 +566,14 @@ fn key_of(finding: &Finding) -> Key {
         finding.file.clone(),
         finding.digest.clone(),
     )
+}
+
+/// Makes a scanned or baselined path platform-independent: the
+/// scanner reports the separator its host uses, so a baseline blessed
+/// on Windows (`.\xtask\src\status.rs`) must still cover the same
+/// finding reported on Linux (`./xtask/src/status.rs`).
+fn normalize_path(path: &str) -> String {
+    path.replace('\\', "/")
 }
 
 /// The occurrences the baseline does not cover.
@@ -716,6 +725,21 @@ mod tests {
         ]);
         assert!(uncovered(&findings, &baseline).is_empty());
         assert!(stale(&findings, &baseline).is_empty());
+    }
+
+    #[test]
+    fn a_windows_blessed_baseline_covers_linux_reported_paths() {
+        let baseline = parse_baseline("zip-code\t.\\xtask\\src\\status.rs\tabc\t1\n").unwrap();
+        let fresh = vec![
+            parse_finding(&serde_json::json!({
+                "pattern": "zip-code",
+                "location": { "file": "./xtask/src/status.rs", "line": 56 },
+                "fingerprint": "loc:abc",
+            }))
+            .unwrap(),
+        ];
+        assert!(uncovered(&fresh, &baseline).is_empty());
+        assert!(stale(&fresh, &baseline).is_empty());
     }
 
     #[test]

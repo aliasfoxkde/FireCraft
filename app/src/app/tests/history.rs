@@ -83,6 +83,55 @@ fn gesture_lifecycle_commit_cancel_and_focus_loss_preserve_undo_invariants() {
 }
 
 #[test]
+fn zero_movement_gesture_and_cancel_leave_document_clean() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(40.0, 40.0),
+            max: Vec2::new(100.0, 80.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    app.select_single(Some(idx));
+    app.session_mut().mark_clean();
+    assert!(!app.session().is_dirty());
+    let orig_bounds = app.doc().page().layers[0].objects[idx].bounds();
+
+    // A click that never moves must not leave a phantom undo step or dirty doc.
+    app.on_pointer_down(
+        Vec2::new(50.0, 50.0),
+        Vec2::new(50.0, 50.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_up(Vec2::new(50.0, 50.0), false);
+    assert_eq!(app.session().undo.len(), 0);
+    assert!(!app.session().is_dirty());
+
+    // Drag then cancel: content, undo stack and dirty state all return to
+    // their pre-gesture values (ADR-0135).
+    app.on_pointer_down(
+        Vec2::new(50.0, 50.0),
+        Vec2::new(50.0, 50.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(90.0, 90.0), false);
+    assert!(app.cancel_active_gesture());
+    assert_eq!(app.session().undo.len(), 0);
+    assert!(!app.session().is_dirty());
+    assert_eq!(
+        app.doc().page().layers[0].objects[idx].bounds(),
+        orig_bounds
+    );
+}
+
+#[test]
 fn image_size_scales_objects_and_resamples_bitmaps_with_undo() {
     let mut app = FireCraft::new(None);
     *app.doc_mut() = Document::new(100.0, 100.0);
