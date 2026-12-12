@@ -170,10 +170,6 @@ static SECTIONS: &[ToolSection] = &[
         name: "VECTOR",
         groups: &[
             ToolGroup {
-                name: "Line",
-                members: &[spec(icons::Icon::Line, Tool::Line, "Line (N)")],
-            },
-            ToolGroup {
                 name: "Pen",
                 members: &[
                     spec(
@@ -189,6 +185,14 @@ static SECTIONS: &[ToolSection] = &[
                 ],
             },
             ToolGroup {
+                name: "Text",
+                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
+            },
+            ToolGroup {
+                name: "Line",
+                members: &[spec(icons::Icon::Line, Tool::Line, "Line (N)")],
+            },
+            ToolGroup {
                 name: "Auto Shapes",
                 members: &[
                     spec(icons::Icon::Rectangle, Tool::Rectangle, "Rectangle (U)"),
@@ -197,10 +201,6 @@ static SECTIONS: &[ToolSection] = &[
                     spec(icons::Icon::Polygon, Tool::Polygon, "Polygon Auto Shape"),
                     spec(icons::Icon::Star, Tool::Star, "Star Auto Shape"),
                 ],
-            },
-            ToolGroup {
-                name: "Text",
-                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
             },
             ToolGroup {
                 name: "Knife",
