@@ -294,14 +294,45 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 app.doc_mut().page_mut().sync_state();
                                 app.doc_mut().dirty = true;
                             }
-                            let (fold_r, _) =
+                            // CS6 disclosure triangle: collapse/expand this layer's objects.
+                            let open_id = ui.make_persistent_id(("layer_open", li));
+                            let mut open = ui
+                                .ctx()
+                                .data(|d| d.get_temp::<bool>(open_id).unwrap_or(true));
+                            let (fold_r, fold_resp) =
+                                ui.allocate_exact_size(Vec2::splat(14.0), Sense::click());
+                            if fold_resp.clicked() {
+                                open = !open;
+                                ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
+                            }
+                            fold_resp.on_hover_text("Expand / collapse layer objects");
+                            let c = fold_r.center();
+                            let tri = if open {
+                                vec![
+                                    pos2(c.x - 4.0, c.y - 2.0),
+                                    pos2(c.x + 4.0, c.y - 2.0),
+                                    pos2(c.x, c.y + 3.0),
+                                ]
+                            } else {
+                                vec![
+                                    pos2(c.x - 2.0, c.y - 4.0),
+                                    pos2(c.x + 3.0, c.y),
+                                    pos2(c.x - 2.0, c.y + 4.0),
+                                ]
+                            };
+                            ui.painter().add(egui::Shape::convex_polygon(
+                                tri,
+                                p.text_dim,
+                                Stroke::NONE,
+                            ));
+                            let (icon_r, _) =
                                 ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
                             let folder_ic = if layer.is_web_layer {
                                 icons::Icon::Slice
                             } else {
                                 icons::Icon::Folder
                             };
-                            icons::draw(ui.painter(), fold_r, folder_ic, p.accent, 1.0);
+                            icons::draw(ui.painter(), icon_r, folder_ic, p.accent, 1.0);
 
                             let label = format!("{} ({})", layer.name, layer.objects.len());
                             if ui
@@ -316,7 +347,12 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
                         // Expand objects inside the layer with Eye toggle + mini color swatch
-                        for (oi, obj) in layer.objects.iter().enumerate().rev() {
+                        let open = ui.ctx().data(|d| {
+                            d.get_temp::<bool>(ui.make_persistent_id(("layer_open", li)))
+                                .unwrap_or(true)
+                        });
+                        if open {
+                            for (oi, obj) in layer.objects.iter().enumerate().rev() {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
                                 ui.add_space(16.0);
@@ -397,6 +433,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     }
                                 }
                             });
+                        }
                         }
                     }
                 });
