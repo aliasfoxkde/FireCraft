@@ -1,4 +1,5 @@
 use super::*;
+use eframe::egui::Color32;
 
 /// Golden-file comparison. Normalization is limited to line endings and trailing whitespace,
 /// so real output changes still fail. Regenerate intentionally with `UPDATE_GOLDEN=1 cargo test`.

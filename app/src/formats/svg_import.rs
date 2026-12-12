@@ -651,7 +651,44 @@ fn parse_svg_transform(raw: &str) -> SvgAffine {
 
 fn parse_attrs(chunk: &str) -> std::collections::HashMap<String, String> {
     let mut map = std::collections::HashMap::new();
-
+    let bytes = chunk.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'=' {
+            let mut key_end = i;
+            while key_end > 0 && (bytes[key_end - 1] as char).is_whitespace() {
+                key_end -= 1;
+            }
+            let key_start = key_end
+                - chunk[..key_end]
+                    .char_indices()
+                    .rev()
+                    .take_while(|(_, c)| c.is_ascii_alphanumeric() || *c == '-' || *c == ':')
+                    .count();
+            let key = chunk[key_start..key_end].to_ascii_lowercase();
+            let mut value = String::new();
+            let mut j = i + 1;
+            while j < bytes.len() && (bytes[j] as char).is_whitespace() {
+                j += 1;
+            }
+            if j < bytes.len() && (bytes[j] == b'"' || bytes[j] == b'\'') {
+                let quote = bytes[j];
+                j += 1;
+                while j < bytes.len() && bytes[j] != quote {
+                    value.push(bytes[j] as char);
+                    j += 1;
+                }
+            }
+            if !key.is_empty() {
+                map.insert(key, value);
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    map
+}
 fn num(attrs: &std::collections::HashMap<String, String>, key: &str) -> f32 {
     num_or(attrs, key, 0.0)
 }
