@@ -202,6 +202,7 @@ impl FireCraft {
         if let Some(idx) = self.selected_style_idx
             && idx < self.doc().styles.len()
         {
+            self.push_undo("Delete Style");
             let removed = self.doc_mut().styles.remove(idx);
             self.selected_style_idx = None;
             self.doc_mut().dirty = true;
@@ -213,6 +214,7 @@ impl FireCraft {
         let Some(obj) = self.selected_object() else {
             return;
         };
+        self.push_undo("Save Style");
         let name = format!("Style {}", self.doc().styles.len() + 1);
         self.doc_mut().styles.push(StylePreset {
             name: name.clone(),
