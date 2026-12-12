@@ -989,6 +989,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
+    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
     if nav.row(ui, p, true, "Zoom In", "Ctrl++") {
         app.zoom_by(constants::ZOOM_STEP);
     }
@@ -1006,6 +1007,12 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "Fit All in Window", "Ctrl+0") {
         app.fit_in_window();
+    }
+    if nav.row(ui, p, has_sel, "Hide Selection", "") {
+        app.hide_selected_objects();
+    }
+    if nav.row(ui, p, true, "Show All", "") {
+        app.show_all_objects();
     }
     if nav.row(ui, p, true, "Full Screen / Hide Panels", "Tab / F4") {
         app.toggle_full_screen_canvas();

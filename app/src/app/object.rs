@@ -1500,6 +1500,33 @@ impl FireCraft {
         self.status = "Deleted layer".to_string();
     }
 
+    /// Hides every selected object (CS6 View > Hide Selection).
+    pub fn hide_selected_objects(&mut self) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            self.status = "Select an object to hide".to_string();
+            return;
+        }
+        self.push_undo("Hide Selection");
+        self.with_selection_mut(|obj| obj.visible = false);
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.status = "Hid selection".to_string();
+    }
+
+    /// Makes every object and layer visible again (CS6 View > Show All).
+    pub fn show_all_objects(&mut self) {
+        self.push_undo("Show All");
+        for layer in self.doc_mut().page_mut().layers.iter_mut() {
+            layer.visible = true;
+            for obj in layer.objects.iter_mut() {
+                obj.visible = true;
+            }
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.status = "Showing all objects and layers".to_string();
+    }
+
     /// Nests `child` under `parent`, refusing cycles (a layer cannot become a
     /// descendant of itself) and recording one undo entry.
     pub fn set_layer_parent(&mut self, child: usize, parent: usize) {

@@ -159,6 +159,18 @@ fn moving_an_object_reorders_within_its_layer() {
 }
 
 #[test]
+fn hiding_and_showing_objects_round_trips_visibility() {
+    let mut app = FireCraft::new(None);
+    app.load_demo_showcase();
+    let layer = app.selected_layer;
+    app.select_single(Some(0));
+    app.hide_selected_objects();
+    assert!(!app.doc().page().layers[layer].objects[0].visible);
+    app.show_all_objects();
+    assert!(app.doc().page().layers[layer].objects[0].visible);
+}
+
+#[test]
 fn canvas_size_cancel_keeps_document_dpi_and_apply_commits_it() {
     let mut app = FireCraft::new(None);
     let original = app.doc().dpi;
