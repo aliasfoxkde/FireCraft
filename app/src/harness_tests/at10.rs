@@ -1071,6 +1071,45 @@ fn at10_slice_url_and_behavior_panels_edit_the_slice() {
 }
 
 #[test]
+fn at10_css_properties_panel_generates_rules_and_copy() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.fill = egui::Color32::from_rgb(12, 34, 56);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    let obj = harness.app.selected_object().expect("rect selected");
+    let css = crate::formats::generate_css_for_object(&obj);
+    assert!(css.contains("position: absolute"), "got {css}");
+    assert!(css.contains("background-color: #"), "got {css}");
+    harness.app.copy_selected_css();
+    assert_eq!(harness.app.library_tab, 4, "copy focuses the CSS tab");
+    assert!(
+        harness.app.status.contains("Copied CSS3"),
+        "got {:?}",
+        harness.app.status
+    );
+}
+
+#[test]
+fn at10_common_library_inserts_a_group() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.insert_common_library_item("Primary Button");
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+    let obj = harness.app.selected_object().expect("widget selected");
+    let Shape::Group { children } = obj.kind else {
+        panic!("a Common Library widget is a group, got {:?}", obj.kind);
+    };
+    assert!(
+        children.len() >= 2,
+        "the button has a background and a label"
+    );
+}
+
+#[test]
 fn at10_special_char_panel_appends_to_text() {
     let mut harness = Harness::new();
     blank(&mut harness);
