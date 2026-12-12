@@ -488,14 +488,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         .to_string();
                                 }
                                 let mut sz = *size;
-                                if ui
-                                    .add(
-                                        egui::DragValue::new(&mut sz)
-                                            .range(6.0..=240.0)
-                                            .suffix(" pt"),
-                                    )
-                                    .changed()
-                                {
+                                let size_resp = ui.add(
+                                    egui::DragValue::new(&mut sz)
+                                        .range(6.0..=240.0)
+                                        .suffix(" pt"),
+                                );
+                                if size_resp.drag_started() || size_resp.gained_focus() {
+                                    app.push_undo("Text Size");
+                                }
+                                if size_resp.changed() {
                                     app.set_selected_text_size(sz);
                                 }
                                 let mut family = font_family.clone();

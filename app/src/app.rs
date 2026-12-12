@@ -2479,6 +2479,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_font_family(&mut self, family: &str) {
+        self.push_undo("Text Font");
         self.font_catalog.activate_family(family);
         let fam = family.to_string();
         self.with_selected_mut(|obj| {
@@ -2506,6 +2507,7 @@ impl FireCraft {
     }
 
     pub fn toggle_selected_text_bold(&mut self) {
+        self.push_undo("Text Bold");
         self.with_selected_mut(|obj| {
             if let Shape::Text { bold, .. } = &mut obj.kind {
                 *bold = !*bold;
@@ -2514,6 +2516,7 @@ impl FireCraft {
     }
 
     pub fn toggle_selected_text_italic(&mut self) {
+        self.push_undo("Text Italic");
         self.with_selected_mut(|obj| {
             if let Shape::Text { italic, .. } = &mut obj.kind {
                 *italic = !*italic;
@@ -2522,6 +2525,7 @@ impl FireCraft {
     }
 
     pub fn toggle_selected_text_underline(&mut self) {
+        self.push_undo("Text Underline");
         self.with_selected_mut(|obj| {
             if matches!(obj.kind, Shape::Text { .. }) {
                 obj.text_style.underline = !obj.text_style.underline;
@@ -2530,6 +2534,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_text_align(&mut self, align: crate::doc::TextAlign) {
+        self.push_undo("Text Alignment");
         self.with_selected_mut(|obj| {
             if matches!(obj.kind, Shape::Text { .. }) {
                 obj.text_style.align = align;

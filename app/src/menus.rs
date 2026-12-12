@@ -1367,6 +1367,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                         .selectable_label(checked, format!("{sz:.0} pt"))
                         .clicked()
                     {
+                        app.push_undo("Text Size");
                         app.set_selected_text_size(*sz);
                         ui.close();
                     }
