@@ -1277,3 +1277,73 @@ fn at10_knife_tool_splits_the_selected_shape() {
         harness.app.status
     );
 }
+
+/// Every bitmap RGB byte on the page, in document order.
+fn bitmap_rgb_vec(harness: &Harness) -> Vec<u8> {
+    harness
+        .app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .flat_map(|layer| layer.objects.iter())
+        .filter_map(|obj| match &obj.kind {
+            Shape::Bitmap { pixels, .. } => Some(
+                pixels
+                    .chunks_exact(4)
+                    .flat_map(|px| px[..3].to_vec())
+                    .collect::<Vec<u8>>(),
+            ),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+#[test]
+fn at10_sharpen_changes_bitmap_pixels() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.brush_size = 16.0;
+    harness.app.fill = egui::Color32::from_rgb(200, 40, 40);
+    harness.app.set_tool(crate::app::Tool::Pencil);
+    drag(
+        &mut harness,
+        Pos2::new(540.0, 360.0),
+        Pos2::new(640.0, 360.0),
+    );
+    let before = bitmap_rgb_vec(&harness);
+    harness.app.set_tool(crate::app::Tool::Sharpen);
+    harness.click(W, H, Pos2::new(560.0, 360.0));
+    let after = bitmap_rgb_vec(&harness);
+    assert_ne!(before, after, "Sharpen must modify the bitmap");
+}
+
+#[test]
+fn at10_png_save_and_open_round_trip() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.fill = egui::Color32::from_rgb(10, 20, 30);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    let count = harness.app.doc().total_objects_on_page();
+    let path = std::env::temp_dir().join(format!(
+        "firecraft-at10-{}-roundtrip.fw.png",
+        std::process::id()
+    ));
+    harness.app.save_to(&path).expect("save the document");
+    assert!(path.exists(), "save wrote the file");
+
+    harness.app.new_document(800.0, 600.0);
+    assert_eq!(harness.app.doc().total_objects_on_page(), 0);
+    harness.app.open_path(&path).expect("reopen the document");
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        count,
+        "the reopened document keeps its objects"
+    );
+    let _ = std::fs::remove_file(&path);
+}
