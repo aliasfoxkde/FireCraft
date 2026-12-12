@@ -33,7 +33,8 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [x] **HC-09** Parity row correction: the Group inspector already offers enter-group by clicking a member row; the table said it did not (`docs/CS6-PARITY.md`, `crates/app/src/shell/panels.rs::group_properties`).
 - Verification: `cargo test --manifest-path app/Cargo.toml` → 352 unit + 27 integration tests passed, 1 ignored; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean in `app/`; `cargo run -p xtask -- ci` green on the branch before the AT-10 slice (app-only changes were re-checked with the app suite).
 - [x] **HC-10** Parity: File ▸ Preview ▸ Set Primary/Secondary Browser now picks a browser command through the platform file dialog, persists both choices in the shell layout, and Preview launches the configured browser (secondary → primary → system handler). The CS6 parity row flips to yes with a layout-roundtrip test (`crates/app/src/shell/{mod,file_operations,menus}.rs`).
-- Remaining: visual evidence for the 99 features (AT-10), the other parity partial/missing rows, and CT-40/41/43–51 in the consolidation ledger.
+- [x] **HC-11** AT-10 visual evidence slice: nine native captures (workspace, open menu, find/replace, floating tools, file dialog, iconic flyout, demo canvas, About, splash) at 1200×740 under Xvfb/llvmpipe, summarized in [`planning/v1-quality-program/AT10-VISUAL-EVIDENCE.md`](planning/v1-quality-program/AT10-VISUAL-EVIDENCE.md) with a committed contact sheet; full-size captures stay in the untracked `capture/` scratch area.
+- Remaining: per-feature visual evidence for the other 90 features (AT-10), the other parity partial/missing rows, and CT-40/41/43–51 in the consolidation ledger.
 
 ## Open GitHub Issues (Tracked)
 - `#31`, `#50`–`#53`, `#59`–`#64`, `#80`, `#95`, `#96`, `#126` (cross-platform packaging/DMG/Flatpak/AVIF/CI throughput).
