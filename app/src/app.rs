@@ -5365,6 +5365,24 @@ impl FireCraft {
         self.file_dialog_export_quality = self.doc().optimize.quality;
         self.file_dialog_export_transparent_bg = self.doc().page().transparent_bg;
         self.file_dialog_export_scale = 100;
+        // Windows File > Open uses the real shell dialog (network/UNC paths,
+        // places bar, recent folders). Other modes and platforms keep the
+        // in-app browser, which is the only option on the web.
+        #[cfg(windows)]
+        if mode == FileMode::Open {
+            match crate::shell_windows::open_file_dialog("Open Document") {
+                Ok(Some(path)) => {
+                    if let Err(error) = self.open_path(&path) {
+                        self.status = error;
+                    }
+                    return;
+                }
+                Ok(None) => return,
+                Err(error) => {
+                    self.status = format!("{error} - using the built-in file browser");
+                }
+            }
+        }
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
             self.show_file_dialog = false;
