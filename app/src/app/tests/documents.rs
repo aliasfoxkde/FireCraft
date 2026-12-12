@@ -159,6 +159,21 @@ fn moving_an_object_reorders_within_its_layer() {
 }
 
 #[test]
+fn skewing_converts_to_a_path_and_undo_restores_the_bounds() {
+    let mut app = FireCraft::new(None);
+    app.load_demo_showcase();
+    app.select_single(Some(0));
+    let layer = app.selected_layer;
+    let before = app.doc().page().layers[layer].objects[0].bounds();
+    app.skew_selected(true, 20.0);
+    let after = app.doc().page().layers[layer].objects[0].bounds();
+    assert_ne!(before, after, "a shear must change the geometry");
+    app.undo_action();
+    let restored = app.doc().page().layers[layer].objects[0].bounds();
+    assert_eq!(before, restored, "undo must restore the original bounds");
+}
+
+#[test]
 fn save_and_restore_selection_round_trips() {
     let mut app = FireCraft::new(None);
     app.load_demo_showcase();

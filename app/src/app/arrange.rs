@@ -410,6 +410,50 @@ impl FireCraft {
         self.status = "Rotated selection 90° counter-clockwise".to_string();
     }
 
+    /// Shears the selection by `degrees` around its centre. Non-path shapes are
+    /// converted to editable paths first so the parallelogram is representable.
+    pub fn skew_selected(&mut self, horizontal: bool, degrees: f32) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            self.status = "Select an object to skew".to_string();
+            return;
+        }
+        if !matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        ) {
+            self.convert_selected_to_path();
+        }
+        let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
+            return;
+        };
+        let centre = (lo + hi) * 0.5;
+        let shear = degrees.to_radians().tan();
+        self.push_undo("Skew");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
+                let transform = |v: Vec2| {
+                    if horizontal {
+                        Vec2::new(v.x + shear * v.y, v.y)
+                    } else {
+                        Vec2::new(v.x, v.y + shear * v.x)
+                    }
+                };
+                for point in points.iter_mut() {
+                    *point = centre + transform(*point - centre);
+                }
+                for handle in handles.iter_mut() {
+                    handle.incoming = transform(handle.incoming);
+                    handle.outgoing = transform(handle.outgoing);
+                }
+            }
+        });
+        self.textures.clear();
+        self.status = format!("Skewed selection {degrees:.0}°");
+    }
+
     pub fn scale_selected(&mut self, factor: f32) {
         if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
             self.push_undo("Scale");

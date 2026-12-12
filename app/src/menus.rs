@@ -1297,6 +1297,13 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         }
+        for (horizontal, label) in [(true, "Skew Horizontal 15°"), (false, "Skew Vertical 15°")] {
+            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
+                app.skew_selected(horizontal, 15.0);
+                nav.closed = true;
+                ui.close();
+            }
+        }
     });
     ui.separator();
     ui.menu_button("Combine Paths", |ui| {
