@@ -23,7 +23,6 @@ cp "$root/LICENSE" "$out/LICENSE"
 cp "$root/.github/CHANGELOG.md" "$out/CHANGELOG.md"
 cp "$root/docs/GLOSSARY.md" "$out/GLOSSARY.md"
 cp "$root/THIRD-PARTY-NOTICES.md" "$out/THIRD-PARTY-NOTICES.md"
-cp "$root/app/MECHANICS.md" "$out/MECHANICS.md"
 cp -R "$root/docs/." "$out/docs/"
 # Internal planning documents are not part of the user-facing bundle.
 rm -rf "$out/docs/planning" "$out/docs/progress" "$out/docs/audits" "$out/docs/reports" \

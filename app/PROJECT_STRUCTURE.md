@@ -53,7 +53,6 @@ Where things live, not why. For seams, invariants and “must not own” rules r
 - `assets/logo.png` — window icon, embedded at compile time.
 - `assets/splash.png` — splash artwork, embedded at compile time.
 - `index.html` — the only WASM host page; CI copies it into `dist/wasm`.
-- `MECHANICS.md` + `mechanics.json` — extracted CS6 values; must agree with `constants.rs`.
 - `dist/` — generated bundles, never committed.
 
 ## Build and test

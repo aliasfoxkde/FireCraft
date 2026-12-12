@@ -1,0 +1,646 @@
+//! Document model: pages, animation states, layers, vector/bitmap objects,
+//! live effects, web slices/hotspots, symbols and styles.
+
+mod animation;
+mod behavior;
+mod effects;
+mod gradient;
+mod pixels;
+mod shapes;
+mod styles;
+mod text;
+
+pub use animation::*;
+pub use behavior::*;
+pub use effects::*;
+pub use gradient::*;
+pub use pixels::*;
+pub use shapes::*;
+pub use styles::*;
+pub use text::*;
+
+use eframe::egui::{Color32, Vec2};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+use crate::constants;
+
+/// Directional control handles attached to a path anchor. Each vector is relative to that
+/// anchor, so translating a path or moving an anchor preserves the curve's shape.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+pub struct PathHandles {
+    pub incoming: Vec2,
+    pub outgoing: Vec2,
+}
+
+impl PathHandles {
+    pub fn from_symmetric_drag(delta: Vec2) -> Self {
+        Self {
+            incoming: -delta,
+            outgoing: delta,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Obj {
+    pub kind: Shape,
+    pub fill: Option<Color32>,
+    /// Optional gradient fill rendered instead of the flat `fill`.
+    pub gradient: Option<GradientFill>,
+    pub stroke: Option<Color32>,
+    pub width: f32,
+    pub opacity: f32,
+    pub blend_mode: BlendMode,
+    pub name: String,
+    pub visible: bool,
+    pub locked: bool,
+    pub effects: Vec<LiveEffect>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smart_shape: Option<SmartShapeParams>,
+    #[serde(default, skip_serializing_if = "TextStyle::is_default")]
+    pub text_style: TextStyle,
+    #[serde(skip)]
+    pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
+}
+
+impl Obj {
+    pub fn new(kind: Shape, fill: Option<Color32>, stroke: Option<Color32>) -> Self {
+        let name = match &kind {
+            Shape::Rect { corner_radius, .. } => {
+                if *corner_radius > 0.0 {
+                    "Rounded Rectangle".to_string()
+                } else {
+                    "Rectangle".to_string()
+                }
+            }
+            Shape::Ellipse { .. } => "Ellipse".to_string(),
+            Shape::Line { .. } => "Line".to_string(),
+            Shape::Polygon { star_inner, .. } => {
+                if *star_inner < 0.99 {
+                    "Star".to_string()
+                } else {
+                    "Polygon".to_string()
+                }
+            }
+            Shape::Path { .. } => "Path".to_string(),
+            Shape::Text { text, .. } => {
+                if text.is_empty() {
+                    "Text".to_string()
+                } else {
+                    text.clone()
+                }
+            }
+            Shape::Gradient { .. } => "Gradient".to_string(),
+            Shape::Bitmap { .. } => "Bitmap".to_string(),
+            Shape::Slice { is_hotspot, .. } => {
+                if *is_hotspot {
+                    "Hotspot".to_string()
+                } else {
+                    "Slice".to_string()
+                }
+            }
+            Shape::SymbolInstance { symbol_id, .. } => format!("Symbol {}", symbol_id + 1),
+            Shape::Group { children } => format!("Group ({} objects)", children.len()),
+        };
+        Self {
+            kind,
+            fill,
+            gradient: None,
+            stroke,
+            width: 1.0,
+            opacity: 1.0,
+            blend_mode: BlendMode::Normal,
+            name,
+            visible: true,
+            locked: false,
+            effects: Vec::new(),
+            smart_shape: None,
+            text_style: TextStyle::default(),
+            path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
+        }
+    }
+
+    pub fn type_label(&self) -> &'static str {
+        match &self.kind {
+            Shape::Rect { corner_radius, .. } => {
+                if *corner_radius > 0.0 {
+                    "Rounded Rect"
+                } else {
+                    "Rectangle"
+                }
+            }
+            Shape::Ellipse { .. } => "Ellipse",
+            Shape::Line { .. } => "Line",
+            Shape::Polygon { star_inner, .. } => {
+                if *star_inner < 0.99 {
+                    "Star"
+                } else {
+                    "Polygon"
+                }
+            }
+            Shape::Path { .. } => "Vector Path",
+            Shape::Text { .. } => "Text",
+            Shape::Gradient { .. } => "Gradient",
+            Shape::Bitmap { .. } => "Bitmap",
+            Shape::Slice {
+                is_hotspot: true, ..
+            } => "Web Hotspot",
+            Shape::Slice {
+                is_hotspot: false, ..
+            } => "Web Slice",
+            Shape::SymbolInstance { .. } => "Symbol Instance",
+            Shape::Group { .. } => "Group",
+        }
+    }
+
+    /// Generate polygon vertices in document coordinates.
+    pub fn polygon_vertices(
+        center: Vec2,
+        radius: f32,
+        sides: u32,
+        star_inner: f32,
+        angle_rad: f32,
+    ) -> Vec<Vec2> {
+        let n = sides.max(3) as usize;
+        let is_star = (star_inner - 1.0).abs() > 0.01;
+        let total = if is_star { n * 2 } else { n };
+        let mut pts = Vec::with_capacity(total);
+        for i in 0..total {
+            let frac = i as f32 / total as f32;
+            let theta = angle_rad - std::f32::consts::FRAC_PI_2 + frac * std::f32::consts::TAU;
+            let r = if is_star && i % 2 == 1 {
+                radius * star_inner.clamp(0.1, 1.0)
+            } else {
+                radius
+            };
+            pts.push(center + Vec2::new(r * theta.cos(), r * theta.sin()));
+        }
+        pts
+    }
+
+    /// The axis-aligned bounding box, always normalised so `lo <= hi` on both axes.
+    pub fn bounds(&self) -> Option<(Vec2, Vec2)> {
+        match &self.kind {
+            Shape::Rect { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
+            Shape::Ellipse { center, radius, .. } => {
+                let r = radius.abs();
+                Some((*center - r, *center + r))
+            }
+            Shape::Line { a, b } => Some(((*a).min(*b), (*a).max(*b))),
+            Shape::Polygon {
+                center,
+                radius,
+                sides,
+                star_inner,
+                angle_rad,
+            } => {
+                let pts = Self::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                let mut lo = pts[0];
+                let mut hi = pts[0];
+                for p in &pts {
+                    lo = lo.min(*p);
+                    hi = hi.max(*p);
+                }
+                Some((lo, hi))
+            }
+            Shape::Path {
+                points, handles, ..
+            } => {
+                if points.is_empty() {
+                    return None;
+                }
+                let mut lo = points[0];
+                let mut hi = points[0];
+                for (index, p) in points.iter().enumerate() {
+                    lo = lo.min(*p);
+                    hi = hi.max(*p);
+                    if let Some(handle) = handles.get(index) {
+                        for control in [*p + handle.incoming, *p + handle.outgoing] {
+                            lo = lo.min(control);
+                            hi = hi.max(control);
+                        }
+                    }
+                }
+                Some((lo, hi))
+            }
+            Shape::Text { at, text, size, .. } => {
+                // Multi-line text occupies one line height per line, and its width comes from
+                // the longest line — counting the newline itself made selection boxes too wide
+                // and made multi-line bodies look like they overflowed their cards.
+                let lines = text.split('\n').count().max(1) as f32;
+                Some((
+                    Vec2::new(at.x, at.y - size * 1.2 * lines),
+                    Vec2::new(at.x + text_width(text, *size), at.y),
+                ))
+            }
+            Shape::Gradient { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
+            Shape::Bitmap { at, size, .. } => Some((*at, *at + *size)),
+            Shape::Slice { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
+            Shape::SymbolInstance { at, scale, .. } => {
+                let s = Vec2::new(64.0 * scale.x.abs(), 64.0 * scale.y.abs());
+                Some((*at, *at + s))
+            }
+            Shape::Group { children } => {
+                let mut lo = Vec2::splat(f32::MAX);
+                let mut hi = Vec2::splat(f32::MIN);
+                let mut any = false;
+                for ch in children {
+                    if let Some((clo, chi)) = ch.bounds() {
+                        lo = lo.min(clo);
+                        hi = hi.max(chi);
+                        any = true;
+                    }
+                }
+                any.then_some((lo, hi))
+            }
+        }
+    }
+
+    /// Dimensions of the stored RGBA buffer, independent of its on-canvas display size.
+    pub fn bitmap_pixel_size(&self) -> Option<Vec2> {
+        let Shape::Bitmap {
+            pixels,
+            size,
+            pixel_size,
+            ..
+        } = &self.kind
+        else {
+            return None;
+        };
+        let stored = if pixel_size.x >= 1.0 && pixel_size.y >= 1.0 {
+            *pixel_size
+        } else {
+            *size
+        };
+        let width = stored.x.max(1.0).floor() as usize;
+        let height = stored.y.max(1.0).floor() as usize;
+        (pixels.len() == width.saturating_mul(height).saturating_mul(4))
+            .then_some(Vec2::new(width as f32, height as f32))
+    }
+
+    pub fn translate(&mut self, delta: Vec2) {
+        match &mut self.kind {
+            Shape::Rect { min, max, .. }
+            | Shape::Gradient { min, max, .. }
+            | Shape::Slice { min, max, .. } => {
+                *min += delta;
+                *max += delta;
+            }
+            Shape::Ellipse { center, .. } | Shape::Polygon { center, .. } => *center += delta,
+            Shape::Line { a, b } => {
+                *a += delta;
+                *b += delta;
+            }
+            Shape::Path { points, .. } => {
+                for p in points.iter_mut() {
+                    *p += delta;
+                }
+            }
+            Shape::Text { at, .. }
+            | Shape::Bitmap { at, .. }
+            | Shape::SymbolInstance { at, .. } => *at += delta,
+            Shape::Group { children } => {
+                for ch in children.iter_mut() {
+                    ch.translate(delta);
+                }
+            }
+        }
+        if let Some(smart) = &mut self.smart_shape {
+            smart.center += delta;
+        }
+    }
+
+    /// Resize the object's bounding box to `(new_lo, new_hi)`.
+    pub fn set_bounds(&mut self, new_lo: Vec2, new_hi: Vec2) {
+        let lo = new_lo.min(new_hi);
+        let hi = new_lo.max(new_hi);
+        let new_size = (hi - lo).max(Vec2::splat(1.0));
+        let prev_bounds = self.bounds();
+        match &mut self.kind {
+            Shape::Rect { min, max, .. }
+            | Shape::Gradient { min, max, .. }
+            | Shape::Slice { min, max, .. } => {
+                *min = lo;
+                *max = lo + new_size;
+            }
+            Shape::Ellipse { center, radius, .. } => {
+                *center = lo + new_size * 0.5;
+                *radius = new_size * 0.5;
+            }
+            Shape::Polygon { center, radius, .. } => {
+                *center = lo + new_size * 0.5;
+                *radius = new_size.x.min(new_size.y) * 0.5;
+            }
+            Shape::Line { a, b } => {
+                let flip_x = a.x > b.x;
+                let flip_y = a.y > b.y;
+                a.x = if flip_x { hi.x } else { lo.x };
+                b.x = if flip_x { lo.x } else { hi.x };
+                a.y = if flip_y { hi.y } else { lo.y };
+                b.y = if flip_y { lo.y } else { hi.y };
+            }
+            Shape::Path {
+                points, handles, ..
+            } => {
+                if let Some((old_lo, old_hi)) = prev_bounds {
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    let scale = new_size / old_size;
+                    for p in points.iter_mut() {
+                        let norm = (*p - old_lo) / old_size;
+                        *p = lo + norm * new_size;
+                    }
+                    for handle in handles.iter_mut() {
+                        handle.incoming =
+                            Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
+                        handle.outgoing =
+                            Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
+                    }
+                }
+            }
+            Shape::Text { at, size, .. } => {
+                *at = Vec2::new(lo.x, hi.y);
+                *size = (new_size.y / 1.2).clamp(6.0, 240.0);
+            }
+            Shape::Bitmap {
+                at,
+                pixels,
+                size,
+                pixel_size,
+            } => {
+                if pixel_size.x < 1.0 || pixel_size.y < 1.0 {
+                    let inferred = size.max(Vec2::splat(1.0));
+                    let width = inferred.x.floor() as usize;
+                    let height = inferred.y.floor() as usize;
+                    if pixels.len() == width.saturating_mul(height).saturating_mul(4) {
+                        *pixel_size = Vec2::new(width as f32, height as f32);
+                    }
+                }
+                *at = lo;
+                *size = new_size;
+            }
+            Shape::SymbolInstance { at, scale, .. } => {
+                *at = lo;
+                *scale = new_size / 64.0;
+            }
+            Shape::Group { children } => {
+                if let Some((old_lo, old_hi)) = prev_bounds {
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    for ch in children.iter_mut() {
+                        if let Some((clo, chi)) = ch.bounds() {
+                            let n_lo = lo + ((clo - old_lo) / old_size) * new_size;
+                            let n_hi = lo + ((chi - old_lo) / old_size) * new_size;
+                            ch.set_bounds(n_lo, n_hi);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Layer {
+    pub name: String,
+    pub visible: bool,
+    pub locked: bool,
+    pub opacity: f32,
+    pub blend_mode: BlendMode,
+    pub is_web_layer: bool,
+    pub objects: Vec<Obj>,
+}
+
+impl Layer {
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            visible: true,
+            locked: false,
+            opacity: 1.0,
+            blend_mode: BlendMode::Normal,
+            is_web_layer: false,
+            objects: Vec::new(),
+        }
+    }
+
+    pub fn web_layer() -> Self {
+        let mut l = Self::new("Web Layer");
+        l.is_web_layer = true;
+        l
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct AnimationState {
+    pub name: String,
+    /// Frame delay in 1/100s of a second (CS6 default is 7 = 70ms).
+    pub delay_cs: u32,
+    pub layers: Vec<Layer>,
+}
+
+impl AnimationState {
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            delay_cs: 7,
+            layers: vec![Layer::new("Layer 1"), Layer::web_layer()],
+        }
+    }
+}
+
+/// Reusable Symbol definition in the Document Library.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SymbolDef {
+    pub id: usize,
+    pub name: String,
+    pub kind: String, // "Graphic", "Button", "Animation"
+    pub objects: Vec<Obj>,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Page {
+    pub name: String,
+    pub width: f32,
+    pub height: f32,
+    pub bg_color: Color32,
+    pub transparent_bg: bool,
+    pub layers: Vec<Layer>,
+    pub states: Vec<AnimationState>,
+    pub current_state: usize,
+    pub guides_h: Vec<f32>,
+    pub guides_v: Vec<f32>,
+}
+
+impl Page {
+    pub fn new(name: &str, width: f32, height: f32) -> Self {
+        let initial_layers = vec![Layer::new("Layer 1"), Layer::web_layer()];
+        let mut state1 = AnimationState::new("State 1");
+        state1.layers = initial_layers.clone();
+        Self {
+            name: name.to_string(),
+            width,
+            height,
+            bg_color: Color32::WHITE,
+            transparent_bg: false,
+            layers: initial_layers,
+            states: vec![state1],
+            current_state: 0,
+            guides_h: Vec::new(),
+            guides_v: Vec::new(),
+        }
+    }
+
+    /// Synchronize active `layers` into `states[current_state]`.
+    pub fn sync_state(&mut self) {
+        if self.states.is_empty() {
+            let mut st = AnimationState::new("State 1");
+            st.layers = self.layers.clone();
+            self.states.push(st);
+            self.current_state = 0;
+        } else {
+            let idx = self.current_state.min(self.states.len() - 1);
+            self.states[idx].layers = self.layers.clone();
+        }
+    }
+
+    /// Switch to animation state `index`, saving the current layers first.
+    pub fn select_state(&mut self, index: usize) {
+        self.sync_state();
+        if index < self.states.len() {
+            self.current_state = index;
+            self.layers = self.states[index].layers.clone();
+        }
+    }
+}
+
+/// Optimize panel settings (CS6 Optimize panel: format, palette, quality, matte, dither).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct OptimizeSettings {
+    pub format: String, // "PNG32", "PNG24", "PNG8", "JPEG", "GIF", "WebP", "SVG", "BMP", "TIFF"
+    pub palette: String, // "Adaptive", "WebAdaptive", "Web 216", "Exact", "Grayscale"
+    pub quality: u8,    // 1..=100
+    pub dither: u8,     // 0..=100
+    pub transparency: bool,
+    pub matte: Color32,
+}
+
+impl Default for OptimizeSettings {
+    fn default() -> Self {
+        Self {
+            format: constants::EXPORT_DEFAULT_FORMAT.to_string(),
+            palette: "Adaptive".to_string(),
+            quality: 90,
+            dither: 0,
+            transparency: true,
+            matte: Color32::WHITE,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Document {
+    pub name: String,
+    pub width: f32,
+    pub height: f32,
+    pub dpi: u32,
+    pub pages: Vec<Page>,
+    pub current_page: usize,
+    pub zoom: f32,
+    pub pan: Vec2,
+    pub dirty: bool,
+    pub symbols: Vec<SymbolDef>,
+    pub styles: Vec<StylePreset>,
+    pub optimize: OptimizeSettings,
+    pub urls: Vec<String>,
+    /// Backing file, if this document has been saved. Stored per document so tab switches do
+    /// not lose the save target.
+    pub file_path: Option<PathBuf>,
+    /// Opaque top-level JSON fields from newer/external schemas preserved across round-trips.
+    #[serde(
+        flatten,
+        default,
+        skip_serializing_if = "std::collections::BTreeMap::is_empty"
+    )]
+    pub unknown_fields: std::collections::BTreeMap<String, serde_json::Value>,
+}
+
+impl Document {
+    pub fn new(width: f32, height: f32) -> Self {
+        Self {
+            name: "Untitled-1.fw.png".to_string(),
+            width,
+            height,
+            dpi: constants::EXPORT_DEFAULT_DPI,
+            pages: vec![Page::new("Page 1", width, height)],
+            current_page: 0,
+            zoom: constants::DEFAULT_ZOOM,
+            pan: Vec2::new(0.0, 0.0),
+            dirty: false,
+            symbols: Vec::new(),
+            styles: StylePreset::default_styles(),
+            optimize: OptimizeSettings::default(),
+            urls: vec![
+                "https://github.com/aliasfoxkde/FireCraft".to_string(),
+                "https://github.com/aliasfoxkde/FireCraft/wiki".to_string(),
+                "index.html".to_string(),
+            ],
+            file_path: None,
+            unknown_fields: std::collections::BTreeMap::new(),
+        }
+    }
+
+    pub fn page(&self) -> &Page {
+        let i = self.current_page.min(self.pages.len().saturating_sub(1));
+        &self.pages[i]
+    }
+
+    pub fn page_mut(&mut self) -> &mut Page {
+        let i = self.current_page.min(self.pages.len().saturating_sub(1));
+        &mut self.pages[i]
+    }
+
+    pub fn total_objects_on_page(&self) -> usize {
+        self.page().layers.iter().map(|l| l.objects.len()).sum()
+    }
+}
+
+/// Snapshot of a page, used for undo/redo and the interactive History panel.
+#[derive(Clone, Debug)]
+pub struct Snapshot {
+    pub label: String,
+    pub page: usize,
+    pub layers: Vec<Layer>,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Document {
+    pub fn snapshot(&self, label: &str) -> Snapshot {
+        Snapshot {
+            label: label.to_string(),
+            page: self.current_page,
+            layers: self.page().layers.clone(),
+            width: self.page().width,
+            height: self.page().height,
+        }
+    }
+
+    pub fn restore(&mut self, snap: &Snapshot) {
+        if self.pages.is_empty() {
+            return;
+        }
+        let idx = snap.page.min(self.pages.len() - 1);
+        self.pages[idx].layers = snap.layers.clone();
+        self.pages[idx].width = snap.width;
+        self.pages[idx].height = snap.height;
+        self.pages[idx].sync_state();
+        self.width = snap.width;
+        self.height = snap.height;
+        self.current_page = idx;
+        self.dirty = true;
+    }
+}
+
+#[cfg(test)]
+#[path = "../doc_tests.rs"]
+mod tests;

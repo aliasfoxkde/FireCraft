@@ -6,9 +6,37 @@
 //! - Dynamic `.ttf`/`.otf` loading into `egui::FontDefinitions` at runtime
 //! - Curated `storytold/craft-font-index` (Apache-2.0) Google Fonts & Noto catalog metadata
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+const BUNDLED_FONT_FILES: &[(&str, &str, &[u8])] = &[
+    (
+        "Inter",
+        "sans-serif",
+        include_bytes!("../assets/fonts/Inter-Regular.ttf"),
+    ),
+    (
+        "Roboto",
+        "sans-serif",
+        include_bytes!("../assets/fonts/Roboto-Regular.ttf"),
+    ),
+    (
+        "Playfair Display",
+        "serif",
+        include_bytes!("../assets/fonts/PlayfairDisplay-Regular.ttf"),
+    ),
+    (
+        "Oswald",
+        "display",
+        include_bytes!("../assets/fonts/Oswald-Regular.ttf"),
+    ),
+    (
+        "JetBrains Mono",
+        "monospace",
+        include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
+    ),
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FontOrigin {
@@ -119,10 +147,14 @@ pub const CRAFT_INDEX_FAMILIES: &[(&str, &str, &str)] = &[
     ),
 ];
 
+type PendingFontDownloads = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
+
 pub struct FontCatalog {
     pub entries: BTreeMap<String, FontEntry>,
     pub custom_bytes: BTreeMap<String, Vec<u8>>,
     pub pending_egui_sync: Vec<String>,
+    pub pending_downloads: PendingFontDownloads,
+    pub in_flight: BTreeSet<String>,
     pub system_scan_done: bool,
     pub search_query: String,
 }
@@ -136,6 +168,8 @@ impl Default for FontCatalog {
 impl FontCatalog {
     pub fn new() -> Self {
         let mut entries = BTreeMap::new();
+        let mut custom_bytes = BTreeMap::new();
+        let mut pending_egui_sync = Vec::new();
         for (fam, cat) in [
             ("Sans-Serif", "sans-serif"),
             ("Serif", "serif"),
@@ -143,6 +177,21 @@ impl FontCatalog {
             ("Display", "display"),
             ("Geometric", "sans-serif"),
         ] {
+            entries.insert(
+                fam.to_string(),
+                FontEntry {
+                    family: fam.to_string(),
+                    category: cat.to_string(),
+                    origin: FontOrigin::Bundled,
+                    path: None,
+                    cdn_url: None,
+                    loaded: true,
+                },
+            );
+        }
+        for &(fam, cat, bytes) in BUNDLED_FONT_FILES {
+            custom_bytes.insert(fam.to_string(), bytes.to_vec());
+            pending_egui_sync.push(fam.to_string());
             entries.insert(
                 fam.to_string(),
                 FontEntry {
@@ -167,8 +216,10 @@ impl FontCatalog {
         }
         Self {
             entries,
-            custom_bytes: BTreeMap::new(),
-            pending_egui_sync: Vec::new(),
+            custom_bytes,
+            pending_egui_sync,
+            pending_downloads: Arc::new(Mutex::new(Vec::new())),
+            in_flight: BTreeSet::new(),
             system_scan_done: false,
             search_query: String::new(),
         }
@@ -190,12 +241,21 @@ impl FontCatalog {
     }
 
     #[allow(dead_code)]
-    pub fn load_font_bytes(&mut self, family_hint: Option<&str>, bytes: Vec<u8>) -> Result<String, String> {
+    pub fn load_font_bytes(
+        &mut self,
+        family_hint: Option<&str>,
+        bytes: Vec<u8>,
+    ) -> Result<String, String> {
         if bytes.len() < 12 {
             return Err("Font file is too small or empty".to_string());
         }
         let family = parse_sfnt_family_name(&bytes)
-            .or_else(|| family_hint.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string))
+            .or_else(|| {
+                family_hint
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            })
             .ok_or_else(|| "Could not determine font family name from SFNT header".to_string())?;
         self.custom_bytes.insert(family.clone(), bytes);
         self.entries.insert(
@@ -257,7 +317,12 @@ impl FontCatalog {
                 dirs.push(PathBuf::from(r"C:\Windows\Fonts"));
             }
             if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
-                dirs.push(PathBuf::from(local_app).join("Microsoft").join("Windows").join("Fonts"));
+                dirs.push(
+                    PathBuf::from(local_app)
+                        .join("Microsoft")
+                        .join("Windows")
+                        .join("Fonts"),
+                );
             }
         }
         #[cfg(target_os = "macos")]
@@ -282,7 +347,13 @@ impl FontCatalog {
             if discovered >= MAX_SYSTEM_FONTS {
                 break;
             }
-            scan_font_dir(&dir, &mut self.entries, &mut discovered, MAX_SYSTEM_FONTS, 0);
+            scan_font_dir(
+                &dir,
+                &mut self.entries,
+                &mut discovered,
+                MAX_SYSTEM_FONTS,
+                0,
+            );
         }
         self.system_scan_done = true;
         discovered
@@ -294,24 +365,86 @@ impl FontCatalog {
         0
     }
 
-    /// Ensure a selected system font's bytes are loaded into `egui::FontDefinitions` on demand.
+    /// Ensure a selected system or CDN/Google Font's bytes are loaded into `egui::FontDefinitions` on demand.
     pub fn activate_family(&mut self, family: &str) {
+        let Some(entry) = self.entries.get_mut(family) else {
+            return;
+        };
+        if entry.loaded {
+            return;
+        }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(entry) = self.entries.get_mut(family)
-            && !entry.loaded
-            && let Some(path) = &entry.path
+        if let Some(path) = &entry.path
             && std::fs::metadata(path).is_ok_and(|m| m.len() <= 16 * 1024 * 1024)
             && let Ok(bytes) = std::fs::read(path)
         {
             self.custom_bytes.insert(family.to_string(), bytes);
             entry.loaded = true;
             self.pending_egui_sync.push(family.to_string());
+            return;
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = family;
+        if let Some(url) = entry.cdn_url
+            && !self.in_flight.contains(family)
+        {
+            self.in_flight.insert(family.to_string());
+            let fam_name = family.to_string();
+            let sink = Arc::clone(&self.pending_downloads);
+            #[cfg(not(target_arch = "wasm32"))]
+            std::thread::spawn(move || {
+                if let Ok(out) = std::process::Command::new("curl")
+                    .args(["-fsSL", "--max-time", "15", url])
+                    .output()
+                    && out.status.success()
+                    && out.stdout.len() <= 16 * 1024 * 1024
+                    && let Ok(mut guard) = sink.lock()
+                {
+                    guard.push((fam_name, out.stdout));
+                }
+            });
+            #[cfg(target_arch = "wasm32")]
+            wasm_bindgen_futures::spawn_local(async move {
+                if let Some(window) = web_sys::window()
+                    && let Ok(fetch_val) = js_sys::Reflect::get(&window, &"fetch".into())
+                    && let Ok(fetch_fn) =
+                        wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(fetch_val)
+                    && let Ok(promise_val) = fetch_fn.call1(&window, &url.into())
+                    && let Ok(promise) =
+                        wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(promise_val)
+                    && let Ok(resp) = wasm_bindgen_futures::JsFuture::from(promise).await
+                    && let Ok(ab_val) = js_sys::Reflect::get(&resp, &"arrayBuffer".into())
+                    && let Ok(ab_fn) = wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(ab_val)
+                    && let Ok(ab_promise_val) = ab_fn.call0(&resp)
+                    && let Ok(ab_promise) =
+                        wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(ab_promise_val)
+                    && let Ok(buf) = wasm_bindgen_futures::JsFuture::from(ab_promise).await
+                {
+                    let bytes = js_sys::Uint8Array::new(&buf).to_vec();
+                    if bytes.len() <= 16 * 1024 * 1024
+                        && let Ok(mut guard) = sink.lock()
+                    {
+                        guard.push((fam_name, bytes));
+                    }
+                }
+            });
+        }
     }
 
     pub fn sync_to_egui(&mut self, ctx: &egui::Context) {
+        if let Ok(mut downloaded) = self.pending_downloads.lock()
+            && !downloaded.is_empty()
+        {
+            for (fam, bytes) in downloaded.drain(..) {
+                self.in_flight.remove(&fam);
+                if parse_sfnt_family_name(&bytes).is_some() {
+                    self.custom_bytes.insert(fam.clone(), bytes);
+                    if let Some(entry) = self.entries.get_mut(&fam) {
+                        entry.loaded = true;
+                    }
+                    self.pending_egui_sync.push(fam);
+                }
+            }
+            ctx.request_repaint();
+        }
         if self.pending_egui_sync.is_empty() {
             return;
         }

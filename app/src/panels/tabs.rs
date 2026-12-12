@@ -9,15 +9,15 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
     match app.layers_tab {
         0 => {
             // Pages tab with CS6 page preview thumbnail box + bottom status/action bar
-            let count = app.doc.pages.len();
+            let count = app.doc().pages.len();
             egui::ScrollArea::vertical()
                 .id_salt("pages_tab_scroll")
                 .max_height(114.0)
                 .show(ui, |ui| {
                     for i in 0..count {
-                        let selected = app.doc.current_page == i;
+                        let selected = app.doc().current_page == i;
                         let (pname, pw, ph, pbg) = {
-                            let page = &app.doc.pages[i];
+                            let page = &app.doc().pages[i];
                             (page.name.clone(), page.width, page.height, page.bg_color)
                         };
                         ui.horizontal(|ui| {
@@ -35,7 +35,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .selectable_label(selected, RichText::new(label).small())
                                 .clicked()
                             {
-                                app.doc.current_page = i;
+                                app.doc_mut().current_page = i;
                                 app.clear_selection();
                                 app.selected_layer = 0;
                             }
@@ -54,8 +54,9 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .clicked()
                         && count > 1
                     {
-                        app.doc.pages.remove(app.doc.current_page);
-                        app.doc.current_page = app.doc.current_page.saturating_sub(1);
+                        let cur = app.doc().current_page;
+                        app.doc_mut().pages.remove(cur);
+                        app.doc_mut().current_page = cur.saturating_sub(1);
                     }
                     if small_icon_cell(ui, p, icons::Icon::New, true, "New Page").clicked() {
                         app.add_page();
@@ -64,26 +65,26 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .clicked()
                         && count > 0
                     {
-                        let page = app.doc.page().clone();
+                        let page = app.doc().page().clone();
                         let mut new_page = page.clone();
                         new_page.name = format!("{} copy", page.name);
-                        app.doc.pages.push(new_page);
-                        app.doc.current_page = app.doc.pages.len() - 1;
+                        app.doc_mut().pages.push(new_page);
+                        app.doc_mut().current_page = app.doc_mut().pages.len() - 1;
                     }
                 });
             });
         }
         1 => {
             // States (Animation / Rollover states) tab
-            let state_count = app.doc.page().states.len();
-            let current_st = app.doc.page().current_state;
+            let state_count = app.doc().page().states.len();
+            let current_st = app.doc().page().current_state;
             egui::ScrollArea::vertical()
                 .id_salt("states_tab_scroll")
                 .max_height(110.0)
                 .show(ui, |ui| {
                     for i in 0..state_count {
                         let (name, delay, obj_cnt) = {
-                            let st = &app.doc.page().states[i];
+                            let st = &app.doc().page().states[i];
                             let cnt: usize = st.layers.iter().map(|l| l.objects.len()).sum();
                             (st.name.clone(), st.delay_cs, cnt)
                         };
@@ -100,7 +101,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 )
                                 .clicked()
                             {
-                                app.doc.page_mut().select_state(i);
+                                app.doc_mut().page_mut().select_state(i);
                                 app.clear_selection();
                             }
                             ui.with_layout(
@@ -115,7 +116,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         )
                                         .changed()
                                     {
-                                        app.doc.page_mut().states[i].delay_cs = d;
+                                        app.doc_mut().page_mut().states[i].delay_cs = d;
                                     }
                                 },
                             );
@@ -127,6 +128,16 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.checkbox(&mut app.onion_skin, "Onion");
                 if ui.small_button("Tween 3x").clicked() {
                     app.tween_selected_across_states();
+                }
+                if ui
+                    .small_button(if app.anim_playing {
+                        "■ Stop"
+                    } else {
+                        "▶ Play"
+                    })
+                    .clicked()
+                {
+                    app.anim_playing = !app.anim_playing;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if small_icon_cell(ui, p, icons::Icon::New, true, "New Animation State")
@@ -141,11 +152,56 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 });
             });
+            ui.add_space(3.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Frames:").small().color(p.text_dim));
+                ui.add(egui::DragValue::new(&mut app.tween_frames).range(2..=60));
+                egui::ComboBox::from_id_salt("tween_easing_combo")
+                    .width(92.0)
+                    .selected_text(app.tween_easing.label())
+                    .show_ui(ui, |ui| {
+                        for e in crate::doc::EasingKind::ALL {
+                            if ui
+                                .selectable_label(app.tween_easing == e, e.label())
+                                .clicked()
+                            {
+                                app.tween_easing = e;
+                            }
+                        }
+                    });
+                if ui.small_button("Create Motion Tween").clicked() {
+                    app.tween_selected_keyframes();
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("FPS:").small().color(p.text_dim));
+                ui.add(egui::DragValue::new(&mut app.anim_fps).range(1..=60));
+                egui::ComboBox::from_id_salt("anim_loop_combo")
+                    .width(94.0)
+                    .selected_text(app.anim_loop_mode.label())
+                    .show_ui(ui, |ui| {
+                        for lm in crate::doc::AnimationLoopMode::ALL {
+                            if ui
+                                .selectable_label(app.anim_loop_mode == lm, lm.label())
+                                .clicked()
+                            {
+                                app.anim_loop_mode = lm;
+                            }
+                        }
+                    });
+                if ui.small_button("Export GIF").clicked() {
+                    app.export_file_as_extension("gif");
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                if ui.small_button("Export MP4").clicked() {
+                    app.export_file_as_extension("mp4");
+                }
+            });
         }
         _ => {
             // Layers & Objects tree tab (matching CS6 Layers panel with Blend Mode + Opacity header + Eye/Lock columns)
             let (is_web_layer, cur_blend, cur_opacity_pct) = app
-                .doc
+                .doc()
                 .page()
                 .layers
                 .get(app.selected_layer)
@@ -160,13 +216,14 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             for bm in BlendMode::ALL {
                                 if ui.selectable_label(cur_blend == bm, bm.label()).clicked() {
                                     app.push_undo("Layer Blend Mode");
+                                    let sel_layer = app.selected_layer;
                                     if let Some(l) =
-                                        app.doc.page_mut().layers.get_mut(app.selected_layer)
+                                        app.doc_mut().page_mut().layers.get_mut(sel_layer)
                                     {
                                         l.blend_mode = bm;
                                     }
-                                    app.doc.page_mut().sync_state();
-                                    app.doc.dirty = true;
+                                    app.doc_mut().page_mut().sync_state();
+                                    app.doc_mut().dirty = true;
                                 }
                             }
                         });
@@ -183,16 +240,17 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         app.push_undo("Layer Opacity");
                     }
                     if op_resp.changed() {
-                        if let Some(layer) = app.doc.page_mut().layers.get_mut(app.selected_layer) {
+                        let sel_layer = app.selected_layer;
+                        if let Some(layer) = app.doc_mut().page_mut().layers.get_mut(sel_layer) {
                             layer.opacity = opacity_pct / 100.0;
                         }
-                        app.doc.page_mut().sync_state();
-                        app.doc.dirty = true;
+                        app.doc_mut().page_mut().sync_state();
+                        app.doc_mut().dirty = true;
                     }
                 });
             });
 
-            let layers = app.doc.page().layers.clone();
+            let layers = app.doc().page().layers.clone();
             egui::ScrollArea::vertical()
                 .id_salt("layers_tab_scroll")
                 .max_height((ui.available_height() - 32.0).max(120.0))
@@ -215,11 +273,11 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             .clicked()
                             {
                                 app.push_undo("Toggle Layer Visibility");
-                                if let Some(l) = app.doc.page_mut().layers.get_mut(li) {
+                                if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
                                     l.visible = !l.visible;
                                 }
-                                app.doc.page_mut().sync_state();
-                                app.doc.dirty = true;
+                                app.doc_mut().page_mut().sync_state();
+                                app.doc_mut().dirty = true;
                             }
                             let lock_icon = if layer.locked {
                                 icons::Icon::Lock
@@ -230,11 +288,11 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .clicked()
                             {
                                 app.push_undo("Toggle Layer Lock");
-                                if let Some(l) = app.doc.page_mut().layers.get_mut(li) {
+                                if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
                                     l.locked = !l.locked;
                                 }
-                                app.doc.page_mut().sync_state();
-                                app.doc.dirty = true;
+                                app.doc_mut().page_mut().sync_state();
+                                app.doc_mut().dirty = true;
                             }
                             let (fold_r, _) =
                                 ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
@@ -278,7 +336,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 {
                                     app.push_undo("Toggle Object Visibility");
                                     if let Some(o) = app
-                                        .doc
+                                        .doc_mut()
                                         .page_mut()
                                         .layers
                                         .get_mut(li)
@@ -286,26 +344,20 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     {
                                         o.visible = !o.visible;
                                     }
-                                    app.doc.page_mut().sync_state();
-                                    app.doc.dirty = true;
+                                    app.doc_mut().page_mut().sync_state();
+                                    app.doc_mut().dirty = true;
                                 }
                                 let o_lock = if obj.locked {
                                     icons::Icon::Lock
                                 } else {
                                     icons::Icon::Unlock
                                 };
-                                if small_icon_cell(
-                                    ui,
-                                    p,
-                                    o_lock,
-                                    obj.locked,
-                                    "Toggle Object Lock",
-                                )
-                                .clicked()
+                                if small_icon_cell(ui, p, o_lock, obj.locked, "Toggle Object Lock")
+                                    .clicked()
                                 {
                                     app.push_undo("Toggle Object Lock");
                                     if let Some(o) = app
-                                        .doc
+                                        .doc_mut()
                                         .page_mut()
                                         .layers
                                         .get_mut(li)
@@ -313,8 +365,8 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     {
                                         o.locked = !o.locked;
                                     }
-                                    app.doc.page_mut().sync_state();
-                                    app.doc.dirty = true;
+                                    app.doc_mut().page_mut().sync_state();
+                                    app.doc_mut().dirty = true;
                                 }
                                 let (sw_r, _) =
                                     ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
@@ -370,16 +422,18 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         if app.selected.is_some() || !app.selected_set.is_empty() {
                             app.delete_selected();
                         } else {
-                            let count = app.doc.page().layers.len();
+                            let count = app.doc().page().layers.len();
                             if count > 1 && app.selected_layer < count {
-                                let is_web = app.doc.page().layers[app.selected_layer].is_web_layer;
+                                let is_web =
+                                    app.doc().page().layers[app.selected_layer].is_web_layer;
                                 if !is_web {
                                     app.push_undo("Delete Layer");
-                                    app.doc.page_mut().layers.remove(app.selected_layer);
+                                    let sel_layer = app.selected_layer;
+                                    app.doc_mut().page_mut().layers.remove(sel_layer);
                                     app.selected_layer = app.selected_layer.saturating_sub(1);
                                     app.clear_selection();
-                                    app.doc.page_mut().sync_state();
-                                    app.doc.dirty = true;
+                                    app.doc_mut().page_mut().sync_state();
+                                    app.doc_mut().dirty = true;
                                 } else {
                                     app.status = "Web Layer cannot be deleted".to_string();
                                 }

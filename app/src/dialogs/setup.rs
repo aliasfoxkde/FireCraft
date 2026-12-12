@@ -1,7 +1,9 @@
-use super::{dialog_footer_rule, dialog_header, primary_button};
+use super::{
+    DialogButtonSpec, dialog_action_bar, dialog_footer_rule, dialog_header, primary_button,
+};
 use crate::app::FireCraft;
 use crate::constants;
-use eframe::egui::{self, Color32, RichText, Vec2};
+use eframe::egui::{self, Color32, Key, RichText, Vec2};
 
 /// The Fireworks CS6 New Document dialog.
 pub fn new_document_dialog(app: &mut FireCraft) {
@@ -11,14 +13,13 @@ pub fn new_document_dialog(app: &mut FireCraft) {
     let mut open = app.show_new_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("New Document")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(430.0)
-        .default_pos(center - Vec2::new(215.0, 190.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -147,8 +148,17 @@ pub fn new_document_dialog(app: &mut FireCraft) {
             });
 
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if ui.button("Template: Web Hero").clicked() {
+            match dialog_action_bar(
+                ui,
+                p,
+                "new_document",
+                &[
+                    DialogButtonSpec::new("Template: Web Hero", Some(0), Some(Key::T), false, false),
+                    DialogButtonSpec::new("Cancel", Some(2), Some(Key::N), false, false),
+                    DialogButtonSpec::new("Create", Some(0), Some(Key::C), true, true),
+                ],
+            ) {
+                Some(0) => {
                     app.create_template_document(
                         "Web Hero Banner",
                         app.new_doc_width.max(800.0),
@@ -156,30 +166,29 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                     );
                     close_now = true;
                 }
-                if ui.button("Cancel").clicked() {
+                Some(1) => {
                     close_now = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, p, "Create") {
-                        let w = app.new_doc_width.max(1.0);
-                        let h = app.new_doc_height.max(1.0);
-                        let bg = Color32::from_rgb(
-                            (app.new_doc_bg[0] * 255.0) as u8,
-                            (app.new_doc_bg[1] * 255.0) as u8,
-                            (app.new_doc_bg[2] * 255.0) as u8,
-                        );
-                        app.new_document_with_options(
-                            w,
-                            h,
-                            app.new_doc_dpi,
-                            bg,
-                            app.new_doc_transparent,
-                        );
-                        app.clipboard_prefill = None;
-                        close_now = true;
-                    }
-                });
-            });
+                Some(2) => {
+                    let w = app.new_doc_width.max(1.0);
+                    let h = app.new_doc_height.max(1.0);
+                    let bg = Color32::from_rgb(
+                        (app.new_doc_bg[0] * 255.0) as u8,
+                        (app.new_doc_bg[1] * 255.0) as u8,
+                        (app.new_doc_bg[2] * 255.0) as u8,
+                    );
+                    app.new_document_with_options(
+                        w,
+                        h,
+                        app.new_doc_dpi,
+                        bg,
+                        app.new_doc_transparent,
+                    );
+                    app.clipboard_prefill = None;
+                    close_now = true;
+                }
+                _ => {}
+            }
         });
     app.show_new_dialog = open && !close_now;
 }
@@ -192,14 +201,13 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
     let mut open = app.show_canvas_size_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Canvas Size & Resolution")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(560.0)
-        .default_pos(center - Vec2::new(280.0, 170.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -226,7 +234,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         }
                     });
             });
-            let dpi = app.doc.dpi as f32;
+            let dpi = app.doc().dpi as f32;
             let (orig_w, orig_h) = app.canvas_size_original;
             let unit_suffix = format!(" {}", app.canvas_unit.label());
             let mut disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
@@ -318,7 +326,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     });
                 ui.label("Resolution:");
                 ui.add(
-                    egui::DragValue::new(&mut app.doc.dpi)
+                    egui::DragValue::new(&mut app.doc_mut().dpi)
                         .speed(5.0)
                         .range(36..=1200)
                         .suffix(" ppi"),
@@ -329,49 +337,57 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     .show_ui(ui, |ui| {
                         for &dpi in constants::DPI_PRESETS {
                             if ui
-                                .selectable_label(app.doc.dpi == dpi, format!("{dpi} ppi"))
+                                .selectable_label(app.doc().dpi == dpi, format!("{dpi} ppi"))
                                 .clicked()
                             {
-                                app.doc.dpi = dpi;
+                                app.doc_mut().dpi = dpi;
                             }
                         }
                     });
             });
             // Physical size + computed pixel size, shown once under the inputs.
-            let mm_w = app.new_doc_width * 25.4 / app.doc.dpi as f32;
-            let mm_h = app.new_doc_height * 25.4 / app.doc.dpi as f32;
-            let in_w = app.new_doc_width / app.doc.dpi as f32;
-            let in_h = app.new_doc_height / app.doc.dpi as f32;
+            let mm_w = app.new_doc_width * 25.4 / app.doc().dpi as f32;
+            let mm_h = app.new_doc_height * 25.4 / app.doc().dpi as f32;
+            let in_w = app.new_doc_width / app.doc().dpi as f32;
+            let in_h = app.new_doc_height / app.doc().dpi as f32;
             ui.label(
                 RichText::new(format!(
                     "≈ {mm_w:.1} × {mm_h:.1} mm  ·  {in_w:.2} × {in_h:.2} in  ·  {:.0} × {:.0} px @ {} ppi",
-                    app.new_doc_width, app.new_doc_height, app.doc.dpi
+                    app.new_doc_width, app.new_doc_height, app.doc().dpi
                 ))
                 .small()
                 .color(p.text_dim),
             );
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if ui.button("Fit to Objects").clicked() {
+            match dialog_action_bar(
+                ui,
+                p,
+                "canvas_size",
+                &[
+                    DialogButtonSpec::new("Fit to Objects", Some(0), Some(Key::F), false, false),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, false),
+                    DialogButtonSpec::new("Apply", Some(0), Some(Key::A), true, true),
+                ],
+            ) {
+                Some(0) => {
                     app.fit_canvas_to_contents();
                     close_now = true;
                 }
-                if ui.button("Cancel").clicked() {
+                Some(1) => {
                     close_now = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, p, "Apply") {
-                        app.resize_canvas_anchored(
-                            app.new_doc_width.max(1.0),
-                            app.new_doc_height.max(1.0),
-                            app.canvas_anchor,
-                        );
-                        // Reframe the view to the resized canvas so the result is visible.
-                        app.pending_fit = true;
-                        close_now = true;
-                    }
-                });
-            });
+                Some(2) => {
+                    app.resize_canvas_anchored(
+                        app.new_doc_width.max(1.0),
+                        app.new_doc_height.max(1.0),
+                        app.canvas_anchor,
+                    );
+                    // Reframe the view to the resized canvas so the result is visible.
+                    app.pending_fit = true;
+                    close_now = true;
+                }
+                _ => {}
+            }
         });
     app.show_canvas_size_dialog = open && !close_now;
 }
@@ -384,14 +400,15 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
     let mut open = app.show_html_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
+    let max_w = (app.ctx.content_rect().width() - 24.0).clamp(240.0, 440.0);
     egui::Window::new("HTML Setup")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
-        .default_width(440.0)
-        .default_pos(center - Vec2::new(220.0, 180.0))
+        .default_width(max_w)
+        .max_width(max_w)
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -457,21 +474,35 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
                 "Export Document Background Color",
             );
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if ui.button("Preview in Browser (F12)").clicked() {
+            match dialog_action_bar(
+                ui,
+                p,
+                "html_setup",
+                &[
+                    DialogButtonSpec::new(
+                        "Preview in Browser (F12)",
+                        Some(0),
+                        Some(Key::P),
+                        false,
+                        false,
+                    ),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, false),
+                    DialogButtonSpec::new("OK", Some(0), Some(Key::O), true, true),
+                ],
+            ) {
+                Some(0) => {
                     app.preview_in_browser();
                     close_now = true;
                 }
-                if ui.button("Cancel").clicked() {
+                Some(1) => {
                     close_now = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, p, "OK") {
-                        app.status = "Updated HTML Setup options".to_string();
-                        close_now = true;
-                    }
-                });
-            });
+                Some(2) => {
+                    app.status = "Updated HTML Setup options".to_string();
+                    close_now = true;
+                }
+                _ => {}
+            }
         });
     app.show_html_setup_dialog = open && !close_now;
 }
@@ -484,14 +515,13 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
     let mut open = app.show_page_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Page Setup")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(440.0)
-        .default_pos(center - Vec2::new(220.0, 180.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -551,22 +581,29 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                 "Print Guides & Slice Overlays",
             );
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if ui.button("Print…").clicked() {
+            match dialog_action_bar(
+                ui,
+                p,
+                "page_setup",
+                &[
+                    DialogButtonSpec::new("Print…", Some(0), Some(Key::P), false, false),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, false),
+                    DialogButtonSpec::new("OK", Some(0), Some(Key::O), true, true),
+                ],
+            ) {
+                Some(0) => {
                     app.print_document();
                     close_now = true;
                 }
-                if ui.button("Cancel").clicked() {
+                Some(1) => {
                     close_now = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, p, "OK") {
-                        app.status =
-                            format!("Page Setup updated ({})", app.page_setup.paper.label());
-                        close_now = true;
-                    }
-                });
-            });
+                Some(2) => {
+                    app.status = format!("Page Setup updated ({})", app.page_setup.paper.label());
+                    close_now = true;
+                }
+                _ => {}
+            }
         });
     app.show_page_setup_dialog = open && !close_now;
 }
@@ -580,14 +617,13 @@ pub fn image_size_dialog(app: &mut FireCraft) {
     let mut open = app.show_image_size_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Image Size")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(480.0)
-        .default_pos(center - Vec2::new(240.0, 160.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -647,22 +683,29 @@ pub fn image_size_dialog(app: &mut FireCraft) {
             ui.checkbox(&mut app.canvas_constrain, "Constrain Proportions");
             ui.checkbox(&mut app.image_size_resample, "Resample Bitmaps (Bilinear)");
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if ui.button("Cancel").clicked() {
+            match dialog_action_bar(
+                ui,
+                p,
+                "image_size",
+                &[
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, false),
+                    DialogButtonSpec::new("OK", Some(0), Some(Key::O), true, true),
+                ],
+            ) {
+                Some(0) => {
                     close_now = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, p, "OK") {
-                        app.apply_image_size(
-                            app.new_doc_width,
-                            app.new_doc_height,
-                            app.new_doc_dpi,
-                            app.image_size_resample,
-                        );
-                        close_now = true;
-                    }
-                });
-            });
+                Some(1) => {
+                    app.apply_image_size(
+                        app.new_doc_width,
+                        app.new_doc_height,
+                        app.new_doc_dpi,
+                        app.image_size_resample,
+                    );
+                    close_now = true;
+                }
+                _ => {}
+            }
         });
     app.show_image_size_dialog = open && !close_now;
 }
@@ -675,14 +718,13 @@ pub fn preferences_dialog(app: &mut FireCraft) {
     let mut open = app.show_preferences_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Preferences")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(500.0)
-        .default_pos(center - Vec2::new(250.0, 170.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -726,8 +768,14 @@ pub fn preferences_dialog(app: &mut FireCraft) {
             ui.add_space(6.0);
             ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
             ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
-            ui.checkbox(&mut app.prefs_draft_snap_objects, "Smart Guides (Snap to Objects)");
-            ui.checkbox(&mut app.prefs_draft_align_canvas, "Align Selection Relative to Canvas");
+            ui.checkbox(
+                &mut app.prefs_draft_snap_objects,
+                "Smart Guides (Snap to Objects)",
+            );
+            ui.checkbox(
+                &mut app.prefs_draft_align_canvas,
+                "Align Selection Relative to Canvas",
+            );
             ui.add_space(4.0);
             if ui.button("Customize Theme Colors…").clicked() {
                 app.show_custom_theme_dialog = true;
@@ -762,14 +810,13 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
     let mut open = app.show_image_preview_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Image Preview")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(500.0)
-        .default_pos(center - Vec2::new(250.0, 175.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -825,18 +872,19 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "Export…") {
-                        app.doc.optimize.format = app.preview_draft_format.clone();
-                        app.doc.optimize.quality = app.preview_draft_quality;
+                        app.doc_mut().optimize.format = app.preview_draft_format.clone();
+                        app.doc_mut().optimize.quality = app.preview_draft_quality;
                         app.begin_file_dialog(crate::app::FileMode::Export);
                         close_now = true;
                     }
                     if ui.button("Apply").clicked() {
-                        app.doc.optimize.format = app.preview_draft_format.clone();
-                        app.doc.optimize.quality = app.preview_draft_quality;
+                        app.doc_mut().optimize.format = app.preview_draft_format.clone();
+                        app.doc_mut().optimize.quality = app.preview_draft_quality;
                         app.view_mode = crate::app::CanvasViewMode::TwoUp;
                         app.status = format!(
                             "Image Preview updated ({} @ {}%)",
-                            app.doc.optimize.format, app.doc.optimize.quality
+                            app.doc().optimize.format,
+                            app.doc().optimize.quality
                         );
                         close_now = true;
                     }
@@ -915,5 +963,22 @@ mod tests {
             app.page_setup.print_guides_slices,
             original.print_guides_slices
         );
+    }
+
+    #[test]
+    fn dialog_action_bar_supports_arrow_navigation_and_mnemonic_hotkeys() {
+        let mut app = FireCraft::new(None);
+        app.show_html_setup_dialog = true;
+        // ArrowRight moves focus from Preview (0) -> Cancel (1), then Enter closes without OK status.
+        press_key(&mut app, egui::Key::ArrowRight);
+        assert!(app.show_html_setup_dialog);
+        press_key(&mut app, egui::Key::Enter);
+        assert!(!app.show_html_setup_dialog);
+
+        // Plain mnemonic 'O' triggers OK.
+        app.show_html_setup_dialog = true;
+        press_key(&mut app, egui::Key::O);
+        assert!(!app.show_html_setup_dialog);
+        assert_eq!(app.status, "Updated HTML Setup options");
     }
 }

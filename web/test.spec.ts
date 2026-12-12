@@ -20,3 +20,115 @@ test('_redirects file is accessible', async ({ request }) => {
   const text = await resp.text();
   expect(text).toContain('index.html');
 });
+
+// Issue #248: the deployed web bundle must answer the WebOS host bridge
+// when embedded cross-origin. Two static servers on distinct ports give
+// the host page and the iframe distinct origins.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const HOST_HTML = `<!doctype html><html><body>
+<iframe id="fc" src="http://127.0.0.1:8997/" style="width:800px;height:600px"></iframe>
+<script>
+  window.__replies = [];
+  window.addEventListener("message", (ev) => window.__replies.push(ev.data));
+</script>
+</body></html>`;
+
+const TYPES = {
+  '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm',
+  '.json': 'application/json', '.png': 'image/png',
+};
+
+function serve(root) {
+  return http.createServer((req, res) => {
+    const rel = req.url === '/' ? 'index.html' : req.url.replace(/^\/+/, '');
+    const file = path.join(root, rel);
+    if (!file.startsWith(root) || !fs.existsSync(file)) {
+      res.writeHead(404); res.end(); return;
+    }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+test('cross-origin WebOS embed gets ready, openDocument and ping replies', async ({ page, context }) => {
+  // The dev wasm bundle is ~70 MB; boot plus the 90 s ready poll needs headroom.
+  test.setTimeout(240_000);
+  const app = serve(path.join(__dirname, '..', 'app', 'dist', 'wasm'));
+  const host = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(HOST_HTML);
+  });
+  const appReady = Promise.withResolvers();
+  const hostReady = Promise.withResolvers();
+  app.listen(8997, appReady.resolve);
+  host.listen(8996, hostReady.resolve);
+  await Promise.all([appReady.promise, hostReady.promise]);
+  try {
+    await page.goto('http://127.0.0.1:8996/', { waitUntil: 'domcontentloaded' });
+  // Headless Chromium without a GPU blocks synchronously inside
+  // getContext("webgl2") (issue #248 diagnosis, 2026-12-12): the call never
+  // returns, so no in-page timeout can fire. Race the synchronous probe from
+  // Node on a throwaway page; a wedged probe resolves as 'timeout' and the
+  // bridge test skips with a reason instead of failing where the feature is
+  // not testable.
+  const probePage = await context.newPage();
+  const webgl = await Promise.race([
+    probePage
+      .goto('http://127.0.0.1:8997/', { waitUntil: 'domcontentloaded' })
+      .then(() =>
+        probePage.evaluate(() => {
+          const canvas = document.createElement('canvas');
+          return !!canvas.getContext('webgl2');
+        }),
+      ),
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 8000)),
+  ]);
+  await probePage.close();
+  if (webgl !== true) {
+    test.skip(
+      true,
+      `WebGL2 unavailable in this browser (${webgl}); the WebOS bridge needs a GPU-capable environment`,
+    );
+  }
+    const replies = () =>
+      page.evaluate(() =>
+        window.__replies.map((r) => ({
+          type: r && r.type,
+          requestId: r && r.requestId,
+          ok: r && r.ok,
+        })),
+      );
+    // Startup ready notification.
+    await expect
+      .poll(async () => (await replies()).some((r) => r.type === 'ready'), { timeout: 90000 })
+      .toBe(true);
+    // Correlated request/reply: a ping sent after ready must answer with
+    // its request id (replies carry no `type`; notifications do).
+    await page.evaluate(() => {
+      document.getElementById('fc').contentWindow.postMessage(
+        { source: 'webos-host', requestId: 'req-1', type: 'ping' }, '*');
+    });
+    await expect
+      .poll(async () =>
+        (await replies()).some((r) => r.requestId === 'req-1' && r.ok === true),
+        { timeout: 30000 })
+      .toBe(true);
+    // openDocument through the bridge.
+    await page.evaluate(() => {
+      const bytes = new TextEncoder().encode(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">' +
+        '<rect width="10" height="10" fill="red"/></svg>');
+      document.getElementById('fc').contentWindow.postMessage(
+        { source: 'webos-host', type: 'openDocument', bytes: bytes.buffer }, '*');
+    });
+    await expect
+      .poll(async () => (await replies()).some((r) => r.type === 'opened'), { timeout: 30000 })
+      .toBe(true);
+  } finally {
+    app.close();
+    host.close();
+  }
+});

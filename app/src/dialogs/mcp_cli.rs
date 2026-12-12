@@ -11,7 +11,6 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
     let mut open = app.show_mcp_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("MCP & Headless CLI Console")
         .open(&mut open)
         .collapsible(false)
@@ -20,7 +19,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
         .default_width(660.0)
         .default_height(480.0)
         .min_width(520.0)
-        .default_pos(center - Vec2::new(330.0, 240.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,

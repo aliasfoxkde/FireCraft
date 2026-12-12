@@ -95,7 +95,6 @@ copy_required "$root/LICENSE" "$resources/LICENSE"
 copy_required "$root/.github/CHANGELOG.md" "$resources/CHANGELOG.md"
 copy_required "$root/docs/GLOSSARY.md" "$resources/GLOSSARY.md"
 copy_required "$root/THIRD-PARTY-NOTICES.md" "$resources/THIRD-PARTY-NOTICES.md"
-copy_required "$root/app/MECHANICS.md" "$resources/MECHANICS.md"
 cat > "$resources/MACOS-DISTRIBUTION.txt" <<'NOTICE'
 This macOS package is unsigned and has not been notarized by Apple.
 Gatekeeper may prevent it from opening under the default security settings.

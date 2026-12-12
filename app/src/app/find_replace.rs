@@ -13,7 +13,7 @@ impl FireCraft {
         if self.find_replace_mode == FindReplaceMode::Text && self.find_query.is_empty() {
             return 0;
         }
-        self.doc
+        self.doc()
             .pages
             .iter()
             .flat_map(|p| p.layers.iter())
@@ -41,7 +41,7 @@ impl FireCraft {
             return;
         }
         let mut matches: Vec<(usize, usize, usize)> = Vec::new();
-        for (pi, page) in self.doc.pages.iter().enumerate() {
+        for (pi, page) in self.doc().pages.iter().enumerate() {
             for (li, layer) in page.layers.iter().enumerate() {
                 for (oi, obj) in layer.objects.iter().enumerate() {
                     if self.object_matches_find(obj) {
@@ -56,20 +56,20 @@ impl FireCraft {
         }
         let current = self
             .selected
-            .map(|oi| (self.doc.current_page, self.selected_layer, oi));
+            .map(|oi| (self.doc().current_page, self.selected_layer, oi));
         let pos = current
             .and_then(|cur| matches.iter().position(|m| *m == cur))
             .map(|p| (p + 1) % matches.len())
             .unwrap_or(0);
         let (pi, li, oi) = matches[pos];
-        if self.doc.current_page != pi {
-            self.doc.current_page = pi;
+        if self.doc().current_page != pi {
+            self.doc_mut().current_page = pi;
             self.textures.clear();
         }
         self.selected_layer = li;
         self.select_single(Some(oi));
-        let page_note = if self.doc.pages.len() > 1 {
-            format!(" · page {}/{}", pi + 1, self.doc.pages.len())
+        let page_note = if self.doc().pages.len() > 1 {
+            format!(" · page {}/{}", pi + 1, self.doc().pages.len())
         } else {
             String::new()
         };
@@ -93,7 +93,7 @@ impl FireCraft {
         let to = self.replace_query.clone();
         let case_sensitive = self.find_case_sensitive;
         let mut count = 0usize;
-        for page in &mut self.doc.pages {
+        for page in &mut self.doc_mut().pages {
             for layer in &mut page.layers {
                 for obj in &mut layer.objects {
                     count += replace_text_in(&mut obj.name, &from, &to, case_sensitive);
@@ -104,10 +104,10 @@ impl FireCraft {
             }
             page.sync_state();
         }
-        self.doc.dirty = true;
+        self.doc_mut().dirty = true;
         self.status = format!(
             "Replaced {count} text/name occurrence(s) of '{from}' across {} page(s)",
-            self.doc.pages.len()
+            self.doc().pages.len()
         );
     }
 
@@ -116,7 +116,7 @@ impl FireCraft {
         let from = self.find_color;
         let to = self.replace_color;
         let mut objects = 0usize;
-        for page in &mut self.doc.pages {
+        for page in &mut self.doc_mut().pages {
             for layer in &mut page.layers {
                 for obj in &mut layer.objects {
                     if replace_colors_in_obj(obj, mode, from, to) > 0 {
@@ -126,7 +126,7 @@ impl FireCraft {
             }
             page.sync_state();
         }
-        self.doc.dirty = true;
+        self.doc_mut().dirty = true;
         self.status = if objects == 0 {
             format!(
                 "No {} matched {} — nothing replaced",
@@ -138,14 +138,14 @@ impl FireCraft {
                 "Replaced {} with {} in {objects} object(s) across {} page(s)",
                 colors::hex_of(from),
                 colors::hex_of(to),
-                self.doc.pages.len()
+                self.doc().pages.len()
             )
         };
     }
 
     /// Number of hidden objects on the current page, used by the god-view legend.
     pub fn hidden_object_count(&self) -> usize {
-        let page = self.doc.page();
+        let page = self.doc().page();
         page.layers
             .iter()
             .map(|l| {

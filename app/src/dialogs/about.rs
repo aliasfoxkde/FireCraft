@@ -9,14 +9,13 @@ pub fn update_dialog(app: &mut FireCraft) {
     let mut open = app.show_update_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Check for Updates")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
         .default_width(470.0)
-        .default_pos(center - Vec2::new(235.0, 130.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -47,6 +46,41 @@ pub fn update_dialog(app: &mut FireCraft) {
                     app.open_update_release_page();
                 }
             });
+            ui.add_space(10.0);
+            ui.separator();
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("Reset & Browser Storage")
+                    .small()
+                    .strong()
+                    .color(p.text),
+            );
+            ui.label(
+                RichText::new(
+                    "Clears saved workspace snapshots/browser storage and restores panels, tools, and defaults.",
+                )
+                .small()
+                .color(p.text_dim),
+            );
+            ui.add_space(4.0);
+            let confirm_id = ui.make_persistent_id("confirm_reset_app_data");
+            let confirming = ui.ctx().data(|d| d.get_temp::<bool>(confirm_id)).unwrap_or(false);
+            ui.horizontal(|ui| {
+                if confirming {
+                    if ui
+                        .button(RichText::new("Confirm Reset All Data").color(Color32::from_rgb(240, 110, 110)))
+                        .clicked()
+                    {
+                        app.reset_application_data();
+                        ui.ctx().data_mut(|d| d.insert_temp(confirm_id, false));
+                    }
+                    if ui.button("Cancel").clicked() {
+                        ui.ctx().data_mut(|d| d.insert_temp(confirm_id, false));
+                    }
+                } else if ui.button("Reset Application Data…").clicked() {
+                    ui.ctx().data_mut(|d| d.insert_temp(confirm_id, true));
+                }
+            });
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Copy Version Info").clicked() {
@@ -73,7 +107,6 @@ pub fn about_dialog(app: &mut FireCraft) {
     let mut open = app.show_about_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("About FireCraft")
         .open(&mut open)
         .collapsible(false)
@@ -83,8 +116,8 @@ pub fn about_dialog(app: &mut FireCraft) {
         .min_width(520.0)
         .default_height(440.0)
         .min_height(360.0)
-        .default_pos(center - Vec2::new(305.0, 220.0))
-        .default_pos(center - Vec2::new(305.0, 230.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             ui.horizontal(|ui| {
                 if let Some(tex) = &app.logo_tex {
@@ -206,7 +239,6 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
     let mut open = app.show_shortcuts_dialog;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Keyboard Shortcuts")
         .open(&mut open)
         .collapsible(false)
@@ -214,7 +246,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(560.0)
         .default_height(420.0)
-        .default_pos(center - Vec2::new(280.0, 210.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -235,7 +267,11 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
             let entries = [
                 ("File", "Ctrl+N / Ctrl+O / Ctrl+S", "New / Open / Save"),
                 ("File", "Ctrl+Shift+S / Ctrl+R", "Save As / Import"),
-                ("File", "Ctrl+Shift+R / Ctrl+Shift+X", "Export / Image Preview"),
+                (
+                    "File",
+                    "Ctrl+Shift+R / Ctrl+Shift+X",
+                    "Export / Image Preview",
+                ),
                 ("File", "F12 / Ctrl+Q", "Preview in Browser / Exit"),
                 ("Edit", "Ctrl+Z / Ctrl+Y", "Undo / Redo"),
                 ("Edit", "Ctrl+X / Ctrl+C / Ctrl+V", "Cut / Copy / Paste"),
@@ -243,15 +279,35 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 ("Edit", "Ctrl+U / Ctrl+F", "Preferences / Find & Replace"),
                 ("Select", "Ctrl+A / Ctrl+Shift+D", "Select All / Deselect"),
                 ("Select", "Ctrl+Shift+I", "Select Inverse"),
-                ("View", "Ctrl+0 / Ctrl+1 / Ctrl+2 / Ctrl+5", "Fit / 100% / 200% / 50%"),
+                (
+                    "View",
+                    "Ctrl+0 / Ctrl+1 / Ctrl+2 / Ctrl+5",
+                    "Fit / 100% / 200% / 50%",
+                ),
                 ("View", "Ctrl+Shift+R / Ctrl+Shift+G", "Rulers / Grid"),
                 ("View", "Ctrl+; / Tab / F4", "Guides / Full-Screen Canvas"),
                 ("Modify", "Ctrl+G / Ctrl+Shift+G", "Group / Ungroup"),
-                ("Modify", "Ctrl+J / Ctrl+Shift+J", "Join Paths / Split Paths"),
-                ("Modify", "Ctrl+Alt+E / Ctrl+Shift+P", "Flatten Layers / Convert to Path"),
+                (
+                    "Modify",
+                    "Ctrl+J / Ctrl+Shift+J",
+                    "Join Paths / Split Paths",
+                ),
+                (
+                    "Modify",
+                    "Ctrl+Alt+E / Ctrl+Shift+P",
+                    "Flatten Layers / Convert to Path",
+                ),
                 ("Panels", "F2 / Shift+F2 / F6", "Layers / States / Optimize"),
-                ("Panels", "Shift+F9 / Ctrl+F9 / Shift+F10", "Swatches / Color Mixer / Styles"),
-                ("Panels", "Ctrl+F11 / Shift+F3 / Ctrl+K", "Align / Behaviors / Command Palette"),
+                (
+                    "Panels",
+                    "Shift+F9 / Ctrl+F9 / Shift+F10",
+                    "Swatches / Color Mixer / Styles",
+                ),
+                (
+                    "Panels",
+                    "Ctrl+F11 / Shift+F3 / Ctrl+K",
+                    "Align / Behaviors / Command Palette",
+                ),
             ];
             egui::ScrollArea::vertical()
                 .max_height(260.0)

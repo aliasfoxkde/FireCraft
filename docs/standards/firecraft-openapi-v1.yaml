@@ -1,0 +1,256 @@
+openapi: 3.1.0
+info:
+  title: FireCraft Application API
+  version: 1.0.0
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+  description: >
+    Canonical versioned HTTP contract for FireCraft (INT-03). Local listener is
+    opt-in and disabled by default (loopback + Bearer token); remote deployments
+    require TLS and OAuth 2.1 / OIDC authorization (INT-05).
+servers:
+  - url: http://127.0.0.1:{port}/v1
+    description: Opt-in local loopback listener (disabled by default)
+    variables:
+      port:
+        default: "43110"
+  - url: https://{host}/v1
+    description: Remote TLS deployment
+    variables:
+      host:
+        default: api.firecraft.invalid
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      security: []
+      summary: Liveness check (no document data exposed)
+      responses:
+        "200":
+          description: Service alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  version: { type: string }
+  /commands:
+    get:
+      operationId: listCommands
+      summary: List canonical CommandRegistry operations (with pagination)
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: Paginated command catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CommandSpec"
+                  next_cursor:
+                    type: [string, "null"]
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+  /documents/{documentId}:
+    get:
+      operationId: getDocumentInfo
+      summary: Read document summary metadata
+      parameters:
+        - $ref: "#/components/parameters/DocumentId"
+      responses:
+        "200":
+          description: Document summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentInfo"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+  /documents/{documentId}/apply:
+    post:
+      operationId: applyCommand
+      summary: Execute one canonical CommandRegistry mutation on a document
+      parameters:
+        - $ref: "#/components/parameters/DocumentId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command]
+              properties:
+                command: { type: string }
+                args: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Command applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyResult"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
+        "422":
+          $ref: "#/components/responses/ErrorResponse"
+  /documents/{documentId}/export:
+    post:
+      operationId: startExportJob
+      summary: Start an asynchronous document export job
+      parameters:
+        - $ref: "#/components/parameters/DocumentId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format]
+              properties:
+                format:
+                  type: string
+                  enum: [png, jpeg, gif, webp, tiff, bmp, ico, svg, html, fw_png]
+                quality: { type: integer, minimum: 1, maximum: 100 }
+                scale_percent: { type: integer, minimum: 25, maximum: 400 }
+      responses:
+        "202":
+          description: Export job accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "422":
+          $ref: "#/components/responses/ErrorResponse"
+  /jobs/{jobId}:
+    get:
+      operationId: getJob
+      summary: Poll job status and progress
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Job state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+  /jobs/{jobId}/cancel:
+    post:
+      operationId: cancelJob
+      summary: Cancel a queued or running job (refused once committing)
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Job cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT or opaque revocable token
+  parameters:
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: { type: string }
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, maxLength: 128 }
+  responses:
+    ErrorResponse:
+      description: Typed FireCraft error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+  schemas:
+    CommandSpec:
+      type: object
+      required: [id, summary, read_only, destructive]
+      properties:
+        id: { type: string }
+        summary: { type: string }
+        read_only: { type: boolean }
+        destructive: { type: boolean }
+    DocumentInfo:
+      type: object
+      required: [id, width, height, pages, dirty]
+      properties:
+        id: { type: string }
+        width: { type: number }
+        height: { type: number }
+        pages: { type: integer }
+        dirty: { type: boolean }
+    ApplyResult:
+      type: object
+      required: [ok, revision]
+      properties:
+        ok: { type: boolean }
+        revision: { type: integer }
+        step_label: { type: string }
+    Job:
+      type: object
+      required: [id, status, progress]
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [queued, running, committing, succeeded, failed, cancelled]
+        progress: { type: number, minimum: 0, maximum: 1 }
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - type: "null"
+    ApiError:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        request_id: { type: string }
+        details: { type: object, additionalProperties: true }

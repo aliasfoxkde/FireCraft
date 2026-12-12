@@ -1,4 +1,5 @@
 use super::*;
+use eframe::egui::Color32;
 
 /// Golden-file comparison. Normalization is limited to line endings and trailing whitespace,
 /// so real output changes still fail. Regenerate intentionally with `UPDATE_GOLDEN=1 cargo test`.
@@ -482,4 +483,475 @@ fn raster_export_applies_blend_mode_and_color_adjust() {
     let px = *img.get_pixel(2, 2);
     // Difference against white (255,255,255) yields (55, 155, 205)
     assert_eq!(px, image::Rgba([55, 155, 205, 255]));
+}
+
+#[test]
+fn itxt_corpus_round_trip_and_malformed_cases() {
+    use crate::doc::{AnimationState, CowPixels, Layer, LiveEffect, SymbolDef};
+
+    let mut doc = Document::new(120.0, 80.0);
+    doc.page_mut().layers.push(Layer::web_layer());
+    doc.page_mut().states.push(AnimationState::new("State 2"));
+
+    let mut rect = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(8.0, 8.0),
+            max: Vec2::new(48.0, 48.0),
+            corner_radius: 4.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(40, 120, 220)),
+        Some(Color32::WHITE),
+    );
+    rect.effects.push(LiveEffect::DropShadow {
+        distance: 4.0,
+        angle_deg: 45.0,
+        blur: 6.0,
+        color: Color32::from_black_alpha(128),
+        enabled: true,
+    });
+    let text = Obj::new(
+        Shape::Text {
+            at: Vec2::new(12.0, 56.0),
+            text: "Corpus".to_string(),
+            size: 14.0,
+            bold: true,
+            italic: false,
+            font_family: "Liberation Sans".to_string(),
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+    let img_obj = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(64.0, 10.0),
+            pixels: CowPixels::from(vec![255; 16]),
+            size: Vec2::new(2.0, 2.0),
+            pixel_size: Vec2::new(2.0, 2.0),
+        },
+        None,
+        None,
+    );
+    doc.page_mut().layers[0]
+        .objects
+        .extend([rect, text, img_obj]);
+    doc.symbols.push(SymbolDef {
+        id: 1,
+        name: "ButtonSym".to_string(),
+        kind: "Button".to_string(),
+        objects: vec![],
+    });
+    doc.pages.push(crate::doc::Page::new("Page 2", 64.0, 64.0));
+
+    let png_bytes = save_bytes(&doc, Path::new("corpus.fw.png")).expect("layered iTXt PNG encode");
+    let decoded = open_bytes(Path::new("corpus.fw.png"), &png_bytes).expect("layered iTXt decode");
+    assert_eq!(decoded.pages.len(), 2);
+    assert_eq!(decoded.pages[0].states.len(), 2);
+    assert_eq!(decoded.pages[0].layers[0].objects.len(), 3);
+    assert_eq!(decoded.symbols.len(), 1);
+
+    // Malformed iTXt JSON falls back to flat PNG raster import without panicking.
+    let flat_only = save_bytes(&doc, Path::new("flat.png")).expect("flat png");
+    let corrupt_only =
+        embed_firecraft_payload_bytes(&flat_only, b"{not valid json").expect("embed corrupt");
+    let fallback = open_bytes(Path::new("corrupt.png"), &corrupt_only)
+        .expect("fallback to flat raster bitmap");
+    assert_eq!(fallback.pages[0].layers[0].objects.len(), 1);
+    assert!(matches!(
+        fallback.pages[0].layers[0].objects[0].kind,
+        Shape::Bitmap { .. }
+    ));
+
+    // Oversized / wrapped iTXt length is ignored safely without panicking.
+    assert!(extract_firecraft_payload(&png_bytes[..16]).is_none());
+    assert!(open_bytes(Path::new("truncated.png"), &png_bytes[..16]).is_err());
+}
+
+#[test]
+fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
+    use super::fw_adapter::{DetectedFormat, detect_format, round_trip_fireworks_chunks};
+
+    let mut core = ::doc::Document::default();
+    core.info.canvas.width = 160.0;
+    core.info.canvas.height = 120.0;
+    core.info.canvas.resolution = 72.0;
+    let path_id = core
+        .registry
+        .insert(::doc::ObjectData::Path(::doc::model::PathObject::neutral(
+            vec![::doc::model::Contour {
+                closed: true,
+                point_count: 3,
+                points: vec![
+                    ::doc::model::PathPoint {
+                        anchor: ::geom::Point::new(10.0, 10.0),
+                        primary: None,
+                        secondary: None,
+                        is_curve: false,
+                    },
+                    ::doc::model::PathPoint {
+                        anchor: ::geom::Point::new(80.0, 10.0),
+                        primary: None,
+                        secondary: None,
+                        is_curve: false,
+                    },
+                    ::doc::model::PathPoint {
+                        anchor: ::geom::Point::new(80.0, 60.0),
+                        primary: None,
+                        secondary: None,
+                        is_curve: false,
+                    },
+                ],
+            }],
+        )));
+    let cell = ::doc::model::Cell {
+        locked: false,
+        visible: true,
+        elements: vec![path_id],
+    };
+    let layer = ::doc::model::Layer {
+        name: "Vector Layer".to_string(),
+        is_background: false,
+        has_url: false,
+        is_special: false,
+        frame_changing: false,
+        display: true,
+        nesting_level: None,
+        cells: vec![cell],
+        visibility_per_frame: None,
+        shared_link: None,
+    };
+    core.pages.push(::doc::model::Page {
+        info: ::doc::model::PageInfo {
+            version: None,
+            revision: None,
+            frame_count: 1,
+            frame_count_duplicate: 1,
+            request_id: 0,
+            canvas: core.info.canvas.clone(),
+            onion_before: 0,
+            onion_after: 0,
+            frame_durations: vec![10],
+        },
+        name: Some("Home".to_string()),
+        is_master: false,
+        is_linked: false,
+        page_id: None,
+        last_export_dir: None,
+        last_export_file: None,
+        layers: ::doc::model::LayerList {
+            layers: vec![layer],
+        },
+        grid: None,
+        guides: ::doc::model::Guides::default(),
+        export: None,
+    });
+
+    let fw_bytes = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
+        .expect("mint native .fw.png");
+    assert_eq!(
+        detect_format(Path::new("native.fw.png"), &fw_bytes),
+        DetectedFormat::NativeFireworksPng
+    );
+
+    let opened =
+        open_bytes(Path::new("native.fw.png"), &fw_bytes).expect("dual-read native .fw.png");
+    assert_eq!(opened.width, 160.0);
+    assert_eq!(opened.height, 120.0);
+    assert_eq!(opened.pages.len(), 1);
+    assert_eq!(opened.pages[0].name, "Home");
+    assert_eq!(opened.pages[0].layers[0].name, "Vector Layer");
+    assert_eq!(opened.pages[0].layers[0].objects.len(), 1);
+    assert!(matches!(
+        opened.pages[0].layers[0].objects[0].kind,
+        Shape::Path { closed: true, .. }
+    ));
+
+    let reemitted = round_trip_fireworks_chunks(&fw_bytes).expect("chunk/UnknownBag round-trip");
+    assert!(super::fw_adapter::is_fireworks_bytes(&reemitted));
+}
+
+#[test]
+fn json_unknown_fields_preserved_across_round_trip() {
+    let mut doc = golden_doc();
+    let mut json = serde_json::to_value(&doc).expect("serialize doc");
+    let obj = json.as_object_mut().expect("object");
+    obj.insert(
+        "future_schema_flag".to_string(),
+        serde_json::json!({ "v": 42 }),
+    );
+
+    let decoded: Document = serde_json::from_value(json).expect("deserialize with unknown field");
+    assert_eq!(
+        decoded.unknown_fields.get("future_schema_flag"),
+        Some(&serde_json::json!({ "v": 42 }))
+    );
+
+    let reencoded = serde_json::to_value(&decoded).expect("re-serialize doc");
+    assert_eq!(
+        reencoded.get("future_schema_flag"),
+        Some(&serde_json::json!({ "v": 42 }))
+    );
+    doc.unknown_fields = decoded.unknown_fields.clone();
+    assert!(doc.unknown_fields.contains_key("future_schema_flag"));
+}
+
+#[test]
+fn hostile_input_bounds_and_malformed_fireworks_streams_are_rejected_cleanly() {
+    use super::fw_adapter::{MAX_CANVAS_DIM, MAX_DOC_PAGES, validate_document_bounds};
+
+    // 1. Oversized canvas dimensions rejected via validate_document_bounds & open_bytes.
+    let mut bad_doc = Document::new(MAX_CANVAS_DIM + 1.0, 100.0);
+    assert!(validate_document_bounds(&bad_doc).is_err());
+
+    let png_base = save_bytes(&golden_doc(), Path::new("base.png")).expect("base png");
+    let bad_json = serde_json::to_vec(&bad_doc).expect("serialize oversized");
+    let bad_png = embed_firecraft_payload_bytes(&png_base, &bad_json).expect("embed");
+    assert!(open_bytes(Path::new("hostile_dim.fw.png"), &bad_png).is_err());
+
+    // 2. NaN dimensions and excessive page counts rejected cleanly.
+    bad_doc.width = f32::NAN;
+    assert!(validate_document_bounds(&bad_doc).is_err());
+    bad_doc.width = 100.0;
+    bad_doc.pages = vec![crate::doc::Page::new("P", 10.0, 10.0); MAX_DOC_PAGES + 1];
+    assert!(validate_document_bounds(&bad_doc).is_err());
+
+    // 3. Corrupt mkTS chunk (valid PNG signature + mkTS header, garbage zlib body) fails without panic.
+    let mut corrupt_fw = Vec::from([137, 80, 78, 71, 13, 10, 26, 10]);
+    ::fwpng::chunk::write_chunk(
+        &mut corrupt_fw,
+        b"IHDR",
+        &[0, 0, 0, 10, 0, 0, 0, 10, 8, 6, 0, 0, 0],
+    );
+    ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"mkTS", b"not-valid-zlib-stream");
+    ::fwpng::chunk::write_chunk(&mut corrupt_fw, b"IEND", &[]);
+    assert!(open_bytes(Path::new("corrupt_mkts.fw.png"), &corrupt_fw).is_err());
+}
+
+#[test]
+fn corpus_fw_png_edit_save_reopen_fidelity() {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixtures_dir = manifest_dir.join("../corpus/fixtures");
+    let cases = [
+        "minimal.fw.png",
+        "composed.fw.png",
+        "filtered.fw.png",
+        "gradient.fw.png",
+        "sliced.fw.png",
+        "text.fw.png",
+        "styles.fw.png",
+        "rich.fw.png",
+    ];
+
+    for file in cases {
+        let path = fixtures_dir.join(file);
+        let bytes = std::fs::read(&path).expect("read corpus fixture");
+        let mut doc = open_bytes(&path, &bytes).expect("open corpus fixture");
+        let orig_pages = doc.pages.len();
+        let orig_w = doc.width;
+        let orig_h = doc.height;
+        assert!(orig_pages >= 1, "{file}: expected at least 1 page");
+        assert!(orig_w > 0.0 && orig_h > 0.0, "{file}: positive canvas");
+
+        // Representative edit: add a named rectangle on page 0 layer 0.
+        if doc.page_mut().layers.is_empty() {
+            doc.page_mut()
+                .layers
+                .push(crate::doc::Layer::new("Layer 1"));
+        }
+        let orig_objs = doc.page().layers[0].objects.len();
+        let mut added = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(4.0, 4.0),
+                max: Vec2::new(24.0, 24.0),
+                corner_radius: 2.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(20, 140, 220)),
+            None,
+        );
+        added.name = "CT27-Added-Rect".to_string();
+        doc.page_mut().layers[0].objects.push(added);
+        doc.page_mut().sync_state();
+
+        let saved = save_bytes(&doc, Path::new("reopened.fw.png")).expect("save edited corpus");
+        let reopened = open_bytes(Path::new("reopened.fw.png"), &saved).expect("reopen edited");
+
+        assert_eq!(reopened.width, orig_w, "{file}: width preserved");
+        assert_eq!(reopened.height, orig_h, "{file}: height preserved");
+        assert_eq!(
+            reopened.pages.len(),
+            orig_pages,
+            "{file}: page count preserved"
+        );
+        assert_eq!(
+            reopened.pages[0].layers[0].objects.len(),
+            orig_objs + 1,
+            "{file}: edited object count preserved"
+        );
+        assert_eq!(
+            reopened.pages[0].layers[0]
+                .objects
+                .last()
+                .map(|o| o.name.as_str()),
+            Some("CT27-Added-Rect"),
+            "{file}: added object name preserved"
+        );
+        let rendered = rasterize(&reopened);
+        assert_eq!(
+            rendered.dimensions(),
+            (orig_w.round() as u32, orig_h.round() as u32),
+            "{file}: rendered raster matches canvas"
+        );
+    }
+}
+
+#[test]
+fn saved_fw_png_carries_native_fireworks_mkts_layers_and_text() {
+    let mut doc = Document::new(320.0, 200.0);
+    doc.page_mut().layers[0].name = "Artwork".to_string();
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(110.0, 70.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(56, 132, 244)),
+        None,
+    ));
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Text {
+            at: Vec2::new(20.0, 100.0),
+            text: "Editable Fireworks Text".to_string(),
+            size: 24.0,
+            bold: true,
+            italic: false,
+            font_family: "Inter".to_string(),
+        },
+        Some(Color32::WHITE),
+        None,
+    ));
+    doc.page_mut().sync_state();
+
+    let saved = save_bytes(&doc, Path::new("cs6_interop.fw.png")).expect("save .fw.png");
+    assert!(
+        super::fw_adapter::is_fireworks_bytes(&saved),
+        "saved .fw.png must embed native mkTS chunks for Adobe Fireworks CS6"
+    );
+
+    let loaded =
+        ::io::fireworks::open(&saved).expect("io::fireworks::open must decode saved .fw.png");
+    assert_eq!(loaded.document.pages.len(), 1);
+    assert_eq!(loaded.document.pages[0].layers.layers[0].name, "Artwork");
+    assert_eq!(
+        loaded.document.pages[0].layers.layers[0].cells[0]
+            .elements
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn animated_gif_export_encodes_all_states_with_netscape_loop() {
+    let mut doc = Document::new(64.0, 64.0);
+    doc.page_mut().states[0].delay_cs = 8;
+    let mut s2 = crate::doc::AnimationState::new("State 2");
+    s2.delay_cs = 10;
+    s2.layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(8.0, 8.0),
+            max: Vec2::new(32.0, 32.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    let mut s3 = crate::doc::AnimationState::new("State 3");
+    s3.delay_cs = 12;
+    s3.layers[0].objects.push(Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(32.0, 32.0),
+            radius: Vec2::splat(16.0),
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    doc.page_mut().states.push(s2);
+    doc.page_mut().states.push(s3);
+
+    let gif_bytes = save_bytes_with_scale(&doc, std::path::Path::new("anim.gif"), 100, None)
+        .expect("animated gif encode");
+    assert!(gif_bytes.starts_with(b"GIF89a"));
+    assert!(
+        gif_bytes.windows(11).any(|w| w == b"NETSCAPE2.0"),
+        "animated GIF must embed NETSCAPE2.0 loop extension"
+    );
+    let image_descriptors = gif_bytes.iter().filter(|&&b| b == 0x2C).count();
+    assert!(
+        image_descriptors >= 3,
+        "expected >=3 GIF frames, got {image_descriptors}"
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn mp4_export_produces_valid_video_or_clear_ffmpeg_error() {
+    let mut doc = Document::new(64.0, 64.0);
+    let s2 = crate::doc::AnimationState::new("State 2");
+    doc.page_mut().states.push(s2);
+
+    match save_bytes_with_scale(&doc, std::path::Path::new("anim.mp4"), 100, None) {
+        Ok(bytes) => {
+            assert!(bytes.len() > 128);
+            assert!(
+                bytes.windows(4).any(|w| w == b"ftyp"),
+                "expected ISO BMFF ftyp box in MP4"
+            );
+        }
+        Err(msg) => {
+            assert!(
+                msg.contains("ffmpeg"),
+                "unexpected non-ffmpeg MP4 failure: {msg}"
+            );
+        }
+    }
+}
+
+#[test]
+fn svg_import_parses_compound_paths_transforms_and_nameless_svg_bytes() {
+    let svg = r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <g transform="translate(10, 20) scale(2)">
+    <path id="compound" d="M 0 0 C 10 0 20 10 20 20 Q 10 30 0 20 Z M 25 0 L 35 0 L 35 10 Z" style="fill:orange;stroke:#112233;stroke-width:2" />
+    <text x="4" y="12" font-size="14">Hi</text>
+  </g>
+</svg>"##;
+    assert!(looks_like_svg(svg.as_bytes()));
+    let doc = open_bytes(std::path::Path::new("Dropped image"), svg.as_bytes())
+        .expect("nameless SVG bytes should open cleanly");
+    assert_eq!(doc.width, 120.0);
+    assert_eq!(doc.height, 120.0);
+    let objs = &doc.page().layers[0].objects;
+    assert_eq!(objs.len(), 2);
+    match &objs[0].kind {
+        Shape::Group { children } => {
+            assert_eq!(children.len(), 2);
+            match &children[0].kind {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
+                    assert!(*closed);
+                    assert_eq!(points[0], Vec2::new(10.0, 20.0));
+                    assert!(handles[0].outgoing.length() > 1.0);
+                }
+                _ => panic!("expected path in compound group"),
+            }
+        }
+        _ => panic!("expected compound path group"),
+    }
+    assert!(matches!(objs[1].kind, Shape::Text { .. }));
 }

@@ -15,12 +15,12 @@ use crate::icons;
 
 mod bodies;
 mod tabs;
-pub use bodies::start_panel;
 use bodies::{
     align_panel, auto_shapes_tab, css_properties_tab, document_library_tab, history_panel,
     image_editing_tab, info_panel, layers_tab, optimize_panel, pages_tab, paths_panel,
     special_chars_tab, states_tab, styles_panel, swatches_panel,
 };
+pub use bodies::{intelligence_panel, start_panel};
 mod color;
 mod properties;
 mod tools;
@@ -746,6 +746,15 @@ fn cs6_color_button(
 
 pub fn color_mixer_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    egui::ScrollArea::vertical()
+        .id_salt("color_mixer_scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            color_mixer_panel_inner(ui, app, p);
+        });
+}
+
+fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Fill:").small().color(p.text_dim));
         let mut fill_c = app.fill;
@@ -1176,7 +1185,7 @@ pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
     let selected_slice_behaviors = app
         .selected
         .and_then(|idx| {
-            app.doc
+            app.doc()
                 .page()
                 .layers
                 .get(app.selected_layer)
@@ -1233,7 +1242,11 @@ pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.label(RichText::new(&b.event).small().color(p.accent));
                 ui.label(RichText::new(&b.action).small());
                 ui.label(RichText::new(&b.info).small().color(p.text_dim));
-                if ui.small_button("×").on_hover_text("Remove behavior").clicked() {
+                if ui
+                    .small_button("×")
+                    .on_hover_text("Remove behavior")
+                    .clicked()
+                {
                     app.remove_selected_slice_behavior(Some(idx));
                 }
             });

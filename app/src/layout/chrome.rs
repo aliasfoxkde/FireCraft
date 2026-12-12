@@ -40,7 +40,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
             // Row 1: Unified sculpted CS6 Document Tabs (middle-click or embedded '×' closes the tab)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-                let doc_count = app.open_docs.len();
+                let doc_count = app.sessions.len();
                 let non_floating: Vec<usize> = (0..doc_count)
                     .filter(|i| !app.floating_doc_tabs.contains(i))
                     .collect();
@@ -81,7 +81,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 if wheel_delta.abs() > 0.5 {
                     let pos = non_floating
                         .iter()
-                        .position(|&i| i == app.active_doc)
+                        .position(|&i| i == app.active_session)
                         .unwrap_or(0);
                     let step = if wheel_delta > 0.0 { -1 } else { 1 };
                     let next = (pos as isize + step).rem_euclid(non_floating.len() as isize) as usize;
@@ -102,10 +102,10 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     full_capacity
                 };
                 let mut visible_docs: Vec<usize> = Vec::new();
-                if !app.floating_doc_tabs.contains(&app.active_doc)
-                    && app.active_doc < doc_count
+                if !app.floating_doc_tabs.contains(&app.active_session)
+                    && app.active_session < doc_count
                 {
-                    visible_docs.push(app.active_doc);
+                    visible_docs.push(app.active_session);
                 }
                 for &idx in &app.doc_tab_history {
                     if visible_docs.len() >= max_tabs {
@@ -134,17 +134,13 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     .clamp(58.0, 210.0);
 
                 for i in visible_docs {
-                    let is_active = i == app.active_doc;
-                    let name = if is_active {
-                        if app.doc.dirty {
-                            format!("*{}", app.doc.name)
-                        } else {
-                            app.doc.name.clone()
-                        }
-                    } else if app.open_docs[i].dirty {
-                        format!("*{}", app.open_docs[i].name)
+                    let is_active = i == app.active_session;
+                    let session = &app.sessions[i];
+                    let _tab_id = ui.make_persistent_id(("doc_tab", session.id.0));
+                    let name = if session.is_dirty() {
+                        format!("*{}", session.doc.name)
                     } else {
-                        app.open_docs[i].name.clone()
+                        session.doc.name.clone()
                     };
                     let (tab_r, tab_resp) =
                         ui.allocate_exact_size(Vec2::new(tab_w, 21.0), egui::Sense::click_and_drag());
@@ -362,7 +358,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             .max_height(320.0)
                             .show(ui, |ui| {
                                 for &idx in &non_floating {
-                                    let doc = &app.open_docs[idx];
+                                    let doc = &app.sessions[idx].doc;
                                     let label = format!(
                                         "{}{}",
                                         if doc.dirty { "*" } else { "" },
@@ -370,7 +366,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                                     );
                                     if ui
                                         .selectable_label(
-                                            idx == app.active_doc,
+                                            idx == app.active_session,
                                             format!("{label}  [{}]", idx + 1),
                                         )
                                         .clicked()
@@ -396,8 +392,8 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.new_document_tab(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
                 }
-                if !app.open_docs.is_empty()
-                    && !app.floating_doc_tabs.contains(&app.active_doc)
+                if !app.sessions.is_empty()
+                    && !app.floating_doc_tabs.contains(&app.active_session)
                     && ui
                         .small_button("⧉")
                         .on_hover_text(if ui.ctx().embed_viewports() {
@@ -407,7 +403,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                         })
                         .clicked()
                 {
-                    float_idx = Some(app.active_doc);
+                    float_idx = Some(app.active_session);
                 }
                 if !app.floating_doc_tabs.is_empty()
                     && ui
@@ -431,19 +427,18 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 if let Some((a, b)) = swap_pair {
                     app.swap_document_tabs(a, b);
                 }
-                if let Some(fi) = float_idx {
-                    app.sync_active_doc_slot();
-                    if !app.floating_doc_tabs.contains(&fi) {
-                        app.floating_doc_tabs.push(fi);
-                        app.status = if ui.ctx().embed_viewports() {
-                            format!("Opened {} in a movable workspace window", app.open_docs[fi].name)
-                        } else {
-                            format!(
-                                "Floated {} to a movable OS window (drag to any monitor)",
-                                app.open_docs[fi].name
-                            )
-                        };
-                    }
+                if let Some(fi) = float_idx
+                    && !app.floating_doc_tabs.contains(&fi)
+                {
+                    app.floating_doc_tabs.push(fi);
+                    app.status = if ui.ctx().embed_viewports() {
+                        format!("Opened {} in a movable workspace window", app.sessions[fi].doc.name)
+                    } else {
+                        format!(
+                            "Floated {} to a movable OS window (drag to any monitor)",
+                            app.sessions[fi].doc.name
+                        )
+                    };
                 }
                 if let Some(target) = switch_to {
                     app.switch_document_tab(target);
@@ -509,19 +504,19 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let page_count = app.doc.pages.len();
-                            let cur_page_name = app.doc.page().name.clone();
+                            let page_count = app.doc().pages.len();
+                            let cur_page_name = app.doc().page().name.clone();
                             egui::ComboBox::from_id_salt("canvas_page_selector")
                                 .width(95.0)
                                 .selected_text(cur_page_name)
                                 .show_ui(ui, |ui| {
                                     for pi in 0..page_count {
-                                        let pname = app.doc.pages[pi].name.clone();
+                                        let pname = app.doc().pages[pi].name.clone();
                                         if ui
-                                            .selectable_label(app.doc.current_page == pi, pname)
+                                            .selectable_label(app.doc().current_page == pi, pname)
                                             .clicked()
                                         {
-                                            app.doc.current_page = pi;
+                                            app.doc_mut().current_page = pi;
                                             app.clear_selection();
                                         }
                                     }
@@ -538,8 +533,8 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
-    // Fireworks CS6 bottom dock: context-sensitive Property Inspector + Symbol Properties.
-    const TABS: &[&str] = &["◊ Properties", "Symbol Properties"];
+    // Fireworks CS6 bottom dock: context-sensitive Property Inspector, Symbol Properties & Intelligence.
+    const TABS: &[&str] = &["◊ Properties", "Symbol Properties", "✦ Intelligence"];
     let mut tab = app.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;
     let palette = app.palette;
@@ -583,6 +578,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         collapsed,
         |ui| match active_tab {
             1 => panels::symbol_properties_panel(ui, app),
+            2 => panels::intelligence_panel(ui, app),
             _ => panels::properties_panel(ui, app),
         },
     );
@@ -609,14 +605,14 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
         if compact {
             ui.label(
-                RichText::new(app.doc.optimize.format.as_str())
+                RichText::new(app.doc().optimize.format.as_str())
                     .small()
                     .color(p.text_dim),
             )
             .on_hover_text("Document export format");
         } else {
             ui.label(
-                RichText::new(format!("{} (Document)", app.doc.optimize.format))
+                RichText::new(format!("{} (Document)", app.doc().optimize.format))
                     .small()
                     .color(p.text_dim),
             );
@@ -687,14 +683,14 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             // DPI / PPI Dropdown (moved down from the Main Toolbar)
             egui::ComboBox::from_id_salt("canvas_footer_dpi")
                 .width(if compact { 54.0 } else { 68.0 })
-                .selected_text(format!("{} ppi", app.doc.dpi))
+                .selected_text(format!("{} ppi", app.doc().dpi))
                 .show_ui(ui, |ui| {
                     for &dpi in constants::DPI_PRESETS {
                         if ui
-                            .selectable_label(app.doc.dpi == dpi, format!("{dpi} ppi"))
+                            .selectable_label(app.doc().dpi == dpi, format!("{dpi} ppi"))
                             .clicked()
                         {
-                            app.doc.dpi = dpi;
+                            app.doc_mut().dpi = dpi;
                             app.status = format!("Document resolution set to {dpi} ppi");
                         }
                     }
@@ -702,16 +698,16 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
 
             // Resolution Dropdown (e.g. 1920 × 1080 ▾)
             let (pw, ph) = (
-                app.doc.page().width.round() as i32,
-                app.doc.page().height.round() as i32,
+                app.doc().page().width.round() as i32,
+                app.doc().page().height.round() as i32,
             );
             egui::ComboBox::from_id_salt("canvas_footer_res")
                 .width(if compact { 92.0 } else { 122.0 })
                 .selected_text(format!("{pw} × {ph}"))
                 .show_ui(ui, |ui| {
                     for &(label, w, h) in constants::RESOLUTION_PRESETS {
-                        let active = (app.doc.page().width - w).abs() < 0.5
-                            && (app.doc.page().height - h).abs() < 0.5;
+                        let active = (app.doc().page().width - w).abs() < 0.5
+                            && (app.doc().page().height - h).abs() < 0.5;
                         if ui.selectable_label(active, label).clicked() {
                             app.resize_canvas(w, h);
                         }
@@ -723,7 +719,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                 });
 
             // Zoom Scale Dropdown (e.g. 50% ▾)
-            let zoom_pct = (app.doc.zoom * 100.0).round() as i32;
+            let zoom_pct = (app.doc().zoom * 100.0).round() as i32;
             egui::ComboBox::from_id_salt("canvas_footer_zoom")
                 .width(if compact { 50.0 } else { 62.0 })
                 .selected_text(format!("{zoom_pct}%"))
@@ -748,9 +744,9 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             // actions, so don't spend scarce footer width on disabled controls. Widgets are
             // added right-to-left so the desktop visual order is First · Previous · Play/Pause
             // · 1 / N · Next · Last.
-            let state_count = app.doc.page().states.len().max(1);
+            let state_count = app.doc().page().states.len().max(1);
             if state_count > 1 {
-                let cur_state = app.doc.page().current_state.min(state_count - 1);
+                let cur_state = app.doc().page().current_state.min(state_count - 1);
                 let can_prev = cur_state > 0;
                 let can_next = cur_state + 1 < state_count;
                 if compact {
@@ -773,7 +769,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     if footer_icon_button(ui, icons::Icon::StateLast, can_next, "Last State")
                         && can_next
                     {
-                        app.doc.page_mut().select_state(state_count - 1);
+                        app.doc_mut().page_mut().select_state(state_count - 1);
                         app.selected = None;
                         app.selected_set.clear();
                     }
@@ -813,7 +809,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     if footer_icon_button(ui, icons::Icon::StateFirst, can_prev, "First State")
                         && can_prev
                     {
-                        app.doc.page_mut().select_state(0);
+                        app.doc_mut().page_mut().select_state(0);
                         app.selected = None;
                         app.selected_set.clear();
                     }

@@ -7,16 +7,16 @@ use super::*;
 /// Optimize panel (CS6 top-right tab 0): export format, palette, quality, dither, matte, size estimate.
 pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    let before_opt = app.doc.optimize.clone();
+    let before_opt = app.doc().optimize.clone();
     Grid::new("optimize_grid")
         .num_columns(2)
         .spacing([8.0, 4.0])
         .show(ui, |ui| {
             ui.label(RichText::new("Preset:").small().color(p.text_dim));
             let active_preset = match (
-                app.doc.optimize.format.as_str(),
-                app.doc.optimize.palette.as_str(),
-                app.doc.optimize.quality,
+                app.doc().optimize.format.as_str(),
+                app.doc().optimize.palette.as_str(),
+                app.doc().optimize.quality,
             ) {
                 ("GIF WebSnap 128", "Web 216", _) => "GIF Web 216",
                 ("GIF WebSnap 128", _, _) => "GIF Web 256",
@@ -48,48 +48,50 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                         {
                             match preset {
                                 "GIF Web 216" => {
-                                    app.doc.optimize.format = "GIF WebSnap 128".to_string();
-                                    app.doc.optimize.palette = "Web 216".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "GIF WebSnap 128".to_string();
+                                    app.doc_mut().optimize.palette = "Web 216".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "GIF Web 256" => {
-                                    app.doc.optimize.format = "GIF WebSnap 128".to_string();
-                                    app.doc.optimize.palette = "Adaptive".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "GIF WebSnap 128".to_string();
+                                    app.doc_mut().optimize.palette = "Adaptive".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "Animated GIF" => {
-                                    app.doc.optimize.format = "Animated GIF".to_string();
-                                    app.doc.optimize.palette = "Adaptive".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format = "Animated GIF".to_string();
+                                    app.doc_mut().optimize.palette = "Adaptive".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "JPEG - Better Quality" => {
-                                    app.doc.optimize.format = "JPEG - Better Quality".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format =
+                                        "JPEG - Better Quality".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "JPEG - Smaller File" => {
-                                    app.doc.optimize.format = "JPEG - Smaller File".to_string();
-                                    app.doc.optimize.quality = 60;
-                                    app.doc.optimize.transparency = false;
+                                    app.doc_mut().optimize.format =
+                                        "JPEG - Smaller File".to_string();
+                                    app.doc_mut().optimize.quality = 60;
+                                    app.doc_mut().optimize.transparency = false;
                                 }
                                 "PNG 8" => {
-                                    app.doc.optimize.format = "PNG8".to_string();
-                                    app.doc.optimize.palette = "Adaptive".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = true;
+                                    app.doc_mut().optimize.format = "PNG8".to_string();
+                                    app.doc_mut().optimize.palette = "Adaptive".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = true;
                                 }
                                 "PNG 32" => {
-                                    app.doc.optimize.format = "PNG32".to_string();
-                                    app.doc.optimize.quality = 80;
-                                    app.doc.optimize.transparency = true;
+                                    app.doc_mut().optimize.format = "PNG32".to_string();
+                                    app.doc_mut().optimize.quality = 80;
+                                    app.doc_mut().optimize.transparency = true;
                                 }
                                 _ => {
-                                    app.doc.optimize.format = "WebP Lossless".to_string();
-                                    app.doc.optimize.quality = 100;
-                                    app.doc.optimize.transparency = true;
+                                    app.doc_mut().optimize.format = "WebP Lossless".to_string();
+                                    app.doc_mut().optimize.quality = 100;
+                                    app.doc_mut().optimize.transparency = true;
                                 }
                             }
                         }
@@ -100,7 +102,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.label(RichText::new("Format:").small().color(p.text_dim));
             egui::ComboBox::from_id_salt("opt_format")
                 .width(145.0)
-                .selected_text(&app.doc.optimize.format)
+                .selected_text(&app.doc().optimize.format)
                 .show_ui(ui, |ui| {
                     for fmt in [
                         "PNG32",
@@ -117,10 +119,10 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                         "BMP",
                     ] {
                         if ui
-                            .selectable_label(app.doc.optimize.format == fmt, fmt)
+                            .selectable_label(app.doc().optimize.format == fmt, fmt)
                             .clicked()
                         {
-                            app.doc.optimize.format = fmt.to_string();
+                            app.doc_mut().optimize.format = fmt.to_string();
                         }
                     }
                 });
@@ -129,50 +131,50 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.label(RichText::new("Palette:").small().color(p.text_dim));
             egui::ComboBox::from_id_salt("opt_palette")
                 .width(145.0)
-                .selected_text(&app.doc.optimize.palette)
+                .selected_text(&app.doc().optimize.palette)
                 .show_ui(ui, |ui| {
                     for pal in ["Adaptive", "WebAdaptive", "Web 216", "Exact", "Grayscale"] {
                         if ui
-                            .selectable_label(app.doc.optimize.palette == pal, pal)
+                            .selectable_label(app.doc().optimize.palette == pal, pal)
                             .clicked()
                         {
-                            app.doc.optimize.palette = pal.to_string();
+                            app.doc_mut().optimize.palette = pal.to_string();
                         }
                     }
                 });
             ui.end_row();
 
             ui.label(RichText::new("Quality:").small().color(p.text_dim));
-            let mut q = app.doc.optimize.quality as f32;
+            let mut q = app.doc().optimize.quality as f32;
             if ui
                 .add(egui::Slider::new(&mut q, 1.0..=100.0).suffix("%"))
                 .changed()
             {
-                app.doc.optimize.quality = q as u8;
+                app.doc_mut().optimize.quality = q as u8;
             }
             ui.end_row();
 
             ui.label(RichText::new("Dither:").small().color(p.text_dim));
-            let mut d = app.doc.optimize.dither as f32;
+            let mut d = app.doc().optimize.dither as f32;
             if ui
                 .add(egui::Slider::new(&mut d, 0.0..=100.0).suffix("%"))
                 .changed()
             {
-                app.doc.optimize.dither = d as u8;
+                app.doc_mut().optimize.dither = d as u8;
             }
             ui.end_row();
         });
 
-    ui.checkbox(&mut app.doc.optimize.transparency, "Transparent");
+    ui.checkbox(&mut app.doc_mut().optimize.transparency, "Transparent");
     ui.horizontal(|ui| {
         ui.label(RichText::new("Matte:").small().color(p.text_dim));
         let mut matte = [
-            app.doc.optimize.matte.r() as f32 / 255.0,
-            app.doc.optimize.matte.g() as f32 / 255.0,
-            app.doc.optimize.matte.b() as f32 / 255.0,
+            app.doc().optimize.matte.r() as f32 / 255.0,
+            app.doc().optimize.matte.g() as f32 / 255.0,
+            app.doc().optimize.matte.b() as f32 / 255.0,
         ];
         if ui.color_edit_button_rgb(&mut matte).changed() {
-            app.doc.optimize.matte = Color32::from_rgb(
+            app.doc_mut().optimize.matte = Color32::from_rgb(
                 (matte[0] * 255.0) as u8,
                 (matte[1] * 255.0) as u8,
                 (matte[2] * 255.0) as u8,
@@ -180,16 +182,16 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    if app.doc.optimize != before_opt {
-        app.doc.dirty = true;
+    if app.doc().optimize != before_opt {
+        app.doc_mut().dirty = true;
     }
 
     if matches!(
-        app.doc.optimize.format.as_str(),
+        app.doc().optimize.format.as_str(),
         "PNG8" | "GIF WebSnap 128" | "Animated GIF"
     ) {
         let mut palette_colors: Vec<Color32> = Vec::new();
-        for layer in &app.doc.page().layers {
+        for layer in &app.doc().page().layers {
             for obj in &layer.objects {
                 for col in [obj.fill, obj.stroke].into_iter().flatten() {
                     if !palette_colors.contains(&col) && palette_colors.len() < 32 {
@@ -199,7 +201,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
         if palette_colors.is_empty() {
-            palette_colors.push(app.doc.page().bg_color);
+            palette_colors.push(app.doc_mut().page().bg_color);
             palette_colors.push(app.fill);
         }
         ui.add_space(3.0);
@@ -249,14 +251,14 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 /// History panel (CS6 top-right tab 1): interactive Undo/Redo command list + Replay.
 pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    if app.undo.is_empty() && app.redo.is_empty() {
+    if app.session().undo.is_empty() && app.session().redo.is_empty() {
         ui.label(
             RichText::new("No history steps recorded yet.")
                 .small()
                 .color(p.text_dim),
         );
     } else {
-        let labels: Vec<String> = app.undo.iter().map(|s| s.label.clone()).collect();
+        let labels: Vec<String> = app.session().undo.iter().map(|s| s.label.clone()).collect();
         egui::ScrollArea::vertical()
             .id_salt("history_panel_scroll")
             .max_height(100.0)
@@ -277,13 +279,19 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
     }
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(!app.undo.is_empty(), egui::Button::new("Undo").small())
+            .add_enabled(
+                !app.session().undo.is_empty(),
+                egui::Button::new("Undo").small(),
+            )
             .clicked()
         {
             app.undo_action();
         }
         if ui
-            .add_enabled(!app.redo.is_empty(), egui::Button::new("Redo").small())
+            .add_enabled(
+                !app.session().redo.is_empty(),
+                egui::Button::new("Redo").small(),
+            )
             .clicked()
         {
             app.redo_action();
@@ -296,8 +304,8 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.replay_last_action();
         }
         if ui.small_button("Clear").clicked() {
-            app.undo.clear();
-            app.redo.clear();
+            app.session_mut().undo.clear();
+            app.session_mut().redo.clear();
             app.status = "History cleared".to_string();
         }
     });
@@ -996,7 +1004,9 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
 pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let cols = constants::SWATCH_COLS;
-    let cell = (ui.available_width() / cols as f32).floor().clamp(8.0, 14.0);
+    let cell = (ui.available_width() / cols as f32)
+        .floor()
+        .clamp(8.0, 14.0);
     let swatches = app.swatches.clone();
     let rows = swatches.len().div_ceil(cols);
     let (grid_rect, response) = ui.allocate_exact_size(
@@ -1098,8 +1108,8 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .map(|(lo, hi)| (format!("{:.0}", hi.x - lo.x), format!("{:.0}", hi.y - lo.y)))
                 .unwrap_or_else(|| {
                     (
-                        format!("{:.0}", app.doc.page().width),
-                        format!("{:.0}", app.doc.page().height),
+                        format!("{:.0}", app.doc().page().width),
+                        format!("{:.0}", app.doc().page().height),
                     )
                 });
             ui.label(RichText::new("W:").small().color(p.text_dim));
@@ -1134,442 +1144,13 @@ pub(super) fn small_icon_cell(
     resp.on_hover_text(tooltip)
 }
 
-/// The Styles panel (`screenshots/Fireworks_Layout_Design.jpg`): sharp CS6 style cards + Current Document header.
-pub(super) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-        let icon_r = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover()).0;
-        icons::draw(
-            ui.painter(),
-            icon_r,
-            icons::Icon::Duplicate,
-            p.text_dim,
-            1.1,
-        );
-        egui::ComboBox::from_id_salt("styles_library_combo")
-            .width((ui.available_width() - 8.0).max(140.0))
-            .selected_text(app.style_library.label())
-            .show_ui(ui, |ui| {
-                for lib in crate::doc::StyleLibrary::ALL {
-                    if ui
-                        .selectable_label(app.style_library == lib, lib.label())
-                        .clicked()
-                    {
-                        app.style_library = lib;
-                        app.selected_style_idx = None;
-                    }
-                }
-            });
-    });
-    ui.add_space(3.0);
+#[path = "bodies_styles.rs"]
+mod bodies_styles;
+pub(in crate::panels) use bodies_styles::styles_panel;
 
-    let styles = if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
-        app.doc.styles.clone()
-    } else {
-        crate::doc::StylePreset::library_styles(app.style_library)
-    };
-
-    egui::Frame::new()
-        .fill(p.well)
-        .stroke(Stroke::new(1.0, p.stroke))
-        .inner_margin(egui::Margin::same(4))
-        .show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .id_salt("styles_panel_scroll")
-                .max_height(132.0)
-                .show(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                        for (idx, preset) in styles.iter().enumerate() {
-                            let (rect, resp) =
-                                ui.allocate_exact_size(Vec2::new(42.0, 34.0), Sense::click());
-                            let painter = ui.painter();
-                            let is_sel = app.selected_style_idx == Some(idx);
-
-                            // CS6 checkerboard transparency grid behind each style thumbnail
-                            let cell_bg = rect.shrink(1.0);
-                            painter.rect_filled(cell_bg, 2.0, p.well);
-                            let check_sz = 5.0;
-                            let cols = (cell_bg.width() / check_sz).ceil() as i32;
-                            let rows = (cell_bg.height() / check_sz).ceil() as i32;
-                            let chk_light = if p.is_dark() {
-                                Color32::from_rgb(54, 56, 62)
-                            } else {
-                                Color32::from_rgb(236, 236, 240)
-                            };
-                            let chk_dark = if p.is_dark() {
-                                Color32::from_rgb(42, 44, 49)
-                            } else {
-                                Color32::from_rgb(212, 212, 218)
-                            };
-                            for ry in 0..rows {
-                                for rx in 0..cols {
-                                    let c = if (rx + ry) % 2 == 0 { chk_light } else { chk_dark };
-                                    let x0 = cell_bg.left() + rx as f32 * check_sz;
-                                    let y0 = cell_bg.top() + ry as f32 * check_sz;
-                                    let r = Rect::from_min_max(
-                                        pos2(x0, y0),
-                                        pos2(
-                                            (x0 + check_sz).min(cell_bg.right()),
-                                            (y0 + check_sz).min(cell_bg.bottom()),
-                                        ),
-                                    );
-                                    painter.rect_filled(r, 0.0, c);
-                                }
-                            }
-
-                            let inner = rect.shrink(5.0);
-                            let top_c = preset.fill.unwrap_or(Color32::from_rgb(88, 94, 104));
-                            let bot_c = preset.gradient_end.unwrap_or_else(|| {
-                                Color32::from_rgb(
-                                    top_c.r().saturating_sub(28),
-                                    top_c.g().saturating_sub(28),
-                                    top_c.b().saturating_sub(28),
-                                )
-                            });
-
-                            // Soft multi-ring outer shadow / neon glow behind capsule
-                            for eff in &preset.effects {
-                                match eff {
-                                    crate::doc::LiveEffect::DropShadow { .. } => {
-                                        for (spread, alpha) in [(2.5, 45), (1.2, 95)] {
-                                            painter.rect_filled(
-                                                inner.translate(Vec2::new(1.5, 1.8)).expand(spread - 1.0),
-                                                6.0,
-                                                Color32::from_black_alpha(alpha),
-                                            );
-                                        }
-                                    }
-                                    crate::doc::LiveEffect::Glow { color, inner: false, .. } => {
-                                        for (expand, alpha_scale) in [(2.6, 0.30), (1.3, 0.65)] {
-                                            painter.rect_stroke(
-                                                inner.expand(expand),
-                                                6.5,
-                                                Stroke::new(1.6, color.gamma_multiply(alpha_scale)),
-                                                egui::StrokeKind::Outside,
-                                            );
-                                        }
-                                    }
-                                    _ => {}
-                                }
-                            }
-
-                            // Smooth 16-band gradient + optional metallic horizon sheen
-                            let has_bevel = preset
-                                .effects
-                                .iter()
-                                .any(|e| matches!(e, crate::doc::LiveEffect::Bevel { .. }));
-                            let is_chrome = has_bevel
-                                && preset.gradient_end.is_some()
-                                && top_c.r().abs_diff(top_c.b()) <= 18;
-                            let is_glass = preset.effects.iter().any(|e| {
-                                matches!(
-                                    e,
-                                    crate::doc::LiveEffect::InnerShadow { .. }
-                                        | crate::doc::LiveEffect::Glow { inner: true, .. }
-                                )
-                            }) || (preset.gradient_end.is_some() && !is_chrome);
-                            let bands = 16usize;
-                            let band_h = inner.height() / bands as f32;
-                            for b in 0..bands {
-                                let t = (b as f32 + 0.5) / bands as f32;
-                                let mut r = top_c.r() as f32 * (1.0 - t) + bot_c.r() as f32 * t;
-                                let mut g = top_c.g() as f32 * (1.0 - t) + bot_c.g() as f32 * t;
-                                let mut bl = top_c.b() as f32 * (1.0 - t) + bot_c.b() as f32 * t;
-                                let al = (top_c.a() as f32 * (1.0 - t) + bot_c.a() as f32 * t) as u8;
-                                if is_chrome {
-                                    // Crisp CS6 chrome horizon step around 48% height
-                                    let horizon = if (0.44..=0.52).contains(&t) {
-                                        38.0
-                                    } else if t > 0.52 && t < 0.65 {
-                                        -26.0
-                                    } else {
-                                        0.0
-                                    };
-                                    r = (r + horizon).clamp(0.0, 255.0);
-                                    g = (g + horizon).clamp(0.0, 255.0);
-                                    bl = (bl + horizon).clamp(0.0, 255.0);
-                                }
-                                let rounding = if b == 0 {
-                                    egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }
-                                } else if b + 1 == bands {
-                                    egui::CornerRadius { nw: 0, ne: 0, sw: 5, se: 5 }
-                                } else {
-                                    egui::CornerRadius::ZERO
-                                };
-                                painter.rect_filled(
-                                    Rect::from_min_size(
-                                        pos2(inner.left(), inner.top() + b as f32 * band_h),
-                                        Vec2::new(inner.width(), band_h + 0.5),
-                                    ),
-                                    rounding,
-                                    Color32::from_rgba_unmultiplied(
-                                        r as u8,
-                                        g as u8,
-                                        bl as u8,
-                                        al,
-                                    ),
-                                );
-                            }
-
-                            // Glossy upper specular highlight for glass/gel/bevel styles
-                            if is_glass || has_bevel {
-                                let gloss = Rect::from_min_max(
-                                    pos2(inner.left() + 2.0, inner.top() + 1.5),
-                                    pos2(inner.right() - 2.0, inner.center().y - 0.5),
-                                );
-                                painter.rect_filled(
-                                    gloss,
-                                    egui::CornerRadius { nw: 4, ne: 4, sw: 2, se: 2 },
-                                    Color32::from_white_alpha(if is_glass { 78 } else { 48 }),
-                                );
-                            }
-
-                            // Bevel / InnerShadow / InnerGlow highlights
-                            for eff in &preset.effects {
-                                match eff {
-                                    crate::doc::LiveEffect::Bevel { .. } => {
-                                        painter.line_segment(
-                                            [
-                                                pos2(inner.left() + 3.0, inner.top() + 1.2),
-                                                pos2(inner.right() - 3.0, inner.top() + 1.2),
-                                            ],
-                                            Stroke::new(1.0, Color32::from_white_alpha(110)),
-                                        );
-                                        painter.line_segment(
-                                            [
-                                                pos2(inner.left() + 3.0, inner.bottom() - 1.2),
-                                                pos2(inner.right() - 3.0, inner.bottom() - 1.2),
-                                            ],
-                                            Stroke::new(1.2, Color32::from_black_alpha(135)),
-                                        );
-                                    }
-                                    crate::doc::LiveEffect::InnerShadow { color, .. }
-                                    | crate::doc::LiveEffect::Glow { color, inner: true, .. } => {
-                                        painter.rect_stroke(
-                                            inner.shrink(1.0),
-                                            4.0,
-                                            Stroke::new(1.5, color.gamma_multiply(0.8)),
-                                            egui::StrokeKind::Inside,
-                                        );
-                                    }
-                                    _ => {}
-                                }
-                            }
-
-                            if let Some(st) = preset.stroke {
-                                painter.rect_stroke(
-                                    inner,
-                                    5.0,
-                                    Stroke::new(preset.stroke_width.clamp(1.0, 2.2), st),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                            painter.rect_stroke(
-                                rect,
-                                2.0,
-                                Stroke::new(
-                                    if is_sel { 1.5 } else { 1.0 },
-                                    if is_sel {
-                                        p.selection
-                                    } else if resp.hovered() {
-                                        p.accent
-                                    } else {
-                                        p.stroke
-                                    },
-                                ),
-                                egui::StrokeKind::Middle,
-                            );
-                            if resp.on_hover_text(&preset.name).clicked() {
-                                app.selected_style_idx = Some(idx);
-                                app.apply_style_preset_value(preset);
-                            }
-                        }
-                    });
-                });
-        });
-
-    ui.add_space(2.0);
-    ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let can_del = app.style_library == crate::doc::StyleLibrary::CurrentDocument
-                && app.selected_style_idx.is_some();
-            if ui
-                .add_enabled(can_del, egui::Button::new("🗑").small())
-                .on_hover_text("Delete selected custom style from Current Document")
-                .clicked()
-            {
-                app.delete_selected_style();
-            }
-            if ui
-                .add_enabled(
-                    app.selected.is_some(),
-                    egui::Button::new("+ New Style").small(),
-                )
-                .on_hover_text("Capture selected object's appearance as a Style Preset")
-                .clicked()
-            {
-                app.save_selection_as_style();
-            }
-        });
-    });
-}
-
-/// Intelligence tab: real AI-assistant integration plus the existing MCP server status.
-/// When no endpoint/key is configured the panel explains what is missing and never fabricates
-/// a response.
-#[allow(dead_code)]
-pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
-    app.poll_ai();
-    let p = app.palette;
-    let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
-    let scope = app.ai_context_scope;
-
-    // Compact strip: status + primary Chat action + popup-menu overflow.
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("●").color(if configured { p.accent } else { p.text_dim }));
-        ui.label(
-            RichText::new("AI Assistant")
-                .small()
-                .strong()
-                .color(p.accent),
-        );
-        ui.label(
-            RichText::new(if configured {
-                "Configured"
-            } else {
-                "Not configured"
-            })
-            .small()
-            .color(if configured { p.text } else { p.text_dim }),
-        );
-        ui.separator();
-        let chat_label = if app.ai_chat_open {
-            "Hide Chat"
-        } else {
-            "AI Chat"
-        };
-        let chat_button =
-            egui::Button::new(RichText::new(chat_label).strong().color(p.accent_text))
-                .fill(p.accent)
-                .min_size(Vec2::new(84.0, 24.0));
-        if ui.add(chat_button).clicked() {
-            app.ai_chat_open = !app.ai_chat_open;
-        }
-        egui::ComboBox::from_id_salt("ai_more_menu")
-            .width(216.0)
-            .selected_text("More ▾")
-            .show_ui(ui, |ui| {
-                ui.label(
-                    RichText::new("AI ASSISTANT")
-                        .small()
-                        .strong()
-                        .color(p.text_dim),
-                );
-                if ui.button("Configure endpoint…").clicked() {
-                    app.show_ai_settings = true;
-                    ui.close();
-                }
-                let model_display = if app.ai_model.trim().is_empty() {
-                    "Model: (not set)".to_string()
-                } else {
-                    format!("Model: {}", app.ai_model.trim())
-                };
-                ui.label(RichText::new(model_display).small().color(p.text_dim));
-                ui.separator();
-                ui.label(
-                    RichText::new("MCP SERVER")
-                        .small()
-                        .strong()
-                        .color(p.text_dim),
-                );
-                if ui.button("Copy client config").clicked() {
-                    app.ctx.copy_text(
-                        r#"{"mcpServers":{"firecraft":{"command":"firecraft","args":["mcp"]}}}"#
-                            .to_string(),
-                    );
-                    app.status = "Copied FireCraft MCP client configuration".to_string();
-                    ui.close();
-                }
-                if ui.button("Open MCP console…").clicked() {
-                    app.show_mcp_dialog = true;
-                    ui.close();
-                }
-                ui.label(
-                    RichText::new(format!("stdio · {}", crate::mcp::PROTOCOL_VERSION))
-                        .small()
-                        .color(p.text_dim),
-                );
-                ui.separator();
-                ui.label(
-                    RichText::new("MEMORY / RAG")
-                        .small()
-                        .strong()
-                        .color(p.text_dim),
-                );
-                let rag_active = app.ai_include_context;
-                if ui
-                    .selectable_label(rag_active, "Built-in document summary")
-                    .clicked()
-                {
-                    app.ai_include_context = true;
-                    ui.close();
-                }
-                if ui
-                    .selectable_label(!rag_active, "No context")
-                    .clicked()
-                {
-                    app.ai_include_context = false;
-                    ui.close();
-                }
-                ui.label(
-                    RichText::new("No external memory store is configured. Retrieval is structural (selection / page / document metadata), never fabricated search results.")
-                        .small()
-                        .color(p.text_dim),
-                );
-                ui.separator();
-                ui.label(
-                    RichText::new("CHAT")
-                        .small()
-                        .strong()
-                        .color(p.text_dim),
-                );
-                for s_val in crate::app::AiContextScope::ALL {
-                    let active = scope == *s_val;
-                    if ui
-                        .selectable_label(active, format!("Context: {}", s_val.label()))
-                        .clicked()
-                    {
-                        app.ai_context_scope = *s_val;
-                        ui.close();
-                    }
-                }
-                if ui.button("Clear transcript").clicked() {
-                    app.clear_ai_chat();
-                    ui.close();
-                }
-                if ui.button("Hide chat widget").clicked() {
-                    app.ai_chat_open = false;
-                    ui.close();
-                }
-            });
-    });
-
-    // Second row: spinner/status + context chip.
-    ui.horizontal(|ui| {
-        if app.ai_rx.is_some() {
-            ui.spinner();
-        }
-        ui.label(
-            RichText::new(format!("Scope: {}", scope.label()))
-                .small()
-                .color(p.accent),
-        );
-        ui.separator();
-        ui.label(RichText::new(&app.ai_status).small().color(p.text_dim));
-    });
-}
+#[path = "bodies_intelligence.rs"]
+mod bodies_intelligence;
+pub use bodies_intelligence::intelligence_panel;
 
 /// Bottom-right dock group: Special Characters | Image Editing | Auto Shapes | Document Library | CSS/URL.
 pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
@@ -1620,102 +1201,119 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         1 => {
             // Image Editing — CS6 top icon bar + categorized action rows (`screenshots/Fireworks-All_Window_Panels.jpg`)
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
-                for (ic, tool, tip) in [
-                    (icons::Icon::Wand, Tool::Wand, "Magic Wand Tool (W)"),
-                    (icons::Icon::Crop, Tool::Crop, "Crop Tool (C)"),
-                    (icons::Icon::Blur, Tool::Blur, "Blur Tool"),
-                    (icons::Icon::Sharpen, Tool::Sharpen, "Sharpen Tool"),
-                    (icons::Icon::Dodge, Tool::Dodge, "Dodge / Burn Tool"),
-                ] {
-                    if crate::canvas::tool_button(ui, ic, app.tool == tool, tip).clicked() {
-                        app.set_tool(tool);
-                    }
-                }
-                if ui
-                    .small_button("Flatten Bitmap")
-                    .on_hover_text("Rasterize selection into editable RGBA Bitmap")
-                    .clicked()
-                {
-                    app.flatten_selected_to_bitmap();
-                }
-            });
-            ui.separator();
-            ui.label(RichText::new("ADJUST COLORS ▾").small().color(p.text_dim));
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                for (cmd, label) in [
-                    ("brighten", "Brighten +"),
-                    ("darken", "Darken -"),
-                    ("contrast", "Contrast +"),
-                    ("invert", "Invert"),
-                    ("grayscale", "Grayscale"),
-                    ("sepia", "Sepia"),
-                ] {
-                    if ui.small_button(label).clicked() {
-                        app.apply_color_command(cmd);
-                    }
-                }
-            });
-            ui.label(
-                RichText::new("FILTERS & TRANSFORM ▾")
-                    .small()
-                    .color(p.text_dim),
-            );
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                if ui.small_button("Blur Pass").clicked() {
-                    app.run_bitmap_filter(Tool::Blur);
-                }
-                if ui.small_button("Sharpen Pass").clicked() {
-                    app.run_bitmap_filter(Tool::Sharpen);
-                }
-                if ui.small_button("Flip H").clicked() {
-                    app.flip_horizontal();
-                }
-                if ui.small_button("Flip V").clicked() {
-                    app.flip_vertical();
-                }
-                if ui.small_button("Rot 90°").clicked() {
-                    app.rotate_90();
-                }
-            });
+            egui::ScrollArea::vertical()
+                .id_salt("image_edit_scroll")
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                        for (ic, tool, tip) in [
+                            (icons::Icon::Wand, Tool::Wand, "Magic Wand Tool (W)"),
+                            (icons::Icon::Crop, Tool::Crop, "Crop Tool (C)"),
+                            (icons::Icon::Blur, Tool::Blur, "Blur Tool"),
+                            (icons::Icon::Sharpen, Tool::Sharpen, "Sharpen Tool"),
+                            (icons::Icon::Dodge, Tool::Dodge, "Dodge / Burn Tool"),
+                        ] {
+                            if crate::canvas::tool_button(ui, ic, app.tool == tool, tip).clicked() {
+                                app.set_tool(tool);
+                            }
+                        }
+                        if ui
+                            .small_button("Flatten Bitmap")
+                            .on_hover_text("Rasterize selection into editable RGBA Bitmap")
+                            .clicked()
+                        {
+                            app.flatten_selected_to_bitmap();
+                        }
+                    });
+                    ui.separator();
+                    ui.label(RichText::new("ADJUST COLORS ▾").small().color(p.text_dim));
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                        for (cmd, label) in [
+                            ("brighten", "Brighten +"),
+                            ("darken", "Darken -"),
+                            ("contrast", "Contrast +"),
+                            ("invert", "Invert"),
+                            ("grayscale", "Grayscale"),
+                            ("sepia", "Sepia"),
+                        ] {
+                            if ui.small_button(label).clicked() {
+                                app.apply_color_command(cmd);
+                            }
+                        }
+                    });
+                    ui.label(
+                        RichText::new("FILTERS & TRANSFORM ▾")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                        if ui.small_button("Blur Pass").clicked() {
+                            app.run_bitmap_filter(Tool::Blur);
+                        }
+                        if ui.small_button("Sharpen Pass").clicked() {
+                            app.run_bitmap_filter(Tool::Sharpen);
+                        }
+                        if ui.small_button("Flip H").clicked() {
+                            app.flip_horizontal();
+                        }
+                        if ui.small_button("Flip V").clicked() {
+                            app.flip_vertical();
+                        }
+                        if ui.small_button("Rot 90°").clicked() {
+                            app.rotate_90();
+                        }
+                    });
+                });
         }
         2 => {
-            // Auto Shapes — visual vector preview card grid (inspired by Emberframe)
+            // Auto Shapes — square CS6 tile grid with centered vector preview icons
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             egui::ScrollArea::vertical()
                 .id_salt("auto_shapes_scroll")
                 .show(ui, |ui| {
-                    let card_w = ((ui.available_width() - 6.0) * 0.5).clamp(96.0, 140.0);
-                    for pair in AutoShapeKind::ALL.chunks(2) {
+                    let card_sz = ((ui.available_width() - 8.0) / 3.0).clamp(58.0, 82.0);
+                    for row in AutoShapeKind::ALL.chunks(3) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                            for kind in pair {
+                            for kind in row {
                                 let (r, resp) =
-                                    ui.allocate_exact_size(Vec2::new(card_w, 48.0), Sense::click());
+                                    ui.allocate_exact_size(Vec2::splat(card_sz), Sense::click());
                                 let painter = ui.painter();
                                 painter.rect_filled(
                                     r,
-                                    2.0,
+                                    3.0,
                                     if resp.hovered() { p.well } else { p.panel_alt },
                                 );
                                 painter.rect_stroke(
                                     r,
-                                    2.0,
-                                    Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
+                                    3.0,
+                                    Stroke::new(
+                                        1.0,
+                                        if resp.hovered() { p.accent } else { p.stroke },
+                                    ),
                                     egui::StrokeKind::Middle,
                                 );
                                 let preview_r = Rect::from_center_size(
-                                    pos2(r.center().x, r.top() + 18.0),
-                                    Vec2::new(26.0, 22.0),
+                                    pos2(r.center().x, r.top() + (card_sz - 16.0) * 0.5),
+                                    Vec2::splat(26.0),
                                 );
-                                draw_auto_shape_preview(painter, preview_r, *kind, p.accent, p.text);
+                                draw_auto_shape_preview(
+                                    painter, preview_r, *kind, p.accent, p.text,
+                                );
+                                let short_label = match kind {
+                                    AutoShapeKind::RoundedRect => "Rounded",
+                                    AutoShapeKind::ChamferRect => "Chamfer",
+                                    AutoShapeKind::Polygon => "Polygon",
+                                    AutoShapeKind::Callout => "Callout",
+                                    AutoShapeKind::Gear => "Gear",
+                                    _ => kind.label(),
+                                };
                                 painter.text(
-                                    pos2(r.center().x, r.bottom() - 8.0),
+                                    pos2(r.center().x, r.bottom() - 9.0),
                                     Align2::CENTER_CENTER,
-                                    kind.label(),
+                                    short_label,
                                     FontId::proportional(9.5),
                                     p.text,
                                 );
@@ -1728,18 +1326,19 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
                     }
+                    ui.add_space(12.0);
                 });
         }
         3 => {
             // Document Library & Symbols
-            if app.doc.symbols.is_empty() {
+            if app.doc().symbols.is_empty() {
                 ui.label(
                     RichText::new("No symbols in Document Library yet.")
                         .small()
                         .color(p.text_dim),
                 );
             } else {
-                for sym in app.doc.symbols.clone() {
+                for sym in app.doc().symbols.clone() {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(format!("◊ {} ({})", sym.name, sym.kind)).small());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1764,28 +1363,30 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
         }
         _ => {
-            // CSS Properties & URL panel
+            // CSS Properties panel (isolated from URL panel links)
             if let Some(obj) = app.selected_object() {
                 let css = crate::formats::generate_css_for_object(&obj);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("CSS3").small().strong().color(p.text_dim));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.small_button("Copy CSS to Clipboard").clicked() {
+                            app.ctx.copy_text(css.clone());
+                            app.status = "CSS properties copied to system clipboard".to_string();
+                        }
+                    });
+                });
                 egui::ScrollArea::vertical()
                     .id_salt("library_panel_scroll")
-                    .max_height(88.0)
+                    .max_height(84.0)
                     .show(ui, |ui| {
                         ui.code(&css);
                     });
-                if ui.small_button("Copy CSS to Clipboard").clicked() {
-                    app.ctx.copy_text(css);
-                    app.status = "CSS properties copied to system clipboard".to_string();
-                }
             } else {
                 ui.label(
                     RichText::new("Select an object to inspect its live CSS3 rules.")
                         .small()
                         .color(p.text_dim),
                 );
-                for url in app.doc.urls.clone() {
-                    ui.label(RichText::new(format!("-> {url}")).small());
-                }
             }
         }
     }
@@ -2256,8 +1857,8 @@ fn draw_auto_shape_preview(
         AutoShapeKind::Pie => {
             let mut pts = vec![c];
             for i in 0..=14 {
-                let a = -std::f32::consts::FRAC_PI_2
-                    + std::f32::consts::TAU * 0.75 * (i as f32 / 14.0);
+                let a =
+                    -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * 0.75 * (i as f32 / 14.0);
                 pts.push(pos2(c.x + r * a.cos(), c.y + r * a.sin()));
             }
             painter.add(egui::Shape::closed_line(pts, st));
@@ -2313,6 +1914,5 @@ fn draw_auto_shape_preview(
 }
 
 #[cfg(test)]
-mod body_render_tests {
-    include!("bodies/tests.rs");
-}
+#[path = "bodies_tests.rs"]
+mod body_render_tests;

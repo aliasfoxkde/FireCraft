@@ -31,6 +31,17 @@ pub use setup::{
 };
 pub use splash::{startup_splash, welcome_overlay};
 
+/// Shared modal window builder: keeps every popup centered, consistently sized,
+/// and immune to layout-jump across content mode changes.
+pub(crate) fn modal_window<'a>(title: &'a str, width: f32) -> egui::Window<'a> {
+    egui::Window::new(title)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+        .fixed_size(Vec2::new(width, 0.0))
+        .default_width(width)
+}
+
 /// Shared dialog header: a compact accent rule, title, and one-line explanation. Keeping this in
 /// one place makes every modal read as part of the same application instead of a collection of
 /// unrelated windows.
@@ -58,6 +69,201 @@ pub(crate) fn primary_button(ui: &mut egui::Ui, p: crate::theme::Palette, label:
             .stroke(egui::Stroke::new(1.0, p.selection)),
     )
     .clicked()
+}
+
+/// Specification for a keyboard-accessible modal dialog action button with an underscored
+/// mnemonic character (e.g. `S`ave, `D`on't Save, `C`ancel).
+pub(crate) struct DialogButtonSpec<'a> {
+    pub label: &'a str,
+    pub mnemonic_idx: Option<usize>,
+    pub hotkey: Option<egui::Key>,
+    pub primary: bool,
+    pub right_aligned: bool,
+}
+
+impl<'a> DialogButtonSpec<'a> {
+    pub(crate) const fn new(
+        label: &'a str,
+        mnemonic_idx: Option<usize>,
+        hotkey: Option<egui::Key>,
+        primary: bool,
+        right_aligned: bool,
+    ) -> Self {
+        Self {
+            label,
+            mnemonic_idx,
+            hotkey,
+            primary,
+            right_aligned,
+        }
+    }
+}
+
+fn mnemonic_layout_job(
+    label: &str,
+    mnemonic_idx: Option<usize>,
+    color: egui::Color32,
+    strong: bool,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    let font_id = egui::FontId::proportional(13.0);
+    let base_fmt = egui::TextFormat {
+        font_id: font_id.clone(),
+        color,
+        ..Default::default()
+    };
+    let _ = strong;
+    let Some(char_idx) = mnemonic_idx else {
+        job.append(label, 0.0, base_fmt);
+        return job;
+    };
+    let mut byte_start = None;
+    let mut byte_end = None;
+    for (ci, (bi, ch)) in label.char_indices().enumerate() {
+        if ci == char_idx {
+            byte_start = Some(bi);
+            byte_end = Some(bi + ch.len_utf8());
+            break;
+        }
+    }
+    if let (Some(s), Some(e)) = (byte_start, byte_end) {
+        if s > 0 {
+            job.append(&label[..s], 0.0, base_fmt.clone());
+        }
+        job.append(
+            &label[s..e],
+            0.0,
+            egui::TextFormat {
+                font_id,
+                color,
+                underline: egui::Stroke::new(1.2, color),
+                ..Default::default()
+            },
+        );
+        if e < label.len() {
+            job.append(&label[e..], 0.0, base_fmt);
+        }
+    } else {
+        job.append(label, 0.0, base_fmt);
+    }
+    job
+}
+
+/// Shared modal dialog action bar supporting ArrowLeft/ArrowRight/ArrowUp/ArrowDown and
+/// Tab/Shift+Tab focus cycling, Enter/Space activation, underscored mnemonics (plain key
+/// when not editing text, or Alt+key anytime), and mouse clicks. Returns the activated button index.
+pub(crate) fn dialog_action_bar(
+    ui: &mut egui::Ui,
+    p: crate::theme::Palette,
+    id_salt: &str,
+    buttons: &[DialogButtonSpec<'_>],
+) -> Option<usize> {
+    if buttons.is_empty() {
+        return None;
+    }
+    let focus_id = ui.scope_id().with(("dialog_focus", id_salt));
+    let len = buttons.len();
+    let mut focus_idx = ui
+        .ctx()
+        .data_mut(|d| d.get_temp::<usize>(focus_id).unwrap_or(0))
+        .min(len - 1);
+
+    let text_focused = ui.ctx().text_edit_focused();
+    let mut triggered: Option<usize> = None;
+
+    ui.input_mut(|i| {
+        for (idx, spec) in buttons.iter().enumerate() {
+            if let Some(key) = spec.hotkey {
+                let alt_hit = i.consume_key(egui::Modifiers::ALT, key);
+                let plain_hit = !text_focused && i.consume_key(egui::Modifiers::NONE, key);
+                if alt_hit || plain_hit {
+                    triggered = Some(idx);
+                    focus_idx = idx;
+                    return;
+                }
+            }
+        }
+        if !text_focused {
+            if i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight)
+                || i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
+                || i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)
+            {
+                focus_idx = (focus_idx + 1) % len;
+            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft)
+                || i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp)
+                || i.consume_key(egui::Modifiers::SHIFT, egui::Key::Tab)
+            {
+                focus_idx = (focus_idx + len - 1) % len;
+            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+                || i.consume_key(egui::Modifiers::NONE, egui::Key::Space)
+            {
+                triggered = Some(focus_idx);
+            }
+        }
+    });
+
+    ui.horizontal(|ui| {
+        for (idx, spec) in buttons.iter().enumerate() {
+            if spec.right_aligned {
+                continue;
+            }
+            let focused = idx == focus_idx;
+            let text_col = if spec.primary { p.accent_text } else { p.text };
+            let job = mnemonic_layout_job(spec.label, spec.mnemonic_idx, text_col, spec.primary);
+            let mut btn = egui::Button::new(job);
+            if spec.primary {
+                btn = btn.fill(p.accent);
+            }
+            let stroke_col = if focused {
+                p.selection
+            } else if spec.primary {
+                p.accent
+            } else {
+                p.stroke
+            };
+            btn = btn.stroke(egui::Stroke::new(
+                if focused { 1.8 } else { 1.0 },
+                stroke_col,
+            ));
+            if ui.add(btn).clicked() {
+                focus_idx = idx;
+                triggered = Some(idx);
+            }
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            for (idx, spec) in buttons.iter().enumerate().rev() {
+                if !spec.right_aligned {
+                    continue;
+                }
+                let focused = idx == focus_idx;
+                let text_col = if spec.primary { p.accent_text } else { p.text };
+                let job =
+                    mnemonic_layout_job(spec.label, spec.mnemonic_idx, text_col, spec.primary);
+                let mut btn = egui::Button::new(job);
+                if spec.primary {
+                    btn = btn.fill(p.accent);
+                }
+                let stroke_col = if focused {
+                    p.selection
+                } else if spec.primary {
+                    p.accent
+                } else {
+                    p.stroke
+                };
+                btn = btn.stroke(egui::Stroke::new(
+                    if focused { 1.8 } else { 1.0 },
+                    stroke_col,
+                ));
+                if ui.add(btn).clicked() {
+                    focus_idx = idx;
+                    triggered = Some(idx);
+                }
+            }
+        });
+    });
+
+    ui.ctx().data_mut(|d| d.insert_temp(focus_id, focus_idx));
+    triggered
 }
 
 pub(crate) fn dialog_footer_rule(ui: &mut egui::Ui, p: crate::theme::Palette) {

@@ -48,7 +48,7 @@ fi
   exit 1
 }
 for required in LICENSE README.md .github/CHANGELOG.md docs/GLOSSARY.md THIRD-PARTY-NOTICES.md \
-  app/MECHANICS.md app/assets/logo.png packaging/linux/io.github.aliasfoxkde.FireCraft.desktop \
+  app/assets/logo.png packaging/linux/io.github.aliasfoxkde.FireCraft.desktop \
   packaging/linux/io.github.aliasfoxkde.FireCraft.metainfo.xml \
   packaging/linux/io.github.aliasfoxkde.FireCraft.yml; do
   [[ -f "$root/$required" ]] || {
@@ -88,7 +88,6 @@ for file_name in LICENSE README.md THIRD-PARTY-NOTICES.md; do
 done
 install -Dm644 "$root/.github/CHANGELOG.md" "$portable/CHANGELOG.md"
 install -Dm644 "$root/docs/GLOSSARY.md" "$portable/GLOSSARY.md"
-install -Dm644 "$root/app/MECHANICS.md" "$portable/MECHANICS.md"
 cp -R "$root/docs/tutorials/." "$portable/docs/tutorials/"
 cp -R "$root/docs/features/." "$portable/docs/features/"
 install -Dm644 "$root/packaging/linux/$app_id.desktop" \

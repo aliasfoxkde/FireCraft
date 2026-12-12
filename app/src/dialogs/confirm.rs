@@ -1,6 +1,6 @@
-use super::{dialog_footer_rule, dialog_header, primary_button};
+use super::{DialogButtonSpec, dialog_action_bar, dialog_footer_rule, dialog_header};
 use crate::app::{FileMode, FireCraft};
-use eframe::egui::{self, RichText, Vec2};
+use eframe::egui::{self, Key, RichText, Vec2};
 
 /// Per-tab close confirmation. The window is deliberately not fixed-height: the old 145 px
 /// fixed size clipped the entire action row, which made Save / Don't Save / Cancel appear dead.
@@ -8,22 +8,18 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
     let Some(idx) = app.pending_close_tab else {
         return;
     };
-    let doc_name = if idx == app.active_doc {
-        app.doc.name.clone()
-    } else {
-        app.open_docs
-            .get(idx)
-            .map(|d| d.name.clone())
-            .unwrap_or_else(|| "Untitled".to_string())
-    };
-    let has_path = app
-        .open_docs
+    let doc_name = app
+        .sessions
         .get(idx)
-        .is_some_and(|d| d.file_path.is_some());
+        .map(|s| s.doc.name.clone())
+        .unwrap_or_else(|| "Untitled".to_string());
+    let has_path = app
+        .sessions
+        .get(idx)
+        .is_some_and(|s| s.doc.file_path.is_some());
     let mut open = true;
     let mut close_now = false;
     let p = app.palette;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Save Changes?")
         .open(&mut open)
         .collapsible(false)
@@ -31,7 +27,7 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(432.0)
         .min_width(400.0)
-        .default_pos(center - Vec2::new(216.0, 120.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -53,14 +49,23 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
                     .color(p.text_dim),
             );
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if primary_button(ui, p, "Save") {
-                    if idx != app.active_doc {
+            match dialog_action_bar(
+                ui,
+                p,
+                "unsaved_changes",
+                &[
+                    DialogButtonSpec::new("Save", Some(0), Some(Key::S), true, false),
+                    DialogButtonSpec::new("Don't Save", Some(0), Some(Key::D), false, false),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, true),
+                ],
+            ) {
+                Some(0) => {
+                    if idx != app.active_session {
                         app.switch_document_tab(idx);
                     }
                     if app.current_path.is_some() {
                         app.save_current();
-                        if !app.doc.dirty {
+                        if !app.doc().dirty {
                             app.close_document_tab(idx);
                         }
                         app.pending_close_tab = None;
@@ -73,20 +78,19 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
                     }
                     close_now = true;
                 }
-                if ui.button("Don't Save").clicked() {
+                Some(1) => {
                     app.close_document_tab(idx);
                     app.pending_close_tab = None;
                     close_now = true;
                     app.continue_pending_tab_closes();
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Cancel").clicked() {
-                        app.pending_close_tab = None;
-                        app.pending_close_tabs.clear();
-                        close_now = true;
-                    }
-                });
-            });
+                Some(2) => {
+                    app.pending_close_tab = None;
+                    app.pending_close_tabs.clear();
+                    close_now = true;
+                }
+                _ => {}
+            }
         });
     if !open {
         // Dismissing the dialog with its window close button cancels the whole bulk-close queue,
@@ -106,15 +110,14 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
     }
     let p = app.palette;
     let dirty = app
-        .open_docs
+        .sessions
         .iter()
-        .filter(|d| d.dirty)
-        .map(|d| d.name.clone())
+        .filter(|s| s.is_dirty())
+        .map(|s| s.doc.name.clone())
         .collect::<Vec<_>>();
-    let dirty_count = dirty.len().max(usize::from(app.doc.dirty));
+    let dirty_count = dirty.len();
     let mut open = true;
     let mut close = false;
-    let center = app.ctx.content_rect().center();
     egui::Window::new("Unsaved Changes")
         .open(&mut open)
         .collapsible(false)
@@ -122,7 +125,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(460.0)
         .min_width(420.0)
-        .default_pos(center - Vec2::new(230.0, 130.0))
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
@@ -145,9 +148,9 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
             ui.add_space(3.0);
             ui.label(
                 RichText::new(if dirty.is_empty() {
-                    &app.doc.name
+                    &app.doc().name
                 } else {
-                    dirty.first().unwrap_or(&app.doc.name)
+                    dirty.first().unwrap_or(&app.doc().name)
                 })
                 .small()
                 .color(p.text_dim),
@@ -158,8 +161,17 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                     .color(p.text_dim),
             );
             dialog_footer_rule(ui, p);
-            ui.horizontal(|ui| {
-                if primary_button(ui, p, "Save All & Quit") {
+            match dialog_action_bar(
+                ui,
+                p,
+                "quit_confirm",
+                &[
+                    DialogButtonSpec::new("Save All & Quit", Some(0), Some(Key::S), true, false),
+                    DialogButtonSpec::new("Discard & Quit", Some(0), Some(Key::D), false, false),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, true),
+                ],
+            ) {
+                Some(0) => {
                     app.show_quit_confirm = false;
                     match app.save_all_and_quit_step() {
                         Ok(true) => {}
@@ -167,17 +179,16 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                         Err(err) => app.status = err,
                     }
                 }
-                if ui.button("Discard & Quit").clicked() {
+                Some(1) => {
                     app.confirm_discard_and_quit();
                     close = true;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Cancel").clicked() {
-                        app.show_quit_confirm = false;
-                        app.pending_quit_after_save = false;
-                    }
-                });
-            });
+                Some(2) => {
+                    app.show_quit_confirm = false;
+                    app.pending_quit_after_save = false;
+                }
+                _ => {}
+            }
         });
     if close {
         // The user already made the close decision; do not let the unsaved-work interceptor
