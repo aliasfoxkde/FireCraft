@@ -1,7 +1,7 @@
 // FireCraft service worker: keeps the editor loadable offline after the first
-// visit. The WASM bundle is large, so it is cached on first use and served
-// cache-first; everything else falls through to the network.
-const CACHE = "firecraft-v1";
+// visit. Network-first so a redeployed bundle is picked up immediately, with
+// the cache only as an offline fallback.
+const CACHE = "firecraft-v2";
 const PRECACHE = ["./", "./index.html", "./favicon.png", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -17,7 +17,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -28,17 +30,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) {
-        return cached;
-      }
-      return fetch(request).then((response) => {
-        if (response.ok && (request.destination === "script" || request.destination === "worker" || request.url.endsWith(".wasm"))) {
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put(request, copy));
         }
         return response;
-      });
-    }),
+      })
+      .catch(() => caches.match(request)),
   );
 });

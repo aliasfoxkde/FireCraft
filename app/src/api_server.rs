@@ -21,17 +21,26 @@ impl Default for ApiAccessConfig {
         Self {
             enabled: false,
             port: 17420,
-            // No shared, well-known default secret: derive a per-process token.
-            // Callers that need a fresh one pass real entropy to `regenerate_token`.
-            bearer_token: {
-                let nanos = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos())
-                    .unwrap_or(0);
-                format!("fc_tok_{nanos:032x}")
-            },
+            bearer_token: default_bearer_token(),
             revoked: false,
         }
+    }
+}
+
+/// A per-process token. The API server only runs natively; wasm has no clock and
+/// never starts it, so it gets an empty token that can never authorize.
+fn default_bearer_token() -> String {
+    #[cfg(target_arch = "wasm32")]
+    {
+        String::new()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        format!("fc_tok_{nanos:032x}")
     }
 }
 
