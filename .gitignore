@@ -49,7 +49,7 @@ __pycache__/
 
 # npm installs + Playwright artifacts from the CDN/deploy scratch (generated, never tracked)
 node_modules/
-/test-results/
+test-results/
 
 # Playwright CLI session captures (generated, never tracked)
 .playwright-cli/

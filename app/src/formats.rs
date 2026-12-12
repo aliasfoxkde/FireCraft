@@ -17,7 +17,9 @@ mod raster_shapes;
 mod svg_import;
 #[path = "formats/svg_paths.rs"]
 mod svg_paths;
-pub use svg_import::{looks_like_svg, open_svg, parse_svg_str};
+#[cfg(not(target_arch = "wasm32"))]
+pub use svg_import::looks_like_svg;
+pub use svg_import::{open_svg, parse_svg_str};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
