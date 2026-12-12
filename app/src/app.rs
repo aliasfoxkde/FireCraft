@@ -5239,15 +5239,39 @@ impl FireCraft {
     }
 
     pub fn rotate_canvas_90(&mut self) {
-        let (w, h) = (self.doc().page().width, self.doc().page().height);
-        self.resize_canvas(h, w);
-        self.status = "Rotated canvas 90° CW".to_string();
+        self.rotate_canvas_quarter(true);
     }
 
     pub fn rotate_canvas_ccw_90(&mut self) {
+        self.rotate_canvas_quarter(false);
+    }
+
+    /// Rotates every object on the page around the canvas centre and swaps the
+    /// page dimensions, as one undoable step.
+    fn rotate_canvas_quarter(&mut self, clockwise: bool) {
         let (w, h) = (self.doc().page().width, self.doc().page().height);
-        self.resize_canvas(h, w);
-        self.status = "Rotated canvas 90° CCW".to_string();
+        let centre = Vec2::new(w, h) * 0.5;
+        self.push_undo(if clockwise {
+            "Rotate Canvas 90° CW"
+        } else {
+            "Rotate Canvas 90° CCW"
+        });
+        for layer in self.doc_mut().page_mut().layers.iter_mut() {
+            for obj in layer.objects.iter_mut() {
+                Self::rotate_obj_quarter(obj, centre, clockwise);
+            }
+        }
+        self.doc_mut().page_mut().width = h;
+        self.doc_mut().page_mut().height = w;
+        self.doc_mut().width = h;
+        self.doc_mut().height = w;
+        self.textures.clear();
+        self.status = if clockwise {
+            "Rotated canvas 90° CW"
+        } else {
+            "Rotated canvas 90° CCW"
+        }
+        .to_string();
     }
 
     pub fn rotate_canvas_180(&mut self) {

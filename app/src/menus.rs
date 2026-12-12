@@ -1219,6 +1219,21 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         }
+        ui.separator();
+        for (op, lbl) in [
+            ("left", "Distribute Left"),
+            ("center_h", "Distribute Center Horizontal"),
+            ("right", "Distribute Right"),
+            ("top", "Distribute Top"),
+            ("center_v", "Distribute Center Vertical"),
+            ("bottom", "Distribute Bottom"),
+        ] {
+            if ui.add_enabled(has_sel, egui::Button::new(lbl)).clicked() {
+                app.distribute_selected(op);
+                nav.closed = true;
+                ui.close();
+            }
+        }
     });
     ui.menu_button("Transform", |ui| {
         if ui

@@ -614,7 +614,9 @@ impl FireCraft {
         self.push_undo("Rotate 90°");
         let rotate = |p: &mut Vec2| {
             let d = *p - centre;
-            *p = centre + Vec2::new(d.y, -d.x);
+            // Screen space is Y-down: a visually clockwise quarter turn maps
+            // (x, y) to (-y, x).
+            *p = centre + Vec2::new(-d.y, d.x);
         };
         self.with_selected_mut(|obj| match &mut obj.kind {
             Shape::Rect { min, max, .. }
@@ -641,8 +643,8 @@ impl FireCraft {
                     rotate(p);
                 }
                 for handle in handles {
-                    handle.incoming = Vec2::new(handle.incoming.y, -handle.incoming.x);
-                    handle.outgoing = Vec2::new(handle.outgoing.y, -handle.outgoing.x);
+                    handle.incoming = Vec2::new(-handle.incoming.y, handle.incoming.x);
+                    handle.outgoing = Vec2::new(-handle.outgoing.y, handle.outgoing.x);
                 }
             }
             Shape::Text { at, .. }
@@ -662,6 +664,79 @@ impl FireCraft {
         });
         self.textures.clear();
         self.status = "Rotated 90°".to_string();
+    }
+
+    /// Rotates one object's geometry a quarter turn around `centre` in screen
+    /// space (Y down). Shared by whole-canvas rotation so every shape kind -
+    /// including polygons, text, bitmaps and group children - keeps its geometry.
+    pub(crate) fn rotate_obj_quarter(obj: &mut Obj, centre: Vec2, clockwise: bool) {
+        let rotate = |p: &mut Vec2| {
+            let d = *p - centre;
+            *p = centre
+                + if clockwise {
+                    Vec2::new(-d.y, d.x)
+                } else {
+                    Vec2::new(d.y, -d.x)
+                };
+        };
+        let rotate_vec = |v: Vec2| {
+            if clockwise {
+                Vec2::new(-v.y, v.x)
+            } else {
+                Vec2::new(v.y, -v.x)
+            }
+        };
+        match &mut obj.kind {
+            Shape::Rect { min, max, .. }
+            | Shape::Gradient { min, max, .. }
+            | Shape::Slice { min, max, .. } => {
+                rotate(min);
+                rotate(max);
+            }
+            Shape::Ellipse { center, radius, .. } => {
+                rotate(center);
+                std::mem::swap(&mut radius.x, &mut radius.y);
+            }
+            Shape::Polygon {
+                center, angle_rad, ..
+            } => {
+                rotate(center);
+                *angle_rad += if clockwise {
+                    std::f32::consts::FRAC_PI_2
+                } else {
+                    -std::f32::consts::FRAC_PI_2
+                };
+            }
+            Shape::Line { a, b } => {
+                rotate(a);
+                rotate(b);
+            }
+            Shape::Path {
+                points, handles, ..
+            } => {
+                for p in points.iter_mut() {
+                    rotate(p);
+                }
+                for handle in handles {
+                    handle.incoming = rotate_vec(handle.incoming);
+                    handle.outgoing = rotate_vec(handle.outgoing);
+                }
+            }
+            Shape::Text { at, .. }
+            | Shape::Bitmap { at, .. }
+            | Shape::SymbolInstance { at, .. } => rotate(at),
+            Shape::Group { children } => {
+                for ch in children.iter_mut() {
+                    if let Some((clo, chi)) = ch.bounds() {
+                        let mut a = clo;
+                        let mut b = chi;
+                        rotate(&mut a);
+                        rotate(&mut b);
+                        ch.set_bounds(a.min(b), a.max(b));
+                    }
+                }
+            }
+        }
     }
 
     pub fn reorder_selected(&mut self, to_front: bool) {
