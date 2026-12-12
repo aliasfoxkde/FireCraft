@@ -273,6 +273,14 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         _ => {
             // Layers & Objects tree tab (matching CS6 Layers panel with Blend Mode + Opacity header + Eye/Lock columns)
+            // Alt+Up/Down reorders the active layer; the list is drawn top-first, so Up means a higher index.
+            if ui.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::ArrowUp)) {
+                app.move_layer(app.selected_layer, app.selected_layer + 1);
+            }
+            if ui.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::ArrowDown)) {
+                let target = app.selected_layer.saturating_sub(1);
+                app.move_layer(app.selected_layer, target);
+            }
             let (is_web_layer, cur_blend, cur_opacity_pct) = app
                 .doc()
                 .page()

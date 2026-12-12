@@ -1464,6 +1464,24 @@ impl FireCraft {
         }
     }
 
+    /// Moves a layer to another index in one undoable step, keeping it selected.
+    pub fn move_layer(&mut self, from: usize, to: usize) {
+        let count = self.doc().page().layers.len();
+        if from >= count || to >= count || from == to {
+            return;
+        }
+        self.push_undo("Reorder Layers");
+        {
+            let page = self.doc_mut().page_mut();
+            let layer = page.layers.remove(from);
+            page.layers.insert(to, layer);
+            page.sync_state();
+        }
+        self.doc_mut().dirty = true;
+        self.selected_layer = to;
+        self.status = format!("Moved layer to position {}", to + 1);
+    }
+
     pub fn round_selected_path_points(&mut self, delta_radius: f32) {
         let Some(obj) = self.selected_object() else {
             return;

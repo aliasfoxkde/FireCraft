@@ -119,3 +119,22 @@ fn demo_and_blank_canvas_preserve_existing_work_by_opening_a_new_tab() {
     app.start_blank_canvas_preserving_work(1920.0, 1080.0);
     assert_eq!(app.sessions.len(), 4);
 }
+
+#[test]
+fn moving_a_layer_reorders_and_selects_it() {
+    let mut app = FireCraft::new(None);
+    let names: Vec<String> = app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .map(|layer| layer.name.clone())
+        .collect();
+    assert!(names.len() >= 2);
+    app.move_layer(0, 1);
+    assert_eq!(app.doc().page().layers[1].name, names[0]);
+    assert_eq!(app.doc().page().layers[0].name, names[1]);
+    assert_eq!(app.selected_layer, 1);
+    app.move_layer(0, 0); // no-op keeps the document unchanged
+    assert_eq!(app.selected_layer, 1);
+}
