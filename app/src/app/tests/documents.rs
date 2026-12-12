@@ -95,3 +95,27 @@ fn document_tabs_swap_keeps_active_doc() {
     assert_eq!(app.sessions[0].doc.name, "Second");
     assert_eq!(app.sessions[1].doc.name, "First");
 }
+
+#[test]
+fn demo_and_blank_canvas_preserve_existing_work_by_opening_a_new_tab() {
+    let mut app = FireCraft::new(None);
+    // A single untouched blank tab is reused instead of leaving a stray blank tab.
+    app.load_demo_showcase_preserving_work();
+    assert_eq!(app.sessions.len(), 1);
+    assert!(app.doc().total_objects_on_page() > 0);
+
+    // With another tab open, the demo must open in a new tab and leave it untouched.
+    app.new_document_tab(640.0, 480.0);
+    let active_before = app.active_session;
+    let objects_before = app.sessions[active_before].doc.total_objects_on_page();
+    app.load_demo_showcase_preserving_work();
+    assert_eq!(app.sessions.len(), 3);
+    assert_ne!(app.active_session, active_before);
+    assert_eq!(
+        app.sessions[active_before].doc.total_objects_on_page(),
+        objects_before
+    );
+
+    app.start_blank_canvas_preserving_work(1920.0, 1080.0);
+    assert_eq!(app.sessions.len(), 4);
+}

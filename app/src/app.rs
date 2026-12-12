@@ -5327,6 +5327,24 @@ impl FireCraft {
         self.status = format!("Created document from template: {title}");
     }
 
+    /// Load the showcase without replacing real work: reuse the active document
+    /// only when it is a single untouched blank tab, otherwise open a new tab.
+    pub fn load_demo_showcase_preserving_work(&mut self) {
+        if !(self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc())) {
+            let (w, h) = (self.doc().page().width, self.doc().page().height);
+            self.new_document_tab(w, h);
+        }
+        self.load_demo_showcase();
+    }
+
+    /// Start a blank 1080p canvas without replacing real work: reuse the active
+    /// document only when it is a single untouched blank tab.
+    pub fn start_blank_canvas_preserving_work(&mut self, width: f32, height: f32) {
+        if !(self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc())) {
+            self.new_document_tab(width, height);
+        }
+    }
+
     /// Populate the active page with a rich vector + live-effect + web slice showcase.
     pub fn load_demo_showcase(&mut self) {
         self.push_undo("Load Demo Showcase");
