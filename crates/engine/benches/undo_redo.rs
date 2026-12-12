@@ -3,9 +3,11 @@
 //! `Delta::Noop` keeps the measurement on the history machinery
 //! (stack push/pop, transaction folding, step cloning) rather than on
 //! document inverse application.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
 use engine::{Call, Delta, History};
+use std::hint::black_box;
 
 fn call(i: usize) -> Call {
     Call {
