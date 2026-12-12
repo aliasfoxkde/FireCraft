@@ -4157,6 +4157,11 @@ impl FireCraft {
                     } else {
                         gradient.end_pos = normalized;
                     }
+                } else if let Shape::Gradient { min, max, .. } = &mut obj.kind {
+                    // Tool-created gradients have no GradientFill: their axis is
+                    // the shape geometry, so move the matching endpoint.
+                    let target = if is_start { min } else { max };
+                    *target = lo + Vec2::new(normalized.x * size.x, normalized.y * size.y);
                 }
             });
             self.status = "Gradient direction updated".to_string();
