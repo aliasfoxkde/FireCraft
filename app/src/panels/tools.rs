@@ -119,6 +119,18 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Eraser, Tool::Eraser, "Eraser (E)")],
             },
             ToolGroup {
+                name: "Color Picker",
+                members: &[spec(
+                    icons::Icon::Picker,
+                    Tool::Picker,
+                    "Color Picker / Eyedropper (I)",
+                )],
+            },
+            ToolGroup {
+                name: "Paint Bucket",
+                members: &[spec(icons::Icon::Fill, Tool::Fill, "Paint Bucket (G)")],
+            },
+            ToolGroup {
                 name: "Blur / Sharpen",
                 members: &[
                     spec(icons::Icon::Blur, Tool::Blur, "Blur"),
@@ -220,18 +232,6 @@ static SECTIONS: &[ToolSection] = &[
     ToolSection {
         name: "COLORS",
         groups: &[
-            ToolGroup {
-                name: "Color Picker",
-                members: &[spec(
-                    icons::Icon::Picker,
-                    Tool::Picker,
-                    "Color Picker / Eyedropper (I)",
-                )],
-            },
-            ToolGroup {
-                name: "Paint Bucket",
-                members: &[spec(icons::Icon::Fill, Tool::Fill, "Paint Bucket (G)")],
-            },
             ToolGroup {
                 name: "Gradient",
                 members: &[spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)")],
