@@ -1580,6 +1580,15 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 });
                 ui.close();
             }
+            if ui.button("Levels").clicked() {
+                app.add_live_effect(LiveEffect::Levels {
+                    black: 0.0,
+                    white: 255.0,
+                    gamma: 1.0,
+                    enabled: true,
+                });
+                ui.close();
+            }
             ui.separator();
             if ui
                 .button("Invert")

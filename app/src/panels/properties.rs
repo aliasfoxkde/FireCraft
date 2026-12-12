@@ -1300,6 +1300,40 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                             )
                                                                             .changed();
                                                                     }
+                                                                    LiveEffect::Levels {
+                                                                        black,
+                                                                        white,
+                                                                        gamma,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    black,
+                                                                                    0.0..=254.0,
+                                                                                )
+                                                                                .text("Black"),
+                                                                            )
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    white,
+                                                                                    1.0..=255.0,
+                                                                                )
+                                                                                .text("White"),
+                                                                            )
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    gamma,
+                                                                                    0.1..=4.0,
+                                                                                )
+                                                                                .text("Gamma"),
+                                                                            )
+                                                                            .changed();
+                                                                    }
                                                                     LiveEffect::ColorAdjust {
                                                                         brightness,
                                                                         contrast,

@@ -2291,6 +2291,20 @@ fn draw_obj(
                     c.a(),
                 );
             }
+            if let LiveEffect::Levels {
+                black,
+                white,
+                gamma,
+                enabled: true,
+            } = eff
+            {
+                c = Color32::from_rgba_unmultiplied(
+                    LiveEffect::apply_levels_channel(c.r(), *black, *white, *gamma),
+                    LiveEffect::apply_levels_channel(c.g(), *black, *white, *gamma),
+                    LiveEffect::apply_levels_channel(c.b(), *black, *white, *gamma),
+                    c.a(),
+                );
+            }
         }
         c
     };

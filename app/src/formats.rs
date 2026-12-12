@@ -763,10 +763,13 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
             } else {
                 layer.blend_mode
             };
-            let has_color_adjust = obj
-                .effects
-                .iter()
-                .any(|e| matches!(e, LiveEffect::ColorAdjust { enabled: true, .. }));
+            let has_color_adjust = obj.effects.iter().any(|e| {
+                matches!(
+                    e,
+                    LiveEffect::ColorAdjust { enabled: true, .. }
+                        | LiveEffect::Levels { enabled: true, .. }
+                )
+            });
             if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
                 draw_obj(&mut img, obj, combined_alpha);
             } else {
@@ -800,6 +803,22 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                                 px[0] = (r.clamp(0.0, 1.0) * 255.0).round() as u8;
                                 px[1] = (g.clamp(0.0, 1.0) * 255.0).round() as u8;
                                 px[2] = (b.clamp(0.0, 1.0) * 255.0).round() as u8;
+                            }
+                        }
+                        if let LiveEffect::Levels {
+                            black,
+                            white,
+                            gamma,
+                            enabled: true,
+                        } = eff
+                        {
+                            for px in temp.pixels_mut() {
+                                if px[3] == 0 {
+                                    continue;
+                                }
+                                px[0] = LiveEffect::apply_levels_channel(px[0], *black, *white, *gamma);
+                                px[1] = LiveEffect::apply_levels_channel(px[1], *black, *white, *gamma);
+                                px[2] = LiveEffect::apply_levels_channel(px[2], *black, *white, *gamma);
                             }
                         }
                     }
