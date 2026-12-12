@@ -3128,6 +3128,50 @@ impl FireCraft {
                         return;
                     }
                 }
+                if self.tool == Tool::Subselect
+                    && let Some(obj) = self.selected_object()
+                    && matches!(
+                        &obj.kind,
+                        Shape::Rect { .. } | Shape::Ellipse { .. } | Shape::Polygon { .. }
+                    )
+                    && obj.bounds().is_some_and(|(lo, hi)| {
+                        raw_doc_pos.x >= lo.x
+                            && raw_doc_pos.x <= hi.x
+                            && raw_doc_pos.y >= lo.y
+                            && raw_doc_pos.y <= hi.y
+                    })
+                {
+                    // Editing an auto shape's points converts it to a path inside the same
+                    // undo step, then drags the node nearest the click.
+                    self.convert_selected_to_path();
+                    let points: Vec<Vec2> = match self.selected_object() {
+                        Some(o) => match o.kind {
+                            Shape::Path { points, .. } => points,
+                            _ => Vec::new(),
+                        },
+                        None => Vec::new(),
+                    };
+                    if let Some((node_idx, _)) = points
+                        .iter()
+                        .enumerate()
+                        .min_by(|(_, a), (_, b)| {
+                            (**a - raw_doc_pos)
+                                .length_sq()
+                                .total_cmp(&(**b - raw_doc_pos).length_sq())
+                        })
+                    {
+                        self.selected_path_nodes.clear();
+                        self.selected_path_nodes.push(node_idx);
+                        self.drag = Some(Drag {
+                            kind: DragKind::MoveNode(node_idx),
+                            start: doc_pos,
+                            current: doc_pos,
+                            orig_bounds: None,
+                            path: vec![],
+                        });
+                        return;
+                    }
+                }
                 if let Some(auto_h) = canvas::hit_test_auto_handle(self, raw_doc_pos) {
                     let kind = match auto_h {
                         0 => {
