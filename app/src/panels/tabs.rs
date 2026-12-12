@@ -393,6 +393,38 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             });
 
+            // CS6 column header: Eye / Lock / Name
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
+                ui.allocate_ui_with_layout(
+                    Vec2::new(LAYERS_EYE_W, 14.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        icons::draw(
+                            ui.painter(),
+                            ui.max_rect(),
+                            icons::Icon::Eye,
+                            p.text_dim,
+                            1.0,
+                        );
+                    },
+                );
+                ui.allocate_ui_with_layout(
+                    Vec2::new(LAYERS_LOCK_W, 14.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        icons::draw(
+                            ui.painter(),
+                            ui.max_rect(),
+                            icons::Icon::Lock,
+                            p.text_dim,
+                            1.0,
+                        );
+                    },
+                );
+                ui.add_space(2.0 * LAYERS_ICON_W);
+                ui.label(RichText::new("Name").small().color(p.text_dim));
+            });
             let layers = app.doc().page().layers.clone();
             egui::ScrollArea::vertical()
                 .id_salt("layers_tab_scroll")
