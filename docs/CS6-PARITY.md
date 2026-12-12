@@ -215,7 +215,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | Bitmap / image | the path set, minus the fill/stroke the `IMGv` node does not carry; CS6's bitmap-specific tools live in the separate **Image Editing** command panel | name, opacity, blend, visible, locked, a pixel-size readout, and the effects list. X/Y/W/H is a readout: `object.setBounds` refuses images (decision 0019) | **partial** | `S/panels.rs::image_properties`, `R:fw-ui-evidence.md` | 22.4 |
 | Symbol instance | definition, symbol number, type, placed-at, Edit/Break Apart, per-state counts, nine-slice guides | all present | **implemented** | `S/panels.rs::symbol_instance_properties` | — |
 | Slice / hotspot | link, alt text, type, name, frame geometry | all present in the inspector; the link fields are the *same editor* the **URL** panel renders, so the two cannot disagree | **implemented** | `S/panels.rs::slice_properties`, `S/panels_web.rs::slice_link_editor` | — |
-| Group | member list, enter-group | member list, display controls, geometry; **no** enter-group | **partial** | `S/panels.rs::group_properties` | 22.4 |
+| Group | member list, enter-group | member list with enter-group (clicking a member row selects that child), display controls, geometry | **yes** | `S/panels.rs::group_properties` | 22.4 |
 | Effects list | per-effect rows with per-parameter fields, removable, addable | present for path, text, **group and bitmap**; **not** for instances (the function returns early) | **partial** | `S/panels.rs::filter_panel`, `S/panels.rs::filter_param_rows` | 22.4 |
 
 ---
