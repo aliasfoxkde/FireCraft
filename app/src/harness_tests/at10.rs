@@ -282,3 +282,155 @@ fn at10_hand_pans_and_zoom_tool_zooms() {
         harness.app.doc().zoom
     );
 }
+
+#[test]
+fn at10_rounded_rect_tool_draws_a_rect_with_corners() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::RoundedRect);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(640.0, 420.0),
+    );
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("rounded rect selected");
+    let Shape::Rect { corner_radius, .. } = obj.kind else {
+        panic!("Rounded Rectangle must draw a Rect, got {:?}", obj.kind);
+    };
+    assert!(corner_radius > 0.0, "rounded rect needs a corner radius");
+}
+
+#[test]
+fn at10_polygon_and_star_tools_set_their_distinct_geometry() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Polygon);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    let Shape::Polygon {
+        sides, star_inner, ..
+    } = harness
+        .app
+        .selected_object()
+        .expect("polygon selected")
+        .kind
+    else {
+        panic!("Polygon tool must draw a Polygon");
+    };
+    assert!(sides >= 3, "polygon needs at least 3 sides, got {sides}");
+    assert!(star_inner >= 1.0, "a plain polygon has no star inner");
+
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Star);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    let Shape::Polygon { star_inner, .. } =
+        harness.app.selected_object().expect("star selected").kind
+    else {
+        panic!("Star tool must draw a Polygon");
+    };
+    assert!(
+        star_inner > 0.0 && star_inner < 1.0,
+        "a star needs an inner radius ratio, got {star_inner}"
+    );
+}
+
+#[test]
+fn at10_arrow_key_nudges_the_selection() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    let before = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.bounds())
+        .expect("rect bounds")
+        .0;
+    press(&mut harness, W, H, Key::ArrowRight, Modifiers::NONE);
+    let after = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.bounds())
+        .expect("rect bounds")
+        .0;
+    assert!(
+        after.x > before.x,
+        "ArrowRight must nudge right: {before:?} -> {after:?}"
+    );
+}
+
+#[test]
+fn at10_copy_paste_adds_a_copy() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    press(&mut harness, W, H, Key::C, Modifiers::CTRL);
+    press(&mut harness, W, H, Key::V, Modifiers::CTRL);
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        2,
+        "Ctrl+C / Ctrl+V must add one copy"
+    );
+}
+
+#[test]
+fn at10_group_and_ungroup_round_trip() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(620.0, 340.0),
+        Pos2::new(680.0, 400.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Marquee);
+    drag(
+        &mut harness,
+        Pos2::new(500.0, 320.0),
+        Pos2::new(700.0, 420.0),
+    );
+    assert_eq!(harness.app.selected_set.len(), 2);
+    press(&mut harness, W, H, Key::G, Modifiers::CTRL);
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        1,
+        "group wraps both objects"
+    );
+    press(
+        &mut harness,
+        W,
+        H,
+        Key::G,
+        Modifiers {
+            ctrl: true,
+            shift: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        2,
+        "ungroup restores both"
+    );
+}
