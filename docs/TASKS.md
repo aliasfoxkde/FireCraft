@@ -29,8 +29,10 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [x] **HC-05** Filters ▸ Shadow and Glow gains an Inner Glow entry for the already-rendered `LiveEffect::Glow { inner: true }`.
 - [x] **HC-06** The Properties multi-selection count includes objects selected on extra layers (`app/src/panels/properties.rs`).
 - [x] **HC-07** Check Spelling reports the documented missing spelling engine instead of claiming objects were "verified" (`app/src/app/edit.rs`), matching the canonical shell.
-- Verification: `cargo test --manifest-path app/Cargo.toml` → 343 passed, 1 ignored, plus `cargo clippy --all-targets -- -D warnings` in `app/`; `cargo run -p xtask -- ci` green on the branch (the final test-only addition was re-checked with the app suite).
-- Remaining: the AT-10 per-feature visual audit, the parity partial/missing rows, and CT-40/41/43–51 in the consolidation ledger.
+- [x] **HC-08** AT-10 functional slice: nine features driven through the real frame and asserted on document effects instead of render-cleanliness alone (`app/src/harness_tests/at10.rs`): Rectangle, Ellipse, Line, Text, Marquee, shift-click selection, Undo/Redo, Align Top, Hand pan + Zoom. Visual screenshot evidence for these and the other 90 features is still pending, so no receipt is marked PASS.
+- [x] **HC-09** Parity row correction: the Group inspector already offers enter-group by clicking a member row; the table said it did not (`docs/CS6-PARITY.md`, `crates/app/src/shell/panels.rs::group_properties`).
+- Verification: `cargo test --manifest-path app/Cargo.toml` → 352 unit + 27 integration tests passed, 1 ignored; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean in `app/`; `cargo run -p xtask -- ci` green on the branch before the AT-10 slice (app-only changes were re-checked with the app suite).
+- Remaining: visual evidence for the 99 features (AT-10), the other parity partial/missing rows, and CT-40/41/43–51 in the consolidation ledger.
 
 ## Open GitHub Issues (Tracked)
 - `#31`, `#50`–`#53`, `#59`–`#64`, `#80`, `#95`, `#96`, `#126` (cross-platform packaging/DMG/Flatpak/AVIF/CI throughput).
