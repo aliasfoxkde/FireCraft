@@ -17,6 +17,12 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Key, Order, Pos2, Rect, Sense, Stroke, Ui, Vec2, pos2,
 };
 
+/// Shared popup metrics so every row type (item, check, radio, info) keeps the
+/// same vertical rhythm and text insets.
+const MENU_ROW_HEIGHT: f32 = 20.0;
+const MENU_LABEL_X: f32 = 20.0;
+const MENU_SHORTCUT_RIGHT: f32 = 8.0;
+
 pub const MENU_TITLES: [(&str, usize); 10] = [
     ("File", 0),     // Alt+F (underline 'F')
     ("Edit", 0),     // Alt+E (underline 'E')
@@ -62,7 +68,7 @@ impl MenuNav {
             + (shortcut.chars().count() as f32 * 6.4)
             + if shortcut.is_empty() { 36.0 } else { 52.0 };
         let width = ui.available_width().max(needed_w).max(248.0);
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
         if let Some(i) = idx
             && resp.hovered()
             && ui.input(|inp| inp.pointer.delta().length_sq() > 0.01)
@@ -88,7 +94,7 @@ impl MenuNav {
             palette.text
         };
         painter.text(
-            pos2(rect.left() + 20.0, rect.center().y),
+            pos2(rect.left() + MENU_LABEL_X, rect.center().y),
             Align2::LEFT_CENTER,
             label,
             FontId::proportional(11.0),
@@ -96,7 +102,7 @@ impl MenuNav {
         );
         if !shortcut.is_empty() {
             painter.text(
-                pos2(rect.right() - 8.0, rect.center().y),
+                pos2(rect.right() - MENU_SHORTCUT_RIGHT, rect.center().y),
                 Align2::RIGHT_CENTER,
                 shortcut,
                 FontId::proportional(10.5),
@@ -130,9 +136,9 @@ impl MenuNav {
     fn info_row(&self, ui: &mut Ui, palette: crate::theme::Palette, label: &str) {
         let needed_w = (label.chars().count() as f32 * 5.8) + 36.0;
         let width = ui.available_width().max(needed_w).max(248.0);
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 18.0), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::hover());
         ui.painter().text(
-            pos2(rect.left() + 20.0, rect.center().y),
+            pos2(rect.left() + MENU_LABEL_X, rect.center().y),
             Align2::LEFT_CENTER,
             label,
             FontId::proportional(10.0),
@@ -156,7 +162,7 @@ impl MenuNav {
             + (shortcut.chars().count() as f32 * 6.4)
             + if shortcut.is_empty() { 36.0 } else { 52.0 };
         let width = ui.available_width().max(needed_w).max(248.0);
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
         if resp.hovered() && ui.input(|i| i.pointer.delta().length_sq() > 0.01) {
             self.active_idx = idx;
         }
@@ -181,7 +187,7 @@ impl MenuNav {
             );
         }
         painter.text(
-            pos2(rect.left() + 20.0, rect.center().y),
+            pos2(rect.left() + MENU_LABEL_X, rect.center().y),
             Align2::LEFT_CENTER,
             label,
             FontId::proportional(11.0),
@@ -189,7 +195,7 @@ impl MenuNav {
         );
         if !shortcut.is_empty() {
             painter.text(
-                pos2(rect.right() - 8.0, rect.center().y),
+                pos2(rect.right() - MENU_SHORTCUT_RIGHT, rect.center().y),
                 Align2::RIGHT_CENTER,
                 shortcut,
                 FontId::proportional(10.5),
@@ -362,7 +368,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         for (i, (title, mnemonic_pos)) in MENU_TITLES.iter().enumerate() {
             let is_open = app.active_menu == Some(i);
             let w = 14.0 + title.len() as f32 * 6.4;
-            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 20.0), Sense::click());
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, MENU_ROW_HEIGHT), Sense::click());
             menu_anchors[i] = rect.left_bottom();
             menu_rects[i] = rect;
             let painter = ui.painter();
