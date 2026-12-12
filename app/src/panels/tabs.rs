@@ -314,6 +314,35 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 let target = app.selected_layer.saturating_sub(1);
                 app.move_layer(app.selected_layer, target);
             }
+            // CS6 Layers header: State selector above Blend/Opacity.
+            let state_count = app.doc().page().states.len();
+            if state_count > 1 {
+                let current_state = app.doc().page().current_state;
+                let current_name = app
+                    .doc()
+                    .page()
+                    .states
+                    .get(current_state)
+                    .map(|state| state.name.clone())
+                    .unwrap_or_default();
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("State:").small().color(p.text_dim));
+                    egui::ComboBox::from_id_salt("layers_state_combo")
+                        .width(96.0)
+                        .selected_text(current_name)
+                        .show_ui(ui, |ui| {
+                            for index in 0..state_count {
+                                let name = app.doc().page().states[index].name.clone();
+                                if ui
+                                    .selectable_label(index == current_state, name)
+                                    .clicked()
+                                {
+                                    app.doc_mut().page_mut().select_state(index);
+                                }
+                            }
+                        });
+                });
+            }
             let (is_web_layer, cur_blend, cur_opacity_pct) = app
                 .doc()
                 .page()
