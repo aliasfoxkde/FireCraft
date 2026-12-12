@@ -408,6 +408,10 @@ pub struct Layer {
     pub blend_mode: BlendMode,
     pub is_web_layer: bool,
     pub objects: Vec<Obj>,
+    /// Parent layer index for sublayer organization. Flat layer order still
+    /// drives paint order; nesting only affects the Layers tree.
+    #[serde(default)]
+    pub parent: Option<usize>,
 }
 
 impl Layer {
@@ -420,6 +424,7 @@ impl Layer {
             blend_mode: BlendMode::Normal,
             is_web_layer: false,
             objects: Vec::new(),
+            parent: None,
         }
     }
 
@@ -428,6 +433,21 @@ impl Layer {
         l.is_web_layer = true;
         l
     }
+}
+
+/// Depth of a layer in the sublayer tree (0 for top-level layers). A malformed
+/// cyclic `parent` chain is capped at the layer count instead of looping.
+pub fn layer_depth(layers: &[Layer], index: usize) -> usize {
+    let mut depth = 0usize;
+    let mut current = layers.get(index).and_then(|l| l.parent);
+    while let Some(parent) = current {
+        if parent >= layers.len() || depth >= layers.len() {
+            break;
+        }
+        depth += 1;
+        current = layers.get(parent).and_then(|l| l.parent);
+    }
+    depth
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

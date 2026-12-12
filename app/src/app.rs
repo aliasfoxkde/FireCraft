@@ -5351,6 +5351,29 @@ impl FireCraft {
         self.status = format!("Added Layer {n}");
     }
 
+    pub fn add_sublayer(&mut self) {
+        let parent = self.selected_layer;
+        let parent_name = self
+            .doc()
+            .page()
+            .layers
+            .get(parent)
+            .map(|l| l.name.clone())
+            .unwrap_or_default();
+        self.push_undo("New Sublayer");
+        let n = self.doc().page().layers.len() + 1;
+        let mut layer = Layer::new(&format!("Sublayer {n}"));
+        layer.parent = Some(parent);
+        // Appended at the end so existing layer indices (and parent links) stay valid.
+        self.doc_mut().page_mut().layers.push(layer);
+        let idx = self.doc().page().layers.len() - 1;
+        self.doc_mut().page_mut().sync_state();
+        self.selected_layer = idx;
+        self.clear_selection();
+        self.doc_mut().dirty = true;
+        self.status = format!("Added sublayer under {parent_name}");
+    }
+
     pub fn add_page(&mut self) {
         let (w, h) = (self.doc().page().width, self.doc().page().height);
         let n = self.doc().pages.len() + 1;

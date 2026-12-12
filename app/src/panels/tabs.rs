@@ -17,6 +17,28 @@ fn layers_name_offset(trailing_icon_cells: usize) -> f32 {
     LAYERS_EYE_W + LAYERS_LOCK_W + LAYERS_ICON_W * trailing_icon_cells as f32
 }
 
+/// True when any ancestor group in the Layers tree is collapsed, so the row
+/// should not be drawn at all.
+fn layer_hidden_by_collapsed_group(ui: &Ui, layers: &[crate::doc::Layer], index: usize) -> bool {
+    let mut current = layers.get(index).and_then(|layer| layer.parent);
+    let mut guard = 0usize;
+    while let Some(parent) = current {
+        if parent >= layers.len() || guard > layers.len() {
+            return false;
+        }
+        let open = ui.ctx().data(|d| {
+            d.get_temp::<bool>(ui.make_persistent_id(("layer_open", parent)))
+                .unwrap_or(true)
+        });
+        if !open {
+            return true;
+        }
+        current = layers[parent].parent;
+        guard += 1;
+    }
+    false
+}
+
 /// Shared layer/object name cell with CS6-style inline rename: double-click the
 /// name to edit, Enter or focus loss commits, Escape cancels. Returns
 /// `(clicked, committed_name)` so callers can keep their own selection logic.
@@ -340,6 +362,11 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .max_height((ui.available_height() - 32.0).max(120.0))
                 .show(ui, |ui| {
                     for (li, layer) in layers.iter().enumerate().rev() {
+                        let depth = crate::doc::layer_depth(&layers, li);
+                        if layer_hidden_by_collapsed_group(ui, &layers, li) {
+                            continue;
+                        }
+                        let group_open_id = ui.make_persistent_id(("layer_open", li));
                         let mut name_rect = egui::Rect::NOTHING;
                         let layer_row = ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
@@ -401,11 +428,13 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 app.doc_mut().page_mut().sync_state();
                                 app.doc_mut().dirty = true;
                             }
-                            // CS6 disclosure triangle: collapse/expand this layer's objects.
-                            let open_id = ui.make_persistent_id(("layer_open", li));
+                            // CS6 disclosure triangle: collapse/expand this layer's objects
+                            // (and any sublayers, which share the same open state).
+                            let open_id = group_open_id;
                             let mut open = ui
                                 .ctx()
                                 .data(|d| d.get_temp::<bool>(open_id).unwrap_or(true));
+                            ui.add_space(depth as f32 * 10.0);
                             let (fold_r, fold_resp) =
                                 ui.allocate_exact_size(Vec2::new(LAYERS_ICON_W, 14.0), Sense::click());
                             if fold_resp.clicked() {
@@ -693,6 +722,9 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 if ui.small_button("+ Layer").clicked() {
                     app.add_layer();
                 }
+                if ui.small_button("+ Sublayer").clicked() {
+                    app.add_sublayer();
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if small_icon_cell(
                         ui,
@@ -751,5 +783,19 @@ mod tests {
         // (layer: disclosure + layer icon, object: indent + swatch).
         assert_eq!(layers_name_offset(2), 64.0);
         assert_eq!(layers_name_offset(2), LAYERS_EYE_W + LAYERS_LOCK_W + 2.0 * LAYERS_ICON_W);
+    }
+
+    #[test]
+    fn layer_depth_counts_nesting_and_stops_on_cycles() {
+        let mut b = crate::doc::Layer::new("b");
+        let mut c = crate::doc::Layer::new("c");
+        b.parent = Some(0);
+        c.parent = Some(1);
+        let layers = vec![crate::doc::Layer::new("a"), b, c];
+        assert_eq!(crate::doc::layer_depth(&layers, 0), 0);
+        assert_eq!(crate::doc::layer_depth(&layers, 2), 2);
+        let mut cyclic = layers.clone();
+        cyclic[0].parent = Some(2);
+        assert_eq!(crate::doc::layer_depth(&cyclic, 0), 3);
     }
 }
