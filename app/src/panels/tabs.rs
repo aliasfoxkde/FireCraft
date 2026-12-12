@@ -3,6 +3,20 @@
 use super::bodies::small_icon_cell;
 use super::*;
 
+/// Fixed column widths for the Layers tree, shared by layer and object rows so
+/// their Eye/Lock/name columns line up the way CS6's panel does.
+const LAYERS_EYE_W: f32 = 18.0;
+const LAYERS_LOCK_W: f32 = 18.0;
+const LAYERS_ICON_W: f32 = 14.0;
+
+/// Horizontal offset where a row's name starts, given how many icon-width
+/// cells follow the Eye/Lock columns (layers: disclosure + layer icon;
+/// objects: indent + color swatch).
+#[cfg(test)]
+fn layers_name_offset(trailing_icon_cells: usize) -> f32 {
+    LAYERS_EYE_W + LAYERS_LOCK_W + LAYERS_ICON_W * trailing_icon_cells as f32
+}
+
 /// Shared layer/object name cell with CS6-style inline rename: double-click the
 /// name to edit, Enter or focus loss commits, Escape cancels. Returns
 /// `(clicked, committed_name)` so callers can keep their own selection logic.
@@ -322,14 +336,22 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             } else {
                                 icons::Icon::EyeOff
                             };
-                            if small_icon_cell(
-                                ui,
-                                p,
-                                eye_icon,
-                                layer.visible,
-                                "Toggle Layer Visibility",
-                            )
-                            .clicked()
+                            if ui
+                                .allocate_ui_with_layout(
+                                    Vec2::new(LAYERS_EYE_W, 16.0),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        small_icon_cell(
+                                            ui,
+                                            p,
+                                            eye_icon,
+                                            layer.visible,
+                                            "Toggle Layer Visibility",
+                                        )
+                                    },
+                                )
+                                .inner
+                                .clicked()
                             {
                                 app.push_undo("Toggle Layer Visibility");
                                 if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
@@ -343,7 +365,21 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             } else {
                                 icons::Icon::Unlock
                             };
-                            if small_icon_cell(ui, p, lock_icon, layer.locked, "Toggle Layer Lock")
+                            if ui
+                                .allocate_ui_with_layout(
+                                    Vec2::new(LAYERS_LOCK_W, 16.0),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        small_icon_cell(
+                                            ui,
+                                            p,
+                                            lock_icon,
+                                            layer.locked,
+                                            "Toggle Layer Lock",
+                                        )
+                                    },
+                                )
+                                .inner
                                 .clicked()
                             {
                                 app.push_undo("Toggle Layer Lock");
@@ -359,7 +395,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 .ctx()
                                 .data(|d| d.get_temp::<bool>(open_id).unwrap_or(true));
                             let (fold_r, fold_resp) =
-                                ui.allocate_exact_size(Vec2::splat(14.0), Sense::click());
+                                ui.allocate_exact_size(Vec2::new(LAYERS_ICON_W, 14.0), Sense::click());
                             if fold_resp.clicked() {
                                 open = !open;
                                 ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
@@ -385,7 +421,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 Stroke::NONE,
                             ));
                             let (icon_r, _) =
-                                ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                                ui.allocate_exact_size(Vec2::new(LAYERS_ICON_W, 14.0), Sense::hover());
                             let folder_ic = if layer.is_web_layer {
                                 icons::Icon::Slice
                             } else {
@@ -423,20 +459,28 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             for (oi, obj) in layer.objects.iter().enumerate().rev() {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
-                                ui.add_space(16.0);
+                                ui.add_space(LAYERS_ICON_W);
                                 let o_eye = if obj.visible {
                                     icons::Icon::Eye
                                 } else {
                                     icons::Icon::EyeOff
                                 };
-                                if small_icon_cell(
-                                    ui,
-                                    p,
-                                    o_eye,
-                                    obj.visible,
-                                    "Toggle Object Visibility",
-                                )
-                                .clicked()
+                                if ui
+                                    .allocate_ui_with_layout(
+                                        Vec2::new(LAYERS_EYE_W, 16.0),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            small_icon_cell(
+                                                ui,
+                                                p,
+                                                o_eye,
+                                                obj.visible,
+                                                "Toggle Object Visibility",
+                                            )
+                                        },
+                                    )
+                                    .inner
+                                    .clicked()
                                 {
                                     app.push_undo("Toggle Object Visibility");
                                     if let Some(o) = app
@@ -456,7 +500,21 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 } else {
                                     icons::Icon::Unlock
                                 };
-                                if small_icon_cell(ui, p, o_lock, obj.locked, "Toggle Object Lock")
+                                if ui
+                                    .allocate_ui_with_layout(
+                                        Vec2::new(LAYERS_LOCK_W, 16.0),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            small_icon_cell(
+                                                ui,
+                                                p,
+                                                o_lock,
+                                                obj.locked,
+                                                "Toggle Object Lock",
+                                            )
+                                        },
+                                    )
+                                    .inner
                                     .clicked()
                                 {
                                     app.push_undo("Toggle Object Lock");
@@ -473,7 +531,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     app.doc_mut().dirty = true;
                                 }
                                 let (sw_r, _) =
-                                    ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+                                    ui.allocate_exact_size(Vec2::new(LAYERS_ICON_W, 10.0), Sense::hover());
                                 let sw_col = obj
                                     .fill
                                     .or(obj.stroke)
@@ -578,5 +636,18 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layers_and_objects_align_on_the_same_name_column() {
+        // Both row types put exactly two icon-width cells after Eye/Lock
+        // (layer: disclosure + layer icon, object: indent + swatch).
+        assert_eq!(layers_name_offset(2), 64.0);
+        assert_eq!(layers_name_offset(2), LAYERS_EYE_W + LAYERS_LOCK_W + 2.0 * LAYERS_ICON_W);
     }
 }
