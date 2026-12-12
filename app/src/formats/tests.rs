@@ -124,6 +124,38 @@ fn opening_a_corrupt_png_is_an_error_not_a_panic() {
 }
 
 #[test]
+fn svg_export_uses_text_path_for_attached_text() {
+    let mut doc = Document::new(240.0, 120.0);
+    let mut obj = Obj::new(
+        Shape::Text {
+            at: Vec2::new(8.0, 8.0),
+            text: "Hello".to_string(),
+            size: 14.0,
+            bold: false,
+            italic: false,
+            font_family: "Inter".to_string(),
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+    obj.effects.push(LiveEffect::TextOnPath {
+        points: vec![Vec2::new(0.0, 60.0), Vec2::new(240.0, 60.0)],
+        offset: 10.0,
+        enabled: true,
+    });
+    doc.page_mut().layers[0].objects.push(obj);
+
+    let svg = export_svg(&doc);
+    assert!(svg.contains("<path id=\"text_path_"), "{svg:.400}");
+    assert!(svg.contains("<textPath"), "{svg:.400}");
+    assert!(svg.contains("startOffset=\"10\""), "{svg:.400}");
+    assert!(
+        !svg.contains("<text x="),
+        "attached text must not fall back to a flat text run"
+    );
+}
+
+#[test]
 fn svg_and_html_escape_user_text() {
     let mut doc = Document::new(120.0, 80.0);
     let mut obj = Obj::new(
