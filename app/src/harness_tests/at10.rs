@@ -1026,6 +1026,68 @@ fn at10_red_eye_removal_neutralizes_red_pixels() {
 }
 
 #[test]
+fn at10_slice_url_and_behavior_panels_edit_the_slice() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Slice);
+    drag(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    harness
+        .app
+        .set_selected_slice_meta("https://example.com".to_string(), "Example".to_string());
+    let Shape::Slice {
+        url,
+        alt,
+        behaviors,
+        ..
+    } = &harness.app.selected_object().expect("slice selected").kind
+    else {
+        panic!("expected a slice");
+    };
+    assert_eq!(url, "https://example.com");
+    assert_eq!(alt, "Example");
+    assert!(behaviors.is_empty());
+
+    harness
+        .app
+        .add_selected_slice_behavior(crate::doc::WebBehavior {
+            event: "onMouseOver".to_string(),
+            action: "Swap Image".to_string(),
+            info: "State 2".to_string(),
+        });
+    let Shape::Slice { behaviors, .. } = &harness.app.selected_object().unwrap().kind else {
+        panic!("expected a slice");
+    };
+    assert_eq!(behaviors.len(), 1, "the Behaviors panel adds a row");
+
+    harness.app.remove_selected_slice_behavior(None);
+    let Shape::Slice { behaviors, .. } = &harness.app.selected_object().unwrap().kind else {
+        panic!("expected a slice");
+    };
+    assert!(behaviors.is_empty(), "removing the last behavior clears it");
+}
+
+#[test]
+fn at10_special_char_panel_appends_to_text() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Text);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    harness.app.insert_special_glyph("©");
+    let Shape::Text { text, .. } = harness.app.selected_object().expect("text selected").kind
+    else {
+        panic!("expected a text object");
+    };
+    assert!(
+        text.contains('©'),
+        "the Special Characters panel appends to the selected text, got {text:?}"
+    );
+}
+
+#[test]
 fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
     let mut harness = Harness::new();
     blank(&mut harness);
