@@ -1451,6 +1451,25 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
         }
     });
+    // These rows run the exact same catalog commands as MCP/CLI, so the GUI and
+    // automation cannot drift apart.
+    ui.menu_button("Document", |ui| {
+        for (id, label) in [
+            ("document.new", "New Document"),
+            ("document.fitCanvas", "Fit Canvas to Objects"),
+            ("document.rotateCanvas90", "Rotate Canvas 90° CW"),
+            ("document.toggleTransparent", "Toggle Transparent Canvas"),
+            ("document.addThirdsGuides", "Add Rule-of-Thirds Guides"),
+        ] {
+            if ui.button(label).clicked() {
+                app.status = match crate::mcp::execute_catalog_command(app, id) {
+                    Ok(message) => message,
+                    Err(error) => error,
+                };
+                ui.close();
+            }
+        }
+    });
     if nav.row(
         ui,
         p,
