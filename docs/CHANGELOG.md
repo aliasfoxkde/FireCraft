@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **app**: configure primary and secondary browsers for preview (b245016b)
 - **ui,svg,api**: dialog mnemonics/arrows, full SVG paths, 2-col panel grouping, command parity (49a0a0ec)
 - **gradient,wasm**: multi-stop gradient controls and mobile HTML preview fix (0b45e9de)
 - **snap,tools**: snap to canvas center/layers and add Mirror tool (e5d62765)
@@ -1375,6 +1376,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **app**: bind advertised menu shortcuts and separate trim from fit canvas (b6d4f00a)
 - **ui**: polish menus, context menu, rulers, panel scroll, and restore Intelligence tab (fa9ebc0f)
 - **ui**: collapse stray blank tabs on startup restore and template load (bb9ede0b)
 - **wasm**: repair browser download arg order and gate native-only helpers (e9e175b9)
@@ -1422,6 +1424,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **audit**: record the AT-10 visual evidence slice (c318de97)
 - **release**: v0.3.19 release notes (a0c14133)
 - **audit**: MS-01 baseline receipt and ownership map (c232346d)
 - **pipeline,media**: add comprehensive Tool/Panel/API/SDK guides and Playwright+FFmpeg capture pipeline (aa7900db)
@@ -1461,6 +1464,7 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: verify nine core tools end-to-end and correct the group parity row (39187e91)
 - **formats**: add standalone iTXt corpus, field mapper, and overflow guard (CT-21..CT-23) (50305024)
 - **app**: the Optimize preview is the export, byte for byte (#156) (978215e)
 - **app**: the web panels dispatch their commands (#152) (02b9cec)
@@ -1500,6 +1504,7 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **docs**: regenerate CHANGELOG from the conventional-commit log (b94d3beb)
 - **release**: prepare v0.3.19 (4bce3c33)
 - **fmt**: rustfmt pass over app/ with pinned 1.99.1 toolchain (ef356349)
 - **assets**: update app/assets/logo.svg (cc4b65f1)
