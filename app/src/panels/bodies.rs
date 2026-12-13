@@ -1264,6 +1264,8 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             // Image Editing — CS6 top icon bar + categorized action rows (`screenshots/Fireworks-All_Window_Panels.jpg`)
             egui::ScrollArea::vertical()
                 .id_salt("image_edit_scroll")
+                .auto_shrink([false, false])
+                .max_height(ui.available_height())
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
@@ -1333,6 +1335,8 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             egui::ScrollArea::vertical()
                 .id_salt("auto_shapes_scroll")
+                .auto_shrink([false, false])
+                .max_height(ui.available_height())
                 .show(ui, |ui| {
                     let card_sz = ((ui.available_width() - 8.0) / 3.0).clamp(58.0, 82.0);
                     for row in AutoShapeKind::ALL.chunks(3) {

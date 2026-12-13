@@ -767,6 +767,7 @@ pub fn color_mixer_panel(ui: &mut Ui, app: &mut FireCraft) {
     egui::ScrollArea::vertical()
         .id_salt("color_mixer_scroll")
         .auto_shrink([false, false])
+        .max_height(ui.available_height())
         .show(ui, |ui| {
             color_mixer_panel_inner(ui, app, p);
         });
@@ -948,6 +949,8 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
     ];
     egui::ScrollArea::vertical()
         .id_salt("common_library_scroll")
+        .auto_shrink([false, false])
+        .max_height(ui.available_height())
         .show(ui, |ui| {
             for (heading, items) in sections {
                 ui.label(RichText::new(heading).small().strong().color(p.text_dim));

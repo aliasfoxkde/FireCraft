@@ -1159,7 +1159,8 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 176.0,
+                // Tallest tab wins (Color Palette content) so no tab clips.
+                body_height: 208.0,
                 floating_pos: egui::pos2(740.0, 440.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1177,7 +1178,8 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 104.0,
+                // Tallest tab wins (Path panel rows) so no tab clips.
+                body_height: 150.0,
                 floating_pos: egui::pos2(740.0, 600.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1267,7 +1269,7 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 98.0,
+                body_height: 118.0,
                 floating_pos: egui::pos2(960.0, 440.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1288,7 +1290,8 @@ impl FireCraft {
                 active_tab: 2,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 112.0,
+                // Tallest tab wins (Path panel rows) so no tab clips.
+                body_height: 150.0,
                 floating_pos: egui::pos2(960.0, 564.0),
                 floating_width: 286.0,
                 stack_parent: None,

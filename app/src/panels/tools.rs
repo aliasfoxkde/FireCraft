@@ -297,25 +297,26 @@ fn palette_tool_button(
     compact: bool,
 ) -> (egui::Response, egui::Rect) {
     let p = ui.visuals().clone();
-    let side = if compact { 22.0 } else { 28.0 };
+    let side = if compact { 20.0 } else { 26.0 };
     let size = Vec2::new(side, side);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
+        // Square corners throughout: CS6 chrome has no rounded widgets.
         if active {
             ui.painter()
-                .rect_filled(rect, 2.0, p.selection.bg_fill.gamma_multiply(0.38));
+                .rect_filled(rect, 0.0, p.selection.bg_fill.gamma_multiply(0.38));
             ui.painter().rect_stroke(
                 rect,
-                2.0,
+                0.0,
                 Stroke::new(1.0, p.selection.stroke.color),
                 egui::StrokeKind::Inside,
             );
         } else if response.hovered() {
             ui.painter()
-                .rect_filled(rect, 2.0, p.widgets.hovered.bg_fill);
+                .rect_filled(rect, 0.0, p.widgets.hovered.bg_fill);
             ui.painter().rect_stroke(
                 rect,
-                2.0,
+                0.0,
                 Stroke::new(1.0, p.widgets.hovered.bg_stroke.color),
                 egui::StrokeKind::Inside,
             );
@@ -430,29 +431,22 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     for section in SECTIONS {
         // CS6 labels each compact tool family on the rail; keep the label visible
         // so the palette reads as grouped tools instead of an unlabeled icon grid.
-        ui.add_space(if compact { 2.0 } else { 5.0 });
-        let band_h = if compact { 14.0 } else { 17.0 };
+        ui.add_space(if compact { 3.0 } else { 7.0 });
+        let band_h = if compact { 14.0 } else { 16.0 };
         let (band, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
         response.on_hover_text(section_hover_text(section.name));
-        ui.painter()
-            .rect_filled(band, 2.0, p.panel_alt.gamma_multiply(0.45));
+        // CS6 section labels are plain centered text on the rail - no filled
+        // band, no rule line.
         let title = section_title(section.name, narrow);
         ui.painter().text(
-            pos2(band.left() + 5.0, band.center().y),
-            egui::Align2::LEFT_CENTER,
+            pos2(band.center().x, band.center().y),
+            egui::Align2::CENTER_CENTER,
             title,
-            egui::FontId::proportional(9.5),
+            egui::FontId::proportional(10.5),
             p.text_dim,
         );
-        ui.painter().line_segment(
-            [
-                pos2(band.left(), band.bottom()),
-                pos2(band.right(), band.bottom()),
-            ],
-            Stroke::new(1.0, p.stroke.gamma_multiply(0.40)),
-        );
-        ui.add_space(if compact { 1.0 } else { 2.0 });
+        ui.add_space(if compact { 1.0 } else { 3.0 });
 
         let mut cells: Vec<Option<&ToolGroup>> = section.groups.iter().map(Some).collect();
         // Fill the grid row-major so the reading order matches CS6's left-to-right flow.
@@ -476,7 +470,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         palette_tool_button(ui, shown, active, flyout, compact);
                     let tip = if flyout {
                         format!(
-                            "{} — {} tools. Click the corner triangle or right-click for the group.",
+                            "{} — {} tools. Click the corner triangle, right-click, or press and hold for the group.",
                             group.name,
                             group.members.len()
                         )
@@ -492,7 +486,33 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     } else {
                         rect.right() + 2.0
                     };
-                    if response.clicked() {
+                    // CS6 press-and-hold opens the group flyout without
+                    // selecting the leader on release.
+                    let hold_id = egui::Id::unique(("tool_hold", group_index));
+                    let mut consumed_by_hold = false;
+                    if flyout {
+                        let now = ui.ctx().input(|i| i.time);
+                        let (since, consumed) = ui
+                            .ctx()
+                            .data(|d| d.get_temp::<(f64, bool)>(hold_id).unwrap_or((now, false)));
+                        if response.is_pointer_button_down_on() {
+                            if now - since >= 0.35 && !consumed {
+                                open_flyout = Some((
+                                    group_index,
+                                    pos2(flyout_x, rect.top() - 2.0),
+                                ));
+                                ui.ctx()
+                                    .data_mut(|d| d.insert_temp(hold_id, (since, true)));
+                            }
+                            consumed_by_hold = consumed;
+                        } else {
+                            // Release frame: honor the consumed flag once so
+                            // the leader is not selected after a hold-open.
+                            consumed_by_hold = consumed;
+                            ui.ctx().data_mut(|d| d.remove::<(f64, bool)>(hold_id));
+                        }
+                    }
+                    if response.clicked() && !consumed_by_hold {
                         if flyout && corner_click {
                             open_flyout = Some((
                                 group_index,
@@ -552,7 +572,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 }
             };
-            let side = if compact { 22.0 } else { 28.0 };
+            let side = if compact { 20.0 } else { 26.0 };
             if columns == 1 {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::splat(2.0);
@@ -639,7 +659,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
         .show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style())
                 .fill(p.panel)
-                .stroke(Stroke::new(1.0, p.accent))
+                .stroke(Stroke::new(1.0, p.stroke))
                 .show(ui, |ui| {
                     ui.set_min_width(188.0);
                     ui.label(RichText::new(group.name).small().strong().color(p.text_dim));

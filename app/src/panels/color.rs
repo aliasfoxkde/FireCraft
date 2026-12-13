@@ -6,12 +6,10 @@ use super::*;
 pub fn color_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
-    egui::ScrollArea::vertical()
-        .id_salt("color_palette_scroll")
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            color_panel_inner(ui, app, p);
-        });
+    // No nested ScrollArea: the panel-group body already scrolls as one
+    // clean viewport. A second unbounded scroll region here produced two
+    // fighting scrollbars and clipped slider rows at the group edge.
+    color_panel_inner(ui, app, p);
 }
 
 fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
