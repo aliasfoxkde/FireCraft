@@ -58,6 +58,9 @@ pub enum LiveEffect {
     /// Masks a group's lower children with its topmost child.
     MaskGroup {
         enabled: bool,
+        /// Use the mask's luminance (CS6 "grayscale appearance") instead of alpha.
+        #[serde(default)]
+        luminance: bool,
     },
 }
 
@@ -89,7 +92,7 @@ impl LiveEffect {
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
             | LiveEffect::TextOnPath { enabled, .. }
-            | LiveEffect::MaskGroup { enabled } => *enabled,
+            | LiveEffect::MaskGroup { enabled, .. } => *enabled,
         }
     }
 
@@ -104,7 +107,7 @@ impl LiveEffect {
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
             | LiveEffect::TextOnPath { enabled, .. }
-            | LiveEffect::MaskGroup { enabled } => *enabled = val,
+            | LiveEffect::MaskGroup { enabled, .. } => *enabled = val,
         }
     }
 
@@ -179,7 +182,10 @@ impl LiveEffect {
             }
             LiveEffect::Bevel { width, .. } => format!("width {width:.0}"),
             LiveEffect::GaussianBlur { radius, .. } => format!("radius {radius:.1}"),
-            LiveEffect::MaskGroup { .. } => "top object masks the group".to_string(),
+            LiveEffect::MaskGroup { luminance, .. } => format!(
+                "top object masks the group ({})",
+                if *luminance { "grayscale" } else { "alpha" }
+            ),
             LiveEffect::TextOnPath { points, offset, .. } => {
                 format!("{} point(s) · offset {offset:.0}", points.len())
             }

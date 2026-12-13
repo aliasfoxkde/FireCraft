@@ -170,7 +170,7 @@ fn grouping_as_mask_adds_the_mask_effect() {
         group
             .effects
             .iter()
-            .any(|effect| matches!(effect, LiveEffect::MaskGroup { enabled: true }))
+            .any(|effect| matches!(effect, LiveEffect::MaskGroup { enabled: true, .. }))
     );
 }
 

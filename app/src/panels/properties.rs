@@ -1334,9 +1334,16 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                             )
                                                                             .changed();
                                                                     }
-                                                                    LiveEffect::MaskGroup { enabled } => {
+                                                                    LiveEffect::MaskGroup {
+                                                                        enabled,
+                                                                        luminance,
+                                                                    } => {
                                                                         changed |= ui
                                                                             .checkbox(enabled, "Mask group (top object masks the rest)")
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .checkbox(luminance, "Grayscale appearance")
+                                                                            .on_hover_text("Use the mask's brightness instead of its alpha")
                                                                             .changed();
                                                                     }
                                                                     LiveEffect::TextOnPath {

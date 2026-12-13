@@ -670,7 +670,10 @@ impl FireCraft {
             Some(Shape::Group { .. })
         );
         if is_group {
-            self.add_live_effect(LiveEffect::MaskGroup { enabled: true });
+            self.add_live_effect(LiveEffect::MaskGroup {
+                enabled: true,
+                luminance: false,
+            });
             self.status = "Mask group: the top object masks the rest".to_string();
         }
     }
