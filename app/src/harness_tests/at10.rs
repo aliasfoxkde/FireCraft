@@ -2544,3 +2544,24 @@ fn at10_dragging_the_side_handle_scales_text() {
         "a horizontal handle drag scales the font: {size_before} -> {size_after}"
     );
 }
+
+#[test]
+fn at10_undo_after_a_move_restores_the_original_position() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    let before = object_bounds(&harness);
+    let center = (before.0 + before.1) * 0.5;
+    let start = screen_of(&mut harness, center, Pos2::new(600.0, 400.0));
+    harness.drag(W, H, start, Pos2::new(start.x + 40.0, start.y + 30.0));
+    let moved = object_bounds(&harness);
+    assert_ne!(moved, before, "the drag moved it first");
+    harness.app.undo_action();
+    let undone = object_bounds(&harness);
+    assert_eq!(undone, before, "undo restores the pre-move position");
+}

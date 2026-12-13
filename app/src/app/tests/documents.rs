@@ -119,5 +119,9 @@ fn page_add_delete_and_duplicate_are_undoable() {
     app.delete_page();
     assert_eq!(app.doc().pages.len(), pages - 1);
     app.undo_action();
-    assert_eq!(app.doc().pages.len(), pages, "undo restores the deleted page");
+    assert_eq!(
+        app.doc().pages.len(),
+        pages,
+        "undo restores the deleted page"
+    );
 }
