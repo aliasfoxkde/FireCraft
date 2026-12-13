@@ -384,6 +384,40 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             });
         ui.ctx().data_mut(|d| d.insert_temp(ticket_id, show_ticket));
     }
+    if app.show_save_workspace_dialog {
+        let mut open = app.show_save_workspace_dialog;
+        let ctx = app.ctx.clone();
+        egui::Window::new("Save Workspace Layout")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .show(&ctx, |ui| {
+                ui.label("Name this layout:");
+                ui.add(
+                    egui::TextEdit::singleline(&mut app.workspace_label_draft).desired_width(240.0),
+                );
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Save").clicked() {
+                        app.workspace_label = if app.workspace_label_draft.trim().is_empty() {
+                            "Custom Layout".to_string()
+                        } else {
+                            app.workspace_label_draft.trim().to_string()
+                        };
+                        if crate::persistence::save(app) {
+                            app.status =
+                                format!("Saved workspace layout \"{}\"", app.workspace_label);
+                        }
+                        app.show_save_workspace_dialog = false;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        app.show_save_workspace_dialog = false;
+                    }
+                });
+            });
+        app.show_save_workspace_dialog = open;
+    }
     let mut menu_anchors: [Pos2; 10] = [Pos2::ZERO; 10];
     let mut menu_rects: [Rect; 10] = [Rect::NOTHING; 10];
 
@@ -708,9 +742,8 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     ui.separator();
                     if ui.button("Save Current").clicked() {
-                        if crate::persistence::save(app) {
-                            app.status = "Saved current workspace layout".to_string();
-                        }
+                        app.workspace_label_draft = app.workspace_label.clone();
+                        app.show_save_workspace_dialog = true;
                         ui.close();
                     }
                 });

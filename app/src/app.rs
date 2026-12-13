@@ -705,6 +705,11 @@ pub struct FireCraft {
     pub recent_files: Vec<PathBuf>,
     pub show_new_dialog: bool,
     pub show_canvas_size_dialog: bool,
+    /// "Save Current" workspace dialog: open flag, label being edited, and the
+    /// committed label shown in the presets menu.
+    pub show_save_workspace_dialog: bool,
+    pub workspace_label_draft: String,
+    pub workspace_label: String,
     pub show_image_size_dialog: bool,
     pub image_size_resample: bool,
     pub show_preferences_dialog: bool,
@@ -976,6 +981,9 @@ impl FireCraft {
             recent_files: Vec::new(),
             show_new_dialog: false,
             show_canvas_size_dialog: false,
+            show_save_workspace_dialog: false,
+            workspace_label_draft: String::new(),
+            workspace_label: "Expanded Mode".to_string(),
             show_image_size_dialog: false,
             image_size_resample: true,
             show_preferences_dialog: false,
