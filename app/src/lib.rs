@@ -226,10 +226,14 @@ pub fn run_native() {
                     fc.show_file_dialog = true;
                     fc.file_mode = crate::app::FileMode::Open;
                 }
+                Some("canvas-size") => {
+                    fc.show_welcome = false;
+                    fc.open_canvas_size_dialog();
+                }
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog|canvas-size)"
                         );
                     }
                 }
