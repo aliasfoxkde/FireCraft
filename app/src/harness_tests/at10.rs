@@ -1809,3 +1809,26 @@ fn at10_new_document_dialog_creates_through_the_ui() {
     assert_eq!(harness.app.doc().total_objects_on_page(), 0);
     assert!(!harness.app.show_new_dialog, "Create closes the dialog");
 }
+
+#[test]
+fn at10_html_setup_checkbox_toggles_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.show_html_setup_dialog = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let before = harness.app.html_setup.include_slices;
+    let rect = harness
+        .widget_rect("Include Slices & Hotspots")
+        .unwrap_or_else(|| {
+            panic!(
+                "the HTML Setup checkbox is in the accessibility tree; got {:?}",
+                harness.widget_labels()
+            )
+        });
+    harness.click(W, H, rect.center());
+    assert_ne!(
+        harness.app.html_setup.include_slices, before,
+        "clicking the checkbox flips the export option"
+    );
+}
