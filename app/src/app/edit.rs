@@ -285,15 +285,23 @@ impl FireCraft {
     }
 
     pub fn check_spelling(&mut self) {
+        // Honest state: this build ships no dictionary and the Windows
+        // spell-check API would need new unsafe COM (forbidden here), so we
+        // cannot actually proof text yet. Report the scan result without
+        // claiming words were verified.
         let mut text_objects = 0usize;
+        let mut words = 0usize;
         for layer in &self.doc().page().layers {
             for obj in &layer.objects {
-                if matches!(obj.kind, Shape::Text { .. }) {
+                if let Shape::Text { text, .. } = &obj.kind {
                     text_objects += 1;
+                    words += text.split_whitespace().count();
                 }
             }
         }
-        self.status = format!("Spelling check complete: {text_objects} text object(s) verified");
+        self.status = format!(
+            "Spell check unavailable (no dictionary in this build): scanned {words} word(s) in {text_objects} text object(s)"
+        );
     }
 
     fn extract_bitmap_selection_obj(&self, sel: &BitmapSelection) -> Option<Obj> {
@@ -1517,7 +1525,7 @@ mod tests {
         app.check_spelling();
         assert_eq!(
             app.status,
-            "Spelling check complete: 0 text object(s) verified"
+            "Spell check unavailable (no dictionary in this build): scanned 0 word(s) in 0 text object(s)"
         );
         app.selected = None;
         app.selected_set.clear();
