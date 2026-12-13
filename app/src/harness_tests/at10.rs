@@ -2397,15 +2397,77 @@ fn at10_dragging_text_moves_it() {
     let before = object_bounds(&harness);
     let center = (before.0 + before.1) * 0.5;
     let start = screen_of(&mut harness, center, Pos2::new(600.0, 400.0));
-    harness.drag(
-        W,
-        H,
-        start,
-        Pos2::new(start.x + 40.0, start.y + 30.0),
-    );
+    harness.drag(W, H, start, Pos2::new(start.x + 40.0, start.y + 30.0));
     let after = object_bounds(&harness);
     assert!(
         (after.0.x - before.0.x).abs() > 10.0 || (after.0.y - before.0.y).abs() > 10.0,
         "the text moved with the drag: {before:?} -> {after:?}"
+    );
+}
+
+#[test]
+fn at10_dragging_a_symbol_instance_moves_it() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(580.0, 400.0),
+    );
+    harness.app.convert_selection_to_symbol();
+    harness.app.place_symbol_instance(0);
+    harness
+        .app
+        .set_selected_bounds(Vec2::new(300.0, 300.0), Vec2::new(364.0, 364.0));
+    harness.app.set_tool(crate::app::Tool::Select);
+    let before = object_bounds(&harness);
+    let center = (before.0 + before.1) * 0.5;
+    let start = screen_of(&mut harness, center, Pos2::new(600.0, 400.0));
+    harness.drag(W, H, start, Pos2::new(start.x + 40.0, start.y + 30.0));
+    let after = object_bounds(&harness);
+    assert!(
+        (after.0.x - before.0.x).abs() > 10.0 || (after.0.y - before.0.y).abs() > 10.0,
+        "the symbol instance moved with the drag: {before:?} -> {after:?}"
+    );
+}
+
+#[test]
+fn at10_dragging_a_multi_selection_moves_every_object() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(640.0, 340.0),
+        Pos2::new(720.0, 420.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    harness.app.selected = Some(1);
+    harness.app.selected_set = vec![0, 1];
+    let obj_bounds = |h: &Harness, idx: usize| {
+        h.app.doc().page().layers[0].objects[idx]
+            .bounds()
+            .expect("bounds")
+    };
+    let before = (obj_bounds(&harness, 0), obj_bounds(&harness, 1));
+    let center = (before.0.0 + before.0.1) * 0.5;
+    let start = screen_of(&mut harness, center, Pos2::new(600.0, 400.0));
+    harness.drag(W, H, start, Pos2::new(start.x + 40.0, start.y + 30.0));
+    let after = (obj_bounds(&harness, 0), obj_bounds(&harness, 1));
+    assert!(
+        (after.0.0.x - before.0.0.x).abs() > 10.0,
+        "the first object moved: {} -> {}",
+        before.0.0.x,
+        after.0.0.x
+    );
+    assert!(
+        (after.1.0.x - before.1.0.x).abs() > 10.0,
+        "the second object moved: {} -> {}",
+        before.1.0.x,
+        after.1.0.x
     );
 }
