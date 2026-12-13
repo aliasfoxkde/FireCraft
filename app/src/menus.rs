@@ -1057,15 +1057,6 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.begin_file_dialog(FileMode::Export);
         app.file_dialog_name = format!("index{}", app.html_setup.extension);
     }
-    if nav.row(ui, p, true, "MCP Console…", "") {
-        app.show_mcp_dialog = true;
-    }
-    if nav.row(ui, p, true, "Canvas Size…", "") {
-        app.open_canvas_size_dialog();
-    }
-    if nav.row(ui, p, true, "Welcome Screen…", "") {
-        app.show_welcome = true;
-    }
     if nav.row(ui, p, true, "Install App (PWA)…", "") {
         app.trigger_pwa_install();
     }
