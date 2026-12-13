@@ -1186,42 +1186,46 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Zoom Out", "Ctrl+-") {
         app.zoom_by(1.0 / constants::ZOOM_STEP);
     }
-    if nav.row(ui, p, true, "Magnification 100%", "Ctrl+1") {
-        app.set_zoom(1.0);
+    ui.menu_button("Magnification", |ui| {
+        for (label, zoom) in [
+            ("6%", 0.06),
+            ("12%", 0.12),
+            ("25%", 0.25),
+            ("50%", 0.5),
+            ("66%", 0.66),
+            ("100%", 1.0),
+            ("150%", 1.5),
+            ("200%", 2.0),
+            ("300%", 3.0),
+            ("400%", 4.0),
+            ("800%", 8.0),
+            ("1600%", 16.0),
+            ("3200%", 32.0),
+            ("6400%", 64.0),
+        ] {
+            if ui.button(label).clicked() {
+                app.set_zoom(zoom);
+                nav.closed = true;
+                ui.close();
+            }
+        }
+    });
+    ui.separator();
+    if nav.row(ui, p, has_sel, "Fit Selection", "") {
+        app.fit_selection_in_window();
     }
-    if nav.row(ui, p, true, "Magnification 50%", "Ctrl+5") {
-        app.set_zoom(0.5);
-    }
-    if nav.row(ui, p, true, "Magnification 200%", "Ctrl+2") {
-        app.set_zoom(2.0);
-    }
-    if nav.row(ui, p, true, "Fit All in Window", "Ctrl+0") {
+    if nav.row(ui, p, true, "Fit All", "Ctrl+0") {
         app.fit_in_window();
     }
+    ui.separator();
+    nav.row(ui, p, false, "Gamma 1.8… (not available)", "");
+    ui.separator();
     if nav.row(ui, p, has_sel, "Hide Selection", "") {
         app.hide_selected_objects();
     }
+    nav.row(ui, p, false, "Tooltips… (not available)", "");
     if nav.row(ui, p, true, "Show All", "") {
         app.show_all_objects();
-    }
-    if nav.row(ui, p, true, "Snap Settings...", "") {
-        ui.ctx()
-            .data_mut(|d| d.insert_temp(egui::Id::unique("app_snap_settings_popup"), true));
-    }
-    if nav.row(ui, p, true, "Full Screen / Hide Panels", "Tab / F4") {
-        app.toggle_full_screen_canvas();
-    }
-    ui.separator();
-    for (mode, label) in [
-        (CanvasViewMode::Original, "Original View"),
-        (CanvasViewMode::Preview, "Preview View"),
-        (CanvasViewMode::TwoUp, "2-Up Split View"),
-        (CanvasViewMode::FourUp, "4-Up Compare View"),
-    ] {
-        let mut active = app.view_mode == mode;
-        if nav.check_row(ui, p, &mut active, label, "") {
-            app.view_mode = mode;
-        }
     }
     ui.separator();
     let mut rulers = app.show_rulers;
@@ -1241,33 +1245,77 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.status = format!("Ruler units: {}", ru.label());
         }
     }
-    let mut grid = app.show_grid;
-    if nav.check_row(ui, p, &mut grid, "Grid", "Ctrl+Alt+G") {
-        app.show_grid = grid;
-    }
-    let mut snap = app.snap_to_grid;
-    if nav.check_row(ui, p, &mut snap, "Snap to Grid", "Ctrl+Alt+Shift+G") {
-        app.snap_to_grid = snap;
-    }
-    let mut snap_guides = app.snap_to_guides;
-    if nav.check_row(ui, p, &mut snap_guides, "Snap to Guides & Canvas", "") {
-        app.snap_to_guides = snap_guides;
-    }
-    let mut snap_objs = app.snap_to_objects;
-    if nav.check_row(ui, p, &mut snap_objs, "Snap to Objects (Smart Guides)", "") {
-        app.snap_to_objects = snap_objs;
-    }
-    let mut guides = app.show_guides;
-    if nav.check_row(ui, p, &mut guides, "Guides", "Ctrl+;") {
-        app.show_guides = guides;
-    }
+    ui.menu_button("Grid", |ui| {
+        let mut grid = app.show_grid;
+        if ui.checkbox(&mut grid, "Show Grid").changed() {
+            app.show_grid = grid;
+        }
+        let mut snap = app.snap_to_grid;
+        if ui.checkbox(&mut snap, "Snap to Grid").changed() {
+            app.snap_to_grid = snap;
+        }
+        if ui.button("Edit Grid…").clicked() {
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(egui::Id::unique("app_snap_settings_popup"), true));
+            nav.closed = true;
+            ui.close();
+        }
+    });
+    ui.menu_button("Guides", |ui| {
+        let mut guides = app.show_guides;
+        if ui.checkbox(&mut guides, "Show Guides").changed() {
+            app.show_guides = guides;
+        }
+        let mut snap_guides = app.snap_to_guides;
+        if ui.checkbox(&mut snap_guides, "Snap to Guides").changed() {
+            app.snap_to_guides = snap_guides;
+        }
+        ui.add_enabled(false, egui::Button::new("Lock Guides"));
+        ui.add_enabled(false, egui::Button::new("Clear Guides"));
+    });
+    ui.menu_button("Smart Guides", |ui| {
+        let mut snap_objs = app.snap_to_objects;
+        if ui
+            .checkbox(&mut snap_objs, "Snap to Smart Guides")
+            .changed()
+        {
+            app.snap_to_objects = snap_objs;
+        }
+        ui.add_enabled(false, egui::Button::new("Show Smart Guides"));
+    });
+    ui.menu_button("9-Slice Scaling Guides", |ui| {
+        ui.add_enabled(false, egui::Button::new("Lock Guides"));
+    });
     let mut slices = app.show_slices;
-    if nav.check_row(ui, p, &mut slices, "Slice Guides & Overlay", "") {
+    if nav.check_row(ui, p, &mut slices, "Slice Guides", "") {
         app.show_slices = slices;
+    }
+    nav.row(ui, p, false, "Slice Overlay… (not available)", "");
+    ui.separator();
+    nav.row(ui, p, false, "Edges (Ctrl+H)… (not available)", "");
+    ui.separator();
+    // FireCraft extras beyond the CS6 View menu.
+    for (mode, label) in [
+        (CanvasViewMode::Original, "Original View"),
+        (CanvasViewMode::Preview, "Preview View"),
+        (CanvasViewMode::TwoUp, "2-Up Split View"),
+        (CanvasViewMode::FourUp, "4-Up Compare View"),
+    ] {
+        let mut active = app.view_mode == mode;
+        if nav.check_row(ui, p, &mut active, label, "") {
+            app.view_mode = mode;
+        }
     }
     let mut onion = app.onion_skin;
     if nav.check_row(ui, p, &mut onion, "Onion Skinning", "") {
         app.onion_skin = onion;
+    }
+    if nav.row(ui, p, true, "Snap Settings...", "") {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(egui::Id::unique("app_snap_settings_popup"), true));
+    }
+    if nav.row(ui, p, true, "Full Screen / Hide Panels", "Tab / F4") {
+        app.toggle_full_screen_canvas();
     }
 }
 
