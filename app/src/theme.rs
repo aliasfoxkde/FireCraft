@@ -27,16 +27,6 @@ impl ThemeMode {
             ThemeMode::Custom => "Custom",
         }
     }
-
-    #[allow(dead_code)]
-    pub fn short_label(self) -> &'static str {
-        match self {
-            ThemeMode::Dark => "Theme: Dark",
-            ThemeMode::Light => "Theme: Light",
-            ThemeMode::System => "Theme: Auto",
-            ThemeMode::Custom => "Theme: Custom",
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]

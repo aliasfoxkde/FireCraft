@@ -675,12 +675,13 @@ impl FireCraft {
                 Some(Shape::Text { .. })
             )
         });
-        let path_points = indices.iter().find_map(|&index| {
-            match objects.get(index).map(|o| &o.kind) {
-                Some(Shape::Path { points, .. }) => Some(points.clone()),
-                _ => None,
-            }
-        });
+        let path_points =
+            indices
+                .iter()
+                .find_map(|&index| match objects.get(index).map(|o| &o.kind) {
+                    Some(Shape::Path { points, .. }) => Some(points.clone()),
+                    _ => None,
+                });
         let (Some(text_idx), Some(points)) = (text_idx, path_points) else {
             self.status = "Select a text object and a vector path to attach".to_string();
             return;

@@ -1425,26 +1425,6 @@ impl FireCraft {
     }
 
     #[allow(dead_code)]
-    pub fn sync_legacy_tabs_to_groups(&mut self) {
-        // If legacy test/CLI fields mutated top_right_tab / layers_tab / middle_right_tab / library_tab,
-        // ensure the corresponding PanelGroup reflects that active tab.
-        let g1 = [
-            PanelId::Optimize,
-            PanelId::History,
-            PanelId::Align,
-            PanelId::Path,
-        ];
-        if let Some(&pid) = g1.get(self.top_right_tab) {
-            for g in &mut self.panel_groups {
-                if g.id == 1
-                    && let Some(pos) = g.tabs.iter().position(|&t| t == pid)
-                {
-                    g.active_tab = pos;
-                }
-            }
-        }
-    }
-
     #[allow(dead_code)]
     pub fn focus_or_open_panel(&mut self, id: PanelId) {
         self.full_screen_canvas = false;
@@ -4715,14 +4695,6 @@ impl FireCraft {
 
     /// Explicit gesture lifecycle phase (`CT-33`).
     #[allow(dead_code)]
-    pub fn gesture_phase(&self) -> &'static str {
-        if self.drag.is_some() {
-            "Preview"
-        } else {
-            "Idle"
-        }
-    }
-
     /// Cancels an active pointer gesture (on `Escape` or window focus loss),
     /// restoring any pre-drag snapshot so no partial mutation or stray undo remains.
     pub fn cancel_active_gesture(&mut self) -> bool {
