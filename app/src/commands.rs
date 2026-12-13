@@ -112,7 +112,7 @@ impl CommandRegistry {
         if id == "panel.intelligence" {
             app.show_bottom_inspector = true;
             app.bottom_collapsed = false;
-            app.bottom_tab = 2;
+            app.bottom_tab = 3;
             return Ok("Opened Intelligence panel".to_string());
         }
         let rev_before = app.session().revision;

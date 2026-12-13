@@ -532,9 +532,28 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
         });
 }
 
+/// Bottom-dock Extensions tab: placeholder for the plugin system.
+fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    ui.vertical_centered(|ui| {
+        ui.add_space(6.0);
+        ui.label(RichText::new("Extensions & Plugins").strong().color(p.text));
+        ui.label(
+            RichText::new("Coming soon: browse, install and manage FireCraft extensions here.")
+                .small()
+                .color(p.text_dim),
+        );
+    });
+}
+
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Fireworks CS6 bottom dock: context-sensitive Property Inspector, Symbol Properties & Intelligence.
-    const TABS: &[&str] = &["◊ Properties", "Symbol Properties", "✦ Intelligence"];
+    const TABS: &[&str] = &[
+        "◊ Properties",
+        "Symbol Properties",
+        "Extensions",
+        "✦ Intelligence",
+    ];
     let mut tab = app.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;
     let palette = app.palette;
@@ -578,7 +597,8 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         collapsed,
         |ui| match active_tab {
             1 => panels::symbol_properties_panel(ui, app),
-            2 => panels::intelligence_panel(ui, app),
+            2 => extensions_panel(ui, app),
+            3 => panels::intelligence_panel(ui, app),
             _ => panels::properties_panel(ui, app),
         },
     );
