@@ -140,6 +140,7 @@ pub enum Tool {
     Dodge,
     Burn,
     Stamp,
+    Smudge,
     ReplaceColor,
     RedEye,
     Line,
@@ -182,6 +183,7 @@ impl Tool {
             Tool::Dodge => "Dodge",
             Tool::Burn => "Burn",
             Tool::Stamp => "Rubber Stamp",
+            Tool::Smudge => "Smudge",
             Tool::ReplaceColor => "Replace Color",
             Tool::RedEye => "Red Eye Removal",
             Tool::Line => "Line",
@@ -3521,6 +3523,18 @@ impl FireCraft {
                     path: vec![doc_pos],
                 });
             }
+            Tool::Smudge => {
+                if self.bitmap_target_at(doc_pos) {
+                    self.push_undo("Smudge");
+                    self.drag = Some(Drag {
+                        kind: DragKind::Paint,
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![doc_pos],
+                    });
+                }
+            }
             Tool::Freeform => {
                 self.push_undo("Paint");
                 self.drag = Some(Drag {
@@ -3594,6 +3608,99 @@ impl FireCraft {
                             && obj.visible
                     })
             })
+    }
+
+    /// Weighted average colour of the bitmap under `doc_pos`, used by Smudge.
+    fn sample_bitmap_color(&self, doc_pos: Vec2) -> Option<Color32> {
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let layer = self.doc().page().layers.get(self.selected_layer)?;
+        let obj = layer.objects.iter().rev().find(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+                })
+                && !obj.locked
+                && obj.visible
+        })?;
+        let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
+        let Shape::Bitmap {
+            at, pixels, size, ..
+        } = &obj.kind
+        else {
+            return None;
+        };
+        let pixel_w = pixel_size.x as usize;
+        let pixel_h = pixel_size.y as usize;
+        if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
+            return None;
+        }
+        let px_per_doc_x = pixel_w as f32 / size.x;
+        let px_per_doc_y = pixel_h as f32 / size.y;
+        let center_x = (doc_pos.x - at.x) * px_per_doc_x;
+        let center_y = (doc_pos.y - at.y) * px_per_doc_y;
+        let radius_x = (radius * px_per_doc_x).ceil() as isize;
+        let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let mut sum = [0.0_f32; 3];
+        let mut weight_sum = 0.0_f32;
+        for y in (center_y.floor() as isize - radius_y).max(0)
+            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
+        {
+            for x in (center_x.floor() as isize - radius_x).max(0)
+                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
+            {
+                let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
+                let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let distance = dx.hypot(dy);
+                if distance > radius {
+                    continue;
+                }
+                let index = (y as usize * pixel_w + x as usize) * 4;
+                let alpha = pixels.get(index + 3).copied().unwrap_or(0) as f32 / 255.0;
+                let weight = (1.0 - distance / radius).max(0.0) * alpha;
+                if weight <= 0.0 {
+                    continue;
+                }
+                for (channel, slot) in sum.iter_mut().enumerate() {
+                    *slot += pixels.get(index + channel).copied().unwrap_or(0) as f32 * weight;
+                }
+                weight_sum += weight;
+            }
+        }
+        if weight_sum <= f32::EPSILON {
+            return None;
+        }
+        Some(Color32::from_rgb(
+            (sum[0] / weight_sum).round().clamp(0.0, 255.0) as u8,
+            (sum[1] / weight_sum).round().clamp(0.0, 255.0) as u8,
+            (sum[2] / weight_sum).round().clamp(0.0, 255.0) as u8,
+        ))
+    }
+
+    /// Smudge dab: pulls the colour under `from` to `to` using the brush's
+    /// feather and opacity.
+    fn smudge_at(&mut self, from: Vec2, to: Vec2) -> bool {
+        if !self.bitmap_target_at(to) {
+            return false;
+        }
+        let Some(color) = self.sample_bitmap_color(from) else {
+            return false;
+        };
+        let saved_fill = self.fill;
+        self.fill = color;
+        let painted = self.paint_brush_at_with_feather(to, None);
+        self.fill = saved_fill;
+        painted
+    }
+
+    fn smudge_segment(&mut self, from: Vec2, to: Vec2) {
+        let distance = (to - from).length();
+        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let steps = (distance / spacing).ceil().max(1.0) as usize;
+        for step in 0..steps {
+            let t0 = step as f32 / steps as f32;
+            let t1 = (step + 1) as f32 / steps as f32;
+            self.smudge_at(from + (to - from) * t0, from + (to - from) * t1);
+        }
     }
 
     fn erase_at(&mut self, doc_pos: Vec2) -> bool {
@@ -4400,6 +4507,8 @@ impl FireCraft {
                             doc_pos,
                             (self.tool == Tool::Pencil).then_some(0.0),
                         );
+                    } else if self.tool == Tool::Smudge {
+                        self.smudge_segment(previous, doc_pos);
                     } else if self.tool == Tool::Stamp
                         && let Some(offset) = self.stamp_offset
                     {

@@ -138,6 +138,14 @@ static SECTIONS: &[ToolSection] = &[
                 ],
             },
             ToolGroup {
+                name: "Smudge",
+                members: &[spec(
+                    icons::Icon::Dodge,
+                    Tool::Smudge,
+                    "Smudge - pull pixels along the drag",
+                )],
+            },
+            ToolGroup {
                 name: "Dodge / Burn",
                 members: &[
                     spec(icons::Icon::Dodge, Tool::Dodge, "Dodge — lighten"),

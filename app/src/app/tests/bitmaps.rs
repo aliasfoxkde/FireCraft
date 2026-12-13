@@ -1,6 +1,50 @@
 use super::*;
 
 #[test]
+fn smudge_pulls_bitmap_colour_along_the_drag_and_undo_restores_it() {
+    let mut app = FireCraft::new(None);
+    let mut pixels = vec![0u8; 32 * 32 * 4];
+    for y in 0..32 {
+        for x in 0..16 {
+            let i = (y * 32 + x) * 4;
+            pixels[i] = 255;
+            pixels[i + 3] = 255;
+        }
+    }
+    app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::splat(32.0),
+            pixel_size: Vec2::splat(32.0),
+        },
+        None,
+        None,
+    ));
+    app.brush_size = 8.0;
+    app.set_tool(Tool::Smudge);
+    app.on_pointer_down(Vec2::new(12.0, 16.0), Vec2::ZERO, false, false, false);
+    app.smudge_segment(Vec2::new(12.0, 16.0), Vec2::new(24.0, 16.0));
+
+    let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[app.selected_layer].objects[0].kind
+    else {
+        panic!("bitmap object must remain editable");
+    };
+    let probe = (16 * 32 + 24) * 4;
+    assert!(
+        pixels[probe] > 100 && pixels[probe + 3] > 0,
+        "smudge must pull red into the empty area"
+    );
+
+    app.undo_action();
+    let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[app.selected_layer].objects[0].kind
+    else {
+        panic!("undo must restore the bitmap object");
+    };
+    assert_eq!(pixels[probe + 3], 0, "undo restores the untouched bitmap");
+}
+
+#[test]
 fn eraser_reduces_bitmap_alpha_without_deleting_the_image_and_undo_restores_it() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(
