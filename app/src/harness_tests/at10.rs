@@ -2362,3 +2362,25 @@ fn at10_handle_resizes_a_non_primary_selected_object() {
         "the grabbed handle resizes the object it belongs to: {before:?} -> {after:?}"
     );
 }
+
+#[test]
+fn at10_dragging_a_bitmap_moves_it() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.flatten_selected_to_bitmap();
+    harness.app.set_tool(crate::app::Tool::Select);
+    let before = object_bounds(&harness);
+    let center = (before.0 + before.1) * 0.5;
+    let start = screen_of(&mut harness, center, Pos2::new(600.0, 400.0));
+    harness.drag(W, H, start, Pos2::new(start.x + 40.0, start.y + 30.0));
+    let after = object_bounds(&harness);
+    assert!(
+        (after.0.x - before.0.x).abs() > 10.0 || (after.0.y - before.0.y).abs() > 10.0,
+        "the bitmap moved with the drag: {before:?} -> {after:?}"
+    );
+}
