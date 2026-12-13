@@ -9,6 +9,8 @@ use std::path::Path;
 
 #[path = "formats/fw_adapter.rs"]
 pub mod fw_adapter;
+#[path = "formats/psd_import.rs"]
+mod psd_import;
 #[path = "formats/raster_effects.rs"]
 mod raster_effects;
 #[path = "formats/raster_shapes.rs"]
@@ -218,12 +220,15 @@ pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
             doc.dirty = false;
             Ok(doc)
         }
-        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai => {
-            Err(format!(
-                "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
-                format.label()
-            ))
+        Format::Psd => {
+            let mut doc = psd_import::open_psd(name, bytes)?;
+            doc.file_path = None;
+            Ok(doc)
         }
+        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Ai => Err(format!(
+            "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
+            format.label()
+        )),
         _ => {
             let mut doc = svg_import::open_raster_bytes(name, bytes)?;
             doc.file_path = None;
