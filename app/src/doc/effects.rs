@@ -55,6 +55,10 @@ pub enum LiveEffect {
         offset: f32,
         enabled: bool,
     },
+    /// Masks a group's lower children with its topmost child.
+    MaskGroup {
+        enabled: bool,
+    },
 }
 
 impl LiveEffect {
@@ -70,6 +74,7 @@ impl LiveEffect {
             LiveEffect::Levels { .. } => "Levels",
             LiveEffect::Curves { .. } => "Curves",
             LiveEffect::TextOnPath { .. } => "Text on Path",
+            LiveEffect::MaskGroup { .. } => "Mask Group",
         }
     }
 
@@ -83,7 +88,8 @@ impl LiveEffect {
             | LiveEffect::ColorAdjust { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
-            | LiveEffect::TextOnPath { enabled, .. } => *enabled,
+            | LiveEffect::TextOnPath { enabled, .. }
+            | LiveEffect::MaskGroup { enabled } => *enabled,
         }
     }
 
@@ -97,7 +103,8 @@ impl LiveEffect {
             | LiveEffect::ColorAdjust { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
-            | LiveEffect::TextOnPath { enabled, .. } => *enabled = val,
+            | LiveEffect::TextOnPath { enabled, .. }
+            | LiveEffect::MaskGroup { enabled } => *enabled = val,
         }
     }
 
@@ -172,6 +179,7 @@ impl LiveEffect {
             }
             LiveEffect::Bevel { width, .. } => format!("width {width:.0}"),
             LiveEffect::GaussianBlur { radius, .. } => format!("radius {radius:.1}"),
+            LiveEffect::MaskGroup { .. } => "top object masks the group".to_string(),
             LiveEffect::TextOnPath {
                 points, offset, ..
             } => format!("{} point(s) · offset {offset:.0}", points.len()),

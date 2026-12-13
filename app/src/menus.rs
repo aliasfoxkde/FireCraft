@@ -1342,6 +1342,9 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
         app.group_selected();
     }
+    if nav.row(ui, p, multi_sel, "Group as Mask", "") {
+        app.group_selected_as_mask();
+    }
     if nav.row(ui, p, is_group, "Ungroup", "Ctrl+Shift+G") {
         app.ungroup_selected();
     }

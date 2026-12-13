@@ -867,3 +867,20 @@ fn preview_badge_elides_to_the_available_canvas_width() {
     );
     output.textures_delta.clear();
 }
+
+#[test]
+fn mask_group_alpha_multiplies_but_keeps_color() {
+    let mut content = [10u8, 20, 30, 200];
+    let mask = [1u8, 2, 3, 128];
+    mask_rgba_alpha(&mut content, &mask);
+    assert_eq!(&content[..3], &[10, 20, 30]);
+    assert_eq!(content[3], (200u16 * 128 / 255) as u8);
+}
+
+#[test]
+fn mask_group_alpha_ignores_a_short_mask() {
+    let mut content = [1u8, 2, 3, 4, 5, 6, 7, 8];
+    mask_rgba_alpha(&mut content, &[0, 0, 0, 0]);
+    assert_eq!(content[3], 0);
+    assert_eq!(content[7], 8);
+}

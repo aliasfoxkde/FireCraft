@@ -643,6 +643,20 @@ impl FireCraft {
         self.status = format!("Applied Combine Paths: {op}");
     }
 
+    /// Groups the selection and turns the group into a mask group, where the
+    /// topmost object masks the objects below it.
+    pub fn group_selected_as_mask(&mut self) {
+        self.group_selected();
+        let is_group = matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Group { .. })
+        );
+        if is_group {
+            self.add_live_effect(LiveEffect::MaskGroup { enabled: true });
+            self.status = "Mask group: the top object masks the rest".to_string();
+        }
+    }
+
     /// Attaches the selected text object to the selected path (Text > Attach to Path).
     pub fn attach_selected_text_to_path(&mut self) {
         let layer = self.selected_layer;

@@ -916,7 +916,7 @@ fn blend_with_mode(
     ])
 }
 
-fn draw_obj(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
+pub(crate) fn draw_obj(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
     if alpha == 0 {
         return;
     }

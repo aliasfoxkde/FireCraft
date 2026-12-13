@@ -2251,6 +2251,14 @@ pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
     pos2(origin.x + p.x * zoom, origin.y + p.y * zoom)
 }
 
+/// Multiplies each pixel's alpha by the mask's alpha, leaving color channels
+/// untouched. Shared by the mask-group compositing path.
+pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8]) {
+    for (pixel, mask_pixel) in content.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
+        pixel[3] = (pixel[3] as u16 * mask_pixel[3] as u16 / 255) as u8;
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_obj(
     painter: &Painter,
@@ -2814,6 +2822,60 @@ fn draw_obj(
             );
         }
         Shape::Group { children } => {
+            let masked = obj
+                .effects
+                .iter()
+                .any(|effect| matches!(effect, LiveEffect::MaskGroup { enabled: true }));
+            if masked {
+                if let Some((lo, hi)) = obj.bounds() {
+                    let size = (hi - lo).max(Vec2::splat(1.0));
+                    let w = size.x.ceil().max(1.0) as usize;
+                    let h = size.y.ceil().max(1.0) as usize;
+                    // Bound the offscreen buffer; larger groups fall back to normal drawing.
+                    if w <= 8192 && h <= 8192 {
+                        let mut content = image::RgbaImage::from_pixel(
+                            w as u32,
+                            h as u32,
+                            image::Rgba([0, 0, 0, 0]),
+                        );
+                        let mut mask = image::RgbaImage::from_pixel(
+                            w as u32,
+                            h as u32,
+                            image::Rgba([0, 0, 0, 0]),
+                        );
+                        let (mask_child, body) = match children.split_last() {
+                            Some((last, rest)) => (Some(last), rest),
+                            None => (None, children.as_slice()),
+                        };
+                        for child in body {
+                            let mut copy = child.clone();
+                            copy.translate(-lo);
+                            crate::formats::draw_obj(&mut content, &copy, 255);
+                        }
+                        if let Some(mask_child) = mask_child {
+                            let mut copy = mask_child.clone();
+                            copy.translate(-lo);
+                            crate::formats::draw_obj(&mut mask, &copy, 255);
+                        }
+                        mask_rgba_alpha(content.as_mut(), mask.as_raw());
+                        if let Some(tex) = FireCraft::bitmap_texture(
+                            &app.ctx,
+                            &mut app.textures,
+                            content.as_raw(),
+                            size,
+                        ) {
+                            let rect = Rect::from_min_size(to_screen(origin, zoom, lo), size * zoom);
+                            painter.image(
+                                tex.id(),
+                                rect,
+                                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                                Color32::from_white_alpha((alpha * 255.0) as u8),
+                            );
+                        }
+                        return;
+                    }
+                }
+            }
             for (ci, ch) in children.iter().enumerate() {
                 draw_obj(
                     painter,

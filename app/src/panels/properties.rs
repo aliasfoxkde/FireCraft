@@ -1300,6 +1300,11 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                             )
                                                                             .changed();
                                                                     }
+                                                                    LiveEffect::MaskGroup { enabled } => {
+                                                                        changed |= ui
+                                                                            .checkbox(enabled, "Mask group (top object masks the rest)")
+                                                                            .changed();
+                                                                    }
                                                                     LiveEffect::TextOnPath {
                                                                         offset,
                                                                         ..

@@ -221,7 +221,8 @@ fn effect_has_color(effect: &LiveEffect, color: Color32) -> bool {
         | LiveEffect::ColorAdjust { .. }
         | LiveEffect::Levels { .. }
         | LiveEffect::Curves { .. }
-        | LiveEffect::TextOnPath { .. } => false,
+        | LiveEffect::TextOnPath { .. }
+        | LiveEffect::MaskGroup { .. } => false,
     }
 }
 
@@ -277,7 +278,8 @@ fn replace_effect_colors(
             | LiveEffect::ColorAdjust { .. }
             | LiveEffect::Levels { .. }
             | LiveEffect::Curves { .. }
-            | LiveEffect::TextOnPath { .. } => {}
+            | LiveEffect::TextOnPath { .. }
+            | LiveEffect::MaskGroup { .. } => {}
         }
     }
     count

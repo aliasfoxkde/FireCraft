@@ -159,6 +159,22 @@ fn moving_an_object_reorders_within_its_layer() {
 }
 
 #[test]
+fn grouping_as_mask_adds_the_mask_effect() {
+    let mut app = FireCraft::new(None);
+    app.load_demo_showcase();
+    app.select_all();
+    app.group_selected_as_mask();
+    let group = app.selected_object().expect("the new group is selected");
+    assert!(matches!(group.kind, Shape::Group { .. }));
+    assert!(
+        group
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, LiveEffect::MaskGroup { enabled: true }))
+    );
+}
+
+#[test]
 fn skewing_converts_to_a_path_and_undo_restores_the_bounds() {
     let mut app = FireCraft::new(None);
     app.load_demo_showcase();
