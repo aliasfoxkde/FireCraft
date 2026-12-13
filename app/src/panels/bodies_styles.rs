@@ -304,10 +304,32 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 ),
                                 egui::StrokeKind::Middle,
                             );
-                            if resp.on_hover_text(&preset.name).clicked() {
+                            if resp.clone().on_hover_text(&preset.name).clicked() {
                                 app.selected_style_idx = Some(idx);
                                 app.apply_style_preset_value(preset);
                             }
+                            resp.context_menu(|ui| {
+                                if ui.button("Apply Style").clicked() {
+                                    app.selected_style_idx = Some(idx);
+                                    app.apply_style_preset_value(preset);
+                                    ui.close();
+                                }
+                                if idx < doc_style_count
+                                    && ui.button("Delete Style").clicked()
+                                {
+                                    app.selected_style_idx = Some(idx);
+                                    app.delete_selected_style();
+                                    ui.close();
+                                }
+                                if ui.button("Copy Style JSON").clicked()
+                                    && let Ok(json) =
+                                        serde_json::to_string_pretty(preset)
+                                {
+                                    app.ctx.copy_text(json);
+                                    app.status = format!("Copied style: {}", preset.name);
+                                    ui.close();
+                                }
+                            });
                         }
                     });
                 });
@@ -318,11 +340,14 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let can_del = app.style_library == crate::doc::StyleLibrary::CurrentDocument
                 && app.selected_style_idx.is_some();
-            if ui
-                .add_enabled(can_del, egui::Button::new("🗑").small())
-                .on_hover_text("Delete selected custom style from Current Document")
-                .clicked()
-            {
+            let trash = super::small_icon_cell(
+                ui,
+                p,
+                icons::Icon::Trash,
+                can_del,
+                "Delete selected custom style from Current Document",
+            );
+            if trash.clicked() && can_del {
                 app.delete_selected_style();
             }
             if ui
@@ -368,6 +393,17 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                 if resp.lost_focus() {
                     ui.ctx().data_mut(|d| d.remove::<bool>(undo_id));
                 }
+            } else if let Some(idx) = app
+                .selected_style_idx
+                .filter(|&idx| idx < styles.len())
+            {
+                // Library styles cannot be renamed here, but the selection
+                // name stays visible instead of an anonymous empty row.
+                ui.label(
+                    RichText::new(styles[idx].name.clone())
+                        .small()
+                        .color(p.text_dim),
+                );
             }
         });
     });
