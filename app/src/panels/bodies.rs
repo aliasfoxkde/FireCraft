@@ -875,7 +875,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.round_selected_path_points(10.0);
+            app.fillet_selected_path_points(10.0);
         }
         if path_icon_btn(
             ui,

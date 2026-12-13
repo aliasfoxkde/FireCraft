@@ -722,6 +722,36 @@ fn hard_edge_removes_only_the_feather_effect() {
 }
 
 #[test]
+fn filleting_a_path_is_undoable() {
+    let mut app = FireCraft::new(None);
+    let obj = Obj::new(
+        Shape::Path {
+            points: vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0)],
+            closed: false,
+            handles: vec![],
+        },
+        Some(Color32::RED),
+        None,
+    );
+    app.push_object(obj);
+    app.select_single(Some(0));
+
+    app.fillet_selected_path_points(2.0);
+    let after = match &app.doc().page().layers[0].objects[0].kind {
+        Shape::Path { points, .. } => points.clone(),
+        other => panic!("expected path, got {other:?}"),
+    };
+    assert_eq!(after.len(), 7, "the corner becomes an arc");
+
+    app.undo_action();
+    let restored = match &app.doc().page().layers[0].objects[0].kind {
+        Shape::Path { points, .. } => points.clone(),
+        other => panic!("expected path, got {other:?}"),
+    };
+    assert_eq!(restored.len(), 3, "the fillet is one undo step");
+}
+
+#[test]
 fn nine_slice_splits_preserve_corners_and_clamp() {
     let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
     assert!((x[1] - 0.1).abs() < 1e-4);

@@ -328,6 +328,63 @@ pub(crate) fn effective_grid_step(step: f32, zoom: f32) -> f32 {
     screen / zoom
 }
 
+/// Rounds every interior corner of a polyline with a tangent circular arc,
+/// approximated by `segments` chords. Endpoints are preserved; collinear or
+/// too-short corners pass through unchanged.
+pub(crate) fn fillet_polyline(points: &[Vec2], radius: f32, segments: usize) -> Vec<Vec2> {
+    if points.len() < 3 || radius <= 0.0 || segments == 0 {
+        return points.to_vec();
+    }
+    let mut out = Vec::with_capacity(points.len() * (segments + 1));
+    out.push(points[0]);
+    for i in 1..points.len() - 1 {
+        let prev = points[i - 1];
+        let cur = points[i];
+        let next = points[i + 1];
+        let to_prev = prev - cur;
+        let to_next = next - cur;
+        let len_prev = to_prev.length();
+        let len_next = to_next.length();
+        if len_prev < 1e-4 || len_next < 1e-4 {
+            out.push(cur);
+            continue;
+        }
+        let a = to_prev / len_prev;
+        let b = to_next / len_next;
+        let theta = a.dot(b).clamp(-1.0, 1.0).acos();
+        if theta < 1e-3 || (std::f32::consts::PI - theta).abs() < 1e-3 {
+            out.push(cur);
+            continue;
+        }
+        let trim = (radius / (theta / 2.0).tan())
+            .min(len_prev / 2.0)
+            .min(len_next / 2.0);
+        if trim <= 0.05 {
+            out.push(cur);
+            continue;
+        }
+        let start = cur + a * trim;
+        let end = cur + b * trim;
+        let bisector = (a + b).normalized();
+        let center = cur + bisector * (trim / (theta / 2.0).sin());
+        let v0 = start - center;
+        let mut delta = end.angle() - v0.angle();
+        while delta > std::f32::consts::PI {
+            delta -= std::f32::consts::TAU;
+        }
+        while delta < -std::f32::consts::PI {
+            delta += std::f32::consts::TAU;
+        }
+        let v0_angle = v0.angle();
+        for k in 0..=segments {
+            let angle = v0_angle + delta * (k as f32 / segments as f32);
+            out.push(center + Vec2::angled(angle) * v0.length());
+        }
+    }
+    out.push(points[points.len() - 1]);
+    out
+}
+
 /// Offsets a closed polygon by `delta` with miter joins (test convenience; the
 /// app uses [`offset_polygon_join`] with an explicit join style).
 #[cfg(test)]
@@ -688,11 +745,36 @@ fn segments_intersect(
 #[cfg(test)]
 mod tests {
     use super::{
-        PathTriangulationCache, flatten_path, point_in_polygon, triangulate_simple_polygon,
+        PathTriangulationCache, fillet_polyline, flatten_path, point_in_polygon,
+        triangulate_simple_polygon,
     };
     use crate::doc::PathHandles;
     use eframe::egui::Vec2;
     use std::sync::Arc;
+
+    #[test]
+    fn fillet_replaces_a_corner_with_a_tangent_arc() {
+        let pts = [
+            Vec2::new(0.0, 0.0),
+            Vec2::new(10.0, 0.0),
+            Vec2::new(10.0, 10.0),
+        ];
+        let out = fillet_polyline(&pts, 2.0, 4);
+        assert_eq!(out.first(), Some(&pts[0]));
+        assert_eq!(out.last(), Some(&pts[2]));
+        assert_eq!(out.len(), 7, "endpoint + 5 arc samples + endpoint");
+        // Every arc sample lies on the circle centered at (8, 2) with radius 2.
+        for point in &out[1..6] {
+            let distance = (*point - Vec2::new(8.0, 2.0)).length();
+            assert!(
+                (distance - 2.0).abs() < 0.01,
+                "point {point:?} is {distance} from the arc center"
+            );
+        }
+        // Collinear input passes through untouched.
+        let line = [Vec2::ZERO, Vec2::new(5.0, 0.0), Vec2::new(10.0, 0.0)];
+        assert_eq!(fillet_polyline(&line, 2.0, 4), line.to_vec());
+    }
 
     #[test]
     fn flatten_path_preserves_curves_and_keeps_legacy_sharp_segments() {

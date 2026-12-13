@@ -1891,6 +1891,41 @@ impl FireCraft {
         }
     }
 
+    /// Replaces each corner of the selected path with a tangent circular arc.
+    pub fn fillet_selected_path_points(&mut self, radius: f32) {
+        let path = self.selected_object().and_then(|obj| match &obj.kind {
+            Shape::Path { points, closed, .. } => Some((points.clone(), *closed)),
+            _ => None,
+        });
+        let Some((points, closed)) = path else {
+            self.status = "Convert the selection to a path first".to_string();
+            return;
+        };
+        if points.len() < 3 {
+            self.status = "A fillet needs at least three path points".to_string();
+            return;
+        }
+        let mut work = points.clone();
+        if closed {
+            work.push(points[0]);
+        }
+        let mut filleted = crate::geometry::fillet_polyline(&work, radius, 4);
+        if closed && filleted.len() > 1 {
+            filleted.pop();
+        }
+        self.push_undo("Fillet Points");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
+                *points = filleted.clone();
+                handles.clear();
+            }
+        });
+        self.status = format!("Filleted path corners (radius {radius:.0} px)");
+    }
+
     pub fn align_selected_path_points(&mut self, horizontal: bool) {
         let Some(obj) = self.selected_object() else {
             self.status = "Select two or more path anchors to align".to_string();
