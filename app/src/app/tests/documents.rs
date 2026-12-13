@@ -301,6 +301,36 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn over_insetting_a_thin_path_is_refused() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(20.0, 4.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(index));
+    let layer = app.selected_layer;
+    let before = app.doc().page().layers[layer].objects[index]
+        .bounds()
+        .expect("bounds");
+    app.offset_selected_path(-10.0);
+    assert!(
+        app.status.contains("collapsed"),
+        "expected a collapse report, got {:?}",
+        app.status
+    );
+    assert_eq!(
+        app.doc().page().layers[layer].objects[index].bounds(),
+        Some(before)
+    );
+}
+
+#[test]
 fn offsetting_an_open_path_creates_a_ribbon_outline() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(

@@ -792,6 +792,25 @@ impl FireCraft {
             // Open paths offset into a closed ribbon outline.
             crate::geometry::offset_open_polyline(&flattened, delta)
         };
+        if *closed {
+            // A large inset can turn the contour inside out or collapse it; refuse
+            // that instead of writing a self-intersecting mess.
+            let signed_area = |points: &[Vec2]| -> f32 {
+                let mut area = 0.0;
+                for index in 0..points.len() {
+                    let a = points[index];
+                    let b = points[(index + 1) % points.len()];
+                    area += a.x * b.y - b.x * a.y;
+                }
+                area * 0.5
+            };
+            let before = signed_area(&flattened);
+            let after = signed_area(&offset);
+            if before * after <= 0.0 || after.abs() < 1.0 {
+                self.status = "Inset/Outset collapsed the path; nothing was applied".to_string();
+                return;
+            }
+        }
         if offset.len() < 3 {
             self.status = "Inset/Outset produced a degenerate path".to_string();
             return;
