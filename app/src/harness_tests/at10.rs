@@ -2384,3 +2384,28 @@ fn at10_dragging_a_bitmap_moves_it() {
         "the bitmap moved with the drag: {before:?} -> {after:?}"
     );
 }
+
+#[test]
+fn at10_dragging_text_moves_it() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Text);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    // Creating text opens its inline editor; the first press only closes it.
+    harness.app.inline_text_edit_obj = None;
+    harness.app.set_tool(crate::app::Tool::Select);
+    let before = object_bounds(&harness);
+    let center = (before.0 + before.1) * 0.5;
+    let start = screen_of(&mut harness, center, Pos2::new(600.0, 400.0));
+    harness.drag(
+        W,
+        H,
+        start,
+        Pos2::new(start.x + 40.0, start.y + 30.0),
+    );
+    let after = object_bounds(&harness);
+    assert!(
+        (after.0.x - before.0.x).abs() > 10.0 || (after.0.y - before.0.y).abs() > 10.0,
+        "the text moved with the drag: {before:?} -> {after:?}"
+    );
+}

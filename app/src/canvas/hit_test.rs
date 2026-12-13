@@ -73,6 +73,10 @@ pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, usize, 
                 continue;
             };
             let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+            // On a small object (e.g. one line of text) the corner tolerance
+            // would cover the whole shape and make it impossible to grab the
+            // body for a move; keep the handles within a quarter of the size.
+            let tol = tol.min(sel.size().x.min(sel.size().y) * 0.25);
             for (i, h) in super::selection_handles(sel).iter().enumerate() {
                 let distance = (h.to_vec2() - doc_pos).length();
                 if distance <= tol && best.is_none_or(|(_, _, closest)| distance < closest) {
