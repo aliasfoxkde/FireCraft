@@ -1766,3 +1766,26 @@ fn at10_png_save_and_open_round_trip() {
     );
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn at10_preferences_checkbox_toggles_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.open_preferences_dialog();
+    // The window lays out on its first frame and paints its controls on
+    // the next one.
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let before = harness.app.prefs_draft_snap_grid;
+    let rect = harness.widget_rect("Snap to Grid").unwrap_or_else(|| {
+        panic!(
+            "the preferences checkbox is in the accessibility tree; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, rect.center());
+    assert_ne!(
+        harness.app.prefs_draft_snap_grid, before,
+        "clicking the checkbox flips the draft setting"
+    );
+}
