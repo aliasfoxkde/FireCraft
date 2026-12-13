@@ -167,6 +167,19 @@ fn named_menu_actions_perform_their_effects() {
         "opening a submenu flyout must not close the menu"
     );
     assert!(!harness.app.show_file_dialog);
+    // Escape closes only the flyout first (CS6), menu stays open; a second
+    // Escape closes the menu.
+    press(&mut harness, 1360.0, 860.0, Key::Escape, Modifiers::NONE);
+    assert_eq!(
+        harness.app.active_menu,
+        Some(0),
+        "first Escape closes only the submenu flyout"
+    );
+    press(&mut harness, 1360.0, 860.0, Key::Escape, Modifiers::NONE);
+    assert_eq!(harness.app.active_menu, None, "second Escape closes the menu");
+    harness.app.active_menu = Some(0);
+    harness.app.active_menu_item = 1;
+    press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
     // File > Open (next row) is a trigger: it opens the dialog and closes.
     harness.app.active_menu_item = 2;
     press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);

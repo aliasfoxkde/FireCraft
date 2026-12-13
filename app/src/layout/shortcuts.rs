@@ -128,6 +128,19 @@ pub(super) fn shortcuts_with_deferred_close(
         return false;
     }
     if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
+        // CS6: Escape with a submenu flyout open closes only the flyout.
+        if let Some(menu_idx) = app.active_menu {
+            let open_id = egui::Id::unique(("cs6_submenu_open", menu_idx));
+            let has_flyout = app
+                .ctx
+                .data(|d| d.get_temp::<(u64, usize)>(open_id).is_some());
+            if has_flyout {
+                app.ctx
+                    .data_mut(|d| d.remove::<(u64, usize)>(open_id));
+                ui.ctx().request_repaint();
+                return false;
+            }
+        }
         if let Some(fid) = ui.ctx().memory(|m| m.focused()) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
