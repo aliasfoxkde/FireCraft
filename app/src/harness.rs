@@ -8,6 +8,9 @@ pub struct Harness {
     pub ctx: egui::Context,
     pub app: FireCraft,
     pub frames: usize,
+    /// Accessibility tree of the last frame: tests find widgets by
+    /// their label here instead of guessing pixel positions.
+    pub tree: Option<egui::accesskit::TreeUpdate>,
 }
 
 impl Harness {
@@ -15,12 +18,14 @@ impl Harness {
         let ctx = egui::Context::default();
         crate::icons::install_phosphor_font(&ctx);
         ctx.set_pixels_per_point(1.0);
+        ctx.enable_accesskit();
         let mut app = FireCraft::new(None);
         app.load_demo_showcase();
         Self {
             ctx,
             app,
             frames: 0,
+            tree: None,
         }
     }
 
@@ -50,8 +55,43 @@ impl Harness {
         let mut output = self.ctx.run_ui(input, |ui| crate::layout::show(ui, app));
         // No renderer consumes the texture uploads in a headless pass.
         output.textures_delta.clear();
+        self.tree = output.platform_output.accesskit_update.take();
         self.frames += 1;
         output.shapes.len()
+    }
+
+    /// The screen rect of the last frame's widget labelled `label`.
+    /// Later nodes win, so an open dialog's control beats a toolbar
+    /// toggle with the same text.
+    pub fn widget_rect(&self, label: &str) -> Option<Rect> {
+        let tree = self.tree.as_ref()?;
+        tree.nodes.iter().rev().find_map(|(_, node)| {
+            if node.label() != Some(label) {
+                return None;
+            }
+            let bounds = node.bounds()?;
+            Some(Rect::from_min_max(
+                Pos2::new(bounds.x0 as f32, bounds.y0 as f32),
+                Pos2::new(bounds.x1 as f32, bounds.y1 as f32),
+            ))
+        })
+    }
+
+    /// Every labelled widget in the last frame's accessibility tree,
+    /// as `"role: label"`. Diagnostics for a failed [`Self::widget_rect`].
+    pub fn widget_labels(&self) -> Vec<String> {
+        self.tree
+            .as_ref()
+            .map(|tree| {
+                tree.nodes
+                    .iter()
+                    .filter_map(|(_, node)| {
+                        node.label()
+                            .map(|label| format!("{:?}: {label}", node.role()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn click(&mut self, width: f32, height: f32, pos: Pos2) {

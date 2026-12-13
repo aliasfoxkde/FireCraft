@@ -1254,6 +1254,25 @@ fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
 }
 
 #[test]
+fn at10_toolbar_grid_button_toggles_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.frame(W, H, Vec::new());
+    let before = harness.app.show_grid;
+    let rect = harness.widget_rect("Grid").unwrap_or_else(|| {
+        panic!(
+            "the toolbar grid button exposes its accessibility label; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, rect.center());
+    assert_ne!(
+        harness.app.show_grid, before,
+        "clicking the toolbar button flips the grid"
+    );
+}
+
+#[test]
 fn at10_knife_tool_splits_the_selected_shape() {
     let mut harness = Harness::new();
     blank(&mut harness);
