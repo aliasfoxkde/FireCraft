@@ -2103,3 +2103,28 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
     harness.click(W, H, rect.center());
     assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
 }
+
+#[test]
+fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness
+        .app
+        .focus_or_open_panel(crate::app::PanelId::AutoShapes);
+    harness.frame(1200.0, 2000.0, Vec::new());
+    harness.frame(1200.0, 2000.0, Vec::new());
+    let rect = harness.widget_rect("Star").unwrap_or_else(|| {
+        panic!(
+            "the Star tile is labelled; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(1200.0, 2000.0, rect.center());
+    assert_eq!(harness.app.doc().total_objects_on_page(), 1);
+    let obj = harness.app.selected_object().expect("the star is selected");
+    assert!(
+        matches!(obj.kind, Shape::Polygon { .. }),
+        "a star inserts a polygon, got {:?}",
+        obj.kind
+    );
+}

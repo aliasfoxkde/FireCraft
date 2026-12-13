@@ -1316,6 +1316,13 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     FontId::proportional(9.5),
                                     p.text,
                                 );
+                                resp.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::Role::Button,
+                                        true,
+                                        kind.label(),
+                                    )
+                                });
                                 if resp
                                     .on_hover_text(format!("Insert {} onto canvas", kind.label()))
                                     .clicked()
