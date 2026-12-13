@@ -2610,3 +2610,46 @@ fn at10_delete_shortcut_and_undo_through_the_ui() {
         "Ctrl+Z restores it"
     );
 }
+
+#[test]
+fn at10_arrow_keys_nudge_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    let before = object_bounds(&harness);
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::ArrowRight, true, Modifiers::NONE)],
+    );
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::ArrowRight, false, Modifiers::NONE)],
+    );
+    let nudged = object_bounds(&harness);
+    assert!(
+        (nudged.0.x - before.0.x - 1.0).abs() < 0.01,
+        "an arrow nudges by one: {before:?} -> {nudged:?}"
+    );
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::ArrowDown, true, Modifiers::SHIFT)],
+    );
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::ArrowDown, false, Modifiers::SHIFT)],
+    );
+    let shifted = object_bounds(&harness);
+    assert!(
+        (shifted.0.y - nudged.0.y - 10.0).abs() < 0.01,
+        "shift nudges by ten: {nudged:?} -> {shifted:?}"
+    );
+}
