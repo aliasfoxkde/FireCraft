@@ -126,7 +126,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             let page = &app.doc().pages[i];
                             (page.name.clone(), page.width, page.height, page.bg_color)
                         };
-                        ui.horizontal(|ui| {
+                        let row = ui.horizontal(|ui| {
                             let (thumb, _) =
                                 ui.allocate_exact_size(Vec2::new(22.0, 16.0), Sense::hover());
                             ui.painter().rect_filled(thumb, 0.0, pbg);
@@ -144,6 +144,26 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 app.doc_mut().current_page = i;
                                 app.clear_selection();
                                 app.selected_layer = 0;
+                            }
+                        });
+                        row.response.context_menu(|ui| {
+                            if ui.button("Duplicate Page").clicked() {
+                                app.doc_mut().current_page = i;
+                                let page = app.doc().page().clone();
+                                let mut new_page = page.clone();
+                                new_page.name = format!("{} copy", page.name);
+                                app.doc_mut().pages.push(new_page);
+                                let last = app.doc().pages.len() - 1;
+                                app.doc_mut().current_page = last;
+                                ui.close();
+                            }
+                            if ui
+                                .add_enabled(count > 1, egui::Button::new("Delete Page"))
+                                .clicked()
+                            {
+                                app.doc_mut().pages.remove(i);
+                                app.doc_mut().current_page = i.saturating_sub(1);
+                                ui.close();
                             }
                         });
                     }
