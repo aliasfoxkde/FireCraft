@@ -3477,14 +3477,33 @@ impl Shell {
         });
     }
 
+    /// Union-bounds edit from the multi-selection inspector: one
+    /// `object.setBounds` over every selected id moves the box and keeps
+    /// the members' relative placement while scaling them with it.
+    pub(super) fn apply_selection_bounds(&mut self, ids: &[doc::ObjectId], bounds: geom::Rect) {
+        if ids.len() < 2 || bounds.width() <= 0.0 || bounds.height() <= 0.0 {
+            return;
+        }
+        self.run_command(
+            "object.setBounds",
+            serde_json::json!({
+                "ids": ids,
+                "left": bounds.x0,
+                "top": bounds.y0,
+                "width": bounds.width(),
+                "height": bounds.height(),
+            }),
+        );
+    }
+
     /// Multi-selection properties (22.4): a count and union-bounds
     /// readout, plus the shared display quartet — each edit fans out
     /// to every selected object. Renames stay a per-object affordance
     /// (CS6 renames the active element only).
     pub(super) fn multi_selection_properties(&mut self, ui: &mut egui::Ui, ids: &[doc::ObjectId]) {
         ui.label(format!("{} objects selected", ids.len()));
-        let document = self.editor.session.document();
-        if let Some(bounds) = crate::editor::union_selection_bounds(document, ids) {
+        let bounds = crate::editor::union_selection_bounds(self.editor.session.document(), ids);
+        if let Some(bounds) = bounds {
             ui.label(format!(
                 "bounds {:.1}, {:.1} — {:.1} x {:.1}",
                 bounds.x0,
@@ -3492,6 +3511,25 @@ impl Shell {
                 bounds.width(),
                 bounds.height(),
             ));
+            let (mut x, mut y, mut w, mut h) =
+                (bounds.x0, bounds.y0, bounds.width(), bounds.height());
+            let mut applied = false;
+            ui.horizontal(|ui| {
+                let rx = ui.add(egui::DragValue::new(&mut x).speed(1.0).prefix("X "));
+                applied |= rx.lost_focus() && rx.changed();
+                let ry = ui.add(egui::DragValue::new(&mut y).speed(1.0).prefix("Y "));
+                applied |= ry.lost_focus() && ry.changed();
+                let rw = ui.add(egui::DragValue::new(&mut w).speed(1.0).prefix("W "));
+                applied |= rw.lost_focus() && rw.changed();
+                let rh = ui.add(egui::DragValue::new(&mut h).speed(1.0).prefix("H "));
+                applied |= rh.lost_focus() && rh.changed();
+            });
+            if applied {
+                self.apply_selection_bounds(
+                    ids,
+                    geom::Rect::new(x, y, x + w.max(1.0), y + h.max(1.0)),
+                );
+            }
         }
         ui.separator();
         // The display quartet, fanned out per id: opacity shows the

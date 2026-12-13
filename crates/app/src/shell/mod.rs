@@ -4354,6 +4354,29 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "native")]
+    fn multi_selection_bounds_edit_scales_and_moves_the_group() {
+        let mut editor = Editor::untitled();
+        editor.tool = Tool::Rect;
+        for (a, b) in [((10.0, 10.0), (50.0, 40.0)), ((100.0, 60.0), (140.0, 90.0))] {
+            editor.begin_drag(geom::Point::new(a.0, a.1));
+            editor.drag_to(geom::Point::new(b.0, b.1));
+            editor.end_drag().unwrap();
+        }
+        let ids = editor.current_cell().unwrap().elements.clone();
+        assert_eq!(ids.len(), 2);
+        editor.set_selection(ids.clone());
+        let mut shell = gui_shell(editor);
+        shell.apply_selection_bounds(&ids, geom::Rect::new(0.0, 0.0, 100.0, 100.0));
+        let after =
+            crate::editor::union_selection_bounds(shell.editor.document(), &ids).expect("bounds");
+        assert!((after.x0).abs() < 0.01, "left edge: {after:?}");
+        assert!((after.y0).abs() < 0.01, "top edge: {after:?}");
+        assert!((after.width() - 100.0).abs() < 0.01, "width: {after:?}");
+        assert!((after.height() - 100.0).abs() < 0.01, "height: {after:?}");
+    }
+
+    #[test]
     fn shell_layout_round_trips_through_save() {
         let mut shell = gui_shell(gui_editor());
         shell.run_action(&menus::Action::Shell(menus::ShellAction::TogglePanel(

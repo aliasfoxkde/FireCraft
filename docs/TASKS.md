@@ -36,6 +36,7 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [x] **HC-11** AT-10 visual evidence slice: nine native captures (workspace, open menu, find/replace, floating tools, file dialog, iconic flyout, demo canvas, About, splash) at 1200×740 under Xvfb/llvmpipe, summarized in [`planning/v1-quality-program/AT10-VISUAL-EVIDENCE.md`](planning/v1-quality-program/AT10-VISUAL-EVIDENCE.md) with a committed contact sheet; full-size captures stay in the untracked `capture/` scratch area.
 - [x] **HC-12** Parity: the Info panel shows zoom, cursor x/y and the composed color under the cursor as a hex swatch, sampling a CPU copy of the cached raster guarded by texture id; the Info row is marked implemented (`crates/app/src/shell/{panels,canvas_ui,mod}.rs`).
 - [x] **HC-13** Parity: the document inspector shows page and zoom readouts, and the "Nothing selected" and Group rows are marked implemented (enter-group exists) (`crates/app/src/shell/panels.rs`, `docs/CS6-PARITY.md`).
+- [x] **HC-14** Parity: multiple selected objects can be moved and scaled together from the inspector's union X/Y/W/H fields (`object.setBounds` over every id), with a native shell test; the summary row records the remaining per-type field gap (`crates/app/src/shell/panels.rs`, `docs/CS6-PARITY.md`).
 - Remaining: visual evidence for all 99 features and functional evidence for the other 22 (AT-10), the other parity partial/missing rows, and CT-40/41/43–51 in the consolidation ledger.
 
 ## Open GitHub Issues (Tracked)

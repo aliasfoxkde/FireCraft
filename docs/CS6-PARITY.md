@@ -303,7 +303,7 @@ own inspector fields, context-menu rows, and status-bar readout.
 |---|---|---|---|---|---|
 | Nothing selected | document fields | edit verbs | canvas, page, zoom | **implemented** | 22.4 |
 | Single path | path fields | path verbs | bounds | **implemented** | — |
-| Multiple paths | path fields (first) | multi verbs | bounds + count | **partial** — align/distribute work; the inspector shows only the first object | 22.4 |
+| Multiple paths | union X/Y/W/H + shared display fields | multi verbs | bounds + count | **partial** — align/distribute and union-bounds move/scale work; per-type fill/stroke fields are not shown for mixed selections | 22.4 |
 | Text object | text fields | text verbs | bounds | **implemented** | 20.1 |
 | Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **partial** | 22.4 |
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
