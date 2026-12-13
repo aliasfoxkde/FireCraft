@@ -227,7 +227,7 @@ P2 (polish):
 | Widget hit targets / padding / icon consistency | PARTIAL |
 | Path-panel buttons map to the same or wrong actions | OPEN |
 | Model-discovery caching | OPEN |
-| MCP JSON parser | OPEN |
+| MCP JSON parser | DONE | Hand-rolled scanner replaced with serde_json (recursive key lookup keeps the old any-depth reach); regression test `json_helpers_handle_nested_and_escaped_values`; the MCP export integration test now sends valid, escaped JSON instead of relying on lenient scanning |
 | API token hardening | DONE (per ledger) |
 
 ---
