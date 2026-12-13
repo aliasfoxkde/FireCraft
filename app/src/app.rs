@@ -590,7 +590,7 @@ pub struct FireCraft {
     pub mcp_output: String,
     pub drag: Option<Drag>,
     pub status: String,
-    pub top_right_tab: usize,
+
     pub layers_tab: usize,
 
     pub library_tab: usize,
@@ -903,7 +903,7 @@ impl FireCraft {
             mcp_output: String::new(),
             drag: None,
             status: "Ready — FireCraft".to_string(),
-            top_right_tab: 0,
+
             layers_tab: 2,
 
             library_tab: 2,

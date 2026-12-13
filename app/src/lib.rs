@@ -184,8 +184,11 @@ pub fn run_native() {
             if show_splash {
                 fc.show_welcome = true;
             }
-            if let Some(t) = initial_top_tab {
-                fc.top_right_tab = t.min(3);
+            if let Some(t) = initial_top_tab
+                && let Some(group) = fc.panel_groups.first_mut()
+            {
+                // Scripted-capture --tab: activate that tab in the top group.
+                group.active_tab = t.min(group.tabs.len().saturating_sub(1));
             }
             if let Some(path) = &initial_path
                 && let Err(err) = fc.open_path(std::path::Path::new(path))
