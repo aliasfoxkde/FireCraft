@@ -2928,8 +2928,12 @@ fn draw_obj(
             });
             if masked && let Some((lo, hi)) = obj.bounds() {
                 let size = (hi - lo).max(Vec2::splat(1.0));
-                let w = size.x.ceil().max(1.0) as usize;
-                let h = size.y.ceil().max(1.0) as usize;
+                // Render at screen resolution so the masked preview stays crisp when
+                // zoomed in; never below document resolution.
+                let scale = zoom.clamp(1.0, 4.0);
+                let buffer = (size * scale).ceil();
+                let w = buffer.x.max(1.0) as usize;
+                let h = buffer.y.max(1.0) as usize;
                 // Bound the offscreen buffer; larger groups fall back to normal drawing.
                 if w <= 8192 && h <= 8192 {
                     let mut content =
@@ -2940,22 +2944,26 @@ fn draw_obj(
                         Some((last, rest)) => (Some(last), rest),
                         None => (None, children.as_slice()),
                     };
+                    let scaled = |source: &Obj| {
+                        let mut copy = source.clone();
+                        if let Some((clo, chi)) = copy.bounds() {
+                            copy.set_bounds((clo - lo) * scale, (chi - lo) * scale);
+                        }
+                        copy.width *= scale;
+                        copy
+                    };
                     for child in body {
-                        let mut copy = child.clone();
-                        copy.translate(-lo);
-                        crate::formats::draw_obj(&mut content, &copy, 255);
+                        crate::formats::draw_obj(&mut content, &scaled(child), 255);
                     }
                     if let Some(mask_child) = mask_child {
-                        let mut copy = mask_child.clone();
-                        copy.translate(-lo);
-                        crate::formats::draw_obj(&mut mask, &copy, 255);
+                        crate::formats::draw_obj(&mut mask, &scaled(mask_child), 255);
                     }
                     mask_rgba_alpha(content.as_mut(), mask.as_raw(), mask_luminance, mask_invert);
                     if let Some(tex) = FireCraft::bitmap_texture(
                         &app.ctx,
                         &mut app.textures,
                         content.as_raw(),
-                        size,
+                        Vec2::new(w as f32, h as f32),
                     ) {
                         let rect = Rect::from_min_size(to_screen(origin, zoom, lo), size * zoom);
                         painter.image(
