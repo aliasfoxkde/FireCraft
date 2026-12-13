@@ -2653,3 +2653,34 @@ fn at10_arrow_keys_nudge_through_the_ui() {
         "shift nudges by ten: {nudged:?} -> {shifted:?}"
     );
 }
+
+#[test]
+fn at10_duplicate_and_deselect_shortcuts() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    let base = harness.app.doc().total_objects_on_page();
+    let ctrl_alt = Modifiers {
+        ctrl: true,
+        alt: true,
+        ..Default::default()
+    };
+    harness.frame(W, H, vec![key_event(egui::Key::D, true, ctrl_alt)]);
+    harness.frame(W, H, vec![key_event(egui::Key::D, false, ctrl_alt)]);
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        base + 1,
+        "Ctrl+Alt+D duplicates"
+    );
+    harness.frame(W, H, vec![key_event(egui::Key::D, true, Modifiers::CTRL)]);
+    harness.frame(W, H, vec![key_event(egui::Key::D, false, Modifiers::CTRL)]);
+    assert!(
+        harness.app.selected.is_none(),
+        "Ctrl+D deselects rather than duplicating"
+    );
+}
