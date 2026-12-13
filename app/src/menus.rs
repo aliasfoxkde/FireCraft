@@ -2132,14 +2132,18 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
+    nav.row(ui, p, false, "Duplicate Window… (not available)", "");
     let mut hide_panels = app.full_screen_canvas;
     if nav.check_row(ui, p, &mut hide_panels, "Hide Panels", "F4 / Tab") {
         app.toggle_full_screen_canvas();
     }
-    let mut main_tb = app.show_main_toolbar;
-    if nav.check_row(ui, p, &mut main_tb, "Main Toolbar", "") {
-        app.show_main_toolbar = main_tb;
-    }
+    nav.row(ui, p, false, "Extensions… (not available)", "");
+    ui.menu_button("Toolbars", |ui| {
+        let mut main_tb = app.show_main_toolbar;
+        if ui.checkbox(&mut main_tb, "Main Toolbar").changed() {
+            app.show_main_toolbar = main_tb;
+        }
+    });
     let mut tools = app.show_tools_dock;
     if nav.check_row(ui, p, &mut tools, "Tools", "Ctrl+F2") {
         app.show_tools_dock = tools;
@@ -2154,10 +2158,6 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.bottom_collapsed = false;
         app.bottom_tab = 3;
     }
-    let mut app_fullscreen = app.window_fullscreen;
-    if nav.check_row(ui, p, &mut app_fullscreen, "Application Full Screen", "F11") {
-        app.toggle_window_fullscreen();
-    }
     ui.separator();
     for pid in crate::app::PanelId::ALL {
         let mut active = app.is_panel_visible(pid);
@@ -2166,6 +2166,12 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.show_right_dock = true;
             app.toggle_panel_visibility(pid);
         }
+    }
+    nav.row(ui, p, false, "Cascade… (not available)", "");
+    nav.row(ui, p, false, "Tile… (not available)", "");
+    let mut app_fullscreen = app.window_fullscreen;
+    if nav.check_row(ui, p, &mut app_fullscreen, "Application Full Screen", "F11") {
+        app.toggle_window_fullscreen();
     }
     ui.separator();
     for mode in [
