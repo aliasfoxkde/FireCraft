@@ -2684,3 +2684,32 @@ fn at10_duplicate_and_deselect_shortcuts() {
         "Ctrl+D deselects rather than duplicating"
     );
 }
+
+#[test]
+fn at10_copy_and_paste_shortcuts() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    let base = harness.app.doc().total_objects_on_page();
+    for key in [egui::Key::C, egui::Key::V] {
+        harness.frame(W, H, vec![key_event(key, true, Modifiers::CTRL)]);
+        harness.frame(W, H, vec![key_event(key, false, Modifiers::CTRL)]);
+    }
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        base + 1,
+        "Ctrl+C then Ctrl+V pastes a copy"
+    );
+    harness.frame(W, H, vec![key_event(egui::Key::Z, true, Modifiers::CTRL)]);
+    harness.frame(W, H, vec![key_event(egui::Key::Z, false, Modifiers::CTRL)]);
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        base,
+        "the paste is undoable"
+    );
+}
