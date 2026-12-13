@@ -785,12 +785,13 @@ impl FireCraft {
         else {
             return;
         };
-        if !*closed {
-            self.status = "Inset/Outset needs a closed path".to_string();
-            return;
-        }
-        let flattened = crate::geometry::flatten_path(points, handles, true, 0.5);
-        let offset = crate::geometry::offset_polygon_join(&flattened, delta, join);
+        let flattened = crate::geometry::flatten_path(points, handles, *closed, 0.5);
+        let offset = if *closed {
+            crate::geometry::offset_polygon_join(&flattened, delta, join)
+        } else {
+            // Open paths offset into a closed ribbon outline.
+            crate::geometry::offset_open_polyline(&flattened, delta)
+        };
         if offset.len() < 3 {
             self.status = "Inset/Outset produced a degenerate path".to_string();
             return;

@@ -301,6 +301,32 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn offsetting_an_open_path_creates_a_ribbon_outline() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![Vec2::new(0.0, 0.0), Vec2::new(20.0, 0.0)],
+            closed: false,
+            handles: vec![],
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(index));
+    let layer = app.selected_layer;
+    app.offset_selected_path(2.0);
+    let Shape::Path { points, closed, .. } = &app.doc().page().layers[layer].objects[index].kind
+    else {
+        panic!("offset keeps an editable path");
+    };
+    assert!(closed, "the ribbon outline is closed");
+    assert!(
+        points.iter().any(|p| p.y <= -1.9) && points.iter().any(|p| p.y >= 1.9),
+        "both sides of the ribbon exist: {points:?}"
+    );
+}
+
+#[test]
 fn distorting_a_bitmap_warps_its_pixels() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(

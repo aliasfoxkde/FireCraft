@@ -336,6 +336,71 @@ pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
 }
 
 /// Offsets a closed polygon by `delta` with the given join style.
+/// Offsets an open polyline into a closed ribbon: one side offset by `delta`,
+/// the other by `-delta`, joined at the endpoints.
+pub(crate) fn offset_open_polyline(points: &[Vec2], delta: f32) -> Vec<Vec2> {
+    if points.len() < 2 || delta.abs() < f32::EPSILON {
+        return points.to_vec();
+    }
+    let mut out = offset_side(points, delta);
+    let mut other = offset_side(points, -delta);
+    other.reverse();
+    out.extend(other);
+    out
+}
+
+/// Offsets one side of an open polyline, mitering interior joints.
+fn offset_side(points: &[Vec2], delta: f32) -> Vec<Vec2> {
+    let count = points.len();
+    let mut out = Vec::with_capacity(count);
+    for index in 0..count {
+        let curr = points[index];
+        let prev = if index > 0 {
+            Some(points[index - 1])
+        } else {
+            None
+        };
+        let next = if index + 1 < count {
+            Some(points[index + 1])
+        } else {
+            None
+        };
+        let unit = |from: Vec2, to: Vec2| {
+            let delta = to - from;
+            delta / delta.length().max(f32::EPSILON)
+        };
+        let (in_dir, out_dir) = match (prev, next) {
+            (Some(prev), Some(next)) => (unit(prev, curr), unit(curr, next)),
+            (None, Some(next)) => {
+                let dir = unit(curr, next);
+                (dir, dir)
+            }
+            (Some(prev), None) => {
+                let dir = unit(prev, curr);
+                (dir, dir)
+            }
+            (None, None) => (Vec2::ZERO, Vec2::ZERO),
+        };
+        if in_dir == Vec2::ZERO && out_dir == Vec2::ZERO {
+            out.push(curr);
+            continue;
+        }
+        let in_normal = Vec2::new(in_dir.y, -in_dir.x);
+        let out_normal = Vec2::new(out_dir.y, -out_dir.x);
+        let p_in = curr + in_normal * delta;
+        let p_out = curr + out_normal * delta;
+        let denom = in_dir.x * out_dir.y - in_dir.y * out_dir.x;
+        if denom.abs() < 1e-6 {
+            out.push(p_out);
+        } else {
+            let diff = p_out - p_in;
+            let t = (diff.x * out_dir.y - diff.y * out_dir.x) / denom;
+            out.push(p_in + in_dir * t);
+        }
+    }
+    out
+}
+
 pub(crate) fn offset_polygon_join(points: &[Vec2], delta: f32, join: OffsetJoin) -> Vec<Vec2> {
     let count = points.len();
     if count < 3 || delta.abs() < f32::EPSILON {
