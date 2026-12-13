@@ -247,14 +247,15 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     let mut d = delay;
-                                    if ui
-                                        .add(
-                                            egui::DragValue::new(&mut d)
-                                                .range(1..=1000)
-                                                .suffix(" /100s"),
-                                        )
-                                        .changed()
-                                    {
+                                    let delay_resp = ui.add(
+                                        egui::DragValue::new(&mut d)
+                                            .range(1..=1000)
+                                            .suffix(" /100s"),
+                                    );
+                                    if delay_resp.drag_started() || delay_resp.gained_focus() {
+                                        app.push_undo("State Delay");
+                                    }
+                                    if delay_resp.changed() {
                                         app.doc_mut().page_mut().states[i].delay_cs = d;
                                     }
                                 },
