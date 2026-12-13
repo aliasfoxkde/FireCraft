@@ -88,3 +88,36 @@ fn find_replace_text_matches_names_and_hidden_text_objects() {
         panic!("expected text object");
     }
 }
+
+#[test]
+fn appending_a_special_glyph_is_undoable() {
+    let mut app = FireCraft::new(None);
+    let obj = Obj::new(
+        Shape::Text {
+            at: Vec2::new(10.0, 10.0),
+            text: "ab".to_string(),
+            size: 12.0,
+            bold: false,
+            italic: false,
+            font_family: "Sans-Serif".to_string(),
+        },
+        Some(Color32::BLACK),
+        None,
+    );
+    app.push_object(obj);
+    app.select_single(Some(0));
+
+    app.insert_special_glyph("Ω");
+    let after = match &app.selected_object().unwrap().kind {
+        Shape::Text { text, .. } => text.clone(),
+        other => panic!("expected text object, got {other:?}"),
+    };
+    assert_eq!(after, "abΩ");
+
+    app.undo_action();
+    let restored = match &app.doc().page().layers[0].objects[0].kind {
+        Shape::Text { text, .. } => text.clone(),
+        other => panic!("expected text object, got {other:?}"),
+    };
+    assert_eq!(restored, "ab", "appending a glyph must be one undo step");
+}

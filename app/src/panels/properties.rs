@@ -169,10 +169,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .color(p.accent),
                     );
                     let mut name = obj.name.clone();
-                    if ui
-                        .add(TextEdit::singleline(&mut name).desired_width(108.0))
-                        .changed()
-                    {
+                    let name_resp =
+                        ui.add(TextEdit::singleline(&mut name).desired_width(108.0));
+                    if name_resp.gained_focus() {
+                        app.push_undo("Rename Object");
+                    }
+                    if name_resp.changed() {
                         app.set_selected_name(name);
                     }
                 });

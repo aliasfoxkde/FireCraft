@@ -300,6 +300,7 @@ impl FireCraft {
             && let Shape::Text { mut text, .. } = obj.kind
         {
             text.push_str(glyph);
+            self.push_undo("Insert Character");
             self.set_selected_text(text);
             self.status = format!("Appended '{glyph}' to selected text");
             return;
