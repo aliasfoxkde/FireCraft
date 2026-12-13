@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::Tool;
+use crate::commands;
 use eframe::egui::Key;
 
 enum Shortcut {
@@ -502,9 +503,9 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),
         Some(Shortcut::Preferences) => app.open_preferences_dialog(),
-        Some(Shortcut::Undo) => app.undo_action(),
-        Some(Shortcut::Redo) => app.redo_action(),
-        Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
+        Some(Shortcut::Undo) => commands::dispatch(app, "edit.undo"),
+        Some(Shortcut::Redo) => commands::dispatch(app, "edit.redo"),
+        Some(Shortcut::RepeatLastAction) => commands::dispatch(app, "commands.repeatLast"),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -526,37 +527,49 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ImagePreview) => {
             app.open_image_preview_dialog();
         }
-        Some(Shortcut::SelectAll) => app.select_all(),
+        Some(Shortcut::SelectAll) => commands::dispatch(app, "edit.selectAll"),
         Some(Shortcut::Deselect) => {
             app.show_welcome = false;
             app.context_menu_pos = None;
-            app.clear_selection();
+            commands::dispatch(app, "edit.deselect");
         }
-        Some(Shortcut::SelectInverse) => app.select_inverse(),
-        Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
-        Some(Shortcut::Group) => app.group_selected(),
-        Some(Shortcut::Ungroup) => app.ungroup_selected(),
+        Some(Shortcut::SelectInverse) => commands::dispatch(app, "edit.selectInverse"),
+        Some(Shortcut::CycleSelect(fwd)) => {
+            commands::dispatch(
+                app,
+                if fwd {
+                    "object.cycleNext"
+                } else {
+                    "object.cyclePrev"
+                },
+            );
+        }
+        Some(Shortcut::Group) => commands::dispatch(app, "object.group"),
+        Some(Shortcut::Ungroup) => commands::dispatch(app, "object.ungroup"),
         Some(Shortcut::CommandPalette) => app.show_command_palette = !app.show_command_palette,
-        Some(Shortcut::Copy) => app.copy_selected(),
-        Some(Shortcut::CopyCss) => app.copy_selected_css(),
-        Some(Shortcut::Cut) => app.cut_selected(),
-        Some(Shortcut::Paste(txt)) => app.paste_with_text(txt.as_deref()),
+        Some(Shortcut::Copy) => commands::dispatch(app, "edit.copy"),
+        Some(Shortcut::CopyCss) => commands::dispatch(app, "web.copyCss"),
+        Some(Shortcut::Cut) => commands::dispatch(app, "edit.cut"),
+        Some(Shortcut::Paste(txt)) => match txt.as_deref() {
+            None => commands::dispatch(app, "edit.paste"),
+            Some(t) => app.paste_with_text(Some(t)),
+        },
         Some(Shortcut::PasteAttributes) => app.paste_attributes(),
-        Some(Shortcut::Duplicate) => app.duplicate_selected(),
-        Some(Shortcut::Clone) => app.clone_selected(),
-        Some(Shortcut::Delete) => app.delete_selected(),
+        Some(Shortcut::Duplicate) => commands::dispatch(app, "edit.duplicate"),
+        Some(Shortcut::Clone) => commands::dispatch(app, "edit.clone"),
+        Some(Shortcut::Delete) => commands::dispatch(app, "edit.delete"),
         Some(Shortcut::Find) => app.show_find_replace = true,
         Some(Shortcut::CheckSpelling) => app.check_spelling(),
-        Some(Shortcut::PreviewInBrowser) => app.preview_in_browser(),
-        Some(Shortcut::FitWindow) => app.fit_in_window(),
-        Some(Shortcut::FitCanvas) => app.fit_canvas_to_contents(),
+        Some(Shortcut::PreviewInBrowser) => commands::dispatch(app, "web.previewInBrowser"),
+        Some(Shortcut::FitWindow) => commands::dispatch(app, "view.fitInWindow"),
+        Some(Shortcut::FitCanvas) => commands::dispatch(app, "document.fitCanvas"),
         Some(Shortcut::FitSelection) => app.fit_selection_in_window(),
-        Some(Shortcut::TrimCanvas) => app.trim_canvas_to_contents(),
-        Some(Shortcut::RotateCw90) => app.rotate_90(),
+        Some(Shortcut::TrimCanvas) => commands::dispatch(app, "document.trimCanvas"),
+        Some(Shortcut::RotateCw90) => commands::dispatch(app, "object.rotate90"),
         Some(Shortcut::RotateCcw90) => app.rotate_ccw_90(),
         Some(Shortcut::FeatherEdge) => app.feather_selection_edge(),
-        Some(Shortcut::ZoomIn) => app.zoom_by(constants::ZOOM_STEP),
-        Some(Shortcut::ZoomOut) => app.zoom_by(1.0 / constants::ZOOM_STEP),
+        Some(Shortcut::ZoomIn) => commands::dispatch(app, "view.zoomIn"),
+        Some(Shortcut::ZoomOut) => commands::dispatch(app, "view.zoomOut"),
         Some(Shortcut::ZoomTo(z)) => app.set_zoom(z),
         Some(Shortcut::Tool(t)) => {
             let next = match (t, app.tool) {
@@ -583,30 +596,50 @@ pub(super) fn shortcuts_with_deferred_close(
             app.stroke = egui::Color32::BLACK;
             app.status = "Reset default Stroke (Black) & Fill (White) colors (D)".to_string();
         }
-        Some(Shortcut::InvertColors) => app.apply_color_command("invert"),
+        Some(Shortcut::InvertColors) => commands::dispatch(app, "filter.invert"),
         Some(Shortcut::Nudge(delta)) => app.nudge_selected(delta),
-        Some(Shortcut::ConvertSymbol) => app.convert_selection_to_symbol(),
+        Some(Shortcut::ConvertSymbol) => commands::dispatch(app, "object.convertToSymbol"),
         Some(Shortcut::InsertSymbol) => {
             app.insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
             app.convert_selection_to_symbol();
         }
         Some(Shortcut::InsertButton) => app.insert_common_library_item("Primary Button"),
-        Some(Shortcut::ConvertToPath) => app.convert_selected_to_path(),
-        Some(Shortcut::TweenSymbol) => app.tween_selected_across_states(),
-        Some(Shortcut::ReorderFront(front)) => app.reorder_selected(front),
-        Some(Shortcut::ReorderStep(fwd)) => app.reorder_selected_step(fwd),
-        Some(Shortcut::JoinPaths) => app.combine_paths_op("join"),
-        Some(Shortcut::SplitPaths) => app.combine_paths_op("split"),
-        Some(Shortcut::FlattenBitmap) => app.flatten_selected_to_bitmap(),
-        Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
-        Some(Shortcut::ToggleRulers) => app.show_rulers = !app.show_rulers,
-        Some(Shortcut::ToggleGrid) => app.show_grid = !app.show_grid,
-        Some(Shortcut::ToggleSnapToGrid) => app.snap_to_grid = !app.snap_to_grid,
-        Some(Shortcut::ToggleGuides) => app.show_guides = !app.show_guides,
+        Some(Shortcut::ConvertToPath) => commands::dispatch(app, "object.convertToPath"),
+        Some(Shortcut::TweenSymbol) => commands::dispatch(app, "state.tween3x"),
+        Some(Shortcut::ReorderFront(front)) => {
+            commands::dispatch(
+                app,
+                if front {
+                    "object.bringToFront"
+                } else {
+                    "object.sendToBack"
+                },
+            );
+        }
+        Some(Shortcut::ReorderStep(fwd)) => {
+            commands::dispatch(
+                app,
+                if fwd {
+                    "object.bringForward"
+                } else {
+                    "object.sendBackward"
+                },
+            );
+        }
+        Some(Shortcut::JoinPaths) => commands::dispatch(app, "path.join"),
+        Some(Shortcut::SplitPaths) => commands::dispatch(app, "path.split"),
+        Some(Shortcut::FlattenBitmap) => commands::dispatch(app, "object.flattenToBitmap"),
+        Some(Shortcut::ToggleLockSelection) => commands::dispatch(app, "object.toggleLock"),
+        Some(Shortcut::ToggleRulers) => commands::dispatch(app, "view.toggleRulers"),
+        Some(Shortcut::ToggleGrid) => commands::dispatch(app, "view.toggleGrid"),
+        Some(Shortcut::ToggleSnapToGrid) => commands::dispatch(app, "view.toggleSnapGrid"),
+        Some(Shortcut::ToggleGuides) => commands::dispatch(app, "view.toggleGuides"),
         Some(Shortcut::ToggleBold) => app.toggle_selected_text_bold(),
         Some(Shortcut::ToggleItalic) => app.toggle_selected_text_italic(),
         Some(Shortcut::PageStep(d)) => app.select_page_step(d),
-        Some(Shortcut::StateStep(d)) => app.select_state_step(d),
+        Some(Shortcut::StateStep(d)) => {
+            commands::dispatch(app, if d < 0 { "state.prev" } else { "state.next" });
+        }
         Some(Shortcut::StateFirst) => {
             let count = app.doc().page().states.len();
             app.doc_mut().page_mut().select_state(0);

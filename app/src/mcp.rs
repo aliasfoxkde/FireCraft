@@ -19,6 +19,7 @@
 //!   - `document://current` (`application/json`)
 
 use crate::app::FireCraft;
+use crate::constants;
 use crate::doc::{AutoShapeKind, Document, LiveEffect};
 use crate::formats;
 use eframe::egui::Color32;
@@ -486,7 +487,7 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "document.trimCanvas" => {
-            app.fit_canvas_to_contents();
+            app.trim_canvas_to_contents();
             Ok(app.status.clone())
         }
         "document.clearGuides" => {
@@ -540,12 +541,12 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "view.zoomIn" => {
-            app.doc_mut().zoom = (app.doc_mut().zoom * 1.25).min(32.0);
-            Ok(format!("Zoom {:.0}%", app.doc().zoom * 100.0))
+            app.zoom_by(constants::ZOOM_STEP);
+            Ok(app.status.clone())
         }
         "view.zoomOut" => {
-            app.doc_mut().zoom = (app.doc_mut().zoom / 1.25).max(0.05);
-            Ok(format!("Zoom {:.0}%", app.doc().zoom * 100.0))
+            app.zoom_by(1.0 / constants::ZOOM_STEP);
+            Ok(app.status.clone())
         }
         "fonts.reloadSystem" => {
             let n = app.reload_system_fonts();
@@ -721,11 +722,11 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "object.bringForward" => {
-            app.reorder_selected(true);
+            app.reorder_selected_step(true);
             Ok(app.status.clone())
         }
         "object.sendBackward" => {
-            app.reorder_selected(false);
+            app.reorder_selected_step(false);
             Ok(app.status.clone())
         }
         "object.cycleNext" => {

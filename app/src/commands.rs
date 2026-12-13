@@ -125,6 +125,15 @@ impl CommandRegistry {
     }
 }
 
+/// Dispatches a catalog command through the canonical registry, falling back
+/// to a status message on failure. Shared by menus, shortcuts, and other
+/// production dispatch surfaces.
+pub fn dispatch(app: &mut FireCraft, catalog_id: &str) {
+    if let Err(e) = CommandRegistry::execute(app, catalog_id) {
+        app.status = format!("Command failed: {e}");
+    }
+}
+
 fn classify_scope(id: &str) -> CommandScope {
     if id.starts_with("view.") || id == "web.toggleSlices" {
         CommandScope::UiChrome
