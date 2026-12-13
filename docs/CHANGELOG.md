@@ -1333,6 +1333,9 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **doc**: give symbol instances their own effect spine (018e9ad0)
+- **app**: import Photoshop documents (7a832267)
+- **app**: edit the union bounds of a multi-selection (56a7088e)
 - **app**: show page and zoom in the document inspector (1996a2b5)
 - **app**: show the color under the cursor in the Info panel (12d73961)
 - **app**: configure primary and secondary browsers for preview (b245016b)
@@ -1427,6 +1430,10 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **audit**: complete the dialog capture set (8a183ce9)
+- **audit**: index the dialog capture contact sheet (61615476)
+- **audit**: record the captures that cannot be taken yet (e0a0e34e)
+- **tasks**: record why the last 21 AT-10 ids stay open (cf12d8ab)
 - **attribution**: add OFL rows and adjacent license for bundled UI fonts (4d6a2c83)
 - **audit**: record the AT-10 visual evidence slice (c318de97)
 - **release**: v0.3.19 release notes (a0c14133)
@@ -1468,6 +1475,7 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: verify subselection path-node editing (97f543e9)
 - **app**: verify scale and the optimize quality setting (33ca534e)
 - **app**: verify panel toggles, document tabs and repeat (65ef4519)
 - **app**: verify HTML setup options and dirty-tab close (59074de3)
@@ -1492,6 +1500,7 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **app**: clear the native-feature clippy lints (ab567e9b)
 - **app**: split SVG import path out of the formats module (15451514)
 - **app**: split doc module into per-concern child modules (38cdc50c)
 - **app**: split harness test module into per-area child modules (f22333fd)
@@ -1525,6 +1534,9 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **app**: add capture states for AI chat, theme, MCP and unsaved changes (3c98b5fe)
+- **app**: add screenshot states for the remaining dialogs (d0b967fa)
+- **docs**: regenerate CHANGELOG after the AT-10 rounds (906e96e8)
 - **docs**: regenerate CHANGELOG after the audit-parity commits (8406e416)
 - **docs**: regenerate CHANGELOG from the conventional-commit log (b94d3beb)
 - **release**: prepare v0.3.19 (4bce3c33)
