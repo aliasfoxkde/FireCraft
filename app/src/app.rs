@@ -690,6 +690,15 @@ pub struct FireCraft {
     pub show_page_setup_dialog: bool,
     pub html_setup: crate::formats::HtmlExportOptions,
     pub page_setup: PageSetupConfig,
+    /// The command File ▸ Preview uses as the primary browser; `None`
+    /// hands the file to the system default handler.
+    pub primary_browser: Option<String>,
+    /// The command the secondary-browser preview uses. Falls back to the
+    /// primary browser, then to the system default.
+    pub secondary_browser: Option<String>,
+    /// Set while the file dialog picks a browser command: `Some(secondary)`
+    /// means the dialog result is a browser command, not a document.
+    pub pending_browser_secondary: Option<bool>,
     pub style_library: crate::doc::StyleLibrary,
     pub selected_style_idx: Option<usize>,
     pub selected_effect_idx: Option<usize>,
@@ -951,6 +960,9 @@ impl FireCraft {
             show_page_setup_dialog: false,
             html_setup: crate::formats::HtmlExportOptions::default(),
             page_setup: PageSetupConfig::default(),
+            primary_browser: None,
+            secondary_browser: None,
+            pending_browser_secondary: None,
             style_library: crate::doc::StyleLibrary::DarkChrome,
             selected_style_idx: None,
             selected_effect_idx: None,
@@ -5047,7 +5059,7 @@ impl FireCraft {
                 .join(format!("firecraft_preview{}", self.html_setup.extension));
             match std::fs::write(&path, html) {
                 Ok(()) => {
-                    open_in_default_app(&path);
+                    self.launch_preview_browser(&path);
                     self.status = format!("Opened browser preview: {}", path.display());
                 }
                 Err(e) => {
@@ -5070,6 +5082,42 @@ impl FireCraft {
                     self.status = format!("Preview failed: {e}");
                 }
             }
+        }
+    }
+
+    /// Launches the configured preview browser: secondary, then primary,
+    /// then the system default handler.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn launch_preview_browser(&self, path: &std::path::Path) {
+        match self
+            .secondary_browser
+            .as_ref()
+            .or(self.primary_browser.as_ref())
+        {
+            Some(command) => {
+                let mut parts = command.split_whitespace();
+                if let Some(program) = parts.next() {
+                    let _ = std::process::Command::new(program)
+                        .args(parts)
+                        .arg(path)
+                        .spawn();
+                }
+            }
+            None => open_in_default_app(path),
+        }
+    }
+
+    /// File ▸ Preview ▸ Set Primary/Secondary Browser: the next file
+    /// dialog result is stored as the browser command, not opened.
+    pub fn begin_browser_command_dialog(&mut self, secondary: bool) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.status = "Browser selection is desktop-only".to_string();
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.pending_browser_secondary = Some(secondary);
+            self.begin_file_dialog(FileMode::Open);
         }
     }
 
@@ -5681,6 +5729,18 @@ impl FireCraft {
     pub fn commit_file_dialog(&mut self) {
         if self.file_dialog_name.trim().is_empty() {
             self.status = "No file name given".to_string();
+            return;
+        }
+        if let Some(secondary) = self.pending_browser_secondary.take() {
+            let command = self.file_dialog_name.trim().to_string();
+            if secondary {
+                self.secondary_browser = Some(command.clone());
+                self.status = format!("secondary browser: {command}");
+            } else {
+                self.primary_browser = Some(command.clone());
+                self.status = format!("primary browser: {command}");
+            }
+            self.show_file_dialog = false;
             return;
         }
         let path = self.file_dialog_dir.join(self.file_dialog_name.trim());

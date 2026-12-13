@@ -53,6 +53,10 @@ struct WorkspaceSnapshot {
     snap_to_grid: bool,
     snap_to_objects: bool,
     infinite_canvas: bool,
+    #[serde(default)]
+    primary_browser: Option<String>,
+    #[serde(default)]
+    secondary_browser: Option<String>,
     documents: Vec<Document>,
     active_doc: usize,
 }
@@ -119,6 +123,8 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.snap_to_grid = snap.snap_to_grid;
     app.snap_to_objects = snap.snap_to_objects;
     app.infinite_canvas = snap.infinite_canvas;
+    app.primary_browser = snap.primary_browser.clone();
+    app.secondary_browser = snap.secondary_browser.clone();
     app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
@@ -168,6 +174,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        primary_browser: app.primary_browser.clone(),
+        secondary_browser: app.secondary_browser.clone(),
         documents: Vec::new(),
         active_doc: 0,
     })
@@ -194,6 +202,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        primary_browser: app.primary_browser.clone(),
+        secondary_browser: app.secondary_browser.clone(),
         documents,
         active_doc,
     })
@@ -228,6 +238,8 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        primary_browser: app.primary_browser.clone(),
+        secondary_browser: app.secondary_browser.clone(),
         documents: Vec::new(),
         active_doc: 0,
     })

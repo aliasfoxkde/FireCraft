@@ -857,6 +857,12 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Preview in Browser", "F12") {
         app.preview_in_browser();
     }
+    if nav.row(ui, p, true, "Set Primary Browser…", "") {
+        app.begin_browser_command_dialog(false);
+    }
+    if nav.row(ui, p, true, "Set Secondary Browser…", "") {
+        app.begin_browser_command_dialog(true);
+    }
     ui.separator();
     if nav.row(ui, p, true, "Page Setup…", "") {
         app.show_page_setup_dialog = true;

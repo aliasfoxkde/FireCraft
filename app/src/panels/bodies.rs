@@ -1122,6 +1122,11 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.label(RichText::new(h_str).small());
             ui.end_row();
         });
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Zoom:").small().color(p.text_dim));
+        ui.label(RichText::new(format!("{:.0}%", app.doc().zoom * 100.0)).small());
+    });
 }
 
 pub(super) fn small_icon_cell(
