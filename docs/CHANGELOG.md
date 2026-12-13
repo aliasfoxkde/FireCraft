@@ -1475,6 +1475,12 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: toggle Page Setup and close Welcome through the UI (ac25bf0b)
+- **app**: exercise the canvas-size cancel and About close paths (8aada6ec)
+- **app**: toggle HTML Setup options through the UI (59af9347)
+- **app**: create a document through the New Document dialog (9b8d5dc5)
+- **app**: click a preferences checkbox through the UI (266f8319)
+- **app**: click real widgets through the accessibility tree (56436464)
 - **app**: use slice as_chunks and struct update in AT-10 helpers (bdbf912b)
 - **app**: verify subselection path-node editing (97f543e9)
 - **app**: verify scale and the optimize quality setting (33ca534e)
@@ -1535,6 +1541,7 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **docs**: regenerate CHANGELOG after the final CI run (ad043499)
 - **docs**: regenerate CHANGELOG after the instance-effect commit (8bc566ad)
 - **app**: add capture states for AI chat, theme, MCP and unsaved changes (3c98b5fe)
 - **app**: add screenshot states for the remaining dialogs (d0b967fa)
