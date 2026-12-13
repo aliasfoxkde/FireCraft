@@ -36,6 +36,46 @@ pub const MENU_TITLES: [(&str, usize); 10] = [
     ("Help", 0),     // Alt+H (underline 'H')
 ];
 
+/// Builds the support-ticket markdown, including the environment block.
+pub(crate) fn format_support_ticket(
+    summary: &str,
+    steps: &str,
+    expected: &str,
+    actual: &str,
+    build: &str,
+    os: &str,
+    window: &str,
+) -> String {
+    format!(
+        "## Summary\n{summary}\n\n## Steps to reproduce\n{steps}\n\n## Expected result\n{expected}\n\n## Actual result\n{actual}\n\n## Environment\n- OS: {os}\n- Build: {build}\n- Window: {window}\n\n## Attachments\n- [ ] Screenshot of the issue\n"
+    )
+}
+
+/// One persisted text field of the support-ticket form.
+fn ticket_field(ui: &mut Ui, key: &str, label: &str, multiline: bool) -> String {
+    let id = egui::Id::unique(key);
+    let mut value = ui
+        .ctx()
+        .data(|d| d.get_temp::<String>(id).unwrap_or_default());
+    ui.label(
+        egui::RichText::new(label)
+            .small()
+            .color(ui.visuals().weak_text_color()),
+    );
+    if multiline {
+        ui.add(
+            egui::TextEdit::multiline(&mut value)
+                .desired_rows(3)
+                .desired_width(f32::INFINITY),
+        );
+    } else {
+        ui.add(egui::TextEdit::singleline(&mut value).desired_width(f32::INFINITY));
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, value.clone()));
+    ui.add_space(4.0);
+    value
+}
+
 fn is_compact_header(available_width: f32) -> bool {
     available_width < 1220.0
 }
@@ -282,6 +322,67 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             });
         ui.ctx().data_mut(|d| d.insert_temp(snap_id, show_snap));
     }
+    let ticket_id = egui::Id::unique("support_ticket_popup");
+    let mut show_ticket = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(ticket_id).unwrap_or(false));
+    if show_ticket {
+        egui::Window::new("Support Ticket")
+            .open(&mut show_ticket)
+            .collapsible(false)
+            .resizable(true)
+            .default_width(520.0)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .show(&app.ctx, |ui| {
+                ui.label(
+                    egui::RichText::new(
+                        "Describe the issue, then copy the ticket into a new issue.",
+                    )
+                    .small()
+                    .color(app.palette.text_dim),
+                );
+                ui.separator();
+                let summary = ticket_field(ui, "ticket_summary", "Summary", false);
+                let steps = ticket_field(ui, "ticket_steps", "Steps to reproduce", true);
+                let expected = ticket_field(ui, "ticket_expected", "Expected result", true);
+                let actual = ticket_field(ui, "ticket_actual", "Actual result", true);
+                ui.separator();
+                let os = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+                let build = crate::product_copy::display_version();
+                let window = format!(
+                    "{:.0}x{:.0}",
+                    ui.ctx().content_rect().width(),
+                    ui.ctx().content_rect().height()
+                );
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Environment: {os} - build {build} - window {window}"
+                    ))
+                    .small()
+                    .color(app.palette.text_dim),
+                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Copy Ticket").clicked() {
+                        let ticket = format_support_ticket(
+                            &summary, &steps, &expected, &actual, &build, &os, &window,
+                        );
+                        app.ctx.copy_text(ticket);
+                        app.status = "Support ticket copied to the clipboard".to_string();
+                    }
+                    ui.hyperlink_to(
+                        "Open the issue tracker",
+                        "https://github.com/aliasfoxkde/FireCraft/issues/new",
+                    );
+                });
+                ui.label(
+                    egui::RichText::new("Attach a screenshot of the issue when possible.")
+                        .small()
+                        .color(app.palette.text_dim),
+                );
+            });
+        ui.ctx().data_mut(|d| d.insert_temp(ticket_id, show_ticket));
+    }
     let mut menu_anchors: [Pos2; 10] = [Pos2::ZERO; 10];
     let mut menu_rects: [Rect; 10] = [Rect::NOTHING; 10];
 
@@ -484,6 +585,14 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
         if !compact_header {
             ui.separator();
+            if ui
+                .add(egui::Button::new(egui::RichText::new("?").strong()).small())
+                .on_hover_text("Report an issue / create a support ticket")
+                .clicked()
+            {
+                ui.ctx()
+                    .data_mut(|d| d.insert_temp(egui::Id::unique("support_ticket_popup"), true));
+            }
             if crate::canvas::tool_button(
                 ui,
                 crate::icons::Icon::Swap,
@@ -858,6 +967,9 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Open…", "Ctrl+O") {
         app.begin_file_dialog(FileMode::Open);
     }
+    // Keep the CS6 menu position visible for parity, but do not imply that the
+    // separate Bridge application is integrated.
+    nav.row(ui, p, false, "Browse in Bridge… (not available)", "");
     ui.menu_button("Open Recent", |ui| {
         if app.recent_files.is_empty() {
             ui.label(
@@ -880,9 +992,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
         }
     });
-    // Keep the CS6 menu position visible for parity, but do not imply that the
-    // separate Bridge application is integrated.
-    nav.row(ui, p, false, "Browse in Bridge… (not available)", "");
+    nav.row(ui, p, false, "Scan… (no scanner support)", "");
     ui.separator();
     if nav.row(ui, p, true, "Close", "Ctrl+W") {
         app.request_close_active_tab();
@@ -898,14 +1008,10 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Save As…", "Ctrl+Shift+S") {
         app.begin_file_dialog(FileMode::Save);
     }
-    if nav.row(ui, p, true, "Save a Copy…", "") {
-        let prev_path = app.current_path.clone();
-        app.begin_file_dialog(FileMode::Export);
-        app.current_path = prev_path;
-    }
     if nav.row(ui, p, true, "Save All", "") {
         app.save_all_documents();
     }
+    nav.row(ui, p, false, "Save As Template… (not available)", "");
     if nav.row(ui, p, app.current_path.is_some(), "Revert", "") {
         app.revert_active_document();
     }
@@ -919,17 +1025,11 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Image Preview…", "Ctrl+Shift+X") {
         app.open_image_preview_dialog();
     }
-    if nav.row(ui, p, true, "Image Preview (4-Up)…", "") {
-        app.view_mode = CanvasViewMode::FourUp;
-        app.status = "4-Up Image Preview enabled".to_string();
-    }
-    if nav.row(ui, p, true, "Export HTML5 + CSS…", "") {
-        app.begin_file_dialog(FileMode::Export);
-        app.file_dialog_name = format!("index{}", app.html_setup.extension);
-    }
-    if nav.row(ui, p, true, "HTML Setup…", "") {
-        app.show_html_setup_dialog = true;
-    }
+    nav.row(ui, p, false, "Send to E-mail… (no mail client)", "");
+    nav.row(ui, p, false, "Update HTML… (not available)", "");
+    nav.row(ui, p, false, "File Info… (not available)", "");
+    nav.row(ui, p, false, "Export Wizard… (not available)", "");
+    nav.row(ui, p, false, "Batch Process… (not available)", "");
     if nav.row(ui, p, true, "Preview in Browser", "F12") {
         app.preview_in_browser();
     }
@@ -940,8 +1040,24 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Print…", "") {
         app.print_document();
     }
+    if nav.row(ui, p, true, "HTML Setup…", "") {
+        app.show_html_setup_dialog = true;
+    }
     ui.separator();
-    if nav.row(ui, p, true, "Batch Process / MCP Console…", "") {
+    if nav.row(ui, p, true, "Save a Copy…", "") {
+        let prev_path = app.current_path.clone();
+        app.begin_file_dialog(FileMode::Export);
+        app.current_path = prev_path;
+    }
+    if nav.row(ui, p, true, "Image Preview (4-Up)…", "") {
+        app.view_mode = CanvasViewMode::FourUp;
+        app.status = "4-Up Image Preview enabled".to_string();
+    }
+    if nav.row(ui, p, true, "Export HTML5 + CSS…", "") {
+        app.begin_file_dialog(FileMode::Export);
+        app.file_dialog_name = format!("index{}", app.html_setup.extension);
+    }
+    if nav.row(ui, p, true, "MCP Console…", "") {
         app.show_mcp_dialog = true;
     }
     if nav.row(ui, p, true, "Canvas Size…", "") {

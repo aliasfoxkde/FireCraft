@@ -21,13 +21,12 @@ fn git(args: &[&str]) -> Option<String> {
 }
 
 fn main() {
+    // Always re-stamp: the commit count changes without .git/HEAD changing, so a
+    // rerun-if-changed gate would keep serving a stale patch number.
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=../.git/HEAD");
-    println!("cargo:rerun-if-changed=../.git/refs/tags");
 
-    let total = git(&["rev-list", "--count", "HEAD"]).unwrap_or_else(|| "0".to_string());
-    let patch = git(&["describe", "--tags", "--abbrev=0"])
-        .and_then(|tag| git(&["rev-list", "--count", &format!("{tag}..HEAD")]))
-        .unwrap_or(total);
+    // Total commit count is monotonic, unlike "commits since the last tag" which
+    // can go down when a tagged release branch is merged in.
+    let patch = git(&["rev-list", "--count", "HEAD"]).unwrap_or_else(|| "0".to_string());
     println!("cargo:rustc-env=FIRECRAFT_PATCH={patch}");
 }

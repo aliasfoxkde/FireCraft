@@ -599,6 +599,23 @@ fn offset_polygon_leaves_degenerate_contours_alone() {
 }
 
 #[test]
+fn support_ticket_template_includes_environment_metadata() {
+    let ticket = crate::menus::format_support_ticket(
+        "Crash on export",
+        "1. Open a document\n2. Export",
+        "No crash",
+        "Panic",
+        "synthetic-build-1234",
+        "windows x86_64",
+        "1920x1080",
+    );
+    assert!(ticket.contains("## Summary\nCrash on export"));
+    assert!(ticket.contains("Build: synthetic-build-1234"));
+    assert!(ticket.contains("OS: windows x86_64"));
+    assert!(ticket.contains("Screenshot"));
+}
+
+#[test]
 fn nine_slice_splits_preserve_corners_and_clamp() {
     let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
     assert!((x[1] - 0.1).abs() < 1e-4);
