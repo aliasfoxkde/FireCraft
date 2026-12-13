@@ -16,6 +16,8 @@ pub(crate) enum Shortcut {
     Redo,
     RepeatLastAction,
     RepeatFilter,
+    RotateCw,
+    RotateCcw,
     Save,
     SaveAs,
     New,
@@ -338,6 +340,8 @@ pub(super) fn shortcuts_with_deferred_close(
                         // View & Magnification
                         (Key::Num0, true, _, false) => Some(Shortcut::FitWindow),
                         (Key::Insert, false, false, false) => Some(Shortcut::FitWindow),
+                        (Key::Num9, true, false, false) => Some(Shortcut::RotateCw),
+                        (Key::Num7, true, false, false) => Some(Shortcut::RotateCcw),
                         (Key::Num1, true, false, false) => Some(Shortcut::ZoomTo(1.0)),
                         (Key::Num2, true, false, false) => Some(Shortcut::ZoomTo(2.0)),
                         (Key::Num5, true, false, false) => Some(Shortcut::ZoomTo(0.5)),
@@ -476,6 +480,8 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Redo) => app.redo_action(),
         Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
         Some(Shortcut::RepeatFilter) => app.repeat_last_filter(),
+        Some(Shortcut::RotateCw) => app.rotate_90(),
+        Some(Shortcut::RotateCcw) => app.rotate_ccw_90(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -738,6 +744,20 @@ mod shortcut_text_tests {
             app.doc().page().layers[0].objects[0].effects.len(),
             1,
             "Ctrl+Alt+Shift+X must repeat the last filter"
+        );
+
+        // Ctrl+9 rotates the selection 90° CW.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        app.set_selected_bounds(Vec2::ZERO, Vec2::new(20.0, 10.0));
+        press(&mut app, egui::Key::Num9, egui::Modifiers::CTRL);
+        let size = app.doc().page().layers[0].objects[0]
+            .bounds()
+            .map(|(lo, hi)| hi - lo)
+            .unwrap_or_default();
+        assert!(
+            (size.x - 10.0).abs() < 0.5 && (size.y - 20.0).abs() < 0.5,
+            "Ctrl+9 must rotate 90 CW, got {size:?}"
         );
     }
 
