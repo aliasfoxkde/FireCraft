@@ -148,21 +148,14 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         });
                         row.response.context_menu(|ui| {
                             if ui.button("Duplicate Page").clicked() {
-                                app.doc_mut().current_page = i;
-                                let page = app.doc().page().clone();
-                                let mut new_page = page.clone();
-                                new_page.name = format!("{} copy", page.name);
-                                app.doc_mut().pages.push(new_page);
-                                let last = app.doc().pages.len() - 1;
-                                app.doc_mut().current_page = last;
+                                app.duplicate_page(i);
                                 ui.close();
                             }
                             if ui
                                 .add_enabled(count > 1, egui::Button::new("Delete Page"))
                                 .clicked()
                             {
-                                app.doc_mut().pages.remove(i);
-                                app.doc_mut().current_page = i.saturating_sub(1);
+                                app.delete_page(i);
                                 ui.close();
                             }
                         });
@@ -181,8 +174,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         && count > 1
                     {
                         let cur = app.doc().current_page;
-                        app.doc_mut().pages.remove(cur);
-                        app.doc_mut().current_page = cur.saturating_sub(1);
+                        app.delete_page(cur);
                     }
                     if small_icon_cell(ui, p, icons::Icon::New, true, "New Page").clicked() {
                         app.add_page();
@@ -191,11 +183,8 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .clicked()
                         && count > 0
                     {
-                        let page = app.doc().page().clone();
-                        let mut new_page = page.clone();
-                        new_page.name = format!("{} copy", page.name);
-                        app.doc_mut().pages.push(new_page);
-                        app.doc_mut().current_page = app.doc_mut().pages.len() - 1;
+                        let cur = app.doc().current_page;
+                        app.duplicate_page(cur);
                     }
                 });
             });
@@ -284,14 +273,17 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 if ui.small_button("Tween 3x").clicked() {
                     app.tween_selected_across_states();
                 }
-                if ui
-                    .small_button(if app.anim_playing {
-                        "■ Stop"
-                    } else {
-                        "▶ Play"
-                    })
-                    .clicked()
-                {
+                let play_icon = if app.anim_playing {
+                    icons::Icon::StatePause
+                } else {
+                    icons::Icon::StatePlay
+                };
+                let play_tip = if app.anim_playing {
+                    "Stop animation"
+                } else {
+                    "Play animation"
+                };
+                if small_icon_cell(ui, p, play_icon, true, play_tip).clicked() {
                     app.anim_playing = !app.anim_playing;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
