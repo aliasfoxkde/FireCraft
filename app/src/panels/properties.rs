@@ -1583,7 +1583,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 ui.separator();
                 if matches!(
                     app.tool,
-                    Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Smudge
+                    Tool::Brush
+                        | Tool::Pencil
+                        | Tool::Eraser
+                        | Tool::Stamp
+                        | Tool::Smudge
+                        | Tool::Blur
+                        | Tool::Sharpen
+                        | Tool::Dodge
+                        | Tool::Burn
                 ) {
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
@@ -1639,7 +1647,16 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         }
-                        if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Smudge) {
+                        if matches!(
+                            app.tool,
+                            Tool::Brush
+                                | Tool::Eraser
+                                | Tool::Smudge
+                                | Tool::Blur
+                                | Tool::Sharpen
+                                | Tool::Dodge
+                                | Tool::Burn
+                        ) {
                             let shape = if app.tool == Tool::Eraser {
                                 &mut app.eraser_shape
                             } else {

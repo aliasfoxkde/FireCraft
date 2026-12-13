@@ -4438,7 +4438,8 @@ impl FireCraft {
                                     for (index, point) in outline.iter().enumerate() {
                                         x_targets.push(point.x);
                                         y_targets.push(point.y);
-                                        if let Some(next) = outline.get((index + 1) % outline.len()) {
+                                        if let Some(next) = outline.get((index + 1) % outline.len())
+                                        {
                                             x_targets.push((point.x + next.x) * 0.5);
                                             y_targets.push((point.y + next.y) * 0.5);
                                         }
