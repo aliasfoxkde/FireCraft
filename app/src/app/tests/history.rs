@@ -222,3 +222,17 @@ fn slice_behaviors_live_on_slice_object_with_undo() {
     };
     assert_eq!(count_after_undo, 0);
 }
+
+#[test]
+fn opacity_edits_are_undoable() {
+    let mut app = DocumentFixture::new().rect().selected().build();
+    let before = app.selected_object().expect("rect").opacity;
+    app.set_selected_opacity(0.25);
+    assert_eq!(app.selected_object().expect("rect").opacity, 0.25);
+    app.undo_action();
+    assert_eq!(
+        app.selected_object().expect("rect").opacity,
+        before,
+        "undo restores the opacity"
+    );
+}

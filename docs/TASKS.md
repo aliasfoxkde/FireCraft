@@ -48,6 +48,7 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [x] **HC-22** Stuck drags: releasing the pointer outside the canvas left `app.drag` active; the next press then cancelled the gesture and restored the pre-drag snapshot, so objects snapped back to where they started. The release now finishes the gesture at its last position. Harness test: press inside, leave the canvas, release, and the move is kept.
 - [x] **HC-23** Text scaling: `Obj::set_bounds` for text only read the new height, so dragging a side handle (horizontal only) was a silent no-op. The font size now scales from whichever axis changed more, and a harness test drags the right-center handle and sees the size grow.
 - [x] **HC-24** Page undo: `Snapshot` stored only the current page, so page add/delete/duplicate could not be undone. It now carries every page; `add_page` and the new `delete_page`/`duplicate_page` push undo, and the Pages panel calls them. Test: add, duplicate and delete each undo back to the original page count.
+- [x] **HC-25** Opacity undo: `set_selected_opacity` mutated the selection without pushing undo (unlike blend mode), so opacity edits could not be undone. It now pushes "Change Opacity", pinned by a history test.
 - Remaining elsewhere: the other parity partial/missing rows and CT-40/41/43–51 in the consolidation ledger.
 
 ## Open GitHub Issues (Tracked)

@@ -2424,6 +2424,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_opacity(&mut self, opacity: f32) {
+        self.push_undo("Change Opacity");
         self.with_selection_mut(|obj| obj.opacity = opacity.clamp(0.0, 1.0));
     }
 
