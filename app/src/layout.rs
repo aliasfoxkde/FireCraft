@@ -11,7 +11,7 @@ use crate::menus;
 use crate::panels;
 use crate::theme;
 
-use eframe::egui::{self, RichText, Sense, Ui, Vec2};
+use eframe::egui::{self, RichText, Sense, Stroke, Ui, Vec2};
 
 mod chrome;
 
@@ -1933,6 +1933,19 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
                 RichText::new(format!("X: {:.0}, Y: {:.0}", pos.x, pos.y))
                     .small()
                     .color(app.palette.text_dim),
+            );
+        }
+
+        // Cursor color swatch from the composed raster.
+        if let Some(color) = app.cursor_color {
+            ui.separator();
+            let (sw, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+            ui.painter().rect_filled(sw, 0.0, color);
+            ui.painter().rect_stroke(
+                sw,
+                0.0,
+                Stroke::new(0.8, app.palette.stroke),
+                egui::StrokeKind::Middle,
             );
         }
 

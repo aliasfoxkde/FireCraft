@@ -1127,6 +1127,23 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
         ui.label(RichText::new("Zoom:").small().color(p.text_dim));
         ui.label(RichText::new(format!("{:.0}%", app.doc().zoom * 100.0)).small());
     });
+
+    // Cursor color swatch from the composed raster.
+    if let Some(color) = app.cursor_color {
+        ui.add_space(2.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Cursor:").small().color(p.text_dim));
+            let (sw, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
+            ui.painter().rect_filled(sw, 0.0, color);
+            ui.painter().rect_stroke(
+                sw,
+                0.0,
+                Stroke::new(0.8, p.stroke),
+                egui::StrokeKind::Middle,
+            );
+            ui.label(RichText::new(colors::hex_of(color)).small());
+        });
+    }
 }
 
 pub(super) fn small_icon_cell(

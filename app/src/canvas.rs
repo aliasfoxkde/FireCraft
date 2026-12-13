@@ -1632,6 +1632,13 @@ fn render_viewport(
         clip_vp.with_clip_rect(page_rect.intersect(viewport_rect))
     };
     draw_page(&clip, app, origin, zoom, preview_mode, god_view);
+
+    // Sample the composed color under the cursor for the Info panel and status bar.
+    if let (Some(pos), Some(raster)) = (app.cursor_doc_pos, app.raster_cpu.as_ref()) {
+        app.cursor_color = sample_raster_pixel(&raster.pixels, raster.width, raster.height, pos);
+    } else {
+        app.cursor_color = None;
+    }
     if god_view {
         // Keep the page usable as an export artifact: dotted bounds, subtle page wash, and a
         // compact legend. The wash is a border only; the interior remains the page color.
@@ -2141,10 +2148,15 @@ fn draw_page(
         }
         let rgba = crate::formats::rasterize(&comp_doc);
         let (w, h) = rgba.dimensions();
+        app.raster_cpu = Some(RasterCpuCache {
+            pixels: rgba.into_raw(),
+            width: w as usize,
+            height: h as usize,
+        });
         if let Some(tex) = FireCraft::bitmap_texture(
             &app.ctx,
             &mut app.textures,
-            rgba.as_raw(),
+            &app.raster_cpu.as_ref().unwrap().pixels,
             Vec2::new(w as f32, h as f32),
         ) {
             let page_rect = Rect::from_min_size(
@@ -3268,6 +3280,51 @@ pub fn tool_button(
 
 /// Bitmap texture identity follows pixel content, not a per-frame clone or mutable object slot.
 pub type TextureCache = std::collections::HashMap<(u64, usize, usize), TextureHandle>;
+
+/// The composed CPU pixels behind the cached blend raster, kept beside the
+/// texture so the Info panel can sample the color under the cursor.
+pub struct RasterCpuCache {
+    /// Premultiplied RGBA pixels, row-major.
+    pub pixels: Vec<u8>,
+    pub width: usize,
+    pub height: usize,
+}
+
+/// Sample a premultiplied RGBA raster at a document-space point. The
+/// compositor stores premultiplied alpha, so the color is unmultiplied
+/// for display.
+pub fn sample_raster_pixel(
+    pixels: &[u8],
+    width: usize,
+    height: usize,
+    pos: Vec2,
+) -> Option<Color32> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let x = pos.x.floor();
+    let y = pos.y.floor();
+    if x < 0.0 || y < 0.0 {
+        return None;
+    }
+    let (x, y) = (x as usize, y as usize);
+    if x >= width || y >= height {
+        return None;
+    }
+    let index = (y * width + x) * 4;
+    let px = pixels.get(index..index + 4)?;
+    let alpha = px[3];
+    if alpha == 0 {
+        return Some(Color32::TRANSPARENT);
+    }
+    let unmultiply = |channel: u8| ((u16::from(channel) * 255) / u16::from(alpha)).min(255) as u8;
+    Some(Color32::from_rgba_unmultiplied(
+        unmultiply(px[0]),
+        unmultiply(px[1]),
+        unmultiply(px[2]),
+        alpha,
+    ))
+}
 
 #[cfg(test)]
 #[path = "canvas/tests.rs"]

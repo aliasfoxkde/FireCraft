@@ -1,7 +1,7 @@
 //! The application state, tool & pointer interaction, live effects,
 //! multi-document tab controller, and editing commands.
 
-use crate::canvas::{self, TextureCache};
+use crate::canvas::{self, RasterCpuCache, TextureCache};
 use crate::colors;
 use crate::constants;
 use crate::demo;
@@ -625,6 +625,10 @@ pub struct FireCraft {
     pub inline_text_edit_obj: Option<usize>,
     pub smart_guides_lines: Vec<(Vec2, Vec2)>,
     pub textures: TextureCache,
+    /// The composed CPU pixels behind the cached blend raster, kept beside
+    /// the texture so the Info panel can sample the color under the cursor.
+    /// `None` when the last frame drew no blend raster.
+    pub raster_cpu: Option<RasterCpuCache>,
     pub logo_tex: Option<egui::TextureHandle>,
     pub frames: u32,
     pub screenshot_path: Option<String>,
@@ -651,6 +655,10 @@ pub struct FireCraft {
     pub viewport_preset_initialized: bool,
     pub last_viewport_size: Option<Vec2>,
     pub cursor_doc_pos: Option<Vec2>,
+    /// The composed color under `cursor_doc_pos`, sampled from the last
+    /// frame's blend raster. `None` when no raster was drawn or the cursor
+    /// is outside the page.
+    pub cursor_color: Option<Color32>,
     pub brush_size: f32,
     /// Soft edge width as a fraction of the brush radius (0 = hard edge).
     pub brush_feather: f32,
@@ -899,6 +907,7 @@ impl FireCraft {
             inline_text_edit_obj: None,
             smart_guides_lines: Vec::new(),
             textures: TextureCache::new(),
+            raster_cpu: None,
             logo_tex: None,
             frames: 0,
             screenshot_path,
@@ -926,6 +935,7 @@ impl FireCraft {
             alt_hand_pan: false,
             canvas_size: Vec2::new(980.0, 660.0),
             cursor_doc_pos: None,
+            cursor_color: None,
             brush_size: constants::BRUSH_SIZE_DEFAULT,
             brush_feather: 0.25,
             brush_opacity: 1.0,

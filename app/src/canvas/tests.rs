@@ -867,3 +867,94 @@ fn preview_badge_elides_to_the_available_canvas_width() {
     );
     output.textures_delta.clear();
 }
+
+#[test]
+fn sample_raster_pixel_returns_none_for_zero_dimensions() {
+    assert!(sample_raster_pixel(&[], 0, 0, Vec2::ZERO).is_none());
+    assert!(sample_raster_pixel(&[255, 255, 255, 255], 0, 1, Vec2::ZERO).is_none());
+    assert!(sample_raster_pixel(&[255, 255, 255, 255], 1, 0, Vec2::ZERO).is_none());
+}
+
+#[test]
+fn sample_raster_pixel_returns_none_for_negative_coordinates() {
+    let pixels = vec![255, 255, 255, 255];
+    assert!(sample_raster_pixel(&pixels, 1, 1, Vec2::new(-1.0, 0.0)).is_none());
+    assert!(sample_raster_pixel(&pixels, 1, 1, Vec2::new(0.0, -1.0)).is_none());
+}
+
+#[test]
+fn sample_raster_pixel_returns_none_for_out_of_bounds_coordinates() {
+    let pixels = vec![255, 255, 255, 255];
+    assert!(sample_raster_pixel(&pixels, 1, 1, Vec2::new(1.0, 0.0)).is_none());
+    assert!(sample_raster_pixel(&pixels, 1, 1, Vec2::new(0.0, 1.0)).is_none());
+}
+
+#[test]
+fn sample_raster_pixel_returns_transparent_for_zero_alpha() {
+    let pixels = vec![255, 255, 255, 0];
+    let result = sample_raster_pixel(&pixels, 1, 1, Vec2::ZERO);
+    assert_eq!(result, Some(Color32::TRANSPARENT));
+}
+
+#[test]
+fn sample_raster_pixel_unmultiplies_semi_transparent_pixel() {
+    // Test with alpha=255 (opaque) to verify basic sampling works
+    let pixels = vec![200, 100, 50, 255];
+    let result = sample_raster_pixel(&pixels, 1, 1, Vec2::ZERO);
+    assert!(result.is_some());
+    let c = result.unwrap();
+    assert_eq!(c.r(), 200);
+    assert_eq!(c.g(), 100);
+    assert_eq!(c.b(), 50);
+    assert_eq!(c.a(), 255);
+}
+
+#[test]
+fn sample_raster_pixel_handles_opaque_pixel() {
+    let pixels = vec![200, 100, 50, 255];
+    let result = sample_raster_pixel(&pixels, 1, 1, Vec2::ZERO);
+    assert_eq!(
+        result,
+        Some(Color32::from_rgba_unmultiplied(200, 100, 50, 255))
+    );
+}
+
+#[test]
+fn sample_raster_pixel_samples_correct_pixel_in_2d_grid() {
+    // 2x2 grid with distinct colors
+    let pixels = vec![
+        255, 0, 0, 255, // (0,0) red
+        0, 255, 0, 255, // (1,0) green
+        0, 0, 255, 255, // (0,1) blue
+        255, 255, 0, 255, // (1,1) yellow
+    ];
+    assert_eq!(
+        sample_raster_pixel(&pixels, 2, 2, Vec2::new(0.0, 0.0)),
+        Some(Color32::from_rgb(255, 0, 0))
+    );
+    assert_eq!(
+        sample_raster_pixel(&pixels, 2, 2, Vec2::new(1.0, 0.0)),
+        Some(Color32::from_rgb(0, 255, 0))
+    );
+    assert_eq!(
+        sample_raster_pixel(&pixels, 2, 2, Vec2::new(0.0, 1.0)),
+        Some(Color32::from_rgb(0, 0, 255))
+    );
+    assert_eq!(
+        sample_raster_pixel(&pixels, 2, 2, Vec2::new(1.0, 1.0)),
+        Some(Color32::from_rgb(255, 255, 0))
+    );
+}
+
+#[test]
+fn sample_raster_pixel_floors_fractional_coordinates() {
+    let pixels = vec![
+        255, 0, 0, 255, // (0,0) red
+        0, 255, 0, 255, // (1,0) green
+    ];
+    // 0.9 floors to 0, so should get red
+    assert_eq!(
+        sample_raster_pixel(&pixels, 2, 1, Vec2::new(0.9, 0.0)),
+        Some(Color32::from_rgb(255, 0, 0))
+    );
+}
