@@ -226,7 +226,7 @@ P2 (polish):
 |---|---|
 | Widget hit targets / padding / icon consistency | PARTIAL |
 | Path-panel buttons map to the same or wrong actions | PARTIAL | Audited every PathPanel icon -> action: Align H/V correctly pass true/false, Round/Fillet share `round_selected_path_points` with different radii (no separate fillet geometry exists), Open/Closed are an intentional toggle pair. Fixed: Hard Edge used to clear *all* live effects - it now removes only the feather/blur (`remove_selected_feather`, test `hard_edge_removes_only_the_feather_effect`); Anti-Alias is now disabled with an "always on" tooltip instead of being a no-op. A true CS6 fillet (tangent arc) is still missing. |
-| Model-discovery caching | OPEN |
+| Model-discovery caching | DONE (`2207f44`) - `app/src/ai_models.rs`: provider-aware models URL, defensive parsing (both shapes, sorted/deduped/capped), cache keyed by endpoint + hashed key (the secret is never stored), wired to the AI settings dialog |
 | MCP JSON parser | DONE | Hand-rolled scanner replaced with serde_json (recursive key lookup keeps the old any-depth reach); regression test `json_helpers_handle_nested_and_escaped_values`; the MCP export integration test now sends valid, escaped JSON instead of relying on lenient scanning |
 | API token hardening | DONE (per ledger) |
 
