@@ -2398,6 +2398,15 @@ fn draw_obj(
                     c.a(),
                 );
             }
+            if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
+                // Preview parity with the raster path: dark becomes opaque
+                // black. (Noise/sharpen/find-edges/motion are raster-only
+                // kernels; they apply in export and bitmap flattening.)
+                let lum =
+                    0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b());
+                let a = ((255.0 - lum) * f32::from(c.a()) / 255.0).round() as u8;
+                c = Color32::from_rgba_unmultiplied(0, 0, 0, a);
+            }
         }
         c
     };

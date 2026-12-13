@@ -1355,6 +1355,73 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                             )
                                                                             .changed();
                                                                     }
+                                                                    LiveEffect::AddNoise {
+                                                                        amount,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    amount,
+                                                                                    0.0..=1.0,
+                                                                                )
+                                                                                .text("Amount"),
+                                                                            )
+                                                                            .changed();
+                                                                    }
+                                                                    LiveEffect::Sharpen {
+                                                                        amount,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    amount,
+                                                                                    0.0..=4.0,
+                                                                                )
+                                                                                .text("Amount"),
+                                                                            )
+                                                                            .changed();
+                                                                    }
+                                                                    LiveEffect::MotionBlur {
+                                                                        length,
+                                                                        angle_deg,
+                                                                        ..
+                                                                    } => {
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    length,
+                                                                                    1.0..=64.0,
+                                                                                )
+                                                                                .text("Length"),
+                                                                            )
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .add(
+                                                                                egui::Slider::new(
+                                                                                    angle_deg,
+                                                                                    0.0..=360.0,
+                                                                                )
+                                                                                .text("Angle"),
+                                                                            )
+                                                                            .changed();
+                                                                    }
+                                                                    LiveEffect::Median { .. }
+                                                                    | LiveEffect::FindEdges {
+                                                                        ..
+                                                                    }
+                                                                    | LiveEffect::ConvertToAlpha {
+                                                                        ..
+                                                                    } => {
+                                                                        ui.label(
+                                                                            RichText::new(
+                                                                                "No parameters",
+                                                                            )
+                                                                            .small()
+                                                                            .color(p.text_dim),
+                                                                        );
+                                                                    }
                                                                     LiveEffect::MaskGroup {
                                                                         enabled,
                                                                         luminance,

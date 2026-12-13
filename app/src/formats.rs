@@ -885,12 +885,19 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                     LiveEffect::ColorAdjust { enabled: true, .. }
                         | LiveEffect::Levels { enabled: true, .. }
                         | LiveEffect::Curves { enabled: true, .. }
+                        | LiveEffect::AddNoise { enabled: true, .. }
+                        | LiveEffect::Median { enabled: true, .. }
+                        | LiveEffect::Sharpen { enabled: true, .. }
+                        | LiveEffect::FindEdges { enabled: true, .. }
+                        | LiveEffect::ConvertToAlpha { enabled: true, .. }
+                        | LiveEffect::MotionBlur { enabled: true, .. }
                 )
             });
             if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
                 draw_obj(&mut img, obj, combined_alpha);
             } else {
                 let mut temp = image::RgbaImage::from_pixel(w, h, image::Rgba([0, 0, 0, 0]));
+                let tw = temp.width();
                 draw_obj(&mut temp, obj, combined_alpha);
                 if has_color_adjust {
                     for eff in &obj.effects {
@@ -955,6 +962,37 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                                 px[1] = lut[px[1] as usize];
                                 px[2] = lut[px[2] as usize];
                             }
+                        }
+                        if let LiveEffect::AddNoise {
+                            amount,
+                            enabled: true,
+                        } = eff
+                        {
+                            LiveEffect::apply_add_noise(&mut *temp, tw, *amount);
+                        }
+                        if let LiveEffect::Median { enabled: true } = eff {
+                            LiveEffect::apply_median(&mut *temp, tw);
+                        }
+                        if let LiveEffect::Sharpen {
+                            amount,
+                            enabled: true,
+                        } = eff
+                        {
+                            LiveEffect::apply_sharpen(&mut *temp, tw, *amount);
+                        }
+                        if let LiveEffect::FindEdges { enabled: true } = eff {
+                            LiveEffect::apply_find_edges(&mut *temp, tw);
+                        }
+                        if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
+                            LiveEffect::apply_convert_to_alpha(&mut *temp);
+                        }
+                        if let LiveEffect::MotionBlur {
+                            length,
+                            angle_deg,
+                            enabled: true,
+                        } = eff
+                        {
+                            LiveEffect::apply_motion_blur(&mut *temp, tw, *length, *angle_deg);
                         }
                     }
                 }

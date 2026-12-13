@@ -2218,6 +2218,14 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 });
                 ui.close();
             }
+            if ui.button("Motion Blur").clicked() {
+                app.add_live_effect(LiveEffect::MotionBlur {
+                    length: 8.0,
+                    angle_deg: 0.0,
+                    enabled: true,
+                });
+                ui.close();
+            }
             if ui.button("Box Blur (Bitmap)").clicked() {
                 app.run_bitmap_filter(Tool::Blur);
                 ui.close();
@@ -2225,15 +2233,38 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         });
         nav.submenu(ui, p, app.frames as u64, "Noise", |ui, _nav| {
             ui.set_min_width(180.0);
-            ui.add_enabled(false, egui::Button::new("Add Noise…"));
+            if ui.button("Add Noise…").clicked() {
+                app.add_live_effect(LiveEffect::AddNoise {
+                    amount: 0.25,
+                    enabled: true,
+                });
+                ui.close();
+            }
+            if ui.button("Remove Noise (Median)").clicked() {
+                app.add_live_effect(LiveEffect::Median { enabled: true });
+                ui.close();
+            }
         });
         nav.submenu(ui, p, app.frames as u64, "Other", |ui, _nav| {
             ui.set_min_width(180.0);
-            ui.add_enabled(false, egui::Button::new("Convert to Alpha"));
-            ui.add_enabled(false, egui::Button::new("Find Edges…"));
+            if ui.button("Convert to Alpha").clicked() {
+                app.add_live_effect(LiveEffect::ConvertToAlpha { enabled: true });
+                ui.close();
+            }
+            if ui.button("Find Edges").clicked() {
+                app.add_live_effect(LiveEffect::FindEdges { enabled: true });
+                ui.close();
+            }
         });
         nav.submenu(ui, p, app.frames as u64, "Sharpen", |ui, _nav| {
             ui.set_min_width(180.0);
+            if ui.button("Sharpen").clicked() {
+                app.add_live_effect(LiveEffect::Sharpen {
+                    amount: 0.5,
+                    enabled: true,
+                });
+                ui.close();
+            }
             if ui.button("Unsharp Mask (Bitmap)").clicked() {
                 app.run_bitmap_filter(Tool::Sharpen);
                 ui.close();

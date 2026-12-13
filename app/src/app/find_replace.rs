@@ -221,6 +221,12 @@ fn effect_has_color(effect: &LiveEffect, color: Color32) -> bool {
         | LiveEffect::ColorAdjust { .. }
         | LiveEffect::Levels { .. }
         | LiveEffect::Curves { .. }
+        | LiveEffect::AddNoise { .. }
+        | LiveEffect::Median { .. }
+        | LiveEffect::Sharpen { .. }
+        | LiveEffect::FindEdges { .. }
+        | LiveEffect::ConvertToAlpha { .. }
+        | LiveEffect::MotionBlur { .. }
         | LiveEffect::TextOnPath { .. }
         | LiveEffect::MaskGroup { .. } => false,
     }
@@ -278,6 +284,12 @@ fn replace_effect_colors(
             | LiveEffect::ColorAdjust { .. }
             | LiveEffect::Levels { .. }
             | LiveEffect::Curves { .. }
+            | LiveEffect::AddNoise { .. }
+            | LiveEffect::Median { .. }
+            | LiveEffect::Sharpen { .. }
+            | LiveEffect::FindEdges { .. }
+            | LiveEffect::ConvertToAlpha { .. }
+            | LiveEffect::MotionBlur { .. }
             | LiveEffect::TextOnPath { .. }
             | LiveEffect::MaskGroup { .. } => {}
         }

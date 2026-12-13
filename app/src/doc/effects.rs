@@ -49,6 +49,34 @@ pub enum LiveEffect {
         points: Vec<(f32, f32)>,
         enabled: bool,
     },
+    /// Deterministic monochrome grain: `amount` 0..=1 scales the ±delta.
+    AddNoise {
+        amount: f32,
+        enabled: bool,
+    },
+    /// 3x3 median denoise ("Remove Noise").
+    Median {
+        enabled: bool,
+    },
+    /// Unsharp-style sharpening kernel, `amount` scales neighbor subtraction.
+    Sharpen {
+        amount: f32,
+        enabled: bool,
+    },
+    /// Sobel edge detection rendered as dark lines on white.
+    FindEdges {
+        enabled: bool,
+    },
+    /// Luminance becomes alpha; color collapses to black.
+    ConvertToAlpha {
+        enabled: bool,
+    },
+    /// Directional box blur along `angle_deg` for `length` pixels.
+    MotionBlur {
+        length: f32,
+        angle_deg: f32,
+        enabled: bool,
+    },
     /// Renders the text object's glyphs along a snapshot of a path.
     TextOnPath {
         points: Vec<Vec2>,
@@ -79,6 +107,12 @@ impl LiveEffect {
             LiveEffect::ColorAdjust { .. } => "Brightness/Contrast",
             LiveEffect::Levels { .. } => "Levels",
             LiveEffect::Curves { .. } => "Curves",
+            LiveEffect::AddNoise { .. } => "Add Noise",
+            LiveEffect::Median { .. } => "Remove Noise (Median)",
+            LiveEffect::Sharpen { .. } => "Sharpen",
+            LiveEffect::FindEdges { .. } => "Find Edges",
+            LiveEffect::ConvertToAlpha { .. } => "Convert to Alpha",
+            LiveEffect::MotionBlur { .. } => "Motion Blur",
             LiveEffect::TextOnPath { .. } => "Text on Path",
             LiveEffect::MaskGroup { .. } => "Mask Group",
         }
@@ -94,6 +128,12 @@ impl LiveEffect {
             | LiveEffect::ColorAdjust { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
+            | LiveEffect::AddNoise { enabled, .. }
+            | LiveEffect::Median { enabled, .. }
+            | LiveEffect::Sharpen { enabled, .. }
+            | LiveEffect::FindEdges { enabled, .. }
+            | LiveEffect::ConvertToAlpha { enabled, .. }
+            | LiveEffect::MotionBlur { enabled, .. }
             | LiveEffect::TextOnPath { enabled, .. }
             | LiveEffect::MaskGroup { enabled, .. } => *enabled,
         }
@@ -109,6 +149,12 @@ impl LiveEffect {
             | LiveEffect::ColorAdjust { enabled, .. }
             | LiveEffect::Levels { enabled, .. }
             | LiveEffect::Curves { enabled, .. }
+            | LiveEffect::AddNoise { enabled, .. }
+            | LiveEffect::Median { enabled, .. }
+            | LiveEffect::Sharpen { enabled, .. }
+            | LiveEffect::FindEdges { enabled, .. }
+            | LiveEffect::ConvertToAlpha { enabled, .. }
+            | LiveEffect::MotionBlur { enabled, .. }
             | LiveEffect::TextOnPath { enabled, .. }
             | LiveEffect::MaskGroup { enabled, .. } => *enabled = val,
         }
@@ -166,6 +212,172 @@ impl LiveEffect {
 
     /// The values the menu and Properties inspector show for this effect. Keeping the
     /// formatting beside the enum prevents menus from drifting into their own static copy.
+    /// Deterministic per-pixel hash noise in [-1, 1] (same grain on every
+    /// render/export of the same buffer; no RNG state to seed).
+    fn noise_at(x: u32, y: u32) -> f32 {
+        let mut h = x
+            .wrapping_mul(374761393)
+            .wrapping_add(y.wrapping_mul(668265263));
+        h ^= h >> 13;
+        h = h.wrapping_mul(1274126177);
+        h ^= h >> 16;
+        (h as f32 / u32::MAX as f32) * 2.0 - 1.0
+    }
+
+    /// Add monochrome grain of `amount` (0..=1) to an RGBA byte buffer.
+    pub fn apply_add_noise(pixels: &mut [u8], width: u32, amount: f32) {
+        let amp = amount.clamp(0.0, 1.0) * 255.0;
+        for (i, px) in pixels.chunks_exact_mut(4).enumerate() {
+            if px[3] == 0 {
+                continue;
+            }
+            let (x, y) = ((i as u32 % width.max(1)), (i as u32 / width.max(1)));
+            let delta = Self::noise_at(x, y) * amp;
+            for c in px.iter_mut().take(3) {
+                *c = (*c as f32 + delta).clamp(0.0, 255.0).round() as u8;
+            }
+        }
+    }
+
+    fn px_at(pixels: &[u8], width: u32, x: i32, y: i32) -> [f32; 4] {
+        let cx = x.clamp(0, width.saturating_sub(1) as i32) as u32;
+        let height = if width == 0 {
+            0
+        } else {
+            (pixels.len() / 4 / width as usize) as i32
+        };
+        let cy = y.clamp(0, height.saturating_sub(1).max(0)) as u32;
+        let idx = ((cy * width + cx) * 4) as usize;
+        [
+            f32::from(pixels[idx]),
+            f32::from(pixels[idx + 1]),
+            f32::from(pixels[idx + 2]),
+            f32::from(pixels[idx + 3]),
+        ]
+    }
+
+    /// 3x3 median per channel (denoise that preserves edges).
+    pub fn apply_median(pixels: &mut [u8], width: u32) {
+        let src = pixels.to_vec();
+        let height = (src.len() / 4 / width.max(1) as usize) as i32;
+        for y in 0..height {
+            for x in 0..width as i32 {
+                for c in 0..3 {
+                    let mut vals = [0f32; 9];
+                    let mut n = 0;
+                    for dy in -1..=1 {
+                        for dx in -1..=1 {
+                            vals[n] = Self::px_at(&src, width, x + dx, y + dy)[c];
+                            n += 1;
+                        }
+                    }
+                    vals.sort_by(|a, b| a.total_cmp(b));
+                    let idx = ((y as u32 * width + x as u32) * 4) as usize + c;
+                    pixels[idx] = vals[4].round() as u8;
+                }
+            }
+        }
+    }
+
+    /// Sharpening convolution: center `1+4a`, orthogonal neighbors `-a`.
+    pub fn apply_sharpen(pixels: &mut [u8], width: u32, amount: f32) {
+        let src = pixels.to_vec();
+        let height = (src.len() / 4 / width.max(1) as usize) as i32;
+        let a = amount.clamp(0.0, 4.0);
+        for y in 0..height {
+            for x in 0..width as i32 {
+                let center = Self::px_at(&src, width, x, y);
+                let n1 = Self::px_at(&src, width, x - 1, y);
+                let n2 = Self::px_at(&src, width, x + 1, y);
+                let n3 = Self::px_at(&src, width, x, y - 1);
+                let n4 = Self::px_at(&src, width, x, y + 1);
+                let neigh = [
+                    n1[0] + n2[0] + n3[0] + n4[0],
+                    n1[1] + n2[1] + n3[1] + n4[1],
+                    n1[2] + n2[2] + n3[2] + n4[2],
+                    n1[3] + n2[3] + n3[3] + n4[3],
+                ];
+                let idx = ((y as u32 * width + x as u32) * 4) as usize;
+                for c in 0..3 {
+                    let v = center[c] * (1.0 + 4.0 * a) - neigh[c] * a;
+                    pixels[idx + c] = v.clamp(0.0, 255.0).round() as u8;
+                }
+            }
+        }
+    }
+
+    /// Sobel edges on luminance: flat areas go white, edges go dark.
+    pub fn apply_find_edges(pixels: &mut [u8], width: u32) {
+        let src = pixels.to_vec();
+        let height = (src.len() / 4 / width.max(1) as usize) as i32;
+        let lum = |x: i32, y: i32| {
+            let p = Self::px_at(&src, width, x, y);
+            0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
+        };
+        for y in 0..height {
+            for x in 0..width as i32 {
+                let gx = -lum(x - 1, y - 1) - 2.0 * lum(x - 1, y) - lum(x - 1, y + 1)
+                    + lum(x + 1, y - 1)
+                    + 2.0 * lum(x + 1, y)
+                    + lum(x + 1, y + 1);
+                let gy = -lum(x - 1, y - 1) - 2.0 * lum(x, y - 1) - lum(x + 1, y - 1)
+                    + lum(x - 1, y + 1)
+                    + 2.0 * lum(x, y + 1)
+                    + lum(x + 1, y + 1);
+                let mag = (gx * gx + gy * gy).sqrt().clamp(0.0, 255.0);
+                let idx = ((y as u32 * width + x as u32) * 4) as usize;
+                let v = (255.0 - mag).round() as u8;
+                pixels[idx] = v;
+                pixels[idx + 1] = v;
+                pixels[idx + 2] = v;
+            }
+        }
+    }
+
+    /// Luminance becomes alpha (dark = opaque), color collapses to black.
+    pub fn apply_convert_to_alpha(pixels: &mut [u8]) {
+        for px in pixels.chunks_exact_mut(4) {
+            let lum =
+                0.299 * f32::from(px[0]) + 0.587 * f32::from(px[1]) + 0.114 * f32::from(px[2]);
+            let a = (255.0 - lum) * f32::from(px[3]) / 255.0;
+            px[0] = 0;
+            px[1] = 0;
+            px[2] = 0;
+            px[3] = a.round() as u8;
+        }
+    }
+
+    /// Box blur along a direction: averages `length` samples centered on
+    /// each pixel along the angle vector.
+    pub fn apply_motion_blur(pixels: &mut [u8], width: u32, length: f32, angle_deg: f32) {
+        let src = pixels.to_vec();
+        let height = (src.len() / 4 / width.max(1) as usize) as i32;
+        let steps = length.clamp(1.0, 64.0).round() as i32;
+        if steps <= 1 {
+            return;
+        }
+        let rad = angle_deg.to_radians();
+        let (dx, dy) = (rad.cos(), rad.sin());
+        for y in 0..height {
+            for x in 0..width as i32 {
+                let mut acc = [0f32; 4];
+                for s in 0..steps {
+                    let t = s as f32 - (steps as f32 - 1.0) / 2.0;
+                    let sx = x + (dx * t).round() as i32;
+                    let sy = y + (dy * t).round() as i32;
+                    let p = Self::px_at(&src, width, sx, sy);
+                    for c in 0..4 {
+                        acc[c] += p[c];
+                    }
+                }
+                let idx = ((y as u32 * width + x as u32) * 4) as usize;
+                for c in 0..4 {
+                    pixels[idx + c] = (acc[c] / steps as f32).round() as u8;
+                }
+            }
+        }
+    }
+
     pub fn summary(&self) -> String {
         match self {
             LiveEffect::DropShadow {
@@ -205,6 +417,14 @@ impl LiveEffect {
                 saturation,
                 ..
             } => format!("B {brightness:+.0} · C {contrast:+.0} · S {saturation:+.0}"),
+            LiveEffect::AddNoise { amount, .. } => format!("amount {:.0}%", amount * 100.0),
+            LiveEffect::Median { .. } => "3×3 median".to_string(),
+            LiveEffect::Sharpen { amount, .. } => format!("amount {amount:.2}"),
+            LiveEffect::FindEdges { .. } => "Sobel edges".to_string(),
+            LiveEffect::ConvertToAlpha { .. } => "luminance → alpha".to_string(),
+            LiveEffect::MotionBlur {
+                length, angle_deg, ..
+            } => format!("length {length:.0}px · {angle_deg:.0}°"),
         }
     }
 }
@@ -264,5 +484,91 @@ mod tests {
         let lut = LiveEffect::curves_lut(&[(0.0, 1.0), (1.0, 0.0)]);
         assert_eq!(lut[0], 255);
         assert_eq!(lut[255], 0);
+    }
+
+    fn flat(v: u8, n: usize) -> Vec<u8> {
+        let mut buf = vec![0u8; n * 4];
+        for px in buf.chunks_exact_mut(4) {
+            px[0] = v;
+            px[1] = v;
+            px[2] = v;
+            px[3] = 255;
+        }
+        buf
+    }
+
+    #[test]
+    fn add_noise_zero_amount_is_identity_and_deterministic() {
+        let mut buf = flat(100, 16);
+        let orig = buf.clone();
+        LiveEffect::apply_add_noise(&mut buf, 4, 0.0);
+        assert_eq!(buf, orig, "amount 0 must not change pixels");
+        LiveEffect::apply_add_noise(&mut buf, 4, 0.5);
+        let once = buf.clone();
+        LiveEffect::apply_add_noise(&mut buf, 4, 0.5);
+        let mut again = orig.clone();
+        LiveEffect::apply_add_noise(&mut again, 4, 0.5);
+        assert_eq!(again, once, "same buffer + amount must grain identically");
+        assert_ne!(once, orig, "amount 0.5 must change pixels");
+    }
+
+    #[test]
+    fn sharpen_leaves_flat_areas_unchanged() {
+        let mut buf = flat(77, 16);
+        LiveEffect::apply_sharpen(&mut buf, 4, 1.0);
+        assert_eq!(buf, flat(77, 16));
+    }
+
+    #[test]
+    fn find_edges_flat_is_white_and_step_is_dark() {
+        let mut buf = flat(128, 16);
+        LiveEffect::apply_find_edges(&mut buf, 4);
+        assert!(
+            buf.chunks_exact(4).all(|px| px[0] == 255),
+            "flat area is white"
+        );
+        let mut step = flat(0, 16);
+        for y in 0..4 {
+            for x in 2..4 {
+                let i = (y * 4 + x) * 4;
+                step[i] = 255;
+                step[i + 1] = 255;
+                step[i + 2] = 255;
+            }
+        }
+        LiveEffect::apply_find_edges(&mut step, 4);
+        let edge_px = &step[(1 * 4 + 1) * 4..(1 * 4 + 1) * 4 + 3];
+        assert!(
+            edge_px.iter().all(|v| *v < 255),
+            "edge column darkens: {edge_px:?}"
+        );
+    }
+
+    #[test]
+    fn convert_to_alpha_maps_luminance_to_opacity() {
+        let mut buf = vec![0, 0, 0, 255, 255, 255, 255, 255];
+        LiveEffect::apply_convert_to_alpha(&mut buf);
+        assert_eq!(buf, vec![0, 0, 0, 255, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn median_removes_single_impulse() {
+        let mut buf = flat(50, 9);
+        buf[(1 * 3 + 1) * 4] = 255;
+        LiveEffect::apply_median(&mut buf, 3);
+        assert_eq!(
+            buf[(1 * 3 + 1) * 4],
+            50,
+            "center impulse replaced by median"
+        );
+    }
+
+    #[test]
+    fn motion_blur_length_one_is_identity() {
+        let mut buf = flat(90, 16);
+        buf[0] = 200;
+        let orig = buf.clone();
+        LiveEffect::apply_motion_blur(&mut buf, 4, 1.0, 0.0);
+        assert_eq!(buf, orig);
     }
 }
