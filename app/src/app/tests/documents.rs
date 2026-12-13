@@ -220,6 +220,26 @@ fn hiding_and_showing_objects_round_trips_visibility() {
 }
 
 #[test]
+fn copying_and_pasting_one_object_adds_exactly_one_copy() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(50.0, 40.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(index));
+    app.copy_selected();
+    app.paste();
+    let count = app.doc().page().layers[app.selected_layer].objects.len();
+    assert_eq!(count, 2, "paste must add exactly one copy");
+}
+
+#[test]
 fn skew_tool_shears_the_selection_and_undo_restores_it() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(
