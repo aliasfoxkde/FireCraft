@@ -23,6 +23,7 @@ pub(crate) enum Shortcut {
     PasteAttributes,
     Feather,
     TrimCanvas,
+    PreviewInBrowser,
     Save,
     SaveAs,
     New,
@@ -300,6 +301,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::F9, false, true, false) => Some(Shortcut::FocusRightPanel(2, 1)), // Color Mixer
                         (Key::F10, false, true, false) => Some(Shortcut::FocusRightPanel(0, 1)), // History
                         (Key::F11, true, false, false) => Some(Shortcut::FocusRightPanel(2, 0)), // Styles
+                        (Key::F12, false, false, false) => Some(Shortcut::PreviewInBrowser),
                         (Key::F12, false, true, true) => Some(Shortcut::FocusRightPanel(2, 3)), // Info
                         (Key::F8, false, false, false) => Some(Shortcut::ConvertSymbol),
                         (Key::F8, false, true, true) => Some(Shortcut::TweenSymbol),
@@ -500,6 +502,7 @@ pub(super) fn shortcuts_with_deferred_close(
             enabled: true,
         }),
         Some(Shortcut::TrimCanvas) => app.fit_canvas_to_contents(),
+        Some(Shortcut::PreviewInBrowser) => app.preview_in_browser(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -856,6 +859,15 @@ mod shortcut_text_tests {
         assert!(
             after != before,
             "Ctrl+Alt+T must trim the canvas, still {after:?}"
+        );
+
+        // F12 opens the browser preview.
+        let mut app = FireCraft::new(None);
+        press(&mut app, egui::Key::F12, egui::Modifiers::NONE);
+        assert!(
+            app.status.contains("browser preview"),
+            "F12 must open the browser preview, status was {:?}",
+            app.status
         );
     }
 
