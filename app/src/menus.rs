@@ -206,6 +206,19 @@ impl MenuNav {
         let enabled = ui.is_enabled();
         let idx = self.cursor;
         self.cursor += 1;
+        {
+            // Record this frame's submenu rows so menu_bar's keyboard
+            // handler (which runs before rendering) knows ArrowRight should
+            // open a flyout instead of switching top-level menus.
+            let rows_id = egui::Id::unique(("cs6_submenu_rows", self.menu_idx));
+            ui.ctx().data_mut(|d| {
+                let mut rows = d.get_temp::<Vec<usize>>(rows_id).unwrap_or_default();
+                if !rows.contains(&idx) {
+                    rows.push(idx);
+                }
+                d.insert_temp(rows_id, rows);
+            });
+        }
         let is_selected = idx == self.active_idx;
         let width = ui.available_width().max(248.0);
         let (rect, resp) =
@@ -275,6 +288,26 @@ impl MenuNav {
             };
         }
         if enabled && is_selected && self.activate_key {
+            open_idx = Some(idx);
+        }
+        // CS6: Right arrow on a submenu row opens its flyout instead of
+        // moving to the next top-level menu (handled in menu_bar's keyboard
+        // section, which consults the row list recorded here).
+        if enabled
+            && is_selected
+            && ui.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Key {
+                            key: Key::ArrowRight,
+                            pressed: true,
+                            ..
+                        }
+                    )
+                })
+            })
+        {
             open_idx = Some(idx);
         }
         if let Some(open) = open_idx {
@@ -638,6 +671,19 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     let mut nav_delta: isize = 0;
     if let Some(open_idx) = app.active_menu {
         let mut next_menu = Some(open_idx);
+        // CS6: Right on a submenu row opens its flyout; Left with a flyout
+        // open closes the flyout instead of switching top-level menus. The
+        // submenu row list is recorded during rendering (previous frame).
+        let submenu_rows: Vec<usize> = ui.ctx().data(|d| {
+            d.get_temp::<Vec<usize>>(egui::Id::unique(("cs6_submenu_rows", open_idx)))
+                .unwrap_or_default()
+        });
+        let on_submenu_row = submenu_rows.contains(&app.active_menu_item);
+        let flyout_open = ui.ctx().data(|d| {
+            d.get_temp::<(u64, usize)>(egui::Id::unique(("cs6_submenu_open", open_idx)))
+                .is_some()
+        });
+        let mut close_flyout = false;
         ui.input(|i| {
             for ev in &i.events {
                 if let egui::Event::Key {
@@ -645,12 +691,18 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 } = ev
                 {
                     match key {
+                        Key::Escape if flyout_open => {
+                            close_flyout = true;
+                        }
                         Key::Escape => {
                             next_menu = None;
                         }
-                        Key::ArrowRight => {
+                        Key::ArrowRight if !on_submenu_row => {
                             next_menu = Some((open_idx + 1) % MENU_TITLES.len());
                             app.active_menu_item = 0;
+                        }
+                        Key::ArrowLeft if flyout_open => {
+                            close_flyout = true;
                         }
                         Key::ArrowLeft => {
                             next_menu =
@@ -671,6 +723,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 }
             }
         });
+        if close_flyout {
+            ui.ctx().data_mut(|d| {
+                d.remove::<(u64, usize)>(egui::Id::unique(("cs6_submenu_open", open_idx)));
+            });
+        }
         app.active_menu = next_menu;
     }
 
@@ -1175,6 +1232,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .stroke(Stroke::new(1.0, p.stroke))
                     .inner_margin(egui::Margin::symmetric(3, 4))
                     .show(ui, |ui| {
+                        ui.ctx().data_mut(|d| {
+                            d.remove::<Vec<usize>>(egui::Id::unique((
+                                "cs6_submenu_rows",
+                                menu_idx,
+                            )));
+                        });
                         ui.set_min_width(276.0);
                         ui.set_max_width(296.0);
                         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
