@@ -3103,6 +3103,10 @@ impl FireCraft {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
+                if self.tool == Tool::Subselect {
+                    // Select the clicked object first so its nodes can be grabbed.
+                    let _ = self.ensure_selection_at(raw_doc_pos);
+                }
                 if self.tool == Tool::Select
                     && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
                 {
