@@ -3147,6 +3147,16 @@ fn draw_obj(
                 .selected_extra_layers
                 .contains(&(layer_index, obj_index)))
     {
+        let anchor_dot = |painter: &egui::Painter, sp: Pos2| {
+            let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
+            painter.rect_filled(nr, 1.0, Color32::WHITE);
+            painter.rect_stroke(
+                nr,
+                1.0,
+                Stroke::new(1.2, app.palette.selection),
+                egui::StrokeKind::Middle,
+            );
+        };
         match &obj.kind {
             Shape::Path {
                 points,
@@ -3238,6 +3248,41 @@ fn draw_obj(
                         Stroke::new(1.0, app.palette.selection),
                         egui::StrokeKind::Middle,
                     );
+                }
+                // Auto shapes have no explicit node arm above: show the anchors a
+                // Subselect edit will grab so handles are visible before dragging.
+                match &obj.kind {
+                    Shape::Rect { min, max, .. } => {
+                        let lo = min.min(*max);
+                        let hi = min.max(*max);
+                        for corner in [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)] {
+                            anchor_dot(painter, to_screen(origin, zoom, corner));
+                        }
+                    }
+                    Shape::Ellipse { center, radius, .. } => {
+                        for offset in [
+                            Vec2::new(0.0, -radius.y),
+                            Vec2::new(radius.x, 0.0),
+                            Vec2::new(0.0, radius.y),
+                            Vec2::new(-radius.x, 0.0),
+                        ] {
+                            anchor_dot(painter, to_screen(origin, zoom, *center + offset));
+                        }
+                    }
+                    Shape::Polygon {
+                        center,
+                        radius,
+                        sides,
+                        star_inner,
+                        angle_rad,
+                    } => {
+                        for vertex in
+                            Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad)
+                        {
+                            anchor_dot(painter, to_screen(origin, zoom, vertex));
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
