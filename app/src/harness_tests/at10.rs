@@ -2330,7 +2330,6 @@ fn at10_dragging_a_handle_resizes_an_object() {
         "the bottom-right handle grows the bounds by the drag delta: {before:?} -> {after:?}"
     );
     assert_eq!(after.0, before.0, "the opposite corner stays anchored");
-
 }
 
 #[test]
@@ -2354,12 +2353,7 @@ fn at10_handle_resizes_a_non_primary_selected_object() {
         .bounds()
         .expect("the first rect has bounds");
     let corner = screen_of(&mut harness, before.1, Pos2::new(600.0, 400.0));
-    harness.drag(
-        W,
-        H,
-        corner,
-        Pos2::new(corner.x + 30.0, corner.y + 20.0),
-    );
+    harness.drag(W, H, corner, Pos2::new(corner.x + 30.0, corner.y + 20.0));
     let after = harness.app.doc().page().layers[0].objects[0]
         .bounds()
         .expect("the first rect has bounds");
