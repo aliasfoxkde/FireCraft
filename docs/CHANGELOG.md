@@ -1386,6 +1386,10 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **app**: make width edits undoable (eecea065)
+- **app**: make state delay edits undoable (6b374dee)
+- **app**: make opacity edits undoable (044b731e)
+- **app**: make page add, delete and duplicate undoable (aead894e)
 - **app**: scale text from any resize handle (b249aff7)
 - **app**: end a drag released outside the canvas (8738e170)
 - **app**: keep resize handles from swallowing small objects (772d7d61)
@@ -1439,6 +1443,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the text-scaling fix (bca9a31f)
 - regenerate the changelog after the interaction fixes (0c112e51)
 - regenerate the changelog after the URL-opening refactor (937a0ab2)
 - regenerate the changelog at the branch head (a73e2a56)
@@ -1488,6 +1493,7 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: pin undo after a canvas move (1074cb0e)
 - **app**: pin symbol-instance and multi-selection moves (d0c82916)
 - **app**: pin bitmap move through a real drag (d2bce639)
 - **app**: pin object move and handle resize through real drags (7389de79)
