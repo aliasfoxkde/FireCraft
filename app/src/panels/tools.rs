@@ -72,11 +72,6 @@ static SECTIONS: &[ToolSection] = &[
                         Tool::Distort,
                         "Distort (Q) - drag a corner",
                     ),
-                    spec(
-                        icons::Icon::Scale,
-                        Tool::NineSlice,
-                        "9-slice scaling (Q) - drag the slice guides",
-                    ),
                 ],
             },
             ToolGroup {
@@ -97,6 +92,11 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[
                     spec(icons::Icon::Marquee, Tool::Marquee, "Marquee Select (M)"),
                     spec(icons::Icon::Marquee, Tool::OvalMarquee, "Oval Marquee"),
+                    spec(
+                        icons::Icon::Crop,
+                        Tool::Crop,
+                        "Crop (C) — drag to crop the canvas",
+                    ),
                 ],
             },
             ToolGroup {
@@ -106,14 +106,6 @@ static SECTIONS: &[ToolSection] = &[
             ToolGroup {
                 name: "Magic Wand",
                 members: &[spec(icons::Icon::Wand, Tool::Wand, "Magic Wand (W)")],
-            },
-            ToolGroup {
-                name: "Crop",
-                members: &[spec(
-                    icons::Icon::Crop,
-                    Tool::Crop,
-                    "Crop (C) — drag to crop the canvas",
-                )],
             },
             ToolGroup {
                 name: "Brush",
@@ -128,25 +120,17 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Eraser, Tool::Eraser, "Eraser (E)")],
             },
             ToolGroup {
-                name: "Blur / Sharpen",
+                name: "Blur / Sharpen / Retouch",
                 members: &[
                     spec(icons::Icon::Blur, Tool::Blur, "Blur"),
                     spec(icons::Icon::Sharpen, Tool::Sharpen, "Sharpen"),
-                ],
-            },
-            ToolGroup {
-                name: "Smudge",
-                members: &[spec(
-                    icons::Icon::Dodge,
-                    Tool::Smudge,
-                    "Smudge - pull pixels along the drag",
-                )],
-            },
-            ToolGroup {
-                name: "Dodge / Burn",
-                members: &[
                     spec(icons::Icon::Dodge, Tool::Dodge, "Dodge — lighten"),
                     spec(icons::Icon::Burn, Tool::Burn, "Burn — darken"),
+                    spec(
+                        icons::Icon::Dodge,
+                        Tool::Smudge,
+                        "Smudge - pull pixels along the drag",
+                    ),
                 ],
             },
             ToolGroup {
@@ -173,29 +157,19 @@ static SECTIONS: &[ToolSection] = &[
     },
     ToolSection {
         name: "VECTOR",
+        // CS6 visible order: Line | Pen / Auto Shapes | Text / Freeform | Knife.
         groups: &[
-            ToolGroup {
-                name: "Pen",
-                members: &[
-                    spec(
-                        icons::Icon::Pen,
-                        Tool::Path,
-                        "Pen (P) — click points; double-click or Enter finishes",
-                    ),
-                    spec(
-                        icons::Icon::Pencil,
-                        Tool::Freeform,
-                        "Freeform Path (F) — draw with the current stroke",
-                    ),
-                ],
-            },
-            ToolGroup {
-                name: "Text",
-                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
-            },
             ToolGroup {
                 name: "Line",
                 members: &[spec(icons::Icon::Line, Tool::Line, "Line (N)")],
+            },
+            ToolGroup {
+                name: "Pen",
+                members: &[spec(
+                    icons::Icon::Pen,
+                    Tool::Path,
+                    "Pen (P) — click points; double-click or Enter finishes",
+                )],
             },
             ToolGroup {
                 name: "Auto Shapes",
@@ -206,6 +180,18 @@ static SECTIONS: &[ToolSection] = &[
                     spec(icons::Icon::Polygon, Tool::Polygon, "Polygon Auto Shape"),
                     spec(icons::Icon::Star, Tool::Star, "Star Auto Shape"),
                 ],
+            },
+            ToolGroup {
+                name: "Text",
+                members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
+            },
+            ToolGroup {
+                name: "Freeform",
+                members: &[spec(
+                    icons::Icon::Pencil,
+                    Tool::Freeform,
+                    "Freeform Path (F) — draw with the current stroke",
+                )],
             },
             ToolGroup {
                 name: "Knife",
@@ -221,15 +207,23 @@ static SECTIONS: &[ToolSection] = &[
         name: "WEB",
         groups: &[
             ToolGroup {
-                name: "Slice",
-                members: &[spec(icons::Icon::Slice, Tool::Slice, "Rectangle Slice (K)")],
-            },
-            ToolGroup {
                 name: "Hotspot",
                 members: &[spec(
                     icons::Icon::Hotspot,
                     Tool::Hotspot,
                     "Rectangle Hotspot (J)",
+                )],
+            },
+            ToolGroup {
+                name: "Slice",
+                members: &[spec(icons::Icon::Slice, Tool::Slice, "Rectangle Slice (K)")],
+            },
+            ToolGroup {
+                name: "9-Slice Scaling",
+                members: &[spec(
+                    icons::Icon::Slice,
+                    Tool::NineSlice,
+                    "9-Slice Scaling (Q) — drag the slice guides",
                 )],
             },
         ],
