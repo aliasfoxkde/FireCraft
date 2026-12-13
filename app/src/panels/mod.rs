@@ -354,7 +354,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::Path,
-        default_height: 220.0,
+        default_height: 300.0,
         render: paths_panel,
     },
     PanelDescriptor {
@@ -1406,35 +1406,15 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 g.collapsed = !g.collapsed;
             }
 
-            // Right-side header controls: Panel Options menu (`≡`) + Close (`×`).
-            let ctrl_w = 38.0;
-            let close_r = Rect::from_min_size(
+            // Right-side header control: Panel Options menu (`≡`) only.
+            // CS6 docked groups have no per-group close × (visibility is
+            // managed from the Window menu); the ≡ menu keeps Collapse,
+            // grouping, and tab-close actions one click away.
+            let ctrl_w = 20.0;
+            let menu_r = Rect::from_min_size(
                 pos2(header_rect.right() - 18.0, header_rect.top()),
                 Vec2::new(18.0, header_h),
             );
-            let menu_r = Rect::from_min_size(
-                pos2(header_rect.right() - 36.0, header_rect.top()),
-                Vec2::new(18.0, header_h),
-            );
-
-            ui.painter().text(
-                close_r.center(),
-                Align2::CENTER_CENTER,
-                "×",
-                FontId::proportional(12.0),
-                p.text_dim,
-            );
-            if ui
-                .interact(
-                    close_r,
-                    ui.make_persistent_id(("pg_close", group.id)),
-                    Sense::click(),
-                )
-                .on_hover_text("Close active tab")
-                .clicked()
-            {
-                app.close_panel(active_panel);
-            }
 
             // Panel Options menu button
             let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
@@ -1450,6 +1430,10 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     if let Some(g) = app.panel_groups.get_mut(group_idx) {
                         g.collapsed = !g.collapsed;
                     }
+                    ui.close();
+                }
+                if ui.button("Close Panel").clicked() {
+                    app.close_panel(active_panel);
                     ui.close();
                 }
                 if ui.button("Undock to Floating Window").clicked() {

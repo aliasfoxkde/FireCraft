@@ -1191,7 +1191,7 @@ impl FireCraft {
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 // Tallest tab wins (Path panel rows) so no tab clips.
-                body_height: 150.0,
+                body_height: 260.0,
                 floating_pos: egui::pos2(740.0, 600.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1259,7 +1259,7 @@ impl FireCraft {
                 active_tab: 2,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 186.0,
+                body_height: 280.0,
                 floating_pos: egui::pos2(960.0, 62.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1303,7 +1303,7 @@ impl FireCraft {
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 // Tallest tab wins (Path panel rows) so no tab clips.
-                body_height: 150.0,
+                body_height: 260.0,
                 floating_pos: egui::pos2(960.0, 564.0),
                 floating_width: 286.0,
                 stack_parent: None,
