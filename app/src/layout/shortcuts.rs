@@ -644,6 +644,81 @@ pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
 #[cfg(test)]
 mod shortcut_text_tests {
     use super::*;
+    use crate::doc::{Obj, Shape};
+    use eframe::egui::{Color32, Vec2};
+
+    fn press(app: &mut FireCraft, key: egui::Key, modifiers: egui::Modifiers) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(1200.0, 800.0),
+            )),
+            time: Some(3.0),
+            events: vec![egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }],
+            ..Default::default()
+        };
+        let ctx = app.ctx.clone();
+        let mut output = ctx.run_ui(input, |ui| {
+            shortcuts_with_deferred_close(ui, app, false);
+        });
+        output.textures_delta.clear();
+    }
+
+    fn selected_rect(app: &mut FireCraft) {
+        let obj = Obj::new(
+            Shape::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(20.0, 20.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::RED),
+            None,
+        );
+        app.push_object(obj);
+        app.select_single(Some(0));
+    }
+
+    fn object_count(app: &FireCraft) -> usize {
+        app.doc()
+            .page()
+            .layers
+            .iter()
+            .map(|l| l.objects.len())
+            .sum()
+    }
+
+    #[test]
+    fn documented_chords_resolve_to_their_actions() {
+        // Ctrl+D deselects (it used to duplicate).
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(&mut app, egui::Key::D, egui::Modifiers::CTRL);
+        assert!(app.selected.is_none(), "Ctrl+D must deselect");
+        assert_eq!(object_count(&app), 1);
+
+        // Ctrl+Alt+D duplicates.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::D,
+            egui::Modifiers::CTRL | egui::Modifiers::ALT,
+        );
+        assert_eq!(object_count(&app), 2, "Ctrl+Alt+D must duplicate");
+
+        // Shift+D clones.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(&mut app, egui::Key::D, egui::Modifiers::SHIFT);
+        assert_eq!(object_count(&app), 2, "Shift+D must clone");
+    }
 
     #[test]
     fn every_documented_chord_is_unique_and_matches_the_keymap() {
