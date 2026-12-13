@@ -371,4 +371,49 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         });
     });
+    // JSON import: a pasted array of style presets appended to this document.
+    let import_id = ui.make_persistent_id("styles_import_open");
+    let mut import_open = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(import_id).unwrap_or(false));
+    if ui
+        .small_button(if import_open {
+            "Hide JSON Import"
+        } else {
+            "Paste JSON"
+        })
+        .on_hover_text("Import style presets from JSON")
+        .clicked()
+    {
+        import_open = !import_open;
+    }
+    if import_open {
+        let draft_id = ui.make_persistent_id("styles_import_draft");
+        let mut draft = ui
+            .ctx()
+            .data(|d| d.get_temp::<String>(draft_id).unwrap_or_default());
+        ui.add(
+            egui::TextEdit::multiline(&mut draft)
+                .desired_rows(3)
+                .desired_width(f32::INFINITY)
+                .hint_text("Paste a JSON array of style presets…"),
+        );
+        ui.horizontal(|ui| {
+            if ui.small_button("Import").clicked() {
+                match app.import_styles_json(&draft) {
+                    Ok(_) => {
+                        draft.clear();
+                        import_open = false;
+                    }
+                    Err(error) => app.status = error,
+                }
+            }
+            if ui.small_button("Cancel").clicked() {
+                draft.clear();
+                import_open = false;
+            }
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(import_id, import_open));
 }

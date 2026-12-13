@@ -197,6 +197,24 @@ impl FireCraft {
         self.status = format!("Applied style: {name}");
     }
 
+    /// Parses an array of style presets from JSON and appends them to the
+    /// current document's style library in one undoable step.
+    pub fn import_styles_json(&mut self, json: &str) -> Result<usize, String> {
+        let presets: Vec<StylePreset> =
+            serde_json::from_str(json).map_err(|e| format!("Invalid styles JSON: {e}"))?;
+        if presets.is_empty() {
+            return Err("No styles found in the JSON".to_string());
+        }
+        self.push_undo("Import Styles");
+        let added = presets.len();
+        self.doc_mut().styles.extend(presets);
+        self.style_library = crate::doc::StyleLibrary::CurrentDocument;
+        self.selected_style_idx = None;
+        self.doc_mut().dirty = true;
+        self.status = format!("Imported {added} style(s)");
+        Ok(added)
+    }
+
     pub fn delete_selected_style(&mut self) {
         if self.style_library != crate::doc::StyleLibrary::CurrentDocument {
             return;
