@@ -317,6 +317,17 @@ pub(crate) enum OffsetJoin {
     Round,
 }
 
+/// Grid step actually drawn: the configured step is doubled until a cell is at
+/// least 10 screen pixels, so snapping must use the same value to line up.
+pub(crate) fn effective_grid_step(step: f32, zoom: f32) -> f32 {
+    let zoom = zoom.max(0.01);
+    let mut screen = step.max(4.0) * zoom;
+    while screen < 10.0 {
+        screen *= 2.0;
+    }
+    screen / zoom
+}
+
 /// Offsets a closed polygon by `delta` with miter joins (test convenience; the
 /// app uses [`offset_polygon_join`] with an explicit join style).
 #[cfg(test)]

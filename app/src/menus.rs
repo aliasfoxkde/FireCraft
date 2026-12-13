@@ -1537,7 +1537,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     ui.separator();
     if nav.row(ui, p, true, "Convert Text to Path", "Ctrl+Shift+P") {
-        app.convert_selected_to_path();
+        app.convert_selected_text_to_outlines();
     }
     if nav.row(ui, p, true, "Check Spelling…", "Shift+F7") {
         app.check_spelling();

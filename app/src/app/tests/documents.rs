@@ -301,6 +301,48 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn effective_grid_step_matches_the_drawn_grid() {
+    // At 100% zoom a 10 px grid is drawn as-is.
+    assert!((crate::geometry::effective_grid_step(10.0, 1.0) - 10.0).abs() < 1e-4);
+    // At 50% zoom the drawn cell doubles to 20 doc units to stay >= 10 px.
+    assert!((crate::geometry::effective_grid_step(10.0, 0.5) - 20.0).abs() < 1e-4);
+}
+
+#[test]
+fn converting_text_to_outlines_yields_paths_and_undo_restores_text() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Text {
+            at: Vec2::new(40.0, 80.0),
+            text: "Hi".to_string(),
+            size: 24.0,
+            bold: false,
+            italic: false,
+            font_family: "Inter".to_string(),
+        },
+        Some(Color32::BLACK),
+        None,
+    ));
+    app.select_single(Some(index));
+    let layer = app.selected_layer;
+    app.convert_selected_text_to_outlines();
+    let Shape::Group { children } = &app.doc().page().layers[layer].objects[index].kind else {
+        panic!("expected an outline group")
+    };
+    assert!(!children.is_empty());
+    assert!(
+        children
+            .iter()
+            .any(|child| matches!(&child.kind, Shape::Path { points, .. } if points.len() >= 3))
+    );
+    app.undo_action();
+    assert!(matches!(
+        app.doc().page().layers[layer].objects[index].kind,
+        Shape::Text { .. }
+    ));
+}
+
+#[test]
 fn rounded_offset_adds_arc_points_at_corners() {
     let square = [
         Vec2::new(0.0, 0.0),

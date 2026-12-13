@@ -814,6 +814,48 @@ impl FireCraft {
         };
     }
 
+    /// Converts the selected text object into editable vector outlines (a group
+    /// of closed paths) using the loaded font. Undo restores the text object.
+    pub fn convert_selected_text_to_outlines(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a text object first".to_string();
+            return;
+        };
+        let Shape::Text { font_family, .. } = &obj.kind else {
+            self.status = "Convert Text to Path needs a text object".to_string();
+            return;
+        };
+        let family = font_family.clone();
+        let bytes = self
+            .font_catalog
+            .custom_bytes
+            .get(&family)
+            .cloned()
+            .or_else(|| {
+                self.font_catalog
+                    .entries
+                    .get(&family)
+                    .and_then(|entry| entry.path.as_ref())
+                    .and_then(|path| std::fs::read(path).ok())
+            });
+        let Some(bytes) = bytes else {
+            self.status = format!("No font file available for {family}");
+            return;
+        };
+        let Some(group) = crate::text_outline::text_to_outline_group(&obj, &bytes) else {
+            self.status = "The font produced no outlines for this text".to_string();
+            return;
+        };
+        self.push_undo("Convert Text to Outlines");
+        self.with_selected_mut(|obj| {
+            obj.name = format!("{} (outlines)", obj.name);
+            obj.kind = group;
+        });
+        self.textures.clear();
+        self.doc_mut().dirty = true;
+        self.status = "Converted text to editable outlines".to_string();
+    }
+
     pub fn convert_selected_to_path(&mut self) {
         let Some(obj) = self.selected_object() else {
             return;

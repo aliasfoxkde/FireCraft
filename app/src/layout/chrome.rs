@@ -655,8 +655,9 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             let next = !snap_on;
             app.snap_to_guides = next;
             app.snap_to_objects = next;
+            app.snap_to_grid = next;
             app.status = if next {
-                "Smart snapping enabled (Guides + Objects)".to_string()
+                "Snapping enabled (Grid + Guides + Objects)".to_string()
             } else {
                 "Snapping disabled".to_string()
             };

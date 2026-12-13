@@ -8,10 +8,7 @@ pub(super) fn draw_grid(
     step: f32,
     _stroke: Color32,
 ) {
-    let mut screen_step = step.max(4.0) * zoom.max(0.01);
-    while screen_step < 10.0 {
-        screen_step *= 2.0;
-    }
+    let screen_step = crate::geometry::effective_grid_step(step, zoom) * zoom.max(0.01);
     let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
     let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
     let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;

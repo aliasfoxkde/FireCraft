@@ -3028,7 +3028,7 @@ impl FireCraft {
             p = Vec2::new(snap_x, snap_y);
         }
         if self.snap_to_grid && self.grid_size >= 2.0 {
-            let g = self.grid_size;
+            let g = crate::geometry::effective_grid_step(self.grid_size, self.doc().zoom);
             Vec2::new((p.x / g).round() * g, (p.y / g).round() * g)
         } else {
             p
