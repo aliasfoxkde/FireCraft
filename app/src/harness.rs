@@ -147,6 +147,32 @@ impl Harness {
         );
     }
 
+    /// Press at `from`, move to `to`, release: one real drag gesture.
+    fn drag(&mut self, width: f32, height: f32, from: Pos2, to: Pos2) {
+        self.frame(width, height, vec![egui::Event::PointerMoved(from)]);
+        self.frame(
+            width,
+            height,
+            vec![egui::Event::PointerButton {
+                pos: from,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        self.frame(width, height, vec![egui::Event::PointerMoved(to)]);
+        self.frame(
+            width,
+            height,
+            vec![egui::Event::PointerButton {
+                pos: to,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+    }
+
     fn frame_with_focused_field(
         &mut self,
         width: f32,
