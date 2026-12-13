@@ -67,7 +67,7 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
         "edit.selectAll",
         "Select all objects on active layer (Ctrl+A)",
     ),
-    ("edit.deselect", "Clear selection (Ctrl+Shift+A or Escape)"),
+    ("edit.deselect", "Clear selection (Ctrl+D or Escape)"),
     (
         "object.group",
         "Group selected objects into a single compound object (Ctrl+G)",

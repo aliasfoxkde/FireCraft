@@ -280,7 +280,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                     "Copy HTML Code / Duplicate",
                 ),
                 ("Edit", "Ctrl+U / Ctrl+F", "Preferences / Find & Replace"),
-                ("Select", "Ctrl+A / Ctrl+Shift+A", "Select All / Deselect"),
+                ("Select", "Ctrl+A / Ctrl+D", "Select All / Deselect"),
                 ("Select", "Ctrl+Shift+I", "Select Inverse"),
                 (
                     "View",

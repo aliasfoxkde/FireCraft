@@ -312,9 +312,9 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::R, true, true, false) => Some(Shortcut::Export),
                         (Key::X, true, true, false) => Some(Shortcut::ImagePreview),
                         (Key::A, true, false, false) => Some(Shortcut::SelectAll),
-                        (Key::A, true, true, false) | (Key::Escape, false, false, false) => {
-                            Some(Shortcut::Deselect)
-                        }
+                        (Key::A, true, true, false)
+                        | (Key::D, true, false, false)
+                        | (Key::Escape, false, false, false) => Some(Shortcut::Deselect),
                         (Key::I, true, true, false) => Some(Shortcut::SelectInverse),
                         (Key::G, true, false, false) => Some(Shortcut::Group),
                         (Key::G, true, true, false) => Some(Shortcut::Ungroup),

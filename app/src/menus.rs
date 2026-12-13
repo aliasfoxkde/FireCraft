@@ -1325,7 +1325,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
         app.select_all();
     }
-    if nav.row(ui, p, has_sel, "Deselect", "Ctrl+Shift+A") {
+    if nav.row(ui, p, has_sel, "Deselect", "Ctrl+D") {
         app.clear_selection();
         app.status = "Deselected".to_string();
     }
@@ -1342,34 +1342,38 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
         app.select_inverse();
     }
-    if nav.row(ui, p, true, "Save Selection", "") {
-        app.save_selection();
-    }
-    if nav.row(
-        ui,
-        p,
-        app.saved_selection.is_some(),
-        "Restore Selection",
-        "",
-    ) {
-        app.restore_selection();
-    }
+    ui.separator();
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
         app.add_live_effect(LiveEffect::GaussianBlur {
             radius: 3.0,
             enabled: true,
         });
     }
-    ui.separator();
     if nav.row(ui, p, has_sel, "Expand Marquee (+4 px)…", "") {
         app.expand_selected_bounds(4.0);
     }
     if nav.row(ui, p, has_sel, "Contract Marquee (-4 px)…", "") {
         app.expand_selected_bounds(-4.0);
     }
+    nav.row(ui, p, false, "Border Marquee… (not available)", "");
+    nav.row(ui, p, false, "Smooth Marquee… (not available)", "");
     if nav.row(ui, p, has_sel, "Convert Marquee to Path", "") {
         app.convert_selected_to_path();
     }
+    ui.separator();
+    if nav.row(ui, p, true, "Save Bitmap Selection…", "") {
+        app.save_selection();
+    }
+    if nav.row(
+        ui,
+        p,
+        app.saved_selection.is_some(),
+        "Restore Bitmap Selection…",
+        "",
+    ) {
+        app.restore_selection();
+    }
+    nav.row(ui, p, false, "Delete Bitmap Selection… (not available)", "");
 }
 
 fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
