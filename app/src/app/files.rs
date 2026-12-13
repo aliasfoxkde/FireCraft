@@ -614,7 +614,6 @@ mod tests {
     /// Rc wrapper so the test keeps a handle to the fake behind the box.
     #[derive(Debug)]
     struct FakeHandle(std::rc::Rc<FakeFiles>);
-
     impl FileService for FakeHandle {
         fn open(&self, path: &Path) -> Result<Document, String> {
             self.0.open(path)
@@ -625,6 +624,40 @@ mod tests {
         fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
             self.0.save_bytes_to_path(path, bytes)
         }
+    }
+
+    /// File service whose writes always fail, to pin error reporting.
+    #[derive(Debug)]
+    struct FailingFiles;
+
+    impl FileService for FailingFiles {
+        fn open(&self, _path: &Path) -> Result<Document, String> {
+            Err("no such file".to_string())
+        }
+        fn save(&self, _doc: &Document, _path: &Path) -> Result<(), String> {
+            Err("disk full".to_string())
+        }
+        fn save_bytes_to_path(&self, _path: &Path, _bytes: &[u8]) -> Result<(), String> {
+            Err("disk full".to_string())
+        }
+    }
+
+    #[test]
+    fn save_all_reports_write_failures_and_keeps_the_document_dirty() {
+        let mut app = FireCraft::new(None);
+        app.file_io = Box::new(FailingFiles);
+        app.doc_mut().file_path = Some(PathBuf::from("/fake/doc.fire"));
+        app.doc_mut().dirty = true;
+        app.save_all_documents();
+        assert!(
+            app.status.contains("disk full"),
+            "a failed write must be reported, status was {:?}",
+            app.status
+        );
+        assert!(
+            app.doc().dirty,
+            "a failed save must not clear the dirty flag"
+        );
     }
 
     #[test]

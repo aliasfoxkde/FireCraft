@@ -204,7 +204,7 @@ P0 (correctness / data loss):
 | Canvas rotate did not rotate content | VERIFY (per ledger: fixed) |
 | Cancel is not a cancel in Canvas Size; Page Setup/HTML Setup/Export HTML edit live state | OPEN |
 | Property edits bypass undo; color drags create dozens of undo entries | OPEN |
-| Save All swallows write errors | OPEN |
+| Save All swallows write errors | FIXED (`save_all_documents` now reports each failure in the status and keeps failed documents dirty, with regression test `save_all_reports_write_failures_and_keeps_the_document_dirty`) |
 | `Ctrl+D` is advertised for Deselect but duplicates | OPEN |
 
 P1 (owner-visible UX):

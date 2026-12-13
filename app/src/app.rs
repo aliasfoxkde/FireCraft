@@ -5865,18 +5865,22 @@ impl FireCraft {
 
     pub fn save_all_documents(&mut self) {
         let mut saved = 0usize;
+        let mut failures: Vec<String> = Vec::new();
         let mut first_untitled: Option<usize> = None;
         for idx in 0..self.sessions.len() {
             if !self.sessions[idx].doc.dirty {
                 continue;
             }
             if let Some(path) = self.sessions[idx].doc.file_path.clone() {
-                if self.file_io.save(&self.sessions[idx].doc, &path).is_ok() {
-                    self.sessions[idx].doc.dirty = false;
-                    if idx == self.active_session {
-                        self.doc_mut().dirty = false;
+                match self.file_io.save(&self.sessions[idx].doc, &path) {
+                    Ok(()) => {
+                        self.sessions[idx].doc.dirty = false;
+                        if idx == self.active_session {
+                            self.doc_mut().dirty = false;
+                        }
+                        saved += 1;
                     }
-                    saved += 1;
+                    Err(error) => failures.push(format!("{}: {error}", path.display())),
                 }
             } else if first_untitled.is_none() {
                 first_untitled = Some(idx);
@@ -5887,10 +5891,19 @@ impl FireCraft {
             self.begin_file_dialog(FileMode::Save);
         }
         let clean_count = self.sessions.iter().filter(|s| !s.is_dirty()).count();
-        self.status = format!(
-            "Saved {saved} document(s) ({clean_count}/{} open tabs clean)",
-            self.sessions.len()
-        );
+        self.status = if failures.is_empty() {
+            format!(
+                "Saved {saved} document(s) ({clean_count}/{} open tabs clean)",
+                self.sessions.len()
+            )
+        } else {
+            format!(
+                "Saved {saved}; {} failed: {} ({clean_count}/{} open tabs clean)",
+                failures.len(),
+                failures.join("; "),
+                self.sessions.len()
+            )
+        };
     }
 
     pub fn fit_canvas_to_contents(&mut self) {
