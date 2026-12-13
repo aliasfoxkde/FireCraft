@@ -1333,6 +1333,8 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         }
+        ui.separator();
+        ui.checkbox(&mut app.align_to_canvas, "Relative to Canvas");
     });
     ui.menu_button("Transform", |ui| {
         if ui
