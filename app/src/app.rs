@@ -663,6 +663,8 @@ pub struct FireCraft {
     pub snap_tolerance: f32,
     /// Whether canvas edges and centre are snap targets alongside guides.
     pub snap_to_canvas_center: bool,
+    /// Subdivision of the raster Distort mesh (1 = four corners).
+    pub distort_grid: usize,
     pub show_guides: bool,
     pub show_slices: bool,
     pub infinite_canvas: bool,
@@ -935,6 +937,7 @@ impl FireCraft {
             snap_to_objects: true,
             snap_tolerance: 6.0,
             snap_to_canvas_center: true,
+            distort_grid: 1,
             show_guides: true,
             show_slices: true,
             pending_fit: true,
@@ -3663,8 +3666,20 @@ impl FireCraft {
                     Some(Shape::Bitmap { .. })
                 ) {
                     if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
-                        let corners = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
-                        let corner = corners
+                        let n = self.distort_grid.clamp(1, 4);
+                        let size = hi - lo;
+                        let mut handles = Vec::with_capacity((n + 1) * (n + 1));
+                        for row in 0..=n {
+                            for col in 0..=n {
+                                handles.push(
+                                    lo + Vec2::new(
+                                        size.x * col as f32 / n as f32,
+                                        size.y * row as f32 / n as f32,
+                                    ),
+                                );
+                            }
+                        }
+                        let handle = handles
                             .iter()
                             .enumerate()
                             .min_by(|(_, a), (_, b)| {
@@ -3676,11 +3691,11 @@ impl FireCraft {
                             .unwrap_or(0);
                         self.push_undo("Distort Bitmap");
                         self.drag = Some(Drag {
-                            kind: DragKind::Distort(corner),
+                            kind: DragKind::Distort(handle),
                             start: raw_doc_pos,
                             current: raw_doc_pos,
                             orig_bounds: Some((lo, hi)),
-                            path: vec![],
+                            path: handles,
                         });
                     }
                 } else {
@@ -5004,17 +5019,33 @@ impl FireCraft {
             let w = pixel_size.x.max(1.0) as usize;
             let h = pixel_size.y.max(1.0) as usize;
             let scale = Vec2::new(w as f32 / size.x.max(0.01), h as f32 / size.y.max(0.01));
-            let mut quad = [
-                (0.0_f32, 0.0_f32),
-                (w as f32, 0.0),
-                (w as f32, h as f32),
-                (0.0, h as f32),
-            ];
-            let corner_px = (raw_doc_pos - lo) * scale;
-            quad[corner.min(3)] = (corner_px.x, corner_px.y);
-            if let Some((new_pixels, nw, nh, min_x, min_y)) =
-                crate::doc::warp_bitmap_quad(pixels.as_slice(), w, h, quad)
-            {
+            let edge = ((drag.path.len() as f32).sqrt().round() as usize).saturating_sub(1);
+            if edge == 0 || (edge + 1) * (edge + 1) != drag.path.len() {
+                return;
+            }
+            let mut handles: Vec<(f32, f32)> = drag
+                .path
+                .iter()
+                .map(|point| ((point.x - lo.x) * scale.x, (point.y - lo.y) * scale.y))
+                .collect();
+            let released = (
+                (raw_doc_pos.x - lo.x) * scale.x,
+                (raw_doc_pos.y - lo.y) * scale.y,
+            );
+            if let Some(slot) = handles.get_mut(corner) {
+                *slot = released;
+            }
+            let warped = if edge == 1 {
+                crate::doc::warp_bitmap_quad(
+                    pixels.as_slice(),
+                    w,
+                    h,
+                    [handles[0], handles[1], handles[3], handles[2]],
+                )
+            } else {
+                crate::doc::warp_bitmap_grid(pixels.as_slice(), w, h, &handles, edge, edge)
+            };
+            if let Some((new_pixels, nw, nh, min_x, min_y)) = warped {
                 let doc_per_px = Vec2::new(size.x / w as f32, size.y / h as f32);
                 let layer_index = self.selected_layer;
                 if let Some(target) = self

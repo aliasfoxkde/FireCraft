@@ -782,6 +782,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             app.doc_mut().dirty = true;
                         }
                     }
+                    if app.tool == Tool::Distort {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Distort grid:").small().color(p.text_dim));
+                            ui.add(egui::DragValue::new(&mut app.distort_grid).range(1..=4));
+                        });
+                    }
                     // Enhanced multi-stop gradient fill editor (Linear, Radial, Reflected, Diamond, presets, angle, stops).
                     if !is_bitmap_or_slice {
                         if let Some(mut g) = obj.gradient {

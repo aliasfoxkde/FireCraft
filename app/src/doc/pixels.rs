@@ -269,6 +269,120 @@ pub fn warp_bitmap_quad(
     Some((out, nw, nh, min_x, min_y))
 }
 
+/// Warps an RGBA bitmap through a `cols x rows` mesh.
+///
+/// `handles` holds `(cols + 1) * (rows + 1)` destination positions in source
+/// pixel coordinates, row-major. Each cell maps its source sub-rectangle with
+/// inverse bilinear interpolation, so dragging one mesh point bends only the
+/// neighbouring quadrants.
+pub fn warp_bitmap_grid(
+    pixels: &[u8],
+    w: usize,
+    h: usize,
+    handles: &[(f32, f32)],
+    cols: usize,
+    rows: usize,
+) -> Option<(Vec<u8>, usize, usize, f32, f32)> {
+    if w == 0 || h == 0 || pixels.len() < w * h * 4 || cols == 0 || rows == 0 {
+        return None;
+    }
+    if handles.len() < (cols + 1) * (rows + 1) {
+        return None;
+    }
+    let min_x = handles.iter().map(|p| p.0).fold(f32::MAX, f32::min);
+    let min_y = handles.iter().map(|p| p.1).fold(f32::MAX, f32::min);
+    let max_x = handles.iter().map(|p| p.0).fold(f32::MIN, f32::max);
+    let max_y = handles.iter().map(|p| p.1).fold(f32::MIN, f32::max);
+    let nw = (max_x - min_x).ceil().max(1.0) as usize;
+    let nh = (max_y - min_y).ceil().max(1.0) as usize;
+    if nw.saturating_mul(nh) > 64_000_000 {
+        return None;
+    }
+    let mut out = vec![0u8; nw * nh * 4];
+    for row in 0..rows {
+        for col in 0..cols {
+            let base = row * (cols + 1) + col;
+            let quad = [
+                handles[base],
+                handles[base + 1],
+                handles[base + cols + 2],
+                handles[base + cols + 1],
+            ];
+            let source_x0 = col as f32 / cols as f32 * w as f32;
+            let source_x1 = (col + 1) as f32 / cols as f32 * w as f32;
+            let source_y0 = row as f32 / rows as f32 * h as f32;
+            let source_y1 = (row + 1) as f32 / rows as f32 * h as f32;
+            let cell_min_x = quad.iter().map(|p| p.0).fold(f32::MAX, f32::min).max(min_x);
+            let cell_min_y = quad.iter().map(|p| p.1).fold(f32::MAX, f32::min).max(min_y);
+            let cell_max_x = quad.iter().map(|p| p.0).fold(f32::MIN, f32::max).min(max_x);
+            let cell_max_y = quad.iter().map(|p| p.1).fold(f32::MIN, f32::max).min(max_y);
+            let origin = quad[0];
+            let edge_u = (quad[1].0 - origin.0, quad[1].1 - origin.1);
+            let edge_v = (quad[3].0 - origin.0, quad[3].1 - origin.1);
+            let bend = (
+                origin.0 - quad[1].0 + quad[2].0 - quad[3].0,
+                origin.1 - quad[1].1 + quad[2].1 - quad[3].1,
+            );
+            for j in (cell_min_y.floor() as isize).max(0) as usize
+                ..=(cell_max_y.ceil() as usize).min(nh - 1)
+            {
+                for i in (cell_min_x.floor() as isize).max(0) as usize
+                    ..=(cell_max_x.ceil() as usize).min(nw - 1)
+                {
+                    let target = (i as f32 + 0.5, j as f32 + 0.5);
+                    let (mut u, mut v) = (0.5_f32, 0.5_f32);
+                    for _ in 0..10 {
+                        let px = origin.0 + edge_u.0 * u + edge_v.0 * v + bend.0 * u * v;
+                        let py = origin.1 + edge_u.1 * u + edge_v.1 * v + bend.1 * u * v;
+                        let error = (target.0 - px, target.1 - py);
+                        let ju = (edge_u.0 + bend.0 * v, edge_u.1 + bend.1 * v);
+                        let jv = (edge_v.0 + bend.0 * u, edge_v.1 + bend.1 * u);
+                        let det = ju.0 * jv.1 - ju.1 * jv.0;
+                        if det.abs() < 1e-9 {
+                            break;
+                        }
+                        let du = (error.0 * jv.1 - error.1 * jv.0) / det;
+                        let dv = (ju.0 * error.1 - ju.1 * error.0) / det;
+                        u += du;
+                        v += dv;
+                        if du.abs() < 1e-5 && dv.abs() < 1e-5 {
+                            break;
+                        }
+                    }
+                    if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) {
+                        continue;
+                    }
+                    let sx = source_x0 + u * (source_x1 - source_x0);
+                    let sy = source_y0 + v * (source_y1 - source_y0);
+                    if sx < 0.0 || sy < 0.0 || sx >= w as f32 || sy >= h as f32 {
+                        continue;
+                    }
+                    let ux = sx - 0.5;
+                    let uy = sy - 0.5;
+                    let x0 = ux.floor().clamp(0.0, (w - 1) as f32) as usize;
+                    let y0 = uy.floor().clamp(0.0, (h - 1) as f32) as usize;
+                    let x1 = (x0 + 1).min(w - 1);
+                    let y1 = (y0 + 1).min(h - 1);
+                    let fx = (ux - x0 as f32).clamp(0.0, 1.0);
+                    let fy = (uy - y0 as f32).clamp(0.0, 1.0);
+                    let di = (j * nw + i) * 4;
+                    for channel in 0..4 {
+                        let p00 = pixels[(y0 * w + x0) * 4 + channel] as f32;
+                        let p10 = pixels[(y0 * w + x1) * 4 + channel] as f32;
+                        let p01 = pixels[(y1 * w + x0) * 4 + channel] as f32;
+                        let p11 = pixels[(y1 * w + x1) * 4 + channel] as f32;
+                        let top = p00 + (p10 - p00) * fx;
+                        let bottom = p01 + (p11 - p01) * fx;
+                        out[di + channel] =
+                            (top + (bottom - top) * fy).round().clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
+        }
+    }
+    Some((out, nw, nh, min_x, min_y))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,5 +458,32 @@ mod tests {
         .expect("stretched quad");
         assert_eq!((w, h), (4, 4));
         assert_eq!((min_x, min_y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn grid_warp_identity_preserves_pixels() {
+        let source = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        let handles = [
+            (0.0, 0.0),
+            (1.0, 0.0),
+            (2.0, 0.0),
+            (0.0, 1.0),
+            (1.0, 1.0),
+            (2.0, 1.0),
+            (0.0, 2.0),
+            (1.0, 2.0),
+            (2.0, 2.0),
+        ];
+        let (pixels, w, h, _, _) =
+            warp_bitmap_grid(&source, 2, 2, &handles, 2, 2).expect("identity grid");
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(pixels, source);
+    }
+
+    #[test]
+    fn grid_warp_rejects_a_short_handle_list() {
+        assert!(warp_bitmap_grid(&[0; 16], 2, 2, &[(0.0, 0.0)], 1, 1).is_none());
     }
 }

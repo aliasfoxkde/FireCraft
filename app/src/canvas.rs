@@ -642,23 +642,43 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 }
             }
             DragKind::Distort(corner)
-                if let Some((lo, hi)) = drag.orig_bounds
+                if drag.orig_bounds.is_some()
                     && app
                         .selected_object()
                         .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. })) =>
             {
-                // Live quad preview while a raster corner is dragged; the pixels
+                // Live mesh preview while a raster handle is dragged; the pixels
                 // are warped once on release.
-                let mut quad = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
-                quad[corner.min(3)] = drag.current;
-                let pts: Vec<Pos2> = quad
-                    .iter()
-                    .map(|point| to_screen(origin, zoom, *point))
-                    .collect();
-                painter.add(egui::Shape::closed_line(
-                    pts,
-                    Stroke::new(1.5, app.palette.selection),
-                ));
+                let edge = ((drag.path.len() as f32).sqrt().round() as usize).saturating_sub(1);
+                if edge > 0 && (edge + 1) * (edge + 1) == drag.path.len() {
+                    let mut handles = drag.path.clone();
+                    if let Some(slot) = handles.get_mut(corner) {
+                        *slot = drag.current;
+                    }
+                    for row in 0..=edge {
+                        let start = row * (edge + 1);
+                        let pts: Vec<Pos2> = handles[start..start + edge + 1]
+                            .iter()
+                            .map(|point| to_screen(origin, zoom, *point))
+                            .collect();
+                        painter.add(egui::Shape::line(
+                            pts,
+                            Stroke::new(1.0, app.palette.selection),
+                        ));
+                    }
+                    for col in 0..=edge {
+                        let pts: Vec<Pos2> = handles
+                            .iter()
+                            .skip(col)
+                            .step_by(edge + 1)
+                            .map(|point| to_screen(origin, zoom, *point))
+                            .collect();
+                        painter.add(egui::Shape::line(
+                            pts,
+                            Stroke::new(1.0, app.palette.selection),
+                        ));
+                    }
+                }
             }
             DragKind::Paint if drag.path.len() > 1 => {
                 let pts: Vec<Pos2> = drag
