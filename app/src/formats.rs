@@ -504,12 +504,38 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
         ),
         Shape::Slice { .. } | Shape::SymbolInstance { .. } => String::new(),
         Shape::Group { children } => {
-            let mut g = String::from("<g>");
-            for child in children {
-                g.push_str(&obj_to_svg(child, next_id));
+            let mask = obj.effects.iter().find_map(|effect| match effect {
+                LiveEffect::MaskGroup {
+                    enabled: true,
+                    luminance,
+                } => Some(*luminance),
+                _ => None,
+            });
+            if let (Some(luminance), Some((mask_child, body))) = (mask, children.split_last()) {
+                let mask_id = format!("mask_{}", *next_id);
+                *next_id += 1;
+                let mask_svg = obj_to_svg(mask_child, next_id);
+                let mut g = format!(
+                    "<defs><mask id=\"{mask_id}\" maskUnits=\"userSpaceOnUse\"{}>{mask_svg}</mask></defs><g mask=\"url(#{mask_id})\">",
+                    if luminance {
+                        ""
+                    } else {
+                        " style=\"mask-type:alpha\""
+                    }
+                );
+                for child in body {
+                    g.push_str(&obj_to_svg(child, next_id));
+                }
+                g.push_str("</g>");
+                g
+            } else {
+                let mut g = String::from("<g>");
+                for child in children {
+                    g.push_str(&obj_to_svg(child, next_id));
+                }
+                g.push_str("</g>");
+                g
             }
-            g.push_str("</g>");
-            g
         }
     };
     format!("{gradient_defs}{shape_svg}")

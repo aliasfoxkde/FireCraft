@@ -52,6 +52,38 @@ fn assert_golden(name: &str, actual: &str) {
 }
 
 #[test]
+fn svg_export_uses_a_mask_for_mask_groups() {
+    let mut doc = Document::new(20.0, 20.0);
+    let rect = |fill: Color32| {
+        Obj::new(
+            Shape::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::splat(20.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(fill),
+            None,
+        )
+    };
+    let mut group = Obj::new(
+        Shape::Group {
+            children: vec![rect(Color32::RED), rect(Color32::BLACK)],
+        },
+        None,
+        None,
+    );
+    group.effects.push(LiveEffect::MaskGroup {
+        enabled: true,
+        luminance: true,
+    });
+    doc.page_mut().layers[0].objects.push(group);
+    let svg = export_svg(&doc);
+    assert!(svg.contains("<mask id=\"mask_"), "{svg:.300}");
+    assert!(svg.contains("mask=\"url(#mask_"), "{svg:.300}");
+}
+
+#[test]
 fn raster_export_masks_groups_with_luminance() {
     let masked_doc = |mask_fill: Color32| {
         let mut doc = Document::new(20.0, 20.0);
