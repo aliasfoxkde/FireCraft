@@ -277,4 +277,19 @@ mod tests {
             webos_app.doc().total_objects_on_page()
         );
     }
+
+    #[test]
+    fn dispatch_helper_reports_failures_and_succeeds_on_valid_commands() {
+        let mut app = FireCraft::new(None);
+        app.clear_selection();
+
+        // Failing precondition surfaces as a status message, not a panic.
+        dispatch(&mut app, "edit.delete");
+        assert!(app.status.starts_with("Command failed:"));
+
+        // A valid command executes and leaves a normal status.
+        dispatch(&mut app, "autoshape.star");
+        assert!(!app.status.starts_with("Command failed:"));
+        assert_eq!(app.doc().total_objects_on_page(), 1);
+    }
 }
