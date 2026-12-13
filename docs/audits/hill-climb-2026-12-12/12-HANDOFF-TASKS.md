@@ -301,6 +301,8 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
 
 ## 9. Update log
 
+- 2026-12-13: Owner-reported and OPEN - copy/paste sometimes creates **two** items instead of one, and a moved object **reverts to its previous position** when clicking it (or another item) again; it repeats. Leads: the paste path handles both the browser `Event::Paste` and `Ctrl+V` (see `shortcuts.rs` around the paste dispatch), and the move commit may be restoring a stale snapshot on selection change. Reproduce with the new screenshot/state capture mode where possible.
+
 - 2026-12-13: Served bundle verified current for all code commits: served and local dist
   both `sha256 313BEBA47BC7A2044E102FD8C2514DF025B18C90C7F6BB48277FB97F72432039`, with the
   markers `feDropShadow`, `data:image/png;base64,` and `flattened PNG` present in the
