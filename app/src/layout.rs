@@ -1045,6 +1045,13 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
             app.begin_file_dialog(FileMode::Export);
         }
         toolbar_sep(ui, sep_color);
+        if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
+            app.undo_action();
+        }
+        if canvas::tool_button(ui, icons::Icon::Redo, false, "Redo (Ctrl+Y)").clicked() {
+            app.redo_action();
+        }
+        toolbar_sep(ui, sep_color);
         if canvas::tool_button(ui, icons::Icon::Cut, false, "Cut (Ctrl+X)").clicked() {
             app.cut_selected();
         }
@@ -1056,13 +1063,6 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         }
         if canvas::tool_button(ui, icons::Icon::Duplicate, false, "Duplicate (Ctrl+D)").clicked() {
             app.duplicate_selected();
-        }
-        toolbar_sep(ui, sep_color);
-        if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
-            app.undo_action();
-        }
-        if canvas::tool_button(ui, icons::Icon::Redo, false, "Redo (Ctrl+Y)").clicked() {
-            app.redo_action();
         }
         toolbar_sep(ui, sep_color);
         if canvas::tool_button(
