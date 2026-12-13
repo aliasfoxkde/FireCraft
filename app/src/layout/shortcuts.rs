@@ -73,6 +73,7 @@ pub(crate) enum Shortcut {
     FlattenLayers,
     ToggleEdges,
     FileInfo,
+    CheckSpelling,
     ToggleLockSelection,
     ToggleRulers,
     ToggleGrid,
@@ -336,6 +337,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::F2, false, true, false) => Some(Shortcut::FocusRightPanel(1, 1)), // States
                         (Key::F5, false, false, false) => Some(Shortcut::FocusRightPanel(1, 0)), // Pages
                         (Key::F6, false, false, false) => Some(Shortcut::FocusRightPanel(0, 0)), // Optimize
+                        (Key::F7, false, true, false) => Some(Shortcut::CheckSpelling),
                         (Key::F7, false, false, false) => Some(Shortcut::FocusRightPanel(3, 3)), // Library
                         (Key::F7, true, false, false) => Some(Shortcut::FocusRightPanel(3, 4)), // CSS
                         (Key::F9, true, false, false) => Some(Shortcut::FocusRightPanel(2, 2)), // Swatches
@@ -633,6 +635,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::SplitPaths) => app.combine_paths_op("split"),
         Some(Shortcut::FlattenBitmap) => app.flatten_selected_to_bitmap(),
         Some(Shortcut::FileInfo) => app.show_file_info = true,
+        Some(Shortcut::CheckSpelling) => app.check_spelling(),
         Some(Shortcut::MergeDown) => app.merge_selected_layer_down(),
         Some(Shortcut::FlattenLayers) => app.flatten_all_layers(),
         Some(Shortcut::ToggleEdges) => {
@@ -723,6 +726,7 @@ pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
         Shortcut::FlattenLayers => "Ctrl+Alt+E",
         Shortcut::ToggleEdges => "Ctrl+H",
         Shortcut::FileInfo => "Ctrl+Alt+Shift+F",
+        Shortcut::CheckSpelling => "Shift+F7",
         Shortcut::HideSelection => "Ctrl+M",
         Shortcut::ShowAllObjects => "Ctrl+Shift+M",
         _ => "",

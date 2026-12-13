@@ -291,7 +291,7 @@ fn palette_tool_button(
     compact: bool,
 ) -> (egui::Response, egui::Rect) {
     let p = ui.visuals().clone();
-    let side = if compact { 20.0 } else { 26.0 };
+    let side = if compact { 18.0 } else { 22.0 };
     let size = Vec2::new(side, side);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
@@ -417,7 +417,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let width = ui.available_width();
     let narrow = tool_categories_are_abbreviated(width);
-    let compact = width < 58.0;
+    let compact = width < 50.0;
     let columns = tool_grid_columns(width);
     let mut open_flyout: Option<(usize, egui::Pos2)> = None;
     let mut flat_index = 0usize;
@@ -566,7 +566,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 }
             };
-            let side = if compact { 20.0 } else { 26.0 };
+            let side = if compact { 18.0 } else { 22.0 };
             if columns == 1 {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::splat(2.0);
@@ -758,20 +758,46 @@ fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
         );
         let stroke_resp = ui.allocate_rect(stroke_rect, Sense::click());
         let painter = ui.painter();
-        painter.rect_stroke(
-            stroke_rect,
-            1.0,
-            Stroke::new(1.0, p.stroke),
-            egui::StrokeKind::Inside,
-        );
-        painter.rect_filled(stroke_rect.shrink(2.5), 0.0, app.stroke);
-        painter.rect_stroke(
-            fill_rect,
-            1.0,
-            Stroke::new(1.0, p.stroke),
-            egui::StrokeKind::Inside,
-        );
-        painter.rect_filled(fill_rect.shrink(2.5), 0.0, app.fill);
+        // Crisp CS6 well frames: a defined border so the swatch reads as a
+        // control at any size, plus a checkerboard behind translucent
+        // colors so alpha is visible instead of blending into the rail.
+        let well = |painter: &egui::Painter, rect: Rect, color: Color32| {
+            painter.rect_stroke(
+                rect,
+                0.0,
+                Stroke::new(1.5, p.text_dim),
+                egui::StrokeKind::Inside,
+            );
+            let inner = rect.shrink(1.5);
+            if color.a() < 255 {
+                let cell = 4.0;
+                let cols = (inner.width() / cell).ceil() as i32;
+                let rows = (inner.height() / cell).ceil() as i32;
+                for ry in 0..rows {
+                    for rx in 0..cols {
+                        let c = if (rx + ry) % 2 == 0 {
+                            Color32::from_gray(210)
+                        } else {
+                            Color32::from_gray(160)
+                        };
+                        painter.rect_filled(
+                            Rect::from_min_size(
+                                pos2(
+                                    inner.left() + rx as f32 * cell,
+                                    inner.top() + ry as f32 * cell,
+                                ),
+                                Vec2::splat(cell),
+                            ),
+                            0.0,
+                            c,
+                        );
+                    }
+                }
+            }
+            painter.rect_filled(inner, 0.0, color);
+        };
+        well(painter, stroke_rect, app.stroke);
+        well(painter, fill_rect, app.fill);
         if fill_resp.clicked() {
             app.begin_fill_edit();
         }

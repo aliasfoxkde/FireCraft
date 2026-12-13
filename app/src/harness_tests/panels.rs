@@ -243,24 +243,16 @@ fn collapse_chevrons_work_with_a_single_click() {
         "Properties chevron did not expand"
     );
 
-    // The dock-wide toggle is a single control in the Panels header: one
-    // click collapses every group, and the next click expands them all.
+    // The dock-wide collapse-all affordance now lives in each group's "…"
+    // menu (the old CS6-unlike "Panels" header bar was removed); the toggle
+    // logic itself is exercised directly here.
     harness.frame(1360.0, 860.0, Vec::new());
-    let panels_toggle = harness
-        .app
-        .panels_toggle_rect
-        .expect("Panels dock toggle was not laid out");
-    harness.click(1360.0, 860.0, panels_toggle.center());
+    harness.app.collapse_all_panels(true);
     assert!(
         harness.app.panel_groups.iter().all(|group| group.collapsed),
-        "Panels toggle did not collapse every group"
+        "collapse_all_panels(true) did not collapse every group"
     );
-    harness.frame(1360.0, 860.0, Vec::new());
-    let panels_toggle = harness
-        .app
-        .panels_toggle_rect
-        .expect("Panels dock toggle was not laid out");
-    harness.click(1360.0, 860.0, panels_toggle.center());
+    harness.app.collapse_all_panels(false);
     assert!(
         harness
             .app

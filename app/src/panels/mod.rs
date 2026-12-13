@@ -1623,9 +1623,11 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     Vec2::new(ui.available_width(), 5.0),
                     Sense::click_and_drag(),
                 );
-                ui.painter()
-                    .rect_filled(split_r, 0.0, p.stroke.gamma_multiply(0.55));
+                // Invisible until hovered: CS6 groups separate by their tab
+                // bars alone, no colored splitter lines.
                 if split_resp.hovered() || split_resp.dragged() {
+                    ui.painter()
+                        .rect_filled(split_r, 0.0, p.stroke.gamma_multiply(0.55));
                     ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
                 }
                 if split_resp.double_clicked()

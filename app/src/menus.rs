@@ -317,13 +317,15 @@ impl MenuNav {
         }
 
         if enabled && open_idx == Some(idx) {
-            // Fly out to the right; flip left when the screen edge is near.
+            // Fly out to the right, docked flush against the menu's outer
+            // edge (row right + frame margin/stroke), top aligned with the
+            // parent row. Flip left when the screen edge is near.
             let fly_w = 248.0;
             let screen = ctx.content_rect();
-            let x = if rect.right() + fly_w + 8.0 > screen.right() {
-                (rect.left() - fly_w + 2.0).max(screen.left() + 2.0)
+            let x = if rect.right() + 4.0 + fly_w > screen.right() {
+                (rect.left() - fly_w - 4.0).max(screen.left() + 2.0)
             } else {
-                rect.right() - 2.0
+                rect.right() + 3.0
             };
             let y = (rect.top() - 5.0).max(screen.top() + 2.0);
             let mut child = MenuNav {
@@ -344,7 +346,41 @@ impl MenuNav {
                         .show(ui, |ui| {
                             ui.set_min_width(fly_w - 12.0);
                             ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
-                            add_contents(ui, &mut child);
+                            // Flyout items render as flat full-width rows
+                            // indistinguishable from main-menu rows: no
+                            // shrink-wrapped bordered buttons, same hover
+                            // fill/stroke, same square corners.
+                            ui.with_layout(
+                                egui::Layout::top_down_justified(egui::Align::Min),
+                                |ui| {
+                                    ui.scope(|ui| {
+                                        let hover_fill = p.selection.gamma_multiply(0.38);
+                                        let style = ui.style_mut();
+                                        style.spacing.button_padding = Vec2::new(8.0, 2.0);
+                                        for w in [
+                                            &mut style.visuals.widgets.inactive,
+                                            &mut style.visuals.widgets.hovered,
+                                            &mut style.visuals.widgets.active,
+                                            &mut style.visuals.widgets.open,
+                                        ] {
+                                            w.corner_radius = egui::CornerRadius::ZERO;
+                                        }
+                                        style.visuals.widgets.inactive.bg_fill =
+                                            Color32::TRANSPARENT;
+                                        style.visuals.widgets.inactive.bg_stroke = Stroke::NONE;
+                                        style.visuals.widgets.hovered.bg_fill = hover_fill;
+                                        style.visuals.widgets.hovered.bg_stroke =
+                                            Stroke::new(1.0, p.selection);
+                                        style.visuals.widgets.active.bg_fill = hover_fill;
+                                        style.visuals.widgets.active.bg_stroke =
+                                            Stroke::new(1.0, p.selection);
+                                        style.visuals.widgets.open.bg_fill = hover_fill;
+                                        style.visuals.widgets.open.bg_stroke =
+                                            Stroke::new(1.0, p.selection);
+                                        add_contents(ui, &mut child);
+                                    });
+                                },
+                            );
                         });
                 });
             if child.closed {
@@ -767,9 +803,19 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     (top.b() as f32 * (1.0 - t) + bot.b() as f32 * t) as u8,
                 );
                 let rounding = if b == 0 {
-                    egui::CornerRadius { nw: 2, ne: 2, sw: 0, se: 0 }
+                    egui::CornerRadius {
+                        nw: 2,
+                        ne: 2,
+                        sw: 0,
+                        se: 0,
+                    }
                 } else if b + 1 == bands {
-                    egui::CornerRadius { nw: 0, ne: 0, sw: 2, se: 2 }
+                    egui::CornerRadius {
+                        nw: 0,
+                        ne: 0,
+                        sw: 2,
+                        se: 2,
+                    }
                 } else {
                     egui::CornerRadius::ZERO
                 };
@@ -804,15 +850,24 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 let st = Stroke::new(1.85, col);
                 // Stylized 'F'
                 painter.line_segment(
-                    [pos2(cx - 6.0 + dx, cy - 4.5 + dy), pos2(cx - 6.0 + dx, cy + 4.8 + dy)],
+                    [
+                        pos2(cx - 6.0 + dx, cy - 4.5 + dy),
+                        pos2(cx - 6.0 + dx, cy + 4.8 + dy),
+                    ],
                     st,
                 );
                 painter.line_segment(
-                    [pos2(cx - 6.8 + dx, cy - 4.5 + dy), pos2(cx - 0.6 + dx, cy - 4.5 + dy)],
+                    [
+                        pos2(cx - 6.8 + dx, cy - 4.5 + dy),
+                        pos2(cx - 0.6 + dx, cy - 4.5 + dy),
+                    ],
                     st,
                 );
                 painter.line_segment(
-                    [pos2(cx - 6.0 + dx, cy - 0.1 + dy), pos2(cx - 1.6 + dx, cy - 0.1 + dy)],
+                    [
+                        pos2(cx - 6.0 + dx, cy - 0.1 + dy),
+                        pos2(cx - 1.6 + dx, cy - 0.1 + dy),
+                    ],
                     Stroke::new(1.65, col),
                 );
                 // Stylized 'c'
@@ -830,7 +885,10 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
         if fc_resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(format!("FireCraft v{} — Welcome & Release Info", env!("CARGO_PKG_VERSION")))
+            .on_hover_text(format!(
+                "FireCraft v{} — Welcome & Release Info",
+                env!("CARGO_PKG_VERSION")
+            ))
             .clicked()
         {
             app.show_welcome = true;
@@ -842,7 +900,8 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         for (i, (title, mnemonic_pos)) in MENU_TITLES.iter().enumerate() {
             let is_open = app.active_menu == Some(i);
             let w = 14.0 + title.len() as f32 * 6.4;
-            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, MENU_ROW_HEIGHT), Sense::click());
+            let (rect, resp) =
+                ui.allocate_exact_size(Vec2::new(w, MENU_ROW_HEIGHT), Sense::click());
             menu_anchors[i] = rect.left_bottom();
             menu_rects[i] = rect;
             let painter = ui.painter();
@@ -969,158 +1028,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 app.toggle_fullscreen();
             }
 
-            egui::ComboBox::from_id_salt("workspace_mode_combo")
-                .width(if compact_header { 48.0 } else { 122.0 })
-                .selected_text(if compact_header {
-                    "Mode"
-                } else if app.full_screen_canvas {
-                        "Full Screen (Tab)"
-                    } else {
-                        app.workspace_preset
-                    })
-                .show_ui(ui, |ui| {
-                    ui.label(format!("Current: {}", app.workspace_preset));
-                    for preset in [
-                        "Expanded Mode",
-                        "CS6 Dual-Column",
-                        "All Panels Floating",
-                        "Iconic Mode",
-                        "Iconic Mode With Panel Names",
-                        "Tablet Mode",
-                        "Mobile Mode",
-                        "Netbook Mode",
-                    ] {
-                        if ui
-                            .selectable_label(
-                                !app.full_screen_canvas && app.workspace_preset == preset,
-                                preset,
-                            )
-                            .clicked()
-                        {
-                            app.apply_workspace_preset(preset);
-                        }
-                    }
-                    if ui
-                        .selectable_label(
-                            app.full_screen_canvas,
-                            "Full Screen Canvas (Tab / F4)",
-                        )
-                        .clicked()
-                    {
-                        app.toggle_fullscreen();
-                    }
-                    ui.separator();
-                    if ui.button("Save Current").clicked() {
-                        app.workspace_label_draft = app.workspace_label.clone();
-                        app.show_save_workspace_dialog = true;
-                        ui.close();
-                    }
-                });
-
             // Layout is right-to-left: create Examples first, then Palette, so Palette appears
             // immediately to its left as requested.
-            egui::ComboBox::from_id_salt("demos_examples_menu")
-                .width(104.0)
-                .selected_text("Examples")
-                .show_ui(ui, |ui| {
-                    ui.set_min_width(220.0);
-                    if ui.button("Load FireCraft Demo").clicked() {
-                        app.load_demo_showcase();
-                        ui.close();
-                    }
-                    ui.separator();
-                    ui.label(
-                        egui::RichText::new("START FROM A TEMPLATE")
-                            .small()
-                            .strong()
-                            .color(p.accent),
-                    );
-                    for (label, name, w, h) in [
-                        ("Full HD Showcase (1920×1080)", "Full_HD_1080p_Showcase", 1920.0, 1080.0),
-                        ("4K UHD Canvas (3840×2160)", "UHD_4K_Canvas", 3840.0, 2160.0),
-                        ("Web Hero Banner (1200×628)", "Web_Hero_Banner", 1200.0, 628.0),
-                        ("Mobile App Screen (390×844)", "Mobile_Screen_390", 390.0, 844.0),
-                        ("App Icon Master (1024×1024)", "App_Icon_1024", 1024.0, 1024.0),
-                    ] {
-                        if ui.button(label).clicked() {
-                            app.create_template_document(name, w, h);
-                            ui.close();
-                        }
-                    }
-                    if !app.user_templates.is_empty() {
-                        ui.separator();
-                        ui.label(
-                            egui::RichText::new("MY TEMPLATES")
-                                .small()
-                                .strong()
-                                .color(p.accent),
-                        );
-                        let names: Vec<String> = app
-                            .user_templates
-                            .iter()
-                            .map(|(n, _)| n.clone())
-                            .collect();
-                        for (i, name) in names.iter().enumerate() {
-                            if ui.button(name.clone()).clicked() {
-                                app.open_user_template(i);
-                                ui.close();
-                            }
-                        }
-                    }
-                    ui.separator();
-                    ui.label(egui::RichText::new("TUTORIALS").small().strong().color(p.accent));
-                    ui.hyperlink_to(
-                        "Getting Started",
-                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/getting-started.md",
-                    );
-                    ui.hyperlink_to(
-                        "Drawing & Editing",
-                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/drawing-and-editing.md",
-                    );
-                    ui.hyperlink_to(
-                        "Pages & States",
-                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/pages-and-states.md",
-                    );
-                    ui.hyperlink_to(
-                        "Optimize & Export",
-                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/optimize-and-export.md",
-                    );
-                    ui.separator();
-                    ui.hyperlink_to(
-                        "All tutorials & documentation",
-                        "https://github.com/aliasfoxkde/FireCraft/tree/main/docs/tutorials",
-                    );
-                    if ui.button("Keyboard Shortcuts (F1)").clicked() {
-                        app.open_shortcuts_dialog();
-                        ui.close();
-                    }
-                });
 
             // Theme dropdown, grouped with the other right-side dropdown options.
             // Layout is right-to-left: added before Palette, so it sits to its right.
-            egui::ComboBox::from_id_salt("header_theme_combo")
-                .width(if compact_header { 56.0 } else { 108.0 })
-                .selected_text(app.theme_mode.label())
-                .show_ui(ui, |ui| {
-                    for mode in [
-                        ThemeMode::Dark,
-                        ThemeMode::Light,
-                        ThemeMode::System,
-                        ThemeMode::Custom,
-                    ] {
-                        if ui
-                            .selectable_label(app.theme_mode == mode, mode.label())
-                            .clicked()
-                        {
-                            app.set_theme(mode);
-                        }
-                    }
-                    ui.separator();
-                    if ui.button("Customize Theme…").clicked() {
-                        app.show_custom_theme_dialog = true;
-                        ui.close();
-                    }
-                });
 
             if compact_header {
                 egui::ComboBox::from_id_salt("mobile_version_switcher")
@@ -1157,14 +1069,6 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     });
             }
 
-            if ui
-                .add_sized([64.0, 20.0], egui::Button::new("Palette").corner_radius(0.0))
-                .on_hover_text("Search commands, tools and panels (Ctrl+K)")
-                .clicked()
-            {
-                app.show_command_palette = !app.show_command_palette;
-            }
-
             // Icon-only GitHub repository link with accessible label and tooltip.
             let (gh_rect, gh) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
             if ui.is_rect_visible(gh_rect) {
@@ -1198,11 +1102,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 ));
             }
             gh.widget_info(|| {
-                egui::WidgetInfo::labeled(
-                    egui::Role::Button,
-                    true,
-                    "FireCraft on GitHub",
-                )
+                egui::WidgetInfo::labeled(egui::Role::Button, true, "FireCraft on GitHub")
             });
             let gh = gh
                 .on_hover_cursor(egui::CursorIcon::PointingHand)

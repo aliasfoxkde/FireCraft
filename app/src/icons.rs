@@ -186,22 +186,10 @@ fn arc_points(center: Pos2, radius: f32, start: f32, end: f32, steps: usize) -> 
 }
 
 /// Draws `icon` inside `rect` (a square button face).
+/// The hand-drawn legacy set is the primary renderer: thin monochrome line
+/// icons in the CS6 spirit. (The filled Phosphor glyphs read as heavy
+/// clipart next to Fireworks' fine line work, so they are no longer used.)
 pub fn draw(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
-    if let Some(glyph) = phosphor::glyph(icon) {
-        let icon_rect = rect.shrink(3.0);
-        let size = icon_rect.width().min(icon_rect.height());
-        painter.text(
-            icon_rect.center(),
-            egui::Align2::CENTER_CENTER,
-            glyph,
-            egui::FontId::new(
-                size * 1.18,
-                egui::FontFamily::Name(PHOSPHOR_FONT_FAMILY.into()),
-            ),
-            color,
-        );
-        return;
-    }
     draw_legacy(painter, rect, icon, color, width);
 }
 
@@ -213,8 +201,11 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
     let u = s * 0.5;
     let st = stroke_of(color, width.max(1.0));
     let dot = |p: Pos2| painter.circle_filled(p, 1.4, color);
-    let accent = Color32::from_rgb(232, 163, 61);
-    let accent_blue = Color32::from_rgb(78, 168, 240);
+    // Monochrome set: CS6 icons are grayscale line art. Accent variables
+    // kept (arms reference them) but derived from the caller's color so
+    // icons stay neutral in both light and dark themes.
+    let accent = color.gamma_multiply(0.45);
+    let accent_blue = color;
     match icon {
         Icon::Swap | Icon::SquareHalf | Icon::DropSlash | Icon::CornersOut => {
             extra::draw_legacy(painter, rect, icon, color, width);

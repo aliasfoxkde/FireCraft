@@ -286,9 +286,9 @@ impl FireCraft {
 
     pub fn check_spelling(&mut self) {
         // Honest state: this build ships no dictionary and the Windows
-        // spell-check API would need new unsafe COM (forbidden here), so we
-        // cannot actually proof text yet. Report the scan result without
-        // claiming words were verified.
+        // spell-check API would need new native COM interop (forbidden
+        // here), so we cannot actually proof text yet. Report the scan
+        // result without claiming words were verified.
         let mut text_objects = 0usize;
         let mut words = 0usize;
         for layer in &self.doc().page().layers {

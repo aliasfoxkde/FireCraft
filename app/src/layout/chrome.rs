@@ -573,11 +573,11 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 118.0;
+            app.bottom_height = 96.0;
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
-            app.bottom_height = (app.bottom_height - dy).clamp(118.0, 340.0);
+            app.bottom_height = (app.bottom_height - dy).clamp(92.0, 340.0);
             ui.ctx().request_repaint();
         }
         grip_resp.on_hover_text("Drag to resize · double-click to reset height");
@@ -623,6 +623,36 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
     let compact = canvas_footer_is_compact(ui.available_width());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        // Merged status text (was a separate bottom bar): message, tool,
+        // selection count, cursor position, CS6-footer style. Compact
+        // widths keep only the document controls so nothing overflows.
+        if !compact {
+            ui.label(RichText::new(app.status.clone()).small())
+                .on_hover_text(app.status.clone());
+            ui.separator();
+            ui.label(
+                RichText::new(format!("Tool: {}", app.tool.name()))
+                    .small()
+                    .color(p.text_dim),
+            );
+            if !app.selected_set.is_empty() {
+                ui.separator();
+                ui.label(
+                    RichText::new(format!("Selected: {}", app.selected_set.len()))
+                        .small()
+                        .color(p.selection),
+                );
+            }
+            if let Some(pos) = app.cursor_doc_pos {
+                ui.separator();
+                ui.label(
+                    RichText::new(format!("X: {:.0}, Y: {:.0}", pos.x, pos.y))
+                        .small()
+                        .color(p.text_dim),
+                );
+            }
+            ui.separator();
+        }
         if compact {
             ui.label(
                 RichText::new(app.doc().optimize.format.as_str())
