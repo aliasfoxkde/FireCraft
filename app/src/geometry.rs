@@ -356,7 +356,17 @@ fn segment_intersection(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> Option<(f32, f32)
 /// Chains segments that share endpoints into the longest closed loop.
 fn longest_loop(mut segments: Vec<(Vec2, Vec2)>) -> Vec<Vec2> {
     const EPSILON: f32 = 0.75;
+    let area = |points: &[Vec2]| -> f32 {
+        let mut sum = 0.0;
+        for index in 0..points.len() {
+            let a = points[index];
+            let b = points[(index + 1) % points.len()];
+            sum += a.x * b.y - b.x * a.y;
+        }
+        (sum * 0.5).abs()
+    };
     let mut best: Vec<Vec2> = Vec::new();
+    let mut best_area = 0.0_f32;
     while let Some((start, end)) = segments.pop() {
         let mut chain = vec![start, end];
         let mut tail = end;
@@ -383,9 +393,13 @@ fn longest_loop(mut segments: Vec<(Vec2, Vec2)>) -> Vec<Vec2> {
                 break;
             }
         }
-        if (tail - chain[0]).length() <= EPSILON && chain.len() - 1 > best.len() {
+        if (tail - chain[0]).length() <= EPSILON {
             chain.pop();
-            best = chain;
+            let candidate_area = area(&chain);
+            if chain.len() >= 3 && candidate_area > best_area {
+                best_area = candidate_area;
+                best = chain;
+            }
         }
     }
     best
