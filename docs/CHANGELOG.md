@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **app**: label the compact version switcher for accessibility (9aca13dc)
 - **app**: label the blender ramp cells for accessibility (7f64674e)
 - **app**: label the auto-shape gallery tiles for accessibility (99927f21)
 - **app**: make each swatch its own accessible widget (9962013c)
@@ -1385,6 +1386,9 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **app**: end a drag released outside the canvas (8738e170)
+- **app**: keep resize handles from swallowing small objects (772d7d61)
+- **app**: hit-test resize handles on every selected object (dd5936e9)
 - **app**: rotate the canvas from Ctrl+9 and Ctrl+7, verify the menu bar (480b22f7)
 - **app**: bind advertised menu shortcuts and separate trim from fit canvas (b6d4f00a)
 - **ui**: polish menus, context menu, rulers, panel scroll, and restore Intelligence tab (fa9ebc0f)
@@ -1434,6 +1438,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the URL-opening refactor (937a0ab2)
 - regenerate the changelog at the branch head (a73e2a56)
 - regenerate the changelog for the latest commits (7e7298ff)
 - **audit**: complete the dialog capture set (8a183ce9)
@@ -1481,6 +1486,9 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: pin symbol-instance and multi-selection moves (d0c82916)
+- **app**: pin bitmap move through a real drag (d2bce639)
+- **app**: pin object move and handle resize through real drags (7389de79)
 - **app**: toggle the splash checkbox through the UI (589a765c)
 - **app**: flatten a selection from the Image Editing panel (ce923f84)
 - **app**: click the version badge through the UI (b257f37a)
@@ -1528,6 +1536,7 @@ Current version: **0.3.19**.
 
 ### Style
 
+- **app**: cargo fmt the handle hit-test change (4db9fc73)
 - **app**: rustfmt normalization after module splits (90a243a2)
 
 ### Continuous Integration
