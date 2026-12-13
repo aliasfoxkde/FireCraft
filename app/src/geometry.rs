@@ -336,29 +336,36 @@ pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
 }
 
 /// Offsets a closed polygon by `delta` with the given join style.
-/// Drops the parts of an inset offset that fell outside the source contour
-/// (the self-intersection loops an over-inset creates) and keeps the longest
-/// remaining run. Returns empty when nothing survives.
-pub(crate) fn clip_offset_to_source(source: &[Vec2], offset: &[Vec2]) -> Vec<Vec2> {
+/// Drops the parts of an offset that fell on the wrong side of the source
+/// contour - outside it for an inset, inside it for an outset - which is where
+/// self-intersection loops end up. Keeps the longest surviving run.
+pub(crate) fn clip_offset_to_source(
+    source: &[Vec2],
+    offset: &[Vec2],
+    keep_inside: bool,
+) -> Vec<Vec2> {
     if offset.len() < 3 {
         return Vec::new();
     }
-    let inside: Vec<bool> = offset
+    let desired: Vec<bool> = offset
         .iter()
-        .map(|&point| point_in_polygon(source, point))
+        .map(|&point| {
+            let inside = point_in_polygon(source, point);
+            if keep_inside { inside } else { !inside }
+        })
         .collect();
-    if inside.iter().all(|&value| value) {
+    if desired.iter().all(|&value| value) {
         return offset.to_vec();
     }
     let count = offset.len();
     let start = (0..count)
-        .find(|&index| inside[index] && !inside[(index + count - 1) % count])
+        .find(|&index| desired[index] && !desired[(index + count - 1) % count])
         .unwrap_or(0);
     let mut best: Vec<Vec2> = Vec::new();
     let mut run: Vec<Vec2> = Vec::new();
     for step in 0..count {
         let index = (start + step) % count;
-        if inside[index] {
+        if desired[index] {
             run.push(offset[index]);
         } else if !run.is_empty() {
             if run.len() > best.len() {

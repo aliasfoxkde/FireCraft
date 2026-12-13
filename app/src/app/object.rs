@@ -794,10 +794,11 @@ impl FireCraft {
             crate::geometry::offset_open_polyline(&flattened, delta)
         };
         if *closed {
-            // Inset self-intersections leave loops outside the original contour;
-            // drop them before the collapse check.
-            if delta < 0.0 {
-                let cleaned = crate::geometry::clip_offset_to_source(&flattened, &offset);
+            // Inset/outset self-intersections leave loops on the wrong side of the
+            // original contour; drop them before the collapse check.
+            {
+                let cleaned =
+                    crate::geometry::clip_offset_to_source(&flattened, &offset, delta < 0.0);
                 if cleaned.len() >= 3 {
                     offset = cleaned;
                 }

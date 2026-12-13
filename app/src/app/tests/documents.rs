@@ -353,7 +353,7 @@ fn inset_cleanup_drops_loops_outside_the_source() {
         Vec2::new(-2.0, 5.0),
         Vec2::new(-2.0, 6.0),
     ];
-    let cleaned = crate::geometry::clip_offset_to_source(&source, &offset);
+    let cleaned = crate::geometry::clip_offset_to_source(&source, &offset, true);
     assert_eq!(cleaned.len(), 3, "{cleaned:?}");
     assert!(cleaned.iter().all(|point| point.x >= 0.0));
     // An offset entirely inside the source is returned unchanged.
@@ -363,9 +363,18 @@ fn inset_cleanup_drops_loops_outside_the_source() {
         Vec2::new(8.0, 8.0),
     ];
     assert_eq!(
-        crate::geometry::clip_offset_to_source(&source, &inside),
+        crate::geometry::clip_offset_to_source(&source, &inside, true),
         inside.to_vec()
     );
+    // For an outset only the outside part survives: the in-source loop is dropped.
+    let outward = [
+        Vec2::new(12.0, 5.0),
+        Vec2::new(13.0, 5.0),
+        Vec2::new(6.0, 6.0),
+        Vec2::new(12.0, 6.0),
+    ];
+    let cleaned = crate::geometry::clip_offset_to_source(&source, &outward, false);
+    assert!(!cleaned.contains(&Vec2::new(6.0, 6.0)), "{cleaned:?}");
 }
 
 #[test]
