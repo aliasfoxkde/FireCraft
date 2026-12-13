@@ -240,7 +240,8 @@ pub fn apply_cs6_style(ctx: &egui::Context, p: &Palette, dark: bool) {
         style.spacing.menu_margin = egui::Margin::same(2);
         style.spacing.button_padding = egui::Vec2::new(8.0, 3.0);
         style.spacing.item_spacing = egui::Vec2::new(6.0, 4.0);
-        style.spacing.window_margin = egui::Margin::same(10);
+        style.spacing.window_margin = egui::Margin::same(8);
+        style.spacing.indent = 14.0;
         style.spacing.interact_size.y = 21.0;
         style.spacing.combo_width = 120.0;
         style.spacing.slider_width = 120.0;

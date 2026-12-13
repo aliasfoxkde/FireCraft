@@ -1169,7 +1169,7 @@ pub(super) fn small_icon_cell(
     active: bool,
     tooltip: &str,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(rect, 0.0, palette.well);
     }
