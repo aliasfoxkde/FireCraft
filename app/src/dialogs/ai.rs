@@ -274,6 +274,12 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
     let mut open = app.show_ai_settings;
     let p = app.palette;
     let mut close_now = false;
+    #[cfg(target_arch = "wasm32")]
+    let page_https = web_sys::window()
+        .and_then(|w| w.location().protocol().ok())
+        .is_some_and(|protocol| protocol == "https:");
+    #[cfg(not(target_arch = "wasm32"))]
+    let page_https = false;
     let models_cache_id = egui::Id::unique("ai_models_cache");
     let models_error_id = egui::Id::unique("ai_models_error");
     let draft_id = egui::Id::unique("ai_settings_draft");
@@ -362,9 +368,6 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                     ui.label(RichText::new("Endpoint:").small().color(p.text_dim));
                     ui.add(egui::TextEdit::singleline(&mut url_draft).desired_width(f32::INFINITY));
                     ui.end_row();
-                    ui.label(RichText::new("Model:").small().color(p.text_dim));
-                    ui.add(egui::TextEdit::singleline(&mut model_draft).desired_width(f32::INFINITY));
-                    ui.end_row();
                     ui.label(RichText::new("Key:").small().color(p.text_dim));
                     let key_response = ui.add(
                         egui::TextEdit::singleline(&mut key_draft)
@@ -377,6 +380,9 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                     {
                         app.ai_status = "Using FIRECRAFT_AI_API_KEY from environment.".to_string();
                     }
+                    ui.end_row();
+                    ui.label(RichText::new("Model:").small().color(p.text_dim));
+                    ui.add(egui::TextEdit::singleline(&mut model_draft).desired_width(f32::INFINITY));
                     ui.end_row();
                     ui.label("");
                     ui.horizontal(|ui| {
@@ -484,6 +490,13 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                     }
                     ui.end_row();
                 });
+            if let Some(warning) = crate::ai_models::endpoint_warning(&url_draft, page_https) {
+                ui.label(
+                    RichText::new(warning)
+                        .small()
+                        .color(Color32::from_rgb(230, 180, 100)),
+                );
+            }
             ui.separator();
             ui.label(
                 RichText::new("The endpoint is used for /chat/completions requests. The key is stored in memory only and is never written to disk.")

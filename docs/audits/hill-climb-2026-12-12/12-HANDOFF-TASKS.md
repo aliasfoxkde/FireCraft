@@ -92,7 +92,7 @@ quote. Items without the marker were requested in the visible thread.
 | Text-on-path design | DONE | `11-TEXT-ON-PATH-DESIGN.md` |
 | Command-authority review | DONE | `07-COMMAND-AUTHORITY.md` |
 | Branch/PR/issue consolidation plan | DONE | `06-BRANCH-PR-ISSUE-CONSOLIDATION-PLAN.md` |
-| AI endpoint settings design | PARTIAL | `05-ai-endpoint-settings-design.md`. Implemented: model discovery (URL, parsing, cache) with "Get models" + combo; provider-aware requests and replies (OpenAI + Anthropic Messages); provider chips with API-style override; persistence of endpoint/model/style (not the key) with serde-default backward compatibility (tests `round_trip_restores_workspace_and_documents`, `old_workspace_json_without_ai_fields_still_parses`); draft/Cancel semantics. Remaining: field order per the owner's request (Endpoint, Key, Model), CORS/mixed-content diagnostics. |
+| AI endpoint settings design | DONE (runtime CORS diagnostic BLOCKED) | `05-ai-endpoint-settings-design.md`: model discovery + cache, provider-aware requests/replies for OpenAI and Anthropic, provider chips + style override, persistence (key excluded, backward compatible), draft/Cancel semantics, owner field order (Endpoint, Key, Model), mixed-content warning (`endpoint_warning`, test `endpoint_warnings_cover_mixed_content_only`). A runtime CORS diagnostic is BLOCKED: the web build has no AI network transport (`start_ai_request` refuses on wasm), so there is nothing to attach it to. |
 
 ### Phase 2 - Core fixes
 

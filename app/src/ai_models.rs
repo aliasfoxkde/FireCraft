@@ -183,6 +183,22 @@ pub fn extract_reply(style: AiApiStyle, json: &str) -> Option<String> {
     }
 }
 
+/// Static warning for an endpoint the browser build cannot reach. CORS is
+/// only observable at request time, but mixed content is knowable up front.
+pub fn endpoint_warning(base_url: &str, page_is_https: bool) -> Option<&'static str> {
+    let base = base_url.trim().to_ascii_lowercase();
+    if !page_is_https || !base.starts_with("http://") {
+        return None;
+    }
+    // Browsers treat the loopback as potentially trustworthy.
+    if base.contains("localhost") || base.contains("127.0.0.1") {
+        return None;
+    }
+    Some(
+        "This page is served over HTTPS, so the browser will block this plain-HTTP endpoint (mixed content). Use the desktop app or an HTTPS endpoint.",
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -322,6 +338,15 @@ mod tests {
             extract_reply(AiApiStyle::AnthropicMessages, "not json"),
             None
         );
+    }
+
+    #[test]
+    fn endpoint_warnings_cover_mixed_content_only() {
+        assert_eq!(endpoint_warning("https://api.anthropic.com", true), None);
+        assert!(endpoint_warning("http://192.168.1.5:1234/v1", true).is_some());
+        assert_eq!(endpoint_warning("http://localhost:1234/v1", true), None);
+        assert_eq!(endpoint_warning("http://127.0.0.1:8080/v1", true), None);
+        assert_eq!(endpoint_warning("http://192.168.1.5:1234/v1", false), None);
     }
 
     #[test]
