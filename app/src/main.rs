@@ -257,6 +257,27 @@ fn main() {
                 Some("welcome") => {
                     fc.show_welcome = true;
                 }
+                Some("ai-chat") => {
+                    fc.show_welcome = false;
+                    fc.ai_chat_open = true;
+                }
+                Some("custom-theme") => {
+                    fc.show_welcome = false;
+                    fc.show_custom_theme_dialog = true;
+                }
+                Some("mcp") => {
+                    fc.show_welcome = false;
+                    fc.show_mcp_dialog = true;
+                }
+                Some("image-preview") => {
+                    fc.show_welcome = false;
+                    fc.open_image_preview_dialog();
+                }
+                Some("unsaved-changes") => {
+                    fc.show_welcome = false;
+                    fc.doc_mut().dirty = true;
+                    fc.pending_close_tab = Some(0);
+                }
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
