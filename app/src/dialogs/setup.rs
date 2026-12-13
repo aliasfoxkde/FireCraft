@@ -5,6 +5,25 @@ use crate::app::FireCraft;
 use crate::constants;
 use eframe::egui::{self, Color32, Key, RichText, Vec2};
 
+/// Staged dialog state: edits live in egui's temp data until the dialog's OK
+/// commits them, so Cancel (or the close button) leaves the app untouched.
+fn draft_or_init<T: Clone + Send + Sync + 'static>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    live: &T,
+) -> T {
+    ctx.data(|d| d.get_temp::<T>(id))
+        .unwrap_or_else(|| live.clone())
+}
+
+fn store_draft<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, id: egui::Id, draft: &T) {
+    ctx.data_mut(|d| d.insert_temp(id, draft.clone()));
+}
+
+fn clear_draft<T: 'static>(ctx: &egui::Context, id: egui::Id) {
+    ctx.data_mut(|d| d.remove::<T>(id));
+}
+
 /// The Fireworks CS6 New Document dialog.
 pub fn new_document_dialog(app: &mut FireCraft) {
     if !app.show_new_dialog {
@@ -391,6 +410,8 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
     if !app.show_html_setup_dialog {
         return;
     }
+    let draft_id = egui::Id::unique("html_setup_draft");
+    let mut draft = draft_or_init(&app.ctx, draft_id, &app.html_setup);
     let mut open = app.show_html_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
@@ -412,7 +433,7 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
             );
             ui.horizontal(|ui| {
                 ui.label("HTML Style:");
-                let style_label = match app.html_setup.style {
+                let style_label = match draft.style {
                     crate::formats::HtmlStyle::Html5 => "HTML5 Semantic",
                     crate::formats::HtmlStyle::Xhtml1 => "XHTML 1.0 Transitional",
                     crate::formats::HtmlStyle::CssGrid => "HTML5 + CSS Grid",
@@ -426,11 +447,8 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
                             (crate::formats::HtmlStyle::Xhtml1, "XHTML 1.0 Transitional"),
                             (crate::formats::HtmlStyle::CssGrid, "HTML5 + CSS Grid"),
                         ] {
-                            if ui
-                                .selectable_label(app.html_setup.style == st, lbl)
-                                .clicked()
-                            {
-                                app.html_setup.style = st;
+                            if ui.selectable_label(draft.style == st, lbl).clicked() {
+                                draft.style = st;
                             }
                         }
                     });
@@ -439,34 +457,22 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
                 ui.label("Extension:");
                 egui::ComboBox::from_id_salt("html_setup_ext_combo")
                     .width(90.0)
-                    .selected_text(app.html_setup.extension)
+                    .selected_text(draft.extension)
                     .show_ui(ui, |ui| {
                         for ext in [".html", ".htm"] {
-                            if ui
-                                .selectable_label(app.html_setup.extension == ext, ext)
-                                .clicked()
-                            {
-                                app.html_setup.extension = ext;
+                            if ui.selectable_label(draft.extension == ext, ext).clicked() {
+                                draft.extension = ext;
                             }
                         }
                     });
             });
+            ui.checkbox(&mut draft.include_slices, "Include Slices & Hotspots");
+            ui.checkbox(&mut draft.center_in_browser, "Center Stage in Browser");
             ui.checkbox(
-                &mut app.html_setup.include_slices,
-                "Include Slices & Hotspots",
-            );
-            ui.checkbox(
-                &mut app.html_setup.center_in_browser,
-                "Center Stage in Browser",
-            );
-            ui.checkbox(
-                &mut app.html_setup.include_viewport_meta,
+                &mut draft.include_viewport_meta,
                 "Include Responsive Viewport Meta",
             );
-            ui.checkbox(
-                &mut app.html_setup.export_doc_bg,
-                "Export Document Background Color",
-            );
+            ui.checkbox(&mut draft.export_doc_bg, "Export Document Background Color");
             dialog_footer_rule(ui, p);
             match dialog_action_bar(
                 ui,
@@ -492,6 +498,7 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
                     close_now = true;
                 }
                 Some(2) => {
+                    app.html_setup = draft.clone();
                     app.status = "Updated HTML Setup options".to_string();
                     close_now = true;
                 }
@@ -499,6 +506,11 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
             }
         });
     app.show_html_setup_dialog = open && !close_now;
+    if app.show_html_setup_dialog {
+        store_draft(&app.ctx, draft_id, &draft);
+    } else {
+        clear_draft::<crate::formats::HtmlExportOptions>(&app.ctx, draft_id);
+    }
 }
 
 /// Page Setup dialog (File > Page Setup…).
@@ -506,6 +518,8 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
     if !app.show_page_setup_dialog {
         return;
     }
+    let draft_id = egui::Id::unique("page_setup_draft");
+    let mut draft = draft_or_init(&app.ctx, draft_id, &app.page_setup);
     let mut open = app.show_page_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
@@ -527,7 +541,7 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                 ui.label("Paper Size:");
                 egui::ComboBox::from_id_salt("page_setup_paper_combo")
                     .width(195.0)
-                    .selected_text(app.page_setup.paper.label())
+                    .selected_text(draft.paper.label())
                     .show_ui(ui, |ui| {
                         for paper in [
                             crate::app::PaperSize::Letter,
@@ -536,34 +550,34 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                             crate::app::PaperSize::Tabloid,
                         ] {
                             if ui
-                                .selectable_label(app.page_setup.paper == paper, paper.label())
+                                .selectable_label(draft.paper == paper, paper.label())
                                 .clicked()
                             {
-                                app.page_setup.paper = paper;
+                                draft.paper = paper;
                             }
                         }
                     });
             });
             ui.horizontal(|ui| {
                 ui.label("Orientation:");
-                ui.radio_value(&mut app.page_setup.landscape, false, "Portrait");
-                ui.radio_value(&mut app.page_setup.landscape, true, "Landscape");
+                ui.radio_value(&mut draft.landscape, false, "Portrait");
+                ui.radio_value(&mut draft.landscape, true, "Landscape");
             });
             ui.horizontal(|ui| {
                 ui.label("Margins:");
                 ui.add(
-                    egui::DragValue::new(&mut app.page_setup.margin_in)
+                    egui::DragValue::new(&mut draft.margin_in)
                         .speed(0.05)
                         .range(0.0..=3.0)
                         .suffix(" in"),
                 );
             });
-            ui.checkbox(&mut app.page_setup.fit_to_page, "Fit Artwork to Page");
-            if !app.page_setup.fit_to_page {
+            ui.checkbox(&mut draft.fit_to_page, "Fit Artwork to Page");
+            if !draft.fit_to_page {
                 ui.horizontal(|ui| {
                     ui.label("Scale:");
                     ui.add(
-                        egui::DragValue::new(&mut app.page_setup.scale_pct)
+                        egui::DragValue::new(&mut draft.scale_pct)
                             .speed(1.0)
                             .range(10.0..=400.0)
                             .suffix("%"),
@@ -571,7 +585,7 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                 });
             }
             ui.checkbox(
-                &mut app.page_setup.print_guides_slices,
+                &mut draft.print_guides_slices,
                 "Print Guides & Slice Overlays",
             );
             dialog_footer_rule(ui, p);
@@ -593,13 +607,19 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                     close_now = true;
                 }
                 Some(2) => {
-                    app.status = format!("Page Setup updated ({})", app.page_setup.paper.label());
+                    app.page_setup = draft.clone();
+                    app.status = format!("Page Setup updated ({})", draft.paper.label());
                     close_now = true;
                 }
                 _ => {}
             }
         });
     app.show_page_setup_dialog = open && !close_now;
+    if app.show_page_setup_dialog {
+        store_draft(&app.ctx, draft_id, &draft);
+    } else {
+        clear_draft::<crate::app::PageSetupConfig>(&app.ctx, draft_id);
+    }
 }
 
 /// Image Size dialog (Modify > Canvas > Image Size…): scales objects proportionally and
@@ -957,6 +977,26 @@ mod tests {
             app.page_setup.print_guides_slices,
             original.print_guides_slices
         );
+    }
+
+    #[test]
+    fn staged_drafts_shadow_live_settings_until_cleared() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::unique("staged_draft_test");
+        let live = crate::app::PageSetupConfig::default();
+
+        let mut draft = super::draft_or_init(&ctx, id, &live);
+        assert_eq!(draft.margin_in, live.margin_in);
+        draft.margin_in = 2.0;
+        super::store_draft(&ctx, id, &draft);
+
+        // The next frame reads the staged value; the live settings are untouched.
+        assert_eq!(super::draft_or_init(&ctx, id, &live).margin_in, 2.0);
+        assert_eq!(live.margin_in, 0.5);
+
+        // Cancel/close discards the draft.
+        super::clear_draft::<crate::app::PageSetupConfig>(&ctx, id);
+        assert_eq!(super::draft_or_init(&ctx, id, &live).margin_in, 0.5);
     }
 
     #[test]

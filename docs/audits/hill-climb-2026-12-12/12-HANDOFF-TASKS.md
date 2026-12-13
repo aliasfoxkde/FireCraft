@@ -202,7 +202,7 @@ P0 (correctness / data loss):
 |---|---|
 | Welcome preset overwrote the open canvas | FIXED |
 | Canvas rotate did not rotate content | VERIFY (per ledger: fixed) |
-| Cancel is not a cancel in Canvas Size; Page Setup/HTML Setup/Export HTML edit live state | OPEN |
+| Cancel is not a cancel in Canvas Size; Page Setup/HTML Setup/Export HTML edit live state | PARTIAL: Canvas Size verified correct (DPI staged in `canvas_dpi_draft`, applied only on OK); Page Setup and HTML Setup now stage edits in egui temp data and commit only on OK (regression test `staged_drafts_shadow_live_settings_until_cleared`). Export HTML dialog not yet checked |
 | Property edits bypass undo; color drags create dozens of undo entries | OPEN |
 | Save All swallows write errors | FIXED (`save_all_documents` now reports each failure in the status and keeps failed documents dirty, with regression test `save_all_reports_write_failures_and_keeps_the_document_dirty`) |
 | `Ctrl+D` is advertised for Deselect but duplicates | OPEN |
