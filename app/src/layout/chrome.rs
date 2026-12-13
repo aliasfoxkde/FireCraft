@@ -623,10 +623,24 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
     let compact = canvas_footer_is_compact(ui.available_width());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-        // Merged status text (was a separate bottom bar): message, tool,
-        // selection count, cursor position, CS6-footer style. Compact
-        // widths keep only the document controls so nothing overflows.
-        if !compact {
+        // CS6 footer order: export format first (leftmost), then the merged
+        // status text (was a separate bottom bar): message, tool, selection
+        // count, cursor position. Compact widths keep only the document
+        // controls so nothing overflows.
+        if compact {
+            ui.label(
+                RichText::new(app.doc().optimize.format.as_str())
+                    .small()
+                    .color(p.text_dim),
+            )
+            .on_hover_text("Document export format");
+        } else {
+            ui.label(
+                RichText::new(format!("{} (Document)", app.doc().optimize.format))
+                    .small()
+                    .color(p.text_dim),
+            );
+            ui.separator();
             ui.label(RichText::new(app.status.clone()).small())
                 .on_hover_text(app.status.clone());
             ui.separator();
@@ -651,21 +665,6 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
             }
-            ui.separator();
-        }
-        if compact {
-            ui.label(
-                RichText::new(app.doc().optimize.format.as_str())
-                    .small()
-                    .color(p.text_dim),
-            )
-            .on_hover_text("Document export format");
-        } else {
-            ui.label(
-                RichText::new(format!("{} (Document)", app.doc().optimize.format))
-                    .small()
-                    .color(p.text_dim),
-            );
             ui.separator();
         }
         let snap_on = app.snap_to_guides || app.snap_to_objects || app.snap_to_grid;
@@ -791,12 +790,12 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.separator();
 
-            // Single canonical state transport. A single-state document has no transport
-            // actions, so don't spend scarce footer width on disabled controls. Widgets are
-            // added right-to-left so the desktop visual order is First · Previous · Play/Pause
-            // · 1 / N · Next · Last.
+            // Single canonical state transport, always visible like CS6
+            // (greyed for single-state documents). Widgets are added
+            // right-to-left so the desktop visual order is First · Previous
+            // · Play/Pause · 1 / N · Next · Last.
             let state_count = app.doc().page().states.len().max(1);
-            if state_count > 1 {
+            {
                 let cur_state = app.doc().page().current_state.min(state_count - 1);
                 let can_prev = cur_state > 0;
                 let can_next = cur_state + 1 < state_count;
@@ -842,7 +841,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     if footer_icon_button(
                         ui,
                         play_icon,
-                        true,
+                        state_count > 1,
                         if app.anim_playing {
                             "Pause Animation States"
                         } else {

@@ -1652,7 +1652,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Export:").small().color(p.text_dim));
                         egui::ComboBox::from_id_salt("inspector_export_format_combo")
-                            .width(120.0)
+                            .width((ui.available_width() * 0.55).clamp(160.0, 460.0))
                             .selected_text(app.doc().optimize.format.as_str())
                             .show_ui(ui, |ui| {
                                 for fmt in [
@@ -1689,7 +1689,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             .map(|s| s.name.clone())
                             .unwrap_or_else(|| format!("State {}", cur_state + 1));
                         egui::ComboBox::from_id_salt("inspector_state_combo")
-                            .width(120.0)
+                            .width((ui.available_width() * 0.55).clamp(160.0, 460.0))
                             .selected_text(cur_state_name)
                             .show_ui(ui, |ui| {
                                 for si in 0..state_count {
