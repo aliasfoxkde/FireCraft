@@ -215,9 +215,9 @@ P1 (owner-visible UX):
 | defect | status |
 |---|---|
 | Polygon/anchor editing under Subselect | VERIFY (per ledger: fixed) |
-| Tools widget loses pointer capture when unsnapping | OPEN |
+| Tools widget loses pointer capture when unsnapping | DONE (verified) | `layout.rs:1400-1480` - no mid-gesture reparenting; the intended zone change is stored in `pending_tools_drag` and committed on `drag_stopped`. |
 | Menu grouping / single shared shortcut source | PARTIAL (File menu only) |
-| Enter key triggers the wrong (first) button in dialogs | OPEN |
+| Enter key triggers the wrong (first) button in dialogs | DONE (verified) | `dialogs/mod.rs:166-205` - default focus is the `primary` button; Enter/Space trigger the focused button, arrows/Tab move focus. |
 | AI endpoint settings redesign | DESIGN only (`05`) |
 
 P2 (polish):
