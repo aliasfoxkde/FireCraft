@@ -1320,6 +1320,30 @@ fn at10_sharpen_changes_bitmap_pixels() {
 }
 
 #[test]
+fn at10_subselect_deletes_a_selected_path_node() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(620.0, 420.0),
+    );
+    harness.app.convert_selected_to_path();
+    let Shape::Path { points, .. } = harness.app.selected_object().expect("path").kind else {
+        panic!("convert to path must produce a Path");
+    };
+    let before = points.len();
+    assert!(before >= 3);
+    // What shift-clicking an anchor with Subselection accumulates.
+    harness.app.selected_path_nodes = vec![0];
+    harness.app.delete_point_from_selected_path();
+    let Shape::Path { points, .. } = harness.app.selected_object().expect("path").kind else {
+        panic!("expected a path");
+    };
+    assert_eq!(points.len(), before - 1, "the selected anchor is removed");
+}
+
+#[test]
 fn at10_scale_grows_the_selection_about_its_center() {
     let mut harness = Harness::new();
     blank(&mut harness);
