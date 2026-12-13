@@ -757,6 +757,11 @@ impl FireCraft {
     /// Insets (negative `delta`) or outsets (positive) a closed path by `delta`
     /// document units, flattening curves into a new editable contour.
     pub fn offset_selected_path(&mut self, delta: f32) {
+        self.offset_selected_path_join(delta, crate::geometry::OffsetJoin::Miter(4.0));
+    }
+
+    /// Insets or outsets the selected closed path with an explicit join style.
+    pub fn offset_selected_path_join(&mut self, delta: f32, join: crate::geometry::OffsetJoin) {
         if self.selected.is_none() && self.selected_set.is_empty() {
             self.status = "Select a path to offset".to_string();
             return;
@@ -785,7 +790,7 @@ impl FireCraft {
             return;
         }
         let flattened = crate::geometry::flatten_path(points, handles, true, 0.5);
-        let offset = crate::geometry::offset_polygon(&flattened, delta);
+        let offset = crate::geometry::offset_polygon_join(&flattened, delta, join);
         if offset.len() < 3 {
             self.status = "Inset/Outset produced a degenerate path".to_string();
             return;

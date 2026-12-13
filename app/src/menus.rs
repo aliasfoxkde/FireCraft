@@ -1413,6 +1413,12 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Outset Path (+4 px)", "") {
         app.offset_selected_path(4.0);
     }
+    if nav.row(ui, p, has_sel, "Inset Path Rounded (-4 px)", "") {
+        app.offset_selected_path_join(-4.0, crate::geometry::OffsetJoin::Round);
+    }
+    if nav.row(ui, p, has_sel, "Outset Path Rounded (+4 px)", "") {
+        app.offset_selected_path_join(4.0, crate::geometry::OffsetJoin::Round);
+    }
     if nav.row(ui, p, has_sel, "Snap To Pixel", "") {
         app.snap_selected_to_pixel();
     }

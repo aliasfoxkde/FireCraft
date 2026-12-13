@@ -301,6 +301,24 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn rounded_offset_adds_arc_points_at_corners() {
+    let square = [
+        Vec2::new(0.0, 0.0),
+        Vec2::new(10.0, 0.0),
+        Vec2::new(10.0, 10.0),
+        Vec2::new(0.0, 10.0),
+    ];
+    let miter = crate::geometry::offset_polygon(&square, 2.0);
+    let rounded =
+        crate::geometry::offset_polygon_join(&square, 2.0, crate::geometry::OffsetJoin::Round);
+    assert_eq!(miter.len(), 4);
+    assert!(
+        rounded.len() > miter.len(),
+        "round joins add arc samples: {rounded:?}"
+    );
+}
+
+#[test]
 fn offsetting_a_closed_path_grows_it_and_undo_restores_it() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(

@@ -309,9 +309,23 @@ pub(crate) fn triangulate_simple_polygon(points: &[Vec2]) -> Option<Vec<[usize; 
     Some(triangles)
 }
 
-/// Offsets a closed polygon by `delta` (positive grows it outward) using miter
-/// joins. Degenerate contours are returned unchanged.
+/// Join style used when offsetting a polygon.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum OffsetJoin {
+    /// Miter join with a limit relative to the offset distance.
+    Miter(f32),
+    Round,
+}
+
+/// Offsets a closed polygon by `delta` with miter joins (test convenience; the
+/// app uses [`offset_polygon_join`] with an explicit join style).
+#[cfg(test)]
 pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
+    offset_polygon_join(points, delta, OffsetJoin::Miter(4.0))
+}
+
+/// Offsets a closed polygon by `delta` with the given join style.
+pub(crate) fn offset_polygon_join(points: &[Vec2], delta: f32, join: OffsetJoin) -> Vec<Vec2> {
     let count = points.len();
     if count < 3 || delta.abs() < f32::EPSILON {
         return points.to_vec();
@@ -323,7 +337,7 @@ pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
         area += a.x * b.y - b.x * a.y;
     }
     let orientation = if area >= 0.0 { 1.0 } else { -1.0 };
-    let mut out = Vec::with_capacity(count);
+    let mut out = Vec::with_capacity(count * 2);
     for index in 0..count {
         let prev = points[(index + count - 1) % count];
         let curr = points[index];
@@ -342,16 +356,52 @@ pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
         // clockwise contours, so flip it for counter-clockwise ones.
         let in_normal = Vec2::new(in_dir.y, -in_dir.x) * orientation;
         let out_normal = Vec2::new(out_dir.y, -out_dir.x) * orientation;
-        let p_in = prev + in_normal * delta;
+        let p_in = curr + in_normal * delta;
         let p_out = curr + out_normal * delta;
-        let denom = in_dir.x * out_dir.y - in_dir.y * out_dir.x;
-        if denom.abs() < 1e-6 {
-            out.push(p_out);
+        let cross = in_dir.x * out_dir.y - in_dir.y * out_dir.x;
+        let denom = cross;
+        let miter = if denom.abs() < 1e-6 {
+            p_out
+        } else {
+            let diff = p_out - curr;
+            let t = (diff.x * out_dir.y - diff.y * out_dir.x) / denom;
+            curr + in_normal * delta + in_dir * t
+        };
+        // The join belongs on the convex side of the offset, which flips with
+        // the offset direction: outset rounds convex corners, inset rounds
+        // concave ones.
+        let wants_join = cross * orientation * delta.signum() > 0.0;
+        if !wants_join {
+            out.push(miter);
             continue;
         }
-        let diff = p_out - p_in;
-        let t = (diff.x * out_dir.y - diff.y * out_dir.x) / denom;
-        out.push(p_in + in_dir * t);
+        match join {
+            OffsetJoin::Miter(limit) => {
+                if (miter - curr).length() <= limit * delta.abs() {
+                    out.push(miter);
+                } else {
+                    out.push(p_in);
+                    out.push(p_out);
+                }
+            }
+            OffsetJoin::Round => {
+                let a0 = (p_in - curr).y.atan2((p_in - curr).x);
+                let a1 = (p_out - curr).y.atan2((p_out - curr).x);
+                let mut sweep = a1 - a0;
+                while sweep > std::f32::consts::PI {
+                    sweep -= std::f32::consts::TAU;
+                }
+                while sweep < -std::f32::consts::PI {
+                    sweep += std::f32::consts::TAU;
+                }
+                let steps = ((sweep.abs() / 0.15).ceil() as usize).max(1);
+                let radius = delta.abs();
+                for step in 0..=steps {
+                    let angle = a0 + sweep * step as f32 / steps as f32;
+                    out.push(curr + Vec2::new(angle.cos(), angle.sin()) * radius);
+                }
+            }
+        }
     }
     out
 }
