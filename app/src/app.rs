@@ -3638,7 +3638,18 @@ impl FireCraft {
                                 .map(|(index, _)| index)
                                 .unwrap_or(0);
                             let original = match self.selected_object().map(|o| o.kind) {
-                                Some(Shape::Path { points, .. }) => points,
+                                Some(Shape::Path {
+                                    points, handles, ..
+                                }) => {
+                                    let mut snapshot = points.clone();
+                                    snapshot.extend((0..points.len()).map(|i| {
+                                        handles.get(i).copied().unwrap_or_default().incoming
+                                    }));
+                                    snapshot.extend((0..points.len()).map(|i| {
+                                        handles.get(i).copied().unwrap_or_default().outgoing
+                                    }));
+                                    snapshot
+                                }
                                 _ => Vec::new(),
                             };
                             self.drag = Some(Drag {
@@ -4570,13 +4581,40 @@ impl FireCraft {
                 let mut quad = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
                 quad[corner.min(3)] = doc_pos;
                 self.with_selected_mut(|obj| {
-                    if let Shape::Path { points, .. } = &mut obj.kind {
-                        for (point, &source) in points.iter_mut().zip(original.iter()) {
-                            let u = ((source.x - lo.x) / w).clamp(0.0, 1.0);
-                            let v = ((source.y - lo.y) / h).clamp(0.0, 1.0);
-                            let top = quad[0] + (quad[1] - quad[0]) * u;
-                            let bottom = quad[3] + (quad[2] - quad[3]) * u;
-                            *point = top + (bottom - top) * v;
+                    if let Shape::Path {
+                        points, handles, ..
+                    } = &mut obj.kind
+                    {
+                        let count = points.len();
+                        if original.len() >= count * 3 {
+                            let (source_points, rest) = original.split_at(count);
+                            let (source_in, source_out) = rest.split_at(count);
+                            for index in 0..count {
+                                let source = source_points[index];
+                                let u = ((source.x - lo.x) / w).clamp(0.0, 1.0);
+                                let v = ((source.y - lo.y) / h).clamp(0.0, 1.0);
+                                let top = quad[0] + (quad[1] - quad[0]) * u;
+                                let bottom = quad[3] + (quad[2] - quad[3]) * u;
+                                // Local Jacobian of the bilinear warp maps handle
+                                // offsets with the same distortion as their anchor.
+                                let du =
+                                    ((quad[1] - quad[0]) * (1.0 - v) + (quad[2] - quad[3]) * v) / w;
+                                let dv =
+                                    ((quad[3] - quad[0]) * (1.0 - u) + (quad[2] - quad[1]) * u) / h;
+                                if let Some(point) = points.get_mut(index) {
+                                    *point = top + (bottom - top) * v;
+                                }
+                                if let Some(handle) = handles.get_mut(index) {
+                                    let warp = |offset: Vec2| {
+                                        Vec2::new(
+                                            du.x * offset.x + dv.x * offset.y,
+                                            du.y * offset.x + dv.y * offset.y,
+                                        )
+                                    };
+                                    handle.incoming = warp(source_in[index]);
+                                    handle.outgoing = warp(source_out[index]);
+                                }
+                            }
                         }
                     }
                 });
