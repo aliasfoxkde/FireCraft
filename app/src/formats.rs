@@ -216,12 +216,21 @@ pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
             doc.dirty = false;
             Ok(doc)
         }
-        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Psd | Format::Ai => {
-            Err(format!(
-                "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
-                format.label()
-            ))
+        Format::Psd => {
+            // `crates/io` decodes the Photoshop document into the core
+            // `doc` model; `from_core_document` bridges it into this
+            // app's model. An opened file is not a save path.
+            let imported = io::psd::decode(bytes)
+                .map_err(|error| format!("Could not read the PSD file: {error}"))?;
+            let mut doc = fw_adapter::from_core_document(&imported.document, name);
+            doc.file_path = None;
+            doc.dirty = false;
+            Ok(doc)
         }
+        Format::Mp4 | Format::Webm | Format::Avif | Format::Heic | Format::Ai => Err(format!(
+            "{} files need a format bridge decoder. Export to PNG or SVG from the source application and open that instead.",
+            format.label()
+        )),
         _ => {
             let mut doc = svg_import::open_raster_bytes(name, bytes)?;
             doc.file_path = None;

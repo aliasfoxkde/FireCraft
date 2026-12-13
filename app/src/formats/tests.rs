@@ -13,6 +13,20 @@ fn normalized(text: &str) -> String {
     out
 }
 
+#[test]
+fn psd_import_bridges_the_core_decoder() {
+    let gui = golden_doc();
+    let core = fw_adapter::to_core_document(&gui);
+    let bytes = io::psd::encode(&core, 0).expect("encode a PSD");
+    let doc = open_bytes(Path::new("roundtrip.psd"), &bytes).expect("import the PSD");
+    assert!(
+        doc.total_objects_on_page() >= 1,
+        "the imported PSD keeps content"
+    );
+    assert_eq!(doc.file_path, None, "an imported file is not a save path");
+    assert!(!doc.dirty);
+}
+
 fn golden_doc() -> Document {
     let mut doc = Document::new(64.0, 48.0);
     let rect = Obj::new(
