@@ -37,6 +37,7 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [x] **HC-12** Parity: the Info panel shows zoom, cursor x/y and the composed color under the cursor as a hex swatch, sampling a CPU copy of the cached raster guarded by texture id; the Info row is marked implemented (`crates/app/src/shell/{panels,canvas_ui,mod}.rs`).
 - [x] **HC-13** Parity: the document inspector shows page and zoom readouts, and the "Nothing selected" and Group rows are marked implemented (enter-group exists) (`crates/app/src/shell/panels.rs`, `docs/CS6-PARITY.md`).
 - [x] **HC-14** Parity: multiple selected objects can be moved and scaled together from the inspector's union X/Y/W/H fields (`object.setBounds` over every id), with a native shell test; the summary row records the remaining per-type field gap (`crates/app/src/shell/panels.rs`, `docs/CS6-PARITY.md`).
+- [x] **HC-15** Native-feature clippy cleanup: derived `Default` for `HtmlExportStyle`, reworded a doc field, aliased the Web panel row tuple, dropped a redundant local and a needless borrow. `cargo clippy -p app --all-targets --features native -- -D warnings` is now clean (`crates/app/src/shell/{dialogs,panels,mod}.rs`).
 - Remaining: visual evidence for all 99 features and functional evidence for the other 21 (AT-10), the other parity partial/missing rows, and CT-40/41/43–51 in the consolidation ledger.
 
 ## Open GitHub Issues (Tracked)
