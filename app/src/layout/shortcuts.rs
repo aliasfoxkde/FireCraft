@@ -21,6 +21,7 @@ pub(crate) enum Shortcut {
     ConvertToPath,
     InvertColors,
     PasteAttributes,
+    Feather,
     Save,
     SaveAs,
     New,
@@ -338,6 +339,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::V, true, true, true) => Some(Shortcut::PasteAttributes),
                         (Key::V, true, _, false) => Some(Shortcut::Paste(None)),
                         (Key::D, true, false, true) => Some(Shortcut::Duplicate),
+                        (Key::D, true, true, true) => Some(Shortcut::Feather),
                         (Key::D, false, true, false) => Some(Shortcut::Clone),
                         (Key::F, true, false, false) => Some(Shortcut::Find),
                         (Key::U, true, false, false) => Some(Shortcut::Preferences),
@@ -491,6 +493,10 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ConvertToPath) => app.convert_selected_to_path(),
         Some(Shortcut::InvertColors) => app.apply_color_command("invert"),
         Some(Shortcut::PasteAttributes) => app.paste_attributes(),
+        Some(Shortcut::Feather) => app.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
+            radius: 3.0,
+            enabled: true,
+        }),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -816,6 +822,22 @@ mod shortcut_text_tests {
             .find(|o| o.fill == Some(Color32::BLUE))
             .is_some();
         assert!(pasted, "Ctrl+Alt+Shift+V must paste the copied attributes");
+
+        // Ctrl+Alt+Shift+D applies a feather (Gaussian blur) live effect.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::D,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        assert!(
+            app.doc().page().layers[0].objects[0]
+                .effects
+                .iter()
+                .any(|e| matches!(e, crate::doc::LiveEffect::GaussianBlur { .. })),
+            "Ctrl+Alt+Shift+D must feather the selection"
+        );
     }
 
     #[test]
