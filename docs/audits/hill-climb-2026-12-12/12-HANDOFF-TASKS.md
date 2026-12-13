@@ -347,7 +347,7 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
   Known remaining visual defect: the Palette (color picker) panel body is clipped
   at the bottom of its dock group (S/L rows cut off) in Expanded Mode.
   Final served bundle for this session: served and local dist both
-  `sha256 48A303699ACC12C1799CEC8D1FC91ECF3B7A7C61D00F0B14BEC6838DCC2A2773`, markers
+  `sha256 2ACF5F74E1D450C662A6DEC16DBB28D0738F84F8D3B4BFADC2A80E746201FDC9`, markers
   `PSD data is truncated` / `Spell check unavailable` / `START FROM A TEMPLATE` present,
   `(not available)` count 0; in-page SHA-256 verified the running tab executes it.
   Sideways flyout (Enter + ArrowRight), Escape-closes-flyout-first, clean menu row,
