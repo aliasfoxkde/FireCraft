@@ -2332,3 +2332,39 @@ fn at10_dragging_a_handle_resizes_an_object() {
     assert_eq!(after.0, before.0, "the opposite corner stays anchored");
 
 }
+
+#[test]
+fn at10_handle_resizes_a_non_primary_selected_object() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(720.0, 340.0),
+        Pos2::new(820.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    harness.app.selected = Some(1);
+    harness.app.selected_set = vec![0, 1];
+    let before = harness.app.doc().page().layers[0].objects[0]
+        .bounds()
+        .expect("the first rect has bounds");
+    let corner = screen_of(&mut harness, before.1, Pos2::new(600.0, 400.0));
+    harness.drag(
+        W,
+        H,
+        corner,
+        Pos2::new(corner.x + 30.0, corner.y + 20.0),
+    );
+    let after = harness.app.doc().page().layers[0].objects[0]
+        .bounds()
+        .expect("the first rect has bounds");
+    assert!(
+        after.1.x > before.1.x + 20.0,
+        "the grabbed handle resizes the object it belongs to: {before:?} -> {after:?}"
+    );
+}

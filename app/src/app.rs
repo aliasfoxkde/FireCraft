@@ -3159,7 +3159,20 @@ impl FireCraft {
                     });
                     return;
                 }
-                if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
+                if let Some((layer, index, handle_idx)) =
+                    canvas::hit_test_handle(self, raw_doc_pos)
+                {
+                    // Every selected object draws handles; make the grabbed
+                    // one primary so the resize applies where the user pressed.
+                    if layer != self.selected_layer {
+                        self.selected_extra_layers.clear();
+                        self.selected_layer = layer;
+                        self.selected_set.clear();
+                    }
+                    if !self.selected_set.contains(&index) {
+                        self.selected_set.push(index);
+                    }
+                    self.selected = Some(index);
                     let orig = self.selected_object().and_then(|o| o.bounds());
                     self.push_undo("Resize");
                     self.drag = Some(Drag {

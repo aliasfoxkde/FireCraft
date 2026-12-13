@@ -56,24 +56,32 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     }
 }
 
-/// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
-pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
-    let idx = app.selected?;
-    let obj = app
-        .doc()
-        .page()
-        .layers
-        .get(app.selected_layer)
-        .and_then(|l| l.objects.get(idx))?;
-    let (lo, hi) = obj.bounds()?;
-    let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+/// Check if `doc_pos` hits one of the 8 resize handles of a selected object.
+/// Handles are drawn for every selected object, so all of them are hit-testable;
+/// returns the layer, object and handle index of the closest one.
+pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, usize, usize)> {
     let tol = 7.0 / app.doc().zoom.max(0.1);
-    for (i, h) in super::selection_handles(sel).iter().enumerate() {
-        if (h.to_vec2() - doc_pos).length() <= tol {
-            return Some(i);
+    let mut best: Option<((usize, usize), usize, f32)> = None;
+    for (li, layer) in app.doc().page().layers.iter().enumerate() {
+        for (oi, obj) in layer.objects.iter().enumerate() {
+            let selected_here = (li == app.selected_layer && app.is_selected(oi))
+                || app.selected_extra_layers.contains(&(li, oi));
+            if !selected_here {
+                continue;
+            }
+            let Some((lo, hi)) = obj.bounds() else {
+                continue;
+            };
+            let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+            for (i, h) in super::selection_handles(sel).iter().enumerate() {
+                let distance = (h.to_vec2() - doc_pos).length();
+                if distance <= tol && best.is_none_or(|(_, _, closest)| distance < closest) {
+                    best = Some(((li, oi), i, distance));
+                }
+            }
         }
     }
-    None
+    best.map(|((layer, object), handle, _)| (layer, object, handle))
 }
 
 /// Return the closest editable cubic control handle on the selected path. Incoming handles are

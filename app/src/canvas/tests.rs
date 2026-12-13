@@ -690,7 +690,7 @@ fn selected_object_resize_and_auto_shape_handles_use_zoom_adjusted_tolerance() {
     let mut app = app_with_objects(vec![rect(10.0, 10.0, 50.0, 50.0)]);
     app.selected = Some(0);
     app.doc_mut().zoom = 1.0;
-    assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), Some(0));
+    assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), Some((0, 0, 0)));
     assert_eq!(hit_test_handle(&app, Vec2::new(100.0, 100.0)), None);
     assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), Some(0));
     assert_eq!(hit_test_auto_handle(&app, Vec2::new(100.0, 100.0)), None);
