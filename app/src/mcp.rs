@@ -73,6 +73,17 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
         "Group selected objects into a single compound object (Ctrl+G)",
     ),
     (
+        "object.groupAsMask",
+        "Group selection as a mask group (top object masks the rest)",
+    ),
+    ("object.skewHorizontal", "Skew selection horizontally 15°"),
+    ("object.skewVertical", "Skew selection vertically 15°"),
+    (
+        "text.attachToPath",
+        "Attach selected text to the selected path",
+    ),
+    ("text.detachFromPath", "Detach selected text from its path"),
+    (
         "object.ungroup",
         "Ungroup selected group into individual objects (Ctrl+Shift+G)",
     ),
@@ -599,6 +610,26 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
                 shadow: Color32::from_black_alpha(160),
                 enabled: true,
             });
+            Ok(app.status.clone())
+        }
+        "object.groupAsMask" => {
+            app.group_selected_as_mask();
+            Ok(app.status.clone())
+        }
+        "object.skewHorizontal" => {
+            app.skew_selected(true, 15.0);
+            Ok(app.status.clone())
+        }
+        "object.skewVertical" => {
+            app.skew_selected(false, 15.0);
+            Ok(app.status.clone())
+        }
+        "text.attachToPath" => {
+            app.attach_selected_text_to_path();
+            Ok(app.status.clone())
+        }
+        "text.detachFromPath" => {
+            app.detach_selected_text_from_path();
             Ok(app.status.clone())
         }
         "filter.gaussianBlur" => {
