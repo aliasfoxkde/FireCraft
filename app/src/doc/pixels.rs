@@ -113,3 +113,121 @@ impl<'de> Deserialize<'de> for CowPixels {
         }
     }
 }
+
+/// Applies an affine transform to an RGBA bitmap.
+///
+/// `matrix` is `[a, b, c, d, e, f]` meaning `x' = a x + b y + c`,
+/// `y' = d x + e y + f`. Sampling is bilinear and pixels outside the source are
+/// transparent. Returns `(pixels, width, height, min_x, min_y)` where the last
+/// two are the transformed origin in source units.
+pub fn transform_bitmap_pixels(
+    pixels: &[u8],
+    w: usize,
+    h: usize,
+    matrix: [f32; 6],
+) -> Option<(Vec<u8>, usize, usize, f32, f32)> {
+    if w == 0 || h == 0 || pixels.len() < w * h * 4 {
+        return None;
+    }
+    let [a, b, c, d, e, f] = matrix;
+    let det = a * e - b * d;
+    if det.abs() < 1e-6 {
+        return None;
+    }
+    let corners = [
+        (0.0, 0.0),
+        (w as f32, 0.0),
+        (w as f32, h as f32),
+        (0.0, h as f32),
+    ]
+    .map(|(x, y)| (a * x + b * y + c, d * x + e * y + f));
+    let min_x = corners.iter().map(|p| p.0).fold(f32::MAX, f32::min);
+    let min_y = corners.iter().map(|p| p.1).fold(f32::MAX, f32::min);
+    let max_x = corners.iter().map(|p| p.0).fold(f32::MIN, f32::max);
+    let max_y = corners.iter().map(|p| p.1).fold(f32::MIN, f32::max);
+    let nw = (max_x - min_x).ceil().max(1.0) as usize;
+    let nh = (max_y - min_y).ceil().max(1.0) as usize;
+    if nw.saturating_mul(nh) > 64_000_000 {
+        return None;
+    }
+    let inv = [e / det, -b / det, -d / det, a / det];
+    let tx = -(inv[0] * c + inv[1] * f);
+    let ty = -(inv[2] * c + inv[3] * f);
+    let mut out = vec![0u8; nw * nh * 4];
+    for j in 0..nh {
+        for i in 0..nw {
+            let px = i as f32 + 0.5 + min_x;
+            let py = j as f32 + 0.5 + min_y;
+            let sx = inv[0] * px + inv[1] * py + tx;
+            let sy = inv[2] * px + inv[3] * py + ty;
+            if sx < 0.0 || sy < 0.0 || sx >= w as f32 || sy >= h as f32 {
+                continue;
+            }
+            let ux = sx - 0.5;
+            let uy = sy - 0.5;
+            let x0 = ux.floor().clamp(0.0, (w - 1) as f32) as usize;
+            let y0 = uy.floor().clamp(0.0, (h - 1) as f32) as usize;
+            let x1 = (x0 + 1).min(w - 1);
+            let y1 = (y0 + 1).min(h - 1);
+            let fx = (ux - x0 as f32).clamp(0.0, 1.0);
+            let fy = (uy - y0 as f32).clamp(0.0, 1.0);
+            let di = (j * nw + i) * 4;
+            for channel in 0..4 {
+                let p00 = pixels[(y0 * w + x0) * 4 + channel] as f32;
+                let p10 = pixels[(y0 * w + x1) * 4 + channel] as f32;
+                let p01 = pixels[(y1 * w + x0) * 4 + channel] as f32;
+                let p11 = pixels[(y1 * w + x1) * 4 + channel] as f32;
+                let top = p00 + (p10 - p00) * fx;
+                let bottom = p01 + (p11 - p01) * fx;
+                out[di + channel] = (top + (bottom - top) * fy).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    Some((out, nw, nh, min_x, min_y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identity_transform_preserves_pixels() {
+        let source = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        let (pixels, w, h, x, y) =
+            transform_bitmap_pixels(&source, 2, 2, [1.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+                .expect("identity is invertible");
+        assert_eq!((w, h), (2, 2));
+        assert_eq!((x, y), (0.0, 0.0));
+        assert_eq!(pixels, source);
+    }
+
+    #[test]
+    fn ninety_degree_rotation_moves_pixels_exactly() {
+        // red(0,0), green(1,0), blue(0,1), white(1,1)
+        let source = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        // Clockwise: x' = -y + 2, y' = x.
+        let (pixels, w, h, _, _) =
+            transform_bitmap_pixels(&source, 2, 2, [0.0, -1.0, 2.0, 1.0, 0.0, 0.0])
+                .expect("rotation is invertible");
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(
+            pixels,
+            vec![
+                0, 0, 255, 255, // blue
+                255, 0, 0, 255, // red
+                255, 255, 255, 255, // white
+                0, 255, 0, 255, // green
+            ]
+        );
+    }
+
+    #[test]
+    fn degenerate_matrix_is_rejected() {
+        assert!(transform_bitmap_pixels(&[0; 16], 2, 2, [0.0; 6]).is_none());
+        assert!(transform_bitmap_pixels(&[], 0, 0, [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]).is_none());
+    }
+}
