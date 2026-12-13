@@ -18,6 +18,7 @@ pub(crate) enum Shortcut {
     RepeatFilter,
     RotateCw,
     RotateCcw,
+    ConvertToPath,
     Save,
     SaveAs,
     New,
@@ -322,6 +323,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::I, true, true, false) => Some(Shortcut::SelectInverse),
                         (Key::G, true, false, false) => Some(Shortcut::Group),
                         (Key::G, true, true, false) => Some(Shortcut::Ungroup),
+                        (Key::P, true, true, false) => Some(Shortcut::ConvertToPath),
                         (Key::K, true, _, false) | (Key::P, true, false, false) => {
                             Some(Shortcut::CommandPalette)
                         }
@@ -482,6 +484,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::RepeatFilter) => app.repeat_last_filter(),
         Some(Shortcut::RotateCw) => app.rotate_90(),
         Some(Shortcut::RotateCcw) => app.rotate_ccw_90(),
+        Some(Shortcut::ConvertToPath) => app.convert_selected_to_path(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -758,6 +761,22 @@ mod shortcut_text_tests {
         assert!(
             (size.x - 10.0).abs() < 0.5 && (size.y - 20.0).abs() < 0.5,
             "Ctrl+9 must rotate 90 CW, got {size:?}"
+        );
+
+        // Ctrl+Shift+P converts the selection to an editable path.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::P,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        );
+        assert!(
+            matches!(
+                app.doc().page().layers[0].objects[0].kind,
+                Shape::Path { .. }
+            ),
+            "Ctrl+Shift+P must convert the selection to a path"
         );
     }
 
