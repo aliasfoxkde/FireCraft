@@ -301,6 +301,25 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn transform_tools_select_the_object_under_the_pointer() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(40.0, 40.0),
+            max: Vec2::new(80.0, 80.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    assert!(app.selected.is_none());
+    app.set_tool(Tool::Distort);
+    app.on_pointer_down(Vec2::new(60.0, 60.0), Vec2::ZERO, false, false, false);
+    assert_eq!(app.selected, Some(index), "the first click must select");
+}
+
+#[test]
 fn inset_cleanup_drops_loops_outside_the_source() {
     let source = [
         Vec2::new(0.0, 0.0),

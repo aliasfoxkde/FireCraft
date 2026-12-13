@@ -3038,6 +3038,21 @@ impl FireCraft {
         }
     }
 
+    /// Selects the object under `pos` when nothing is selected, so transform
+    /// tools work on the first click like CS6.
+    fn ensure_selection_at(&mut self, pos: Vec2) -> bool {
+        if self.selected.is_some() || !self.selected_set.is_empty() {
+            return true;
+        }
+        if let Some((layer, index)) = canvas::hit_test(self, pos) {
+            self.selected_layer = layer;
+            self.select_single(Some(index));
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn on_pointer_down(
         &mut self,
         raw_doc_pos: Vec2,
@@ -3594,6 +3609,9 @@ impl FireCraft {
                 }
             }
             Tool::NineSlice => {
+                if !self.ensure_selection_at(raw_doc_pos) {
+                    return;
+                }
                 if let Some(obj) = self.selected_object()
                     && let (Some((lo, hi)), Some(pixel_size)) =
                         (obj.bounds(), obj.bitmap_pixel_size())
@@ -3637,6 +3655,9 @@ impl FireCraft {
                 }
             }
             Tool::Skew => {
+                if !self.ensure_selection_at(raw_doc_pos) {
+                    return;
+                }
                 if self.selected.is_none() && self.selected_set.is_empty() {
                     self.status = "Select an object to skew".to_string();
                 } else {
@@ -3659,6 +3680,9 @@ impl FireCraft {
                 }
             }
             Tool::Distort => {
+                if !self.ensure_selection_at(raw_doc_pos) {
+                    return;
+                }
                 if self.selected.is_none() && self.selected_set.is_empty() {
                     self.status = "Select an object to distort".to_string();
                 } else if matches!(
