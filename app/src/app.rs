@@ -3038,7 +3038,17 @@ impl FireCraft {
         // geometry and would make brush and eraser dabs jump to nearby guides.
         let doc_pos = if matches!(
             self.tool,
-            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
+            Tool::Brush
+                | Tool::Pencil
+                | Tool::Eraser
+                | Tool::Stamp
+                | Tool::Smudge
+                | Tool::Blur
+                | Tool::Sharpen
+                | Tool::Dodge
+                | Tool::Burn
+                | Tool::Freeform
+                | Tool::Lasso
         ) {
             raw_doc_pos
         } else {
@@ -3572,7 +3582,20 @@ impl FireCraft {
                 }
             }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
-                self.run_bitmap_filter(self.tool);
+                // Cursor-local retouch: hold the brush and dab along the drag.
+                if self.bitmap_target_at(doc_pos) {
+                    self.push_undo(self.tool.name());
+                    self.retouch_at(doc_pos);
+                    self.drag = Some(Drag {
+                        kind: DragKind::Paint,
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![doc_pos],
+                    });
+                } else {
+                    self.status = "Click a bitmap to retouch it".to_string();
+                }
             }
         }
     }
@@ -3686,6 +3709,128 @@ impl FireCraft {
             let t0 = step as f32 / steps as f32;
             let t1 = (step + 1) as f32 / steps as f32;
             self.smudge_at(from + (to - from) * t0, from + (to - from) * t1);
+        }
+    }
+
+    /// Cursor-local retouch dab for Blur/Sharpen/Dodge/Burn: only pixels inside
+    /// the brush disc change, blended by feather strength.
+    fn retouch_at(&mut self, doc_pos: Vec2) -> bool {
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let feather = self.eraser_feather.clamp(0.0, 1.0);
+        let shape = self.eraser_shape;
+        let tool = self.tool;
+        let layer = self.selected_layer;
+        let page = self.doc_mut().page_mut();
+        let Some(layer_ref) = page.layers.get_mut(layer) else {
+            return false;
+        };
+        if !layer_ref.visible || layer_ref.locked {
+            return false;
+        }
+        let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+                })
+                && !obj.locked
+                && obj.visible
+        }) else {
+            return false;
+        };
+        let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
+        let Shape::Bitmap {
+            at, pixels, size, ..
+        } = &mut obj.kind
+        else {
+            return false;
+        };
+        let pixel_w = pixel_size.x as usize;
+        let pixel_h = pixel_size.y as usize;
+        if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
+            return false;
+        }
+        let px_per_doc_x = pixel_w as f32 / size.x;
+        let px_per_doc_y = pixel_h as f32 / size.y;
+        let center_x = (doc_pos.x - at.x) * px_per_doc_x;
+        let center_y = (doc_pos.y - at.y) * px_per_doc_y;
+        let radius_x = (radius * px_per_doc_x).ceil() as isize;
+        let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let mut changed = false;
+        let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
+        for y in (center_y.floor() as isize - radius_y).max(0)
+            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
+        {
+            for x in (center_x.floor() as isize - radius_x).max(0)
+                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
+            {
+                let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
+                let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let distance = match shape {
+                    BrushShape::Round => dx.hypot(dy),
+                    BrushShape::Square => dx.abs().max(dy.abs()),
+                };
+                if distance > radius {
+                    continue;
+                }
+                let strength = if feather <= f32::EPSILON {
+                    1.0
+                } else {
+                    let inner = radius * (1.0 - feather);
+                    let t =
+                        ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
+                    1.0 - t * t * (3.0 - 2.0 * t)
+                } * 0.5;
+                if strength <= 0.0 {
+                    continue;
+                }
+                let index = y as usize * pixel_w + x as usize;
+                let mut average = [0.0_f32; 3];
+                for (channel, slot) in average.iter_mut().enumerate() {
+                    let mut sum = 0.0_f32;
+                    let mut count = 0.0_f32;
+                    for ny in (y - 1)..=(y + 1) {
+                        for nx in (x - 1)..=(x + 1) {
+                            let cx = nx.clamp(0, pixel_w as isize - 1) as usize;
+                            let cy = ny.clamp(0, pixel_h as isize - 1) as usize;
+                            let ni = (cy * pixel_w + cx) * 4 + channel;
+                            sum += pixels.get(ni).copied().unwrap_or(0) as f32;
+                            count += 1.0;
+                        }
+                    }
+                    *slot = sum / count.max(1.0);
+                }
+                for (channel, average_value) in average.iter().enumerate() {
+                    let idx = index * 4 + channel;
+                    let base = pixels.get(idx).copied().unwrap_or(0) as f32;
+                    let target = match tool {
+                        Tool::Blur => *average_value,
+                        Tool::Sharpen => base + (base - *average_value) * 1.5,
+                        Tool::Dodge => base * 1.15,
+                        Tool::Burn => base * 0.85,
+                        _ => base,
+                    };
+                    let blended = base + (target - base) * strength;
+                    if let Some(slot) = pixels.get_mut(idx) {
+                        *slot = blended.clamp(0.0, 255.0) as u8;
+                    }
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            page.sync_state();
+            self.textures.remove(&old_key);
+        }
+        changed
+    }
+
+    fn retouch_segment(&mut self, from: Vec2, to: Vec2) {
+        let distance = (to - from).length();
+        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let steps = (distance / spacing).ceil().max(1.0) as usize;
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            self.retouch_at(from + (to - from) * t);
         }
     }
 
@@ -4199,7 +4344,17 @@ impl FireCraft {
     pub fn on_pointer_drag(&mut self, raw_doc_pos: Vec2, shift: bool) {
         let doc_pos = if matches!(
             self.tool,
-            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
+            Tool::Brush
+                | Tool::Pencil
+                | Tool::Eraser
+                | Tool::Stamp
+                | Tool::Smudge
+                | Tool::Blur
+                | Tool::Sharpen
+                | Tool::Dodge
+                | Tool::Burn
+                | Tool::Freeform
+                | Tool::Lasso
         ) {
             raw_doc_pos
         } else {
@@ -4542,6 +4697,11 @@ impl FireCraft {
                         );
                     } else if self.tool == Tool::Smudge {
                         self.smudge_segment(previous, doc_pos);
+                    } else if matches!(
+                        self.tool,
+                        Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn
+                    ) {
+                        self.retouch_segment(previous, doc_pos);
                     } else if self.tool == Tool::Stamp
                         && let Some(offset) = self.stamp_offset
                     {
