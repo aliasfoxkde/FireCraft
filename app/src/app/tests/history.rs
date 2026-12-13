@@ -264,3 +264,34 @@ fn width_edits_are_undoable() {
         "undo restores the width"
     );
 }
+
+#[test]
+fn core_edits_are_undoable() {
+    let mut app = DocumentFixture::new().rect().selected().build();
+    let base = app.doc().total_objects_on_page();
+
+    app.duplicate_selected();
+    assert_eq!(app.doc().total_objects_on_page(), base + 1);
+    app.undo_action();
+    assert_eq!(app.doc().total_objects_on_page(), base, "duplicate undoes");
+
+    app.delete_selected();
+    assert_eq!(app.doc().total_objects_on_page(), base - 1);
+    app.undo_action();
+    assert_eq!(app.doc().total_objects_on_page(), base, "delete undoes");
+
+    // Undo repairs the selection rather than restoring it; reselect.
+    app.selected = Some(0);
+    app.selected_set = vec![0];
+    app.copy_selected();
+    app.paste();
+    assert_eq!(app.doc().total_objects_on_page(), base + 1);
+    app.undo_action();
+    assert_eq!(app.doc().total_objects_on_page(), base, "paste undoes");
+
+    let layers = app.doc().page().layers.len();
+    app.add_layer();
+    assert_eq!(app.doc().page().layers.len(), layers + 1);
+    app.undo_action();
+    assert_eq!(app.doc().page().layers.len(), layers, "a new layer undoes");
+}
