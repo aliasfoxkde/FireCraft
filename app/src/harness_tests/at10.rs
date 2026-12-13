@@ -2183,3 +2183,23 @@ fn at10_image_editing_panel_flattens_through_the_ui() {
         obj.kind
     );
 }
+
+#[test]
+fn at10_startup_splash_checkbox_toggles_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = true;
+    harness.app.dont_show_welcome_again = false;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness.widget_rect("Don't show again").unwrap_or_else(|| {
+        panic!(
+            "the splash checkbox is labelled; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, rect.center());
+    assert!(
+        harness.app.dont_show_welcome_again,
+        "clicking the checkbox suppresses the splash next time"
+    );
+}
