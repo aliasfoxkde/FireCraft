@@ -72,6 +72,11 @@ static SECTIONS: &[ToolSection] = &[
                         Tool::Distort,
                         "Distort (Q) - drag a corner",
                     ),
+                    spec(
+                        icons::Icon::Scale,
+                        Tool::NineSlice,
+                        "9-slice scaling (Q) - drag the slice guides",
+                    ),
                 ],
             },
             ToolGroup {

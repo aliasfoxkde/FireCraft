@@ -3171,6 +3171,56 @@ fn draw_obj(
         }
     }
 
+    // 9-slice guides: draggable lines over the selected bitmap.
+    if !preview_mode
+        && app.tool == Tool::NineSlice
+        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+            || app
+                .selected_extra_layers
+                .contains(&(layer_index, obj_index)))
+        && let Some((lo, hi)) = obj.bounds()
+        && let Some(pixel_size) = obj.bitmap_pixel_size()
+    {
+        let size = hi - lo;
+        let scale = Vec2::new(
+            size.x / pixel_size.x.max(1.0),
+            size.y / pixel_size.y.max(1.0),
+        );
+        let insets = obj.nine_slice.unwrap_or([
+            pixel_size.x / 3.0,
+            pixel_size.y / 3.0,
+            pixel_size.x / 3.0,
+            pixel_size.y / 3.0,
+        ]);
+        let a = to_screen(origin, zoom, lo);
+        let b = to_screen(origin, zoom, hi);
+        let xs = [
+            a.x + insets[0] * scale.x * zoom,
+            b.x - insets[2] * scale.x * zoom,
+        ];
+        let ys = [
+            a.y + insets[1] * scale.y * zoom,
+            b.y - insets[3] * scale.y * zoom,
+        ];
+        let stroke = Stroke::new(1.0, app.palette.selection);
+        for x in xs {
+            painter.extend(egui::Shape::dashed_line(
+                &[pos2(x, a.y), pos2(x, b.y)],
+                stroke,
+                4.0,
+                3.0,
+            ));
+        }
+        for y in ys {
+            painter.extend(egui::Shape::dashed_line(
+                &[pos2(a.x, y), pos2(b.x, y)],
+                stroke,
+                4.0,
+                3.0,
+            ));
+        }
+    }
+
     // Subselection tool: contour-hugging selection outline + draggable path/line anchor points
     if !preview_mode
         && app.tool == Tool::Subselect

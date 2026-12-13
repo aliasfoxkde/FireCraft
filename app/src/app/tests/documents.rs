@@ -255,6 +255,52 @@ fn distort_tool_moves_a_corner_and_undo_restores_the_shape() {
 }
 
 #[test]
+fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: [255u8, 0, 0, 255].repeat(32 * 32).into(),
+            size: Vec2::splat(32.0),
+            pixel_size: Vec2::splat(32.0),
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(index));
+    app.set_tool(Tool::NineSlice);
+    app.snap_to_guides = false;
+    app.snap_to_grid = false;
+    // Default guides sit at the thirds; grab the left one.
+    app.on_pointer_down(Vec2::new(32.0 / 3.0, 16.0), Vec2::ZERO, false, false, false);
+    assert!(
+        matches!(
+            app.drag.as_ref().map(|d| d.kind),
+            Some(DragKind::NineSlice(0))
+        ),
+        "press must grab the left guide, got {:?}",
+        app.drag.as_ref().map(|d| d.kind)
+    );
+    app.on_pointer_drag(Vec2::new(10.0, 16.0), false);
+    let drag_kind = app.drag.as_ref().map(|d| d.kind);
+    let drag_current = app.drag.as_ref().map(|d| d.current);
+    let stored = app.doc().page().layers[app.selected_layer].objects[index].nine_slice;
+    assert!(
+        stored.is_some(),
+        "insets missing after drag; drag kind = {drag_kind:?}, current = {drag_current:?}, selected = {:?}",
+        app.selected
+    );
+    let insets = stored.unwrap();
+    assert!((insets[0] - 10.0).abs() < 0.51, "{insets:?}");
+    app.undo_action();
+    assert!(
+        app.doc().page().layers[app.selected_layer].objects[index]
+            .nine_slice
+            .is_none()
+    );
+}
+
+#[test]
 fn nine_slice_splits_preserve_corners_and_clamp() {
     let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
     assert!((x[1] - 0.1).abs() < 1e-4);

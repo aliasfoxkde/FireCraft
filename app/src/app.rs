@@ -126,6 +126,7 @@ pub enum Tool {
     Mirror,
     Skew,
     Distort,
+    NineSlice,
     Marquee,
     OvalMarquee,
     Lasso,
@@ -187,6 +188,7 @@ impl Tool {
             Tool::Stamp => "Rubber Stamp",
             Tool::Skew => "Skew",
             Tool::Distort => "Distort",
+            Tool::NineSlice => "9-Slice Scaling",
             Tool::Smudge => "Smudge",
             Tool::ReplaceColor => "Replace Color",
             Tool::RedEye => "Red Eye Removal",
@@ -416,6 +418,7 @@ pub enum DragKind {
     PendingSmartNode,
     Skew,
     Distort(usize),
+    NineSlice(usize),
     MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
@@ -3587,6 +3590,49 @@ impl FireCraft {
                     });
                 }
             }
+            Tool::NineSlice => {
+                if let Some(obj) = self.selected_object()
+                    && let (Some((lo, hi)), Some(pixel_size)) =
+                        (obj.bounds(), obj.bitmap_pixel_size())
+                {
+                    let size = hi - lo;
+                    let scale = Vec2::new(
+                        size.x / pixel_size.x.max(1.0),
+                        size.y / pixel_size.y.max(1.0),
+                    );
+                    let insets = obj.nine_slice.unwrap_or([
+                        pixel_size.x / 3.0,
+                        pixel_size.y / 3.0,
+                        pixel_size.x / 3.0,
+                        pixel_size.y / 3.0,
+                    ]);
+                    let lines = [
+                        lo.x + insets[0] * scale.x,
+                        lo.y + insets[1] * scale.y,
+                        hi.x - insets[2] * scale.x,
+                        hi.y - insets[3] * scale.y,
+                    ];
+                    let candidates = [
+                        (0usize, (raw_doc_pos.x - lines[0]).abs()),
+                        (1, (raw_doc_pos.y - lines[1]).abs()),
+                        (2, (raw_doc_pos.x - lines[2]).abs()),
+                        (3, (raw_doc_pos.y - lines[3]).abs()),
+                    ];
+                    if let Some((edge, distance)) =
+                        candidates.iter().min_by(|a, b| a.1.total_cmp(&b.1))
+                        && *distance <= 12.0
+                    {
+                        self.push_undo("9-Slice Guides");
+                        self.drag = Some(Drag {
+                            kind: DragKind::NineSlice(*edge),
+                            start: raw_doc_pos,
+                            current: raw_doc_pos,
+                            orig_bounds: Some((lo, hi)),
+                            path: vec![],
+                        });
+                    }
+                }
+            }
             Tool::Skew => {
                 if self.selected.is_none() && self.selected_set.is_empty() {
                     self.status = "Select an object to skew".to_string();
@@ -4570,6 +4616,48 @@ impl FireCraft {
                         });
                     }
                 }
+            }
+            DragKind::NineSlice(edge) => {
+                drag.current = doc_pos;
+                let Some((lo, hi)) = drag.orig_bounds else {
+                    return;
+                };
+                let Some(obj) = self.selected_object() else {
+                    return;
+                };
+                let Some(pixel_size) = obj.bitmap_pixel_size() else {
+                    return;
+                };
+                let size = hi - lo;
+                let scale = Vec2::new(
+                    size.x / pixel_size.x.max(1.0),
+                    size.y / pixel_size.y.max(1.0),
+                );
+                let mut insets = obj.nine_slice.unwrap_or([0.0; 4]);
+                match edge {
+                    0 => {
+                        insets[0] =
+                            ((doc_pos.x - lo.x) / scale.x.max(0.01)).clamp(0.0, pixel_size.x)
+                    }
+                    1 => {
+                        insets[1] =
+                            ((doc_pos.y - lo.y) / scale.y.max(0.01)).clamp(0.0, pixel_size.y)
+                    }
+                    2 => {
+                        insets[2] =
+                            ((hi.x - doc_pos.x) / scale.x.max(0.01)).clamp(0.0, pixel_size.x)
+                    }
+                    _ => {
+                        insets[3] =
+                            ((hi.y - doc_pos.y) / scale.y.max(0.01)).clamp(0.0, pixel_size.y)
+                    }
+                }
+                self.set_selected_nine_slice(if insets.iter().all(|v| *v <= 0.0) {
+                    None
+                } else {
+                    Some(insets)
+                });
+                self.doc_mut().dirty = true;
             }
             DragKind::Distort(corner) => {
                 let Some((lo, hi)) = drag.orig_bounds else {
