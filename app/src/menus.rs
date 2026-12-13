@@ -486,7 +486,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.separator();
             if crate::canvas::tool_button(
                 ui,
-                crate::icons::Icon::Folder,
+                crate::icons::Icon::Swap,
                 false,
                 "Application Bridge - share media and libraries across apps",
             )
