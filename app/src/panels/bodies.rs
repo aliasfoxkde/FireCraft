@@ -338,7 +338,7 @@ pub(super) fn align_icon_btn(
     active: bool,
     tooltip: &str,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
     let painter = ui.painter();
     let bg = if active {
         palette.accent.gamma_multiply(0.32)
@@ -379,7 +379,7 @@ pub(super) fn path_icon_btn(
     enabled: bool,
     tooltip: &str,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(22.0, 18.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
     let painter = ui.painter();
     let bg = if response.hovered() && enabled {
         palette.well
@@ -1197,7 +1197,7 @@ pub(super) fn small_icon_cell(
     active: bool,
     tooltip: &str,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(rect, 0.0, palette.well);
     }
