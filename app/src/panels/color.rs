@@ -148,6 +148,10 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
                     Stroke::new(1.0, p.stroke),
                     egui::StrokeKind::Middle,
                 );
+                let hex = colors::hex_of(c);
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, hex.as_str())
+                });
                 if resp.clicked() {
                     app.fill = c;
                     app.set_selected_fill(Some(c));

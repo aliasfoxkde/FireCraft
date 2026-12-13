@@ -2128,3 +2128,26 @@ fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
         obj.kind
     );
 }
+
+#[test]
+fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.color_subtab = 2;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    // Step 0 of the ramp is the stroke color.
+    let target = harness.app.stroke;
+    let hex = crate::colors::hex_of(target);
+    let rect = harness.widget_rect(&hex).unwrap_or_else(|| {
+        panic!(
+            "the first ramp cell is labelled {hex}; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, rect.center());
+    assert_eq!(
+        harness.app.fill, target,
+        "clicking a ramp cell sets the fill"
+    );
+}
