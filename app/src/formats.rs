@@ -549,6 +549,31 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
             }
         }
     };
+    // Live drop shadows become a real SVG filter instead of being dropped.
+    let shadow = obj.effects.iter().find_map(|effect| match effect {
+        LiveEffect::DropShadow {
+            enabled: true,
+            distance,
+            angle_deg,
+            blur,
+            color,
+            ..
+        } => Some((*distance, *angle_deg, *blur, *color)),
+        _ => None,
+    });
+    if let Some((distance, angle_deg, blur, color)) = shadow {
+        let filter_id = format!("shadow_{idx}");
+        let rad = angle_deg.to_radians();
+        let defs = format!(
+            r#"<defs><filter id="{filter_id}" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="{:.2}" dy="{:.2}" stdDeviation="{:.2}" flood-color="{}" flood-opacity="{:.2}"/></filter></defs>"#,
+            distance * rad.cos(),
+            distance * rad.sin(),
+            blur.max(0.1),
+            crate::colors::hex_of(color),
+            color.a() as f32 / 255.0
+        );
+        return format!("{gradient_defs}{defs}<g filter=\"url(#{filter_id})\">{shape_svg}</g>");
+    }
     format!("{gradient_defs}{shape_svg}")
 }
 
@@ -1870,4 +1895,44 @@ pub fn export_animation_video(
         "{} video export requires the desktop build with ffmpeg; export Animated GIF (.gif) in the browser.",
         format.label()
     ))
+}
+
+#[cfg(test)]
+mod svg_effect_tests {
+    use super::obj_to_svg;
+    use crate::doc::{LiveEffect, Obj, Shape};
+    use eframe::egui::{Color32, Vec2};
+
+    fn rect_with_shadow(enabled: bool) -> Obj {
+        let mut obj = Obj::new(
+            Shape::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(20.0, 10.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::RED),
+            None,
+        );
+        obj.effects.push(LiveEffect::DropShadow {
+            distance: 5.0,
+            angle_deg: 45.0,
+            blur: 4.0,
+            color: Color32::from_black_alpha(128),
+            enabled,
+        });
+        obj
+    }
+
+    #[test]
+    fn svg_export_carries_drop_shadows() {
+        let mut id = 0;
+        let svg = obj_to_svg(&rect_with_shadow(true), &mut id);
+        assert!(svg.contains("feDropShadow"), "svg was {svg}");
+        assert!(svg.contains("filter=\"url(#shadow_0)\""), "svg was {svg}");
+
+        // A disabled effect is not exported.
+        let mut id = 0;
+        assert!(!obj_to_svg(&rect_with_shadow(false), &mut id).contains("feDropShadow"));
+    }
 }
