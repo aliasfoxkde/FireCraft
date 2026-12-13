@@ -95,3 +95,29 @@ fn document_tabs_swap_keeps_active_doc() {
     assert_eq!(app.sessions[0].doc.name, "Second");
     assert_eq!(app.sessions[1].doc.name, "First");
 }
+
+#[test]
+fn page_add_delete_and_duplicate_are_undoable() {
+    let mut app = FireCraft::new(None);
+    app.new_document_tab(800.0, 600.0);
+    app.add_page();
+    let pages = app.doc().pages.len();
+    app.add_page();
+    assert_eq!(app.doc().pages.len(), pages + 1);
+    app.undo_action();
+    assert_eq!(app.doc().pages.len(), pages, "undo removes the added page");
+
+    app.duplicate_page();
+    assert_eq!(app.doc().pages.len(), pages + 1);
+    app.undo_action();
+    assert_eq!(
+        app.doc().pages.len(),
+        pages,
+        "undo removes the duplicated page"
+    );
+
+    app.delete_page();
+    assert_eq!(app.doc().pages.len(), pages - 1);
+    app.undo_action();
+    assert_eq!(app.doc().pages.len(), pages, "undo restores the deleted page");
+}

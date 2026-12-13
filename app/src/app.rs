@@ -5361,6 +5361,7 @@ impl FireCraft {
     }
 
     pub fn add_page(&mut self) {
+        self.push_undo("Add Page");
         let (w, h) = (self.doc().page().width, self.doc().page().height);
         let n = self.doc().pages.len() + 1;
         self.doc_mut()
@@ -5370,6 +5371,27 @@ impl FireCraft {
         self.selected = None;
         self.selected_layer = 0;
         self.status = format!("Added Page {n}");
+    }
+
+    pub fn delete_page(&mut self) {
+        if self.doc().pages.len() <= 1 {
+            return;
+        }
+        self.push_undo("Delete Page");
+        let cur = self.doc().current_page;
+        self.doc_mut().pages.remove(cur);
+        self.doc_mut().current_page = cur.saturating_sub(1);
+        self.status = "Deleted Page".to_string();
+    }
+
+    pub fn duplicate_page(&mut self) {
+        self.push_undo("Duplicate Page");
+        let page = self.doc().page().clone();
+        let mut new_page = page.clone();
+        new_page.name = format!("{} copy", page.name);
+        self.doc_mut().pages.push(new_page);
+        self.doc_mut().current_page = self.doc_mut().pages.len() - 1;
+        self.status = "Duplicated Page".to_string();
     }
 
     pub fn add_state(&mut self) {

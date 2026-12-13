@@ -54,9 +54,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .clicked()
                         && count > 1
                     {
-                        let cur = app.doc().current_page;
-                        app.doc_mut().pages.remove(cur);
-                        app.doc_mut().current_page = cur.saturating_sub(1);
+                        app.delete_page();
                     }
                     if small_icon_cell(ui, p, icons::Icon::New, true, "New Page").clicked() {
                         app.add_page();
@@ -65,11 +63,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .clicked()
                         && count > 0
                     {
-                        let page = app.doc().page().clone();
-                        let mut new_page = page.clone();
-                        new_page.name = format!("{} copy", page.name);
-                        app.doc_mut().pages.push(new_page);
-                        app.doc_mut().current_page = app.doc_mut().pages.len() - 1;
+                        app.duplicate_page();
                     }
                 });
             });

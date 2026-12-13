@@ -619,6 +619,8 @@ pub struct Snapshot {
     pub layers: Vec<Layer>,
     pub width: f32,
     pub height: f32,
+    /// Every page at snapshot time, so page add/delete/duplicate can be undone.
+    pub pages: Vec<Page>,
 }
 
 impl Document {
@@ -629,11 +631,22 @@ impl Document {
             layers: self.page().layers.clone(),
             width: self.page().width,
             height: self.page().height,
+            pages: self.pages.clone(),
         }
     }
 
     pub fn restore(&mut self, snap: &Snapshot) {
-        if self.pages.is_empty() {
+        if self.pages.is_empty() || snap.pages.is_empty() {
+            return;
+        }
+        if snap.pages.len() != self.pages.len() {
+            // A page was added, removed or duplicated: restore the whole
+            // list; the per-page fields below are already inside it.
+            self.pages = snap.pages.clone();
+            self.current_page = snap.page.min(self.pages.len() - 1);
+            self.width = self.pages[self.current_page].width;
+            self.height = self.pages[self.current_page].height;
+            self.dirty = true;
             return;
         }
         let idx = snap.page.min(self.pages.len() - 1);
