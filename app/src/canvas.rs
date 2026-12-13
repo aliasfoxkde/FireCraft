@@ -2254,7 +2254,9 @@ pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
 /// Multiplies each pixel's alpha by the mask's alpha, leaving color channels
 /// untouched. Shared by the mask-group compositing path.
 pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8]) {
-    for (pixel, mask_pixel) in content.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
+    let (content_pixels, _) = content.as_chunks_mut::<4>();
+    let (mask_pixels, _) = mask.as_chunks::<4>();
+    for (pixel, mask_pixel) in content_pixels.iter_mut().zip(mask_pixels) {
         pixel[3] = (pixel[3] as u16 * mask_pixel[3] as u16 / 255) as u8;
     }
 }
@@ -2826,8 +2828,9 @@ fn draw_obj(
                 .effects
                 .iter()
                 .any(|effect| matches!(effect, LiveEffect::MaskGroup { enabled: true }));
-            if masked {
-                if let Some((lo, hi)) = obj.bounds() {
+            if masked
+                && let Some((lo, hi)) = obj.bounds()
+            {
                     let size = (hi - lo).max(Vec2::splat(1.0));
                     let w = size.x.ceil().max(1.0) as usize;
                     let h = size.y.ceil().max(1.0) as usize;
@@ -2874,7 +2877,6 @@ fn draw_obj(
                         }
                         return;
                     }
-                }
             }
             for (ci, ch) in children.iter().enumerate() {
                 draw_obj(
