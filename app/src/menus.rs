@@ -1837,23 +1837,24 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    if nav.row(ui, p, true, "Command Palette…", "Ctrl+K") {
-        app.show_command_palette = true;
-    }
-    if nav.row(ui, p, true, "MCP & Headless CLI Console…", "") {
-        app.show_mcp_dialog = true;
-    }
     if nav.row(ui, p, true, "Manage Saved Commands…", "") {
         app.show_commands_dialog = true;
     }
-    ui.menu_button("Gradient Presets", |ui| {
-        for (name, preset) in crate::doc::GradientFill::presets() {
-            if ui.button(name).clicked() {
-                app.set_selected_gradient(Some(preset));
-                ui.close();
-            }
-        }
-    });
+    nav.row(ui, p, false, "Manage Extensions… (not available)", "");
+    nav.row(ui, p, false, "Run Script… (not available)", "");
+    for name in [
+        "Batch Commands",
+        "Create Symbol Script",
+        "Demo Current Document",
+        "jQuery Mobile Theme",
+        "Reset Warning Dialogs",
+        "Resize Selected Objects",
+        "Selection",
+        "Take Screenshot",
+        "Text",
+    ] {
+        nav.row(ui, p, false, &format!("{name}… (not available)"), "");
+    }
     // These rows run the exact same catalog commands as MCP/CLI, so the GUI and
     // automation cannot drift apart.
     ui.menu_button("Document", |ui| {
@@ -1872,6 +1873,16 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         }
+        ui.separator();
+        if ui.button("Center Selection on Canvas").clicked() {
+            app.align_selected_to_canvas("center_x");
+            app.align_selected_to_canvas("center_y");
+            ui.close();
+        }
+        if ui.button("Distribute 3×3 Guides").clicked() {
+            app.command_add_thirds_guides();
+            ui.close();
+        }
     });
     if nav.row(
         ui,
@@ -1882,33 +1893,46 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ) {
         app.replay_last_action();
     }
+    ui.menu_button("Creative", |ui| {
+        if ui.button("Add Picture Frame").clicked() {
+            app.command_add_picture_frame();
+            ui.close();
+        }
+        if ui.button("Add Drop Shadow Card").clicked() {
+            app.command_add_shadow_card();
+            ui.close();
+        }
+        if ui.button("Convert to Grayscale").clicked() {
+            app.apply_color_command("grayscale");
+            ui.close();
+        }
+        if ui.button("Convert to Sepia Tone").clicked() {
+            app.apply_color_command("sepia");
+            ui.close();
+        }
+    });
     ui.separator();
-    if nav.row(ui, p, true, "Creative ▸ Add Picture Frame", "") {
-        app.command_add_picture_frame();
-    }
-    if nav.row(ui, p, true, "Creative ▸ Add Drop Shadow Card", "") {
-        app.command_add_shadow_card();
-    }
-    if nav.row(ui, p, true, "Creative ▸ Convert to Grayscale", "") {
-        app.apply_color_command("grayscale");
-    }
-    if nav.row(ui, p, true, "Creative ▸ Convert to Sepia Tone", "") {
-        app.apply_color_command("sepia");
-    }
-    ui.separator();
-    if nav.row(ui, p, true, "Document ▸ Center Selection on Canvas", "") {
-        app.align_selected_to_canvas("center_x");
-        app.align_selected_to_canvas("center_y");
-    }
-    if nav.row(ui, p, true, "Document ▸ Distribute 3×3 Guides", "") {
-        app.command_add_thirds_guides();
-    }
     if nav.row(ui, p, true, "Web ▸ Create Slice from Selection", "") {
         app.create_slice_from_selection();
     }
     if nav.row(ui, p, true, "Web ▸ Copy CSS3 Rules to Clipboard", "") {
         app.copy_selected_css();
     }
+    ui.separator();
+    if nav.row(ui, p, true, "Command Palette…", "Ctrl+K") {
+        app.show_command_palette = true;
+    }
+    if nav.row(ui, p, true, "MCP & Headless CLI Console…", "") {
+        app.show_mcp_dialog = true;
+    }
+    ui.menu_button("Gradient Presets", |ui| {
+        for (name, preset) in crate::doc::GradientFill::presets() {
+            if ui.button(name).clicked() {
+                app.set_selected_gradient(Some(preset));
+                ui.close();
+            }
+        }
+    });
 }
 
 fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {

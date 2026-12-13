@@ -147,7 +147,7 @@ Statuses marked VERIFY come from `STATUS.md`; re-check them in the running app.
 | Select menu aligned to CS6 | DONE | CS6 order (marquee operations before bitmap-selection save/restore), Border/Smooth/Delete Bitmap Selection rows added disabled, `Ctrl+D` now deselects (freed by moving Duplicate to `Ctrl+Alt+D`), stale chord labels corrected in MCP/About |
 | Modify menu aligned to CS6 | DONE | CS6 order (Animation, Symbol, Pop-up Menu, Mask, Selective JPEG, Lock/Flatten, Transform, Arrange, Align, Convert Path to Marquee, Combine Paths, Alter Path, Snap To Pixel, Group, Ungroup); missing rows/submenus added disabled; Alter Path rows now live in their CS6 submenu |
 | Text menu aligned to CS6 | DONE | CS6 order (Font, Size, Style, Align, Attach In Path, Attach to Path, Detach, Orientation, Reverse Direction, Convert to Paths, Check Spelling, Spelling Setup); `Style` submenu with a working Plain row added; vertical align rows and unavailable rows added disabled. Note: `Fireworks-Menu-Text.jpg` duplicates the Modify menu, so the CS6 rows came from the `RT_MENU` transcription |
-| Commands menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-Commands.jpg` |
+| Commands menu aligned to CS6 | DONE | CS6 rows first (Manage Saved Commands, Manage Extensions, Run Script, saved-command entries as disabled placeholders), then Creative/Document/Web as CS6-named submenus carrying the working actions, then FireCraft extras (Command Palette, MCP console, Gradient Presets) |
 | Filters menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-Filters.jpg` |
 | Window menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-Window.jpg` |
 | Help menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-help.jpg` |
