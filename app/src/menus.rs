@@ -2055,6 +2055,15 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         });
+        ui.menu_button("Noise", |ui| {
+            ui.set_min_width(180.0);
+            ui.add_enabled(false, egui::Button::new("Add Noise…"));
+        });
+        ui.menu_button("Other", |ui| {
+            ui.set_min_width(180.0);
+            ui.add_enabled(false, egui::Button::new("Convert to Alpha"));
+            ui.add_enabled(false, egui::Button::new("Find Edges…"));
+        });
         ui.menu_button("Sharpen", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Unsharp Mask (Bitmap)").clicked() {
