@@ -686,6 +686,42 @@ fn page_duplicate_and_delete_are_undoable() {
 }
 
 #[test]
+fn hard_edge_removes_only_the_feather_effect() {
+    let mut app = FireCraft::new(None);
+    let obj = Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::new(20.0, 20.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    );
+    app.push_object(obj);
+    app.select_single(Some(0));
+    app.doc_mut().page_mut().layers[0].objects[0].effects = vec![
+        LiveEffect::GaussianBlur {
+            radius: 3.0,
+            enabled: true,
+        },
+        LiveEffect::DropShadow {
+            distance: 4.0,
+            angle_deg: 45.0,
+            blur: 5.0,
+            color: Color32::BLACK,
+            enabled: true,
+        },
+    ];
+    app.remove_selected_feather();
+    let effects = &app.doc().page().layers[0].objects[0].effects;
+    assert_eq!(effects.len(), 1, "only the feather should be removed");
+    assert!(matches!(effects[0], LiveEffect::DropShadow { .. }));
+    app.undo_action();
+    assert_eq!(app.doc().page().layers[0].objects[0].effects.len(), 2);
+}
+
+#[test]
 fn nine_slice_splits_preserve_corners_and_clamp() {
     let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
     assert!((x[1] - 0.1).abs() < 1e-4);

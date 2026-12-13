@@ -2831,6 +2831,25 @@ impl FireCraft {
         self.status = "Cleared live filters on selection".to_string();
     }
 
+    /// Removes only the feather (Gaussian blur) effects from the selection - the
+    /// Path panel's Hard Edge action must not discard shadows, glows or bevels.
+    pub fn remove_selected_feather(&mut self) {
+        let has_feather = self.selected_object().is_some_and(|obj| {
+            obj.effects
+                .iter()
+                .any(|effect| matches!(effect, LiveEffect::GaussianBlur { .. }))
+        });
+        if !has_feather {
+            return;
+        }
+        self.push_undo("Hard Edge");
+        self.with_selection_mut(|obj| {
+            obj.effects
+                .retain(|effect| !matches!(effect, LiveEffect::GaussianBlur { .. }));
+        });
+        self.status = "Removed path feather (hard edge)".to_string();
+    }
+
     pub fn repeat_last_filter(&mut self) {
         if let Some(eff) = self.last_effect.clone() {
             self.add_live_effect(eff);

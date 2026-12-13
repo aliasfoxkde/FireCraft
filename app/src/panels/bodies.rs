@@ -694,20 +694,15 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         if path_icon_btn(ui, p, icons::PathIcon::HardEdge, has_sel, "Hard Path Edge").clicked()
             && has_sel
         {
-            app.clear_live_effects();
+            app.remove_selected_feather();
         }
-        if path_icon_btn(
+        path_icon_btn(
             ui,
             p,
             icons::PathIcon::AntiAlias,
-            has_sel,
-            "Anti-Alias Edge",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.status = "Path edge mode set to Anti-Alias".to_string();
-        }
+            false,
+            "Anti-Alias Edge (always on)",
+        );
         if path_icon_btn(
             ui,
             p,
