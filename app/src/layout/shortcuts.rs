@@ -19,6 +19,7 @@ pub(crate) enum Shortcut {
     RotateCw,
     RotateCcw,
     ConvertToPath,
+    InvertColors,
     Save,
     SaveAs,
     New,
@@ -321,6 +322,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         | (Key::D, true, false, false)
                         | (Key::Escape, false, false, false) => Some(Shortcut::Deselect),
                         (Key::I, true, true, false) => Some(Shortcut::SelectInverse),
+                        (Key::I, true, true, true) => Some(Shortcut::InvertColors),
                         (Key::G, true, false, false) => Some(Shortcut::Group),
                         (Key::G, true, true, false) => Some(Shortcut::Ungroup),
                         (Key::P, true, true, false) => Some(Shortcut::ConvertToPath),
@@ -485,6 +487,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::RotateCw) => app.rotate_90(),
         Some(Shortcut::RotateCcw) => app.rotate_ccw_90(),
         Some(Shortcut::ConvertToPath) => app.convert_selected_to_path(),
+        Some(Shortcut::InvertColors) => app.apply_color_command("invert"),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -777,6 +780,20 @@ mod shortcut_text_tests {
                 Shape::Path { .. }
             ),
             "Ctrl+Shift+P must convert the selection to a path"
+        );
+
+        // Ctrl+Alt+Shift+I inverts the selection's color.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::I,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        let fill = app.doc().page().layers[0].objects[0].fill;
+        assert!(
+            fill.is_some_and(|c| c != Color32::RED),
+            "Ctrl+Alt+Shift+I must invert the selection color, got {fill:?}"
         );
     }
 
