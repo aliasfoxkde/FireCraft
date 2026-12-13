@@ -2203,3 +2203,20 @@ fn at10_startup_splash_checkbox_toggles_through_the_ui() {
         "clicking the checkbox suppresses the splash next time"
     );
 }
+
+#[test]
+fn at10_github_icon_requests_the_project_page_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("FireCraft on GitHub")
+        .expect("the GitHub icon is labelled");
+    harness.click(W, H, rect.center());
+    assert_eq!(
+        harness.last_open_url.as_deref(),
+        Some("https://github.com/aliasfoxkde/FireCraft"),
+        "the icon asks the host to open the project page"
+    );
+}

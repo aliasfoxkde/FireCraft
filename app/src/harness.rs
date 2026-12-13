@@ -11,6 +11,8 @@ pub struct Harness {
     /// Accessibility tree of the last frame: tests find widgets by
     /// their label here instead of guessing pixel positions.
     pub tree: Option<egui::accesskit::TreeUpdate>,
+    /// Last URL the app asked the host to open, if any.
+    pub last_open_url: Option<String>,
 }
 
 impl Harness {
@@ -26,6 +28,7 @@ impl Harness {
             app,
             frames: 0,
             tree: None,
+            last_open_url: None,
         }
     }
 
@@ -55,6 +58,11 @@ impl Harness {
         let mut output = self.ctx.run_ui(input, |ui| crate::layout::show(ui, app));
         // No renderer consumes the texture uploads in a headless pass.
         output.textures_delta.clear();
+        for command in &output.platform_output.commands {
+            if let egui::OutputCommand::OpenUrl(open) = command {
+                self.last_open_url = Some(open.url.clone());
+            }
+        }
         self.tree = output.platform_output.accesskit_update.take();
         self.frames += 1;
         output.shapes.len()

@@ -6557,20 +6557,9 @@ impl FireCraft {
     }
 
     pub fn open_external_url(&self, url: &str) {
-        #[cfg(target_os = "windows")]
-        {
-            let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
-        }
-        #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
-        {
-            let _ = std::process::Command::new("xdg-open").arg(url).spawn();
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            if let Some(w) = web_sys::window() {
-                let _ = w.open_with_url_and_target(url, "_blank");
-            }
-        }
+        // egui's host integration opens this on every platform (native
+        // and web) and the command stays inspectable in the frame output.
+        self.ctx.open_url(egui::OpenUrl::new_tab(url));
     }
 
     pub fn toggle_fullscreen(&mut self) {
