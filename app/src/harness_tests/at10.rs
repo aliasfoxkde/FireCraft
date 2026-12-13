@@ -2220,3 +2220,27 @@ fn at10_github_icon_requests_the_project_page_through_the_ui() {
         "the icon asks the host to open the project page"
     );
 }
+
+#[test]
+fn at10_mobile_version_switcher_lists_versions_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.frame(800.0, 800.0, Vec::new());
+    harness.frame(800.0, 800.0, Vec::new());
+    let combo = harness
+        .widget_rect("Version")
+        .expect("the version switcher is labelled");
+    harness.click(800.0, 800.0, combo.center());
+    harness.frame(800.0, 800.0, Vec::new());
+    let labels = harness.widget_labels();
+    assert!(
+        labels
+            .iter()
+            .any(|label| label.contains("(Latest — Pages)")),
+        "the switcher popup lists versions: {labels:?}"
+    );
+    assert!(
+        labels.iter().any(|label| label.contains("All Releases")),
+        "the switcher popup offers all releases: {labels:?}"
+    );
+}

@@ -591,7 +591,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
 
             if compact_header {
-                egui::ComboBox::from_id_salt("mobile_version_switcher")
+                let switcher = egui::ComboBox::from_id_salt("mobile_version_switcher")
                     .width(66.0)
                     .selected_text(format!("v{}", env!("CARGO_PKG_VERSION")))
                     .show_ui(ui, |ui| {
@@ -623,6 +623,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             }
                         }
                     });
+                switcher.response.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Version")
+                });
             }
 
             if ui
