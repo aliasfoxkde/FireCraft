@@ -2773,6 +2773,12 @@ impl FireCraft {
         };
         self.update_status = format!("Application data reset to defaults ({suffix}).");
         self.status = "Application data reset to factory defaults".to_string();
+        // The browser keeps its in-memory state (and the cleared storage is
+        // only re-read at startup), so reload to make the reset take effect.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(window) = web_sys::window() {
+            let _ = window.location().reload();
+        }
     }
 
     pub fn set_api_access_enabled(&mut self, enable: bool) {
@@ -7480,7 +7486,11 @@ impl FireCraft {
                 ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
                 {
                     let _ = func.call0(&w);
-                    self.status = "Requested browser PWA install prompt".to_string();
+                    // The prompt only appears when the browser offers one; say
+                    // what to do when it does not, so the action never looks dead.
+                    self.status =
+                        "Requested the browser install prompt - if it did not appear, use the browser's Install App / Add to Home Screen menu"
+                            .to_string();
                     return;
                 }
             }
