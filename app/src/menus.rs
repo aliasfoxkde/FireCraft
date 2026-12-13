@@ -11,6 +11,7 @@
 use crate::app::{CanvasViewMode, FileMode, FireCraft, Tool};
 use crate::constants;
 use crate::doc::LiveEffect;
+use crate::layout::shortcuts::{Shortcut, shortcut_text};
 use crate::theme::ThemeMode;
 
 use eframe::egui::{
@@ -1072,10 +1073,10 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let can_redo = !app.session().redo.is_empty();
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
 
-    if nav.row(ui, p, can_undo, "Undo", "Ctrl+Z") {
+    if nav.row(ui, p, can_undo, "Undo", shortcut_text(Shortcut::Undo)) {
         app.undo_action();
     }
-    if nav.row(ui, p, can_redo, "Redo", "Ctrl+Y") {
+    if nav.row(ui, p, can_redo, "Redo", shortcut_text(Shortcut::Redo)) {
         app.redo_action();
     }
     ui.separator();
@@ -1119,20 +1120,26 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_find_replace = true;
     }
     ui.separator();
-    if nav.row(ui, p, has_sel, "Cut", "Ctrl+X") {
+    if nav.row(ui, p, has_sel, "Cut", shortcut_text(Shortcut::Cut)) {
         app.cut_selected();
     }
-    if nav.row(ui, p, has_sel, "Copy", "Ctrl+C") {
+    if nav.row(ui, p, has_sel, "Copy", shortcut_text(Shortcut::Copy)) {
         app.copy_selected();
     }
     nav.row(ui, p, false, "Copy as Vectors… (not available)", "");
-    if nav.row(ui, p, has_sel, "Copy HTML Code…", "Ctrl+Alt+C") {
+    if nav.row(
+        ui,
+        p,
+        has_sel,
+        "Copy HTML Code…",
+        shortcut_text(Shortcut::CopyCss),
+    ) {
         app.copy_selected_css();
     }
-    if nav.row(ui, p, true, "Paste", "Ctrl+V") {
+    if nav.row(ui, p, true, "Paste", shortcut_text(Shortcut::Paste(None))) {
         app.paste();
     }
-    if nav.row(ui, p, has_sel, "Clear", "Backspace") {
+    if nav.row(ui, p, has_sel, "Clear", shortcut_text(Shortcut::Delete)) {
         app.delete_selected();
     }
     nav.row(ui, p, false, "Paste as Mask… (not available)", "");
@@ -1147,10 +1154,16 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.paste_attributes();
     }
     ui.separator();
-    if nav.row(ui, p, has_sel, "Duplicate", "Ctrl+Alt+D") {
+    if nav.row(
+        ui,
+        p,
+        has_sel,
+        "Duplicate",
+        shortcut_text(Shortcut::Duplicate),
+    ) {
         app.duplicate_selected();
     }
-    if nav.row(ui, p, has_sel, "Clone", "Shift+D") {
+    if nav.row(ui, p, has_sel, "Clone", shortcut_text(Shortcut::Clone)) {
         app.clone_selected();
     }
     ui.separator();

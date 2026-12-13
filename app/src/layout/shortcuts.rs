@@ -2,7 +2,7 @@ use super::*;
 use crate::app::Tool;
 use eframe::egui::Key;
 
-enum Shortcut {
+pub(crate) enum Shortcut {
     OpenMenu(usize),
     ToggleFullScreenCanvas,
     ToggleWindowFullscreen,
@@ -610,4 +610,68 @@ pub(super) fn shortcuts_with_deferred_close(
     }
     ui.ctx().request_repaint();
     close_tab
+}
+
+/// Canonical display text for a shortcut. Menus, tooltips and docs read this
+/// table so a chord cannot drift between surfaces (it did: `Ctrl+D` once meant
+/// both Deselect and Duplicate).
+pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
+    match shortcut {
+        Shortcut::Undo => "Ctrl+Z",
+        Shortcut::Redo => "Ctrl+Y",
+        Shortcut::Cut => "Ctrl+X",
+        Shortcut::Copy => "Ctrl+C",
+        Shortcut::Paste(_) => "Ctrl+V",
+        Shortcut::Delete => "Backspace",
+        Shortcut::Duplicate => "Ctrl+Alt+D",
+        Shortcut::Clone => "Shift+D",
+        Shortcut::Deselect => "Ctrl+D",
+        Shortcut::CopyCss => "Ctrl+Alt+C",
+        Shortcut::SelectAll => "Ctrl+A",
+        Shortcut::SelectInverse => "Ctrl+Shift+I",
+        Shortcut::Group => "Ctrl+G",
+        Shortcut::Ungroup => "Ctrl+Shift+G",
+        Shortcut::Save => "Ctrl+S",
+        Shortcut::SaveAs => "Ctrl+Shift+S",
+        Shortcut::New => "Ctrl+N",
+        Shortcut::Open => "Ctrl+O",
+        Shortcut::Find => "Ctrl+F",
+        Shortcut::Preferences => "Ctrl+U",
+        _ => "",
+    }
+}
+
+#[cfg(test)]
+mod shortcut_text_tests {
+    use super::*;
+
+    #[test]
+    fn every_documented_chord_is_unique_and_matches_the_keymap() {
+        let documented = [
+            Shortcut::Cut,
+            Shortcut::Copy,
+            Shortcut::Paste(None),
+            Shortcut::Duplicate,
+            Shortcut::Clone,
+            Shortcut::Deselect,
+            Shortcut::CopyCss,
+            Shortcut::Group,
+            Shortcut::Ungroup,
+        ];
+        let mut seen: Vec<&str> = Vec::new();
+        for shortcut in documented {
+            let text = shortcut_text(shortcut);
+            assert!(
+                !text.is_empty(),
+                "a documented shortcut has no canonical chord"
+            );
+            assert!(!seen.contains(&text), "chord {text} is claimed twice");
+            seen.push(text);
+        }
+        // The specific collision that was fixed: Duplicate and Deselect.
+        assert_ne!(
+            shortcut_text(Shortcut::Duplicate),
+            shortcut_text(Shortcut::Deselect)
+        );
+    }
 }

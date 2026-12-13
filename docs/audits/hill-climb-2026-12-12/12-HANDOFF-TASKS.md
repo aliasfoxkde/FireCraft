@@ -216,7 +216,7 @@ P1 (owner-visible UX):
 |---|---|
 | Polygon/anchor editing under Subselect | VERIFY (per ledger: fixed) |
 | Tools widget loses pointer capture when unsnapping | DONE (verified) | `layout.rs:1400-1480` - no mid-gesture reparenting; the intended zone change is stored in `pending_tools_drag` and committed on `drag_stopped`. |
-| Menu grouping / single shared shortcut source | PARTIAL (File menu only) |
+| Menu grouping / single shared shortcut source | PARTIAL | All ten menus now follow the CS6 groupings. Shortcut *display* text is centralized in `shortcut_text` (uniqueness test `every_documented_chord_is_unique_and_matches_the_keymap`) and used by the Edit menu, so labels cannot drift between surfaces. The keymap match in `shortcuts.rs` is still a separate binding source - full convergence remains. |
 | Enter key triggers the wrong (first) button in dialogs | DONE (verified) | `dialogs/mod.rs:166-205` - default focus is the `primary` button; Enter/Space trigger the focused button, arrows/Tab move focus. |
 | AI endpoint settings redesign | DESIGN only (`05`) |
 
