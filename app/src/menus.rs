@@ -1734,6 +1734,54 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 }
             });
     });
+    ui.menu_button("Style", |ui| {
+        ui.set_min_width(150.0);
+        let state = app.selected_object().and_then(|o| match &o.kind {
+            crate::doc::Shape::Text { bold, italic, .. } => {
+                Some((*bold, *italic, o.text_style.underline))
+            }
+            _ => None,
+        });
+        if ui
+            .add_enabled(state.is_some(), egui::Button::new("Plain"))
+            .clicked()
+        {
+            if let Some((bold, italic, underline)) = state {
+                if bold {
+                    app.toggle_selected_text_bold();
+                }
+                if italic {
+                    app.toggle_selected_text_italic();
+                }
+                if underline {
+                    app.toggle_selected_text_underline();
+                }
+            }
+            ui.close();
+        }
+        ui.separator();
+        if ui
+            .add_enabled(state.is_some(), egui::Button::new("Faux Bold (Ctrl+B)"))
+            .clicked()
+        {
+            app.toggle_selected_text_bold();
+            ui.close();
+        }
+        if ui
+            .add_enabled(state.is_some(), egui::Button::new("Faux Italic (Ctrl+I)"))
+            .clicked()
+        {
+            app.toggle_selected_text_italic();
+            ui.close();
+        }
+        if ui
+            .add_enabled(state.is_some(), egui::Button::new("Underline"))
+            .clicked()
+        {
+            app.toggle_selected_text_underline();
+            ui.close();
+        }
+    });
     ui.menu_button("Align", |ui| {
         ui.set_min_width(120.0);
         for (align, label) in [
@@ -1749,12 +1797,19 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
         }
+        ui.separator();
+        ui.add_enabled(false, egui::Button::new("Top"));
+        ui.add_enabled(false, egui::Button::new("Centered Vertically"));
+        ui.add_enabled(false, egui::Button::new("Bottom"));
+        ui.add_enabled(false, egui::Button::new("Justified Vertically"));
     });
+    ui.separator();
+    nav.row(ui, p, false, "Attach In Path… (not available)", "");
     if nav.row(
         ui,
         p,
         app.selected.is_some() || !app.selected_set.is_empty(),
-        "Attach Text to Path",
+        "Attach to Path",
         "",
     ) {
         app.attach_selected_text_to_path();
@@ -1762,23 +1817,22 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, app.selected.is_some(), "Detach from Path", "") {
         app.detach_selected_text_from_path();
     }
+    ui.menu_button("Orientation", |ui| {
+        ui.add_enabled(false, egui::Button::new("Rotate Around Path"));
+        ui.add_enabled(false, egui::Button::new("Vertical"));
+        ui.add_enabled(false, egui::Button::new("Skew Vertical"));
+        ui.add_enabled(false, egui::Button::new("Skew Horizontal"));
+    });
+    nav.row(ui, p, false, "Reverse Direction… (not available)", "");
     ui.separator();
-    if nav.row(ui, p, true, "Bold", "Ctrl+B") {
-        app.toggle_selected_text_bold();
-    }
-    if nav.row(ui, p, true, "Italic", "Ctrl+I") {
-        app.toggle_selected_text_italic();
-    }
-    if nav.row(ui, p, true, "Underline", "") {
-        app.toggle_selected_text_underline();
-    }
-    ui.separator();
-    if nav.row(ui, p, true, "Convert Text to Path", "Ctrl+Shift+P") {
+    if nav.row(ui, p, true, "Convert to Paths", "Ctrl+Shift+P") {
         app.convert_selected_text_to_outlines();
     }
+    ui.separator();
     if nav.row(ui, p, true, "Check Spelling…", "Shift+F7") {
         app.check_spelling();
     }
+    nav.row(ui, p, false, "Spelling Setup… (not available)", "");
 }
 
 fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
