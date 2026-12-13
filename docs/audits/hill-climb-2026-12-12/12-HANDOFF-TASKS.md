@@ -149,7 +149,7 @@ transcription in `crates/app/src/menus.rs` instead.
 | item | status | evidence / next step |
 |---|---|---|
 | File menu aligned to CS6 order and rows | DONE | `9987e3f`, live-menu OCR verified |
-| Edit menu aligned to CS6 | DONE | `b51a39c` - CS6 row order, missing rows added (Copy as Vectors, Paste as Mask/Inside, Crop Selected Bitmap), Duplicate `Ctrl+Alt+D`, Clone `Shift+D`, Copy HTML Code `Ctrl+Alt+C`; all stale chord labels corrected across context menu, toolbar, MCP and About |
+| Edit menu aligned to CS6 | DONE | `b51a39c` - CS6 row order, missing rows added (Copy as Vectors, Paste as Mask/Inside, Crop Selected Bitmap), Duplicate `Ctrl+Alt+D`, Clone `Ctrl+Shift+D` (corrected 2026-12-13 to the CS6 Edit screenshot), Copy HTML Code `Ctrl+Alt+C`; all stale chord labels corrected across context menu, toolbar, MCP and About |
 | View menu aligned to CS6 | DONE | `Magnification` submenu (6%-6400%), Fit Selection, Fit All, Gamma, Tooltips, Hide/Show All, Rulers, Grid/Guides/Smart Guides/9-Slice submenus, Slice Guides/Overlay, Edges; FireCraft extras moved to the trailing block. Note: `Fireworks-Menu-View.jpg` is actually the Edit menu - the CS6 rows came from the `RT_MENU` transcription in `crates/app/src/menus.rs` |
 | Select menu aligned to CS6 | DONE | CS6 order (marquee operations before bitmap-selection save/restore), Border/Smooth/Delete Bitmap Selection rows added disabled, `Ctrl+D` now deselects (freed by moving Duplicate to `Ctrl+Alt+D`), stale chord labels corrected in MCP/About |
 | Modify menu aligned to CS6 | DONE | CS6 order (Animation, Symbol, Pop-up Menu, Mask, Selective JPEG, Lock/Flatten, Transform, Arrange, Align, Convert Path to Marquee, Combine Paths, Alter Path, Snap To Pixel, Group, Ungroup); missing rows/submenus added disabled; Alter Path rows now live in their CS6 submenu |
@@ -158,8 +158,8 @@ transcription in `crates/app/src/menus.rs` instead.
 | Filters menu aligned to CS6 | DONE | CS6 order (Repeat, Adjust Color, Blur, Noise, Other, Sharpen), Noise/Other submenus added, FireCraft-only Shadow and Glow / Bevel and Emboss / Clear All kept after the CS6 rows |
 | Window menu aligned to CS6 | DONE | CS6 rows first (Duplicate Window, Hide Panels, Extensions, Toolbars submenu, Tools, Properties, panel toggles, Cascade, Tile), FireCraft extras (Intelligence, Application Full Screen, theme controls, Reset Workspace) kept after them |
 | Help menu aligned to CS6 | DONE | CS6 order (Help, Support Center, Product Improvement, Exchange, Manage Extensions, Online Forums, About, Updates), unavailable rows disabled; Welcome Screen and Load Demo moved to a trailing block |
-| Main toolbar order matches CS6 | BLOCKED (partially done) | CS6 Open-before-Save order restored (`68966d0`), after the swap experiment (`4536cdb`) was confirmed on screen. The remaining toolbar order cannot be verified: the CS6 toolbar reference in `08-CS6-VISUAL-REFERENCE.md` is a vision transcription of the same unreadable rail, and FireCraft's toolbar carries extra FireCraft-specific buttons. |
-| Left tools palette CS6 two-column grouping and order | BLOCKED | Two-column grouping is implemented (`tool_grid_columns`, tested) and the categories are in CS6 order. Bitmap order follows the CS6 engine evidence (`docs/research/fw-code-notes.md:363-370`): Marquee/Oval, Lasso, Magic Wand, Crop, Brush... **The remaining per-group order cannot be finished without a readable CS6 tools reference**: the screenshots' ~40 px rail yields contradictory vision-model transcriptions, and the repo has no ordered CS6 tool list. |
+| Main toolbar order matches CS6 | DONE (2026-12-13) | Verified against legible crops of the running CS6: New, Save (owner-confirmed before Open), Open, Import, Export, Print, Undo, Redo \| Cut, Copy, Paste \| Arrange ×4 \| Align \| Rotate/Flip (`cf53943`). Duplicate/Group/Ungroup removed from the toolbar (still in menus). |
+| Left tools palette CS6 two-column grouping and order | DONE (2026-12-13) | Legible segment crops of the running CS6 rail (`cs6-rail-*.png` captures) resolved the order: Vector Line\|Pen / Auto Shapes\|Text / Freeform\|Knife; Bitmap Marquee(+Oval,Crop)\|Lasso / Wand\|Brush / Pencil\|Eraser / Retouch flyout\|Stamp; Web Hotspot\|Slice / 9-Slice; Select Pointer\|Subselection / Scale\|Mirror (`ad7cf6e`). |
 | Application Bridge icon not a folder | DONE | `a8f4f0d` |
 | Support-ticket button left of Application Bridge (metadata, template, screenshot) | DONE | `9987e3f` - form + markdown ticket with OS/build/window; screenshot is a checklist item |
 | States panel: no delete path, no right-click menu, Play Once/Ping-Pong ignored | DONE | `delete_state` (protected last state), trash button in the footer, right-click context menu (Duplicate/Delete) on state rows, and `tick_animation` now honors `Loop`, `Play Once` (stops at the last state) and `Ping-Pong` (reverses). Tests: `play_once_stops_at_the_last_state_and_ping_pong_reverses`, `deleting_a_state_keeps_at_least_one_and_reselects` |
@@ -205,11 +205,11 @@ against the current source:
 
 | item | status | evidence |
 |---|---|---|
-| C6 advertised-but-unwired accelerators | DONE (`Shift+F7` BLOCKED) | Wired and pinned: `Ctrl+D` deselect, `Ctrl+Alt+D` duplicate, `Shift+D` clone, Copy HTML `Ctrl+Alt+C`, `Ctrl+Alt+Shift+X` repeat filter (`ddc34c4`), `Ctrl+9`/`Ctrl+7` rotate CW/CCW, `Ctrl+Shift+P` convert to path, `Ctrl+Alt+Shift+I` invert, `Ctrl+Alt+Shift+V` paste attributes, `Ctrl+Alt+Shift+D` feather, `Ctrl+Alt+T` trim canvas, `F12` browser preview (test `documented_chords_resolve_to_their_actions`). `Shift+F7` (check spelling) is BLOCKED: the action is a placeholder that only counts text objects, and no spelling engine ships with the build. |
+| C6 advertised-but-unwired accelerators | DONE (`Shift+F7` BLOCKED) | Wired and pinned: `Ctrl+D` deselect, `Ctrl+Alt+D` duplicate, `Ctrl+Shift+D` clone, Copy HTML `Ctrl+Alt+C`, `Ctrl+Alt+Shift+X` repeat filter (`ddc34c4`), `Ctrl+9`/`Ctrl+7` rotate CW/CCW, `Ctrl+Shift+P` convert to path, `Ctrl+Alt+Shift+I` invert, `Ctrl+Alt+Shift+V` paste attributes, `Ctrl+Alt+Shift+D` feather, `Ctrl+Alt+T` trim canvas, `F12` browser preview (test `documented_chords_resolve_to_their_actions`). `Shift+F7` (check spelling) is BLOCKED: the action is a placeholder that only counts text objects, and no spelling engine ships with the build. |
 | C9 text-style undo | DONE (verified) | Both text-size callers push undo at drag start / focus (`properties.rs:511`, `menus.rs:1730`); bold, italic, underline, align and font setters push undo themselves. Multi-object text editing is a separate feature. |
 | C14 file export gaps | DONE (remaining sub-items classified) | Fixed: Save All errors (`648481a`), plain-PNG flattening reported (`saving_a_multi_layer_document_as_plain_png_says_it_flattened`), SVG drop shadows (`svg_export_carries_drop_shadows`), SVG bitmap pixels embedded (`svg_export_embeds_bitmap_pixels`). Classified: slices/hotspots in SVG are **intentional** - the SVG is the stage inside the HTML export, which renders slices/hotspots as overlay elements itself; symbol instances are placeholders in the canvas too, so exporting them needs symbol rendering first (**feature-scale**); PDF/PSD/AI/HEIC/AVIF import needs decoders this build does not ship (**feature-scale**, see `04-files-formats-mcp-api.md`). |
 | C18 debug console subsystem | DONE | Split into a library (`app/src/lib.rs`) plus two binaries: the GUI (`app/src/main.rs`, Windows GUI subsystem in every profile) and `firecraft-cli` (console, for CLI/MCP stdio). Verified from the PE headers: `firecraft.exe` subsystem 2 (GUI), `firecraft-cli.exe` subsystem 3 (console). No new `unsafe`. |
-| C19 tool palette details | BLOCKED | Two-column layout done; per-group order needs a readable CS6 tools reference (same blocker as the tools row in Phase 3). |
+| C19 tool palette details | DONE (2026-12-13) | Legible crops of the running CS6 rail captured; group order/presentation now mirrors it (Vector Line\|Pen / Shapes\|Text / Freeform\|Knife; Bitmap Marquee+Lasso / Wand / Brush / Pencil / Eraser / Retouch flyout / Stamp; Web Hotspot\|Slice\|9-Slice). Commit `ad7cf6e`. |
 
 P0 (correctness / data loss):
 
@@ -220,7 +220,7 @@ P0 (correctness / data loss):
 | Cancel is not a cancel in Canvas Size; Page Setup/HTML Setup/Export HTML edit live state | DONE: Canvas Size verified (staged DPI, applied only on OK); Page Setup and HTML Setup stage edits in egui temp data (`b99d3ca`); the Export HTML options in the file dialog now snapshot and restore on Cancel (`cancelling_html_export_options_restores_the_html_setup`) |
 | Property edits bypass undo; color drags create dozens of undo entries | DONE (audited) | Drags coalesce into one undo step per gesture (`push_undo_coalesced`, test `coalesced_pushes_keep_one_undo_step_per_gesture`); state-delay edits push undo; page add/delete/duplicate are undoable (`snapshot_all_pages`, test `page_duplicate_and_delete_are_undoable`); Properties opacity/roundness/polygon-sides/star-ratio push undo on drag start (`53dc355`); object rename and special-glyph append push undo (`e411268`, test `appending_a_special_glyph_is_undoable`); style rename pushes undo (`bodies_styles.rs:360`). Caller audit found X/Y/W/H bounds, slice link/alt/target/format and 9-slice insets already covered. |
 | Save All swallows write errors | FIXED (`save_all_documents` now reports each failure in the status and keeps failed documents dirty, with regression test `save_all_reports_write_failures_and_keeps_the_document_dirty`) |
-| `Ctrl+D` is advertised for Deselect but duplicates | OPEN |
+| `Ctrl+D` is advertised for Deselect but duplicates | FIXED: Ctrl+D deselects (behaviorally pinned); Duplicate is Ctrl+Alt+D per CS6 |
 
 P1 (owner-visible UX):
 
@@ -228,7 +228,7 @@ P1 (owner-visible UX):
 |---|---|
 | Polygon/anchor editing under Subselect | VERIFY (per ledger: fixed) |
 | Tools widget loses pointer capture when unsnapping | DONE (verified) | `layout.rs:1400-1480` - no mid-gesture reparenting; the intended zone change is stored in `pending_tools_drag` and committed on `drag_stopped`. |
-| Menu grouping / single shared shortcut source | DONE (documented set) | All ten menus follow the CS6 groupings. Display chords come from `shortcut_text` (`9268b17`, uniqueness test) and the real keymap is pinned behaviorally: `documented_chords_resolve_to_their_actions` drives synthetic key events through `shortcuts_with_deferred_close` and proves `Ctrl+D` deselects, `Ctrl+Alt+D` duplicates and `Shift+D` clones. Generating the keymap match from the table is a further refactor, not a behavior gap. |
+| Menu grouping / single shared shortcut source | DONE (documented set) | All ten menus follow the CS6 groupings. Display chords come from `shortcut_text` (`9268b17`, uniqueness test) and the real keymap is pinned behaviorally: `documented_chords_resolve_to_their_actions` drives synthetic key events through `shortcuts_with_deferred_close` and proves `Ctrl+D` deselects, `Ctrl+Alt+D` duplicates and `Ctrl+Shift+D` clones. Generating the keymap match from the table is a further refactor, not a behavior gap. |
 | Enter key triggers the wrong (first) button in dialogs | DONE (verified) | `dialogs/mod.rs:166-205` - default focus is the `primary` button; Enter/Space trigger the focused button, arrows/Tab move focus. |
 | AI endpoint settings redesign | DESIGN only (`05`) |
 
@@ -246,12 +246,12 @@ P2 (polish):
 
 ## 6. Decisions needed from the owner
 
-1. Tools-ordering source of truth: screenshot transcription or the curated CS6 doc.
-2. Two-tree consolidation: merge `app/` with `crates/app`/`web/`? Which is canonical?
-3. Push the trunk and delete merged remote branches?
-4. `unsafe` ruling: keep the single COM exception in `shell_windows.rs` (ADR-0002) or forbid it entirely?
-5. Toolbar final order: CS6 (`New, Open, Save`) or the current experiment (`New, Save, Open`)?
-6. Styling direction: keep the dark theme and densify, or match the light CS6 Classic reference?
+1. Tools-ordering source of truth: RESOLVED — legible crops of the running CS6 (2026-12-13).
+2. Two-tree consolidation: merge `app/` with `crates/app`/`web/`? Which is canonical? (still BLOCKED, owner-gated)
+3. Push the trunk and delete merged remote branches? (trunk pushes are done per-batch by the agent; remote-branch deletion still needs owner authorization)
+4. `unsafe` ruling: keep the single COM exception in `shell_windows.rs` (ADR-0002) or forbid it entirely? (still open)
+5. Toolbar final order: RESOLVED — owner-confirmed `New, Save, Open, ...` matching the CS6 screenshots (`07afc57`, `cf53943`).
+6. Styling direction: RESOLVED — System Theme default (smart, follows OS), CS6 Classic Light/Charcoal one click away (`a5f160f`).
 
 ---
 

@@ -9,7 +9,7 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 ## 1. State of things
 
 - 208 commits on top of `4bce3c3` (v0.3.19 prep).
-- Gates green at the last code run: **436 unit + 12 CLI + 4 hygiene + 10 MCP** passing, 1 ignored;
+- Gates green at the last code run: **447 unit + 12 CLI + 4 hygiene + 10 MCP** passing, 1 ignored;
   `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean.
 - Web bundle: `scripts/build-web.ps1` builds `app/` for `wasm32-unknown-unknown` and refreshes
   `app/dist/wasm` + `app/dist/wasm2`, served by `python -m http.server` on ports 8765/8766/8767.
@@ -55,12 +55,13 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 
 ## 3. Open tasks
 
-- [ ] Full toolbar order against CS6 - **BLOCKED**: the CS6 toolbar reference is a vision
-      transcription; needs a readable reference.
-- [ ] Per-group tool order in the left palette - **BLOCKED**: same unreadable reference
-      (the ~40 px CS6 tool rail yields contradictory transcriptions).
-- [ ] C14 export gaps: SVG slices/hotspots (intentional? the HTML export owns them), symbol
-      instance rendering (placeholders everywhere), PDF/PSD/AI/HEIC/AVIF import decoders.
+- [x] Full toolbar order against CS6: legible crops of the running CS6 captured and
+      matched (`cf53943`); owner-confirmed Save-before-Open retained.
+- [x] Per-group tool order in the left palette: same CS6 crops resolved it (`ad7cf6e`).
+- [x] Symbol instance rendering: canvas (rasterized definition, content-cached
+      texture), raster export compositing, and SVG `<g>` expansion (`c7cd7aa`).
+- [ ] C14 remaining: SVG slices/hotspots are intentional (HTML export owns them);
+      PDF/PSD/AI/HEIC/AVIF import decoders (**feature-scale**, no decoders ship).
 - [x] Paste duplication: FIXED `2379499` - one Ctrl+V surfaces as Key::V plus a delayed
       Paste event; the 100 ms gate missed it and pasted a second offset copy. One
       0.75 s gate now covers every dispatch path; harness regression test added.
