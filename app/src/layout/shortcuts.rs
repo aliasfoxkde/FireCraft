@@ -22,6 +22,7 @@ pub(crate) enum Shortcut {
     InvertColors,
     PasteAttributes,
     Feather,
+    TrimCanvas,
     Save,
     SaveAs,
     New,
@@ -344,6 +345,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::F, true, false, false) => Some(Shortcut::Find),
                         (Key::U, true, false, false) => Some(Shortcut::Preferences),
                         (Key::F, true, false, true) => Some(Shortcut::FitCanvas),
+                        (Key::T, true, false, true) => Some(Shortcut::TrimCanvas),
 
                         // View & Magnification
                         (Key::Num0, true, _, false) => Some(Shortcut::FitWindow),
@@ -497,6 +499,7 @@ pub(super) fn shortcuts_with_deferred_close(
             radius: 3.0,
             enabled: true,
         }),
+        Some(Shortcut::TrimCanvas) => app.fit_canvas_to_contents(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -837,6 +840,22 @@ mod shortcut_text_tests {
                 .iter()
                 .any(|e| matches!(e, crate::doc::LiveEffect::GaussianBlur { .. })),
             "Ctrl+Alt+Shift+D must feather the selection"
+        );
+
+        // Ctrl+Alt+T trims the canvas to the artwork.
+        let mut app = FireCraft::new(None);
+        let before = (app.doc().page().width, app.doc().page().height);
+        selected_rect(&mut app);
+        app.set_selected_bounds(Vec2::new(5000.0, 5000.0), Vec2::new(5100.0, 5100.0));
+        press(
+            &mut app,
+            egui::Key::T,
+            egui::Modifiers::CTRL | egui::Modifiers::ALT,
+        );
+        let after = (app.doc().page().width, app.doc().page().height);
+        assert!(
+            after != before,
+            "Ctrl+Alt+T must trim the canvas, still {after:?}"
         );
     }
 
