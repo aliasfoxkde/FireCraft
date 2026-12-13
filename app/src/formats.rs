@@ -247,8 +247,8 @@ pub fn export_svg(doc: &Document) -> String {
         ));
     }
     let mut next_svg_id = 0;
-    for layer in &page.layers {
-        if !layer.visible || layer.is_web_layer {
+    for (li, layer) in page.layers.iter().enumerate() {
+        if !crate::doc::layer_effective_visible(&page.layers, li) || layer.is_web_layer {
             continue;
         }
         out.push_str(&format!(
@@ -809,8 +809,8 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
         ])
     };
     let mut img = image::RgbaImage::from_pixel(w, h, bg);
-    for layer in &page.layers {
-        if !layer.visible || layer.is_web_layer {
+    for (li, layer) in page.layers.iter().enumerate() {
+        if !crate::doc::layer_effective_visible(&page.layers, li) || layer.is_web_layer {
             continue;
         }
         for obj in &layer.objects {

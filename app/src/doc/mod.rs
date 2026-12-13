@@ -479,6 +479,26 @@ pub fn layer_depth(layers: &[Layer], index: usize) -> usize {
     depth
 }
 
+/// A layer is visible only when it and every ancestor group are visible.
+pub fn layer_effective_visible(layers: &[Layer], index: usize) -> bool {
+    let mut current = Some(index);
+    let mut guard = 0usize;
+    while let Some(idx) = current {
+        let Some(layer) = layers.get(idx) else {
+            return false;
+        };
+        if !layer.visible {
+            return false;
+        }
+        current = layer.parent;
+        guard += 1;
+        if guard > layers.len() {
+            break;
+        }
+    }
+    true
+}
+
 /// Clears parent links that point at the layer itself or form a cycle, so the
 /// tree stays finite after reorders and deletions.
 pub fn sanitize_layer_parents(layers: &mut [Layer]) {

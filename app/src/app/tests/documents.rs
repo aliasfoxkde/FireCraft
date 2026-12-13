@@ -681,6 +681,25 @@ fn canvas_size_cancel_keeps_document_dpi_and_apply_commits_it() {
 }
 
 #[test]
+fn hiding_a_parent_layer_hides_its_sublayers() {
+    let mut app = FireCraft::new(None);
+    app.selected_layer = 0;
+    app.add_sublayer();
+    let child = app.selected_layer;
+    assert!(crate::doc::layer_effective_visible(
+        &app.doc().page().layers,
+        child
+    ));
+    if let Some(parent) = app.doc().page().layers[child].parent {
+        app.doc_mut().page_mut().layers[parent].visible = false;
+    }
+    assert!(!crate::doc::layer_effective_visible(
+        &app.doc().page().layers,
+        child
+    ));
+}
+
+#[test]
 fn deleting_a_parent_layer_reparents_its_sublayers() {
     let mut app = FireCraft::new(None);
     app.selected_layer = 0;

@@ -2207,7 +2207,9 @@ fn draw_page(
     }
 
     for (li, layer) in doc.page().layers.iter().enumerate() {
-        if !layer.visible && !god_view {
+        // A sublayer inherits its ancestors' visibility.
+        let effective_visible = crate::doc::layer_effective_visible(&doc.page().layers, li);
+        if !effective_visible && !god_view {
             continue;
         }
         if layer.is_web_layer && !god_view && (preview_mode || !app.show_slices) {
@@ -2215,7 +2217,7 @@ fn draw_page(
         }
         // Hidden layers remain inspectable in god view, but at low opacity so visible content
         // still dominates. This is a view-only treatment and never mutates the document.
-        let layer_alpha = layer.opacity * if layer.visible { 1.0 } else { 0.28 };
+        let layer_alpha = layer.opacity * if effective_visible { 1.0 } else { 0.28 };
         for (oi, obj) in layer.objects.iter().enumerate() {
             if !obj.visible && !god_view {
                 continue;
