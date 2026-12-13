@@ -197,6 +197,7 @@ pci-cardholder-data	.\app\src\canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723
 pci-cardholder-data	.\app\src\canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	.\app\src\dialogs\about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	.\app\src\doc\mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	.\app\src\harness_tests\at10.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	.\app\src\panels\tools.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	.\crates\app\src\canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
 pci-cardholder-data	.\crates\app\src\canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
@@ -709,14 +710,12 @@ zip-code	.\crates\raster\src\lib.rs	0f255ec16482c343fd099ba9668863778be40dc166a6
 zip-code	.\crates\raster\src\tile.rs	0f255ec16482c343fd099ba9668863778be40dc166a6856b1d470e0bc97cc6fd	1
 zip-code	.\crates\text\tests\layout.rs	1f971bb001a144fb2a7bc958114acf3aa0968dde56915ad64b3dcf474b1fcc36	1
 zip-code	.\docs\CS6-PARITY.md	01ad44d03f60bf93f74b92d3af07610e342cbde43b585f39217508b513d14343	1
-zip-code	.\docs\CS6-PARITY.md	025285462d5eafb1203031862330c70214c161500769cbe48f4fdf35542da075	1
 zip-code	.\docs\CS6-PARITY.md	0f9014ed17f9ca2536c7cf4a2e1325712d249a7ac34ac32d1c90ef9178b6d4ae	1
 zip-code	.\docs\CS6-PARITY.md	1749c0069badd97d7f20bc9123374e90114cfdc1314f8011f4f31690a5dc3e68	1
 zip-code	.\docs\CS6-PARITY.md	2516b29128ecd6a3cb043801b07450dc9bbcf63ee852a8430bb0cd157b803be9	1
 zip-code	.\docs\CS6-PARITY.md	34c1b2df52bd43662e4574afe368a09769be40b2921f0377699564a176080a6c	1
 zip-code	.\docs\CS6-PARITY.md	37f5c3f4893f5aa0010e914af9e0bd1bf82313473befc0377f163b0bc5092ecf	1
 zip-code	.\docs\CS6-PARITY.md	41255266c15b84fff96ceeafde91c025e15283d446d57eb60f72fdb3a7870c6c	1
-zip-code	.\docs\CS6-PARITY.md	4239ff7a657455710a5b6a323e44c237237633801051aa0d325ff12893831238	1
 zip-code	.\docs\CS6-PARITY.md	43462937931f4de544388a15ec15cf8d834e4762938aca10829ec794cba529e4	1
 zip-code	.\docs\CS6-PARITY.md	6017af6c686609dd487e75a27e6465c8c2e2689148ad7eb1c24eb2cabb0338a2	1
 zip-code	.\docs\CS6-PARITY.md	64815f2085911987c30d3dce151584f607761454b922d95a47373f3f2011ec14	1

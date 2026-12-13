@@ -654,7 +654,7 @@ fn bitmap_alpha(harness: &Harness) -> (u64, u8) {
         .flat_map(|layer| layer.objects.iter())
     {
         if let Shape::Bitmap { pixels, .. } = &obj.kind {
-            for alpha in pixels.chunks_exact(4).map(|px| px[3]) {
+            for alpha in pixels.as_chunks::<4>().0.iter().map(|px| px[3]) {
                 sum += u64::from(alpha);
                 max = max.max(alpha);
             }
@@ -782,7 +782,9 @@ fn bitmap_rgb(harness: &Harness) -> u64 {
         .filter_map(|obj| match &obj.kind {
             Shape::Bitmap { pixels, .. } => Some(
                 pixels
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .map(|px| u64::from(px[0]) + u64::from(px[1]) + u64::from(px[2]))
                     .sum::<u64>(),
             ),
@@ -839,7 +841,9 @@ fn bitmap_red(harness: &Harness) -> u64 {
         .filter_map(|obj| match &obj.kind {
             Shape::Bitmap { pixels, .. } => Some(
                 pixels
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .map(|px| u64::from(px[0]))
                     .sum::<u64>(),
             ),
@@ -884,7 +888,7 @@ fn bitmap_distinct_red(harness: &Harness) -> usize {
         .flat_map(|layer| layer.objects.iter())
     {
         if let Shape::Bitmap { pixels, .. } = &obj.kind {
-            for px in pixels.chunks_exact(4) {
+            for px in pixels.as_chunks::<4>().0 {
                 values.insert(px[0]);
             }
         }
@@ -1290,7 +1294,9 @@ fn bitmap_rgb_vec(harness: &Harness) -> Vec<u8> {
         .filter_map(|obj| match &obj.kind {
             Shape::Bitmap { pixels, .. } => Some(
                 pixels
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .flat_map(|px| px[..3].to_vec())
                     .collect::<Vec<u8>>(),
             ),
@@ -1576,10 +1582,15 @@ fn at10_html_setup_options_change_the_export() {
         Pos2::new(520.0, 340.0),
         Pos2::new(620.0, 420.0),
     );
-    let mut options = crate::formats::HtmlExportOptions::default();
-    options.include_slices = false;
+    let options = crate::formats::HtmlExportOptions {
+        include_slices: false,
+        ..Default::default()
+    };
     let without = crate::formats::export_html_with_options(harness.app.doc(), &options);
-    options.include_slices = true;
+    let options = crate::formats::HtmlExportOptions {
+        include_slices: true,
+        ..options
+    };
     let with = crate::formats::export_html_with_options(harness.app.doc(), &options);
     assert_ne!(
         without, with,
