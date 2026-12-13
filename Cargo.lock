@@ -1368,6 +1368,7 @@ version = "0.3.19"
 dependencies = [
  "base64",
  "compose",
+ "criterion",
  "doc",
  "geom",
  "raster",
@@ -1741,6 +1742,7 @@ name = "fwpng"
 version = "0.3.19"
 dependencies = [
  "crc32fast",
+ "criterion",
  "flate2",
  "png 0.18.1",
  "serde",

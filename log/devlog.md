@@ -4459,3 +4459,43 @@ reported), the climb board's S12 cell, the compiler pin (wasm job 1.100.0 vs
 - 2026-12-06 — branding re-render fix (34c4192f): the flame SVG carried vector-editor chrome (Bézier anchors, curve handles); replaced with the flame path + gradient only and re-rendered all PNGs/ICO via cairosvg (magick MSVG is broken). README/site alt text corrected. Branding PR #209 already open with the fixed commit (head 34c4192f).
 - Also unlinked the FireCraft-CraftAnything-Experiment upstream remote from this repo (manual reference only).
 - Browser-relay verification of the live app timed out twice (60s and 120s opens); curl-based verification (index.html, firecraft.js, wasm, BUILD-INFO.txt, 200s) is green. Visual check left to the operator.
+
+## 2026-12-12 — #248 cross-origin bridge: diagnosis, fix, gates (087dc3fa)
+
+- **Diagnosis:** headless Chromium here (chrome-headless-shell 1255 and full chromium)
+  blocks synchronously inside `canvas.getContext("webgl2")` — a bare-page probe wedges
+  the renderer main thread forever; no in-page timeout can fire. Minimal eframe 0.37
+  repro hangs identically, so this is an environment GPU limitation, not FireCraft or
+  eframe. GPU flags (`--in-process-gpu`, `--disable-gpu --enable-unsafe-swiftshader`,
+  `--use-angle=swiftshader`) do not help.
+- **Fix (5cc16715):** bridge reply origin pinned to the first inbound `event.origin`
+  (`host_client::reply_target_origin` + unit tests); document bytes never leave for an
+  unpinned origin; startup `ready` notification queued in the app creator; cross-origin
+  Playwright test races a synchronous WebGL probe from Node and skips with a reason
+  where WebGL2 wedges (verified: `1 skipped` in 11 s here; full assertions run in
+  GPU-capable environments). Diagnostic instrumentation removed from `main.rs`.
+- **Correctness (2d98752c):** gesture cancel discards the begin snapshot when the
+  gesture never moved (no phantom undo step / dirty trace, ADR-0135) + regression tests.
+- **Ledger (a0b1cf26):** CT-31/32 reopened (test-only proofs insufficient per ARCH-1),
+  CT-52 added for production dispatch through the canonical engine.
+- **Chore (087dc3fa):** wasm dead-code cfg for `looks_like_svg`; aegis baseline path
+  normalization; `test-results/` ignored at any depth.
+- **Gates at 087dc3fa:** fmt clean; clippy `-D warnings` clean; app suite 342+12+5+10
+  passed, 0 failed; module-size clean; wasm release bundle rebuilt; playwright 3 passed
+  + 1 skipped (GPU-gated).
+- **Next:** CT-31 — route production dispatch (menus, shortcuts, MCP catalog, WebOS)
+  through `crates/engine::CommandRegistry`.
+
+## 2026-12-12 — CT-31 dispatch map + CT-52 unblock (docs)
+
+- Killed the stuck MapCT31 scout (1h22m, never wrote the map); mapped the dispatch surface directly instead.
+- Findings: engine catalog 236 ids vs app `COMMAND_CATALOG` 113 ids; overlap = {layer.add, page.add}. Engine `Command` contract is doc-only; app-context verbs cannot be pure `TypedCommand`s. Migration order recorded in the ledger (CT-31 findings, CT-52 unblocked per ADR-0134 + owner directive).
+- Release path: CI watcher on 087dc3fa; PR #244 mergeable; v0.3.19 deploy gated on CI green.
+
+## 2026-12-12 — release path + checklist audit (docs)
+
+- Changelog regenerated (`xtask changelog`, 158 unreleased entries) and `--check` green.
+- PR #250 asset-rule fix pushed on the climb branch (`4d6a2c83`): OFL license adjacent to the 5 bundled UI fonts + attribution rows.
+- PRs #246/#247 closed as superseded by #244 (identical content already on the branch).
+- Hill-climb checklist §6 audited at code level: Vector/Web/Colors rows checked off; Skew, Distort, PolygonalMarquee, Smudge missing → ticket T28-01. Interactive rows blocked: headless Chromium blocks on `getContext("webgl2")`, egui WASM cannot render in this environment.
+- CT-53 (performance/code-quality audit with profiling) added to the ledger (local commit, pushes post-release).

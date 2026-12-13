@@ -25,5 +25,12 @@ default = ["memory-fs"]
 # it is itself wasm-clean).
 memory-fs = []
 
+[dev-dependencies]
+criterion = "0.7.0"
+
+[[bench]]
+name = "undo_redo"
+harness = false
+
 [lints]
 workspace = true
