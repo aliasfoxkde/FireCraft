@@ -198,7 +198,7 @@ pub fn about_dialog(app: &mut FireCraft) {
                             for (k, d) in [
                                 ("V  A  Q  U  P  T  B  E  G  I", "Core CS6 tool switches"),
                                 ("Tab / F4", "Full-screen canvas; Shift+Tab toggles right dock"),
-                                ("Ctrl+0 / Ctrl+1 / Ctrl+2", "Fit, 100%, and 200% zoom"),
+                                ("Ctrl+0 / Ctrl+Alt+0 / Ctrl+1", "Fit selection / fit all / 100%"),
                                 ("Ctrl+F", "Find & Replace (text, names, fills, strokes, any color)"),
                                 ("Ctrl+Shift+F", "God-view infinite canvas"),
                                 ("Ctrl+G / Ctrl+Shift+G", "Group / ungroup selection"),
@@ -284,8 +284,8 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 ("Select", "Ctrl+Shift+I", "Select Inverse"),
                 (
                     "View",
-                    "Ctrl+0 / Ctrl+1 / Ctrl+2 / Ctrl+5",
-                    "Fit / 100% / 200% / 50%",
+                    "Ctrl+0 / Ctrl+Alt+0 / Ctrl+1 / Ctrl+5",
+                    "Fit selection / fit all / 100% / 50%",
                 ),
                 ("View", "Ctrl+Shift+R / Ctrl+Shift+G", "Rulers / Grid"),
                 ("View", "Ctrl+; / Tab / F4", "Guides / Full-Screen Canvas"),

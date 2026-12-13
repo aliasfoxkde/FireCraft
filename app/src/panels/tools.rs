@@ -272,7 +272,7 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Fit",
-                members: &[spec(icons::Icon::Fit, Tool::Fit, "Fit in Window (Ctrl+0)")],
+                members: &[spec(icons::Icon::Fit, Tool::Fit, "Fit in Window (Ctrl+Alt+0)")],
             },
         ],
     },

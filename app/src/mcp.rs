@@ -155,7 +155,7 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
         "web.copyCss",
         "Generate and copy CSS3 properties for selection",
     ),
-    ("view.fitInWindow", "Zoom to fit page in viewport (Ctrl+0)"),
+    ("view.fitInWindow", "Zoom to fit page in viewport (Ctrl+Alt+0)"),
     ("view.zoom100", "Set magnification to 100%"),
     ("view.toggleGrid", "Toggle document grid overlay"),
     ("view.toggleGuides", "Toggle cyan guides overlay"),

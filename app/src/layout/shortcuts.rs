@@ -778,6 +778,35 @@ mod shortcut_text_tests {
         );
         assert_eq!(object_count(&app), 2, "Ctrl+Shift+D must clone");
 
+        // Ctrl+M hides the selection; Ctrl+Shift+M shows all objects again.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(&mut app, egui::Key::M, egui::Modifiers::CTRL);
+        assert!(
+            !app.doc().page().layers[0].objects[0].visible,
+            "Ctrl+M must hide the selection"
+        );
+        press(
+            &mut app,
+            egui::Key::M,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        );
+        assert!(
+            app.doc().page().layers[0].objects[0].visible,
+            "Ctrl+Shift+M must show all objects"
+        );
+
+        // Ctrl+Alt+0 fits all in the window (zoom leaves 1.0 for a 20px rect
+        // in a 1200x800 frame); Ctrl+0 fits the selection.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::Num0,
+            egui::Modifiers::CTRL | egui::Modifiers::ALT,
+        );
+        assert_ne!(app.doc().zoom, 1.0, "Ctrl+Alt+0 must fit all");
+
         // Ctrl+Alt+Shift+X repeats the last filter (the menu's advertised chord).
         let mut app = FireCraft::new(None);
         selected_rect(&mut app);
