@@ -50,6 +50,7 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [x] **HC-24** Page undo: `Snapshot` stored only the current page, so page add/delete/duplicate could not be undone. It now carries every page; `add_page` and the new `delete_page`/`duplicate_page` push undo, and the Pages panel calls them. Test: add, duplicate and delete each undo back to the original page count.
 - [x] **HC-25** Opacity undo: `set_selected_opacity` mutated the selection without pushing undo (unlike blend mode), so opacity edits could not be undone. It now pushes "Change Opacity", pinned by a history test.
 - [x] **HC-26** State delay undo: the States tab edited `delay_cs` with no undo entry, and `restore` only put back the current page's layers, so even a snapshot could not restore states. `restore` now reinstates the whole page list, and the delay field pushes one undo per edit (focus or drag start). Test: a delay change undoes back to the old value.
+- [x] **HC-27** Width undo: `set_selected_width` mutated the selection without an undo entry, like opacity did; it now pushes "Change Width", pinned by a history test.
 - Remaining elsewhere: the other parity partial/missing rows and CT-40/41/43–51 in the consolidation ledger.
 
 ## Open GitHub Issues (Tracked)

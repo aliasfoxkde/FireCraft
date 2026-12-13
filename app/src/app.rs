@@ -2420,6 +2420,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_width(&mut self, width: f32) {
+        self.push_undo("Change Width");
         self.with_selection_mut(|obj| obj.width = width);
     }
 

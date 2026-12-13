@@ -250,3 +250,17 @@ fn state_delay_changes_are_undoable() {
         "undo restores the state delay"
     );
 }
+
+#[test]
+fn width_edits_are_undoable() {
+    let mut app = DocumentFixture::new().rect().selected().build();
+    let before = app.selected_object().expect("rect").width;
+    app.set_selected_width(123.0);
+    assert_eq!(app.selected_object().expect("rect").width, 123.0);
+    app.undo_action();
+    assert_eq!(
+        app.selected_object().expect("rect").width,
+        before,
+        "undo restores the width"
+    );
+}
