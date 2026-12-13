@@ -1443,6 +1443,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the undo fixes (d9f0c817)
 - regenerate the changelog after the text-scaling fix (bca9a31f)
 - regenerate the changelog after the interaction fixes (0c112e51)
 - regenerate the changelog after the URL-opening refactor (937a0ab2)
@@ -1493,6 +1494,12 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: pin the tool shortcut letters (109a717a)
+- **app**: pin copy and paste through the shortcut pipeline (30994233)
+- **app**: pin duplicate and deselect shortcuts (8603e933)
+- **app**: pin arrow-key nudging through the shortcut pipeline (873561ec)
+- **app**: drive Delete and Ctrl+Z through the shortcut pipeline (8cf84854)
+- **app**: pin undo for duplicate, delete, paste and new layer (6f357ba2)
 - **app**: pin undo after a canvas move (1074cb0e)
 - **app**: pin symbol-instance and multi-selection moves (d0c82916)
 - **app**: pin bitmap move through a real drag (d2bce639)
