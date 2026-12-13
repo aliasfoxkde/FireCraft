@@ -1918,3 +1918,19 @@ fn at10_welcome_overlay_closes_through_the_ui() {
     harness.click(W, H, rect.center());
     assert!(!harness.app.show_welcome, "the welcome overlay closes");
 }
+
+#[test]
+fn at10_update_dialog_closes_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_update_dialog = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("Close window")
+        .expect("the window close button is labelled");
+    harness.click(W, H, rect.center());
+    assert!(
+        !harness.app.show_update_dialog,
+        "the close button dismisses the update dialog"
+    );
+}
