@@ -1934,3 +1934,36 @@ fn at10_update_dialog_closes_through_the_ui() {
         "the close button dismisses the update dialog"
     );
 }
+
+#[test]
+fn at10_subselect_click_selects_a_path_node() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.convert_selected_to_path();
+    harness.app.set_tool(crate::app::Tool::Subselect);
+    // Probe the screen-to-document mapping at a known point, then invert it.
+    let probe = Pos2::new(600.0, 400.0);
+    harness.frame(W, H, vec![egui::Event::PointerMoved(probe)]);
+    let doc_at_probe = harness
+        .app
+        .cursor_doc_pos
+        .expect("the frame tracks the pointer over the canvas");
+    let zoom = harness.app.doc().zoom;
+    let origin = probe.to_vec2() - doc_at_probe * zoom;
+    let node = match &harness.app.selected_object().expect("path selected").kind {
+        Shape::Path { points, .. } => points[0],
+        other => panic!("expected a path, got {other:?}"),
+    };
+    let target = Pos2::new(origin.x + node.x * zoom, origin.y + node.y * zoom);
+    harness.click(W, H, target);
+    assert_eq!(
+        harness.app.selected_path_nodes,
+        vec![0],
+        "clicking the anchor selects the first path node"
+    );
+}
