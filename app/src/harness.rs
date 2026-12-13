@@ -77,6 +77,24 @@ impl Harness {
         })
     }
 
+    /// The screen rectangle of the first labelled widget whose label
+    /// contains `needle`, e.g. a version badge whose text changes.
+    pub fn widget_rect_containing(&self, needle: &str) -> Option<Rect> {
+        self.tree.as_ref()?.nodes.iter().find_map(|(_, node)| {
+            let label = node.label()?;
+            if label.contains(needle) {
+                node.bounds().map(|b| {
+                    Rect::from_min_max(
+                        Pos2::new(b.x0 as f32, b.y0 as f32),
+                        Pos2::new(b.x1 as f32, b.y1 as f32),
+                    )
+                })
+            } else {
+                None
+            }
+        })
+    }
+
     /// Every labelled widget in the last frame's accessibility tree,
     /// as `"role: label"`. Diagnostics for a failed [`Self::widget_rect`].
     pub fn widget_labels(&self) -> Vec<String> {

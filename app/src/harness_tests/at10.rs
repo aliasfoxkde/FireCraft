@@ -2002,3 +2002,19 @@ fn at10_ai_chat_actions_through_the_ui() {
         "the close button dismisses AI settings"
     );
 }
+
+#[test]
+fn at10_badge_reopens_welcome_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let badge = harness
+        .widget_rect_containing("FireCraft v")
+        .expect("the version badge is labelled");
+    harness.click(W, H, badge.center());
+    assert!(
+        harness.app.show_welcome,
+        "clicking the badge reopens the welcome overlay"
+    );
+}
