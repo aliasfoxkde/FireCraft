@@ -125,6 +125,7 @@ pub enum Tool {
     Scale,
     Mirror,
     Skew,
+    Distort,
     Marquee,
     OvalMarquee,
     Lasso,
@@ -185,6 +186,7 @@ impl Tool {
             Tool::Burn => "Burn",
             Tool::Stamp => "Rubber Stamp",
             Tool::Skew => "Skew",
+            Tool::Distort => "Distort",
             Tool::Smudge => "Smudge",
             Tool::ReplaceColor => "Replace Color",
             Tool::RedEye => "Red Eye Removal",
@@ -413,6 +415,7 @@ pub enum DragKind {
     /// Pointer pressed on a smart shape with Subselect: convert only on a real drag.
     PendingSmartNode,
     Skew,
+    Distort(usize),
     MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
@@ -3606,6 +3609,49 @@ impl FireCraft {
                     }
                 }
             }
+            Tool::Distort => {
+                if self.selected.is_none() && self.selected_set.is_empty() {
+                    self.status = "Select an object to distort".to_string();
+                } else {
+                    let was_path = matches!(
+                        self.selected_object().map(|o| o.kind),
+                        Some(Shape::Path { .. })
+                    );
+                    if self.ensure_editable_path() {
+                        if was_path {
+                            self.push_undo("Distort");
+                        }
+                        if let Some((lo, hi)) = self
+                            .selected_object()
+                            .and_then(|o| o.bounds())
+                            .filter(|(lo, hi)| (hi.x - lo.x) > 1.0 && (hi.y - lo.y) > 1.0)
+                        {
+                            let corners = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+                            let corner = corners
+                                .iter()
+                                .enumerate()
+                                .min_by(|(_, a), (_, b)| {
+                                    (**a - raw_doc_pos)
+                                        .length_sq()
+                                        .total_cmp(&(**b - raw_doc_pos).length_sq())
+                                })
+                                .map(|(index, _)| index)
+                                .unwrap_or(0);
+                            let original = match self.selected_object().map(|o| o.kind) {
+                                Some(Shape::Path { points, .. }) => points,
+                                _ => Vec::new(),
+                            };
+                            self.drag = Some(Drag {
+                                kind: DragKind::Distort(corner),
+                                start: raw_doc_pos,
+                                current: raw_doc_pos,
+                                orig_bounds: Some((lo, hi)),
+                                path: original,
+                            });
+                        }
+                    }
+                }
+            }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
                 // Cursor-local retouch: hold the brush and dab along the drag.
                 if self.bitmap_target_at(doc_pos) {
@@ -4513,6 +4559,28 @@ impl FireCraft {
                         });
                     }
                 }
+            }
+            DragKind::Distort(corner) => {
+                let Some((lo, hi)) = drag.orig_bounds else {
+                    return;
+                };
+                let original = drag.path.clone();
+                drag.current = doc_pos;
+                let (w, h) = ((hi.x - lo.x).max(1.0), (hi.y - lo.y).max(1.0));
+                let mut quad = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+                quad[corner.min(3)] = doc_pos;
+                self.with_selected_mut(|obj| {
+                    if let Shape::Path { points, .. } = &mut obj.kind {
+                        for (point, &source) in points.iter_mut().zip(original.iter()) {
+                            let u = ((source.x - lo.x) / w).clamp(0.0, 1.0);
+                            let v = ((source.y - lo.y) / h).clamp(0.0, 1.0);
+                            let top = quad[0] + (quad[1] - quad[0]) * u;
+                            let bottom = quad[3] + (quad[2] - quad[3]) * u;
+                            *point = top + (bottom - top) * v;
+                        }
+                    }
+                });
+                self.textures.clear();
             }
             DragKind::Skew => {
                 let delta = doc_pos - drag.current;

@@ -220,6 +220,41 @@ fn hiding_and_showing_objects_round_trips_visibility() {
 }
 
 #[test]
+fn distort_tool_moves_a_corner_and_undo_restores_the_shape() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(160.0, 140.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(index));
+    let layer = app.selected_layer;
+    let before = app.doc().page().layers[layer].objects[index]
+        .bounds()
+        .expect("rect bounds");
+    app.set_tool(Tool::Distort);
+    app.on_pointer_down(before.0, Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(Vec2::new(80.0, 80.0), false);
+    let after = app.doc().page().layers[layer].objects[index]
+        .bounds()
+        .expect("distorted bounds");
+    assert!(
+        after.0.x <= 80.01 && after.0.y <= 80.01,
+        "the dragged corner must move: {before:?} -> {after:?}"
+    );
+    app.undo_action();
+    assert_eq!(
+        app.doc().page().layers[layer].objects[index].bounds(),
+        Some(before)
+    );
+}
+
+#[test]
 fn copying_and_pasting_one_object_adds_exactly_one_copy() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(

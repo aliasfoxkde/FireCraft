@@ -67,6 +67,11 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[
                     spec(icons::Icon::Scale, Tool::Scale, "Scale / Transform (Q)"),
                     spec(icons::Icon::Scale, Tool::Skew, "Skew (Q) - drag to shear"),
+                    spec(
+                        icons::Icon::Scale,
+                        Tool::Distort,
+                        "Distort (Q) - drag a corner",
+                    ),
                 ],
             },
             ToolGroup {
