@@ -301,6 +301,26 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
 
 ## 9. Update log
 
+- 2026-12-13 (browser-audit session): Owner asked for a real audit in the built-in
+  browser plus delivery of the previously requested GUI improvements. Findings from
+  the live app at `http://127.0.0.1:8766/` (screenshots) and the running CS6 on this
+  machine: the served bundle lagged HEAD (the move-revert undo fix `2c84721` was not
+  in it), paste visibly created stacked duplicates, menus carried "(not available)"
+  suffix clutter and several wrong chords, Subselect converted any clicked smart
+  shape instead of only outline presses, and multi-node drags ignored extra
+  shift-selected nodes. Fixed and gated (436+12+4+10, clippy/fmt clean):
+  `2379499` paste-once-per-gesture gate (0.75 s, both dispatch paths) + CS6 chords
+  Clone `Ctrl+Shift+D`, `Ctrl+0` Fit Selection, `Ctrl+Alt+0` Fit All, `Ctrl+M` Hide,
+  `Ctrl+Shift+M` Show All; `55fc1e0` Subselect outline gate + multi-node drags,
+  28 px tool buttons, compact 118 px bottom dock; `e805d14` menu labels per CS6
+  reference screenshots, suffix clutter removed; `a5f160f` System Theme confirmed
+  as the smart default (owner decision: follows OS, tracks flips live via egui)
+  with CS6 Classic Light / Charcoal / Custom one click away. Owner direction
+  recorded: keep all modern features (Intelligence, extensions, Show All canvas,
+  snap, themes, branding, MCP/API) and polish the CS6 look/spirit around them.
+  Known remaining visual defect: the Palette (color picker) panel body is clipped
+  at the bottom of its dock group (S/L rows cut off) in Expanded Mode.
+
 - 2026-12-13: Owner-reported and OPEN - copy/paste sometimes creates **two** items instead of one, and a moved object **reverts to its previous position** when clicking it (or another item) again; it repeats. Leads: the paste path handles both the browser `Event::Paste` and `Ctrl+V` (see `shortcuts.rs` around the paste dispatch), and the move commit may be restoring a stale snapshot on selection change. Reproduce with the new screenshot/state capture mode where possible.
 
 - 2026-12-13: Served bundle verified current for all code commits: served and local dist

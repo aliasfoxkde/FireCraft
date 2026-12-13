@@ -9,7 +9,7 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 ## 1. State of things
 
 - 208 commits on top of `4bce3c3` (v0.3.19 prep).
-- Gates green at the last code run: **433 unit + 12 CLI + 4 hygiene + 10 MCP** passing, 1 ignored;
+- Gates green at the last code run: **436 unit + 12 CLI + 4 hygiene + 10 MCP** passing, 1 ignored;
   `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean.
 - Web bundle: `scripts/build-web.ps1` builds `app/` for `wasm32-unknown-unknown` and refreshes
   `app/dist/wasm` + `app/dist/wasm2`, served by `python -m http.server` on ports 8765/8766/8767.
@@ -49,6 +49,9 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 - [x] Application Bridge icon (exchange, not folder)
 - [x] Console-free GUI split (C18) verified from PE headers
 - [x] Screenshot capture mode used to actually view the rendered UI (`--screenshot`, `--state`, `--tab`)
+- [x] Browser audit session 2026-12-13: live app audited at `127.0.0.1:8766`, paste/
+      Subselect/menu/theme fixes above, served bundle re-verified by SHA-256 and
+      browser screenshots of the corrected Edit/View menus (`2379499`-`423f209`)
 
 ## 3. Open tasks
 
@@ -58,9 +61,17 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
       (the ~40 px CS6 tool rail yields contradictory transcriptions).
 - [ ] C14 export gaps: SVG slices/hotspots (intentional? the HTML export owns them), symbol
       instance rendering (placeholders everywhere), PDF/PSD/AI/HEIC/AVIF import decoders.
-- [ ] Paste duplication: paste can create two items instead of one.
-- [ ] Move revert: a moved object can snap back to an older position on click/undo - the
-      coalescing cause was reverted; re-test to confirm it is gone.
+- [x] Paste duplication: FIXED `2379499` - one Ctrl+V surfaces as Key::V plus a delayed
+      Paste event; the 100 ms gate missed it and pasted a second offset copy. One
+      0.75 s gate now covers every dispatch path; harness regression test added.
+- [x] Move revert: root cause was label-based undo coalescing (reverted `2c84721`);
+      the served bundle lagged that fix - rebuilt and verified by SHA-256 + live
+      browser audit 2026-12-13 (browser-audit session, see `12` update log).
+- [x] Subselect: interior presses on smart shapes no longer convert + drag the nearest
+      corner (outline-proximity gate), and multi-node drags move every selected node
+      (`55fc1e0`, tests added).
+- [ ] Palette/color-picker panel can clip below its dock group at small window heights
+      in Expanded Mode (seen in native + browser captures).
 - [ ] C6 remaining unwired advertised chords: `Ctrl+Alt+Shift+I/V/D` are wired now; left:
       `F12` on non-browser paths?, `Shift+F7` (needs a real spell checker), see `12` for the exact list.
 - [ ] AI settings: runtime CORS diagnostic (blocked - the web build has no AI transport).
@@ -71,7 +82,10 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 
 1. Final toolbar order if it differs from `New, Save, Open`.
 2. Whether `Ctrl+D` should stay Deselect (CS6) or return to Duplicate.
-3. Styling direction: keep the dark theme and densify, or match the light CS6 look.
+3. Styling direction: RESOLVED 2026-12-13 - keep every modern feature (themes,
+   Intelligence, extensions, Show All canvas, snap, MCP/API) and polish the CS6
+   look/spirit around them; default theme is System Theme (smart, follows the OS
+   and tracks flips live, `a5f160f`).
 4. Two-tree consolidation and remote branch deletion.
 
 ## 5. How to continue
