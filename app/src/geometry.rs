@@ -336,6 +336,44 @@ pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
 }
 
 /// Offsets a closed polygon by `delta` with the given join style.
+/// Drops the parts of an inset offset that fell outside the source contour
+/// (the self-intersection loops an over-inset creates) and keeps the longest
+/// remaining run. Returns empty when nothing survives.
+pub(crate) fn clip_offset_to_source(source: &[Vec2], offset: &[Vec2]) -> Vec<Vec2> {
+    if offset.len() < 3 {
+        return Vec::new();
+    }
+    let inside: Vec<bool> = offset
+        .iter()
+        .map(|&point| point_in_polygon(source, point))
+        .collect();
+    if inside.iter().all(|&value| value) {
+        return offset.to_vec();
+    }
+    let count = offset.len();
+    let start = (0..count)
+        .find(|&index| inside[index] && !inside[(index + count - 1) % count])
+        .unwrap_or(0);
+    let mut best: Vec<Vec2> = Vec::new();
+    let mut run: Vec<Vec2> = Vec::new();
+    for step in 0..count {
+        let index = (start + step) % count;
+        if inside[index] {
+            run.push(offset[index]);
+        } else if !run.is_empty() {
+            if run.len() > best.len() {
+                best = std::mem::take(&mut run);
+            } else {
+                run.clear();
+            }
+        }
+    }
+    if run.len() > best.len() {
+        best = run;
+    }
+    if best.len() >= 3 { best } else { Vec::new() }
+}
+
 /// Offsets an open polyline into a closed ribbon: one side offset by `delta`,
 /// the other by `-delta`, joined at the endpoints.
 pub(crate) fn offset_open_polyline(points: &[Vec2], delta: f32) -> Vec<Vec2> {

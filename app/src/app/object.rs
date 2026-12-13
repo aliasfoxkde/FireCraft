@@ -786,13 +786,21 @@ impl FireCraft {
             return;
         };
         let flattened = crate::geometry::flatten_path(points, handles, *closed, 0.5);
-        let offset = if *closed {
+        let mut offset = if *closed {
             crate::geometry::offset_polygon_join(&flattened, delta, join)
         } else {
             // Open paths offset into a closed ribbon outline.
             crate::geometry::offset_open_polyline(&flattened, delta)
         };
         if *closed {
+            // Inset self-intersections leave loops outside the original contour;
+            // drop them before the collapse check.
+            if delta < 0.0 {
+                let cleaned = crate::geometry::clip_offset_to_source(&flattened, &offset);
+                if cleaned.len() >= 3 {
+                    offset = cleaned;
+                }
+            }
             // A large inset can turn the contour inside out or collapse it; refuse
             // that instead of writing a self-intersecting mess.
             let signed_area = |points: &[Vec2]| -> f32 {

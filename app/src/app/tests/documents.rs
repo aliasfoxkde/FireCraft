@@ -301,6 +301,36 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn inset_cleanup_drops_loops_outside_the_source() {
+    let source = [
+        Vec2::new(0.0, 0.0),
+        Vec2::new(10.0, 0.0),
+        Vec2::new(10.0, 10.0),
+        Vec2::new(0.0, 10.0),
+    ];
+    let offset = [
+        Vec2::new(5.0, 5.0),
+        Vec2::new(6.0, 6.0),
+        Vec2::new(7.0, 7.0),
+        Vec2::new(-2.0, 5.0),
+        Vec2::new(-2.0, 6.0),
+    ];
+    let cleaned = crate::geometry::clip_offset_to_source(&source, &offset);
+    assert_eq!(cleaned.len(), 3, "{cleaned:?}");
+    assert!(cleaned.iter().all(|point| point.x >= 0.0));
+    // An offset entirely inside the source is returned unchanged.
+    let inside = [
+        Vec2::new(2.0, 2.0),
+        Vec2::new(8.0, 2.0),
+        Vec2::new(8.0, 8.0),
+    ];
+    assert_eq!(
+        crate::geometry::clip_offset_to_source(&source, &inside),
+        inside.to_vec()
+    );
+}
+
+#[test]
 fn over_insetting_a_thin_path_is_refused() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(
