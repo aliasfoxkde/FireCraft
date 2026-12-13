@@ -1789,3 +1789,23 @@ fn at10_preferences_checkbox_toggles_through_the_ui() {
         "clicking the checkbox flips the draft setting"
     );
 }
+
+#[test]
+fn at10_new_document_dialog_creates_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.new_doc_width = 640.0;
+    harness.app.new_doc_height = 480.0;
+    harness.app.open_new_document_dialog();
+    // The window lays out first, then paints its buttons.
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("Create")
+        .expect("the Create button is labelled");
+    harness.click(W, H, rect.center());
+    assert_eq!(harness.app.doc().page().width, 640.0);
+    assert_eq!(harness.app.doc().page().height, 480.0);
+    assert_eq!(harness.app.doc().total_objects_on_page(), 0);
+    assert!(!harness.app.show_new_dialog, "Create closes the dialog");
+}
