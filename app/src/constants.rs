@@ -20,7 +20,7 @@ pub const ZOOM_MAX: f32 = 64.0;
 pub const ZOOM_STEP: f32 = 1.25;
 
 /// Undo history limit. Cited from `sub_401cb0` at `0x401cb0`.
-pub const UNDO_LIMIT: usize = 32;
+pub const UNDO_LIMIT: usize = 100;
 
 /// Total swatch colors. Cited from binary data at `0xb75d00`.
 pub const SWATCH_COUNT: usize = 252;

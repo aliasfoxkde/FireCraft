@@ -6,6 +6,7 @@ mod behavior;
 mod effects;
 mod gradient;
 mod pixels;
+pub(crate) use pixels::transform_bitmap_pixels;
 mod shapes;
 mod styles;
 mod text;

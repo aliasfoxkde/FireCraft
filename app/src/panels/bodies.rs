@@ -258,20 +258,39 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .color(p.text_dim),
         );
     } else {
-        let labels: Vec<String> = app.session().undo.iter().map(|s| s.label.clone()).collect();
+        // Chronological history: applied steps, then the redoable future in order.
+        let undo_labels: Vec<String> = app.session().undo.iter().map(|s| s.label.clone()).collect();
+        let redo_labels: Vec<String> = app
+            .session()
+            .redo
+            .iter()
+            .rev()
+            .map(|s| s.label.clone())
+            .collect();
+        let current = undo_labels.len();
         egui::ScrollArea::vertical()
             .id_salt("history_panel_scroll")
-            .max_height(100.0)
+            .max_height((ui.available_height() - 30.0).max(80.0))
             .show(ui, |ui| {
-                for (idx, lbl) in labels.iter().enumerate() {
-                    let is_last = idx + 1 == labels.len();
+                for idx in 0..(undo_labels.len() + redo_labels.len()) {
+                    let label = if idx < undo_labels.len() {
+                        &undo_labels[idx]
+                    } else {
+                        &redo_labels[idx - undo_labels.len()]
+                    };
+                    let is_current = idx + 1 == current;
+                    let marker = if idx + 1 <= current { "" } else { " (redo)" };
                     if ui
-                        .selectable_label(is_last, format!("{}. {}", idx + 1, lbl))
+                        .selectable_label(is_current, format!("{}. {label}{marker}", idx + 1))
                         .clicked()
                     {
-                        let steps_back = labels.len() - idx;
+                        let steps_back = current.saturating_sub(idx + 1);
+                        let steps_forward = (idx + 1).saturating_sub(current);
                         for _ in 0..steps_back {
                             app.undo_action();
+                        }
+                        for _ in 0..steps_forward {
+                            app.redo_action();
                         }
                     }
                 }

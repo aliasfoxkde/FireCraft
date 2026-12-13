@@ -413,6 +413,44 @@ impl FireCraft {
     /// Shears the selection by `degrees` around its centre. Non-path shapes are
     /// converted to editable paths first so the parallelogram is representable.
     pub fn skew_selected(&mut self, horizontal: bool, degrees: f32) {
+        if matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Bitmap { .. })
+        ) {
+            // Raster objects shear by resampling their pixels, not by moving an
+            // anchor: the transform is baked into the bitmap.
+            let shear = degrees.to_radians().tan();
+            self.push_undo("Skew Bitmap");
+            self.with_selected_mut(|obj| {
+                if let Shape::Bitmap {
+                    at,
+                    pixels,
+                    size,
+                    pixel_size,
+                } = &mut obj.kind
+                {
+                    let w = pixel_size.x.max(1.0) as usize;
+                    let h = pixel_size.y.max(1.0) as usize;
+                    let matrix = if horizontal {
+                        [1.0, shear, 0.0, 0.0, 1.0, 0.0]
+                    } else {
+                        [1.0, 0.0, 0.0, shear, 1.0, 0.0]
+                    };
+                    if let Some((new_pixels, nw, nh, min_x, min_y)) =
+                        crate::doc::transform_bitmap_pixels(pixels, w, h, matrix)
+                    {
+                        let scale = Vec2::new(size.x / w as f32, size.y / h as f32);
+                        *at += Vec2::new(min_x * scale.x, min_y * scale.y);
+                        *pixels = new_pixels.into();
+                        *pixel_size = Vec2::new(nw as f32, nh as f32);
+                        *size = Vec2::new(nw as f32 * scale.x, nh as f32 * scale.y);
+                    }
+                }
+            });
+            self.textures.clear();
+            self.status = format!("Skewed bitmap {degrees:.0}°");
+            return;
+        }
         if self.selected.is_none() && self.selected_set.is_empty() {
             self.status = "Select an object to skew".to_string();
             return;
