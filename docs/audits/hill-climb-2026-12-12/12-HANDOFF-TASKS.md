@@ -206,7 +206,7 @@ against the current source:
 |---|---|---|
 | C6 advertised-but-unwired accelerators | PARTIAL | The drifting chords were fixed and pinned (`Ctrl+D` deselect, `Ctrl+Alt+D` duplicate, `Shift+D` clone, Copy HTML `Ctrl+Alt+C`; test `documented_chords_resolve_to_their_actions`). The remaining advertised accelerators have not been re-audited one by one. |
 | C9 text-style undo | DONE (verified) | Both text-size callers push undo at drag start / focus (`properties.rs:511`, `menus.rs:1730`); bold, italic, underline, align and font setters push undo themselves. Multi-object text editing is a separate feature. |
-| C14 file export gaps | OPEN | Save All fixed (`648481a`); plain-PNG flattening, SVG export coverage and missing import formats remain (see `04-files-formats-mcp-api.md`). |
+| C14 file export gaps | PARTIAL | Save All fixed (`648481a`); a plain-PNG save of a multi-layer document now says it was flattened (`saving_a_multi_layer_document_as_plain_png_says_it_flattened`). SVG export coverage and missing import formats remain (see `04-files-formats-mcp-api.md`). |
 | C18 debug console subsystem | OPEN | Debug GUI still attaches a terminal; the proposed fix is in `00-CONSOLIDATED-AUDIT.md` section 1. |
 | C19 tool palette details | BLOCKED | Two-column layout done; per-group order needs a readable CS6 tools reference (same blocker as the tools row in Phase 3). |
 

@@ -142,7 +142,19 @@ impl FireCraft {
             #[cfg(windows)]
             crate::shell_windows::update_jump_list(&self.recent_files);
         }
-        self.status = format!("Saved {}", path.display());
+        // A plain .png keeps only the flattened composite; say so instead of
+        // implying the layer structure survived.
+        let lower = path.to_string_lossy().to_ascii_lowercase();
+        let flattened_png = lower.ends_with(".png") && !lower.ends_with(".fw.png");
+        let layer_count = self.doc().page().layers.len();
+        self.status = if flattened_png && layer_count > 1 {
+            format!(
+                "Saved {} as a flattened PNG ({layer_count} layers merged); use .fw.png to keep layers",
+                path.display()
+            )
+        } else {
+            format!("Saved {}", path.display())
+        };
         Ok(())
     }
 
@@ -725,6 +737,22 @@ mod tests {
             FileOutcome::WaitingForPath
         );
         assert!(app.doc().dirty, "an unsaved document must stay dirty");
+    }
+
+    #[test]
+    fn saving_a_multi_layer_document_as_plain_png_says_it_flattened() {
+        let mut app = FireCraft::new(None);
+        app.add_layer();
+        assert!(app.doc().page().layers.len() > 1);
+        let path = temp("flattened.png");
+        app.doc_mut().dirty = true;
+        app.run_file_intent(FileIntent::SaveAs(path.clone()));
+        assert!(
+            app.status.contains("flattened PNG"),
+            "status should warn about flattening, was {:?}",
+            app.status
+        );
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]
