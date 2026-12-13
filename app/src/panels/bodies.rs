@@ -1009,11 +1009,10 @@ pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clamp(8.0, 14.0);
     let swatches = app.swatches.clone();
     let rows = swatches.len().div_ceil(cols);
-    let (grid_rect, response) = ui.allocate_exact_size(
+    let (grid_rect, _) = ui.allocate_exact_size(
         Vec2::new(cols as f32 * cell, rows as f32 * cell),
-        Sense::click(),
+        Sense::hover(),
     );
-    let painter = ui.painter();
     for (index, &color) in swatches.iter().enumerate() {
         let x = index % cols;
         let y = index / cols;
@@ -1024,32 +1023,32 @@ pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
             ),
             Vec2::splat(cell),
         );
-        painter.rect_filled(rect, 0.0, color);
-        painter.rect_stroke(
+        ui.painter().rect_filled(rect, 0.0, color);
+        ui.painter().rect_stroke(
             rect,
             0.0,
             Stroke::new(0.5, p.stroke),
             egui::StrokeKind::Middle,
         );
-    }
-    if response.hovered()
-        && let Some(pos) = response.hover_pos()
-    {
-        let x = ((pos.x - grid_rect.left()) / cell).floor() as usize;
-        let y = ((pos.y - grid_rect.top()) / cell).floor() as usize;
-        if let Some(&color) = swatches.get(y * cols + x) {
-            response.clone().on_hover_text(format!(
-                "{} (Left-click: Fill, Right-click: Stroke)",
-                colors::hex_of(color)
-            ));
-            if response.clicked() {
-                app.fill = color;
-                app.set_selected_fill(Some(color));
-            }
-            if response.secondary_clicked() {
-                app.stroke = color;
-                app.set_selected_stroke(Some(color));
-            }
+        // Each cell is its own widget so it can be hovered, clicked,
+        // focused and announced (the grid used to be one opaque blob).
+        let response = ui.interact(
+            rect,
+            ui.make_persistent_id(("swatch", index)),
+            Sense::click(),
+        );
+        let hex = colors::hex_of(color);
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, hex.as_str()));
+        response
+            .clone()
+            .on_hover_text(format!("{hex} (Left-click: Fill, Right-click: Stroke)"));
+        if response.clicked() {
+            app.fill = color;
+            app.set_selected_fill(Some(color));
+        }
+        if response.secondary_clicked() {
+            app.stroke = color;
+            app.set_selected_stroke(Some(color));
         }
     }
 }

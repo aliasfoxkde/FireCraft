@@ -2082,3 +2082,24 @@ fn at10_color_mixer_channels_update_the_fill() {
         "the mixer applies the fill to the selection"
     );
 }
+
+#[test]
+fn at10_swatch_click_sets_the_fill_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness
+        .app
+        .focus_or_open_panel(crate::app::PanelId::Swatches);
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let color = harness.app.swatches[0];
+    let hex = crate::colors::hex_of(color);
+    let rect = harness.widget_rect(&hex).unwrap_or_else(|| {
+        panic!(
+            "the first swatch is labelled {hex}; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, rect.center());
+    assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
+}
