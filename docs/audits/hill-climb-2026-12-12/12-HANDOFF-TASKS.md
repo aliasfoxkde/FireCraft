@@ -139,6 +139,13 @@ Statuses marked VERIFY come from `STATUS.md`; re-check them in the running app.
 
 ### Phase 3 - GUI parity and owner-requested UI
 
+All ten menus are aligned to the CS6 structure (File `9987e3f`, Edit `b51a39c`,
+View `6af3277`, Select `013bf8c`, Modify `e84a20e`, Text `e6d1244`, Commands
+`313e583`, Filters `9debb1a`, Window `5abe371`, Help `9b52d77`). Note: the
+`Fireworks-Menu-View.jpg` and `Fireworks-Menu-Text.jpg` assets are mislabeled
+duplicates (of Edit and Modify); those menus were aligned from the `RT_MENU`
+transcription in `crates/app/src/menus.rs` instead.
+
 | item | status | evidence / next step |
 |---|---|---|
 | File menu aligned to CS6 order and rows | DONE | `9987e3f`, live-menu OCR verified |
@@ -151,7 +158,7 @@ Statuses marked VERIFY come from `STATUS.md`; re-check them in the running app.
 | Filters menu aligned to CS6 | DONE | CS6 order (Repeat, Adjust Color, Blur, Noise, Other, Sharpen), Noise/Other submenus added, FireCraft-only Shadow and Glow / Bevel and Emboss / Clear All kept after the CS6 rows |
 | Window menu aligned to CS6 | DONE | CS6 rows first (Duplicate Window, Hide Panels, Extensions, Toolbars submenu, Tools, Properties, panel toggles, Cascade, Tile), FireCraft extras (Intelligence, Application Full Screen, theme controls, Reset Workspace) kept after them |
 | Help menu aligned to CS6 | DONE | CS6 order (Help, Support Center, Product Improvement, Exchange, Manage Extensions, Online Forums, About, Updates), unavailable rows disabled; Welcome Screen and Load Demo moved to a trailing block |
-| Main toolbar order matches CS6 | PARTIAL | `4536cdb` swapped Open/Save as a render check (owner confirmed visible). CS6 order is New, Open, Save - **restore** and align the rest of the toolbar (`08` lists the CS6 order). |
+| Main toolbar order matches CS6 | PARTIAL | `4536cdb` swapped Open/Save as a render check (owner confirmed visible, vision model read `New, Save, Open, ...`). CS6 order (`New, Open, Save`) restored in `app/src/layout.rs` - **gate and commit pending**. The rest of the toolbar order is not yet audited against `08-CS6-VISUAL-REFERENCE.md`. |
 | Left tools palette CS6 two-column grouping and order | PARTIAL / BLOCKED | Categories already in CS6 order, `Smudge` added. Two-column layout not implemented; per-category order needs the ordering-source decision. |
 | Application Bridge icon not a folder | DONE | `a8f4f0d` |
 | Support-ticket button left of Application Bridge (metadata, template, screenshot) | DONE | `9987e3f` - form + markdown ticket with OS/build/window; screenshot is a checklist item |

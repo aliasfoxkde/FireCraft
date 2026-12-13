@@ -1032,11 +1032,11 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
             app.open_new_document_dialog();
         }
-        if canvas::tool_button(ui, icons::Icon::Save, false, "Save Document (Ctrl+S)").clicked() {
-            app.run_file_intent(crate::app::FileIntent::SaveCurrent);
-        }
         if canvas::tool_button(ui, icons::Icon::Open, false, "Open Document (Ctrl+O)").clicked() {
             app.begin_file_dialog(FileMode::Open);
+        }
+        if canvas::tool_button(ui, icons::Icon::Save, false, "Save Document (Ctrl+S)").clicked() {
+            app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
         if canvas::tool_button(ui, icons::Icon::Import, false, "Import (Ctrl+R)").clicked() {
             app.begin_file_dialog(FileMode::Import);
