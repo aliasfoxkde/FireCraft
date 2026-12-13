@@ -199,6 +199,17 @@ transcription in `crates/app/src/menus.rs` instead.
 
 ## 5. Remaining defects from the consolidated audit
 
+Recovered audit items (C-numbers from the earlier ledger revision), re-checked
+against the current source:
+
+| item | status | evidence |
+|---|---|---|
+| C6 advertised-but-unwired accelerators | PARTIAL | The drifting chords were fixed and pinned (`Ctrl+D` deselect, `Ctrl+Alt+D` duplicate, `Shift+D` clone, Copy HTML `Ctrl+Alt+C`; test `documented_chords_resolve_to_their_actions`). The remaining advertised accelerators have not been re-audited one by one. |
+| C9 text-style undo | DONE (verified) | Both text-size callers push undo at drag start / focus (`properties.rs:511`, `menus.rs:1730`); bold, italic, underline, align and font setters push undo themselves. Multi-object text editing is a separate feature. |
+| C14 file export gaps | OPEN | Save All fixed (`648481a`); plain-PNG flattening, SVG export coverage and missing import formats remain (see `04-files-formats-mcp-api.md`). |
+| C18 debug console subsystem | OPEN | Debug GUI still attaches a terminal; the proposed fix is in `00-CONSOLIDATED-AUDIT.md` section 1. |
+| C19 tool palette details | BLOCKED | Two-column layout done; per-group order needs a readable CS6 tools reference (same blocker as the tools row in Phase 3). |
+
 P0 (correctness / data loss):
 
 | defect | status |
@@ -292,3 +303,7 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
 - 2026-12-13: Phased restructure (this revision). Render pipeline confirmed with
   the owner. `6029580` tab-label eliding, `f546ebb` swatch-grid clamp. Vision
   endpoint tested (crops only). Edit-menu CS6 diff recorded.
+- 2026-12-13: Duplicate menu rows resolved (`8e15c54`): the Commands > Web Copy
+  CSS row removed (Edit > Copy HTML Code is the single entry). Canvas Size and
+  Welcome already live in one menu each; the remaining overlaps are distinct
+  commands or intentional labelled entry points.
