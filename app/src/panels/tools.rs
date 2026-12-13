@@ -293,7 +293,7 @@ fn palette_tool_button(
     compact: bool,
 ) -> (egui::Response, egui::Rect) {
     let p = ui.visuals().clone();
-    let side = if compact { 20.0 } else { 24.0 };
+    let side = if compact { 22.0 } else { 28.0 };
     let size = Vec2::new(side, side);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
@@ -548,7 +548,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 }
             };
-            let side = if compact { 20.0 } else { 24.0 };
+            let side = if compact { 22.0 } else { 28.0 };
             if columns == 1 {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::splat(2.0);

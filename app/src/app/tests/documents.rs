@@ -894,6 +894,85 @@ fn subselect_click_keeps_smart_shape_params() {
 }
 
 #[test]
+fn subselect_interior_drag_moves_shape_without_converting_it() {
+    // An interior Subselect press is far from the outline: it must fall
+    // through to a plain move, not convert the rect to a path and drag the
+    // nearest corner to the cursor.
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(40.0, 40.0),
+            max: Vec2::new(120.0, 120.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(index));
+    app.set_tool(Tool::Subselect);
+    app.on_pointer_down(Vec2::new(80.0, 80.0), Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(Vec2::new(100.0, 90.0), false);
+    app.on_pointer_up(Vec2::new(100.0, 90.0), false);
+    let obj = &app.doc().page().layers[app.selected_layer].objects[index];
+    assert!(
+        matches!(obj.kind, Shape::Rect { .. }),
+        "interior Subselect drag must not convert the shape, got {:?}",
+        obj.kind
+    );
+    let (lo, hi) = obj.bounds().expect("rect bounds");
+    assert_eq!(lo, Vec2::new(60.0, 50.0), "shape moved by the drag delta");
+    assert_eq!(hi, Vec2::new(140.0, 130.0));
+}
+
+#[test]
+fn subselect_multi_node_drag_moves_every_selected_node() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(40.0, 40.0),
+                Vec2::new(80.0, 40.0),
+                Vec2::new(80.0, 80.0),
+            ],
+            closed: false,
+            handles: vec![
+                crate::doc::PathHandles::default(),
+                crate::doc::PathHandles::default(),
+                crate::doc::PathHandles::default(),
+            ],
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(index));
+    app.selected_path_nodes = vec![0, 1];
+    app.set_tool(Tool::Subselect);
+    app.on_pointer_down(Vec2::new(40.0, 40.0), Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(Vec2::new(60.0, 50.0), false);
+    app.on_pointer_up(Vec2::new(60.0, 50.0), false);
+    let obj = &app.doc().page().layers[app.selected_layer].objects[index];
+    let Shape::Path { points, .. } = &obj.kind else {
+        panic!("expected a path");
+    };
+    assert_eq!(
+        points[0],
+        Vec2::new(60.0, 50.0),
+        "grabbed node follows the pointer"
+    );
+    assert_eq!(
+        points[1],
+        Vec2::new(100.0, 50.0),
+        "other selected node moves too"
+    );
+    assert_eq!(
+        points[2],
+        Vec2::new(80.0, 80.0),
+        "unselected node stays put"
+    );
+}
+
+#[test]
 fn nesting_layers_refuses_cycles() {
     let mut app = FireCraft::new(None);
     app.selected_layer = 0;

@@ -433,6 +433,19 @@ pub enum DragKind {
     Mirror,
 }
 
+/// Distance from `p` to the closed segment `a`-`b` (the Subselect
+/// outline-proximity gate for smart shapes).
+fn point_segment_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let ab = b - a;
+    let len_sq = ab.length_sq();
+    let t = if len_sq <= f32::EPSILON {
+        0.0
+    } else {
+        ((p - a).dot(ab) / len_sq).clamp(0.0, 1.0)
+    };
+    (p - (a + ab * t)).length()
+}
+
 pub struct Drag {
     pub kind: DragKind,
     pub start: Vec2,
@@ -894,7 +907,7 @@ impl FireCraft {
             floating_doc_tabs: Vec::new(),
             show_bottom_inspector: true,
             bottom_collapsed: false,
-            bottom_height: 142.0,
+            bottom_height: 118.0,
             #[cfg(test)]
             properties_collapse_rect: None,
             #[cfg(test)]
@@ -3232,12 +3245,22 @@ impl FireCraft {
                         &obj.kind,
                         Shape::Rect { .. } | Shape::Ellipse { .. } | Shape::Polygon { .. }
                     )
-                    && obj.bounds().is_some_and(|(lo, hi)| {
-                        raw_doc_pos.x >= lo.x
-                            && raw_doc_pos.x <= hi.x
-                            && raw_doc_pos.y >= lo.y
-                            && raw_doc_pos.y <= hi.y
-                    })
+                    && {
+                        // Only a press near the outline may convert the smart
+                        // shape: an interior press must fall through to plain
+                        // selection/move instead of converting the shape and
+                        // dragging whichever corner happens to be nearest.
+                        let outline = Self::obj_to_polygon_points(&obj);
+                        let tol = 14.0 / self.doc().zoom.max(0.1);
+                        outline
+                            .windows(2)
+                            .any(|seg| point_segment_distance(raw_doc_pos, seg[0], seg[1]) <= tol)
+                            || (outline.first().is_some_and(|first| {
+                                outline.last().is_some_and(|last| {
+                                    point_segment_distance(raw_doc_pos, *last, *first) <= tol
+                                })
+                            }))
+                    }
                 {
                     // Do not destroy the smart shape on a click: hold the press as a
                     // pending node edit and convert only once a real drag starts.
@@ -4838,16 +4861,30 @@ impl FireCraft {
                 }
             }
             DragKind::MoveNode(node_idx) => {
+                // Move every shift-selected node by the same delta; moving only
+                // the grabbed node made multi-node selection useless.
+                let delta = doc_pos - drag.current;
                 drag.current = doc_pos;
+                let nodes = if self.selected_path_nodes.contains(&node_idx) {
+                    self.selected_path_nodes.clone()
+                } else {
+                    vec![node_idx]
+                };
                 self.with_selected_mut(|obj| match &mut obj.kind {
-                    Shape::Path { points, .. } if node_idx < points.len() => {
-                        points[node_idx] = doc_pos;
+                    Shape::Path { points, .. } => {
+                        for &idx in &nodes {
+                            if let Some(point) = points.get_mut(idx) {
+                                *point += delta;
+                            }
+                        }
                     }
                     Shape::Line { a, b } => {
-                        if node_idx == 0 {
-                            *a = doc_pos;
-                        } else if node_idx == 1 {
-                            *b = doc_pos;
+                        for &idx in &nodes {
+                            if idx == 0 {
+                                *a += delta;
+                            } else if idx == 1 {
+                                *b += delta;
+                            }
                         }
                     }
                     _ => {}
