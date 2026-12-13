@@ -444,7 +444,9 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         let layer_row = egui::Frame::new().fill(row_fill).show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
-                                let eye_icon = if layer.visible {
+                                let inherited_hidden = layer.visible
+                                    && !crate::doc::layer_effective_visible(&layers, li);
+                                let eye_icon = if layer.visible && !inherited_hidden {
                                     icons::Icon::Eye
                                 } else {
                                     icons::Icon::EyeOff
@@ -458,7 +460,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                 ui,
                                                 p,
                                                 eye_icon,
-                                                layer.visible,
+                                                layer.visible && !inherited_hidden,
                                                 "Toggle Layer Visibility",
                                             )
                                         },
