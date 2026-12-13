@@ -33,6 +33,7 @@ pub enum Icon {
     Save,
     Import,
     Export,
+    Print,
     Cut,
     Copy,
     Paste,
@@ -285,6 +286,39 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
                 0.0,
                 color.gamma_multiply(0.45),
             );
+        }
+        Icon::Print => {
+            // Printer: input sheet on top, body, output sheet with text lines.
+            let sheet_top = Rect::from_min_size(
+                pos2(cx - u * 0.45, cy - u * 0.85),
+                Vec2::new(u * 0.9, u * 0.62),
+            );
+            painter.rect_filled(sheet_top, 0.0, color.gamma_multiply(0.18));
+            painter.rect_stroke(sheet_top, 0.0, Stroke::new(1.1, color), egui::StrokeKind::Middle);
+            let body = Rect::from_min_size(
+                pos2(cx - u * 0.72, cy - u * 0.34),
+                Vec2::new(u * 1.44, u * 0.66),
+            );
+            painter.rect_filled(body, 0.0, color.gamma_multiply(0.32));
+            painter.rect_stroke(body, 0.0, Stroke::new(1.2, color), egui::StrokeKind::Middle);
+            let sheet_bot = Rect::from_min_size(
+                pos2(cx - u * 0.45, cy + u * 0.22),
+                Vec2::new(u * 0.9, u * 0.62),
+            );
+            painter.rect_filled(sheet_bot, 0.0, color.gamma_multiply(0.10));
+            painter.rect_stroke(
+                sheet_bot,
+                0.0,
+                Stroke::new(1.1, color),
+                egui::StrokeKind::Middle,
+            );
+            for i in 0..3 {
+                let y = cy + u * (0.38 + i as f32 * 0.16);
+                painter.line_segment(
+                    [pos2(cx - u * 0.3, y), pos2(cx + u * 0.3, y)],
+                    Stroke::new(1.0, accent.gamma_multiply(0.8)),
+                );
+            }
         }
         Icon::Import => {
             painter.line_segment(

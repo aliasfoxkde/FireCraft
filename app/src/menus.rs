@@ -979,7 +979,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             if ui
                 .add_sized([64.0, 20.0], egui::Button::new("Palette").corner_radius(0.0))
-                .on_hover_text("Search commands, tools and panels (Ctrl+K / Ctrl+P)")
+                .on_hover_text("Search commands, tools and panels (Ctrl+K)")
                 .clicked()
             {
                 app.show_command_palette = !app.show_command_palette;
@@ -1205,7 +1205,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Page Setup…", "") {
         app.show_page_setup_dialog = true;
     }
-    if nav.row(ui, p, true, "Print…", "") {
+    if nav.row(ui, p, true, "Print…", "Ctrl+P") {
         app.print_document();
     }
     if nav.row(ui, p, true, "HTML Setup…", "") {

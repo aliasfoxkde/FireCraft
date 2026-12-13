@@ -787,7 +787,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
             p,
             icons::PathIcon::SnapToPixel,
             has_sel,
-            "Snap to Pixel (Ctrl+K)",
+            "Snap to Pixel",
         )
         .clicked()
             && has_sel

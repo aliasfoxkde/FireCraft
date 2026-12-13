@@ -1045,7 +1045,9 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         if canvas::tool_button(ui, icons::Icon::Export, false, "Export (Ctrl+Shift+R)").clicked() {
             app.begin_file_dialog(FileMode::Export);
         }
-        toolbar_sep(ui, sep_color);
+        if canvas::tool_button(ui, icons::Icon::Print, false, "Print (Ctrl+P)").clicked() {
+            app.print_document();
+        }
         if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
             app.undo_action();
         }
@@ -1061,32 +1063,6 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         }
         if canvas::tool_button(ui, icons::Icon::Paste, false, "Paste (Ctrl+V)").clicked() {
             app.paste();
-        }
-        if canvas::tool_button(ui, icons::Icon::Duplicate, false, "Duplicate (Ctrl+Alt+D)")
-            .clicked()
-        {
-            app.duplicate_selected();
-        }
-        toolbar_sep(ui, sep_color);
-        if canvas::tool_button(
-            ui,
-            icons::Icon::Group,
-            false,
-            "Group Selected Objects (Ctrl+G)",
-        )
-        .clicked()
-        {
-            app.group_selected();
-        }
-        if canvas::tool_button(
-            ui,
-            icons::Icon::Ungroup,
-            false,
-            "Ungroup Selected Group (Ctrl+Shift+G)",
-        )
-        .clicked()
-        {
-            app.ungroup_selected();
         }
         toolbar_sep(ui, sep_color);
         if canvas::tool_button(

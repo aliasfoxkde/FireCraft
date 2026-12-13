@@ -203,7 +203,8 @@ pub fn about_dialog(app: &mut FireCraft) {
                                 ("Ctrl+Shift+F", "God-view infinite canvas"),
                                 ("Ctrl+G / Ctrl+Shift+G", "Group / ungroup selection"),
                                 ("F2 / F5 / F6", "Layers / Pages / Optimize panels"),
-                                ("Ctrl+K / Ctrl+P", "Command palette"),
+                                ("Ctrl+K", "Command palette"),
+                                ("Ctrl+P", "Print"),
                                 ("Space / middle-drag / Alt+wheel", "Pan without changing tools"),
                             ] {
                                 ui.label(RichText::new(k).monospace().color(p.selection));

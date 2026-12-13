@@ -40,6 +40,7 @@ pub(crate) enum Shortcut {
     Group,
     Ungroup,
     CommandPalette,
+    Print,
     Copy,
     CopyCss,
     Cut,
@@ -355,9 +356,8 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::G, true, false, false) => Some(Shortcut::Group),
                         (Key::G, true, true, false) => Some(Shortcut::Ungroup),
                         (Key::P, true, true, false) => Some(Shortcut::ConvertToPath),
-                        (Key::K, true, _, false) | (Key::P, true, false, false) => {
-                            Some(Shortcut::CommandPalette)
-                        }
+                        (Key::P, true, false, false) => Some(Shortcut::Print),
+                        (Key::K, true, _, false) => Some(Shortcut::CommandPalette),
                         (Key::C, true, false, false) => Some(Shortcut::Copy),
                         (Key::C, true, true, false) | (Key::C, true, false, true) => {
                             Some(Shortcut::CopyCss)
@@ -562,6 +562,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Group) => app.group_selected(),
         Some(Shortcut::Ungroup) => app.ungroup_selected(),
         Some(Shortcut::CommandPalette) => app.show_command_palette = !app.show_command_palette,
+        Some(Shortcut::Print) => app.print_document(),
         Some(Shortcut::Copy) => app.copy_selected(),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => app.cut_selected(),
@@ -688,6 +689,7 @@ pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
         Shortcut::Preferences => "Ctrl+U",
         Shortcut::FitSelection => "Ctrl+0",
         Shortcut::FitWindow => "Ctrl+Alt+0",
+        Shortcut::Print => "Ctrl+P",
         Shortcut::HideSelection => "Ctrl+M",
         Shortcut::ShowAllObjects => "Ctrl+Shift+M",
         _ => "",

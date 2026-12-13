@@ -7,6 +7,9 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::Save => "\u{E248}",
         Icon::Import => "\u{E20C}",
         Icon::Export => "\u{E4C0}",
+        // No printer glyph in the bundled font: fall through to the vector
+        // printer drawing in icons::draw_legacy.
+        Icon::Print => return None,
         Icon::Cut => "\u{EAE0}",
         Icon::Copy => "\u{E1CA}",
         Icon::Paste => "\u{E196}",
