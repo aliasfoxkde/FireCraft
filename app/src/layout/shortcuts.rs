@@ -15,6 +15,7 @@ pub(crate) enum Shortcut {
     Undo,
     Redo,
     RepeatLastAction,
+    RepeatFilter,
     Save,
     SaveAs,
     New,
@@ -302,6 +303,7 @@ pub(super) fn shortcuts_with_deferred_close(
                             Some(Shortcut::Redo)
                         }
                         (Key::Y, true, true, false) => Some(Shortcut::RepeatLastAction),
+                        (Key::X, true, true, true) => Some(Shortcut::RepeatFilter),
                         (Key::S, true, false, false) => Some(Shortcut::Save),
                         (Key::S, true, true, false) => Some(Shortcut::SaveAs),
                         (Key::N, true, _, false) => Some(Shortcut::New),
@@ -473,6 +475,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Undo) => app.undo_action(),
         Some(Shortcut::Redo) => app.redo_action(),
         Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
+        Some(Shortcut::RepeatFilter) => app.repeat_last_filter(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -718,6 +721,24 @@ mod shortcut_text_tests {
         selected_rect(&mut app);
         press(&mut app, egui::Key::D, egui::Modifiers::SHIFT);
         assert_eq!(object_count(&app), 2, "Shift+D must clone");
+
+        // Ctrl+Alt+Shift+X repeats the last filter (the menu's advertised chord).
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        app.last_effect = Some(crate::doc::LiveEffect::GaussianBlur {
+            radius: 2.0,
+            enabled: true,
+        });
+        press(
+            &mut app,
+            egui::Key::X,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        assert_eq!(
+            app.doc().page().layers[0].objects[0].effects.len(),
+            1,
+            "Ctrl+Alt+Shift+X must repeat the last filter"
+        );
     }
 
     #[test]
