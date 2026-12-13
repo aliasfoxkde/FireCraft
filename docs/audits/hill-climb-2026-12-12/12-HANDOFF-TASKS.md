@@ -150,7 +150,7 @@ Statuses marked VERIFY come from `STATUS.md`; re-check them in the running app.
 | Commands menu aligned to CS6 | DONE | CS6 rows first (Manage Saved Commands, Manage Extensions, Run Script, saved-command entries as disabled placeholders), then Creative/Document/Web as CS6-named submenus carrying the working actions, then FireCraft extras (Command Palette, MCP console, Gradient Presets) |
 | Filters menu aligned to CS6 | DONE | CS6 order (Repeat, Adjust Color, Blur, Noise, Other, Sharpen), Noise/Other submenus added, FireCraft-only Shadow and Glow / Bevel and Emboss / Clear All kept after the CS6 rows |
 | Window menu aligned to CS6 | DONE | CS6 rows first (Duplicate Window, Hide Panels, Extensions, Toolbars submenu, Tools, Properties, panel toggles, Cascade, Tile), FireCraft extras (Intelligence, Application Full Screen, theme controls, Reset Workspace) kept after them |
-| Help menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-help.jpg` |
+| Help menu aligned to CS6 | DONE | CS6 order (Help, Support Center, Product Improvement, Exchange, Manage Extensions, Online Forums, About, Updates), unavailable rows disabled; Welcome Screen and Load Demo moved to a trailing block |
 | Main toolbar order matches CS6 | PARTIAL | `4536cdb` swapped Open/Save as a render check (owner confirmed visible). CS6 order is New, Open, Save - **restore** and align the rest of the toolbar (`08` lists the CS6 order). |
 | Left tools palette CS6 two-column grouping and order | PARTIAL / BLOCKED | Categories already in CS6 order, `Smudge` added. Two-column layout not implemented; per-category order needs the ordering-source decision. |
 | Application Bridge icon not a folder | DONE | `a8f4f0d` |

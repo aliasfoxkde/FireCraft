@@ -2206,22 +2206,38 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "FireCraft Help & Keyboard Shortcuts…", "F1") {
         app.open_shortcuts_dialog();
     }
-    if nav.row(ui, p, true, "Welcome Screen…", "") {
-        app.show_welcome = true;
-    }
+    nav.row(
+        ui,
+        p,
+        false,
+        "FireCraft Support Center… (not available)",
+        "",
+    );
+    nav.row(
+        ui,
+        p,
+        false,
+        "Product Improvement Program… (not available)",
+        "",
+    );
     if nav.row(ui, p, true, "FireCraft Exchange (MCP / CLI)…", "") {
         app.show_mcp_dialog = true;
     }
-    if nav.row(ui, p, true, "Load FireCraft Demo", "") {
-        app.load_demo_showcase();
+    nav.row(ui, p, false, "Manage Extensions… (not available)", "");
+    nav.row(ui, p, false, "Online Forums… (not available)", "");
+    if nav.row(ui, p, true, "About FireCraft…", "") {
+        app.show_about_dialog = true;
     }
-    ui.separator();
     if nav.row(ui, p, true, "Check for Updates…", "") {
         app.show_update_dialog = true;
         app.check_for_updates();
     }
-    if nav.row(ui, p, true, "About FireCraft…", "") {
-        app.show_about_dialog = true;
+    ui.separator();
+    if nav.row(ui, p, true, "Welcome Screen…", "") {
+        app.show_welcome = true;
+    }
+    if nav.row(ui, p, true, "Load FireCraft Demo", "") {
+        app.load_demo_showcase();
     }
 }
 
