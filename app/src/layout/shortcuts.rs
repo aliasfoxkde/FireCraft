@@ -508,7 +508,20 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Copy) => app.copy_selected(),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => app.cut_selected(),
-        Some(Shortcut::Paste(txt)) => app.paste_with_text(txt.as_deref()),
+        Some(Shortcut::Paste(txt)) => {
+            // One Ctrl+V can surface both as a key event and as a Paste event,
+            // often on consecutive frames; dispatch only the first.
+            let now = app.ctx.input(|i| i.time);
+            let last_id = egui::Id::unique("last_paste_dispatch");
+            let last = app
+                .ctx
+                .data(|d| d.get_temp::<f64>(last_id))
+                .unwrap_or(f64::NEG_INFINITY);
+            if now - last > 0.1 {
+                app.ctx.data_mut(|d| d.insert_temp(last_id, now));
+                app.paste_with_text(txt.as_deref());
+            }
+        }
         Some(Shortcut::Duplicate) => app.duplicate_selected(),
         Some(Shortcut::Clone) => app.clone_selected(),
         Some(Shortcut::Delete) => app.delete_selected(),
