@@ -354,18 +354,27 @@ fn inset_cleanup_drops_loops_outside_the_source() {
         Vec2::new(-2.0, 6.0),
     ];
     let cleaned = crate::geometry::clip_offset_to_source(&source, &offset, true);
-    assert_eq!(cleaned.len(), 3, "{cleaned:?}");
-    assert!(cleaned.iter().all(|point| point.x >= 0.0));
-    // An offset entirely inside the source is returned unchanged.
+    assert!(cleaned.len() >= 3, "{cleaned:?}");
+    assert!(
+        cleaned
+            .iter()
+            .all(|point| (-0.01..=10.01).contains(&point.x) && (-0.01..=10.01).contains(&point.y)),
+        "the inset loop must stay inside the source: {cleaned:?}"
+    );
+    // An offset entirely inside the source keeps every vertex (same loop, rotated).
     let inside = [
         Vec2::new(2.0, 2.0),
         Vec2::new(8.0, 2.0),
         Vec2::new(8.0, 8.0),
     ];
-    assert_eq!(
-        crate::geometry::clip_offset_to_source(&source, &inside, true),
-        inside.to_vec()
-    );
+    let kept = crate::geometry::clip_offset_to_source(&source, &inside, true);
+    assert_eq!(kept.len(), inside.len(), "{kept:?}");
+    for point in &inside {
+        assert!(
+            kept.iter()
+                .any(|candidate| (*candidate - *point).length() < 0.01)
+        );
+    }
     // For an outset only the outside part survives: the in-source loop is dropped.
     let outward = [
         Vec2::new(12.0, 5.0),

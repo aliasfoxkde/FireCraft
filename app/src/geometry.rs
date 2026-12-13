@@ -335,50 +335,115 @@ pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
     offset_polygon_join(points, delta, OffsetJoin::Miter(4.0))
 }
 
-/// Offsets a closed polygon by `delta` with the given join style.
+/// Intersection parameters `(t, u)` of segments `a..b` and `c..d`, if they cross.
+fn segment_intersection(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> Option<(f32, f32)> {
+    let r = b - a;
+    let s = d - c;
+    let denom = r.x * s.y - r.y * s.x;
+    if denom.abs() < 1e-6 {
+        return None;
+    }
+    let diff = c - a;
+    let t = (diff.x * s.y - diff.y * s.x) / denom;
+    let u = (diff.x * r.y - diff.y * r.x) / denom;
+    if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
+        Some((t, u))
+    } else {
+        None
+    }
+}
+
+/// Chains segments that share endpoints into the longest closed loop.
+fn longest_loop(mut segments: Vec<(Vec2, Vec2)>) -> Vec<Vec2> {
+    const EPSILON: f32 = 0.75;
+    let mut best: Vec<Vec2> = Vec::new();
+    while let Some((start, end)) = segments.pop() {
+        let mut chain = vec![start, end];
+        let mut tail = end;
+        loop {
+            let mut found = None;
+            for index in (0..segments.len()).rev() {
+                let (a, b) = segments[index];
+                if (a - tail).length() <= EPSILON {
+                    found = Some((index, b));
+                    break;
+                }
+                if (b - tail).length() <= EPSILON {
+                    found = Some((index, a));
+                    break;
+                }
+            }
+            let Some((index, next)) = found else {
+                break;
+            };
+            segments.remove(index);
+            chain.push(next);
+            tail = next;
+            if (tail - chain[0]).length() <= EPSILON {
+                break;
+            }
+        }
+        if (tail - chain[0]).length() <= EPSILON && chain.len() - 1 > best.len() {
+            chain.pop();
+            best = chain;
+        }
+    }
+    best
+}
+
 /// Drops the parts of an offset that fell on the wrong side of the source
-/// contour - outside it for an inset, inside it for an outset - which is where
-/// self-intersection loops end up. Keeps the longest surviving run.
+/// contour - outside it for an inset, inside it for an outset. Offset segments
+/// are split at their self-intersections and at the source boundary, filtered,
+/// then re-chained into the longest closed loop.
 pub(crate) fn clip_offset_to_source(
     source: &[Vec2],
     offset: &[Vec2],
     keep_inside: bool,
 ) -> Vec<Vec2> {
-    if offset.len() < 3 {
+    if offset.len() < 3 || source.len() < 3 {
         return Vec::new();
     }
-    let desired: Vec<bool> = offset
-        .iter()
-        .map(|&point| {
-            let inside = point_in_polygon(source, point);
-            if keep_inside { inside } else { !inside }
-        })
-        .collect();
-    if desired.iter().all(|&value| value) {
-        return offset.to_vec();
-    }
     let count = offset.len();
-    let start = (0..count)
-        .find(|&index| desired[index] && !desired[(index + count - 1) % count])
-        .unwrap_or(0);
-    let mut best: Vec<Vec2> = Vec::new();
-    let mut run: Vec<Vec2> = Vec::new();
-    for step in 0..count {
-        let index = (start + step) % count;
-        if desired[index] {
-            run.push(offset[index]);
-        } else if !run.is_empty() {
-            if run.len() > best.len() {
-                best = std::mem::take(&mut run);
-            } else {
-                run.clear();
+    let source_count = source.len();
+    let mut segments: Vec<(Vec2, Vec2)> = Vec::new();
+    for index in 0..count {
+        let a = offset[index];
+        let b = offset[(index + 1) % count];
+        if (b - a).length() <= f32::EPSILON {
+            continue;
+        }
+        let mut cuts: Vec<f32> = vec![0.0, 1.0];
+        for other in 0..count {
+            if other == index || (other + 1) % count == index || other == (index + 1) % count {
+                continue;
+            }
+            if let Some((t, _)) =
+                segment_intersection(a, b, offset[other], offset[(other + 1) % count])
+            {
+                cuts.push(t);
+            }
+        }
+        for other in 0..source_count {
+            if let Some((t, _)) =
+                segment_intersection(a, b, source[other], source[(other + 1) % source_count])
+            {
+                cuts.push(t);
+            }
+        }
+        cuts.retain(|t| (0.0..=1.0).contains(t));
+        cuts.sort_by(f32::total_cmp);
+        cuts.dedup_by(|x, y| (*x - *y).abs() < 1e-4);
+        for pair in cuts.windows(2) {
+            let mid = (pair[0] + pair[1]) * 0.5;
+            let point = a + (b - a) * mid;
+            let inside = point_in_polygon(source, point);
+            let keep = if keep_inside { inside } else { !inside };
+            if keep {
+                segments.push((a + (b - a) * pair[0], a + (b - a) * pair[1]));
             }
         }
     }
-    if run.len() > best.len() {
-        best = run;
-    }
-    if best.len() >= 3 { best } else { Vec::new() }
+    longest_loop(segments)
 }
 
 /// Offsets an open polyline into a closed ribbon: one side offset by `delta`,
