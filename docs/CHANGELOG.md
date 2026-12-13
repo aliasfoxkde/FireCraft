@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **app**: make the Mixers tab drive the fill (b6ce22d2)
 - **doc**: give symbol instances their own effect spine (018e9ad0)
 - **app**: import Photoshop documents (7a832267)
 - **app**: edit the union bounds of a multi-selection (56a7088e)
@@ -1430,6 +1431,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog for the latest commits (7e7298ff)
 - **audit**: complete the dialog capture set (8a183ce9)
 - **audit**: index the dialog capture contact sheet (61615476)
 - **audit**: record the captures that cannot be taken yet (e0a0e34e)
@@ -1475,6 +1477,10 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: click the version badge through the UI (b257f37a)
+- **app**: drive AI Chat actions through the UI (79bee1be)
+- **app**: click a path anchor with the Subselection tool (3febffb1)
+- **app**: dismiss the update dialog through the UI (a33af5b6)
 - **app**: toggle Page Setup and close Welcome through the UI (ac25bf0b)
 - **app**: exercise the canvas-size cancel and About close paths (8aada6ec)
 - **app**: toggle HTML Setup options through the UI (59af9347)
