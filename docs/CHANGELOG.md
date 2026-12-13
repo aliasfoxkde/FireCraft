@@ -1386,6 +1386,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **app**: scale text from any resize handle (b249aff7)
 - **app**: end a drag released outside the canvas (8738e170)
 - **app**: keep resize handles from swallowing small objects (772d7d61)
 - **app**: hit-test resize handles on every selected object (dd5936e9)
@@ -1438,6 +1439,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the interaction fixes (0c112e51)
 - regenerate the changelog after the URL-opening refactor (937a0ab2)
 - regenerate the changelog at the branch head (a73e2a56)
 - regenerate the changelog for the latest commits (7e7298ff)
@@ -1536,6 +1538,7 @@ Current version: **0.3.19**.
 
 ### Style
 
+- **app**: cargo fmt the text-scaling test (cce1da49)
 - **app**: cargo fmt the handle hit-test change (4db9fc73)
 - **app**: rustfmt normalization after module splits (90a243a2)
 
