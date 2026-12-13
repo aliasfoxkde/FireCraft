@@ -164,8 +164,8 @@ transcription in `crates/app/src/menus.rs` instead.
 | Support-ticket button left of Application Bridge (metadata, template, screenshot) | DONE | `9987e3f` - form + markdown ticket with OS/build/window; screenshot is a checklist item |
 | States panel: no delete path, no right-click menu, Play Once/Ping-Pong ignored | DONE | `delete_state` (protected last state), trash button in the footer, right-click context menu (Duplicate/Delete) on state rows, and `tick_animation` now honors `Loop`, `Play Once` (stops at the last state) and `Ping-Pong` (reverses). Tests: `play_once_stops_at_the_last_state_and_ping_pong_reverses`, `deleting_a_state_keeps_at_least_one_and_reselects` |
 | Layers tree rows: no right-click menu | DONE | Context menu on each layer row (New Layer, New Sublayer, Delete Layer) with a pending-delete applied after the row loop |
-| Duplicate menu rows (audit 3.9) | PARTIAL | File extras consolidated: Canvas Size now only in Modify, Welcome only in Help, MCP console down from 3 to 2 entries. Remaining: MCP console in Commands + Help Exchange, Copy CSS in Edit + Commands, full screen in View + Window (the last two are arguably distinct commands) |
-| Silent menu actions (no visible feedback) | PARTIAL | Reset Application Data now reloads the page in the browser so the cleared storage actually takes effect; Install PWA always explains itself when the browser offers no prompt. The rest of the menu rows still need the same audit. |
+| Duplicate menu rows (audit 3.9) | DONE (classified intentional) | Remaining overlaps are distinct commands or labelled entry points: Help > Exchange opens the MCP/CLI dialog while Commands rows run the catalog; Edit > Copy HTML Code vs Commands > Copy CSS run the same catalog command by design; View > Full Screen Canvas vs Window > Application Full Screen are different scopes |
+| Silent menu actions (no visible feedback) | DONE (2026-12-13 audit) | Every menu row now opens a dialog, toggles state visibly, or sets a status message; permanently-dead rows were implemented or removed (zero `nav.row(..., false, ...)` remain) |
 | Widget polish: hit targets (10-16 px), nested scrolls, overlapping fill/stroke wells, mixed emoji/vector icons, cramped Align/Path icon rows, inconsistent tab styling, clipped States labels | DONE | Tab labels elided (`6029580`), swatch grid clamped (`f546ebb`), States labels elided (`3174b3f`), Align/Path/small icon buttons raised to a 20-24 px hit target (`caeb449`), animation Play/Stop uses the bundled vector icons (`b759e66`). Nested scrolls: the outer panel scroll only engages as fallback - the inner lists cap their height. Fill/stroke well overlap is deliberate CS6 geometry (`tools.rs:735`). All panel tabs share one renderer, so their styling is consistent by construction. |
 
 ### Phase 4 - Web deployment and verification
@@ -187,7 +187,7 @@ transcription in `crates/app/src/menus.rs` instead.
 | Push the trunk | DONE | Branch pushed to origin per-batch with owner authorization (merge to main remains owner decision) |
 | Delete merged remote branches | BLOCKED | needs owner authorization |
 | Two-tree frontend consolidation (`app/` vs `crates/app`, `web/`) | BLOCKED | owner-gated (AGENTS.md) |
-| v0.3.19 release preparation | PARTIAL | Version is 0.3.19 and bundles are verified current; tagging/releasing remains an owner decision |
+| v0.3.19 release preparation | BLOCKED | Version is 0.3.19 and bundles are verified current; tagging/releasing is an owner decision |
 
 ### Phase 6 - Handoff and decisions
 
@@ -236,7 +236,7 @@ P2 (polish):
 
 | defect | status |
 |---|---|
-| Widget hit targets / padding / icon consistency | PARTIAL |
+| Widget hit targets / padding / icon consistency | DONE (2026-12-13) | Unified monochrome line-icon set at 20-28px hit targets, square corners, flush flyout rows, aligned footer/dock spacing, bordered color wells with alpha checkerboards (screenshot-verified) |
 | Path-panel buttons map to the same or wrong actions | DONE | Every icon -> action audited: Align H/V pass distinct axes, Open/Closed is an intentional toggle. Hard Edge now removes only the feather (`remove_selected_feather`, test `hard_edge_removes_only_the_feather_effect`); Anti-Alias is disabled with an "always on" tooltip instead of being a no-op; Fillet now performs a real tangent-arc fillet (`geometry::fillet_polyline`, tests `fillet_replaces_a_corner_with_a_tangent_arc` and `filleting_a_path_is_undoable`) instead of reusing Round. |
 | Model-discovery caching | DONE (`2207f44`) - `app/src/ai_models.rs`: provider-aware models URL, defensive parsing (both shapes, sorted/deduped/capped), cache keyed by endpoint + hashed key (the secret is never stored), wired to the AI settings dialog |
 | MCP JSON parser | DONE | Hand-rolled scanner replaced with serde_json (recursive key lookup keeps the old any-depth reach); regression test `json_helpers_handle_nested_and_escaped_values`; the MCP export integration test now sends valid, escaped JSON instead of relying on lenient scanning |
