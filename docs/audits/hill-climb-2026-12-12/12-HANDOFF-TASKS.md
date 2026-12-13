@@ -145,7 +145,7 @@ Statuses marked VERIFY come from `STATUS.md`; re-check them in the running app.
 | Edit menu aligned to CS6 | DONE | `b51a39c` - CS6 row order, missing rows added (Copy as Vectors, Paste as Mask/Inside, Crop Selected Bitmap), Duplicate `Ctrl+Alt+D`, Clone `Shift+D`, Copy HTML Code `Ctrl+Alt+C`; all stale chord labels corrected across context menu, toolbar, MCP and About |
 | View menu aligned to CS6 | DONE | `Magnification` submenu (6%-6400%), Fit Selection, Fit All, Gamma, Tooltips, Hide/Show All, Rulers, Grid/Guides/Smart Guides/9-Slice submenus, Slice Guides/Overlay, Edges; FireCraft extras moved to the trailing block. Note: `Fireworks-Menu-View.jpg` is actually the Edit menu - the CS6 rows came from the `RT_MENU` transcription in `crates/app/src/menus.rs` |
 | Select menu aligned to CS6 | DONE | CS6 order (marquee operations before bitmap-selection save/restore), Border/Smooth/Delete Bitmap Selection rows added disabled, `Ctrl+D` now deselects (freed by moving Duplicate to `Ctrl+Alt+D`), stale chord labels corrected in MCP/About |
-| Modify menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-Modify.jpg` |
+| Modify menu aligned to CS6 | DONE | CS6 order (Animation, Symbol, Pop-up Menu, Mask, Selective JPEG, Lock/Flatten, Transform, Arrange, Align, Convert Path to Marquee, Combine Paths, Alter Path, Snap To Pixel, Group, Ungroup); missing rows/submenus added disabled; Alter Path rows now live in their CS6 submenu |
 | Text menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-Text.jpg` |
 | Commands menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-Commands.jpg` |
 | Filters menu aligned to CS6 | NOT DONE | likewise `Fireworks-Menu-Filters.jpg` |

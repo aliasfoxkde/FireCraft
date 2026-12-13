@@ -1422,6 +1422,14 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
     });
+    ui.menu_button("Animation", |ui| {
+        if ui.button("New State").clicked() {
+            app.add_state();
+            nav.closed = true;
+            ui.close();
+        }
+        ui.add_enabled(false, egui::Button::new("Animation Settings…"));
+    });
     ui.menu_button("Symbol", |ui| {
         if ui
             .add_enabled(has_sel, egui::Button::new("Convert to Symbol… (F8)"))
@@ -1440,7 +1448,75 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
     });
+    ui.menu_button("Pop-up Menu", |ui| {
+        ui.add_enabled(false, egui::Button::new("Edit Pop-up Menu…"));
+    });
+    ui.menu_button("Mask", |ui| {
+        if ui
+            .add_enabled(multi_sel, egui::Button::new("Group as Mask"))
+            .clicked()
+        {
+            app.group_selected_as_mask();
+            nav.closed = true;
+            ui.close();
+        }
+        ui.add_enabled(false, egui::Button::new("Reveal All"));
+        ui.add_enabled(false, egui::Button::new("Hide All"));
+    });
+    ui.menu_button("Selective JPEG", |ui| {
+        ui.add_enabled(false, egui::Button::new("Save Selection as JPEG Mask"));
+        ui.add_enabled(false, egui::Button::new("Restore JPEG Mask as Selection"));
+    });
     ui.separator();
+    ui.menu_button("Transform", |ui| {
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Rotate 90° CW (Ctrl+9)"))
+            .clicked()
+        {
+            app.rotate_90();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Rotate 90° CCW (Ctrl+7)"))
+            .clicked()
+        {
+            app.rotate_ccw_90();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Flip Horizontal"))
+            .clicked()
+        {
+            app.flip_horizontal();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Flip Vertical"))
+            .clicked()
+        {
+            app.flip_vertical();
+            nav.closed = true;
+            ui.close();
+        }
+        ui.separator();
+        for (factor, label) in [(1.25_f32, "Scale 125%"), (0.8, "Scale 80%")] {
+            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
+                app.scale_selected(factor);
+                nav.closed = true;
+                ui.close();
+            }
+        }
+        for (horizontal, label) in [(true, "Skew Horizontal 15°"), (false, "Skew Vertical 15°")] {
+            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
+                app.skew_selected(horizontal, 15.0);
+                nav.closed = true;
+                ui.close();
+            }
+        }
+    });
     ui.menu_button("Arrange", |ui| {
         if ui
             .add_enabled(has_sel, egui::Button::new("Bring to Front (Ctrl+Shift+↑)"))
@@ -1508,55 +1584,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ui.separator();
         ui.checkbox(&mut app.align_to_canvas, "Relative to Canvas");
     });
-    ui.menu_button("Transform", |ui| {
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Rotate 90° CW (Ctrl+9)"))
-            .clicked()
-        {
-            app.rotate_90();
-            nav.closed = true;
-            ui.close();
-        }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Rotate 90° CCW (Ctrl+7)"))
-            .clicked()
-        {
-            app.rotate_ccw_90();
-            nav.closed = true;
-            ui.close();
-        }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Flip Horizontal"))
-            .clicked()
-        {
-            app.flip_horizontal();
-            nav.closed = true;
-            ui.close();
-        }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Flip Vertical"))
-            .clicked()
-        {
-            app.flip_vertical();
-            nav.closed = true;
-            ui.close();
-        }
-        ui.separator();
-        for (factor, label) in [(1.25_f32, "Scale 125%"), (0.8, "Scale 80%")] {
-            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
-                app.scale_selected(factor);
-                nav.closed = true;
-                ui.close();
-            }
-        }
-        for (horizontal, label) in [(true, "Skew Horizontal 15°"), (false, "Skew Vertical 15°")] {
-            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
-                app.skew_selected(horizontal, 15.0);
-                nav.closed = true;
-                ui.close();
-            }
-        }
-    });
+    nav.row(ui, p, false, "Convert Path to Marquee… (not available)", "");
     ui.separator();
     ui.menu_button("Combine Paths", |ui| {
         for (op, lbl, needs_two) in [
@@ -1578,39 +1606,74 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
         app.convert_selected_to_path();
     }
-    if nav.row(ui, p, has_sel, "Simplify Path", "") {
-        app.simplify_selected_path();
-    }
-    if nav.row(ui, p, has_sel, "Inset Path (-4 px)", "") {
-        app.offset_selected_path(-4.0);
-    }
-    if nav.row(ui, p, has_sel, "Outset Path (+4 px)", "") {
-        app.offset_selected_path(4.0);
-    }
-    if nav.row(ui, p, has_sel, "Inset Path Rounded (-4 px)", "") {
-        app.offset_selected_path_join(-4.0, crate::geometry::OffsetJoin::Round);
-    }
-    if nav.row(ui, p, has_sel, "Outset Path Rounded (+4 px)", "") {
-        app.offset_selected_path_join(4.0, crate::geometry::OffsetJoin::Round);
-    }
+    ui.menu_button("Alter Path", |ui| {
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Simplify Path"))
+            .clicked()
+        {
+            app.simplify_selected_path();
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Inset Path (-4 px)"))
+            .clicked()
+        {
+            app.offset_selected_path(-4.0);
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Outset Path (+4 px)"))
+            .clicked()
+        {
+            app.offset_selected_path(4.0);
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Inset Path Rounded (-4 px)"))
+            .clicked()
+        {
+            app.offset_selected_path_join(-4.0, crate::geometry::OffsetJoin::Round);
+            nav.closed = true;
+            ui.close();
+        }
+        if ui
+            .add_enabled(has_sel, egui::Button::new("Outset Path Rounded (+4 px)"))
+            .clicked()
+        {
+            app.offset_selected_path_join(4.0, crate::geometry::OffsetJoin::Round);
+            nav.closed = true;
+            ui.close();
+        }
+    });
     if nav.row(ui, p, has_sel, "Snap To Pixel", "") {
         app.snap_selected_to_pixel();
     }
     ui.separator();
-    if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-        app.flatten_selected_to_bitmap();
-    }
     if nav.row(ui, p, has_sel, "Lock / Unlock Selection", "Ctrl+Alt+L") {
         app.toggle_lock_selection();
     }
+    if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+        app.flatten_selected_to_bitmap();
+    }
+    nav.row(ui, p, false, "Merge Down (Ctrl+E)… (not available)", "");
+    nav.row(
+        ui,
+        p,
+        false,
+        "Flatten Layers (Ctrl+Alt+E)… (not available)",
+        "",
+    );
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
         app.group_selected();
     }
-    if nav.row(ui, p, multi_sel, "Group as Mask", "") {
-        app.group_selected_as_mask();
-    }
     if nav.row(ui, p, is_group, "Ungroup", "Ctrl+Shift+G") {
         app.ungroup_selected();
+    }
+    if nav.row(ui, p, multi_sel, "Group as Mask", "") {
+        app.group_selected_as_mask();
     }
 }
 
