@@ -95,6 +95,7 @@ pub enum Icon {
     StatePause,
     StateNext,
     StateLast,
+    StateStop,
     Swap,
     SquareHalf,
     DropSlash,
@@ -1375,6 +1376,13 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
                     color,
                 );
             }
+        }
+        Icon::StateStop => {
+            painter.rect_filled(
+                Rect::from_center_size(pos2(cx, cy), Vec2::splat(u * 1.1)),
+                0.0,
+                color,
+            );
         }
     }
 }
