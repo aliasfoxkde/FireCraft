@@ -9,7 +9,7 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 ## 1. State of things
 
 - 208 commits on top of `4bce3c3` (v0.3.19 prep).
-- Gates green at the last code run: **447 unit + 12 CLI + 4 hygiene + 10 MCP** passing, 1 ignored;
+- Gates green at the last code run: **450 unit + 12 CLI + 4 hygiene + 10 MCP** passing, 1 ignored;
   `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean.
 - Web bundle: `scripts/build-web.ps1` builds `app/` for `wasm32-unknown-unknown` and refreshes
   `app/dist/wasm` + `app/dist/wasm2`, served by `python -m http.server` on ports 8765/8766/8767.
@@ -60,8 +60,9 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 - [x] Per-group tool order in the left palette: same CS6 crops resolved it (`ad7cf6e`).
 - [x] Symbol instance rendering: canvas (rasterized definition, content-cached
       texture), raster export compositing, and SVG `<g>` expansion (`c7cd7aa`).
+- [x] PSD import: flattened composite (raw + PackBits RLE, RGB/Gray/Bitmap/CMYK) (`605ddca`).
 - [ ] C14 remaining: SVG slices/hotspots are intentional (HTML export owns them);
-      PDF/PSD/AI/HEIC/AVIF import decoders (**feature-scale**, no decoders ship).
+      PDF/AI/HEIC/AVIF/MP4/WebM import decoders (**feature-scale**, none ship; honest errors).
 - [x] Paste duplication: FIXED `2379499` - one Ctrl+V surfaces as Key::V plus a delayed
       Paste event; the 100 ms gate missed it and pasted a second offset copy. One
       0.75 s gate now covers every dispatch path; harness regression test added.
