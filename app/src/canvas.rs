@@ -2950,6 +2950,22 @@ fn draw_obj(
                             copy.set_bounds((clo - lo) * scale, (chi - lo) * scale);
                         }
                         copy.width *= scale;
+                        if let Shape::Text { size, .. } = &mut copy.kind {
+                            *size *= scale;
+                        }
+                        for effect in copy.effects.iter_mut() {
+                            match effect {
+                                LiveEffect::DropShadow { distance, blur, .. }
+                                | LiveEffect::InnerShadow { distance, blur, .. } => {
+                                    *distance *= scale;
+                                    *blur *= scale;
+                                }
+                                LiveEffect::Glow { radius, .. }
+                                | LiveEffect::GaussianBlur { radius, .. } => *radius *= scale,
+                                LiveEffect::Bevel { width, .. } => *width *= scale,
+                                _ => {}
+                            }
+                        }
                         copy
                     };
                     for child in body {
