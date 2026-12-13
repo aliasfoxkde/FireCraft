@@ -236,3 +236,17 @@ fn opacity_edits_are_undoable() {
         "undo restores the opacity"
     );
 }
+
+#[test]
+fn state_delay_changes_are_undoable() {
+    let mut app = DocumentFixture::new().rect().selected().build();
+    let before = app.doc().page().states[0].delay_cs;
+    app.push_undo("State Delay");
+    app.doc_mut().page_mut().states[0].delay_cs = 42;
+    app.undo_action();
+    assert_eq!(
+        app.doc().page().states[0].delay_cs,
+        before,
+        "undo restores the state delay"
+    );
+}

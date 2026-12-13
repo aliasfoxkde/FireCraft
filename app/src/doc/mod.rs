@@ -639,16 +639,10 @@ impl Document {
         if self.pages.is_empty() || snap.pages.is_empty() {
             return;
         }
-        if snap.pages.len() != self.pages.len() {
-            // A page was added, removed or duplicated: restore the whole
-            // list; the per-page fields below are already inside it.
-            self.pages = snap.pages.clone();
-            self.current_page = snap.page.min(self.pages.len() - 1);
-            self.width = self.pages[self.current_page].width;
-            self.height = self.pages[self.current_page].height;
-            self.dirty = true;
-            return;
-        }
+        // The page list carries layers, states, guides and geometry, so
+        // restoring all of it also covers page add/delete/duplicate and
+        // state edits.
+        self.pages = snap.pages.clone();
         let idx = snap.page.min(self.pages.len() - 1);
         self.pages[idx].layers = snap.layers.clone();
         self.pages[idx].width = snap.width;

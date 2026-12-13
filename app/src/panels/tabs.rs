@@ -102,14 +102,16 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     let mut d = delay;
-                                    if ui
-                                        .add(
-                                            egui::DragValue::new(&mut d)
-                                                .range(1..=1000)
-                                                .suffix(" /100s"),
-                                        )
-                                        .changed()
-                                    {
+                                    let resp = ui.add(
+                                        egui::DragValue::new(&mut d)
+                                            .range(1..=1000)
+                                            .suffix(" /100s"),
+                                    );
+                                    // One undo entry per edit, not per frame.
+                                    if resp.gained_focus() || resp.drag_started() {
+                                        app.push_undo("State Delay");
+                                    }
+                                    if resp.changed() {
                                         app.doc_mut().page_mut().states[i].delay_cs = d;
                                     }
                                 },
