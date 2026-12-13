@@ -997,7 +997,17 @@ fn ctx_menu_row_sized(
     shortcut: &str,
     min_width: f32,
 ) -> bool {
-    let width = ui.available_width().max(min_width);
+    // Size from the text, never from available_width(): inside an egui
+    // submenu popup the available width is unconstrained, so rows used to
+    // allocate thousands of pixels and stretch the flyout absurdly wide.
+    let needed = 44.0
+        + label.chars().count() as f32 * 6.1
+        + if shortcut.is_empty() {
+            0.0
+        } else {
+            shortcut.chars().count() as f32 * 6.4 + 8.0
+        };
+    let width = needed.clamp(min_width * 0.62, 300.0);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::click());
     if enabled && resp.hovered() {
         ui.painter()
@@ -1135,7 +1145,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.duplicate_selected();
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, true, "Clone in Place", "Shift+D") {
+                if ctx_menu_row(ui, p, true, "Clone in Place", "Ctrl+Shift+D") {
                     app.clone_selected();
                     close_menu = true;
                 }
