@@ -1919,9 +1919,6 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Web ▸ Create Slice from Selection", "") {
         app.create_slice_from_selection();
     }
-    if nav.row(ui, p, true, "Web ▸ Copy CSS3 Rules to Clipboard", "") {
-        app.copy_selected_css();
-    }
     ui.separator();
     if nav.row(ui, p, true, "Command Palette…", "Ctrl+K") {
         app.show_command_palette = true;
