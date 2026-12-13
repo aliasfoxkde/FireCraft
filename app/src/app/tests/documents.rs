@@ -301,6 +301,34 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn distorting_a_bitmap_warps_its_pixels() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: [255u8, 0, 0, 255].repeat(16 * 16).into(),
+            size: Vec2::splat(16.0),
+            pixel_size: Vec2::splat(16.0),
+        },
+        None,
+        None,
+    ));
+    app.select_single(Some(index));
+    app.set_tool(Tool::Distort);
+    app.on_pointer_down(Vec2::ZERO, Vec2::ZERO, false, false, false);
+    app.on_pointer_up(Vec2::new(-8.0, -8.0), false);
+    let Shape::Bitmap { pixel_size, .. } =
+        &app.doc().page().layers[app.selected_layer].objects[index].kind
+    else {
+        panic!("bitmap must remain a bitmap");
+    };
+    assert!(
+        pixel_size.x >= 24.0 && pixel_size.y >= 24.0,
+        "the warped quadrant must grow the bitmap: {pixel_size:?}"
+    );
+}
+
+#[test]
 fn effective_grid_step_matches_the_drawn_grid() {
     // At 100% zoom a 10 px grid is drawn as-is.
     assert!((crate::geometry::effective_grid_step(10.0, 1.0) - 10.0).abs() < 1e-4);

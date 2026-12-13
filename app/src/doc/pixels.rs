@@ -186,6 +186,89 @@ pub fn transform_bitmap_pixels(
     Some((out, nw, nh, min_x, min_y))
 }
 
+/// Warps an RGBA bitmap into an arbitrary quad.
+///
+/// `quad` is `[top-left, top-right, bottom-right, bottom-left]` in source pixel
+/// coordinates. Each output pixel inside the quad is mapped back with inverse
+/// bilinear interpolation (Newton iterations) and sampled bilinearly from the
+/// source. Returns `(pixels, width, height, min_x, min_y)`.
+pub fn warp_bitmap_quad(
+    pixels: &[u8],
+    w: usize,
+    h: usize,
+    quad: [(f32, f32); 4],
+) -> Option<(Vec<u8>, usize, usize, f32, f32)> {
+    if w == 0 || h == 0 || pixels.len() < w * h * 4 {
+        return None;
+    }
+    let [a, b, c, d] = quad.map(|(x, y)| (x, y));
+    let min_x = a.0.min(b.0).min(c.0).min(d.0);
+    let min_y = a.1.min(b.1).min(c.1).min(d.1);
+    let max_x = a.0.max(b.0).max(c.0).max(d.0);
+    let max_y = a.1.max(b.1).max(c.1).max(d.1);
+    let nw = (max_x - min_x).ceil().max(1.0) as usize;
+    let nh = (max_y - min_y).ceil().max(1.0) as usize;
+    if nw.saturating_mul(nh) > 64_000_000 {
+        return None;
+    }
+    let origin = (a.0, a.1);
+    let edge_u = (b.0 - a.0, b.1 - a.1);
+    let edge_v = (d.0 - a.0, d.1 - a.1);
+    let bend = (a.0 - b.0 + c.0 - d.0, a.1 - b.1 + c.1 - d.1);
+    let mut out = vec![0u8; nw * nh * 4];
+    for j in 0..nh {
+        for i in 0..nw {
+            let target = (i as f32 + 0.5 + min_x, j as f32 + 0.5 + min_y);
+            let (mut u, mut v) = (0.5_f32, 0.5_f32);
+            for _ in 0..10 {
+                let px = origin.0 + edge_u.0 * u + edge_v.0 * v + bend.0 * u * v;
+                let py = origin.1 + edge_u.1 * u + edge_v.1 * v + bend.1 * u * v;
+                let error = (target.0 - px, target.1 - py);
+                let ju = (edge_u.0 + bend.0 * v, edge_u.1 + bend.1 * v);
+                let jv = (edge_v.0 + bend.0 * u, edge_v.1 + bend.1 * u);
+                let det = ju.0 * jv.1 - ju.1 * jv.0;
+                if det.abs() < 1e-9 {
+                    break;
+                }
+                let du = (error.0 * jv.1 - error.1 * jv.0) / det;
+                let dv = (ju.0 * error.1 - ju.1 * error.0) / det;
+                u += du;
+                v += dv;
+                if du.abs() < 1e-5 && dv.abs() < 1e-5 {
+                    break;
+                }
+            }
+            if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) {
+                continue;
+            }
+            let sx = u * w as f32;
+            let sy = v * h as f32;
+            if sx < 0.0 || sy < 0.0 || sx >= w as f32 || sy >= h as f32 {
+                continue;
+            }
+            let ux = sx - 0.5;
+            let uy = sy - 0.5;
+            let x0 = ux.floor().clamp(0.0, (w - 1) as f32) as usize;
+            let y0 = uy.floor().clamp(0.0, (h - 1) as f32) as usize;
+            let x1 = (x0 + 1).min(w - 1);
+            let y1 = (y0 + 1).min(h - 1);
+            let fx = (ux - x0 as f32).clamp(0.0, 1.0);
+            let fy = (uy - y0 as f32).clamp(0.0, 1.0);
+            let di = (j * nw + i) * 4;
+            for channel in 0..4 {
+                let p00 = pixels[(y0 * w + x0) * 4 + channel] as f32;
+                let p10 = pixels[(y0 * w + x1) * 4 + channel] as f32;
+                let p01 = pixels[(y1 * w + x0) * 4 + channel] as f32;
+                let p11 = pixels[(y1 * w + x1) * 4 + channel] as f32;
+                let top = p00 + (p10 - p00) * fx;
+                let bottom = p01 + (p11 - p01) * fx;
+                out[di + channel] = (top + (bottom - top) * fy).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    Some((out, nw, nh, min_x, min_y))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,5 +312,37 @@ mod tests {
     fn degenerate_matrix_is_rejected() {
         assert!(transform_bitmap_pixels(&[0; 16], 2, 2, [0.0; 6]).is_none());
         assert!(transform_bitmap_pixels(&[], 0, 0, [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]).is_none());
+    }
+
+    #[test]
+    fn quad_warp_identity_preserves_pixels() {
+        let source = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        let (pixels, w, h, _, _) = warp_bitmap_quad(
+            &source,
+            2,
+            2,
+            [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)],
+        )
+        .expect("identity quad");
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(pixels, source);
+    }
+
+    #[test]
+    fn quad_warp_covers_the_stretched_quad_bounds() {
+        let source = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        let (_, w, h, min_x, min_y) = warp_bitmap_quad(
+            &source,
+            2,
+            2,
+            [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)],
+        )
+        .expect("stretched quad");
+        assert_eq!((w, h), (4, 4));
+        assert_eq!((min_x, min_y), (0.0, 0.0));
     }
 }

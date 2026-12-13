@@ -3658,6 +3658,31 @@ impl FireCraft {
             Tool::Distort => {
                 if self.selected.is_none() && self.selected_set.is_empty() {
                     self.status = "Select an object to distort".to_string();
+                } else if matches!(
+                    self.selected_object().map(|o| o.kind),
+                    Some(Shape::Bitmap { .. })
+                ) {
+                    if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
+                        let corners = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+                        let corner = corners
+                            .iter()
+                            .enumerate()
+                            .min_by(|(_, a), (_, b)| {
+                                (**a - raw_doc_pos)
+                                    .length_sq()
+                                    .total_cmp(&(**b - raw_doc_pos).length_sq())
+                            })
+                            .map(|(index, _)| index)
+                            .unwrap_or(0);
+                        self.push_undo("Distort Bitmap");
+                        self.drag = Some(Drag {
+                            kind: DragKind::Distort(corner),
+                            start: raw_doc_pos,
+                            current: raw_doc_pos,
+                            orig_bounds: Some((lo, hi)),
+                            path: vec![],
+                        });
+                    }
                 } else {
                     let was_path = matches!(
                         self.selected_object().map(|o| o.kind),
@@ -4665,6 +4690,13 @@ impl FireCraft {
                 };
                 let original = drag.path.clone();
                 drag.current = doc_pos;
+                if matches!(
+                    self.selected_object().map(|o| o.kind),
+                    Some(Shape::Bitmap { .. })
+                ) {
+                    // Bitmaps are warped once on release, not per frame.
+                    return;
+                }
                 let (w, h) = ((hi.x - lo.x).max(1.0), (hi.y - lo.y).max(1.0));
                 let mut quad = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
                 quad[corner.min(3)] = doc_pos;
@@ -4960,6 +4992,49 @@ impl FireCraft {
         let Some(drag) = self.drag.take() else {
             return;
         };
+        // Bitmap distortion is applied once on release: warp the original quad
+        // into the pixels instead of resampling every frame.
+        if let DragKind::Distort(corner) = drag.kind
+            && let Some((lo, _)) = drag.orig_bounds
+            && let Some(index) = self.selected
+            && let Some(obj) = self.selected_object()
+            && let Shape::Bitmap { pixels, size, .. } = &obj.kind
+        {
+            let pixel_size = obj.bitmap_pixel_size().unwrap_or(*size);
+            let w = pixel_size.x.max(1.0) as usize;
+            let h = pixel_size.y.max(1.0) as usize;
+            let scale = Vec2::new(w as f32 / size.x.max(0.01), h as f32 / size.y.max(0.01));
+            let mut quad = [
+                (0.0_f32, 0.0_f32),
+                (w as f32, 0.0),
+                (w as f32, h as f32),
+                (0.0, h as f32),
+            ];
+            let corner_px = (raw_doc_pos - lo) * scale;
+            quad[corner.min(3)] = (corner_px.x, corner_px.y);
+            if let Some((new_pixels, nw, nh, min_x, min_y)) =
+                crate::doc::warp_bitmap_quad(pixels.as_slice(), w, h, quad)
+            {
+                let doc_per_px = Vec2::new(size.x / w as f32, size.y / h as f32);
+                let layer_index = self.selected_layer;
+                if let Some(target) = self
+                    .doc_mut()
+                    .page_mut()
+                    .layers
+                    .get_mut(layer_index)
+                    .and_then(|layer| layer.objects.get_mut(index))
+                {
+                    target.kind = Shape::Bitmap {
+                        at: lo + Vec2::new(min_x, min_y) * doc_per_px,
+                        pixels: new_pixels.into(),
+                        size: Vec2::new(nw as f32 * doc_per_px.x, nh as f32 * doc_per_px.y),
+                        pixel_size: Vec2::new(nw as f32, nh as f32),
+                    };
+                }
+                self.textures.clear();
+            }
+            return;
+        }
         let mut doc_pos = if matches!(drag.kind, DragKind::Paint | DragKind::Lasso) {
             raw_doc_pos
         } else {
