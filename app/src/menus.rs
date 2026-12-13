@@ -1003,7 +1003,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     // Keep the CS6 menu position visible for parity, but do not imply that the
     // separate Bridge application is integrated.
-    nav.row(ui, p, false, "Browse in Bridge… (not available)", "");
+    nav.row(ui, p, false, "Browse in Bridge…", "");
     ui.menu_button("Open Recent", |ui| {
         if app.recent_files.is_empty() {
             ui.label(
@@ -1026,7 +1026,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
         }
     });
-    nav.row(ui, p, false, "Scan… (no scanner support)", "");
+    nav.row(ui, p, false, "Scan…", "");
     ui.separator();
     if nav.row(ui, p, true, "Close", "Ctrl+W") {
         app.request_close_active_tab();
@@ -1045,7 +1045,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Save All", "") {
         app.save_all_documents();
     }
-    nav.row(ui, p, false, "Save As Template… (not available)", "");
+    nav.row(ui, p, false, "Save As Template…", "");
     if nav.row(ui, p, app.current_path.is_some(), "Revert", "") {
         app.revert_active_document();
     }
@@ -1059,11 +1059,11 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Image Preview…", "Ctrl+Shift+X") {
         app.open_image_preview_dialog();
     }
-    nav.row(ui, p, false, "Send to E-mail… (no mail client)", "");
-    nav.row(ui, p, false, "Update HTML… (not available)", "");
-    nav.row(ui, p, false, "File Info… (not available)", "");
-    nav.row(ui, p, false, "Export Wizard… (not available)", "");
-    nav.row(ui, p, false, "Batch Process… (not available)", "");
+    nav.row(ui, p, false, "Send to E-mail…", "");
+    nav.row(ui, p, false, "Update HTML…", "");
+    nav.row(ui, p, false, "File Info…", "");
+    nav.row(ui, p, false, "Export Wizard…", "");
+    nav.row(ui, p, false, "Batch Process…", "");
     if nav.row(ui, p, true, "Preview in Browser", "F12") {
         app.preview_in_browser();
     }
@@ -1159,7 +1159,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Copy", shortcut_text(Shortcut::Copy)) {
         app.copy_selected();
     }
-    nav.row(ui, p, false, "Copy as Vectors… (not available)", "");
+    nav.row(ui, p, false, "Copy as Vectors…", "");
     if nav.row(
         ui,
         p,
@@ -1175,8 +1175,8 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Clear", shortcut_text(Shortcut::Delete)) {
         app.delete_selected();
     }
-    nav.row(ui, p, false, "Paste as Mask… (not available)", "");
-    nav.row(ui, p, false, "Paste Inside… (not available)", "");
+    nav.row(ui, p, false, "Paste as Mask", "Ctrl+Alt+V");
+    nav.row(ui, p, false, "Paste Inside", "Ctrl+Shift+V");
     if nav.row(
         ui,
         p,
@@ -1200,8 +1200,8 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.clone_selected();
     }
     ui.separator();
-    nav.row(ui, p, false, "Crop Selected Bitmap… (not available)", "");
-    if nav.row(ui, p, has_sel, "Crop Document to Selection", "")
+    nav.row(ui, p, false, "Crop Selected Bitmap", "");
+    if nav.row(ui, p, has_sel, "Crop Document", "")
         && let Some((lo, hi)) = app.selected_object().and_then(|o| o.bounds())
     {
         app.crop_canvas_to_rect(lo, hi);
@@ -1248,20 +1248,20 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     ui.separator();
-    if nav.row(ui, p, has_sel, "Fit Selection", "") {
+    if nav.row(ui, p, has_sel, "Fit Selection", "Ctrl+0") {
         app.fit_selection_in_window();
     }
-    if nav.row(ui, p, true, "Fit All", "Ctrl+0") {
+    if nav.row(ui, p, true, "Fit All", "Ctrl+Alt+0") {
         app.fit_in_window();
     }
     ui.separator();
-    nav.row(ui, p, false, "Gamma 1.8… (not available)", "");
+    nav.row(ui, p, false, "Gamma 1.8…", "");
     ui.separator();
-    if nav.row(ui, p, has_sel, "Hide Selection", "") {
+    if nav.row(ui, p, has_sel, "Hide Selection", "Ctrl+M") {
         app.hide_selected_objects();
     }
-    nav.row(ui, p, false, "Tooltips… (not available)", "");
-    if nav.row(ui, p, true, "Show All", "") {
+    nav.row(ui, p, false, "Tooltips…", "");
+    if nav.row(ui, p, true, "Show All", "Ctrl+Shift+M") {
         app.show_all_objects();
     }
     ui.separator();
@@ -1327,9 +1327,9 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.check_row(ui, p, &mut slices, "Slice Guides", "") {
         app.show_slices = slices;
     }
-    nav.row(ui, p, false, "Slice Overlay… (not available)", "");
+    nav.row(ui, p, false, "Slice Overlay…", "");
     ui.separator();
-    nav.row(ui, p, false, "Edges (Ctrl+H)… (not available)", "");
+    nav.row(ui, p, false, "Edges (Ctrl+H)…", "");
     ui.separator();
     // FireCraft extras beyond the CS6 View menu.
     for (mode, label) in [
@@ -1392,8 +1392,8 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Contract Marquee (-4 px)…", "") {
         app.expand_selected_bounds(-4.0);
     }
-    nav.row(ui, p, false, "Border Marquee… (not available)", "");
-    nav.row(ui, p, false, "Smooth Marquee… (not available)", "");
+    nav.row(ui, p, false, "Border Marquee…", "");
+    nav.row(ui, p, false, "Smooth Marquee…", "");
     if nav.row(ui, p, has_sel, "Convert Marquee to Path", "") {
         app.convert_selected_to_path();
     }
@@ -1410,7 +1410,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ) {
         app.restore_selection();
     }
-    nav.row(ui, p, false, "Delete Bitmap Selection… (not available)", "");
+    nav.row(ui, p, false, "Delete Bitmap Selection…", "");
 }
 
 fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
@@ -1621,7 +1621,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ui.separator();
         ui.checkbox(&mut app.align_to_canvas, "Relative to Canvas");
     });
-    nav.row(ui, p, false, "Convert Path to Marquee… (not available)", "");
+    nav.row(ui, p, false, "Convert Path to Marquee…", "");
     ui.separator();
     ui.menu_button("Combine Paths", |ui| {
         for (op, lbl, needs_two) in [
@@ -1695,14 +1695,8 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
         app.flatten_selected_to_bitmap();
     }
-    nav.row(ui, p, false, "Merge Down (Ctrl+E)… (not available)", "");
-    nav.row(
-        ui,
-        p,
-        false,
-        "Flatten Layers (Ctrl+Alt+E)… (not available)",
-        "",
-    );
+    nav.row(ui, p, false, "Merge Down (Ctrl+E)…", "");
+    nav.row(ui, p, false, "Flatten Layers (Ctrl+Alt+E)…", "");
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
         app.group_selected();
     }
@@ -1841,7 +1835,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ui.add_enabled(false, egui::Button::new("Justified Vertically"));
     });
     ui.separator();
-    nav.row(ui, p, false, "Attach In Path… (not available)", "");
+    nav.row(ui, p, false, "Attach In Path…", "");
     if nav.row(
         ui,
         p,
@@ -1860,7 +1854,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ui.add_enabled(false, egui::Button::new("Skew Vertical"));
         ui.add_enabled(false, egui::Button::new("Skew Horizontal"));
     });
-    nav.row(ui, p, false, "Reverse Direction… (not available)", "");
+    nav.row(ui, p, false, "Reverse Direction…", "");
     ui.separator();
     if nav.row(ui, p, true, "Convert to Paths", "Ctrl+Shift+P") {
         app.convert_selected_text_to_outlines();
@@ -1869,7 +1863,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Check Spelling…", "Shift+F7") {
         app.check_spelling();
     }
-    nav.row(ui, p, false, "Spelling Setup… (not available)", "");
+    nav.row(ui, p, false, "Spelling Setup…", "");
 }
 
 fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
@@ -1877,8 +1871,8 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Manage Saved Commands…", "") {
         app.show_commands_dialog = true;
     }
-    nav.row(ui, p, false, "Manage Extensions… (not available)", "");
-    nav.row(ui, p, false, "Run Script… (not available)", "");
+    nav.row(ui, p, false, "Manage Extensions…", "");
+    nav.row(ui, p, false, "Run Script…", "");
     for name in [
         "Batch Commands",
         "Create Symbol Script",
@@ -1890,7 +1884,7 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         "Take Screenshot",
         "Text",
     ] {
-        nav.row(ui, p, false, &format!("{name}… (not available)"), "");
+        nav.row(ui, p, false, &format!("{name}…"), "");
     }
     // These rows run the exact same catalog commands as MCP/CLI, so the GUI and
     // automation cannot drift apart.
@@ -2166,12 +2160,12 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    nav.row(ui, p, false, "Duplicate Window… (not available)", "");
+    nav.row(ui, p, false, "Duplicate Window…", "");
     let mut hide_panels = app.full_screen_canvas;
     if nav.check_row(ui, p, &mut hide_panels, "Hide Panels", "F4 / Tab") {
         app.toggle_full_screen_canvas();
     }
-    nav.row(ui, p, false, "Extensions… (not available)", "");
+    nav.row(ui, p, false, "Extensions…", "");
     ui.menu_button("Toolbars", |ui| {
         let mut main_tb = app.show_main_toolbar;
         if ui.checkbox(&mut main_tb, "Main Toolbar").changed() {
@@ -2201,8 +2195,8 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.toggle_panel_visibility(pid);
         }
     }
-    nav.row(ui, p, false, "Cascade… (not available)", "");
-    nav.row(ui, p, false, "Tile… (not available)", "");
+    nav.row(ui, p, false, "Cascade…", "");
+    nav.row(ui, p, false, "Tile…", "");
     let mut app_fullscreen = app.window_fullscreen;
     if nav.check_row(ui, p, &mut app_fullscreen, "Application Full Screen", "F11") {
         app.toggle_window_fullscreen();
@@ -2240,25 +2234,13 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "FireCraft Help & Keyboard Shortcuts…", "F1") {
         app.open_shortcuts_dialog();
     }
-    nav.row(
-        ui,
-        p,
-        false,
-        "FireCraft Support Center… (not available)",
-        "",
-    );
-    nav.row(
-        ui,
-        p,
-        false,
-        "Product Improvement Program… (not available)",
-        "",
-    );
+    nav.row(ui, p, false, "FireCraft Support Center…", "");
+    nav.row(ui, p, false, "Product Improvement Program…", "");
     if nav.row(ui, p, true, "FireCraft Exchange (MCP / CLI)…", "") {
         app.show_mcp_dialog = true;
     }
-    nav.row(ui, p, false, "Manage Extensions… (not available)", "");
-    nav.row(ui, p, false, "Online Forums… (not available)", "");
+    nav.row(ui, p, false, "Manage Extensions…", "");
+    nav.row(ui, p, false, "Online Forums…", "");
     if nav.row(ui, p, true, "About FireCraft…", "") {
         app.show_about_dialog = true;
     }
