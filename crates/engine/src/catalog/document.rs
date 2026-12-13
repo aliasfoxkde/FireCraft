@@ -1723,6 +1723,7 @@ mod document_tests {
                     name: None,
                     animation: None,
                     custom_data: std::collections::BTreeMap::new(),
+                    effects: Vec::new(),
                 }));
         {
             let cell = &mut document.pages[0].layers.layers[0].cells[0];

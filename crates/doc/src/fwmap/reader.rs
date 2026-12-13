@@ -2504,6 +2504,7 @@ impl Reader {
         let (mut number, mut locked, mut name) = (None, None, None);
         let mut transform: Option<Affine> = None;
         let mut custom_data = std::collections::BTreeMap::new();
+        let mut effects = Vec::new();
         // The animation family: presence keyed on `ANNi`; the optional
         // tail (`ANRi`/`ASOi`/`AEOi`) only models when the anchor is
         // present, so a stray tail node rides the bag.
@@ -2534,6 +2535,10 @@ impl Reader {
                 b"ANRi" => self.slot_i64(child, path, i, &mut rotation)?,
                 b"ASOi" => self.slot_i64(child, path, i, &mut start_opacity)?,
                 b"AEOi" => self.slot_i64(child, path, i, &mut end_opacity)?,
+                b"EFLv" => {
+                    let eflv_path = format!("{path}/EFLv[{}]", effects.len());
+                    effects.push(self.read_effect(child, &eflv_path)?);
+                }
                 b"MTXv" => {
                     if transform.is_none() {
                         let mtxv_path = format!("{path}/MTXv");
@@ -2573,6 +2578,7 @@ impl Reader {
             name,
             animation,
             custom_data,
+            effects,
         })))
     }
 

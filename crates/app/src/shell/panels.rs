@@ -1544,7 +1544,7 @@ impl Shell {
             }
             Some(ObjectData::SymbolInstance(instance)) => {
                 self.symbol_instance_properties(ui, id, &instance);
-                None
+                Some(instance.effects)
             }
             Some(ObjectData::Group(group)) => {
                 self.group_properties(ui, id, &group);

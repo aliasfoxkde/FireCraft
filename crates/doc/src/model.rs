@@ -1471,6 +1471,11 @@ pub struct SymbolInstanceObject {
     /// re-derivation keeps its parameter array (the corpus's
     /// `customData["currentValues"]`, JSON-marshalled) here.
     pub custom_data: std::collections::BTreeMap<String, String>,
+    /// `EFLv`* — live effects applied to the instance. Empty when the
+    /// file carries none, and no node is emitted then, so existing
+    /// documents round-trip byte-identically.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub effects: Vec<Effect>,
 }
 
 #[cfg(test)]

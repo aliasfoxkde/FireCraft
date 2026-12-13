@@ -100,6 +100,7 @@ pub(crate) fn with_effects<R>(
         ObjectData::Text(text) => Some(edit(&mut text.effects)),
         ObjectData::Group(group) => Some(edit(&mut group.effects)),
         ObjectData::Image(image) => Some(edit(&mut image.effects)),
+        ObjectData::SymbolInstance(instance) => Some(edit(&mut instance.effects)),
         _ => None,
     }
 }
@@ -454,6 +455,7 @@ fn object_effects_len(object: &ObjectData) -> Option<usize> {
         ObjectData::Text(text) => Some(text.effects.len()),
         ObjectData::Group(group) => Some(group.effects.len()),
         ObjectData::Image(image) => Some(image.effects.len()),
+        ObjectData::SymbolInstance(instance) => Some(instance.effects.len()),
         _ => None,
     }
 }

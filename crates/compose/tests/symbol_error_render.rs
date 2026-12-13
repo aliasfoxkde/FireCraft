@@ -116,6 +116,7 @@ fn instance(number: i64, transform: vello_cpu::kurbo::Affine) -> ObjectData {
         name: None,
         animation: None,
         custom_data: Default::default(),
+        effects: Vec::new(),
     })
 }
 

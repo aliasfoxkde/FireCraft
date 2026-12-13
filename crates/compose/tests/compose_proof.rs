@@ -1093,6 +1093,7 @@ fn instance(
         name: None,
         animation,
         custom_data: std::collections::BTreeMap::new(),
+        effects: Vec::new(),
     }
 }
 
@@ -1126,6 +1127,26 @@ fn red_dot_document() -> (Document, doc::ObjectId) {
         None,
     )));
     (doc, placement)
+}
+
+/// An instance's own `EFLv` stack filters its rendered definition,
+/// exactly as a group's filters filter the group's composite.
+#[test]
+fn instance_effects_filter_the_rendered_definition() {
+    let (mut doc, placement) = red_dot_document();
+    let ObjectData::SymbolInstance(instance) = doc.registry.get_mut(placement).expect("instance")
+    else {
+        panic!("placed an instance");
+    };
+    instance.effects = vec![effect("invert", &[("EffectMoaID", GUID_INVERT)])];
+    doc.pages
+        .push(page(4.0, 4.0, vec![layer(vec![cell(vec![placement])])]));
+    let render = render(&doc, 0, 0).expect("render");
+    assert_eq!(
+        pixel(&render, 0, 0),
+        [0, 255, 255, 255],
+        "invert(red) through the instance's effect stack"
+    );
 }
 
 #[test]

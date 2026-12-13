@@ -477,6 +477,7 @@ fn random_symbol_instance(rng: &mut FuzzRng) -> ObjectData {
         name: None,
         animation,
         custom_data: std::collections::BTreeMap::new(),
+        effects: Vec::new(),
     })
 }
 

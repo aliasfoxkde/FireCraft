@@ -892,6 +892,7 @@ fn slices_and_symbol_instances_export_notes_not_elements() {
                 name: None,
                 animation: None,
                 custom_data: Default::default(),
+                effects: Vec::new(),
             }));
     document.pages[0].layers.layers[0].cells[0].elements = vec![slice, instance];
     let (_, report) = encode(&document);

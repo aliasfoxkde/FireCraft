@@ -216,7 +216,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | Symbol instance | definition, symbol number, type, placed-at, Edit/Break Apart, per-state counts, nine-slice guides | all present | **implemented** | `S/panels.rs::symbol_instance_properties` | — |
 | Slice / hotspot | link, alt text, type, name, frame geometry | all present in the inspector; the link fields are the *same editor* the **URL** panel renders, so the two cannot disagree | **implemented** | `S/panels.rs::slice_properties`, `S/panels_web.rs::slice_link_editor` | — |
 | Group | member list, enter-group | member list with enter-group (clicking a member row selects that child), display controls, geometry | **yes** | `S/panels.rs::group_properties` | 22.4 |
-| Effects list | per-effect rows with per-parameter fields, removable, addable | present for path, text, **group and bitmap**; **not** for instances (the function returns early) | **partial** | `S/panels.rs::filter_panel`, `S/panels.rs::filter_param_rows` | 22.4 |
+| Effects list | per-effect rows with per-parameter fields, removable, addable | present for path, text, group, bitmap and symbol instances: the instance's own `EFLv` spine is modeled, decoded, filtered at render and edited by the `filter.*` verbs | **implemented** | `S/panels.rs::filter_panel`, `S/panels.rs::filter_param_rows`, `D/model.rs::SymbolInstanceObject` | 22.4 |
 
 ---
 

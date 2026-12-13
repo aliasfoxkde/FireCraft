@@ -1652,7 +1652,18 @@ fn render_instance(
     offscreen.flush();
     let mut pixmap = Pixmap::new(walk.canvas.0, walk.canvas.1);
     offscreen.render(pixmap.as_mut(), &mut Resources::new());
-    let base = pixmap.data_as_u8_slice().to_vec();
+    let mut base = pixmap.data_as_u8_slice().to_vec();
+
+    // The instance's own live effects see its artwork before the
+    // animation transform and opacity, as a group's do.
+    let plan = effects::plan(&instance.effects);
+    if !plan.ops.is_empty() {
+        let key = crate::cache::hash_pixels(&base, walk.canvas, &plan);
+        base = match walk.cache.get(key).map(|entry| entry.pixels.clone()) {
+            Some(pixels) => pixels,
+            None => apply_filtered(base, walk.canvas, &plan, key, walk.cache)?,
+        };
+    }
 
     let (transform, opacity) = animation_at(instance, walk.frame - placed_at);
     match &definition.nine_slice {

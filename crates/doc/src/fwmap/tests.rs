@@ -370,6 +370,11 @@ fn sample_document() -> Document {
                 end_opacity: Some(900),
             }),
             custom_data: std::collections::BTreeMap::new(),
+            effects: vec![Effect {
+                category: "Shadow and Glow".into(),
+                internal_name: "dropShadow".into(),
+                properties: Vec::new(),
+            }],
         }));
     let layer = Layer {
         name: "Layer 1".into(),
@@ -1901,6 +1906,7 @@ fn model_structs_are_fully_constructed() {
         name: None,
         animation: None,
         custom_data: std::collections::BTreeMap::new(),
+        effects: Vec::new(),
     };
 }
 

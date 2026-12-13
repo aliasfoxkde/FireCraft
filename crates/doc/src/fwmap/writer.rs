@@ -1472,6 +1472,7 @@ impl Writer<'_> {
                 mapped.push(n_i(*b"AEOi", opacity));
             }
         }
+        mapped.extend(self.write_effects(&object.effects, path)?);
         let children = self.splice_container(mapped, path);
         Ok(n_kids(*b"ALSv", children))
     }

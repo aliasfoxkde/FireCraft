@@ -425,6 +425,7 @@ impl TypedCommand for CreateSymbol {
                 name: None,
                 animation: None,
                 custom_data: std::collections::BTreeMap::new(),
+                effects: Vec::new(),
             }));
         let placed = match anchor {
             Some(Owner::Cell {
@@ -552,6 +553,7 @@ impl TypedCommand for CreateInstance {
                 name: payload.name.clone(),
                 animation: None,
                 custom_data: std::collections::BTreeMap::new(),
+                effects: Vec::new(),
             }));
         let placed = attach_cell(
             document,
@@ -2389,6 +2391,7 @@ impl TypedCommand for Tween {
                         name: None,
                         animation: None,
                         custom_data: instances[0].custom_data.clone(),
+                        effects: Vec::new(),
                     }));
             minted.push(instance);
             if payload.distribute {
@@ -2745,6 +2748,7 @@ mod tests {
                 name: None,
                 animation: None,
                 custom_data: std::collections::BTreeMap::new(),
+                effects: Vec::new(),
             }));
         document.pages[0].layers.layers[0].cells[0].elements = vec![instance, ids[1]];
         let original = serde_json::to_vec(&document).unwrap();
@@ -2849,6 +2853,7 @@ mod tests {
                 name: None,
                 animation: None,
                 custom_data: std::collections::BTreeMap::new(),
+                effects: Vec::new(),
             }));
         document.pages[0].layers.layers[0].cells[0].elements = vec![instance];
         let original = serde_json::to_vec(&document).unwrap();
@@ -2913,6 +2918,7 @@ mod tests {
                 name: None,
                 animation: None,
                 custom_data: std::collections::BTreeMap::new(),
+                effects: Vec::new(),
             }));
         document.pages[0].layers.layers[0].cells[0]
             .elements
@@ -3432,6 +3438,7 @@ mod tests {
                 name: None,
                 animation: None,
                 custom_data: std::collections::BTreeMap::new(),
+                effects: Vec::new(),
             }));
         document.pages[0].layers.layers[0].cells[0]
             .elements
