@@ -699,6 +699,9 @@ pub struct Snapshot {
     pub layers: Vec<Layer>,
     pub width: f32,
     pub height: f32,
+    /// Whole page list, captured only for structural page edits (add, delete,
+    /// duplicate). Regular object edits leave this `None` so they stay cheap.
+    pub pages: Option<Vec<Page>>,
 }
 
 impl Document {
@@ -709,10 +712,29 @@ impl Document {
             layers: self.page().layers.clone(),
             width: self.page().width,
             height: self.page().height,
+            pages: None,
+        }
+    }
+
+    /// Captures the whole page list so structural page edits can be undone;
+    /// regular edits use [`Self::snapshot`] and stay single-page.
+    pub fn snapshot_all_pages(&self, label: &str) -> Snapshot {
+        Snapshot {
+            pages: Some(self.pages.clone()),
+            ..self.snapshot(label)
         }
     }
 
     pub fn restore(&mut self, snap: &Snapshot) {
+        if let Some(pages) = &snap.pages {
+            self.pages = pages.clone();
+            let idx = snap.page.min(self.pages.len().saturating_sub(1));
+            self.current_page = idx;
+            self.width = self.pages[idx].width;
+            self.height = self.pages[idx].height;
+            self.dirty = true;
+            return;
+        }
         if self.pages.is_empty() {
             return;
         }

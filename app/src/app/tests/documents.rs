@@ -666,6 +666,26 @@ fn deleting_a_state_keeps_at_least_one_and_reselects() {
 }
 
 #[test]
+fn page_duplicate_and_delete_are_undoable() {
+    let mut app = FireCraft::new(None);
+    let initial = app.doc().pages.len();
+
+    app.duplicate_page(0);
+    assert_eq!(app.doc().pages.len(), initial + 1);
+    app.undo_action();
+    assert_eq!(app.doc().pages.len(), initial, "duplicate must be undoable");
+
+    app.add_page();
+    let after_add = app.doc().pages.len();
+    app.delete_page(app.doc().current_page);
+    assert_eq!(app.doc().pages.len(), after_add - 1);
+    app.undo_action();
+    assert_eq!(app.doc().pages.len(), after_add, "delete must be undoable");
+    app.undo_action();
+    assert_eq!(app.doc().pages.len(), initial, "add must be undoable");
+}
+
+#[test]
 fn nine_slice_splits_preserve_corners_and_clamp() {
     let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
     assert!((x[1] - 0.1).abs() < 1e-4);

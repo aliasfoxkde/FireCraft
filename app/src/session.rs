@@ -63,6 +63,17 @@ impl DocumentSession {
             return;
         }
         let snap = self.doc.snapshot(label);
+        self.record(snap);
+    }
+
+    /// Captures the whole page list - for structural page edits (add, delete,
+    /// duplicate), which a single-page snapshot cannot undo.
+    pub fn push_undo_all_pages(&mut self, label: &str) {
+        let snap = self.doc.snapshot_all_pages(label);
+        self.record(snap);
+    }
+
+    fn record(&mut self, snap: Snapshot) {
         self.undo.push(snap);
         if self.undo.len() > constants::UNDO_LIMIT {
             self.undo.remove(0);

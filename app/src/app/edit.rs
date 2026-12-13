@@ -9,6 +9,12 @@ impl FireCraft {
         self.session_mut().push_undo_coalesced(label, coalesce);
     }
 
+    /// Records an undo step that captures the whole page list - use it for
+    /// structural page edits (add, delete, duplicate).
+    pub fn push_undo_all_pages(&mut self, label: &str) {
+        self.session_mut().push_undo_all_pages(label);
+    }
+
     pub fn undo_action(&mut self) {
         if let Some(label) = self.session_mut().step_undo() {
             self.textures.clear();

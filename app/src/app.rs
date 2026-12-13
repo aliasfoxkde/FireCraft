@@ -6110,8 +6110,36 @@ impl FireCraft {
         self.status = format!("Added sublayer under {parent_name}");
     }
 
+    /// Duplicates a page and selects the copy.
+    pub fn duplicate_page(&mut self, index: usize) {
+        if index >= self.doc().pages.len() {
+            return;
+        }
+        self.push_undo_all_pages("Duplicate Page");
+        let page = self.doc().pages[index].clone();
+        let mut copy = page.clone();
+        copy.name = format!("{} copy", page.name);
+        self.doc_mut().pages.insert(index + 1, copy);
+        self.doc_mut().current_page = index + 1;
+        self.status = format!("Duplicated page {}", index + 1);
+    }
+
+    /// Deletes a page unless it is the last one, then selects the nearest.
+    pub fn delete_page(&mut self, index: usize) {
+        let count = self.doc().pages.len();
+        if count <= 1 || index >= count {
+            self.status = "Cannot delete the last page".to_string();
+            return;
+        }
+        self.push_undo_all_pages("Delete Page");
+        self.doc_mut().pages.remove(index);
+        let remaining = self.doc().pages.len();
+        self.doc_mut().current_page = index.min(remaining - 1);
+        self.status = format!("Deleted page {}", index + 1);
+    }
+
     pub fn add_page(&mut self) {
-        self.push_undo("New Page");
+        self.push_undo_all_pages("New Page");
         let (w, h) = (self.doc().page().width, self.doc().page().height);
         let n = self.doc().pages.len() + 1;
         self.doc_mut()
