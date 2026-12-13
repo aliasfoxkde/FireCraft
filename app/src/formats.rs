@@ -498,10 +498,40 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
                 (hi.y - lo.y).max(0.0)
             )
         }
-        Shape::Bitmap { at, size, .. } => format!(
-            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#cccccc\" stroke=\"#666666\"/>",
-            at.x, at.y, size.x, size.y
-        ),
+        Shape::Bitmap {
+            at,
+            pixels,
+            size,
+            pixel_size,
+        } => {
+            use image::ImageEncoder as _;
+            let width = pixel_size.x.round().max(1.0) as u32;
+            let height = pixel_size.y.round().max(1.0) as u32;
+            let expected = width as usize * height as usize * 4;
+            let mut png_bytes = Vec::new();
+            let encoded = pixels.len() >= expected
+                && image::codecs::png::PngEncoder::new(&mut png_bytes)
+                    .write_image(
+                        &pixels[..expected],
+                        width,
+                        height,
+                        image::ExtendedColorType::Rgba8,
+                    )
+                    .is_ok();
+            if encoded {
+                let data =
+                    base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &png_bytes);
+                format!(
+                    "<image x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" href=\"data:image/png;base64,{data}\"/>",
+                    at.x, at.y, size.x, size.y
+                )
+            } else {
+                format!(
+                    "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#cccccc\" stroke=\"#666666\"/>",
+                    at.x, at.y, size.x, size.y
+                )
+            }
+        }
         Shape::Slice { .. } | Shape::SymbolInstance { .. } => String::new(),
         Shape::Group { children } => {
             let mask = obj.effects.iter().find_map(|effect| match effect {
@@ -1934,5 +1964,26 @@ mod svg_effect_tests {
         // A disabled effect is not exported.
         let mut id = 0;
         assert!(!obj_to_svg(&rect_with_shadow(false), &mut id).contains("feDropShadow"));
+    }
+
+    #[test]
+    fn svg_export_embeds_bitmap_pixels() {
+        let obj = Obj::new(
+            Shape::Bitmap {
+                at: Vec2::ZERO,
+                pixels: vec![
+                    255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255,
+                ]
+                .into(),
+                size: Vec2::new(2.0, 2.0),
+                pixel_size: Vec2::new(2.0, 2.0),
+            },
+            None,
+            None,
+        );
+        let mut id = 0;
+        let svg = obj_to_svg(&obj, &mut id);
+        assert!(svg.contains("data:image/png;base64,"), "svg was {svg}");
+        assert!(svg.starts_with("<image"), "svg was {svg}");
     }
 }
