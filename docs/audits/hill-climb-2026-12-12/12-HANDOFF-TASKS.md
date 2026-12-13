@@ -92,7 +92,7 @@ quote. Items without the marker were requested in the visible thread.
 | Text-on-path design | DONE | `11-TEXT-ON-PATH-DESIGN.md` |
 | Command-authority review | DONE | `07-COMMAND-AUTHORITY.md` |
 | Branch/PR/issue consolidation plan | DONE | `06-BRANCH-PR-ISSUE-CONSOLIDATION-PLAN.md` |
-| AI endpoint settings design | PARTIAL | `05-ai-endpoint-settings-design.md`. Implemented: model discovery (URL, parsing, cache) with a "Get models" button and model combo in the AI settings dialog. Remaining: provider presets and API-style detection, Anthropic Messages request path, response parsing per style, persistence of endpoint/style/model, CORS diagnostics. |
+| AI endpoint settings design | PARTIAL | `05-ai-endpoint-settings-design.md`. Implemented: model discovery (URL, parsing, cache) with a "Get models" button and combo; provider-aware request building (`build_chat_request` for OpenAI Chat Completions and Anthropic Messages, incl. headers and bodies) wired into the chat request path; reply parsing for both shapes (`extract_reply`); draft/Cancel semantics already existed. Tests: `chat_requests_follow_each_provider_dialect`, `replies_parse_from_both_provider_shapes`, `ai_reply_parsing_handles_provider_shapes`. Remaining: provider preset chips and API-style override in the dialog, persistence of endpoint/style/model, CORS diagnostics. |
 
 ### Phase 2 - Core fixes
 

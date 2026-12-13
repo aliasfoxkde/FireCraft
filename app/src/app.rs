@@ -7257,34 +7257,25 @@ impl FireCraft {
         } else {
             format!("{prompt}\n\nEditor context:\n{context}")
         };
-        let payload = format!(
-            "{{\"model\":{},\"messages\":[{{\"role\":\"system\",\"content\":{}}},{{\"role\":\"user\",\"content\":{}}}]}}",
-            json_escape(&model),
-            json_escape(
-                "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document."
-            ),
-            json_escape(&user_content)
+        let style = crate::ai_models::detect_api_style(&base);
+        let request = crate::ai_models::build_chat_request(
+            style,
+            &base,
+            &key,
+            &model,
+            "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.",
+            &user_content,
         );
-        let url = format!("{base}/chat/completions");
         let (tx, rx) = std::sync::mpsc::channel();
         self.ai_rx = Some(rx);
         self.ai_status = "Requesting response…".to_string();
         std::thread::spawn(move || {
             let mut cmd = std::process::Command::new("curl");
-            cmd.args([
-                "-sS",
-                "--max-time",
-                "90",
-                "-X",
-                "POST",
-                &url,
-                "-H",
-                "Content-Type: application/json",
-                "-H",
-                &format!("Authorization: Bearer {key}"),
-                "--data-raw",
-                &payload,
-            ]);
+            cmd.args(["-sS", "--max-time", "90", "-X", "POST", &request.url]);
+            for (name, value) in &request.headers {
+                cmd.args(["-H", &format!("{name}: {value}")]);
+            }
+            cmd.args(["--data-raw", &request.body]);
             #[cfg(target_os = "windows")]
             {
                 use std::os::windows::process::CommandExt;
@@ -7295,7 +7286,7 @@ impl FireCraft {
                 Ok(out) => {
                     let body = String::from_utf8_lossy(&out.stdout).to_string();
                     if out.status.success() {
-                        match ai_extract_content(&body) {
+                        match crate::ai_models::extract_reply(style, &body) {
                             Some(text) if !text.trim().is_empty() => Ok(text),
                             _ => Err(format!(
                                 "Provider returned no assistant message. Response: {}",
@@ -7559,24 +7550,6 @@ impl eframe::App for FireCraft {
     }
 }
 
-fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
 fn resample_rgba_bilinear(
     src: &[u8],
     src_w: usize,
@@ -7610,84 +7583,6 @@ fn resample_rgba_bilinear(
         }
     }
     out
-}
-
-fn json_unescape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
-        }
-        match chars.next() {
-            Some('n') => out.push('\n'),
-            Some('r') => out.push('\r'),
-            Some('t') => out.push('\t'),
-            Some('b') => out.push('\u{8}'),
-            Some('f') => out.push('\u{c}'),
-            Some('"') => out.push('"'),
-            Some('\\') => out.push('\\'),
-            Some('/') => out.push('/'),
-            Some('u') => {
-                let hex: String = chars.by_ref().take(4).collect();
-                if let Ok(code) = u32::from_str_radix(&hex, 16)
-                    && let Some(ch) = char::from_u32(code)
-                {
-                    out.push(ch);
-                }
-            }
-            Some(other) => out.push(other),
-            None => break,
-        }
-    }
-    out
-}
-
-/// Pulls the first non-empty assistant `content` string out of an OpenAI-compatible response.
-fn ai_extract_content(json: &str) -> Option<String> {
-    let mut search_from = 0;
-    while let Some(rel) = json[search_from..].find("\"content\"") {
-        let mut i = search_from + rel + "\"content\"".len();
-        let bytes = json.as_bytes();
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() || bytes[i] != b':' {
-            search_from = i;
-            continue;
-        }
-        i += 1;
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() || bytes[i] != b'"' {
-            search_from = i;
-            continue;
-        }
-        i += 1;
-        let start = i;
-        let mut escaped = false;
-        while i < bytes.len() {
-            let b = bytes[i];
-            if b == b'"' && !escaped {
-                break;
-            }
-            escaped = b == b'\\' && !escaped;
-            if b != b'\\' {
-                escaped = false;
-            }
-            i += 1;
-        }
-        if i <= bytes.len() {
-            let text = json_unescape(&json[start..i]);
-            if !text.trim().is_empty() {
-                return Some(text);
-            }
-        }
-        search_from = i.saturating_add(1).min(json.len());
-    }
-    None
 }
 
 #[cfg(not(target_arch = "wasm32"))]

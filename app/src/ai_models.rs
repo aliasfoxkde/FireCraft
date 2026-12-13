@@ -86,6 +86,103 @@ impl ModelDiscoveryCache {
     }
 }
 
+/// Which request dialect an endpoint speaks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AiApiStyle {
+    OpenAiCompatible,
+    AnthropicMessages,
+}
+
+/// Anthropic's own host speaks the Messages API; everything else is treated
+/// as OpenAI-compatible.
+pub fn detect_api_style(base_url: &str) -> AiApiStyle {
+    if base_url.contains("anthropic") {
+        AiApiStyle::AnthropicMessages
+    } else {
+        AiApiStyle::OpenAiCompatible
+    }
+}
+
+/// A fully constructed chat request: URL, headers and JSON body.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiChatRequest {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: String,
+}
+
+/// Builds the chat request for `style`. OpenAI-compatible:
+/// `POST {base}/chat/completions` with `Authorization: Bearer`. Anthropic:
+/// `POST {base}/v1/messages` with `x-api-key` and `anthropic-version`.
+pub fn build_chat_request(
+    style: AiApiStyle,
+    base_url: &str,
+    key: &str,
+    model: &str,
+    system: &str,
+    user: &str,
+) -> AiChatRequest {
+    let base = base_url.trim().trim_end_matches('/');
+    match style {
+        AiApiStyle::OpenAiCompatible => AiChatRequest {
+            url: format!("{base}/chat/completions"),
+            headers: vec![
+                ("Content-Type".to_string(), "application/json".to_string()),
+                ("Authorization".to_string(), format!("Bearer {key}")),
+            ],
+            body: serde_json::json!({
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+            })
+            .to_string(),
+        },
+        AiApiStyle::AnthropicMessages => AiChatRequest {
+            url: format!("{base}/v1/messages"),
+            headers: vec![
+                ("Content-Type".to_string(), "application/json".to_string()),
+                ("x-api-key".to_string(), key.to_string()),
+                ("anthropic-version".to_string(), "2023-06-01".to_string()),
+            ],
+            body: serde_json::json!({
+                "model": model,
+                "max_tokens": 1024,
+                "system": system,
+                "messages": [{"role": "user", "content": user}],
+            })
+            .to_string(),
+        },
+    }
+}
+
+/// Pulls the assistant text out of either provider's response shape.
+pub fn extract_reply(style: AiApiStyle, json: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(json).ok()?;
+    match style {
+        AiApiStyle::OpenAiCompatible => value
+            .get("choices")?
+            .get(0)?
+            .get("message")?
+            .get("content")?
+            .as_str()
+            .map(str::to_owned),
+        AiApiStyle::AnthropicMessages => {
+            let blocks = value.get("content")?.as_array()?;
+            let text: Vec<&str> = blocks
+                .iter()
+                .filter_map(|block| block.get("text").and_then(|text| text.as_str()))
+                .collect();
+            if text.is_empty() {
+                None
+            } else {
+                Some(text.join(""))
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +241,87 @@ mod tests {
         assert_eq!(parse_models_response(&json).unwrap().len(), MAX_MODELS);
         let dup = r#"{"data":[{"id":"x"},{"id":"x"}]}"#;
         assert_eq!(parse_models_response(dup).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn chat_requests_follow_each_provider_dialect() {
+        let openai = build_chat_request(
+            AiApiStyle::OpenAiCompatible,
+            "http://localhost:1234/v1/",
+            "sk-1",
+            "gpt-x",
+            "sys",
+            "hello",
+        );
+        assert_eq!(openai.url, "http://localhost:1234/v1/chat/completions");
+        assert!(
+            openai
+                .headers
+                .contains(&("Authorization".to_string(), "Bearer sk-1".to_string()))
+        );
+        let body: serde_json::Value = serde_json::from_str(&openai.body).unwrap();
+        assert_eq!(body["messages"][1]["content"], "hello");
+        assert_eq!(body["model"], "gpt-x");
+
+        let anthropic = build_chat_request(
+            AiApiStyle::AnthropicMessages,
+            "https://api.anthropic.com",
+            "ak-1",
+            "claude-x",
+            "sys",
+            "hello",
+        );
+        assert_eq!(anthropic.url, "https://api.anthropic.com/v1/messages");
+        assert!(
+            anthropic
+                .headers
+                .contains(&("x-api-key".to_string(), "ak-1".to_string()))
+        );
+        assert!(
+            anthropic
+                .headers
+                .iter()
+                .any(|(name, _)| name == "anthropic-version")
+        );
+        let body: serde_json::Value = serde_json::from_str(&anthropic.body).unwrap();
+        assert_eq!(body["max_tokens"], 1024);
+        assert_eq!(body["system"], "sys");
+        assert_eq!(body["messages"][0]["content"], "hello");
+        assert_eq!(
+            detect_api_style("https://api.anthropic.com"),
+            AiApiStyle::AnthropicMessages
+        );
+        assert_eq!(
+            detect_api_style("http://localhost:11434/v1"),
+            AiApiStyle::OpenAiCompatible
+        );
+    }
+
+    #[test]
+    fn replies_parse_from_both_provider_shapes() {
+        let openai = r#"{"choices":[{"message":{"role":"assistant","content":"hi there"}}]}"#;
+        assert_eq!(
+            extract_reply(AiApiStyle::OpenAiCompatible, openai).as_deref(),
+            Some("hi there")
+        );
+        let anthropic =
+            r#"{"content":[{"type":"text","text":"part one "},{"type":"text","text":"part two"}]}"#;
+        assert_eq!(
+            extract_reply(AiApiStyle::AnthropicMessages, anthropic).as_deref(),
+            Some("part one part two")
+        );
+        // Provider error objects and junk yield no reply.
+        assert_eq!(
+            extract_reply(
+                AiApiStyle::OpenAiCompatible,
+                r#"{"error":{"message":"bad key"}}"#
+            ),
+            None
+        );
+        assert_eq!(
+            extract_reply(AiApiStyle::AnthropicMessages, "not json"),
+            None
+        );
     }
 
     #[test]
