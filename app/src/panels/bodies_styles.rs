@@ -77,13 +77,13 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("styles_panel_scroll")
-                .max_height((ui.available_height() - 4.0).clamp(48.0, 180.0))
+                .max_height((ui.available_height() - 4.0).clamp(48.0, 320.0))
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                         for (idx, preset) in styles.iter().enumerate() {
                             let (rect, resp) =
-                                ui.allocate_exact_size(Vec2::new(42.0, 34.0), Sense::click());
+                                ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
                             let painter = ui.painter();
                             let is_sel = app.selected_style_idx == Some(idx);
 
