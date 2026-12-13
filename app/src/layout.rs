@@ -23,6 +23,7 @@ const DOCKED_TOOLS_OUTER_WIDTH: f32 = 76.0;
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
     app.ctx = ctx.clone();
+    app.sync_system_theme();
     app.frames = app.frames.saturating_add(1);
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {

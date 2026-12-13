@@ -844,6 +844,10 @@ pub struct FireCraft {
 
 impl FireCraft {
     pub fn new(screenshot_path: Option<String>) -> Self {
+        // Fresh sessions follow the OS (System Theme): light where the system
+        // is light, CS6 Charcoal where it is dark. CS6 Classic Light, CS6
+        // Charcoal Dark and Custom stay one click away in the header/Window
+        // menu, and a persisted choice always wins over this default.
         let theme_mode = ThemeMode::System;
         let custom_palette = theme::DARK;
         let palette = theme::resolve(theme_mode, &custom_palette);
@@ -2758,6 +2762,7 @@ impl FireCraft {
     }
 
     pub fn reset_application_data(&mut self) {
+        self.set_theme(ThemeMode::System);
         self.set_api_access_enabled(false);
         let clear_res = crate::persistence::clear_stored_data();
         let sid = self.allocate_session_id();
@@ -7562,6 +7567,22 @@ impl FireCraft {
             .as_deref()
             .unwrap_or("https://github.com/aliasfoxkde/FireCraft/releases/latest");
         self.open_external_url(url);
+    }
+
+    /// Keep System Theme tracking the OS while the app runs: egui
+    /// reports the OS light/dark mode live (including in the browser, where
+    /// the registry read cannot work), so re-resolve whenever it flips.
+    pub fn sync_system_theme(&mut self) {
+        if self.theme_mode != ThemeMode::System {
+            return;
+        }
+        let Some(system) = self.ctx.system_theme() else {
+            return;
+        };
+        let want_dark = system == egui::Theme::Dark;
+        if want_dark != self.palette.is_dark() {
+            self.palette = if want_dark { theme::DARK } else { theme::LIGHT };
+        }
     }
 
     pub fn set_theme(&mut self, mode: ThemeMode) {

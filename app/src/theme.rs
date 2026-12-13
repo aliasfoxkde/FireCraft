@@ -108,10 +108,12 @@ pub const LIGHT: Palette = Palette {
     welcome: Color32::from_rgb(0xed, 0xed, 0xed),
 };
 
-/// Reads the operating system's light/dark preference on Windows (cached).
+/// Reads the operating system's light/dark preference on Windows.
+/// Deliberately uncached: this runs only on theme resolution (startup,
+/// picker, persisted load), and a cached answer would make System Theme
+/// ignore an OS flip between resolutions.
 pub fn system_is_light() -> bool {
-    static CACHED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CACHED.get_or_init(|| {
+    {
         #[cfg(target_os = "windows")]
         {
             use std::os::windows::process::CommandExt;
@@ -142,7 +144,7 @@ pub fn system_is_light() -> bool {
         {
             false
         }
-    })
+    }
 }
 
 pub fn resolve(mode: ThemeMode, custom: &Palette) -> Palette {
