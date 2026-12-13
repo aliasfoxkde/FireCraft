@@ -1475,6 +1475,7 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: use slice as_chunks and struct update in AT-10 helpers (bdbf912b)
 - **app**: verify subselection path-node editing (97f543e9)
 - **app**: verify scale and the optimize quality setting (33ca534e)
 - **app**: verify panel toggles, document tabs and repeat (65ef4519)
@@ -1534,6 +1535,7 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **docs**: regenerate CHANGELOG after the instance-effect commit (8bc566ad)
 - **app**: add capture states for AI chat, theme, MCP and unsaved changes (3c98b5fe)
 - **app**: add screenshot states for the remaining dialogs (d0b967fa)
 - **docs**: regenerate CHANGELOG after the AT-10 rounds (906e96e8)
