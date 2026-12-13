@@ -24,7 +24,7 @@ area (the repository ignores screenshots).
 
 ## Dialog captures
 
-Native build of the branch at `d0b967fa6c`, same environment, captured
+Native build of the branch at `3c98b5fed5`, same environment, captured
 with `firecraft --screenshot <file> --size 1200x740 --new --state <state>`.
 
 ![Dialog contact sheet](evidence/at10-dialog-contact-sheet.png)
@@ -39,9 +39,12 @@ with `firecraft --screenshot <file> --size 1200x740 --new --state <state>`.
 | update | DIALOG-UPDATE_DIALOG |
 | quit-confirm | DIALOG-QUIT_CONFIRM_DIALOG |
 | ai-settings | DIALOG-AI_SETTINGS_DIALOG |
+| ai-chat | DIALOG-AI_CHAT_WIDGET |
+| custom-theme | DIALOG-CUSTOM_THEME_DIALOG |
+| unsaved-changes | DIALOG-UNSAVED_CHANGES_DIALOG |
 | welcome | DIALOG-WELCOME_OVERLAY |
 | about | DIALOG-ABOUT_DIALOG |
-| preferences, image-size, shortcuts | UI surfaces without a feature id |
+| preferences, image-size, shortcuts, mcp, image-preview | UI surfaces without a feature id |
 
 ## Not captured
 
@@ -51,9 +54,8 @@ with `firecraft --screenshot <file> --size 1200x740 --new --state <state>`.
   `--size 420x860` clamps to the minimum and the headless capture did
   not complete within 90 s, so there is no mobile screenshot yet; it
   needs the wasm build driven in a browser.
-- **Remaining dialogs** (AI chat, custom theme, unsaved changes) need
-  either a model/network harness or a capture state that does not
-  exist yet; the standalone `splash` flag covers the startup splash.
+- **Startup splash** is captured with the standalone `splash` flag in
+  the first sheet.
 - **Tools in action** (drawing, dragging, painting) are not captured:
   the screenshot states set up static UI states only.
 
