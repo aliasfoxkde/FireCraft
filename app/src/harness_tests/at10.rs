@@ -2471,3 +2471,52 @@ fn at10_dragging_a_multi_selection_moves_every_object() {
         after.1.0.x
     );
 }
+
+#[test]
+fn at10_releasing_outside_the_canvas_ends_the_move() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    let before = object_bounds(&harness);
+    let center = (before.0 + before.1) * 0.5;
+    let start = screen_of(&mut harness, center, Pos2::new(600.0, 400.0));
+    let inside = Pos2::new(start.x + 40.0, start.y + 30.0);
+    let outside = Pos2::new(1150.0, 300.0);
+    harness.frame(W, H, vec![egui::Event::PointerMoved(start)]);
+    harness.frame(
+        W,
+        H,
+        vec![egui::Event::PointerButton {
+            pos: start,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    harness.frame(W, H, vec![egui::Event::PointerMoved(inside)]);
+    harness.frame(W, H, vec![egui::Event::PointerMoved(outside)]);
+    harness.frame(
+        W,
+        H,
+        vec![egui::Event::PointerButton {
+            pos: outside,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(
+        harness.app.drag.is_none(),
+        "releasing outside the canvas ends the drag"
+    );
+    let after = object_bounds(&harness);
+    assert!(
+        (after.0.x - before.0.x).abs() > 10.0,
+        "the move made before leaving the canvas is kept: {before:?} -> {after:?}"
+    );
+}

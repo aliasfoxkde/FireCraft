@@ -283,6 +283,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
+    // Releasing outside the canvas (over a dock, a dialog or another
+    // window) must still end an active gesture. Otherwise the stale drag is
+    // cancelled later, restoring the pre-drag snapshot as if the move or
+    // resize never happened.
+    if released && app.drag.is_some() && !over_canvas {
+        let pos = app.drag.as_ref().map(|d| d.current).unwrap_or_default();
+        if app.tool == Tool::Path {
+            app.pen_end_active_handle_drag();
+        } else {
+            app.on_pointer_up(pos, shift);
+        }
+    }
     if over_canvas {
         let pointer_pane_rect = match app.view_mode {
             CanvasViewMode::TwoUp => {
