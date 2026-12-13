@@ -31,8 +31,8 @@ mod product_copy;
 mod session;
 #[cfg(windows)]
 mod shell_windows;
-mod theme;
 mod text_on_path;
+mod theme;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load_window_icon() -> Option<eframe::egui::IconData> {

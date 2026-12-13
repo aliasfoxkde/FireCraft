@@ -198,7 +198,10 @@ fn save_and_restore_selection_round_trips() {
     app.save_selection();
     app.clear_selection();
     assert!(app.selected.is_none());
-    assert_eq!(app.saved_selection.as_ref().map(|s| s.selected), Some(Some(0)));
+    assert_eq!(
+        app.saved_selection.as_ref().map(|s| s.selected),
+        Some(Some(0))
+    );
     app.restore_selection();
     assert_eq!(app.selected, Some(0));
     assert_eq!(app.selected_layer, layer);

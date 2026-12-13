@@ -180,9 +180,9 @@ impl LiveEffect {
             LiveEffect::Bevel { width, .. } => format!("width {width:.0}"),
             LiveEffect::GaussianBlur { radius, .. } => format!("radius {radius:.1}"),
             LiveEffect::MaskGroup { .. } => "top object masks the group".to_string(),
-            LiveEffect::TextOnPath {
-                points, offset, ..
-            } => format!("{} point(s) · offset {offset:.0}", points.len()),
+            LiveEffect::TextOnPath { points, offset, .. } => {
+                format!("{} point(s) · offset {offset:.0}", points.len())
+            }
             LiveEffect::Curves { points, .. } => format!("{} point(s)", points.len()),
             LiveEffect::Levels {
                 black,
@@ -219,10 +219,7 @@ mod tests {
         assert_eq!(LiveEffect::apply_levels_channel(10, 50.0, 200.0, 1.0), 0);
         assert_eq!(LiveEffect::apply_levels_channel(220, 50.0, 200.0, 1.0), 255);
         assert_eq!(LiveEffect::apply_levels_channel(50, 50.0, 200.0, 1.0), 0);
-        assert_eq!(
-            LiveEffect::apply_levels_channel(200, 50.0, 200.0, 1.0),
-            255
-        );
+        assert_eq!(LiveEffect::apply_levels_channel(200, 50.0, 200.0, 1.0), 255);
     }
 
     #[test]

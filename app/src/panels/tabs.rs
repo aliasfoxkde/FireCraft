@@ -333,10 +333,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .show_ui(ui, |ui| {
                             for index in 0..state_count {
                                 let name = app.doc().page().states[index].name.clone();
-                                if ui
-                                    .selectable_label(index == current_state, name)
-                                    .clicked()
-                                {
+                                if ui.selectable_label(index == current_state, name).clicked() {
                                     app.doc_mut().page_mut().select_state(index);
                                 }
                             }

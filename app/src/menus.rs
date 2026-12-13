@@ -1105,7 +1105,13 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Save Selection", "") {
         app.save_selection();
     }
-    if nav.row(ui, p, app.saved_selection.is_some(), "Restore Selection", "") {
+    if nav.row(
+        ui,
+        p,
+        app.saved_selection.is_some(),
+        "Restore Selection",
+        "",
+    ) {
         app.restore_selection();
     }
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
@@ -1432,13 +1438,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ) {
         app.attach_selected_text_to_path();
     }
-    if nav.row(
-        ui,
-        p,
-        app.selected.is_some(),
-        "Detach from Path",
-        "",
-    ) {
+    if nav.row(ui, p, app.selected.is_some(), "Detach from Path", "") {
         app.detach_selected_text_from_path();
     }
     ui.separator();

@@ -841,9 +841,12 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                                 if px[3] == 0 {
                                     continue;
                                 }
-                                px[0] = LiveEffect::apply_levels_channel(px[0], *black, *white, *gamma);
-                                px[1] = LiveEffect::apply_levels_channel(px[1], *black, *white, *gamma);
-                                px[2] = LiveEffect::apply_levels_channel(px[2], *black, *white, *gamma);
+                                px[0] =
+                                    LiveEffect::apply_levels_channel(px[0], *black, *white, *gamma);
+                                px[1] =
+                                    LiveEffect::apply_levels_channel(px[1], *black, *white, *gamma);
+                                px[2] =
+                                    LiveEffect::apply_levels_channel(px[2], *black, *white, *gamma);
                             }
                         }
                         if let LiveEffect::Curves {

@@ -11,11 +11,7 @@ use eframe::egui::{self, Color32, FontId, Painter, Pos2, Vec2};
 /// Places `advances` sequentially along `polyline` (document/screen units),
 /// returning each glyph's baseline position and tangent angle in radians.
 /// Glyphs that would run past the end of the path are dropped.
-pub fn glyph_placements(
-    polyline: &[Vec2],
-    advances: &[f32],
-    offset: f32,
-) -> Vec<(Vec2, f32)> {
+pub fn glyph_placements(polyline: &[Vec2], advances: &[f32], offset: f32) -> Vec<(Vec2, f32)> {
     let mut placed = Vec::with_capacity(advances.len());
     let mut segments = Vec::new();
     let mut total = 0.0_f32;
@@ -131,7 +127,11 @@ mod tests {
     fn placements_clamp_offset_and_drop_glyphs_past_the_end() {
         let path = [Vec2::new(0.0, 0.0), Vec2::new(20.0, 0.0)];
         let placed = glyph_placements(&path, &[10.0, 10.0, 10.0], 15.0);
-        assert_eq!(placed.len(), 1, "only the glyph starting before the end fits");
+        assert_eq!(
+            placed.len(),
+            1,
+            "only the glyph starting before the end fits"
+        );
         assert!(placed[0].0.x >= 15.0);
     }
 
