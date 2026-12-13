@@ -279,7 +279,7 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
                         &redo_labels[idx - undo_labels.len()]
                     };
                     let is_current = idx + 1 == current;
-                    let marker = if idx + 1 <= current { "" } else { " (redo)" };
+                    let marker = if idx < current { "" } else { " (redo)" };
                     if ui
                         .selectable_label(is_current, format!("{}. {label}{marker}", idx + 1))
                         .clicked()
