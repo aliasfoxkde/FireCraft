@@ -893,7 +893,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         if path_icon_btn(ui, p, icons::PathIcon::JoinPoints, has_sel, "Join Points").clicked()
             && has_sel
         {
-            app.toggle_selected_path_closed();
+            app.combine_paths_op("join");
         }
         if path_icon_btn(
             ui,

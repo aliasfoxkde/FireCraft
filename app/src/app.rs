@@ -3101,7 +3101,7 @@ impl FireCraft {
                         Shape::Line { a, b } => Some(vec![*a, *b]),
                         _ => None,
                     };
-                    let tol = 10.0 / self.doc().zoom.max(0.1);
+                    let tol = 14.0 / self.doc().zoom.max(0.1);
                     if let Some(points) = pts
                         && let Some((node_idx, _)) = points
                             .iter()
