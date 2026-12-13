@@ -2722,12 +2722,37 @@ fn draw_obj(
                     to_screen(origin, zoom, *at),
                     Vec2::new(size.x * zoom, size.y * zoom),
                 );
-                painter.image(
-                    tex.id(),
-                    rect,
-                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                    Color32::from_white_alpha((alpha * 255.0) as u8),
-                );
+                let tint = Color32::from_white_alpha((alpha * 255.0) as u8);
+                if let Some(insets) = obj.nine_slice {
+                    let (src_x, src_y) = Obj::nine_slice_splits(dimensions, insets);
+                    let (dst_x, dst_y) = Obj::nine_slice_splits(*size, insets);
+                    for j in 0..3 {
+                        for i in 0..3 {
+                            let uv = Rect::from_min_max(
+                                pos2(src_x[i], src_y[j]),
+                                pos2(src_x[i + 1], src_y[j + 1]),
+                            );
+                            let dst = Rect::from_min_max(
+                                pos2(
+                                    rect.left() + rect.width() * dst_x[i],
+                                    rect.top() + rect.height() * dst_y[j],
+                                ),
+                                pos2(
+                                    rect.left() + rect.width() * dst_x[i + 1],
+                                    rect.top() + rect.height() * dst_y[j + 1],
+                                ),
+                            );
+                            painter.image(tex.id(), dst, uv, tint);
+                        }
+                    }
+                } else {
+                    painter.image(
+                        tex.id(),
+                        rect,
+                        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                        tint,
+                    );
+                }
             }
         }
         Shape::Slice {

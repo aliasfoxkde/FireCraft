@@ -60,6 +60,9 @@ pub struct Obj {
     pub smart_shape: Option<SmartShapeParams>,
     #[serde(default, skip_serializing_if = "TextStyle::is_default")]
     pub text_style: TextStyle,
+    /// Nine-slice insets (left, top, right, bottom) in object units.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nine_slice: Option<[f32; 4]>,
     #[serde(skip)]
     pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
 }
@@ -117,8 +120,33 @@ impl Obj {
             effects: Vec::new(),
             smart_shape: None,
             text_style: TextStyle::default(),
+            nine_slice: None,
             path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
         }
+    }
+
+    /// Nine-slice split fractions along each axis: `[0, a, b, 1]`. `insets` are
+    /// (left, top, right, bottom) in source units and `size` is the full extent
+    /// of the rect being split, so callers pass the pixel size for the source
+    /// and the display size for the destination.
+    pub fn nine_slice_splits(size: Vec2, insets: [f32; 4]) -> ([f32; 4], [f32; 4]) {
+        let [left, top, right, bottom] = insets;
+        let w = size.x.max(1.0);
+        let h = size.y.max(1.0);
+        (
+            [
+                0.0,
+                (left / w).clamp(0.0, 0.49),
+                (1.0 - right / w).clamp(0.51, 1.0),
+                1.0,
+            ],
+            [
+                0.0,
+                (top / h).clamp(0.0, 0.49),
+                (1.0 - bottom / h).clamp(0.51, 1.0),
+                1.0,
+            ],
+        )
     }
 
     pub fn type_label(&self) -> &'static str {

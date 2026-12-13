@@ -748,6 +748,40 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         };
                     });
 
+                    // Nine-slice insets for bitmaps: corners keep their source
+                    // resolution when the object is scaled (see canvas/export).
+                    if matches!(obj.kind, Shape::Bitmap { .. }) {
+                        let mut insets = obj.nine_slice.unwrap_or([0.0; 4]);
+                        let mut responses = Vec::new();
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("9-slice:").small().color(p.text_dim));
+                            for (index, label) in ["L", "T", "R", "B"].iter().enumerate() {
+                                responses.push(
+                                    ui.add(
+                                        egui::DragValue::new(&mut insets[index])
+                                            .speed(1.0)
+                                            .range(0.0..=512.0)
+                                            .prefix(format!("{label} ")),
+                                    )
+                                    .on_hover_text("Inset in source pixels"),
+                                );
+                            }
+                        });
+                        if responses
+                            .iter()
+                            .any(|r| r.drag_started() || r.gained_focus())
+                        {
+                            app.push_undo("9-Slice Insets");
+                        }
+                        if responses.iter().any(|r| r.changed()) {
+                            app.set_selected_nine_slice(if insets.iter().all(|v| *v <= 0.0) {
+                                None
+                            } else {
+                                Some(insets)
+                            });
+                            app.doc_mut().dirty = true;
+                        }
+                    }
                     // Enhanced multi-stop gradient fill editor (Linear, Radial, Reflected, Diamond, presets, angle, stops).
                     if !is_bitmap_or_slice {
                         if let Some(mut g) = obj.gradient {

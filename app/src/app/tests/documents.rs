@@ -255,6 +255,17 @@ fn distort_tool_moves_a_corner_and_undo_restores_the_shape() {
 }
 
 #[test]
+fn nine_slice_splits_preserve_corners_and_clamp() {
+    let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
+    assert!((x[1] - 0.1).abs() < 1e-4);
+    assert!((x[2] - 0.8).abs() < 1e-4);
+    assert!((y[1] - 0.1).abs() < 1e-4);
+    assert!((y[2] - 0.8).abs() < 1e-4);
+    let (x, _) = Obj::nine_slice_splits(Vec2::new(10.0, 10.0), [8.0, 8.0, 8.0, 8.0]);
+    assert!(x[1] <= 0.49 && x[2] >= 0.51);
+}
+
+#[test]
 fn copying_and_pasting_one_object_adds_exactly_one_copy() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(

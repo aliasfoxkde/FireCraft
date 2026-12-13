@@ -1122,6 +1122,42 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
             );
             let rendered = if src.dimensions() == display_size {
                 src
+            } else if let Some(insets) = obj.nine_slice {
+                // Stretch edges and centre while keeping the corners at their
+                // source resolution, matching the canvas preview.
+                let mut out = image::RgbaImage::new(display_size.0, display_size.1);
+                let (sx, sy) = Obj::nine_slice_splits(source_size, insets);
+                let (dx, dy) = Obj::nine_slice_splits(*size, insets);
+                for j in 0..3 {
+                    for i in 0..3 {
+                        let sx0 = (sx[i] * src.width() as f32).round() as u32;
+                        let sx1 = (sx[i + 1] * src.width() as f32).round() as u32;
+                        let sy0 = (sy[j] * src.height() as f32).round() as u32;
+                        let sy1 = (sy[j + 1] * src.height() as f32).round() as u32;
+                        let part = image::imageops::crop_imm(
+                            &src,
+                            sx0,
+                            sy0,
+                            (sx1 - sx0).max(1),
+                            (sy1 - sy0).max(1),
+                        )
+                        .to_image();
+                        let dw =
+                            (((dx[i + 1] - dx[i]) * display_size.0 as f32).round() as u32).max(1);
+                        let dh =
+                            (((dy[j + 1] - dy[j]) * display_size.1 as f32).round() as u32).max(1);
+                        let resized = image::imageops::resize(
+                            &part,
+                            dw,
+                            dh,
+                            image::imageops::FilterType::Triangle,
+                        );
+                        let ox = (dx[i] * display_size.0 as f32).round() as i64;
+                        let oy = (dy[j] * display_size.1 as f32).round() as i64;
+                        image::imageops::overlay(&mut out, &resized, ox, oy);
+                    }
+                }
+                out
             } else {
                 image::imageops::resize(
                     &src,

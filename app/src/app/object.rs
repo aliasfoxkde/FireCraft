@@ -355,7 +355,7 @@ impl FireCraft {
 
     // ---- Path, Alignment, Color & Document Commands ------------------------
 
-    fn obj_to_polygon_points(obj: &Obj) -> Vec<Vec2> {
+    pub(crate) fn obj_to_polygon_points(obj: &Obj) -> Vec<Vec2> {
         match &obj.kind {
             Shape::Rect { min, max, .. } => {
                 let lo = min.min(*max);
@@ -744,6 +744,11 @@ impl FireCraft {
                 .retain(|effect| !matches!(effect, LiveEffect::TextOnPath { .. }));
         });
         self.status = "Detached text from path".to_string();
+    }
+
+    /// Sets 9-slice insets (source pixels) on the selected object(s).
+    pub fn set_selected_nine_slice(&mut self, insets: Option<[f32; 4]>) {
+        self.with_selected_mut(|obj| obj.nine_slice = insets);
     }
 
     pub fn convert_selected_to_path(&mut self) {
