@@ -309,6 +309,53 @@ pub(crate) fn triangulate_simple_polygon(points: &[Vec2]) -> Option<Vec<[usize; 
     Some(triangles)
 }
 
+/// Offsets a closed polygon by `delta` (positive grows it outward) using miter
+/// joins. Degenerate contours are returned unchanged.
+pub(crate) fn offset_polygon(points: &[Vec2], delta: f32) -> Vec<Vec2> {
+    let count = points.len();
+    if count < 3 || delta.abs() < f32::EPSILON {
+        return points.to_vec();
+    }
+    let mut area = 0.0;
+    for index in 0..count {
+        let a = points[index];
+        let b = points[(index + 1) % count];
+        area += a.x * b.y - b.x * a.y;
+    }
+    let orientation = if area >= 0.0 { 1.0 } else { -1.0 };
+    let mut out = Vec::with_capacity(count);
+    for index in 0..count {
+        let prev = points[(index + count - 1) % count];
+        let curr = points[index];
+        let next = points[(index + 1) % count];
+        let in_delta = curr - prev;
+        let out_delta = next - curr;
+        let in_len = in_delta.length();
+        let out_len = out_delta.length();
+        if in_len <= f32::EPSILON || out_len <= f32::EPSILON {
+            out.push(curr);
+            continue;
+        }
+        let in_dir = in_delta / in_len;
+        let out_dir = out_delta / out_len;
+        // Screen space is Y-down: the right-hand normal points outward for
+        // clockwise contours, so flip it for counter-clockwise ones.
+        let in_normal = Vec2::new(in_dir.y, -in_dir.x) * orientation;
+        let out_normal = Vec2::new(out_dir.y, -out_dir.x) * orientation;
+        let p_in = prev + in_normal * delta;
+        let p_out = curr + out_normal * delta;
+        let denom = in_dir.x * out_dir.y - in_dir.y * out_dir.x;
+        if denom.abs() < 1e-6 {
+            out.push(p_out);
+            continue;
+        }
+        let diff = p_out - p_in;
+        let t = (diff.x * out_dir.y - diff.y * out_dir.x) / denom;
+        out.push(p_in + in_dir * t);
+    }
+    out
+}
+
 pub(crate) fn point_in_polygon(points: &[Vec2], point: Vec2) -> bool {
     if points.len() < 3 {
         return false;

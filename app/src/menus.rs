@@ -1407,6 +1407,12 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Simplify Path", "") {
         app.simplify_selected_path();
     }
+    if nav.row(ui, p, has_sel, "Inset Path (-4 px)", "") {
+        app.offset_selected_path(-4.0);
+    }
+    if nav.row(ui, p, has_sel, "Outset Path (+4 px)", "") {
+        app.offset_selected_path(4.0);
+    }
     if nav.row(ui, p, has_sel, "Snap To Pixel", "") {
         app.snap_selected_to_pixel();
     }

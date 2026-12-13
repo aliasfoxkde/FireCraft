@@ -754,6 +754,61 @@ impl FireCraft {
         self.with_selected_mut(|obj| obj.nine_slice = insets);
     }
 
+    /// Insets (negative `delta`) or outsets (positive) a closed path by `delta`
+    /// document units, flattening curves into a new editable contour.
+    pub fn offset_selected_path(&mut self, delta: f32) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            self.status = "Select a path to offset".to_string();
+            return;
+        }
+        let was_path = matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        );
+        if !self.ensure_editable_path() {
+            self.status = "Select a path to offset".to_string();
+            return;
+        }
+        let Some(obj) = self.selected_object() else {
+            return;
+        };
+        let Shape::Path {
+            points,
+            handles,
+            closed,
+        } = &obj.kind
+        else {
+            return;
+        };
+        if !*closed {
+            self.status = "Inset/Outset needs a closed path".to_string();
+            return;
+        }
+        let flattened = crate::geometry::flatten_path(points, handles, true, 0.5);
+        let offset = crate::geometry::offset_polygon(&flattened, delta);
+        if offset.len() < 3 {
+            self.status = "Inset/Outset produced a degenerate path".to_string();
+            return;
+        }
+        if was_path {
+            self.push_undo("Offset Path");
+        }
+        self.with_selected_mut(|obj| {
+            obj.kind = Shape::Path {
+                points: offset,
+                closed: true,
+                handles: Vec::new(),
+            };
+        });
+        self.textures.clear();
+        self.doc_mut().dirty = true;
+        self.status = if delta < 0.0 {
+            format!("Inset path by {:.0} px", -delta)
+        } else {
+            format!("Outset path by {delta:.0} px")
+        };
+    }
+
     pub fn convert_selected_to_path(&mut self) {
         let Some(obj) = self.selected_object() else {
             return;

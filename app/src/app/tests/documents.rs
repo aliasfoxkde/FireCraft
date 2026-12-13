@@ -301,6 +301,74 @@ fn nine_slice_tool_drags_a_guide_and_undo_restores_it() {
 }
 
 #[test]
+fn offsetting_a_closed_path_grows_it_and_undo_restores_it() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(160.0, 140.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(index));
+    let layer = app.selected_layer;
+    let before = app.doc().page().layers[layer].objects[index]
+        .bounds()
+        .expect("bounds");
+    app.offset_selected_path(4.0);
+    let after = app.doc().page().layers[layer].objects[index]
+        .bounds()
+        .expect("bounds");
+    assert!(
+        (after.0.x - (before.0.x - 4.0)).abs() < 0.5,
+        "outset must grow the bounds: {before:?} -> {after:?}"
+    );
+    app.undo_action();
+    assert_eq!(
+        app.doc().page().layers[layer].objects[index].bounds(),
+        Some(before)
+    );
+}
+
+#[test]
+fn offset_polygon_grows_and_shrinks_a_square() {
+    let square = [
+        Vec2::new(0.0, 0.0),
+        Vec2::new(10.0, 0.0),
+        Vec2::new(10.0, 10.0),
+        Vec2::new(0.0, 10.0),
+    ];
+    let bounds = |points: &[Vec2]| {
+        let mut lo = Vec2::splat(f32::MAX);
+        let mut hi = Vec2::splat(f32::MIN);
+        for point in points {
+            lo = lo.min(*point);
+            hi = hi.max(*point);
+        }
+        (lo, hi)
+    };
+    let (lo, hi) = bounds(&crate::geometry::offset_polygon(&square, 2.0));
+    assert!(
+        (lo.x + 2.0).abs() < 0.01 && (hi.x - 12.0).abs() < 0.01,
+        "{lo:?} {hi:?}"
+    );
+    let (lo, hi) = bounds(&crate::geometry::offset_polygon(&square, -2.0));
+    assert!(
+        (lo.x - 2.0).abs() < 0.01 && (hi.x - 8.0).abs() < 0.01,
+        "{lo:?} {hi:?}"
+    );
+}
+
+#[test]
+fn offset_polygon_leaves_degenerate_contours_alone() {
+    let line = [Vec2::ZERO, Vec2::new(10.0, 0.0)];
+    assert_eq!(crate::geometry::offset_polygon(&line, 2.0), line.to_vec());
+}
+
+#[test]
 fn nine_slice_splits_preserve_corners_and_clamp() {
     let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
     assert!((x[1] - 0.1).abs() < 1e-4);
