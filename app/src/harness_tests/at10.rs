@@ -1877,3 +1877,44 @@ fn at10_about_dialog_closes_through_the_ui() {
         "the close button dismisses About"
     );
 }
+
+#[test]
+fn at10_page_setup_checkbox_toggles_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.show_page_setup_dialog = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let before = harness.app.page_setup.fit_to_page;
+    let rect = harness
+        .widget_rect("Fit Artwork to Page")
+        .unwrap_or_else(|| {
+            panic!(
+                "the Page Setup checkbox is in the accessibility tree; got {:?}",
+                harness.widget_labels()
+            )
+        });
+    harness.click(W, H, rect.center());
+    assert_ne!(
+        harness.app.page_setup.fit_to_page, before,
+        "clicking the checkbox flips the page-setup option"
+    );
+}
+
+#[test]
+fn at10_welcome_overlay_closes_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("Start Blank 1080p Canvas")
+        .unwrap_or_else(|| {
+            panic!(
+                "the welcome button is in the accessibility tree; got {:?}",
+                harness.widget_labels()
+            )
+        });
+    harness.click(W, H, rect.center());
+    assert!(!harness.app.show_welcome, "the welcome overlay closes");
+}
