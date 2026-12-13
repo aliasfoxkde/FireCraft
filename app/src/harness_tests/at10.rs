@@ -1967,3 +1967,38 @@ fn at10_subselect_click_selects_a_path_node() {
         "clicking the anchor selects the first path node"
     );
 }
+
+#[test]
+fn at10_ai_chat_actions_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.ai_chat_open = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let copy = harness
+        .widget_rect("Copy MCP config")
+        .expect("the MCP config button is labelled");
+    harness.click(W, H, copy.center());
+    assert!(
+        harness.app.status.contains("MCP"),
+        "copying the MCP config reports it in the status line, got {:?}",
+        harness.app.status
+    );
+    harness.frame(W, H, Vec::new());
+    let settings = harness
+        .widget_rect("⚙ Settings")
+        .expect("the Settings button is labelled");
+    harness.click(W, H, settings.center());
+    assert!(
+        harness.app.show_ai_settings,
+        "the Settings button opens the AI settings dialog"
+    );
+    harness.frame(W, H, Vec::new());
+    let close = harness
+        .widget_rect("Close window")
+        .expect("the settings window close button is labelled");
+    harness.click(W, H, close.center());
+    assert!(
+        !harness.app.show_ai_settings,
+        "the close button dismisses AI settings"
+    );
+}
