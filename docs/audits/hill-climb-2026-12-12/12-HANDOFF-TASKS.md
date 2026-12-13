@@ -78,7 +78,7 @@ Status legend: DONE / PARTIAL / NOT DONE / BLOCKED (needs owner input).
 | B2 | Add a Support Ticket button left of Application Bridge; record OS/build metadata, use a ticket template, allow a screenshot. | DONE | `9987e3f` - `?` button opens a form (Summary/Steps/Expected/Actual), copies a markdown ticket with OS, build and window size; screenshot is a checklist item. |
 | B3 | Main Toolbar order is wrong; flip Open and Save as a render check. | DONE | `4536cdb`; owner confirmed the visible swap. **Note:** current order is `New, Save, Open` - inverted vs CS6 (`New, Open, Save`). Restore CS6 order after the experiment. |
 | B4 | Menus are incorrect (all of them). | PARTIAL | File aligned and verified live (`9987e3f`). Edit, View, Select, Modify, Text, Commands, Filters, Window, Help still pending. |
-| B5 | Widgets look bad - styling is incorrect. | NOT DONE | No restyle pass yet. Audit items: 10-16 px hit targets, clipped tab labels, nested scroll areas, overlapping fill/stroke wells, mixed emoji/vector icons (`03-panels-widgets-dialogs.md`). |
+| B5 | Widgets look bad - styling is incorrect. | PARTIAL | Panel tab labels now measured and elided with an ellipsis (`6029580`); swatch cells can no longer exceed the panel width (gated after this draft). Remaining audit items: 10-16 px hit targets, nested scroll areas, overlapping fill/stroke wells, mixed emoji/vector icons (`03-panels-widgets-dialogs.md`). |
 | B6 | Left tools and Main Toolbar are incorrect. | PARTIAL | Toolbar experiment done. Palette is grouped in CS6 categories but CS6's two-column layout is not implemented, and the per-category order awaits A8. |
 | B7 | "Get the GUI correct... dig deeper, first principles, track down and confirm the issue." | PARTIAL | Root cause established: a stale served bundle plus mostly non-visual changes - not a wrong code location. Bundle now rebuilt and verified. |
 | B8 | Audit the thread and produce a task-list document for handoff. | DONE | This document. |
@@ -183,3 +183,22 @@ files), `reference/picture-1.jpg`, and the notes in
 5. P0 defects from the audit: Save All errors, `Ctrl+D`, dialog Cancel
    semantics, undo coverage.
 6. Then the owner decisions (push, consolidation) and the P1/P2 list.
+
+---
+
+## 8. Update log (after the first draft)
+
+- 2026-12-13: End-to-end render pipeline confirmed with the owner. The
+  Open/Save toolbar swap (`4536cdb`) is visible on screen, and the vision model
+  read the live toolbar as `New, Save, Open, Import, Export, ...`.
+- `6029580`: panel tab labels are measured with the real font and elided with an
+  ellipsis instead of clipping.
+- Swatch grid: the cell size can no longer force the grid wider than the panel
+  (min cell was 8 px with 21 columns, i.e. a 168 px floor that overflowed
+  narrow docks).
+- Vision endpoint (T5500, Qwen4-35B-A3B, id `Turbo`): reachable and correct on
+  cropped images; full-window screenshots time out after 900 s. Always send
+  crops. Helper: `audit_tools/vision_probe.py`.
+- The Main Toolbar currently reads `New, Save, Open` from the render-check
+  experiment - restore CS6's `New, Open, Save` once the owner signs off.
+
