@@ -1077,8 +1077,69 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 let px_scale = (size / 7.0).max(1.0);
                 let adv = (6.0 * px_scale).round() as i32;
                 let top_y = by - (7.0 * px_scale).round() as i32;
+                let placements: Vec<(Vec2, f32)> = obj
+                    .effects
+                    .iter()
+                    .find_map(|effect| match effect {
+                        LiveEffect::TextOnPath {
+                            points,
+                            offset,
+                            enabled: true,
+                        } => Some((points, *offset)),
+                        _ => None,
+                    })
+                    .map(|(points, offset)| {
+                        let pixel_path: Vec<Vec2> = points
+                            .iter()
+                            .map(|point| {
+                                let (x, y) = to_px(*point);
+                                Vec2::new(x as f32, y as f32)
+                            })
+                            .collect();
+                        let advances = vec![adv as f32; text.chars().count()];
+                        crate::text_on_path::glyph_placements(&pixel_path, &advances, offset)
+                    })
+                    .unwrap_or_default();
                 for (ci, ch) in text.chars().enumerate() {
                     let rows = glyph_5x7(ch);
+                    if let Some((origin, angle)) = placements.get(ci) {
+                        // Rotate the glyph cell around its baseline origin by
+                        // inverse-mapping each destination pixel.
+                        let (sin, cos) = angle.sin_cos();
+                        let glyph_w = 5.0 * px_scale;
+                        let glyph_h = 7.0 * px_scale;
+                        let reach =
+                            (glyph_w * glyph_w + glyph_h * glyph_h).sqrt().ceil() as i32 + 1;
+                        let ox = origin.x.round() as i32;
+                        let oy = origin.y.round() as i32;
+                        for dy in -reach..=reach {
+                            for dx in -reach..=reach {
+                                let local_x = dx as f32 * cos + dy as f32 * sin;
+                                let local_y = -dx as f32 * sin + dy as f32 * cos;
+                                if !(0.0..glyph_w).contains(&local_x)
+                                    || !(-glyph_h..0.0).contains(&local_y)
+                                {
+                                    continue;
+                                }
+                                let gx = (local_x / px_scale) as usize;
+                                let gy = ((-local_y) / px_scale) as usize;
+                                if gx >= 5 || gy >= 7 || (rows[gy] >> (4 - gx)) & 1 == 0 {
+                                    continue;
+                                }
+                                let px = ox + dx;
+                                let py = oy + dy;
+                                if px >= 0
+                                    && py >= 0
+                                    && px < img.width() as i32
+                                    && py < img.height() as i32
+                                {
+                                    let old = img.get_pixel(px as u32, py as u32);
+                                    img.put_pixel(px as u32, py as u32, blend(*old, color));
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     let gx0 = bx + ci as i32 * adv;
                     for (ry, row_bits) in rows.iter().enumerate() {
                         for rx in 0..5 {
