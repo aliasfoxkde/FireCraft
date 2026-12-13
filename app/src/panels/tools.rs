@@ -104,16 +104,16 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Lasso, Tool::Lasso, "Lasso Select (L)")],
             },
             ToolGroup {
+                name: "Magic Wand",
+                members: &[spec(icons::Icon::Wand, Tool::Wand, "Magic Wand (W)")],
+            },
+            ToolGroup {
                 name: "Crop",
                 members: &[spec(
                     icons::Icon::Crop,
                     Tool::Crop,
                     "Crop (C) — drag to crop the canvas",
                 )],
-            },
-            ToolGroup {
-                name: "Magic Wand",
-                members: &[spec(icons::Icon::Wand, Tool::Wand, "Magic Wand (W)")],
             },
             ToolGroup {
                 name: "Brush",
