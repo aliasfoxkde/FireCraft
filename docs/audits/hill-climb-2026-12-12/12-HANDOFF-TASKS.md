@@ -163,6 +163,7 @@ transcription in `crates/app/src/menus.rs` instead.
 | Application Bridge icon not a folder | DONE | `a8f4f0d` |
 | Support-ticket button left of Application Bridge (metadata, template, screenshot) | DONE | `9987e3f` - form + markdown ticket with OS/build/window; screenshot is a checklist item |
 | States panel: no delete path, no right-click menu, Play Once/Ping-Pong ignored | DONE | `delete_state` (protected last state), trash button in the footer, right-click context menu (Duplicate/Delete) on state rows, and `tick_animation` now honors `Loop`, `Play Once` (stops at the last state) and `Ping-Pong` (reverses). Tests: `play_once_stops_at_the_last_state_and_ping_pong_reverses`, `deleting_a_state_keeps_at_least_one_and_reselects` |
+| Layers tree rows: no right-click menu | DONE | Context menu on each layer row (New Layer, New Sublayer, Delete Layer) with a pending-delete applied after the row loop |
 | Widget polish: hit targets (10-16 px), nested scrolls, overlapping fill/stroke wells, mixed emoji/vector icons, cramped Align/Path icon rows, inconsistent tab styling, clipped States labels | PARTIAL | Tab labels elided (`6029580`), swatch grid clamped (`f546ebb`), States labels elided (`3174b3f`). Remaining: hit targets, nested scrolls, wells, icon consistency, Align/Path row spacing |
 
 ### Phase 4 - Web deployment and verification

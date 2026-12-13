@@ -477,6 +477,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.label(RichText::new("Name").small().color(p.text_dim));
             });
             let layers = app.doc().page().layers.clone();
+            let mut pending_layer_delete: Option<usize> = None;
             egui::ScrollArea::vertical()
                 .id_salt("layers_tab_scroll")
                 .max_height((ui.available_height() - 32.0).max(120.0))
@@ -652,6 +653,26 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         // up, the row under the pointer shows a drop indicator, and the
                         // move is committed on release.
                         let row_rect = layer_row.response.rect;
+                        layer_row.response.context_menu(|ui| {
+                            if ui.button("New Layer").clicked() {
+                                app.add_layer();
+                                ui.close();
+                            }
+                            if ui.button("New Sublayer").clicked() {
+                                app.add_sublayer();
+                                ui.close();
+                            }
+                            if ui
+                                .add_enabled(
+                                    layers.len() > 1 && !layer.is_web_layer,
+                                    egui::Button::new("Delete Layer"),
+                                )
+                                .clicked()
+                            {
+                                pending_layer_delete = Some(li);
+                                ui.close();
+                            }
+                        });
                         let drag_state = ui.make_persistent_id("layers_drag_state");
                         let mut dragging: Option<usize> = ui.ctx().data(|d| d.get_temp(drag_state));
                         let drag_resp = ui.interact(
@@ -885,6 +906,9 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         }
                     }
                 });
+            if let Some(li) = pending_layer_delete {
+                app.delete_layer_at(li);
+            }
 
             ui.separator();
             ui.horizontal(|ui| {
