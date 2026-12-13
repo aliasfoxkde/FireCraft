@@ -220,6 +220,41 @@ fn hiding_and_showing_objects_round_trips_visibility() {
 }
 
 #[test]
+fn skew_tool_shears_the_selection_and_undo_restores_it() {
+    let mut app = FireCraft::new(None);
+    let index = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(160.0, 140.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(index));
+    let layer = app.selected_layer;
+    let before = app.doc().page().layers[layer].objects[index]
+        .bounds()
+        .expect("rect bounds");
+    app.set_tool(Tool::Skew);
+    app.on_pointer_down(Vec2::new(130.0, 120.0), Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(Vec2::new(170.0, 120.0), false);
+    let after = app.doc().page().layers[layer].objects[index]
+        .bounds()
+        .expect("skewed bounds");
+    assert!(
+        (after.1.x - after.0.x) > (before.1.x - before.0.x) + 1.0,
+        "horizontal shear must widen the bounds: {before:?} -> {after:?}"
+    );
+    app.undo_action();
+    assert_eq!(
+        app.doc().page().layers[layer].objects[index].bounds(),
+        Some(before)
+    );
+}
+
+#[test]
 fn canvas_size_cancel_keeps_document_dpi_and_apply_commits_it() {
     let mut app = FireCraft::new(None);
     let original = app.doc().dpi;

@@ -417,18 +417,44 @@ impl FireCraft {
             self.status = "Select an object to skew".to_string();
             return;
         }
-        if !matches!(
+        let was_path = matches!(
             self.selected_object().map(|o| o.kind),
             Some(Shape::Path { .. })
-        ) {
-            self.convert_selected_to_path();
+        );
+        if !self.ensure_editable_path() {
+            return;
         }
         let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;
         };
-        let centre = (lo + hi) * 0.5;
-        let shear = degrees.to_radians().tan();
-        self.push_undo("Skew");
+        if was_path {
+            self.push_undo("Skew");
+        }
+        self.shear_around((lo + hi) * 0.5, horizontal, degrees.to_radians().tan());
+        self.status = format!("Skewed selection {degrees:.0}°");
+    }
+
+    /// Converts the selection to an editable path if needed, restoring the active
+    /// tool afterwards. Returns true when a path is available.
+    pub fn ensure_editable_path(&mut self) -> bool {
+        if matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        ) {
+            return true;
+        }
+        let tool = self.tool;
+        self.convert_selected_to_path();
+        self.set_tool(tool);
+        matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        )
+    }
+
+    /// Shears the selection around `centre` by `shear` without recording undo;
+    /// callers own the undo entry (the Skew tool records one per gesture).
+    pub fn shear_around(&mut self, centre: Vec2, horizontal: bool, shear: f32) {
         self.with_selected_mut(|obj| {
             if let Shape::Path {
                 points, handles, ..
@@ -451,7 +477,6 @@ impl FireCraft {
             }
         });
         self.textures.clear();
-        self.status = format!("Skewed selection {degrees:.0}°");
     }
 
     pub fn scale_selected(&mut self, factor: f32) {

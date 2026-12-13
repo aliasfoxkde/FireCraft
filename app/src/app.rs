@@ -124,6 +124,7 @@ pub enum Tool {
     Subselect,
     Scale,
     Mirror,
+    Skew,
     Marquee,
     OvalMarquee,
     Lasso,
@@ -183,6 +184,7 @@ impl Tool {
             Tool::Dodge => "Dodge",
             Tool::Burn => "Burn",
             Tool::Stamp => "Rubber Stamp",
+            Tool::Skew => "Skew",
             Tool::Smudge => "Smudge",
             Tool::ReplaceColor => "Replace Color",
             Tool::RedEye => "Red Eye Removal",
@@ -410,6 +412,7 @@ pub enum DragKind {
     MoveNode(usize),
     /// Pointer pressed on a smart shape with Subselect: convert only on a real drag.
     PendingSmartNode,
+    Skew,
     MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
@@ -3581,6 +3584,28 @@ impl FireCraft {
                     });
                 }
             }
+            Tool::Skew => {
+                if self.selected.is_none() && self.selected_set.is_empty() {
+                    self.status = "Select an object to skew".to_string();
+                } else {
+                    let was_path = matches!(
+                        self.selected_object().map(|o| o.kind),
+                        Some(Shape::Path { .. })
+                    );
+                    if self.ensure_editable_path() {
+                        if was_path {
+                            self.push_undo("Skew");
+                        }
+                        self.drag = Some(Drag {
+                            kind: DragKind::Skew,
+                            start: raw_doc_pos,
+                            current: raw_doc_pos,
+                            orig_bounds: None,
+                            path: vec![],
+                        });
+                    }
+                }
+            }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
                 // Cursor-local retouch: hold the brush and dab along the drag.
                 if self.bitmap_target_at(doc_pos) {
@@ -4487,6 +4512,21 @@ impl FireCraft {
                             }
                         });
                     }
+                }
+            }
+            DragKind::Skew => {
+                let delta = doc_pos - drag.current;
+                drag.current = doc_pos;
+                let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
+                    return;
+                };
+                let (w, h) = ((hi.x - lo.x).max(1.0), (hi.y - lo.y).max(1.0));
+                let centre = (lo + hi) * 0.5;
+                if delta.x.abs() > f32::EPSILON {
+                    self.shear_around(centre, true, delta.x / h);
+                }
+                if delta.y.abs() > f32::EPSILON {
+                    self.shear_around(centre, false, delta.y / w);
                 }
             }
             DragKind::MoveNode(node_idx) => {
