@@ -1057,13 +1057,22 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     });
 }
 
+/// Side length of one swatch cell so that `cols` of them always fit `width`.
+/// CS6's look caps the cell at 14 px; the floor is 1 px so the grid can never
+/// be wider than the space it was given.
+fn swatch_cell(width: f32, cols: usize) -> f32 {
+    (width.max(1.0) / cols.max(1) as f32)
+        .floor()
+        .clamp(1.0, 14.0)
+}
+
 /// Colour swatches, laid out as Fireworks CS6's 21×12 Color Cubes ramp.
 pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let cols = constants::SWATCH_COLS;
-    let cell = (ui.available_width() / cols as f32)
-        .floor()
-        .clamp(8.0, 14.0);
+    // Never force the grid wider than the panel: when the dock is narrow the
+    // cells shrink below CS6's ideal 8 px instead of spilling out of the panel.
+    let cell = swatch_cell(ui.available_width(), cols);
     let swatches = app.swatches.clone();
     let rows = swatches.len().div_ceil(cols);
     let (grid_rect, response) = ui.allocate_exact_size(
