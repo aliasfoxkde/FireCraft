@@ -180,9 +180,27 @@ fn panel_impl(
                     palette.text,
                 );
             } else {
+                let font = FontId::proportional(10.5);
+                let measure = |text: &str| {
+                    ui.ctx().fonts_mut(|f| {
+                        f.layout_no_wrap(text.to_owned(), font.clone(), palette.text)
+                            .size()
+                            .x
+                    })
+                };
+                // Lay the labels out first so the tab widths are the real text
+                // widths, then paint/interact below without borrowing `ui` twice.
+                let labels: Vec<(String, f32)> = tabs
+                    .iter()
+                    .map(|t| {
+                        let label = elide(t, 118.0, measure);
+                        let width = measure(&label);
+                        (label, width)
+                    })
+                    .collect();
                 let mut x = tabs_x;
-                for (i, t) in tabs.iter().enumerate() {
-                    let w = (12.0 + t.len() as f32 * 5.6).min(132.0);
+                for (i, (label, text_w)) in labels.iter().enumerate() {
+                    let w = (text_w + 14.0).min(136.0);
                     let r = Rect::from_min_size(pos2(x, bar.top() + 1.0), Vec2::new(w, 19.0));
                     let response = ui.interact(
                         r,
@@ -222,8 +240,8 @@ fn panel_impl(
                     painter.text(
                         r.center(),
                         Align2::CENTER_CENTER,
-                        *t,
-                        FontId::proportional(10.5),
+                        label.clone(),
+                        font.clone(),
                         if is_active {
                             palette.text
                         } else {
@@ -1635,9 +1653,35 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
     }
 }
 
+/// Shorten `text` with a trailing ellipsis until `measure` reports it fits
+/// within `max_width`. Falls back to a lone ellipsis when nothing else fits.
+fn elide(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
+    if measure(text) <= max_width {
+        return text.to_owned();
+    }
+    let mut chars: Vec<char> = text.chars().collect();
+    while !chars.is_empty() {
+        chars.pop();
+        let candidate = format!("{}…", chars.iter().collect::<String>());
+        if measure(&candidate) <= max_width {
+            return candidate;
+        }
+    }
+    "…".to_owned()
+}
+
 #[cfg(test)]
 mod registry_tests {
     use super::*;
+
+    #[test]
+    fn elide_keeps_text_that_fits_and_ellipsizes_the_rest() {
+        let measure = |s: &str| s.chars().count() as f32 * 7.0;
+        assert_eq!(elide("Layers", 100.0, measure), "Layers");
+        assert_eq!(elide("Behavior", 40.0, measure), "Beha…");
+        assert_eq!(elide("", 10.0, measure), "");
+        assert_eq!(elide("Long", 3.0, measure), "…");
+    }
 
     #[test]
     fn every_panel_id_has_one_registry_entry() {
