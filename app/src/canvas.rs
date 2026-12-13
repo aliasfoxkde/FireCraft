@@ -641,6 +641,25 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     _ => {}
                 }
             }
+            DragKind::Distort(corner)
+                if let Some((lo, hi)) = drag.orig_bounds
+                    && app
+                        .selected_object()
+                        .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. })) =>
+            {
+                // Live quad preview while a raster corner is dragged; the pixels
+                // are warped once on release.
+                let mut quad = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+                quad[corner.min(3)] = drag.current;
+                let pts: Vec<Pos2> = quad
+                    .iter()
+                    .map(|point| to_screen(origin, zoom, *point))
+                    .collect();
+                painter.add(egui::Shape::closed_line(
+                    pts,
+                    Stroke::new(1.5, app.palette.selection),
+                ));
+            }
             DragKind::Paint if drag.path.len() > 1 => {
                 let pts: Vec<Pos2> = drag
                     .path
