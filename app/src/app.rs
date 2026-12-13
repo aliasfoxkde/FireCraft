@@ -636,6 +636,8 @@ pub struct FireCraft {
     pub anim_last_tick: f64,
     pub anim_fps: u32,
     pub anim_loop_mode: crate::doc::AnimationLoopMode,
+    /// Overrides the auto-detected AI request dialect; `None` = detect from URL.
+    pub ai_style_override: Option<crate::ai_models::AiApiStyle>,
     pub tween_frames: usize,
     pub tween_easing: crate::doc::EasingKind,
     pub tween_delta: Vec2,
@@ -916,6 +918,7 @@ impl FireCraft {
             anim_last_tick: 0.0,
             anim_fps: 12,
             anim_loop_mode: crate::doc::AnimationLoopMode::Loop,
+            ai_style_override: None,
             tween_frames: 6,
             tween_easing: crate::doc::EasingKind::EaseInOut,
             tween_delta: Vec2::new(120.0, 0.0),
@@ -7257,7 +7260,9 @@ impl FireCraft {
         } else {
             format!("{prompt}\n\nEditor context:\n{context}")
         };
-        let style = crate::ai_models::detect_api_style(&base);
+        let style = self
+            .ai_style_override
+            .unwrap_or_else(|| crate::ai_models::detect_api_style(&base));
         let request = crate::ai_models::build_chat_request(
             style,
             &base,

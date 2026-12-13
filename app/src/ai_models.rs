@@ -87,7 +87,7 @@ impl ModelDiscoveryCache {
 }
 
 /// Which request dialect an endpoint speaks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AiApiStyle {
     OpenAiCompatible,
     AnthropicMessages,

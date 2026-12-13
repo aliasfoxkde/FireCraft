@@ -277,14 +277,17 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
     let models_cache_id = egui::Id::unique("ai_models_cache");
     let models_error_id = egui::Id::unique("ai_models_error");
     let draft_id = egui::Id::unique("ai_settings_draft");
-    let (mut url_draft, mut model_draft, mut key_draft) = app
+    let (mut url_draft, mut model_draft, mut key_draft, mut style_draft) = app
         .ctx
-        .data(|d| d.get_temp::<(String, String, String)>(draft_id))
+        .data(|d| {
+            d.get_temp::<(String, String, String, Option<crate::ai_models::AiApiStyle>)>(draft_id)
+        })
         .unwrap_or_else(|| {
             (
                 app.ai_base_url.clone(),
                 app.ai_model.clone(),
                 app.ai_key.clone(),
+                app.ai_style_override,
             )
         });
     egui::Window::new("AI Assistant — Endpoint & Key")
@@ -301,6 +304,57 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                 "AI Assistant — Endpoint & Key",
                 "OpenAI-compatible /chat/completions endpoint. Key can also come from FIRECRAFT_AI_API_KEY.",
             );
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Provider:").small().color(p.text_dim));
+                for (label, endpoint, style) in [
+                    (
+                        "Anthropic",
+                        "https://api.anthropic.com",
+                        crate::ai_models::AiApiStyle::AnthropicMessages,
+                    ),
+                    (
+                        "OpenAI",
+                        "https://api.openai.com/v1",
+                        crate::ai_models::AiApiStyle::OpenAiCompatible,
+                    ),
+                ] {
+                    if ui.button(label).clicked() {
+                        url_draft = endpoint.to_string();
+                        style_draft = Some(style);
+                    }
+                }
+                if ui.button("Custom").clicked() {
+                    style_draft = None;
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("API style:").small().color(p.text_dim));
+                let style_label = match style_draft {
+                    None => "Auto-detect",
+                    Some(crate::ai_models::AiApiStyle::OpenAiCompatible) => "OpenAI-compatible",
+                    Some(crate::ai_models::AiApiStyle::AnthropicMessages) => "Anthropic Messages",
+                };
+                egui::ComboBox::from_id_salt("ai_style_override_combo")
+                    .width(170.0)
+                    .selected_text(style_label)
+                    .show_ui(ui, |ui| {
+                        for (text, value) in [
+                            ("Auto-detect", None),
+                            (
+                                "OpenAI-compatible",
+                                Some(crate::ai_models::AiApiStyle::OpenAiCompatible),
+                            ),
+                            (
+                                "Anthropic Messages",
+                                Some(crate::ai_models::AiApiStyle::AnthropicMessages),
+                            ),
+                        ] {
+                            if ui.selectable_label(style_draft == value, text).clicked() {
+                                style_draft = value;
+                            }
+                        }
+                    });
+            });
             egui::Grid::new("ai_settings_grid")
                 .num_columns(2)
                 .spacing([6.0, 4.0])
@@ -452,6 +506,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                         app.ai_base_url = url_draft.clone();
                         app.ai_model = model_draft.clone();
                         app.ai_key = key_draft.clone();
+                        app.ai_style_override = style_draft;
                         close_now = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -461,11 +516,13 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
             });
         });
     if !open || close_now {
-        app.ctx
-            .data_mut(|d| d.remove::<(String, String, String)>(draft_id));
+        app.ctx.data_mut(|d| {
+            d.remove::<(String, String, String, Option<crate::ai_models::AiApiStyle>)>(draft_id)
+        });
     } else {
-        app.ctx
-            .data_mut(|d| d.insert_temp(draft_id, (url_draft, model_draft, key_draft)));
+        app.ctx.data_mut(|d| {
+            d.insert_temp(draft_id, (url_draft, model_draft, key_draft, style_draft))
+        });
     }
     app.show_ai_settings = open && !close_now;
 }
