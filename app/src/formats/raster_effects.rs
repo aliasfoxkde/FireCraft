@@ -213,7 +213,7 @@ fn draw_vector_shadow_layers(
             }
             Shape::Ellipse { radius, .. } => *radius += Vec2::splat(expand),
             Shape::Polygon { radius, .. } => *radius += expand,
-            _ => unreachable!("only filled vector silhouettes use this path"),
+            _ => {}
         }
         silhouette.translate(offset);
         draw_obj_content(img, &silhouette, shadow_alpha);

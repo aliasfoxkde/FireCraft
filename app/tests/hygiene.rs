@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! Repository guard rails that a unit test cannot express by exercising a function.
 //!
 //! These run against the source tree itself, so a regression fails the suite even if every

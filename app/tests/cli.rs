@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! End-to-end tests for the headless CLI: real process, real files, real exit codes.
 
 use std::path::{Path, PathBuf};

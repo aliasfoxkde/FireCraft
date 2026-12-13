@@ -59,7 +59,8 @@ pub(crate) fn flatten_path(
 
     if closed
         && flattened.len() > 1
-        && (flattened[0] - *flattened.last().expect("nonempty path")).length_sq() <= 1.0e-8
+        && let Some(last) = flattened.last()
+        && (flattened[0] - *last).length_sq() <= 1.0e-8
     {
         flattened.pop();
     }

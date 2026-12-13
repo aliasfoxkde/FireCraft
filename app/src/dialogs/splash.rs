@@ -32,17 +32,28 @@ pub fn startup_splash(ui: &mut egui::Ui, app: &mut FireCraft) {
         .data_mut(|d| d.get_temp::<egui::TextureHandle>(tex_id))
         .unwrap_or_else(|| {
             let bytes = startup_splash_image_bytes();
-            let img = image::load_from_memory(bytes).expect("valid splash logo");
-            let size = [img.width() as usize, img.height() as usize];
-            let rgba = img.to_rgba8();
-            let color_img = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
-            let handle = ctx.load_texture(
-                "firecraft_splash_tex",
-                color_img,
-                egui::TextureOptions::LINEAR,
-            );
-            ctx.data_mut(|d| d.insert_temp(tex_id, handle.clone()));
-            handle
+            if let Ok(img) = image::load_from_memory(bytes) {
+                let size = [img.width() as usize, img.height() as usize];
+                let rgba = img.to_rgba8();
+                let color_img = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                let handle = ctx.load_texture(
+                    "firecraft_splash_tex",
+                    color_img,
+                    egui::TextureOptions::LINEAR,
+                );
+                ctx.data_mut(|d| d.insert_temp(tex_id, handle.clone()));
+                handle
+            } else {
+                // Fallback: create a 1x1 transparent texture
+                let color_img = egui::ColorImage::from_rgba_unmultiplied([1, 1], &[0, 0, 0, 0]);
+                let handle = ctx.load_texture(
+                    "firecraft_splash_tex",
+                    color_img,
+                    egui::TextureOptions::LINEAR,
+                );
+                ctx.data_mut(|d| d.insert_temp(tex_id, handle.clone()));
+                handle
+            }
         });
     egui::Area::new(area_id)
         .order(egui::Order::Foreground)

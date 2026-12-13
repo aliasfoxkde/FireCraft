@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! End-to-end tests for the MCP JSON-RPC 2.0 server over stdio.
 
 use std::io::Write;

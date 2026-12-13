@@ -546,6 +546,7 @@ pub const PERSIST_INTERVAL_SECONDS: f64 = 2.5;
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
     use super::*;
 
     fn temp_path(name: &str) -> std::path::PathBuf {

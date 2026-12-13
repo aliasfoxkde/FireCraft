@@ -2148,15 +2148,16 @@ fn draw_page(
         }
         let rgba = crate::formats::rasterize(&comp_doc);
         let (w, h) = rgba.dimensions();
+        let pixels = rgba.into_raw();
         app.raster_cpu = Some(RasterCpuCache {
-            pixels: rgba.into_raw(),
+            pixels: pixels.clone(),
             width: w as usize,
             height: h as usize,
         });
         if let Some(tex) = FireCraft::bitmap_texture(
             &app.ctx,
             &mut app.textures,
-            &app.raster_cpu.as_ref().unwrap().pixels,
+            &pixels,
             Vec2::new(w as f32, h as f32),
         ) {
             let page_rect = Rect::from_min_size(

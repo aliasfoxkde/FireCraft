@@ -225,7 +225,7 @@ fn main() {
             Ok(Box::new(fc))
         }),
     )
-    .expect("FireCraft could not start");
+    .unwrap_or_else(|e| { eprintln!("FireCraft could not start: {e}"); std::process::exit(1); });
 }
 
 #[cfg(target_arch = "wasm32")]

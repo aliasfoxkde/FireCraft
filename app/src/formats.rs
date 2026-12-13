@@ -940,8 +940,11 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 raster_shapes::fill_simple_polygon(img, &pts, |x, y| match obj.gradient {
                     Some(g) => gradient_color(g, x as f32, y as f32),
                     None => {
-                        let c = obj.fill.expect("checked above");
-                        image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+                        if let Some(c) = obj.fill {
+                            image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+                        } else {
+                            image::Rgba::<u8>([0, 0, 0, alpha])
+                        }
                     }
                 });
             }
@@ -962,8 +965,11 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 raster_shapes::fill_simple_polygon(img, &path_points, |x, y| match obj.gradient {
                     Some(g) => gradient_color(g, x as f32, y as f32),
                     None => {
-                        let c = obj.fill.expect("checked above");
-                        image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+                        if let Some(c) = obj.fill {
+                            image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+                        } else {
+                            image::Rgba::<u8>([0, 0, 0, alpha])
+                        }
                     }
                 });
             }
@@ -1200,9 +1206,7 @@ pub fn save_bytes_with_scale(
                 | Format::Avif
                 | Format::Heic
                 | Format::Psd
-                | Format::Ai => {
-                    unreachable!("non-raster format handled above")
-                }
+                | Format::Ai => image::ImageFormat::Png,
             };
             let mut output = std::io::Cursor::new(Vec::new());
             let raster = match format {

@@ -114,7 +114,7 @@ impl Harness {
         let child_events = queued_events.clone();
         egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
             let events = if viewport.ids.this == floating_viewport {
-                std::mem::take(&mut *child_events.lock().expect("child events lock"))
+                std::mem::take(&mut *child_events.lock().unwrap_or_else(|e| e.into_inner()))
             } else {
                 Vec::new()
             };

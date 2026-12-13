@@ -1147,8 +1147,12 @@ impl FireCraft {
                     subdivided_handles.push(midpoint_handles);
                 }
                 if !*closed {
-                    subdivided_points.push(*original_points.last().expect("path has anchors"));
-                    subdivided_handles.push(*original_handles.last().expect("handles resized"));
+                    if let (Some(last_pt), Some(last_h)) =
+                        (original_points.last(), original_handles.last())
+                    {
+                        subdivided_points.push(*last_pt);
+                        subdivided_handles.push(*last_h);
+                    }
                 }
                 *points = subdivided_points;
                 *handles = subdivided_handles;
