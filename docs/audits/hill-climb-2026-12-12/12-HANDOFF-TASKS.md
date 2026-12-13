@@ -320,6 +320,12 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
   snap, themes, branding, MCP/API) and polish the CS6 look/spirit around them.
   Known remaining visual defect: the Palette (color picker) panel body is clipped
   at the bottom of its dock group (S/L rows cut off) in Expanded Mode.
+  Final served bundle for this session: served and local dist both
+  `sha256 85C993123974B2C83D5342CE5304EF6A5028F92BD2E8A0E9C9D60A2F420C99DF`, markers
+  `Ctrl+Shift+D` / `Ctrl+Alt+0` / `Fit Selection` present, `(not available)` count 0;
+  Edit and View menus screenshot-verified in a fresh browser tab (no console errors).
+  Note: an already-open tab keeps its cached WASM behind the app's unload guard -
+  open a new tab (or unregister the service worker) after a rebuild.
 
 - 2026-12-13: Owner-reported and OPEN - copy/paste sometimes creates **two** items instead of one, and a moved object **reverts to its previous position** when clicking it (or another item) again; it repeats. Leads: the paste path handles both the browser `Event::Paste` and `Ctrl+V` (see `shortcuts.rs` around the paste dispatch), and the move commit may be restoring a stale snapshot on selection change. Reproduce with the new screenshot/state capture mode where possible.
 
