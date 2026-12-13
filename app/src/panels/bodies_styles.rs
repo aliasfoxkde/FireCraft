@@ -62,6 +62,14 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         crate::doc::StylePreset::library_styles(app.style_library)
     };
 
+    // Only the first entries of `styles` are real document styles; the rest are
+    // session-derived previews, so renaming/selecting must be bounded by this.
+    let doc_style_count = if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
+        app.doc().styles.len()
+    } else {
+        0
+    };
+
     egui::Frame::new()
         .fill(p.well)
         .stroke(Stroke::new(1.0, p.stroke))
@@ -326,6 +334,40 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .clicked()
             {
                 app.save_selection_as_style();
+            }
+            if ui
+                .small_button("Copy JSON")
+                .on_hover_text("Copy the visible style presets as JSON")
+                .clicked()
+                && let Ok(json) = serde_json::to_string_pretty(&styles)
+            {
+                app.ctx.copy_text(json);
+                app.status = format!("Copied {} style(s) as JSON", styles.len());
+            }
+            if let Some(idx) = app.selected_style_idx.filter(|&idx| idx < doc_style_count) {
+                let mut name = app.doc().styles[idx].name.clone();
+                let undo_id = ui.make_persistent_id(("style_rename_undo", idx));
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut name)
+                        .desired_width(110.0)
+                        .font(egui::TextStyle::Small),
+                );
+                if resp.changed() {
+                    let armed = ui
+                        .ctx()
+                        .data(|d| d.get_temp::<bool>(undo_id).unwrap_or(false));
+                    if !armed {
+                        app.push_undo("Rename Style");
+                        ui.ctx().data_mut(|d| d.insert_temp(undo_id, true));
+                    }
+                    if let Some(style) = app.doc_mut().styles.get_mut(idx) {
+                        style.name = name;
+                    }
+                    app.doc_mut().dirty = true;
+                }
+                if resp.lost_focus() {
+                    ui.ctx().data_mut(|d| d.remove::<bool>(undo_id));
+                }
             }
         });
     });
