@@ -1,11 +1,12 @@
 # Hill-Climb Ledger
 
 Goal: every feature/tool/widget working, audited, fixed, polished; strict lints.
-Trunk: `plan/two-tree-editor-consolidation-2026-12` (merged with origin).
+Trunk: `plan/two-tree-editor-consolidation-2026-12` (local; reconciled with
+`origin/main` in `746b7cd` after the upstream plan branch was deleted).
 
 ## Gates (latest verified)
 
-- App suite: 371 unit + 12 CLI + 4 hygiene + 10 MCP passing, 1 ignored.
+- App suite: 404 unit + 12 CLI + 4 hygiene + 10 MCP passing, 1 ignored.
 - `cargo clippy --all-targets -- -D warnings`: clean (app crate).
 - `cargo clippy --workspace --all-targets --offline -- -D warnings`: clean (root).
 - `cargo fmt --check`: clean (app crate and root workspace).
