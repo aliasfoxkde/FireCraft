@@ -20,6 +20,7 @@ pub(crate) enum Shortcut {
     RotateCcw,
     ConvertToPath,
     InvertColors,
+    PasteAttributes,
     Save,
     SaveAs,
     New,
@@ -334,6 +335,7 @@ pub(super) fn shortcuts_with_deferred_close(
                             Some(Shortcut::CopyCss)
                         }
                         (Key::X, true, false, false) => Some(Shortcut::Cut),
+                        (Key::V, true, true, true) => Some(Shortcut::PasteAttributes),
                         (Key::V, true, _, false) => Some(Shortcut::Paste(None)),
                         (Key::D, true, false, true) => Some(Shortcut::Duplicate),
                         (Key::D, false, true, false) => Some(Shortcut::Clone),
@@ -488,6 +490,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::RotateCcw) => app.rotate_ccw_90(),
         Some(Shortcut::ConvertToPath) => app.convert_selected_to_path(),
         Some(Shortcut::InvertColors) => app.apply_color_command("invert"),
+        Some(Shortcut::PasteAttributes) => app.paste_attributes(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -795,6 +798,24 @@ mod shortcut_text_tests {
             fill.is_some_and(|c| c != Color32::RED),
             "Ctrl+Alt+Shift+I must invert the selection color, got {fill:?}"
         );
+
+        // Ctrl+Alt+Shift+V pastes the copied attributes onto the selection.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        app.set_selected_fill(Some(Color32::BLUE));
+        app.copy_selected();
+        selected_rect(&mut app); // a second, red object becomes the selection
+        press(
+            &mut app,
+            egui::Key::V,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        let pasted = app.doc().page().layers[0]
+            .objects
+            .iter()
+            .find(|o| o.fill == Some(Color32::BLUE))
+            .is_some();
+        assert!(pasted, "Ctrl+Alt+Shift+V must paste the copied attributes");
     }
 
     #[test]
