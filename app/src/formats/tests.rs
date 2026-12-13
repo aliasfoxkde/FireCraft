@@ -52,6 +52,53 @@ fn assert_golden(name: &str, actual: &str) {
 }
 
 #[test]
+fn raster_export_masks_groups_with_luminance() {
+    let masked_doc = |mask_fill: Color32| {
+        let mut doc = Document::new(20.0, 20.0);
+        doc.page_mut().transparent_bg = true;
+        let rect = |fill: Color32| {
+            Obj::new(
+                Shape::Rect {
+                    min: Vec2::ZERO,
+                    max: Vec2::splat(20.0),
+                    corner_radius: 0.0,
+                    filled: true,
+                },
+                Some(fill),
+                None,
+            )
+        };
+        let content = rect(Color32::from_rgb(200, 30, 30));
+        let mask = rect(mask_fill);
+        let mut group = Obj::new(
+            Shape::Group {
+                children: vec![content, mask],
+            },
+            None,
+            None,
+        );
+        group.effects.push(LiveEffect::MaskGroup {
+            enabled: true,
+            luminance: true,
+        });
+        doc.page_mut().layers[0].objects.push(group);
+        doc
+    };
+    let hidden = rasterize(&masked_doc(Color32::BLACK));
+    assert_eq!(
+        hidden.get_pixel(10, 10)[3],
+        0,
+        "a black mask hides the group"
+    );
+    let shown = rasterize(&masked_doc(Color32::WHITE));
+    assert_eq!(
+        shown.get_pixel(10, 10)[3],
+        255,
+        "a white mask keeps the group"
+    );
+}
+
+#[test]
 fn svg_and_html_output_match_their_golden_files() {
     let doc = golden_doc();
     assert_golden("simple.svg", &export_svg(&doc));

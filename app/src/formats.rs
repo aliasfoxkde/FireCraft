@@ -1182,8 +1182,51 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
         }
         Shape::Slice { .. } | Shape::SymbolInstance { .. } => {}
         Shape::Group { children } => {
-            for ch in children {
-                draw_obj(img, ch, alpha);
+            let mask_mode = if children.len() >= 2 {
+                obj.effects.iter().find_map(|effect| match effect {
+                    LiveEffect::MaskGroup {
+                        enabled: true,
+                        luminance,
+                    } => Some(*luminance),
+                    _ => None,
+                })
+            } else {
+                None
+            };
+            if let Some(luminance) = mask_mode {
+                let Some((mask_child, body)) = children.split_last() else {
+                    return;
+                };
+                let (width, height) = img.dimensions();
+                let mut content =
+                    image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 0, 0]));
+                for child in body {
+                    draw_obj(&mut content, child, alpha);
+                }
+                let mut mask =
+                    image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 0, 0]));
+                draw_obj(&mut mask, mask_child, alpha);
+                for ((dst, src), mask_px) in
+                    img.pixels_mut().zip(content.pixels()).zip(mask.pixels())
+                {
+                    let mask_alpha = mask_px[3] as f32 / 255.0;
+                    let factor = if luminance {
+                        let brightness = (0.299 * mask_px[0] as f32
+                            + 0.587 * mask_px[1] as f32
+                            + 0.114 * mask_px[2] as f32)
+                            / 255.0;
+                        mask_alpha * brightness
+                    } else {
+                        mask_alpha
+                    };
+                    let mut px = *src;
+                    px.0[3] = (px.0[3] as f32 * factor).round().clamp(0.0, 255.0) as u8;
+                    *dst = blend(*dst, px);
+                }
+            } else {
+                for ch in children {
+                    draw_obj(img, ch, alpha);
+                }
             }
         }
     }
