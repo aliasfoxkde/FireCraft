@@ -105,15 +105,17 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         app.set_selected_stroke(Some(stroke));
                     }
                     let mut opacity = primary.as_ref().map(|o| o.opacity * 100.0).unwrap_or(100.0);
-                    if ui
+                    let opacity_resp = ui
                         .add(
                             egui::DragValue::new(&mut opacity)
                                 .range(0.0..=100.0)
                                 .suffix("%"),
                         )
-                        .on_hover_text("Opacity for all selected objects")
-                        .changed()
-                    {
+                        .on_hover_text("Opacity for all selected objects");
+                    if opacity_resp.drag_started() || opacity_resp.gained_focus() {
+                        app.push_undo("Edit Opacity");
+                    }
+                    if opacity_resp.changed() {
                         app.set_selected_opacity(opacity / 100.0);
                     }
                     if ui.small_button("+ Shadow").clicked() {
@@ -445,10 +447,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             Shape::Rect { corner_radius, .. } => {
                                 ui.label(RichText::new("Roundness:").small().color(p.text_dim));
                                 let mut cr = *corner_radius;
-                                if ui
-                                    .add(egui::Slider::new(&mut cr, 0.0..=120.0).suffix(" px"))
-                                    .changed()
-                                {
+                                let cr_resp =
+                                    ui.add(egui::Slider::new(&mut cr, 0.0..=120.0).suffix(" px"));
+                                if cr_resp.drag_started() || cr_resp.gained_focus() {
+                                    app.push_undo("Adjust Corner Radius");
+                                }
+                                if cr_resp.changed() {
                                     app.set_selected_corner_radius(cr);
                                 }
                             }
@@ -458,11 +462,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 let mut s = *sides;
                                 let mut inner = *star_inner;
                                 ui.label(RichText::new("Sides:").small().color(p.text_dim));
-                                if ui.add(egui::DragValue::new(&mut s).range(3..=36)).changed() {
+                                let s_resp = ui.add(egui::DragValue::new(&mut s).range(3..=36));
+                                if s_resp.drag_started() || s_resp.gained_focus() {
+                                    app.push_undo("Adjust Smart Shape");
+                                }
+                                if s_resp.changed() {
                                     app.set_selected_polygon_params(s, inner);
                                 }
                                 ui.label(RichText::new("Star Ratio:").small().color(p.text_dim));
-                                if ui.add(egui::Slider::new(&mut inner, 0.15..=1.0)).changed() {
+                                let ratio_resp =
+                                    ui.add(egui::Slider::new(&mut inner, 0.15..=1.0));
+                                if ratio_resp.drag_started() || ratio_resp.gained_focus() {
+                                    app.push_undo("Adjust Star Pointiness");
+                                }
+                                if ratio_resp.changed() {
                                     app.set_selected_polygon_params(s, inner);
                                 }
                             }
