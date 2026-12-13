@@ -135,8 +135,7 @@ pub(super) fn shortcuts_with_deferred_close(
                 .ctx
                 .data(|d| d.get_temp::<(u64, usize)>(open_id).is_some());
             if has_flyout {
-                app.ctx
-                    .data_mut(|d| d.remove::<(u64, usize)>(open_id));
+                app.ctx.data_mut(|d| d.remove::<(u64, usize)>(open_id));
                 ui.ctx().request_repaint();
                 return false;
             }

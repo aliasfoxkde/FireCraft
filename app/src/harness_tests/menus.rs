@@ -176,7 +176,10 @@ fn named_menu_actions_perform_their_effects() {
         "first Escape closes only the submenu flyout"
     );
     press(&mut harness, 1360.0, 860.0, Key::Escape, Modifiers::NONE);
-    assert_eq!(harness.app.active_menu, None, "second Escape closes the menu");
+    assert_eq!(
+        harness.app.active_menu, None,
+        "second Escape closes the menu"
+    );
     harness.app.active_menu = Some(0);
     harness.app.active_menu_item = 1;
     press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
