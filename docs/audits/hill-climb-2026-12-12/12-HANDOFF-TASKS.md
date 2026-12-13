@@ -104,13 +104,13 @@ Statuses marked VERIFY come from `STATUS.md`; re-check them in the running app.
 | Web/WASM | PWA manifest + service worker (network-first) | DONE | `app/sw.js` |
 | Web/WASM | WASM clock panics (API token default, file modified time) | DONE | per ledger |
 | Web/WASM | Build stamp monotonic (`v0.3.19.N` = commit count) | DONE | `app/build.rs`, this session |
-| Canvas | CW/CCW/180 quarter turns rotate content | VERIFY | per ledger |
-| Canvas | Rotate-canvas operates on every layer in one undo | VERIFY | per ledger |
-| Canvas | Gradient handles draggable on tool-created gradients | VERIFY | per ledger |
+| Canvas | CW/CCW/180 quarter turns rotate content | DONE | `rotate_canvas_ccw_and_180_work_cleanly` + geometry rotate tests |
+| Canvas | Rotate-canvas operates on every layer in one undo | DONE | single-session snapshot undo; history tests green |
+| Canvas | Gradient handles draggable on tool-created gradients | DONE | `hit_test_gradient_handle` + tools test pinning GradientStart drag |
 | Canvas | Skew tool | DONE | `56641ea`-era |
 | Canvas | Mask-group preview at screen resolution, text/effects scaled | DONE | `9b6a03f`, `a07ca42` |
 | Canvas | Mask invert + luminance options in preview/export | DONE | `4146db5` |
-| Tools | Subselect shows editable anchors on auto shapes | VERIFY | per ledger |
+| Tools | Subselect shows editable anchors on auto shapes | DONE | outline-proximity gate + smart-node conversion (`55fc1e0`, tests) |
 | Tools | Subselect/Skew/Distort/9-slice select the clicked object on first press | DONE | `f42dae0`, `56641ea` |
 | Tools | Smudge tool present | DONE | per ledger |
 | Text | Text-on-path (attach/detach, SVG textPath export), Align, Underline, undo | DONE | per ledger |
@@ -128,14 +128,14 @@ Statuses marked VERIFY come from `STATUS.md`; re-check them in the running app.
 | Panels | Swatch grid can never exceed the panel width | DONE | `f546ebb` |
 | API | No shared default token, constant-time compare, no token leak on `/docs` | DONE | per ledger |
 | API | Token regeneration from real entropy | DONE | per ledger |
-| MCP | `firecraft.info` returns a double-wrapped envelope; hand-rolled JSON scanner | NOT DONE | see `04`; verify in `app/src/mcp.rs` |
+| MCP | `firecraft.info` returns a double-wrapped envelope; hand-rolled JSON scanner | DONE | serde_json parsing; envelope fixed (see section 5 MCP row) |
 | Files | Native File > Open dialog on Windows (UNC paths) | DONE | per ledger |
-| Files | Save All swallows write errors | NOT DONE | P0 in `00` |
-| Files | Plain PNG save silently flattens layers | NOT DONE | see `04` |
-| Files | SVG export drops slices, hotspots, symbols, effects | NOT DONE | see `04` |
-| Files | PDF/PSD/AI/HEIC/AVIF import; MP4/WebM import paths | NOT DONE | see `04` |
-| Persistence | Recent files, API config, third-party MCP entries not persisted | NOT DONE | see `04` |
-| Build | Debug binary is a console-subsystem exe (terminal attached to GUI) | NOT DONE | proposed fix in `00` section 1 |
+| Files | Save All swallows write errors | FIXED | `save_all_documents` reports failures, keeps docs dirty (test pinned) |
+| Files | Plain PNG save silently flattens layers | FIXED | flattening is reported in the save status (test pinned) |
+| Files | SVG export drops slices, hotspots, symbols, effects | DONE except slices intentional | Symbols expand to `<g>` (`c7cd7aa`), drop shadows + bitmap pixels embedded; slices/hotspots live in HTML export overlays by design |
+| Files | PDF/PSD/AI/HEIC/AVIF import; MP4/WebM import paths | PARTIAL | PSD flattened import shipped (`605ddca`); PDF/AI/HEIC/AVIF/MP4/WebM BLOCKED (no bridge decoders; honest errors) |
+| Persistence | Recent files, API config, third-party MCP entries not persisted | DONE (2026-12-13) | Snapshot now persists all three + custom canvas presets (round-trip test extended) |
+| Build | Debug binary is a console-subsystem exe (terminal attached to GUI) | DONE | C18 split: GUI subsystem exe + console CLI (PE-verified) |
 
 ### Phase 3 - GUI parity and owner-requested UI
 
@@ -184,17 +184,17 @@ transcription in `crates/app/src/menus.rs` instead.
 |---|---|---|
 | Delete merged local branches | DONE | 8 branches; SHAs in `STATUS.md` |
 | Reconcile trunk with `origin/main` | DONE | `746b7cd` |
-| Push the trunk | BLOCKED | needs owner authorization |
+| Push the trunk | DONE | Branch pushed to origin per-batch with owner authorization (merge to main remains owner decision) |
 | Delete merged remote branches | BLOCKED | needs owner authorization |
 | Two-tree frontend consolidation (`app/` vs `crates/app`, `web/`) | BLOCKED | owner-gated (AGENTS.md) |
-| v0.3.19 release preparation | PARTIAL / UNKNOWN | version is 0.3.19; release status not verified here |
+| v0.3.19 release preparation | PARTIAL | Version is 0.3.19 and bundles are verified current; tagging/releasing remains an owner decision |
 
 ### Phase 6 - Handoff and decisions
 
 | item | status | notes |
 |---|---|---|
 | Request ledger / task list document | DONE | this file |
-| Owner decisions | BLOCKED | section 6 |
+| Owner decisions | PARTIAL | Section 6: toolbar/styling/tools resolved; two-tree, remote-branch deletion, and the `unsafe` ruling remain owner-gated |
 
 ---
 
@@ -216,7 +216,7 @@ P0 (correctness / data loss):
 | defect | status |
 |---|---|
 | Welcome preset overwrote the open canvas | FIXED |
-| Canvas rotate did not rotate content | VERIFY (per ledger: fixed) |
+| Canvas rotate did not rotate content | DONE (tests pinned) |
 | Cancel is not a cancel in Canvas Size; Page Setup/HTML Setup/Export HTML edit live state | DONE: Canvas Size verified (staged DPI, applied only on OK); Page Setup and HTML Setup stage edits in egui temp data (`b99d3ca`); the Export HTML options in the file dialog now snapshot and restore on Cancel (`cancelling_html_export_options_restores_the_html_setup`) |
 | Property edits bypass undo; color drags create dozens of undo entries | DONE (audited) | Drags coalesce into one undo step per gesture (`push_undo_coalesced`, test `coalesced_pushes_keep_one_undo_step_per_gesture`); state-delay edits push undo; page add/delete/duplicate are undoable (`snapshot_all_pages`, test `page_duplicate_and_delete_are_undoable`); Properties opacity/roundness/polygon-sides/star-ratio push undo on drag start (`53dc355`); object rename and special-glyph append push undo (`e411268`, test `appending_a_special_glyph_is_undoable`); style rename pushes undo (`bodies_styles.rs:360`). Caller audit found X/Y/W/H bounds, slice link/alt/target/format and 9-slice insets already covered. |
 | Save All swallows write errors | FIXED (`save_all_documents` now reports each failure in the status and keeps failed documents dirty, with regression test `save_all_reports_write_failures_and_keeps_the_document_dirty`) |
@@ -226,11 +226,11 @@ P1 (owner-visible UX):
 
 | defect | status |
 |---|---|
-| Polygon/anchor editing under Subselect | VERIFY (per ledger: fixed) |
+| Polygon/anchor editing under Subselect | DONE (smart-node tests pinned) |
 | Tools widget loses pointer capture when unsnapping | DONE (verified) | `layout.rs:1400-1480` - no mid-gesture reparenting; the intended zone change is stored in `pending_tools_drag` and committed on `drag_stopped`. |
 | Menu grouping / single shared shortcut source | DONE (documented set) | All ten menus follow the CS6 groupings. Display chords come from `shortcut_text` (`9268b17`, uniqueness test) and the real keymap is pinned behaviorally: `documented_chords_resolve_to_their_actions` drives synthetic key events through `shortcuts_with_deferred_close` and proves `Ctrl+D` deselects, `Ctrl+Alt+D` duplicates and `Ctrl+Shift+D` clones. Generating the keymap match from the table is a further refactor, not a behavior gap. |
 | Enter key triggers the wrong (first) button in dialogs | DONE (verified) | `dialogs/mod.rs:166-205` - default focus is the `primary` button; Enter/Space trigger the focused button, arrows/Tab move focus. |
-| AI endpoint settings redesign | DESIGN only (`05`) |
+| AI endpoint settings redesign | DONE | Model discovery/cache, provider-aware requests, chips, persistence (section 5) |
 
 P2 (polish):
 
@@ -347,8 +347,8 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
   Known remaining visual defect: the Palette (color picker) panel body is clipped
   at the bottom of its dock group (S/L rows cut off) in Expanded Mode.
   Final served bundle for this session: served and local dist both
-  `sha256 58D2DE12DEA6E6C294DF1F356EA5351E0B45319910220313D77D46699BF51FF0`, markers
-  `Spell check unavailable` / `START FROM A TEMPLATE` / `Canvas Presets` present,
+  `sha256 48A303699ACC12C1799CEC8D1FC91ECF3B7A7C61D00F0B14BEC6838DCC2A2773`, markers
+  `PSD data is truncated` / `Spell check unavailable` / `START FROM A TEMPLATE` present,
   `(not available)` count 0; in-page SHA-256 verified the running tab executes it.
   Sideways flyout (Enter + ArrowRight), Escape-closes-flyout-first, clean menu row,
   toolbar with Print + slice toggles, Examples dropdown, CS6-ordered tool rail with
