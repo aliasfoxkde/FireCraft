@@ -327,8 +327,8 @@ pub(super) fn shortcuts_with_deferred_close(
                         }
                         (Key::X, true, false, false) => Some(Shortcut::Cut),
                         (Key::V, true, _, false) => Some(Shortcut::Paste(None)),
-                        (Key::D, true, false, _) => Some(Shortcut::Duplicate),
-                        (Key::D, true, true, false) => Some(Shortcut::Clone),
+                        (Key::D, true, false, true) => Some(Shortcut::Duplicate),
+                        (Key::D, false, true, false) => Some(Shortcut::Clone),
                         (Key::F, true, false, false) => Some(Shortcut::Find),
                         (Key::U, true, false, false) => Some(Shortcut::Preferences),
                         (Key::F, true, false, true) => Some(Shortcut::FitCanvas),

@@ -274,9 +274,13 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 ("File", "F12 / Ctrl+Q", "Preview in Browser / Exit"),
                 ("Edit", "Ctrl+Z / Ctrl+Y", "Undo / Redo"),
                 ("Edit", "Ctrl+X / Ctrl+C / Ctrl+V", "Cut / Copy / Paste"),
-                ("Edit", "Ctrl+Shift+C / Ctrl+D", "Copy CSS / Clone"),
+                (
+                    "Edit",
+                    "Ctrl+Alt+C / Ctrl+Alt+D",
+                    "Copy HTML Code / Duplicate",
+                ),
                 ("Edit", "Ctrl+U / Ctrl+F", "Preferences / Find & Replace"),
-                ("Select", "Ctrl+A / Ctrl+Shift+D", "Select All / Deselect"),
+                ("Select", "Ctrl+A / Ctrl+Shift+A", "Select All / Deselect"),
                 ("Select", "Ctrl+Shift+I", "Select Inverse"),
                 (
                     "View",

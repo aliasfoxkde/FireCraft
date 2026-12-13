@@ -1061,7 +1061,9 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         if canvas::tool_button(ui, icons::Icon::Paste, false, "Paste (Ctrl+V)").clicked() {
             app.paste();
         }
-        if canvas::tool_button(ui, icons::Icon::Duplicate, false, "Duplicate (Ctrl+D)").clicked() {
+        if canvas::tool_button(ui, icons::Icon::Duplicate, false, "Duplicate (Ctrl+Alt+D)")
+            .clicked()
+        {
             app.duplicate_selected();
         }
         toolbar_sep(ui, sep_color);

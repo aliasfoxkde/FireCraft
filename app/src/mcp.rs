@@ -60,14 +60,14 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("edit.cut", "Cut selection to clipboard (Ctrl+X)"),
     ("edit.copy", "Copy selection to clipboard (Ctrl+C)"),
     ("edit.paste", "Paste clipboard onto active layer (Ctrl+V)"),
-    ("edit.duplicate", "Duplicate selection (Ctrl+D)"),
-    ("edit.clone", "Clone selection in place (Ctrl+Shift+D)"),
+    ("edit.duplicate", "Duplicate selection (Ctrl+Alt+D)"),
+    ("edit.clone", "Clone selection in place (Shift+D)"),
     ("edit.delete", "Delete selected object(s) (Del)"),
     (
         "edit.selectAll",
         "Select all objects on active layer (Ctrl+A)",
     ),
-    ("edit.deselect", "Clear selection (Ctrl+Shift+D)"),
+    ("edit.deselect", "Clear selection (Ctrl+Shift+A or Escape)"),
     (
         "object.group",
         "Group selected objects into a single compound object (Ctrl+G)",

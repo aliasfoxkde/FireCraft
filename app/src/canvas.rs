@@ -1131,11 +1131,11 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.paste_attributes();
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+D") {
+                if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+Alt+D") {
                     app.duplicate_selected();
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, true, "Clone in Place", "Ctrl+Shift+D") {
+                if ctx_menu_row(ui, p, true, "Clone in Place", "Shift+D") {
                     app.clone_selected();
                     close_menu = true;
                 }

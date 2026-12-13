@@ -1134,12 +1134,18 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, has_sel, "Copy", "Ctrl+C") {
         app.copy_selected();
     }
-    if nav.row(ui, p, has_sel, "Copy HTML / CSS Code…", "Ctrl+Shift+C") {
+    nav.row(ui, p, false, "Copy as Vectors… (not available)", "");
+    if nav.row(ui, p, has_sel, "Copy HTML Code…", "Ctrl+Alt+C") {
         app.copy_selected_css();
     }
     if nav.row(ui, p, true, "Paste", "Ctrl+V") {
         app.paste();
     }
+    if nav.row(ui, p, has_sel, "Clear", "Backspace") {
+        app.delete_selected();
+    }
+    nav.row(ui, p, false, "Paste as Mask… (not available)", "");
+    nav.row(ui, p, false, "Paste Inside… (not available)", "");
     if nav.row(
         ui,
         p,
@@ -1149,17 +1155,15 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ) {
         app.paste_attributes();
     }
-    if nav.row(ui, p, has_sel, "Clear", "Backspace") {
-        app.delete_selected();
-    }
     ui.separator();
-    if nav.row(ui, p, has_sel, "Duplicate", "Ctrl+D") {
+    if nav.row(ui, p, has_sel, "Duplicate", "Ctrl+Alt+D") {
         app.duplicate_selected();
     }
-    if nav.row(ui, p, has_sel, "Clone", "Ctrl+Shift+D") {
+    if nav.row(ui, p, has_sel, "Clone", "Shift+D") {
         app.clone_selected();
     }
     ui.separator();
+    nav.row(ui, p, false, "Crop Selected Bitmap… (not available)", "");
     if nav.row(ui, p, has_sel, "Crop Document to Selection", "")
         && let Some((lo, hi)) = app.selected_object().and_then(|o| o.bounds())
     {
