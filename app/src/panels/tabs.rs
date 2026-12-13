@@ -200,10 +200,23 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     .small()
                                     .color(p.text_dim),
                             );
+                            // Leave room for the delay field on the right; elide the
+                            // name with the real font instead of letting it overflow.
+                            let max_label = (ui.available_width() - 74.0).max(40.0);
+                            let font = egui::FontId::proportional(11.0);
+                            let measure = |text: &str| {
+                                ui.ctx().fonts_mut(|f| {
+                                    f.layout_no_wrap(text.to_owned(), font.clone(), p.text)
+                                        .size()
+                                        .x
+                                })
+                            };
+                            let state_label =
+                                super::elide(&format!("{name} ({obj_cnt})"), max_label, measure);
                             if ui
                                 .selectable_label(
                                     current_st == i,
-                                    RichText::new(format!("{name} ({obj_cnt})")).small(),
+                                    RichText::new(state_label).small(),
                                 )
                                 .clicked()
                             {
