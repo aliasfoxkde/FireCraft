@@ -2018,3 +2018,67 @@ fn at10_badge_reopens_welcome_through_the_ui() {
         "clicking the badge reopens the welcome overlay"
     );
 }
+
+#[test]
+fn at10_color_palette_space_switch_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.color_tab = 0;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("CMYK")
+        .expect("the CMYK color-space tab is labelled");
+    harness.click(W, H, rect.center());
+    assert_eq!(
+        harness.app.color_tab, 2,
+        "clicking CMYK switches the color space"
+    );
+}
+
+#[test]
+fn at10_color_mixer_tab_switches_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.color_subtab = 0;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("Mixers")
+        .expect("the Mixers tab is labelled");
+    harness.click(W, H, rect.center());
+    assert_eq!(
+        harness.app.color_subtab, 1,
+        "clicking Mixers opens the mixer"
+    );
+}
+
+#[test]
+fn at10_color_mixer_channels_update_the_fill() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.apply_mixer_rgb(12, 34, 56);
+    assert_eq!(
+        (
+            harness.app.fill.r(),
+            harness.app.fill.g(),
+            harness.app.fill.b()
+        ),
+        (12, 34, 56),
+        "the mixer channels become the current fill"
+    );
+    assert!(
+        harness
+            .app
+            .selected_object()
+            .expect("rect selected")
+            .fill
+            .is_some(),
+        "the mixer applies the fill to the selection"
+    );
+}

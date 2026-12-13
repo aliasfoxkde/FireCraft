@@ -2398,6 +2398,13 @@ impl FireCraft {
         self.doc_mut().dirty = true;
     }
 
+    /// Set the current fill from the Mixers tab's RGB channels.
+    pub fn apply_mixer_rgb(&mut self, r: u8, g: u8, b: u8) {
+        let color = Color32::from_rgb(r, g, b);
+        self.fill = color;
+        self.set_selected_fill(Some(color));
+    }
+
     pub fn set_selected_fill(&mut self, color: Option<Color32>) {
         self.push_undo("Edit Fill");
         self.with_selection_mut(|obj| {

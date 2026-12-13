@@ -107,6 +107,24 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         }
     });
 
+    if app.color_subtab == 1 {
+        // Mixers tab: RGB channel sliders drive the fill (and selection).
+        let [mut r, mut g, mut b] = [app.fill.r(), app.fill.g(), app.fill.b()];
+        let mut changed = false;
+        for (name, channel) in [("R", &mut r), ("G", &mut g), ("B", &mut b)] {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(name).small().color(p.text_dim));
+                changed |= ui
+                    .add(egui::Slider::new(channel, 0..=255).show_value(true))
+                    .changed();
+            });
+        }
+        if changed {
+            app.apply_mixer_rgb(r, g, b);
+        }
+        return;
+    }
+
     if app.color_subtab == 2 {
         // Blender tab: live 12-step interpolation ramp between Stroke and Fill
         ui.label(
