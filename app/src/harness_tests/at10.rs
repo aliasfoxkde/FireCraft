@@ -1832,3 +1832,48 @@ fn at10_html_setup_checkbox_toggles_through_the_ui() {
         "clicking the checkbox flips the export option"
     );
 }
+
+#[test]
+fn at10_canvas_size_cancel_leaves_the_canvas_unchanged() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    let (w, h) = (
+        harness.app.doc().page().width,
+        harness.app.doc().page().height,
+    );
+    harness.app.open_canvas_size_dialog();
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("Cancel")
+        .expect("the Cancel button is labelled");
+    harness.click(W, H, rect.center());
+    assert!(
+        !harness.app.show_canvas_size_dialog,
+        "Cancel closes the dialog"
+    );
+    assert_eq!(
+        (
+            harness.app.doc().page().width,
+            harness.app.doc().page().height
+        ),
+        (w, h),
+        "Cancel must not resize the canvas"
+    );
+}
+
+#[test]
+fn at10_about_dialog_closes_through_the_ui() {
+    let mut harness = Harness::new();
+    harness.app.show_about_dialog = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let rect = harness
+        .widget_rect("Close window")
+        .expect("the window close button is labelled");
+    harness.click(W, H, rect.center());
+    assert!(
+        !harness.app.show_about_dialog,
+        "the close button dismisses About"
+    );
+}

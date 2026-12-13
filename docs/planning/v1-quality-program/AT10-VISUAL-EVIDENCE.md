@@ -60,7 +60,7 @@ with `firecraft --screenshot <file> --size 1200x740 --new --state <state>`.
   the screenshot states set up static UI states only.
 
 Functional evidence for the tool slice is
-`app/src/harness_tests/at10.rs` (60 passing tests, covering 79 of the
+`app/src/harness_tests/at10.rs` (66 passing tests, covering 80 of the
 99 feature ids so far). No receipt is marked `PASS`: the protocol
 requires build-matched functional **and** visual evidence for each of
 the 99 features, and per-feature captures for the remaining features
