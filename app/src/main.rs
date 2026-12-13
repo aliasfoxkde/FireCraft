@@ -206,10 +206,61 @@ fn main() {
                     fc.show_file_dialog = true;
                     fc.file_mode = crate::app::FileMode::Open;
                 }
+                Some("preferences") => {
+                    fc.show_welcome = false;
+                    fc.open_preferences_dialog();
+                }
+                Some("new-document") => {
+                    fc.show_welcome = false;
+                    fc.open_new_document_dialog();
+                }
+                Some("canvas-size") => {
+                    fc.show_welcome = false;
+                    fc.open_canvas_size_dialog();
+                }
+                Some("image-size") => {
+                    fc.show_welcome = false;
+                    fc.open_image_size_dialog();
+                }
+                Some("shortcuts") => {
+                    fc.show_welcome = false;
+                    fc.open_shortcuts_dialog();
+                }
+                Some("about") => {
+                    fc.show_welcome = false;
+                    fc.show_about_dialog = true;
+                }
+                Some("html-setup") => {
+                    fc.show_welcome = false;
+                    fc.show_html_setup_dialog = true;
+                }
+                Some("page-setup") => {
+                    fc.show_welcome = false;
+                    fc.show_page_setup_dialog = true;
+                }
+                Some("commands") => {
+                    fc.show_welcome = false;
+                    fc.show_commands_dialog = true;
+                }
+                Some("update") => {
+                    fc.show_welcome = false;
+                    fc.show_update_dialog = true;
+                }
+                Some("quit-confirm") => {
+                    fc.show_welcome = false;
+                    fc.show_quit_confirm = true;
+                }
+                Some("ai-settings") => {
+                    fc.show_welcome = false;
+                    fc.show_ai_settings = true;
+                }
+                Some("welcome") => {
+                    fc.show_welcome = true;
+                }
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog|preferences|new-document|canvas-size|image-size|shortcuts|about|html-setup|page-setup|commands|update|quit-confirm|ai-settings|welcome)"
                         );
                     }
                 }
