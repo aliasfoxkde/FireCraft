@@ -265,6 +265,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     // Snapshot before hover-to-switch so clicking a *different* menu while one is open opens
     // that menu instead of immediately toggling it closed.
     let initial_open = app.active_menu;
+    // Hover-to-switch must only react to real pointer movement: otherwise, after an arrow key
+    // changes the active menu, the still-hovered original button would immediately snap it back.
+    let pointer_moved = ui.input(|i| i.pointer.delta().length_sq() > 0.01);
     ui.horizontal(|ui| {
         // Greyscale beveled CS6-inspired "Fc" brand tile with sculpted geometric monogram.
         let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
@@ -409,7 +412,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.active_menu = Some(i);
                     app.active_menu_item = 0;
                 }
-            } else if resp.hovered() && app.active_menu.is_some() && !is_open {
+            } else if pointer_moved && resp.hovered() && app.active_menu.is_some() && !is_open {
                 app.active_menu = Some(i);
                 app.active_menu_item = 0;
             }
