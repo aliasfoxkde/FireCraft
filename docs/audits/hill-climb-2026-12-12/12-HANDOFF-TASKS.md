@@ -347,12 +347,13 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
   Known remaining visual defect: the Palette (color picker) panel body is clipped
   at the bottom of its dock group (S/L rows cut off) in Expanded Mode.
   Final served bundle for this session: served and local dist both
-  `sha256 FB6488BDB7C0322CE9AD1DFD815087E3E98ABFDC29AB8B21E8EE1AED0FD400A3`, markers
-  `Spell check unavailable` / `START FROM A TEMPLATE` / `Ctrl+Shift+D` present,
+  `sha256 58D2DE12DEA6E6C294DF1F356EA5351E0B45319910220313D77D46699BF51FF0`, markers
+  `Spell check unavailable` / `START FROM A TEMPLATE` / `Canvas Presets` present,
   `(not available)` count 0; in-page SHA-256 verified the running tab executes it.
   Sideways flyout (Enter + ArrowRight), Escape-closes-flyout-first, clean menu row,
-  toolbar with Print + slice toggles, Examples dropdown, CS6-ordered tool rail,
-  merged footer with always-visible transport, and wide Export/State dropdowns all
+  toolbar with Print + slice toggles, Examples dropdown, CS6-ordered tool rail with
+  monochrome line icons, merged footer with always-visible transport, grouped
+  Canvas Size presets dialog, and wide Export/State dropdowns all
   screenshot-verified in fresh browser tabs (no console errors).
   Note: an already-open tab keeps its cached WASM behind the app's unload guard -
   open a new tab (or unregister the service worker) after a rebuild.
