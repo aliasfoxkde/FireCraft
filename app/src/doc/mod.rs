@@ -359,8 +359,15 @@ impl Obj {
                 }
             }
             Shape::Text { at, size, .. } => {
+                // Text has no stored width (it is measured from the font), so
+                // scale the font size from whichever axis changed more. A
+                // horizontal-only drag used to be a silent no-op.
+                if let Some((old_lo, old_hi)) = prev_bounds {
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    let scale = (new_size.x / old_size.x).max(new_size.y / old_size.y);
+                    *size = (*size * scale).clamp(6.0, 240.0);
+                }
                 *at = Vec2::new(lo.x, hi.y);
-                *size = (new_size.y / 1.2).clamp(6.0, 240.0);
             }
             Shape::Bitmap {
                 at,

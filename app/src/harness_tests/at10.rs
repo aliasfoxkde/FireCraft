@@ -2520,3 +2520,32 @@ fn at10_releasing_outside_the_canvas_ends_the_move() {
         "the move made before leaving the canvas is kept: {before:?} -> {after:?}"
     );
 }
+
+#[test]
+fn at10_dragging_the_side_handle_scales_text() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Text);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    harness.app.inline_text_edit_obj = None;
+    harness.app.set_tool(crate::app::Tool::Select);
+    let before = object_bounds(&harness);
+    let size_of = |h: &Harness| match &h.app.selected_object().expect("text selected").kind {
+        Shape::Text { size, .. } => *size,
+        other => panic!("expected text, got {other:?}"),
+    };
+    let size_before = size_of(&harness);
+    let handle_doc = Vec2::new(before.1.x, (before.0.y + before.1.y) * 0.5);
+    let handle = screen_of(&mut harness, handle_doc, Pos2::new(600.0, 400.0));
+    harness.drag(
+        W,
+        H,
+        handle,
+        Pos2::new(handle.x + 40.0, handle.y),
+    );
+    let size_after = size_of(&harness);
+    assert!(
+        size_after > size_before + 1.0,
+        "a horizontal handle drag scales the font: {size_before} -> {size_after}"
+    );
+}
