@@ -1,4 +1,4 @@
-# FireCraft Tools Reference (All 36 Tools)
+# FireCraft Tools Reference (All 37 Tools)
 
 This reference documents every tool in the FireCraft three-column Tools rail, grouped by CS6 category, with exact keyboard shortcuts, implemented behavior, and honest current limitations.
 
@@ -34,7 +34,8 @@ This reference documents every tool in the FireCraft three-column Tools rail, gr
 | **Burn** | — | Local exposure darkening dab on bitmap pixels. | — |
 | **Rubber Stamp** | `S` | Clone-stamp sampling (`Alt+Click` source, drag to clone) on bitmaps. | — |
 | **Replace Color** | `R` | Replaces sampled source color range with target color along stroke. | — |
-| **Red Eye Removal** | `Y` | Desaturates/darkens red-channel highlights inside sampled eye region. | — |
+| **Red Eye Removal** | `Y` | Desaturates/darkens red-channel highlights inside sampled eye region. | – |
+| **Smudge** | – | Pulls the bitmap colour under the brush along the drag direction (samples the previous dab and paints it forward with feather/opacity). | No default shortcut; uses the brush size/feather/shape settings. |
 
 ---
 
