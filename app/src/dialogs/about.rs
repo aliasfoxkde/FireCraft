@@ -252,7 +252,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 ui,
                 p,
                 "Keyboard Shortcuts",
-                "Complete FireCraft CS6-aligned shortcut reference.",
+                "Common FireCraft shortcuts (the full table lives in About > Shortcuts and the docs).",
             );
             ui.horizontal(|ui| {
                 ui.label("Filter:");
@@ -275,16 +275,16 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 ("File", "F12 / Ctrl+Q", "Preview in Browser / Exit"),
                 ("Edit", "Ctrl+Z / Ctrl+Y", "Undo / Redo"),
                 ("Edit", "Ctrl+X / Ctrl+C / Ctrl+V", "Cut / Copy / Paste"),
-                ("Edit", "Ctrl+Shift+C / Ctrl+D", "Copy CSS / Clone"),
+                ("Edit", "Ctrl+Shift+C / Ctrl+Shift+D", "Copy CSS / Clone"),
                 ("Edit", "Ctrl+U / Ctrl+F", "Preferences / Find & Replace"),
-                ("Select", "Ctrl+A / Ctrl+Shift+D", "Select All / Deselect"),
+                ("Select", "Ctrl+A / Ctrl+D", "Select All / Deselect"),
                 ("Select", "Ctrl+Shift+I", "Select Inverse"),
                 (
                     "View",
                     "Ctrl+0 / Ctrl+1 / Ctrl+2 / Ctrl+5",
                     "Fit / 100% / 200% / 50%",
                 ),
-                ("View", "Ctrl+Shift+R / Ctrl+Shift+G", "Rulers / Grid"),
+                ("View", "Ctrl+Alt+R / Ctrl+Alt+G", "Rulers / Grid"),
                 ("View", "Ctrl+; / Tab / F4", "Guides / Full-Screen Canvas"),
                 ("Modify", "Ctrl+G / Ctrl+Shift+G", "Group / Ungroup"),
                 (
@@ -294,19 +294,19 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 ),
                 (
                     "Modify",
-                    "Ctrl+Alt+E / Ctrl+Shift+P",
-                    "Flatten Layers / Convert to Path",
+                    "Ctrl+E / Ctrl+Shift+P",
+                    "Flatten Bitmap / Convert to Path",
                 ),
                 ("Panels", "F2 / Shift+F2 / F6", "Layers / States / Optimize"),
                 (
                     "Panels",
-                    "Shift+F9 / Ctrl+F9 / Shift+F10",
+                    "Ctrl+F9 / Shift+F9 / Ctrl+F11",
                     "Swatches / Color Mixer / Styles",
                 ),
                 (
                     "Panels",
-                    "Ctrl+F11 / Shift+F3 / Ctrl+K",
-                    "Align / Behaviors / Command Palette",
+                    "Shift+F10 / Ctrl+K",
+                    "History / Command Palette",
                 ),
             ];
             egui::ScrollArea::vertical()
