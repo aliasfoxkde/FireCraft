@@ -2565,3 +2565,48 @@ fn at10_undo_after_a_move_restores_the_original_position() {
     let undone = object_bounds(&harness);
     assert_eq!(undone, before, "undo restores the pre-move position");
 }
+
+fn key_event(key: egui::Key, pressed: bool, modifiers: Modifiers) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers,
+    }
+}
+
+#[test]
+fn at10_delete_shortcut_and_undo_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    let base = harness.app.doc().total_objects_on_page();
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Delete, true, Modifiers::NONE)],
+    );
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Delete, false, Modifiers::NONE)],
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        base - 1,
+        "Delete removes the selection"
+    );
+    harness.frame(W, H, vec![key_event(egui::Key::Z, true, Modifiers::CTRL)]);
+    harness.frame(W, H, vec![key_event(egui::Key::Z, false, Modifiers::CTRL)]);
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        base,
+        "Ctrl+Z restores it"
+    );
+}
