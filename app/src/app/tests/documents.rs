@@ -258,6 +258,25 @@ fn moving_a_layer_remaps_sublayer_parent_indices() {
 }
 
 #[test]
+fn subselect_click_keeps_smart_shape_params() {
+    let mut app = FireCraft::new(None);
+    app.insert_auto_shape(crate::doc::AutoShapeKind::Star);
+    let index = app.selected.expect("the auto shape is selected");
+    let layer = app.selected_layer;
+    app.set_tool(Tool::Subselect);
+    let (lo, hi) = app
+        .selected_object()
+        .and_then(|o| o.bounds())
+        .expect("auto shape bounds");
+    app.on_pointer_down((lo + hi) * 0.5, Vec2::ZERO, false, false, false);
+    let obj = &app.doc().page().layers[layer].objects[index];
+    assert!(
+        obj.smart_shape.is_some(),
+        "a Subselect click must not destroy the smart shape"
+    );
+}
+
+#[test]
 fn nesting_layers_refuses_cycles() {
     let mut app = FireCraft::new(None);
     app.selected_layer = 0;

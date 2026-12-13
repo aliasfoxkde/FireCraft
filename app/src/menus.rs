@@ -236,6 +236,52 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             });
         ui.ctx().data_mut(|d| d.insert_temp(bridge_id, show_bridge));
     }
+    let snap_id = egui::Id::unique("app_snap_settings_popup");
+    let mut show_snap = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(snap_id).unwrap_or(false));
+    if show_snap {
+        egui::Window::new("Snap Settings")
+            .open(&mut show_snap)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .show(&app.ctx, |ui| {
+                ui.label(
+                    egui::RichText::new(
+                        "Choose what the canvas snaps to and how close it must be.",
+                    )
+                    .small()
+                    .color(app.palette.text_dim),
+                );
+                ui.separator();
+                ui.checkbox(&mut app.snap_to_grid, "Snap to Grid");
+                ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
+                ui.checkbox(&mut app.snap_to_objects, "Snap to Objects");
+                ui.checkbox(
+                    &mut app.snap_to_canvas_center,
+                    "Snap to Canvas Edges & Center",
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label("Grid density:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.grid_size)
+                            .range(1.0..=200.0)
+                            .suffix(" px"),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Snap tolerance:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.snap_tolerance)
+                            .range(1.0..=30.0)
+                            .suffix(" px"),
+                    );
+                });
+            });
+        ui.ctx().data_mut(|d| d.insert_temp(snap_id, show_snap));
+    }
     let mut menu_anchors: [Pos2; 10] = [Pos2::ZERO; 10];
     let mut menu_rects: [Rect; 10] = [Rect::NOTHING; 10];
 
@@ -1037,6 +1083,10 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "Show All", "") {
         app.show_all_objects();
+    }
+    if nav.row(ui, p, true, "Snap Settings...", "") {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(egui::Id::unique("app_snap_settings_popup"), true));
     }
     if nav.row(ui, p, true, "Full Screen / Hide Panels", "Tab / F4") {
         app.toggle_full_screen_canvas();

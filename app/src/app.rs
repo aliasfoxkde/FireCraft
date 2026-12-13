@@ -408,6 +408,8 @@ pub enum DragKind {
     Create,
     Move,
     MoveNode(usize),
+    /// Pointer pressed on a smart shape with Subselect: convert only on a real drag.
+    PendingSmartNode,
     MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
@@ -648,6 +650,10 @@ pub struct FireCraft {
     pub snap_to_grid: bool,
     pub snap_to_guides: bool,
     pub snap_to_objects: bool,
+    /// Snap distance in screen pixels (scaled by zoom).
+    pub snap_tolerance: f32,
+    /// Whether canvas edges and centre are snap targets alongside guides.
+    pub snap_to_canvas_center: bool,
     pub show_guides: bool,
     pub show_slices: bool,
     pub infinite_canvas: bool,
@@ -918,6 +924,8 @@ impl FireCraft {
             snap_to_grid: false,
             snap_to_guides: true,
             snap_to_objects: true,
+            snap_tolerance: 6.0,
+            snap_to_canvas_center: true,
             show_guides: true,
             show_slices: true,
             pending_fit: true,
@@ -2981,29 +2989,27 @@ impl FireCraft {
     // ---- Pointer handling --------------------------------------------------
 
     pub fn snap_pos(&self, mut p: Vec2) -> Vec2 {
-        let tol = 6.0 / self.doc().zoom.max(0.25);
+        let tol = self.snap_tolerance.max(0.5) / self.doc().zoom.max(0.25);
         if self.snap_to_guides {
             let page = self.doc().page();
             let mut best_dx = tol;
             let mut best_dy = tol;
             let mut snap_x = p.x;
             let mut snap_y = p.y;
-            for &vx in page
-                .guides_v
-                .iter()
-                .chain([0.0, page.width * 0.5, page.width].iter())
-            {
+            let mut x_targets: Vec<f32> = page.guides_v.clone();
+            let mut y_targets: Vec<f32> = page.guides_h.clone();
+            if self.snap_to_canvas_center {
+                x_targets.extend([0.0, page.width * 0.5, page.width]);
+                y_targets.extend([0.0, page.height * 0.5, page.height]);
+            }
+            for vx in x_targets {
                 let d = (p.x - vx).abs();
                 if d < best_dx {
                     best_dx = d;
                     snap_x = vx;
                 }
             }
-            for &hy in page
-                .guides_h
-                .iter()
-                .chain([0.0, page.height * 0.5, page.height].iter())
-            {
+            for hy in y_targets {
                 let d = (p.y - hy).abs();
                 if d < best_dy {
                     best_dy = d;
@@ -3153,34 +3159,16 @@ impl FireCraft {
                             && raw_doc_pos.y <= hi.y
                     })
                 {
-                    // Editing an auto shape's points converts it to a path inside the same
-                    // undo step, then drags the node nearest the click.
-                    self.convert_selected_to_path();
-                    let points: Vec<Vec2> = match self.selected_object() {
-                        Some(o) => match o.kind {
-                            Shape::Path { points, .. } => points,
-                            _ => Vec::new(),
-                        },
-                        None => Vec::new(),
-                    };
-                    if let Some((node_idx, _)) =
-                        points.iter().enumerate().min_by(|(_, a), (_, b)| {
-                            (**a - raw_doc_pos)
-                                .length_sq()
-                                .total_cmp(&(**b - raw_doc_pos).length_sq())
-                        })
-                    {
-                        self.selected_path_nodes.clear();
-                        self.selected_path_nodes.push(node_idx);
-                        self.drag = Some(Drag {
-                            kind: DragKind::MoveNode(node_idx),
-                            start: doc_pos,
-                            current: doc_pos,
-                            orig_bounds: None,
-                            path: vec![],
-                        });
-                        return;
-                    }
+                    // Do not destroy the smart shape on a click: hold the press as a
+                    // pending node edit and convert only once a real drag starts.
+                    self.drag = Some(Drag {
+                        kind: DragKind::PendingSmartNode,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
+                    return;
                 }
                 if let Some(auto_h) = canvas::hit_test_auto_handle(self, raw_doc_pos) {
                     let kind = match auto_h {
@@ -4312,6 +4300,40 @@ impl FireCraft {
                 });
                 if !status_msg.is_empty() {
                     self.status = status_msg;
+                }
+            }
+            DragKind::PendingSmartNode => {
+                let press = drag.start;
+                if (doc_pos - press).length() > 3.0 {
+                    // First real movement: convert once, then drag the nearest node.
+                    self.convert_selected_to_path();
+                    let points: Vec<Vec2> = match self.selected_object() {
+                        Some(o) => match o.kind {
+                            Shape::Path { points, .. } => points,
+                            _ => Vec::new(),
+                        },
+                        None => Vec::new(),
+                    };
+                    if let Some((node_idx, _)) =
+                        points.iter().enumerate().min_by(|(_, a), (_, b)| {
+                            (**a - press)
+                                .length_sq()
+                                .total_cmp(&(**b - press).length_sq())
+                        })
+                    {
+                        self.selected_path_nodes = vec![node_idx];
+                        if let Some(active) = self.drag.as_mut() {
+                            active.kind = DragKind::MoveNode(node_idx);
+                            active.current = doc_pos;
+                        }
+                        self.with_selected_mut(|obj| {
+                            if let Shape::Path { points, .. } = &mut obj.kind
+                                && let Some(point) = points.get_mut(node_idx)
+                            {
+                                *point = doc_pos;
+                            }
+                        });
+                    }
                 }
             }
             DragKind::MoveNode(node_idx) => {
