@@ -631,6 +631,8 @@ pub struct FireCraft {
     pub focus_canvas: bool,
     pub workspace_preset: &'static str,
     pub anim_playing: bool,
+    /// Ping-pong playback direction (true = forward).
+    pub anim_ping_forward: bool,
     pub anim_last_tick: f64,
     pub anim_fps: u32,
     pub anim_loop_mode: crate::doc::AnimationLoopMode,
@@ -910,6 +912,7 @@ impl FireCraft {
             focus_canvas: false,
             workspace_preset: "Expanded Mode",
             anim_playing: false,
+            anim_ping_forward: true,
             anim_last_tick: 0.0,
             anim_fps: 12,
             anim_loop_mode: crate::doc::AnimationLoopMode::Loop,
@@ -7023,7 +7026,33 @@ impl FireCraft {
         let delay_sec = (self.doc().page().states[cur].delay_cs as f64 * 0.01).max(0.05);
         if now - self.anim_last_tick >= delay_sec {
             self.anim_last_tick = now;
-            let next = (cur + 1) % state_count;
+            let mode = self.anim_loop_mode;
+            let forward = self.anim_ping_forward;
+            let next = match mode {
+                crate::doc::AnimationLoopMode::Loop => (cur + 1) % state_count,
+                crate::doc::AnimationLoopMode::Once => {
+                    if cur + 1 >= state_count {
+                        self.anim_playing = false;
+                        return;
+                    }
+                    cur + 1
+                }
+                crate::doc::AnimationLoopMode::PingPong => {
+                    if forward {
+                        if cur + 1 >= state_count {
+                            self.anim_ping_forward = false;
+                            cur.saturating_sub(1)
+                        } else {
+                            cur + 1
+                        }
+                    } else if cur == 0 {
+                        self.anim_ping_forward = true;
+                        1.min(state_count - 1)
+                    } else {
+                        cur - 1
+                    }
+                }
+            };
             self.doc_mut().page_mut().select_state(next);
             self.selected = None;
             self.selected_set.clear();

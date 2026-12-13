@@ -616,6 +616,56 @@ fn support_ticket_template_includes_environment_metadata() {
 }
 
 #[test]
+fn play_once_stops_at_the_last_state_and_ping_pong_reverses() {
+    let mut app = FireCraft::new(None);
+    app.add_state();
+    app.add_state();
+    let count = app.doc().page().states.len();
+    assert!(count >= 3);
+    let ctx = egui::Context::default();
+
+    // Play Once stops on the last state instead of wrapping.
+    app.doc_mut().page_mut().select_state(count - 1);
+    app.anim_loop_mode = crate::doc::AnimationLoopMode::Once;
+    app.anim_playing = true;
+    app.anim_last_tick = 0.0;
+    app.tick_animation(&ctx, 1000.0);
+    assert!(!app.anim_playing, "Play Once must stop at the end");
+    assert_eq!(app.doc().page().current_state, count - 1);
+
+    // Ping-Pong reverses at the end instead of wrapping.
+    app.doc_mut().page_mut().select_state(count - 1);
+    app.anim_loop_mode = crate::doc::AnimationLoopMode::PingPong;
+    app.anim_ping_forward = true;
+    app.anim_playing = true;
+    app.anim_last_tick = 0.0;
+    app.tick_animation(&ctx, 1000.0);
+    assert_eq!(app.doc().page().current_state, count - 2);
+    assert!(!app.anim_ping_forward);
+}
+
+#[test]
+fn deleting_a_state_keeps_at_least_one_and_reselects() {
+    let mut app = FireCraft::new(None);
+    app.add_state();
+    let count = app.doc().page().states.len();
+    app.doc_mut().page_mut().select_state(count - 1);
+    app.delete_state();
+    assert_eq!(app.doc().page().states.len(), count - 1);
+    assert!(app.doc().page().current_state < count - 1);
+
+    while app.doc().page().states.len() > 1 {
+        app.delete_state();
+    }
+    app.delete_state();
+    assert_eq!(
+        app.doc().page().states.len(),
+        1,
+        "the last state is protected"
+    );
+}
+
+#[test]
 fn nine_slice_splits_preserve_corners_and_clamp() {
     let (x, y) = Obj::nine_slice_splits(Vec2::new(100.0, 50.0), [10.0, 5.0, 20.0, 10.0]);
     assert!((x[1] - 0.1).abs() < 1e-4);

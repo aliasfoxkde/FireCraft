@@ -194,7 +194,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             let cnt: usize = st.layers.iter().map(|l| l.objects.len()).sum();
                             (st.name.clone(), st.delay_cs, cnt)
                         };
-                        ui.horizontal(|ui| {
+                        let row = ui.horizontal(|ui| {
                             ui.label(
                                 RichText::new(format!("{:02}", i + 1))
                                     .small()
@@ -240,6 +240,21 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 },
                             );
                         });
+                        row.response.context_menu(|ui| {
+                            if ui.button("Duplicate State").clicked() {
+                                app.doc_mut().page_mut().select_state(i);
+                                app.duplicate_state();
+                                ui.close();
+                            }
+                            if ui
+                                .add_enabled(state_count > 1, egui::Button::new("Delete State"))
+                                .clicked()
+                            {
+                                app.doc_mut().page_mut().select_state(i);
+                                app.delete_state();
+                                ui.close();
+                            }
+                        });
                     }
                 });
             ui.separator();
@@ -259,6 +274,12 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.anim_playing = !app.anim_playing;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if small_icon_cell(ui, p, icons::Icon::Trash, state_count > 1, "Delete State")
+                        .clicked()
+                        && state_count > 1
+                    {
+                        app.delete_state();
+                    }
                     if small_icon_cell(ui, p, icons::Icon::New, true, "New Animation State")
                         .clicked()
                     {

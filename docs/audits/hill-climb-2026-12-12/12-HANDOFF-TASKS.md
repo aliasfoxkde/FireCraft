@@ -162,7 +162,8 @@ transcription in `crates/app/src/menus.rs` instead.
 | Left tools palette CS6 two-column grouping and order | PARTIAL / BLOCKED | Categories already in CS6 order, `Smudge` added. Two-column layout not implemented; per-category order needs the ordering-source decision. |
 | Application Bridge icon not a folder | DONE | `a8f4f0d` |
 | Support-ticket button left of Application Bridge (metadata, template, screenshot) | DONE | `9987e3f` - form + markdown ticket with OS/build/window; screenshot is a checklist item |
-| Widget polish: hit targets (10-16 px), nested scrolls, overlapping fill/stroke wells, mixed emoji/vector icons, cramped Align/Path icon rows, inconsistent tab styling, clipped States labels | NOT DONE | `03-panels-widgets-dialogs.md` + vision pass of the right docks |
+| States panel: no delete path, no right-click menu, Play Once/Ping-Pong ignored | DONE | `delete_state` (protected last state), trash button in the footer, right-click context menu (Duplicate/Delete) on state rows, and `tick_animation` now honors `Loop`, `Play Once` (stops at the last state) and `Ping-Pong` (reverses). Tests: `play_once_stops_at_the_last_state_and_ping_pong_reverses`, `deleting_a_state_keeps_at_least_one_and_reselects` |
+| Widget polish: hit targets (10-16 px), nested scrolls, overlapping fill/stroke wells, mixed emoji/vector icons, cramped Align/Path icon rows, inconsistent tab styling, clipped States labels | PARTIAL | Tab labels elided (`6029580`), swatch grid clamped (`f546ebb`), States labels elided (`3174b3f`). Remaining: hit targets, nested scrolls, wells, icon consistency, Align/Path row spacing |
 
 ### Phase 4 - Web deployment and verification
 
