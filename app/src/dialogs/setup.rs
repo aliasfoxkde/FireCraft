@@ -234,24 +234,93 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 "Canvas Size & Resolution",
                 "Resize the canvas, pick an anchor (objects stay put), and lock proportions — without scaling artwork.",
             );
-            ui.horizontal(|ui| {
-                ui.label("Preset:");
-                egui::ComboBox::from_id_salt("canvas_size_preset_combo")
-                    .width(185.0)
-                    .selected_text(format!(
-                        "{:.0}×{:.0} px",
-                        app.new_doc_width, app.new_doc_height
-                    ))
-                    .show_ui(ui, |ui| {
-                        for &(label, w, h) in constants::RESOLUTION_PRESETS {
+            // Grouped preset browser: click stages a size in the fields
+            // below; nothing applies until Apply (Cancel really cancels).
+            ui.label(
+                RichText::new("Canvas Presets — grouped by screen type (click to stage):")
+                    .small()
+                    .strong()
+                    .color(p.text_dim),
+            );
+            let mut delete_preset: Option<usize> = None;
+            egui::ScrollArea::vertical()
+                .id_salt("canvas_preset_groups")
+                .auto_shrink([false, false])
+                .max_height(150.0)
+                .show(ui, |ui| {
+                    for (group, items) in constants::RESOLUTION_PRESET_GROUPS {
+                        ui.label(
+                            RichText::new(*group).small().strong().color(p.accent),
+                        );
+                        for &(label, w, h) in *items {
                             let active = (app.new_doc_width - w).abs() < 0.5
                                 && (app.new_doc_height - h).abs() < 0.5;
-                            if ui.selectable_label(active, label).clicked() {
+                            if ui
+                                .selectable_label(active, format!("{label} — {w:.0}×{h:.0}"))
+                                .clicked()
+                            {
                                 app.new_doc_width = w;
                                 app.new_doc_height = h;
                             }
                         }
-                    });
+                    }
+                    if !app.custom_canvas_presets.is_empty() {
+                        ui.label(
+                            RichText::new("My Presets")
+                                .small()
+                                .strong()
+                                .color(p.accent),
+                        );
+                        for (i, (name, w, h)) in app.custom_canvas_presets.iter().enumerate() {
+                            let active = (app.new_doc_width - *w).abs() < 0.5
+                                && (app.new_doc_height - *h).abs() < 0.5;
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .selectable_label(
+                                        active,
+                                        format!("{name} — {w:.0}×{h:.0}"),
+                                    )
+                                    .clicked()
+                                {
+                                    app.new_doc_width = *w;
+                                    app.new_doc_height = *h;
+                                }
+                                if ui.small_button("×").on_hover_text("Delete preset").clicked() {
+                                    delete_preset = Some(i);
+                                }
+                            });
+                        }
+                    }
+                });
+            if let Some(i) = delete_preset
+                && i < app.custom_canvas_presets.len()
+            {
+                let (name, _, _) = app.custom_canvas_presets.remove(i);
+                app.status = format!("Deleted canvas preset '{name}'");
+            }
+            ui.horizontal(|ui| {
+                ui.label("Save current size as preset:");
+                ui.add(
+                    egui::TextEdit::singleline(&mut app.canvas_preset_name_draft)
+                        .desired_width(170.0)
+                        .hint_text("Preset name"),
+                );
+                if ui.button("Save / Update").clicked() {
+                    let name = app.canvas_preset_name_draft.trim().to_string();
+                    if !name.is_empty() {
+                        app.custom_canvas_presets
+                            .retain(|(n, _, _)| n != &name);
+                        app.custom_canvas_presets.push((
+                            name.clone(),
+                            app.new_doc_width,
+                            app.new_doc_height,
+                        ));
+                        app.status = format!(
+                            "Saved canvas preset '{name}' ({:.0}×{:.0})",
+                            app.new_doc_width, app.new_doc_height
+                        );
+                    }
+                }
             });
             let dpi = app.doc().dpi as f32;
             let (orig_w, orig_h) = app.canvas_size_original;
@@ -295,6 +364,11 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     app.new_doc_width = (app.new_doc_height / aspect).max(1.0);
                 }
             }
+            ui.label(
+                RichText::new("Resize anchor — the marked point stays fixed when updating this canvas:")
+                    .small()
+                    .color(p.text_dim),
+            );
             ui.horizontal(|ui| {
                 ui.label("Anchor:");
                 for (cell_idx, anchor) in constants::CanvasAnchor::ALL.iter().enumerate() {

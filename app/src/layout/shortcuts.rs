@@ -1,5 +1,5 @@
 use super::*;
-use crate::app::Tool;
+use crate::app::{PanelId, Tool};
 use eframe::egui::Key;
 
 pub(crate) enum Shortcut {
@@ -9,7 +9,7 @@ pub(crate) enum Shortcut {
     ToggleRightDock,
     ToggleToolsDock,
     TogglePropertiesDock,
-    FocusRightPanel(usize, usize),
+    FocusPanel(PanelId),
     HelpDialog,
     Preferences,
     Undo,
@@ -333,19 +333,46 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::F1, false, false, false) => Some(Shortcut::HelpDialog),
                         (Key::F2, true, false, false) => Some(Shortcut::ToggleToolsDock),
                         (Key::F3, true, false, false) => Some(Shortcut::TogglePropertiesDock),
-                        (Key::F2, false, false, false) => Some(Shortcut::FocusRightPanel(1, 2)), // Layers
-                        (Key::F2, false, true, false) => Some(Shortcut::FocusRightPanel(1, 1)), // States
-                        (Key::F5, false, false, false) => Some(Shortcut::FocusRightPanel(1, 0)), // Pages
-                        (Key::F6, false, false, false) => Some(Shortcut::FocusRightPanel(0, 0)), // Optimize
+                        (Key::F2, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Layers))
+                        }
+                        (Key::F2, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::States))
+                        }
+                        (Key::F3, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Behaviors))
+                        }
+                        (Key::F5, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Pages))
+                        }
+                        (Key::F6, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Optimize))
+                        }
                         (Key::F7, false, true, false) => Some(Shortcut::CheckSpelling),
-                        (Key::F7, false, false, false) => Some(Shortcut::FocusRightPanel(3, 3)), // Library
-                        (Key::F7, true, false, false) => Some(Shortcut::FocusRightPanel(3, 4)), // CSS
-                        (Key::F9, true, false, false) => Some(Shortcut::FocusRightPanel(2, 2)), // Swatches
-                        (Key::F9, false, true, false) => Some(Shortcut::FocusRightPanel(2, 1)), // Color Mixer
-                        (Key::F10, false, true, false) => Some(Shortcut::FocusRightPanel(0, 1)), // History
-                        (Key::F11, true, false, false) => Some(Shortcut::FocusRightPanel(2, 0)), // Styles
+                        (Key::F7, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::CommonLibrary))
+                        }
+                        (Key::F7, true, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::CssProperties))
+                        }
+                        (Key::F9, true, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Swatches))
+                        }
+                        (Key::F9, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::ColorMixer))
+                        }
+                        (Key::F10, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::History))
+                        }
+                        (Key::F10, false, true, true) => Some(Shortcut::FocusPanel(PanelId::Url)),
+                        (Key::F11, true, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Styles))
+                        }
+                        (Key::F11, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::DocumentLibrary))
+                        }
                         (Key::F12, false, false, false) => Some(Shortcut::PreviewInBrowser),
-                        (Key::F12, false, true, true) => Some(Shortcut::FocusRightPanel(2, 3)), // Info
+                        (Key::F12, false, true, true) => Some(Shortcut::FocusPanel(PanelId::Info)),
                         (Key::F8, false, false, false) => Some(Shortcut::ConvertSymbol),
                         (Key::F8, false, true, true) => Some(Shortcut::TweenSymbol),
 
@@ -523,15 +550,27 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::TogglePropertiesDock) => {
             app.show_bottom_inspector = !app.show_bottom_inspector
         }
-        Some(Shortcut::FocusRightPanel(group, tab)) => {
+        Some(Shortcut::FocusPanel(pid)) => {
             app.full_screen_canvas = false;
             app.show_right_dock = true;
-            match group {
-                0 => app.top_right_tab = tab,
-                1 => app.layers_tab = tab,
-                2 => app.middle_right_tab = tab,
-                _ => app.library_tab = tab,
+            // Activate the panel's actual tab in whichever group holds it
+            // (groups are rearrangeable; legacy index fields alone did not
+            // switch the visible tab).
+            for group in app.panel_groups.iter_mut() {
+                if let Some(pos) = group.tabs.iter().position(|t| *t == pid) {
+                    group.active_tab = pos;
+                    group.collapsed = false;
+                    break;
+                }
             }
+            // Keep the shared Layers/Pages/States/Behaviors renderer in sync.
+            app.layers_tab = match pid {
+                PanelId::Pages => 0,
+                PanelId::States => 1,
+                PanelId::Layers => 2,
+                PanelId::Behaviors => 3,
+                _ => app.layers_tab,
+            };
         }
         Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),
         Some(Shortcut::Preferences) => app.open_preferences_dialog(),
@@ -845,6 +884,45 @@ mod shortcut_text_tests {
             egui::Modifiers::CTRL | egui::Modifiers::ALT,
         );
         assert_ne!(app.doc().zoom, 1.0, "Ctrl+Alt+0 must fit all");
+
+        // F2 focuses the Layers panel tab in its actual group (not just a
+        // legacy index field); Shift+F3 focuses Behaviors.
+        let mut app = FireCraft::new(None);
+        if let Some(g) = app
+            .panel_groups
+            .iter_mut()
+            .find(|g| g.tabs.contains(&crate::app::PanelId::Layers))
+        {
+            g.active_tab = g
+                .tabs
+                .iter()
+                .position(|t| *t == crate::app::PanelId::Pages)
+                .unwrap_or(0);
+            g.collapsed = true;
+        }
+        press(&mut app, egui::Key::F2, egui::Modifiers::NONE);
+        let layers_group = app
+            .panel_groups
+            .iter()
+            .find(|g| g.tabs.contains(&crate::app::PanelId::Layers))
+            .expect("layers group exists");
+        assert_eq!(
+            layers_group.tabs[layers_group.active_tab],
+            crate::app::PanelId::Layers,
+            "F2 must activate the Layers tab"
+        );
+        assert!(!layers_group.collapsed, "F2 must uncollapse the group");
+        press(&mut app, egui::Key::F3, egui::Modifiers::SHIFT);
+        let behaviors_group = app
+            .panel_groups
+            .iter()
+            .find(|g| g.tabs.contains(&crate::app::PanelId::Behaviors))
+            .expect("behaviors group exists");
+        assert_eq!(
+            behaviors_group.tabs[behaviors_group.active_tab],
+            crate::app::PanelId::Behaviors,
+            "Shift+F3 must activate the Behaviors tab"
+        );
 
         // Ctrl+Alt+Shift+X repeats the last filter (the menu's advertised chord).
         let mut app = FireCraft::new(None);

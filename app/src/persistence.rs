@@ -59,6 +59,8 @@ struct WorkspaceSnapshot {
     ai_model: String,
     #[serde(default)]
     ai_style_override: Option<crate::ai_models::AiApiStyle>,
+    #[serde(default)]
+    custom_canvas_presets: Vec<(String, f32, f32)>,
     documents: Vec<Document>,
     active_doc: usize,
 }
@@ -128,6 +130,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.ai_base_url = snap.ai_base_url.clone();
     app.ai_model = snap.ai_model.clone();
     app.ai_style_override = snap.ai_style_override;
+    app.custom_canvas_presets = snap.custom_canvas_presets.clone();
     app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
@@ -180,6 +183,7 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
         ai_style_override: app.ai_style_override,
+        custom_canvas_presets: app.custom_canvas_presets.clone(),
         documents: Vec::new(),
         active_doc: 0,
     })
@@ -209,6 +213,7 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
         ai_style_override: app.ai_style_override,
+        custom_canvas_presets: app.custom_canvas_presets.clone(),
         documents,
         active_doc,
     })
@@ -246,6 +251,7 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
         ai_style_override: app.ai_style_override,
+        custom_canvas_presets: app.custom_canvas_presets.clone(),
         documents: Vec::new(),
         active_doc: 0,
     })

@@ -746,27 +746,24 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 });
 
-            // Resolution Dropdown (e.g. 1920 × 1080 ▾)
+            // Canvas size button: opens the Canvas Size dialog (grouped
+            // presets + staged edits). Picking a size here used to resize
+            // the canvas instantly from a dropdown, which was far too easy
+            // to trigger by accident.
             let (pw, ph) = (
                 app.doc().page().width.round() as i32,
                 app.doc().page().height.round() as i32,
             );
-            egui::ComboBox::from_id_salt("canvas_footer_res")
-                .width(if compact { 92.0 } else { 122.0 })
-                .selected_text(format!("{pw} × {ph}"))
-                .show_ui(ui, |ui| {
-                    for &(label, w, h) in constants::RESOLUTION_PRESETS {
-                        let active = (app.doc().page().width - w).abs() < 0.5
-                            && (app.doc().page().height - h).abs() < 0.5;
-                        if ui.selectable_label(active, label).clicked() {
-                            app.resize_canvas(w, h);
-                        }
-                    }
-                    ui.separator();
-                    if ui.button("Custom Canvas Size…").clicked() {
-                        app.open_canvas_size_dialog();
-                    }
-                });
+            if ui
+                .add_sized(
+                    [if compact { 92.0 } else { 122.0 }, 20.0],
+                    egui::Button::new(format!("{pw} × {ph} ▾")).corner_radius(0.0),
+                )
+                .on_hover_text("Canvas Size & Resolution…")
+                .clicked()
+            {
+                app.open_canvas_size_dialog();
+            }
 
             // Zoom Scale Dropdown (e.g. 50% ▾)
             let zoom_pct = (app.doc().zoom * 100.0).round() as i32;
@@ -816,6 +813,17 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                         app.select_state_step(-1);
                     }
                 } else {
+                    if footer_icon_button(
+                        ui,
+                        icons::Icon::StateStop,
+                        state_count > 1,
+                        "Stop (return to first state)",
+                    ) {
+                        app.anim_playing = false;
+                        app.doc_mut().page_mut().select_state(0);
+                        app.selected = None;
+                        app.selected_set.clear();
+                    }
                     if footer_icon_button(ui, icons::Icon::StateLast, can_next, "Last State")
                         && can_next
                     {

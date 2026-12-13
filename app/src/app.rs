@@ -592,7 +592,7 @@ pub struct FireCraft {
     pub status: String,
     pub top_right_tab: usize,
     pub layers_tab: usize,
-    pub middle_right_tab: usize,
+
     pub library_tab: usize,
     pub bottom_tab: usize,
     pub color_tab: usize,
@@ -804,6 +804,11 @@ pub struct FireCraft {
     /// Staged Resolution for the Canvas Size dialog; committed only on Apply so
     /// Cancel really cancels.
     pub canvas_dpi_draft: u32,
+    /// User-saved canvas size presets from the Canvas Size dialog
+    /// (name, width px, height px); persisted with the session snapshot.
+    pub custom_canvas_presets: Vec<(String, f32, f32)>,
+    /// Name field for saving the current draft as a custom canvas preset.
+    pub canvas_preset_name_draft: String,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
     pub show_file_dialog: bool,
@@ -900,7 +905,7 @@ impl FireCraft {
             status: "Ready — FireCraft".to_string(),
             top_right_tab: 0,
             layers_tab: 2,
-            middle_right_tab: 1,
+
             library_tab: 2,
             bottom_tab: 0,
             color_tab: 0,
@@ -1087,6 +1092,8 @@ impl FireCraft {
             canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
             canvas_dpi_draft: constants::EXPORT_DEFAULT_DPI,
+            custom_canvas_presets: Vec::new(),
+            canvas_preset_name_draft: String::new(),
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
             show_file_dialog: false,
@@ -5825,13 +5832,9 @@ impl FireCraft {
         self.show_shortcuts_dialog = true;
     }
 
-    pub fn resize_canvas(&mut self, width: f32, height: f32) {
-        self.resize_canvas_anchored(width, height, constants::CanvasAnchor::TOP_LEFT);
-    }
-
     /// Resize the canvas keeping the chosen anchor point fixed (the
     /// Canvas Size anchor). Objects translate by the residual so the anchor
-    /// point stays exactly in place; `TOP_LEFT` preserves top-left placement.
+    /// point stays exactly in place; a zero anchor preserves top-left placement.
     pub fn resize_canvas_anchored(
         &mut self,
         width: f32,

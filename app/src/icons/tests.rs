@@ -68,6 +68,7 @@ const ICONS: &[Icon] = &[
     Icon::StatePause,
     Icon::StateNext,
     Icon::StateLast,
+    Icon::StateStop,
     Icon::Swap,
     Icon::SquareHalf,
     Icon::DropSlash,

@@ -50,6 +50,65 @@ pub const RESOLUTION_PRESETS: &[(&str, f32, f32)] = &[
     ("800×600 (Classic CS6)", 800.0, 600.0),
     ("1080×1080 (Social Square)", 1080.0, 1080.0),
     ("512×512 (App Icon)", 512.0, 512.0),
+    ("1200×628 (Web Hero)", 1200.0, 628.0),
+    ("390×844 (Phone Portrait)", 390.0, 844.0),
+    ("360×640 (Phone Small)", 360.0, 640.0),
+    ("844×390 (Phone Landscape)", 844.0, 390.0),
+    ("3508×2480 (A4 @300dpi)", 3508.0, 2480.0),
+    ("2480×3508 (A4 Portrait @300dpi)", 2480.0, 3508.0),
+    ("3300×2550 (Letter @300dpi)", 3300.0, 2550.0),
+    ("1024×1024 (App Icon Master)", 1024.0, 1024.0),
+];
+
+/// One canvas preset: `(label, width px, height px)`.
+pub type CanvasPreset = (&'static str, f32, f32);
+/// A named group of canvas presets.
+pub type CanvasPresetGroup = (&'static str, &'static [CanvasPreset]);
+
+/// Canvas presets grouped by screen/use type, for the Canvas Size dialog's
+/// preset browser `(group, items)`.
+pub const RESOLUTION_PRESET_GROUPS: &[CanvasPresetGroup] = &[
+    (
+        "Desktop & Video",
+        &[
+            ("1920×1080 (Full HD)", 1920.0, 1080.0),
+            ("2560×1440 (QHD)", 2560.0, 1440.0),
+            ("3840×2160 (4K UHD)", 3840.0, 2160.0),
+            ("1280×720 (HD)", 1280.0, 720.0),
+            ("1024×768 (XGA)", 1024.0, 768.0),
+            ("800×600 (Classic)", 800.0, 600.0),
+        ],
+    ),
+    (
+        "Mobile",
+        &[
+            ("390×844 (Phone)", 390.0, 844.0),
+            ("360×640 (Phone Small)", 360.0, 640.0),
+            ("844×390 (Phone Landscape)", 844.0, 390.0),
+        ],
+    ),
+    (
+        "Web & Social",
+        &[
+            ("1200×628 (Hero Banner)", 1200.0, 628.0),
+            ("1080×1080 (Social Square)", 1080.0, 1080.0),
+        ],
+    ),
+    (
+        "Print (@300dpi)",
+        &[
+            ("3508×2480 (A4 Landscape)", 3508.0, 2480.0),
+            ("2480×3508 (A4 Portrait)", 2480.0, 3508.0),
+            ("3300×2550 (Letter)", 3300.0, 2550.0),
+        ],
+    ),
+    (
+        "Icons & Square",
+        &[
+            ("512×512 (App Icon)", 512.0, 512.0),
+            ("1024×1024 (Icon Master)", 1024.0, 1024.0),
+        ],
+    ),
 ];
 
 /// Default brush size in pixels. Cited from `0x402070`.
@@ -78,7 +137,6 @@ impl CanvasAnchor {
         CanvasAnchor { fx: 0.5, fy: 1.0 },
         CanvasAnchor { fx: 1.0, fy: 1.0 },
     ];
-    pub const TOP_LEFT: CanvasAnchor = CanvasAnchor { fx: 0.0, fy: 0.0 };
     pub const CENTER: CanvasAnchor = CanvasAnchor { fx: 0.5, fy: 0.5 };
 
     pub fn label(self) -> &'static str {
