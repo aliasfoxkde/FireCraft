@@ -45,6 +45,24 @@ fn smudge_pulls_bitmap_colour_along_the_drag_and_undo_restores_it() {
 }
 
 #[test]
+fn stamp_first_click_sets_the_clone_source_without_alt() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: [255u8, 0, 0, 255].repeat(16 * 16).into(),
+            size: Vec2::splat(16.0),
+            pixel_size: Vec2::splat(16.0),
+        },
+        None,
+        None,
+    ));
+    app.set_tool(Tool::Stamp);
+    app.on_pointer_down(Vec2::splat(8.0), Vec2::ZERO, false, false, false);
+    assert_eq!(app.stamp_source, Some(Vec2::splat(8.0)));
+}
+
+#[test]
 fn eraser_reduces_bitmap_alpha_without_deleting_the_image_and_undo_restores_it() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(

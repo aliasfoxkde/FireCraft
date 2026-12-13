@@ -3547,7 +3547,9 @@ impl FireCraft {
                 });
             }
             Tool::Stamp => {
-                if alt {
+                // First click (or Alt+click) picks the clone source; the tool then
+                // behaves as a brush that clones from that point.
+                if alt || self.stamp_source.is_none() {
                     self.stamp_source = Some(doc_pos);
                     self.stamp_offset = None;
                     self.status = format!(
@@ -3567,10 +3569,6 @@ impl FireCraft {
                         orig_bounds: None,
                         path: vec![doc_pos],
                     });
-                } else {
-                    self.status =
-                        "Alt+Click on a bitmap to set the Rubber Stamp clone source first"
-                            .to_string();
                 }
             }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
@@ -4432,6 +4430,18 @@ impl FireCraft {
                                     if let Some((oa, ob)) = other.bounds() {
                                         x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
                                         y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
+                                    }
+                                    // Real outline vertices and edge midpoints, so odd
+                                    // shapes snap at their actual corners and edges rather
+                                    // than only at the bounding box.
+                                    let outline = Self::obj_to_polygon_points(other);
+                                    for (index, point) in outline.iter().enumerate() {
+                                        x_targets.push(point.x);
+                                        y_targets.push(point.y);
+                                        if let Some(next) = outline.get((index + 1) % outline.len()) {
+                                            x_targets.push((point.x + next.x) * 0.5);
+                                            y_targets.push((point.y + next.y) * 0.5);
+                                        }
                                     }
                                 }
                             }

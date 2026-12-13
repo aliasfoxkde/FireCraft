@@ -332,6 +332,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         } else if app.tool == Tool::Path {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+        } else if app.tool == Tool::Stamp {
+            // Crosshair while picking the clone source, then a paint cursor.
+            ui.ctx().set_cursor_icon(if app.stamp_source.is_some() {
+                egui::CursorIcon::Default
+            } else {
+                egui::CursorIcon::Crosshair
+            });
         }
 
         // Direct 2D Hand panning via Middle-Mouse drag, Space+drag, Hand Tool drag, or Alt+Scroll Hand mode
