@@ -49,7 +49,10 @@ pub(crate) enum Shortcut {
     Delete,
     Find,
     FitWindow,
+    FitSelection,
     FitCanvas,
+    HideSelection,
+    ShowAllObjects,
     ZoomIn,
     ZoomOut,
     ZoomTo(f32),
@@ -82,6 +85,27 @@ pub(crate) enum Shortcut {
 
 pub(super) fn shortcuts(ui: &mut Ui, app: &mut FireCraft) {
     let _ = shortcuts_with_deferred_close(ui, app, false);
+}
+
+/// Dispatch a paste at most once per user gesture. One Ctrl+V commonly
+/// surfaces twice: as a `Key::V` event in one frame and as an
+/// `egui::Event::Paste` in the next (the browser resolves the clipboard
+/// asynchronously), sometimes well over 100 ms later. Without this gate the
+/// second dispatch pastes a second copy offset by another 16 px.
+fn paste_once(ui: &Ui, app: &mut FireCraft, text: Option<&str>) -> bool {
+    let now = app.ctx.input(|i| i.time);
+    let last_id = egui::Id::unique("last_paste_dispatch_v2");
+    let last = app
+        .ctx
+        .data(|d| d.get_temp::<f64>(last_id))
+        .unwrap_or(f64::NEG_INFINITY);
+    if now - last <= 0.75 {
+        return false;
+    }
+    app.ctx.data_mut(|d| d.insert_temp(last_id, now));
+    let _ = ui;
+    app.paste_with_text(text);
+    true
 }
 
 pub(super) fn shortcuts_with_deferred_close(
@@ -211,7 +235,7 @@ pub(super) fn shortcuts_with_deferred_close(
                     .events
                     .retain(|event| !matches!(event, egui::Event::Paste(_)));
             });
-            app.paste_with_text(paste_text.as_deref());
+            paste_once(ui, app, paste_text.as_deref());
             ui.ctx().request_repaint();
         }
         return false;
@@ -343,14 +367,17 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::V, true, _, false) => Some(Shortcut::Paste(None)),
                         (Key::D, true, false, true) => Some(Shortcut::Duplicate),
                         (Key::D, true, true, true) => Some(Shortcut::Feather),
-                        (Key::D, false, true, false) => Some(Shortcut::Clone),
+                        (Key::D, true, true, false) => Some(Shortcut::Clone),
                         (Key::F, true, false, false) => Some(Shortcut::Find),
                         (Key::U, true, false, false) => Some(Shortcut::Preferences),
                         (Key::F, true, false, true) => Some(Shortcut::FitCanvas),
                         (Key::T, true, false, true) => Some(Shortcut::TrimCanvas),
 
                         // View & Magnification
-                        (Key::Num0, true, _, false) => Some(Shortcut::FitWindow),
+                        (Key::Num0, true, false, true) => Some(Shortcut::FitWindow),
+                        (Key::Num0, true, _, false) => Some(Shortcut::FitSelection),
+                        (Key::M, true, false, false) => Some(Shortcut::HideSelection),
+                        (Key::M, true, true, false) => Some(Shortcut::ShowAllObjects),
                         (Key::Insert, false, false, false) => Some(Shortcut::FitWindow),
                         (Key::Num9, true, false, false) => Some(Shortcut::RotateCw),
                         (Key::Num7, true, false, false) => Some(Shortcut::RotateCcw),
@@ -539,24 +566,16 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => app.cut_selected(),
         Some(Shortcut::Paste(txt)) => {
-            // One Ctrl+V can surface both as a key event and as a Paste event,
-            // often on consecutive frames; dispatch only the first.
-            let now = app.ctx.input(|i| i.time);
-            let last_id = egui::Id::unique("last_paste_dispatch");
-            let last = app
-                .ctx
-                .data(|d| d.get_temp::<f64>(last_id))
-                .unwrap_or(f64::NEG_INFINITY);
-            if now - last > 0.1 {
-                app.ctx.data_mut(|d| d.insert_temp(last_id, now));
-                app.paste_with_text(txt.as_deref());
-            }
+            paste_once(ui, app, txt.as_deref());
         }
         Some(Shortcut::Duplicate) => app.duplicate_selected(),
         Some(Shortcut::Clone) => app.clone_selected(),
         Some(Shortcut::Delete) => app.delete_selected(),
         Some(Shortcut::Find) => app.show_find_replace = true,
         Some(Shortcut::FitWindow) => app.fit_in_window(),
+        Some(Shortcut::FitSelection) => app.fit_selection_in_window(),
+        Some(Shortcut::HideSelection) => app.hide_selected_objects(),
+        Some(Shortcut::ShowAllObjects) => app.show_all_objects(),
         Some(Shortcut::FitCanvas) => app.fit_canvas_to_contents(),
         Some(Shortcut::ZoomIn) => app.zoom_by(constants::ZOOM_STEP),
         Some(Shortcut::ZoomOut) => app.zoom_by(1.0 / constants::ZOOM_STEP),
@@ -654,7 +673,7 @@ pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
         Shortcut::Paste(_) => "Ctrl+V",
         Shortcut::Delete => "Backspace",
         Shortcut::Duplicate => "Ctrl+Alt+D",
-        Shortcut::Clone => "Shift+D",
+        Shortcut::Clone => "Ctrl+Shift+D",
         Shortcut::Deselect => "Ctrl+D",
         Shortcut::CopyCss => "Ctrl+Alt+C",
         Shortcut::SelectAll => "Ctrl+A",
@@ -667,6 +686,10 @@ pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
         Shortcut::Open => "Ctrl+O",
         Shortcut::Find => "Ctrl+F",
         Shortcut::Preferences => "Ctrl+U",
+        Shortcut::FitSelection => "Ctrl+0",
+        Shortcut::FitWindow => "Ctrl+Alt+0",
+        Shortcut::HideSelection => "Ctrl+M",
+        Shortcut::ShowAllObjects => "Ctrl+Shift+M",
         _ => "",
     }
 }
@@ -743,11 +766,17 @@ mod shortcut_text_tests {
         );
         assert_eq!(object_count(&app), 2, "Ctrl+Alt+D must duplicate");
 
-        // Shift+D clones.
+        // Ctrl+Shift+D clones (CS6 chord; plain Shift+D must not).
         let mut app = FireCraft::new(None);
         selected_rect(&mut app);
         press(&mut app, egui::Key::D, egui::Modifiers::SHIFT);
-        assert_eq!(object_count(&app), 2, "Shift+D must clone");
+        assert_eq!(object_count(&app), 1, "plain Shift+D must not clone");
+        press(
+            &mut app,
+            egui::Key::D,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        );
+        assert_eq!(object_count(&app), 2, "Ctrl+Shift+D must clone");
 
         // Ctrl+Alt+Shift+X repeats the last filter (the menu's advertised chord).
         let mut app = FireCraft::new(None);
