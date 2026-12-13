@@ -973,6 +973,198 @@ fn subselect_multi_node_drag_moves_every_selected_node() {
 }
 
 #[test]
+fn merge_down_moves_objects_into_layer_below_in_order() {
+    let mut app = FireCraft::new(None);
+    app.add_layer();
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::ZERO,
+            max: Vec2::splat(10.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.add_layer();
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::splat(20.0),
+            max: Vec2::splat(30.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    let before = app.doc().page().layers.len();
+    app.merge_selected_layer_down();
+    let layers = &app.doc().page().layers;
+    assert_eq!(layers.len(), before - 1, "upper layer merged away");
+    let merged = layers
+        .iter()
+        .find(|l| l.objects.iter().any(|o| o.fill == Some(Color32::RED)))
+        .expect("red object still exists");
+    assert_eq!(
+        merged.objects.len(),
+        2,
+        "both objects survive on the merged layer"
+    );
+    assert_eq!(
+        merged.objects[0].fill,
+        Some(Color32::RED),
+        "lower layer's objects stay first (drawn below)"
+    );
+    assert_eq!(merged.objects[1].fill, Some(Color32::BLUE));
+    app.undo_action();
+    assert_eq!(
+        app.doc().page().layers.len(),
+        before,
+        "merge is one undo step"
+    );
+}
+
+#[test]
+fn flatten_layers_merges_all_non_web_layers_into_one() {
+    let mut app = FireCraft::new(None);
+    for _ in 0..2 {
+        app.add_layer();
+        app.push_object(Obj::new(
+            Shape::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::splat(5.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::GREEN),
+            None,
+        ));
+    }
+    let before = app.doc().page().layers.len();
+    let non_web_before = app
+        .doc()
+        .page()
+        .layers
+        .iter()
+        .filter(|l| !l.is_web_layer)
+        .count();
+    app.flatten_all_layers();
+    let layers = &app.doc().page().layers;
+    let non_web_after: Vec<_> = layers.iter().filter(|l| !l.is_web_layer).collect();
+    assert_eq!(
+        non_web_after.len(),
+        1,
+        "flatten leaves a single non-web layer"
+    );
+    assert_eq!(
+        non_web_after[0].objects.len(),
+        2,
+        "objects from both added layers survive (default layer starts empty)"
+    );
+    app.undo_action();
+    assert_eq!(
+        app.doc().page().layers.len(),
+        before,
+        "flatten is one undo step"
+    );
+    let _ = non_web_before;
+}
+
+#[test]
+fn border_and_smooth_marquee_rewrite_the_mask() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: (0..64)
+                .flat_map(|_| [255u8, 0, 0, 255])
+                .collect::<Vec<u8>>()
+                .into(),
+            size: Vec2::splat(8.0),
+            pixel_size: Vec2::splat(8.0),
+        },
+        None,
+        None,
+    ));
+    // Solid 6x6 block at (1..7, 1..7) in an 8x8 mask.
+    let mut mask = vec![false; 64];
+    for y in 1..7 {
+        for x in 1..7 {
+            mask[y * 8 + x] = true;
+        }
+    }
+    app.bitmap_selection = Some(BitmapSelection {
+        layer: 0,
+        object: idx,
+        width: 8,
+        height: 8,
+        mask: mask.clone(),
+        outline: BitmapSelectionOutline::PixelBounds {
+            min: Vec2::splat(1.0),
+            max: Vec2::splat(7.0),
+        },
+    });
+    app.border_selected_bitmap_selection();
+    let bordered = app
+        .bitmap_selection
+        .as_ref()
+        .expect("selection")
+        .mask
+        .clone();
+    assert!(
+        !bordered[3 * 8 + 3],
+        "deep interior eroded away by 2px border"
+    );
+    assert!(bordered[9], "edge band remains selected");
+    assert_eq!(
+        bordered.iter().filter(|m| **m).count(),
+        36 - 4,
+        "2px erosion removes the 2x2 core"
+    );
+    // Restore solid block, then smooth: corners soften, center stays.
+    app.bitmap_selection.as_mut().expect("selection").mask = mask;
+    app.smooth_selected_bitmap_selection();
+    let smoothed = app
+        .bitmap_selection
+        .as_ref()
+        .expect("selection")
+        .mask
+        .clone();
+    assert!(smoothed[3 * 8 + 3], "smooth keeps the core selected");
+    assert!(!smoothed[0], "smooth does not grow into empty corners");
+}
+
+#[test]
+fn reverse_direction_reverses_path_points() {
+    let mut app = FireCraft::new(None);
+    let idx = app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(0.0, 0.0),
+                Vec2::new(10.0, 0.0),
+                Vec2::new(10.0, 10.0),
+            ],
+            closed: false,
+            handles: vec![
+                crate::doc::PathHandles::default(),
+                crate::doc::PathHandles::default(),
+                crate::doc::PathHandles::default(),
+            ],
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(idx));
+    app.reverse_selected_direction();
+    let obj = &app.doc().page().layers[app.selected_layer].objects[idx];
+    let Shape::Path { points, .. } = &obj.kind else {
+        panic!("expected path");
+    };
+    assert_eq!(points[0], Vec2::new(10.0, 10.0));
+    assert_eq!(points[2], Vec2::ZERO);
+}
+
+#[test]
 fn nesting_layers_refuses_cycles() {
     let mut app = FireCraft::new(None);
     app.selected_layer = 0;

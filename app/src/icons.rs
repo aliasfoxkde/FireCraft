@@ -75,7 +75,6 @@ pub enum Icon {
     ZoomOut,
     Fit,
     Group,
-    Ungroup,
     BringFront,
     BringForward,
     SendBackward,
@@ -294,7 +293,12 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
                 Vec2::new(u * 0.9, u * 0.62),
             );
             painter.rect_filled(sheet_top, 0.0, color.gamma_multiply(0.18));
-            painter.rect_stroke(sheet_top, 0.0, Stroke::new(1.1, color), egui::StrokeKind::Middle);
+            painter.rect_stroke(
+                sheet_top,
+                0.0,
+                Stroke::new(1.1, color),
+                egui::StrokeKind::Middle,
+            );
             let body = Rect::from_min_size(
                 pos2(cx - u * 0.72, cy - u * 0.34),
                 Vec2::new(u * 1.44, u * 0.66),
@@ -1125,25 +1129,6 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             ] {
                 painter.rect_filled(Rect::from_center_size(pt, Vec2::splat(2.4)), 0.0, color);
             }
-        }
-        Icon::Ungroup => {
-            let b1 = Rect::from_min_size(
-                pos2(cx - u * 0.85, cy - u * 0.85),
-                Vec2::new(u * 0.72, u * 0.72),
-            );
-            let b2 = Rect::from_min_size(
-                pos2(cx + u * 0.12, cy + u * 0.12),
-                Vec2::new(u * 0.72, u * 0.72),
-            );
-            painter.rect_stroke(b1, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_stroke(b2, 0.0, st, egui::StrokeKind::Middle);
-            painter.line_segment(
-                [
-                    pos2(cx - u * 0.25, cy + u * 0.25),
-                    pos2(cx + u * 0.25, cy - u * 0.25),
-                ],
-                st,
-            );
         }
         Icon::BringFront => {
             let back = Rect::from_min_size(

@@ -24,6 +24,12 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
     app.ctx = ctx.clone();
     app.sync_system_theme();
+    // View > Tooltips master switch: egui has no boolean, so park the delay
+    // effectively forever while tooltips are off.
+    let theme = ctx.theme();
+    ctx.style_mut_of(theme, |style| {
+        style.interaction.tooltip_delay = if app.show_tooltips { 0.5 } else { 1e9 };
+    });
     app.frames = app.frames.saturating_add(1);
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {

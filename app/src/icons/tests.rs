@@ -48,7 +48,6 @@ const ICONS: &[Icon] = &[
     Icon::ZoomOut,
     Icon::Fit,
     Icon::Group,
-    Icon::Ungroup,
     Icon::BringFront,
     Icon::BringForward,
     Icon::SendBackward,

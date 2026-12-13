@@ -2255,6 +2255,31 @@ fn draw_page(
         }
     }
 
+    // View > Edges (Ctrl+H): outline every visible object's bounds.
+    if !preview_mode && app.show_edges {
+        let edge_stroke = Stroke::new(1.0, app.palette.selection);
+        for layer in &doc.page().layers {
+            if !layer.visible {
+                continue;
+            }
+            for obj in &layer.objects {
+                if !obj.visible {
+                    continue;
+                }
+                if let Some((lo, hi)) = obj.bounds() {
+                    let a = to_screen(origin, zoom, lo);
+                    let b = to_screen(origin, zoom, hi);
+                    painter.rect_stroke(
+                        Rect::from_min_max(a.min(b), a.max(b)),
+                        0.0,
+                        edge_stroke,
+                        egui::StrokeKind::Middle,
+                    );
+                }
+            }
+        }
+    }
+
     // CS6 full-canvas red slice guide grid lines extending to the canvas edges.
     if !preview_mode && app.show_slices {
         let canvas_rect = Rect::from_min_size(
@@ -2690,13 +2715,23 @@ fn draw_obj(
                 LiveEffect::TextOnPath {
                     points,
                     offset,
+                    orientation,
                     enabled: true,
-                } => Some((points.clone(), *offset)),
+                } => Some((points.clone(), *offset, *orientation)),
                 _ => None,
             });
-            if let Some((points, offset)) = path_attachment {
+            if let Some((points, offset, orientation)) = path_attachment {
                 crate::text_on_path::paint_text_on_path(
-                    &app.ctx, painter, &points, origin, zoom, text, font_id, text_col, offset,
+                    &app.ctx,
+                    painter,
+                    &points,
+                    origin,
+                    zoom,
+                    text,
+                    font_id,
+                    text_col,
+                    offset,
+                    orientation,
                 );
             } else {
                 let galley = painter.text(p, text_align, text, font_id, text_col);
@@ -2834,7 +2869,7 @@ fn draw_obj(
             is_hotspot,
             ..
         } => {
-            if !preview_mode && app.show_slices {
+            if !preview_mode && app.show_slices && app.show_slice_overlay {
                 let a = to_screen(origin, zoom, *min);
                 let b = to_screen(origin, zoom, *max);
                 let r = Rect::from_min_max(a.min(b), a.max(b));

@@ -59,6 +59,7 @@ pub fn paint_text_on_path(
     font_id: FontId,
     color: Color32,
     offset: f32,
+    orientation: u8,
 ) {
     let screen_polyline: Vec<Vec2> = polyline
         .iter()
@@ -89,8 +90,23 @@ pub fn paint_text_on_path(
                 let (sin, cos) = angle.sin_cos();
                 for vertex in &mut mesh.vertices {
                     let delta = vertex.pos - anchor;
+                    // Decompose into tangent (along) / normal (across) space,
+                    // then recompose per CS6 orientation mode: 0 rotate with
+                    // the path, 1 keep glyphs vertical, 2 skew vertical
+                    // (advance follows the path, glyphs stay upright),
+                    // 3 skew horizontal (advance stays horizontal).
+                    let along = delta.x * cos + delta.y * sin;
+                    let across = -delta.x * sin + delta.y * cos;
                     vertex.pos = anchor
-                        + Vec2::new(delta.x * cos - delta.y * sin, delta.x * sin + delta.y * cos);
+                        + match orientation {
+                            1 => delta,
+                            2 => Vec2::new(along * cos, across),
+                            3 => Vec2::new(along, across * cos),
+                            _ => Vec2::new(
+                                delta.x * cos - delta.y * sin,
+                                delta.x * sin + delta.y * cos,
+                            ),
+                        };
                 }
                 painter.add(egui::Shape::mesh(mesh));
             }

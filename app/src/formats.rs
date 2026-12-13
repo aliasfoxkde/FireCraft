@@ -436,6 +436,7 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
                 LiveEffect::TextOnPath {
                     points,
                     offset,
+                    orientation: _,
                     enabled: true,
                 } => Some((points, *offset)),
                 _ => None,
@@ -968,23 +969,23 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                             enabled: true,
                         } = eff
                         {
-                            LiveEffect::apply_add_noise(&mut *temp, tw, *amount);
+                            LiveEffect::apply_add_noise(&mut temp, tw, *amount);
                         }
                         if let LiveEffect::Median { enabled: true } = eff {
-                            LiveEffect::apply_median(&mut *temp, tw);
+                            LiveEffect::apply_median(&mut temp, tw);
                         }
                         if let LiveEffect::Sharpen {
                             amount,
                             enabled: true,
                         } = eff
                         {
-                            LiveEffect::apply_sharpen(&mut *temp, tw, *amount);
+                            LiveEffect::apply_sharpen(&mut temp, tw, *amount);
                         }
                         if let LiveEffect::FindEdges { enabled: true } = eff {
-                            LiveEffect::apply_find_edges(&mut *temp, tw);
+                            LiveEffect::apply_find_edges(&mut temp, tw);
                         }
                         if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
-                            LiveEffect::apply_convert_to_alpha(&mut *temp);
+                            LiveEffect::apply_convert_to_alpha(&mut temp);
                         }
                         if let LiveEffect::MotionBlur {
                             length,
@@ -992,7 +993,7 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                             enabled: true,
                         } = eff
                         {
-                            LiveEffect::apply_motion_blur(&mut *temp, tw, *length, *angle_deg);
+                            LiveEffect::apply_motion_blur(&mut temp, tw, *length, *angle_deg);
                         }
                     }
                 }
@@ -1188,6 +1189,7 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                         LiveEffect::TextOnPath {
                             points,
                             offset,
+                            orientation: _,
                             enabled: true,
                         } => Some((points, *offset)),
                         _ => None,

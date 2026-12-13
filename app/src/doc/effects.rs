@@ -81,6 +81,9 @@ pub enum LiveEffect {
     TextOnPath {
         points: Vec<Vec2>,
         offset: f32,
+        /// 0 rotate around path, 1 vertical, 2 skew vertical, 3 skew horizontal.
+        #[serde(default)]
+        orientation: u8,
         enabled: bool,
     },
     /// Masks a group's lower children with its topmost child.
@@ -227,7 +230,7 @@ impl LiveEffect {
     /// Add monochrome grain of `amount` (0..=1) to an RGBA byte buffer.
     pub fn apply_add_noise(pixels: &mut [u8], width: u32, amount: f32) {
         let amp = amount.clamp(0.0, 1.0) * 255.0;
-        for (i, px) in pixels.chunks_exact_mut(4).enumerate() {
+        for (i, px) in pixels.chunks_mut(4).enumerate() {
             if px[3] == 0 {
                 continue;
             }
@@ -336,7 +339,7 @@ impl LiveEffect {
 
     /// Luminance becomes alpha (dark = opaque), color collapses to black.
     pub fn apply_convert_to_alpha(pixels: &mut [u8]) {
-        for px in pixels.chunks_exact_mut(4) {
+        for px in pixels.chunks_mut(4) {
             let lum =
                 0.299 * f32::from(px[0]) + 0.587 * f32::from(px[1]) + 0.114 * f32::from(px[2]);
             let a = (255.0 - lum) * f32::from(px[3]) / 255.0;
@@ -488,7 +491,7 @@ mod tests {
 
     fn flat(v: u8, n: usize) -> Vec<u8> {
         let mut buf = vec![0u8; n * 4];
-        for px in buf.chunks_exact_mut(4) {
+        for px in buf.chunks_mut(4) {
             px[0] = v;
             px[1] = v;
             px[2] = v;
@@ -523,10 +526,7 @@ mod tests {
     fn find_edges_flat_is_white_and_step_is_dark() {
         let mut buf = flat(128, 16);
         LiveEffect::apply_find_edges(&mut buf, 4);
-        assert!(
-            buf.chunks_exact(4).all(|px| px[0] == 255),
-            "flat area is white"
-        );
+        assert!(buf.chunks(4).all(|px| px[0] == 255), "flat area is white");
         let mut step = flat(0, 16);
         for y in 0..4 {
             for x in 2..4 {
@@ -537,7 +537,7 @@ mod tests {
             }
         }
         LiveEffect::apply_find_edges(&mut step, 4);
-        let edge_px = &step[(1 * 4 + 1) * 4..(1 * 4 + 1) * 4 + 3];
+        let edge_px = &step[20..23];
         assert!(
             edge_px.iter().all(|v| *v < 255),
             "edge column darkens: {edge_px:?}"
@@ -554,13 +554,9 @@ mod tests {
     #[test]
     fn median_removes_single_impulse() {
         let mut buf = flat(50, 9);
-        buf[(1 * 3 + 1) * 4] = 255;
+        buf[16] = 255;
         LiveEffect::apply_median(&mut buf, 3);
-        assert_eq!(
-            buf[(1 * 3 + 1) * 4],
-            50,
-            "center impulse replaced by median"
-        );
+        assert_eq!(buf[16], 50, "center impulse replaced by median");
     }
 
     #[test]

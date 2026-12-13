@@ -222,6 +222,7 @@ fn svg_export_uses_text_path_for_attached_text() {
     obj.effects.push(LiveEffect::TextOnPath {
         points: vec![Vec2::new(0.0, 60.0), Vec2::new(240.0, 60.0)],
         offset: 10.0,
+        orientation: 0,
         enabled: true,
     });
     doc.page_mut().layers[0].objects.push(obj);

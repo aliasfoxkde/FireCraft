@@ -72,7 +72,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
     app.show_commands_dialog = open && !close_now;
 }
 
-/// Searchable Command Palette (`Ctrl+K` / `Ctrl+P`, extracted from `C:\Repos\FireCraft\crates\app\src\shell\palette.rs`).
+/// Searchable Command Palette (`Ctrl+K`), extracted from `C:\Repos\FireCraft\crates\app\src\shell\palette.rs`.
 pub fn command_palette_dialog(app: &mut FireCraft) {
     if !app.show_command_palette {
         return;

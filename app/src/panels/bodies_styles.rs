@@ -314,16 +314,13 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     app.apply_style_preset_value(preset);
                                     ui.close();
                                 }
-                                if idx < doc_style_count
-                                    && ui.button("Delete Style").clicked()
-                                {
+                                if idx < doc_style_count && ui.button("Delete Style").clicked() {
                                     app.selected_style_idx = Some(idx);
                                     app.delete_selected_style();
                                     ui.close();
                                 }
                                 if ui.button("Copy Style JSON").clicked()
-                                    && let Ok(json) =
-                                        serde_json::to_string_pretty(preset)
+                                    && let Ok(json) = serde_json::to_string_pretty(preset)
                                 {
                                     app.ctx.copy_text(json);
                                     app.status = format!("Copied style: {}", preset.name);
@@ -393,10 +390,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                 if resp.lost_focus() {
                     ui.ctx().data_mut(|d| d.remove::<bool>(undo_id));
                 }
-            } else if let Some(idx) = app
-                .selected_style_idx
-                .filter(|&idx| idx < styles.len())
-            {
+            } else if let Some(idx) = app.selected_style_idx.filter(|&idx| idx < styles.len()) {
                 // Library styles cannot be renamed here, but the selection
                 // name stays visible instead of an anonymous empty row.
                 ui.label(

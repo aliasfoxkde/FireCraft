@@ -301,6 +301,32 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
 
 ## 9. Update log
 
+- 2026-12-13 (GUI look/feel pass, owner priority #1): top-menu submenus now fly out
+  sideways CS6-style (was downward dropdowns) (`37a5d63`); Window > Toolbars
+  single-item dropdown replaced by a direct Main Toolbar check row. Main toolbar
+  rebuilt to CS6 segments with a real Print button/chord (`cf53943`). Tool rail:
+  CS6-style centered section labels (filled bands removed), square corners,
+  press-and-hold flyouts (`5914c17`). Panel groups default to tallest-tab heights
+  (no clipping/jumping on tab switch or content growth), nested unbounded scrolls
+  bounded to one scrollbar per panel (`5914c17`). Styles: vector delete icon,
+  thumbnail context menu, visible selection name (`331f6fc`). Filters completed:
+  live Add Noise, Remove Noise (Median), Sharpen, Find Edges, Convert to Alpha,
+  Motion Blur with Properties editors and kernel tests (`2ef545a`). Dead menu rows
+  eliminated: Copy as Vectors, Paste as Mask/Inside, Crop Selected Bitmap, Border/
+  Smooth/Delete Bitmap Selection, Convert Path to Marquee, Merge Down, Flatten
+  Layers, Reverse Direction, Text Orientation (4 live modes), File Info dialog,
+  Save As Template (session templates in New from Template + Examples), Duplicate
+  Window, Cascade/Tile, real saved commands in Commands menu; permanently-dead
+  rows removed (Scan, Send to E-mail, Update HTML, Export Wizard, Batch Process,
+  Gamma, Attach In Path, Spelling Setup, placeholder saved-command names, Product
+  Improvement, Online Forums). Header Demos dropdown renamed Examples (inner
+  duplicate heading removed) and expanded with template starters, My Templates,
+  tutorials, docs index, shortcuts. New goal prompt: `13-AUTONOMOUS-GOAL.md`
+  (rewritten hands-off/validated). Remaining known visual debt: Palette content
+  still scrolls inside its group at short heights (by design now, single
+  scrollbar); spatial filter kernels preview in raster export/flattening, not
+  live on canvas (Convert to Alpha does preview).
+
 - 2026-12-13 (browser-audit session): Owner asked for a real audit in the built-in
   browser plus delivery of the previously requested GUI improvements. Findings from
   the live app at `http://127.0.0.1:8766/` (screenshots) and the running CS6 on this

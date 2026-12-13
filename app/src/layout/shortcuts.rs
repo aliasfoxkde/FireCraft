@@ -69,6 +69,10 @@ pub(crate) enum Shortcut {
     JoinPaths,
     SplitPaths,
     FlattenBitmap,
+    MergeDown,
+    FlattenLayers,
+    ToggleEdges,
+    FileInfo,
     ToggleLockSelection,
     ToggleRulers,
     ToggleGrid,
@@ -391,6 +395,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::Semicolon, true, false, false) => Some(Shortcut::ToggleGuides),
                         (Key::I, true, false, true) => Some(Shortcut::FocusIntelligence),
                         (Key::F, true, true, false) => Some(Shortcut::InfiniteCanvas),
+                        (Key::F, true, true, true) => Some(Shortcut::FileInfo),
                         (Key::Q, false, true, false) => Some(Shortcut::PreviousTool),
                         (Key::OpenBracket, false, false, false) => Some(Shortcut::BrushSize(-1.0)),
                         (Key::CloseBracket, false, false, false) => Some(Shortcut::BrushSize(1.0)),
@@ -418,9 +423,10 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::ArrowLeft, true, false, false) => Some(Shortcut::CycleSelect(false)),
                         (Key::J, true, false, false) => Some(Shortcut::JoinPaths),
                         (Key::J, true, true, false) => Some(Shortcut::SplitPaths),
-                        (Key::E, true, false, false) | (Key::Z, true, true, true) => {
-                            Some(Shortcut::FlattenBitmap)
-                        }
+                        (Key::E, true, false, false) => Some(Shortcut::MergeDown),
+                        (Key::E, true, false, true) => Some(Shortcut::FlattenLayers),
+                        (Key::H, true, false, false) => Some(Shortcut::ToggleEdges),
+                        (Key::Z, true, true, true) => Some(Shortcut::FlattenBitmap),
                         (Key::L, true, false, true) => Some(Shortcut::ToggleLockSelection),
                         (Key::B, true, false, false) => Some(Shortcut::ToggleBold),
                         (Key::I, true, false, false) => Some(Shortcut::ToggleItalic),
@@ -614,6 +620,17 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::JoinPaths) => app.combine_paths_op("join"),
         Some(Shortcut::SplitPaths) => app.combine_paths_op("split"),
         Some(Shortcut::FlattenBitmap) => app.flatten_selected_to_bitmap(),
+        Some(Shortcut::FileInfo) => app.show_file_info = true,
+        Some(Shortcut::MergeDown) => app.merge_selected_layer_down(),
+        Some(Shortcut::FlattenLayers) => app.flatten_all_layers(),
+        Some(Shortcut::ToggleEdges) => {
+            app.show_edges = !app.show_edges;
+            app.status = if app.show_edges {
+                "Edges shown".to_string()
+            } else {
+                "Edges hidden".to_string()
+            };
+        }
         Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
         Some(Shortcut::ToggleRulers) => app.show_rulers = !app.show_rulers,
         Some(Shortcut::ToggleGrid) => app.show_grid = !app.show_grid,
@@ -690,6 +707,10 @@ pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
         Shortcut::FitSelection => "Ctrl+0",
         Shortcut::FitWindow => "Ctrl+Alt+0",
         Shortcut::Print => "Ctrl+P",
+        Shortcut::MergeDown => "Ctrl+E",
+        Shortcut::FlattenLayers => "Ctrl+Alt+E",
+        Shortcut::ToggleEdges => "Ctrl+H",
+        Shortcut::FileInfo => "Ctrl+Alt+Shift+F",
         Shortcut::HideSelection => "Ctrl+M",
         Shortcut::ShowAllObjects => "Ctrl+Shift+M",
         _ => "",

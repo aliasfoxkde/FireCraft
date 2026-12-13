@@ -14,7 +14,6 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::Copy => "\u{E1CA}",
         Icon::Paste => "\u{E196}",
         Icon::Duplicate | Icon::Group => "\u{E466}",
-        Icon::Ungroup => "\u{ED3C}",
         Icon::Undo => "\u{E038}",
         Icon::Redo => "\u{E036}",
         Icon::Select => "\u{E1DC}",

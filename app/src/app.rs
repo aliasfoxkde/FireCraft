@@ -684,6 +684,16 @@ pub struct FireCraft {
     pub distort_grid: usize,
     pub show_guides: bool,
     pub show_slices: bool,
+    /// Colored slice/hotspot overlay fills (View > Slice Overlay).
+    pub show_slice_overlay: bool,
+    /// Selection edges overlay for every object (View > Edges, Ctrl+H).
+    pub show_edges: bool,
+    /// egui tooltips master switch (View > Tooltips).
+    pub show_tooltips: bool,
+    /// File > File Info dialog visibility.
+    pub show_file_info: bool,
+    /// Session templates saved via File > Save As Template (name, document).
+    pub user_templates: Vec<(String, crate::doc::Document)>,
     pub infinite_canvas: bool,
     pub onion_skin: bool,
     pub align_to_canvas: bool,
@@ -968,6 +978,11 @@ impl FireCraft {
             distort_grid: 1,
             show_guides: true,
             show_slices: true,
+            show_slice_overlay: true,
+            show_edges: false,
+            show_tooltips: true,
+            show_file_info: false,
+            user_templates: Vec::new(),
             pending_fit: true,
             viewport_preset_initialized: false,
             last_viewport_size: None,

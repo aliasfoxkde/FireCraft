@@ -70,8 +70,17 @@ Companion docs: `12-HANDOFF-TASKS.md` (request ledger), `00`-`11` audits, `STATU
 - [x] Subselect: interior presses on smart shapes no longer convert + drag the nearest
       corner (outline-proximity gate), and multi-node drags move every selected node
       (`55fc1e0`, tests added).
-- [ ] Palette/color-picker panel can clip below its dock group at small window heights
-      in Expanded Mode (seen in native + browser captures).
+- [x] Palette/color-picker panel clipping: group defaults now fit the tallest tab and
+      nested scrolls are bounded to the group viewport (`5914c17`); at short window
+      heights the dock scrolls as one clean column.
+- [x] GUI look/feel pass (owner priority #1): sideways CS6 submenu flyouts, CS6
+      main-toolbar segments + Print, CS6 tool-rail presentation (centered section
+      labels, hold-to-open flyouts, square corners), stable panel heights, Styles
+      context menu/vector icons, completed Filters (Noise/Sharpen/Find Edges/
+      Convert to Alpha/Motion Blur), all permanently-dead menu rows implemented or
+      removed, Demos renamed/expanded to Examples (`37a5d63`-`2ef545a` + follow-ups).
+- [ ] Behavioral bug pass (next, per owner): reproduce and fix interaction bugs
+      end-to-end in the served app with the `13-AUTONOMOUS-GOAL.md` loop.
 - [ ] C6 remaining unwired advertised chords: `Ctrl+Alt+Shift+I/V/D` are wired now; left:
       `F12` on non-browser paths?, `Shift+F7` (needs a real spell checker), see `12` for the exact list.
 - [ ] AI settings: runtime CORS diagnostic (blocked - the web build has no AI transport).
