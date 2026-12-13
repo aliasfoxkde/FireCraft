@@ -4,9 +4,10 @@ use super::*;
 
 impl FireCraft {
     pub fn push_undo(&mut self, label: &str) {
-        // A drag calls its setter every frame; keep one undo step per gesture.
-        let coalesce = self.ctx.input(|i| i.pointer.any_down());
-        self.session_mut().push_undo_coalesced(label, coalesce);
+        // One undo step per call. Coalescing drag frames by label alone merged
+        // separate gestures (a second move never recorded its own start state,
+        // so undo jumped back to an older position) - correctness first.
+        self.session_mut().push_undo_coalesced(label, false);
     }
 
     /// Records an undo step that captures the whole page list - use it for
