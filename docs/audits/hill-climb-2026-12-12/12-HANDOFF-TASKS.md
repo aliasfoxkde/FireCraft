@@ -347,9 +347,13 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
   Known remaining visual defect: the Palette (color picker) panel body is clipped
   at the bottom of its dock group (S/L rows cut off) in Expanded Mode.
   Final served bundle for this session: served and local dist both
-  `sha256 85C993123974B2C83D5342CE5304EF6A5028F92BD2E8A0E9C9D60A2F420C99DF`, markers
-  `Ctrl+Shift+D` / `Ctrl+Alt+0` / `Fit Selection` present, `(not available)` count 0;
-  Edit and View menus screenshot-verified in a fresh browser tab (no console errors).
+  `sha256 FB6488BDB7C0322CE9AD1DFD815087E3E98ABFDC29AB8B21E8EE1AED0FD400A3`, markers
+  `Spell check unavailable` / `START FROM A TEMPLATE` / `Ctrl+Shift+D` present,
+  `(not available)` count 0; in-page SHA-256 verified the running tab executes it.
+  Sideways flyout (Enter + ArrowRight), Escape-closes-flyout-first, clean menu row,
+  toolbar with Print + slice toggles, Examples dropdown, CS6-ordered tool rail,
+  merged footer with always-visible transport, and wide Export/State dropdowns all
+  screenshot-verified in fresh browser tabs (no console errors).
   Note: an already-open tab keeps its cached WASM behind the app's unload guard -
   open a new tab (or unregister the service worker) after a rebuild.
 
