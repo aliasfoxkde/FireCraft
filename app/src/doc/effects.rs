@@ -61,6 +61,9 @@ pub enum LiveEffect {
         /// Use the mask's luminance (CS6 "grayscale appearance") instead of alpha.
         #[serde(default)]
         luminance: bool,
+        /// Invert the mask (CS6 "Invert Mask").
+        #[serde(default)]
+        invert: bool,
     },
 }
 

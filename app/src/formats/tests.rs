@@ -76,6 +76,7 @@ fn svg_export_uses_a_mask_for_mask_groups() {
     group.effects.push(LiveEffect::MaskGroup {
         enabled: true,
         luminance: true,
+        invert: false,
     });
     doc.page_mut().layers[0].objects.push(group);
     let svg = export_svg(&doc);
@@ -112,6 +113,7 @@ fn raster_export_masks_groups_with_luminance() {
         group.effects.push(LiveEffect::MaskGroup {
             enabled: true,
             luminance: true,
+            invert: false,
         });
         doc.page_mut().layers[0].objects.push(group);
         doc

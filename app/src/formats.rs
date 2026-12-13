@@ -508,15 +508,26 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
                 LiveEffect::MaskGroup {
                     enabled: true,
                     luminance,
-                } => Some(*luminance),
+                    invert,
+                } => Some((*luminance, *invert)),
                 _ => None,
             });
-            if let (Some(luminance), Some((mask_child, body))) = (mask, children.split_last()) {
+            if let (Some((luminance, invert)), Some((mask_child, body))) =
+                (mask, children.split_last())
+            {
                 let mask_id = format!("mask_{}", *next_id);
                 *next_id += 1;
-                let mask_svg = obj_to_svg(mask_child, next_id);
+                let mut mask_svg = obj_to_svg(mask_child, next_id);
+                let mut extra_def = String::new();
+                if invert {
+                    let filter_id = format!("mask_invert_{mask_id}");
+                    extra_def = format!(
+                        "<filter id=\"{filter_id}\"><feComponentTransfer><feFuncR type=\"table\" tableValues=\"1 0\"/><feFuncG type=\"table\" tableValues=\"1 0\"/><feFuncB type=\"table\" tableValues=\"1 0\"/><feFuncA type=\"table\" tableValues=\"1 0\"/></feComponentTransfer></filter>"
+                    );
+                    mask_svg = format!("<g filter=\"url(#{filter_id})\">{mask_svg}</g>");
+                }
                 let mut g = format!(
-                    "<defs><mask id=\"{mask_id}\" maskUnits=\"userSpaceOnUse\"{}>{mask_svg}</mask></defs><g mask=\"url(#{mask_id})\">",
+                    "<defs>{extra_def}<mask id=\"{mask_id}\" maskUnits=\"userSpaceOnUse\"{}>{mask_svg}</mask></defs><g mask=\"url(#{mask_id})\">",
                     if luminance {
                         ""
                     } else {
@@ -1274,13 +1285,14 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                     LiveEffect::MaskGroup {
                         enabled: true,
                         luminance,
-                    } => Some(*luminance),
+                        invert,
+                    } => Some((*luminance, *invert)),
                     _ => None,
                 })
             } else {
                 None
             };
-            if let Some(luminance) = mask_mode {
+            if let Some((luminance, invert)) = mask_mode {
                 let Some((mask_child, body)) = children.split_last() else {
                     return;
                 };
@@ -1297,7 +1309,7 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                     img.pixels_mut().zip(content.pixels()).zip(mask.pixels())
                 {
                     let mask_alpha = mask_px[3] as f32 / 255.0;
-                    let factor = if luminance {
+                    let mut factor = if luminance {
                         let brightness = (0.299 * mask_px[0] as f32
                             + 0.587 * mask_px[1] as f32
                             + 0.114 * mask_px[2] as f32)
@@ -1306,6 +1318,9 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                     } else {
                         mask_alpha
                     };
+                    if invert {
+                        factor = 1.0 - factor;
+                    }
                     let mut px = *src;
                     px.0[3] = (px.0[3] as f32 * factor).round().clamp(0.0, 255.0) as u8;
                     *dst = blend(*dst, px);

@@ -1343,6 +1343,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                     LiveEffect::MaskGroup {
                                                                         enabled,
                                                                         luminance,
+                                                                        invert,
                                                                     } => {
                                                                         changed |= ui
                                                                             .checkbox(enabled, "Mask group (top object masks the rest)")
@@ -1350,6 +1351,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                                         changed |= ui
                                                                             .checkbox(luminance, "Grayscale appearance")
                                                                             .on_hover_text("Use the mask's brightness instead of its alpha")
+                                                                            .changed();
+                                                                        changed |= ui
+                                                                            .checkbox(invert, "Invert mask")
                                                                             .changed();
                                                                     }
                                                                     LiveEffect::TextOnPath {

@@ -673,6 +673,7 @@ impl FireCraft {
             self.add_live_effect(LiveEffect::MaskGroup {
                 enabled: true,
                 luminance: false,
+                invert: false,
             });
             self.status = "Mask group: the top object masks the rest".to_string();
         }

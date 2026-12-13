@@ -2299,12 +2299,12 @@ pub fn to_screen(origin: Vec2, zoom: f32, p: Vec2) -> Pos2 {
 
 /// Multiplies each pixel's alpha by the mask's alpha, leaving color channels
 /// untouched. Shared by the mask-group compositing path.
-pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8], luminance: bool) {
+pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8], luminance: bool, invert: bool) {
     let (content_pixels, _) = content.as_chunks_mut::<4>();
     let (mask_pixels, _) = mask.as_chunks::<4>();
     for (pixel, mask_pixel) in content_pixels.iter_mut().zip(mask_pixels) {
         let alpha = mask_pixel[3] as f32 / 255.0;
-        let factor = if luminance {
+        let mut factor = if luminance {
             let brightness = (0.299 * mask_pixel[0] as f32
                 + 0.587 * mask_pixel[1] as f32
                 + 0.114 * mask_pixel[2] as f32)
@@ -2313,6 +2313,9 @@ pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8], luminance: bool) 
         } else {
             alpha
         };
+        if invert {
+            factor = 1.0 - factor;
+        }
         pixel[3] = (pixel[3] as f32 * factor).round().clamp(0.0, 255.0) as u8;
     }
 }
@@ -2906,7 +2909,18 @@ fn draw_obj(
                     effect,
                     LiveEffect::MaskGroup {
                         enabled: true,
-                        luminance: true
+                        luminance: true,
+                        ..
+                    }
+                )
+            });
+            let mask_invert = obj.effects.iter().any(|effect| {
+                matches!(
+                    effect,
+                    LiveEffect::MaskGroup {
+                        enabled: true,
+                        invert: true,
+                        ..
                     }
                 )
             });
@@ -2934,7 +2948,7 @@ fn draw_obj(
                         copy.translate(-lo);
                         crate::formats::draw_obj(&mut mask, &copy, 255);
                     }
-                    mask_rgba_alpha(content.as_mut(), mask.as_raw(), mask_luminance);
+                    mask_rgba_alpha(content.as_mut(), mask.as_raw(), mask_luminance, mask_invert);
                     if let Some(tex) = FireCraft::bitmap_texture(
                         &app.ctx,
                         &mut app.textures,
