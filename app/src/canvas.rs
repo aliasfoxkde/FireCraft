@@ -3659,7 +3659,7 @@ pub fn tool_button(
     active: bool,
     tip: &str,
 ) -> egui::Response {
-    let size = egui::vec2(22.0, 22.0);
+    let size = egui::vec2(26.0, 26.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();

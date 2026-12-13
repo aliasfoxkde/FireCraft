@@ -920,7 +920,7 @@ impl FireCraft {
             floating_doc_tabs: Vec::new(),
             show_bottom_inspector: true,
             bottom_collapsed: false,
-            bottom_height: 96.0,
+            bottom_height: 104.0,
             #[cfg(test)]
             properties_collapse_rect: None,
             full_screen_canvas: false,

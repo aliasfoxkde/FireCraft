@@ -110,7 +110,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     // 2. CS6 Main Toolbar (New, Open, Save, Import, Export, Cut, Copy, Paste, Undo, Redo, Align, Arrange, Resolution)
     if app.show_main_toolbar {
         egui::Panel::top("main_toolbar")
-            .exact_size(28.0)
+            .exact_size(32.0)
             .frame(
                 egui::Frame::new()
                     .fill(app.palette.panel_alt)
@@ -1028,7 +1028,7 @@ fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {
 fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
     let sep_color = app.palette.stroke;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
         if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
             app.open_new_document_dialog();
         }
@@ -1062,6 +1062,28 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         }
         if canvas::tool_button(ui, icons::Icon::Paste, false, "Paste (Ctrl+V)").clicked() {
             app.paste();
+        }
+        toolbar_sep(ui, sep_color);
+        // CS6 segment 2 visibility toggles (slice guides + overlay).
+        if canvas::tool_button(
+            ui,
+            icons::Icon::Slice,
+            app.show_slices,
+            "Show/Hide Slice Guides",
+        )
+        .clicked()
+        {
+            app.show_slices = !app.show_slices;
+        }
+        if canvas::tool_button(
+            ui,
+            icons::Icon::Hotspot,
+            app.show_slice_overlay,
+            "Show/Hide Slice & Hotspot Overlay",
+        )
+        .clicked()
+        {
+            app.show_slice_overlay = !app.show_slice_overlay;
         }
         toolbar_sep(ui, sep_color);
         if canvas::tool_button(
