@@ -12,6 +12,7 @@ impl FireCraft {
         page.states.push(copy);
         let last = page.states.len() - 1;
         page.select_state(last);
+        self.doc_mut().dirty = true;
         self.status = "Duplicated current animation state".to_string();
     }
 
@@ -33,6 +34,7 @@ impl FireCraft {
             }
             page.states.push(next_st);
         }
+        self.doc_mut().dirty = true;
         self.status = "Generated 3 motion-tween animation states".to_string();
     }
 

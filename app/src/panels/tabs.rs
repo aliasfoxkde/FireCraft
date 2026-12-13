@@ -57,6 +57,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         let cur = app.doc().current_page;
                         app.doc_mut().pages.remove(cur);
                         app.doc_mut().current_page = cur.saturating_sub(1);
+                        app.doc_mut().dirty = true;
                     }
                     if small_icon_cell(ui, p, icons::Icon::New, true, "New Page").clicked() {
                         app.add_page();
@@ -70,6 +71,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         new_page.name = format!("{} copy", page.name);
                         app.doc_mut().pages.push(new_page);
                         app.doc_mut().current_page = app.doc_mut().pages.len() - 1;
+                        app.doc_mut().dirty = true;
                     }
                 });
             });
@@ -117,6 +119,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         .changed()
                                     {
                                         app.doc_mut().page_mut().states[i].delay_cs = d;
+                                        app.doc_mut().dirty = true;
                                     }
                                 },
                             );

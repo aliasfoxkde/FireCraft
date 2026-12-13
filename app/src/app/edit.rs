@@ -815,6 +815,7 @@ impl FireCraft {
         if indices.is_empty() {
             return;
         }
+        self.push_undo("Toggle Lock");
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {

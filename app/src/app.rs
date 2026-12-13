@@ -5432,6 +5432,7 @@ impl FireCraft {
             .pages
             .push(Page::new(&format!("Page {n}"), w, h));
         self.doc_mut().current_page = self.doc_mut().pages.len() - 1;
+        self.doc_mut().dirty = true;
         self.selected = None;
         self.selected_layer = 0;
         self.status = format!("Added Page {n}");
@@ -5445,6 +5446,7 @@ impl FireCraft {
         page.states.push(st);
         let last = page.states.len() - 1;
         page.select_state(last);
+        self.doc_mut().dirty = true;
         self.selected = None;
         self.status = format!("Added Animation State {n}");
     }
