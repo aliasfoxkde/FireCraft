@@ -3,7 +3,7 @@
 //! Raster formats go through the `image` crate (PNG, JPEG, GIF, WebP, TIFF, BMP, ICO).
 //! SVG and HTML5 (+ CSS/Slices/Hotspots) are generated natively so vectors and web overlays stay editable.
 
-use crate::doc::{Document, GradientFill, LiveEffect, Obj, Shape};
+use crate::doc::{Document, GradientFill, LiveEffect, Obj, Shape, SymbolDef};
 use eframe::egui::Vec2;
 use std::path::Path;
 
@@ -261,7 +261,7 @@ pub fn export_svg(doc: &Document) -> String {
                 continue;
             }
             out.push_str("    ");
-            out.push_str(&obj_to_svg(obj, &mut next_svg_id));
+            out.push_str(&obj_to_svg(obj, &doc.symbols, &mut next_svg_id, 0));
             out.push('\n');
         }
         out.push_str("  </g>\n");
@@ -307,7 +307,7 @@ fn object_gradient_svg(obj: &Obj, idx: usize) -> Option<(String, String)> {
     Some((defs, format!("url(#{id})")))
 }
 
-fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
+fn obj_to_svg(obj: &Obj, symbols: &[SymbolDef], next_id: &mut usize, depth: usize) -> String {
     let idx = *next_id;
     *next_id += 1;
     let fallback_fill = obj
@@ -533,7 +533,40 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
                 )
             }
         }
-        Shape::Slice { .. } | Shape::SymbolInstance { .. } => String::new(),
+        Shape::Slice { .. } => String::new(),
+        Shape::SymbolInstance {
+            symbol_id,
+            at,
+            scale,
+            ..
+        } => {
+            // Expand the definition inline under a transform mapping the
+            // symbol's local origin (union bounds lo) to the instance `at`.
+            // Depth-capped so self-referential symbols terminate.
+            if depth >= 4 {
+                return String::new();
+            }
+            let Some(def) = symbols.iter().find(|d| &d.id == symbol_id) else {
+                return String::new();
+            };
+            let Some((lo, _hi)) = crate::app::symbol_union_bounds(&def.objects) else {
+                return String::new();
+            };
+            let mut inner = String::new();
+            for child in &def.objects {
+                if child.visible {
+                    inner.push_str(&obj_to_svg(child, symbols, next_id, depth + 1));
+                }
+            }
+            if inner.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "<g transform=\"translate({} {}) scale({} {}) translate({} {})\">{}</g>",
+                    at.x, at.y, scale.x, scale.y, -lo.x, -lo.y, inner
+                )
+            }
+        }
         Shape::Group { children } => {
             let mask = obj.effects.iter().find_map(|effect| match effect {
                 LiveEffect::MaskGroup {
@@ -548,7 +581,7 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
             {
                 let mask_id = format!("mask_{}", *next_id);
                 *next_id += 1;
-                let mut mask_svg = obj_to_svg(mask_child, next_id);
+                let mut mask_svg = obj_to_svg(mask_child, symbols, next_id, depth);
                 let mut extra_def = String::new();
                 if invert {
                     let filter_id = format!("mask_invert_{mask_id}");
@@ -566,14 +599,14 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
                     }
                 );
                 for child in body {
-                    g.push_str(&obj_to_svg(child, next_id));
+                    g.push_str(&obj_to_svg(child, symbols, next_id, depth));
                 }
                 g.push_str("</g>");
                 g
             } else {
                 let mut g = String::from("<g>");
                 for child in children {
-                    g.push_str(&obj_to_svg(child, next_id));
+                    g.push_str(&obj_to_svg(child, symbols, next_id, depth));
                 }
                 g.push_str("</g>");
                 g
@@ -895,11 +928,11 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
                 )
             });
             if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
-                draw_obj(&mut img, obj, combined_alpha);
+                draw_obj(&mut img, obj, combined_alpha, &doc.symbols);
             } else {
                 let mut temp = image::RgbaImage::from_pixel(w, h, image::Rgba([0, 0, 0, 0]));
                 let tw = temp.width();
-                draw_obj(&mut temp, obj, combined_alpha);
+                draw_obj(&mut temp, obj, combined_alpha, &doc.symbols);
                 if has_color_adjust {
                     for eff in &obj.effects {
                         if let LiveEffect::ColorAdjust {
@@ -1050,15 +1083,31 @@ fn blend_with_mode(
     ])
 }
 
-pub(crate) fn draw_obj(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
+pub(crate) fn draw_obj(img: &mut image::RgbaImage, obj: &Obj, alpha: u8, symbols: &[SymbolDef]) {
+    draw_obj_depth(img, obj, alpha, symbols, 0);
+}
+
+fn draw_obj_depth(
+    img: &mut image::RgbaImage,
+    obj: &Obj,
+    alpha: u8,
+    symbols: &[SymbolDef],
+    depth: usize,
+) {
     if alpha == 0 {
         return;
     }
-    raster_effects::render_drop_shadows(img, obj, alpha);
-    draw_obj_content(img, obj, alpha);
+    raster_effects::render_drop_shadows(img, obj, alpha, symbols, depth);
+    draw_obj_content(img, obj, alpha, symbols, depth);
 }
 
-fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
+fn draw_obj_content(
+    img: &mut image::RgbaImage,
+    obj: &Obj,
+    alpha: u8,
+    symbols: &[SymbolDef],
+    depth: usize,
+) {
     let to_px = |p: Vec2| -> (i32, i32) { (p.x.round() as i32, p.y.round() as i32) };
     let gradient_color = |gradient: GradientFill, x: f32, y: f32| {
         let normalized = obj.bounds().map_or(Vec2::splat(0.5), |(lo, hi)| {
@@ -1373,7 +1422,51 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 }
             }
         }
-        Shape::Slice { .. } | Shape::SymbolInstance { .. } => {}
+        Shape::Slice { .. } => {}
+        Shape::SymbolInstance {
+            symbol_id,
+            at,
+            scale,
+            size,
+        } => {
+            // Expand the definition: rasterize it in local space, then
+            // composite scaled into the instance rect (doc coords = pixels).
+            // Depth-capped so self-referential symbols terminate.
+            if depth < 4
+                && let Some(def) = symbols.iter().find(|d| &d.id == symbol_id)
+                && let Some((lo, hi)) = crate::app::symbol_union_bounds(&def.objects)
+                && hi.x > lo.x
+                && hi.y > lo.y
+            {
+                let src = rasterize_selection_inner(&def.objects, lo, hi, symbols, depth + 1);
+                let (x0, y0) = to_px(*at);
+                let x1 = x0 + (size.x * scale.x).round() as i32;
+                let y1 = y0 + (size.y * scale.y).round() as i32;
+                let (rx0, ry0) = (x0.min(x1), y0.min(y1));
+                let (rx1, ry1) = (x0.max(x1), y0.max(y1));
+                for py in ry0..ry1 {
+                    if py < 0 || py >= img.height() as i32 {
+                        continue;
+                    }
+                    for px in rx0..rx1 {
+                        if px < 0 || px >= img.width() as i32 {
+                            continue;
+                        }
+                        let u = (px - rx0) as f32 / (rx1 - rx0).max(1) as f32;
+                        let v = (py - ry0) as f32 / (ry1 - ry0).max(1) as f32;
+                        let sx = (u * src.width() as f32) as u32;
+                        let sy = (v * src.height() as f32) as u32;
+                        if sx >= src.width() || sy >= src.height() {
+                            continue;
+                        }
+                        let mut p = *src.get_pixel(sx, sy);
+                        p.0[3] = (p.0[3] as f32 * alpha as f32 / 255.0) as u8;
+                        let old = img.get_pixel(px as u32, py as u32);
+                        img.put_pixel(px as u32, py as u32, blend(*old, p));
+                    }
+                }
+            }
+        }
         Shape::Group { children } => {
             let mask_mode = if children.len() >= 2 {
                 obj.effects.iter().find_map(|effect| match effect {
@@ -1395,11 +1488,11 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 let mut content =
                     image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 0, 0]));
                 for child in body {
-                    draw_obj(&mut content, child, alpha);
+                    draw_obj_depth(&mut content, child, alpha, symbols, depth);
                 }
                 let mut mask =
                     image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 0, 0]));
-                draw_obj(&mut mask, mask_child, alpha);
+                draw_obj_depth(&mut mask, mask_child, alpha, symbols, depth);
                 for ((dst, src), mask_px) in
                     img.pixels_mut().zip(content.pixels()).zip(mask.pixels())
                 {
@@ -1422,7 +1515,7 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 }
             } else {
                 for ch in children {
-                    draw_obj(img, ch, alpha);
+                    draw_obj_depth(img, ch, alpha, symbols, depth);
                 }
             }
         }
@@ -1687,7 +1780,22 @@ fn extract_firecraft_payload(png: &[u8]) -> Option<Vec<u8>> {
     None
 }
 
-pub fn rasterize_selection(objs: &[Obj], lo: Vec2, hi: Vec2) -> image::RgbaImage {
+pub fn rasterize_selection(
+    objs: &[Obj],
+    lo: Vec2,
+    hi: Vec2,
+    symbols: &[SymbolDef],
+) -> image::RgbaImage {
+    rasterize_selection_inner(objs, lo, hi, symbols, 0)
+}
+
+fn rasterize_selection_inner(
+    objs: &[Obj],
+    lo: Vec2,
+    hi: Vec2,
+    symbols: &[SymbolDef],
+    depth: usize,
+) -> image::RgbaImage {
     let w = (hi.x - lo.x).ceil().max(4.0) as u32;
     let h = (hi.y - lo.y).ceil().max(4.0) as u32;
     let mut img = image::RgbaImage::from_pixel(w, h, image::Rgba([0, 0, 0, 0]));
@@ -1695,7 +1803,7 @@ pub fn rasterize_selection(objs: &[Obj], lo: Vec2, hi: Vec2) -> image::RgbaImage
         let mut local = obj.clone();
         local.translate(-lo);
         let alpha = (local.opacity * 255.0).round().clamp(0.0, 255.0) as u8;
-        draw_obj(&mut img, &local, alpha);
+        draw_obj_depth(&mut img, &local, alpha, symbols, depth);
     }
     img
 }
@@ -1997,13 +2105,13 @@ mod svg_effect_tests {
     #[test]
     fn svg_export_carries_drop_shadows() {
         let mut id = 0;
-        let svg = obj_to_svg(&rect_with_shadow(true), &mut id);
+        let svg = obj_to_svg(&rect_with_shadow(true), &[], &mut id, 0);
         assert!(svg.contains("feDropShadow"), "svg was {svg}");
         assert!(svg.contains("filter=\"url(#shadow_0)\""), "svg was {svg}");
 
         // A disabled effect is not exported.
         let mut id = 0;
-        assert!(!obj_to_svg(&rect_with_shadow(false), &mut id).contains("feDropShadow"));
+        assert!(!obj_to_svg(&rect_with_shadow(false), &[], &mut id, 0).contains("feDropShadow"));
     }
 
     #[test]
@@ -2022,7 +2130,7 @@ mod svg_effect_tests {
             None,
         );
         let mut id = 0;
-        let svg = obj_to_svg(&obj, &mut id);
+        let svg = obj_to_svg(&obj, &[], &mut id, 0);
         assert!(svg.contains("data:image/png;base64,"), "svg was {svg}");
         assert!(svg.starts_with("<image"), "svg was {svg}");
     }

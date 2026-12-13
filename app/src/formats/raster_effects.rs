@@ -1,8 +1,14 @@
 use super::draw_obj_content;
-use crate::doc::{LiveEffect, Obj, Shape};
+use crate::doc::{LiveEffect, Obj, Shape, SymbolDef};
 use eframe::egui::{Color32, Vec2};
 
-pub(super) fn render_drop_shadows(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
+pub(super) fn render_drop_shadows(
+    img: &mut image::RgbaImage,
+    obj: &Obj,
+    alpha: u8,
+    symbols: &[SymbolDef],
+    depth: usize,
+) {
     for effect in &obj.effects {
         if let LiveEffect::DropShadow {
             distance,
@@ -12,7 +18,9 @@ pub(super) fn render_drop_shadows(img: &mut image::RgbaImage, obj: &Obj, alpha: 
             enabled: true,
         } = effect
         {
-            draw_raster_shadow(img, obj, alpha, *distance, *angle_deg, *blur, *color);
+            draw_raster_shadow(
+                img, obj, alpha, *distance, *angle_deg, *blur, *color, symbols, depth,
+            );
         }
     }
 }
@@ -21,6 +29,7 @@ fn blend(dst: image::Rgba<u8>, src: image::Rgba<u8>) -> image::Rgba<u8> {
     super::blend(dst, src)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_raster_shadow(
     img: &mut image::RgbaImage,
     obj: &Obj,
@@ -29,6 +38,8 @@ fn draw_raster_shadow(
     angle_deg: f32,
     blur: f32,
     color: Color32,
+    symbols: &[SymbolDef],
+    depth: usize,
 ) {
     let Some((bounds_min, bounds_max)) = obj.bounds() else {
         return;
@@ -45,7 +56,7 @@ fn draw_raster_shadow(
         return;
     }
     if matches!(&obj.kind, Shape::Ellipse { .. } | Shape::Polygon { .. }) {
-        draw_vector_shadow_layers(img, obj, alpha, offset, radius, color);
+        draw_vector_shadow_layers(img, obj, alpha, offset, radius, color, symbols, depth);
         return;
     }
     let padding = (radius * 3.0).ceil();
@@ -69,7 +80,7 @@ fn draw_raster_shadow(
     let mut silhouette = obj.clone();
     silhouette.effects.clear();
     silhouette.translate(Vec2::new(-(x0 as f32) + offset.x, -(y0 as f32) + offset.y));
-    draw_obj_content(&mut mask, &silhouette, alpha);
+    draw_obj_content(&mut mask, &silhouette, alpha, symbols, depth);
 
     let alpha_mask = image::GrayImage::from_fn(width, height, |x, y| {
         image::Luma([mask.get_pixel(x, y).0[3]])
@@ -183,6 +194,7 @@ fn draw_blurred_rect_shadow(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_vector_shadow_layers(
     img: &mut image::RgbaImage,
     obj: &Obj,
@@ -190,6 +202,8 @@ fn draw_vector_shadow_layers(
     offset: Vec2,
     blur: f32,
     color: Color32,
+    symbols: &[SymbolDef],
+    depth: usize,
 ) {
     let steps = (blur.ceil() as usize).clamp(1, 6);
     for step in (1..=steps).rev() {
@@ -216,6 +230,6 @@ fn draw_vector_shadow_layers(
             _ => unreachable!("only filled vector silhouettes use this path"),
         }
         silhouette.translate(offset);
-        draw_obj_content(img, &silhouette, shadow_alpha);
+        draw_obj_content(img, &silhouette, shadow_alpha, symbols, depth);
     }
 }

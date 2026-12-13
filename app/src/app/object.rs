@@ -30,6 +30,21 @@ pub fn dilate_mask(mask: &[bool], w: usize, h: usize, grow: bool, radius: usize)
     out
 }
 
+/// Union bounds of a symbol definition's objects (its local origin/size).
+pub fn symbol_union_bounds(objects: &[crate::doc::Obj]) -> Option<(egui::Vec2, egui::Vec2)> {
+    let mut lo = egui::Vec2::splat(f32::INFINITY);
+    let mut hi = egui::Vec2::splat(f32::NEG_INFINITY);
+    let mut any = false;
+    for obj in objects {
+        if let Some((olo, ohi)) = obj.bounds() {
+            lo = lo.min(olo);
+            hi = hi.max(ohi);
+            any = true;
+        }
+    }
+    any.then_some((lo, hi))
+}
+
 pub fn text_orientation_label(orientation: u8) -> &'static str {
     match orientation {
         1 => "Vertical",
@@ -150,6 +165,8 @@ impl FireCraft {
         let (at, _) = obj
             .bounds()
             .unwrap_or((Vec2::new(100.0, 100.0), Vec2::new(164.0, 164.0)));
+        let inst_size = symbol_union_bounds(std::slice::from_ref(&obj))
+            .map_or(Vec2::splat(64.0), |(lo, hi)| hi - lo);
         self.doc_mut().symbols.push(SymbolDef {
             id,
             name: name.clone(),
@@ -161,6 +178,7 @@ impl FireCraft {
                 symbol_id: id,
                 at,
                 scale: Vec2::splat(1.0),
+                size: inst_size,
             },
             Some(self.fill),
             Some(self.stroke),
@@ -194,15 +212,22 @@ impl FireCraft {
 
     pub fn place_symbol_instance(&mut self, symbol_id: usize) {
         self.push_undo("Place Symbol");
+        let size = self
+            .doc()
+            .symbols
+            .get(symbol_id)
+            .and_then(|def| symbol_union_bounds(&def.objects))
+            .map_or(Vec2::splat(64.0), |(lo, hi)| hi - lo);
         let center = Vec2::new(
-            self.doc().page().width * 0.5 - 32.0,
-            self.doc().page().height * 0.5 - 32.0,
+            self.doc().page().width * 0.5 - size.x * 0.5,
+            self.doc().page().height * 0.5 - size.y * 0.5,
         );
         let inst = Obj::new(
             Shape::SymbolInstance {
                 symbol_id,
                 at: center,
-                scale: Vec2::splat(1.2),
+                scale: Vec2::splat(1.0),
+                size,
             },
             Some(self.fill),
             Some(self.stroke),
@@ -2549,7 +2574,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Flatten Selection");
-        let img = crate::formats::rasterize_selection(&objs, lo, hi);
+        let img = crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols);
         let (w, h) = (img.width() as f32, img.height() as f32);
         let first_idx = indices[0];
         if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {

@@ -525,6 +525,7 @@ fn convert_symbol_instance(sym: &SymbolInstanceObject) -> Obj {
             symbol_id,
             at: Vec2::new(tr.x as f32, tr.y as f32),
             scale: Vec2::new(1.0, 1.0),
+            size: Vec2::splat(64.0),
         },
         None,
         None,

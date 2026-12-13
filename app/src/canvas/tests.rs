@@ -628,6 +628,7 @@ fn hit_testing_covers_shape_geometry_and_nested_groups() {
                 symbol_id: 0,
                 at: Vec2::new(10.0, 10.0),
                 scale: Vec2::splat(0.5),
+                size: Vec2::splat(64.0),
             },
             Vec2::new(20.0, 20.0),
         ),

@@ -2935,24 +2935,67 @@ fn draw_obj(
             symbol_id,
             at,
             scale,
+            size,
         } => {
             let a = to_screen(origin, zoom, *at);
-            let s = Vec2::new(64.0 * scale.x * zoom, 64.0 * scale.y * zoom);
-            let r = Rect::from_min_size(a, s);
-            painter.rect_filled(r, 2.0, fill.unwrap_or(Color32::from_rgb(70, 130, 210)));
-            painter.rect_stroke(
-                r,
-                2.0,
-                Stroke::new(1.5, app.palette.accent),
-                egui::StrokeKind::Middle,
-            );
-            painter.text(
-                r.center(),
-                Align2::CENTER_CENTER,
-                format!("SYM #{}", symbol_id + 1),
-                FontId::proportional(10.0),
-                Color32::WHITE,
-            );
+            let b = to_screen(origin, zoom, *at + *size * *scale);
+            let r = Rect::from_min_max(a.min(b), a.max(b));
+            // Real rendering: rasterize the symbol definition (shared with
+            // export) and paint it scaled into the instance rect. The
+            // texture cache keys on pixel content, so orbiting edits to the
+            // definition refresh automatically.
+            let def_objects: Option<Vec<Obj>> = app
+                .doc()
+                .symbols
+                .iter()
+                .find(|def| &def.id == symbol_id)
+                .filter(|def| !def.objects.is_empty())
+                .map(|def| def.objects.clone());
+            let all_symbols = app.doc().symbols.clone();
+            let mut painted = false;
+            if let Some(objects) = def_objects
+                && let Some((lo, hi)) = crate::app::symbol_union_bounds(&objects)
+                && hi.x > lo.x
+                && hi.y > lo.y
+            {
+                let img = crate::formats::rasterize_selection(&objects, lo, hi, &all_symbols);
+                let (iw, ih) = (img.width(), img.height());
+                if iw > 0 && ih > 0 {
+                    let raw = img.as_raw().clone();
+                    if let Some(tex) = FireCraft::bitmap_texture(
+                        &app.ctx.clone(),
+                        &mut app.textures,
+                        &raw,
+                        Vec2::new(iw as f32, ih as f32),
+                    ) {
+                        painter.image(
+                            tex.id(),
+                            r,
+                            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                            Color32::WHITE.gamma_multiply(alpha),
+                        );
+                        painted = true;
+                    }
+                }
+            }
+            if !painted {
+                // Missing/empty definition: keep the labeled placeholder so
+                // the instance stays visible and selectable.
+                painter.rect_filled(r, 2.0, fill.unwrap_or(Color32::from_rgb(70, 130, 210)));
+                painter.rect_stroke(
+                    r,
+                    2.0,
+                    Stroke::new(1.5, app.palette.accent),
+                    egui::StrokeKind::Middle,
+                );
+                painter.text(
+                    r.center(),
+                    Align2::CENTER_CENTER,
+                    format!("SYM #{}", symbol_id + 1),
+                    FontId::proportional(10.0),
+                    Color32::WHITE,
+                );
+            }
         }
         Shape::Group { children } => {
             let masked = obj
@@ -3021,11 +3064,17 @@ fn draw_obj(
                         }
                         copy
                     };
+                    let mask_symbols = app.doc().symbols.clone();
                     for child in body {
-                        crate::formats::draw_obj(&mut content, &scaled(child), 255);
+                        crate::formats::draw_obj(&mut content, &scaled(child), 255, &mask_symbols);
                     }
                     if let Some(mask_child) = mask_child {
-                        crate::formats::draw_obj(&mut mask, &scaled(mask_child), 255);
+                        crate::formats::draw_obj(
+                            &mut mask,
+                            &scaled(mask_child),
+                            255,
+                            &mask_symbols,
+                        );
                     }
                     mask_rgba_alpha(content.as_mut(), mask.as_raw(), mask_luminance, mask_invert);
                     if let Some(tex) = FireCraft::bitmap_texture(

@@ -2046,6 +2046,7 @@ mod tests {
                 symbol_id: 0,
                 at: Vec2::new(10.0, 20.0),
                 scale: Vec2::splat(1.0),
+                size: Vec2::splat(64.0),
             },
         ];
 

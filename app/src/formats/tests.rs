@@ -1069,3 +1069,49 @@ fn svg_import_parses_compound_paths_transforms_and_nameless_svg_bytes() {
     }
     assert!(matches!(objs[1].kind, Shape::Text { .. }));
 }
+
+#[test]
+fn symbol_instance_expands_in_svg_and_raster() {
+    let mut doc = Document::new(200.0, 200.0);
+    let inner = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(30.0, 30.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(200, 30, 30)),
+        None,
+    );
+    doc.symbols.push(SymbolDef {
+        id: 0,
+        name: "Box".to_string(),
+        kind: "Graphic".to_string(),
+        objects: vec![inner],
+    });
+    let inst = Obj::new(
+        Shape::SymbolInstance {
+            symbol_id: 0,
+            at: Vec2::new(100.0, 100.0),
+            scale: Vec2::splat(2.0),
+            size: Vec2::new(20.0, 20.0),
+        },
+        None,
+        None,
+    );
+    // Bounds follow the stored native size, not the old 64px placeholder.
+    assert_eq!(
+        inst.bounds(),
+        Some((Vec2::new(100.0, 100.0), Vec2::new(140.0, 140.0)))
+    );
+    doc.page_mut().layers[0].objects.push(inst);
+    let svg = export_svg(&doc);
+    assert!(svg.contains("<g transform="), "svg was {svg}");
+    assert!(svg.contains("scale(2 2)"), "svg was {svg}");
+    let img = rasterize(&doc);
+    let px = img.get_pixel(110, 110);
+    assert!(
+        px.0[1] < 80 && px.0[0] > 150,
+        "instance rasterizes the red symbol body, got {px:?}"
+    );
+}

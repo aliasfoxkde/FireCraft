@@ -266,8 +266,10 @@ impl Obj {
             Shape::Gradient { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
             Shape::Bitmap { at, size, .. } => Some((*at, *at + *size)),
             Shape::Slice { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
-            Shape::SymbolInstance { at, scale, .. } => {
-                let s = Vec2::new(64.0 * scale.x.abs(), 64.0 * scale.y.abs());
+            Shape::SymbolInstance {
+                at, scale, size, ..
+            } => {
+                let s = Vec2::new(size.x * scale.x.abs(), size.y * scale.y.abs());
                 Some((*at, *at + s))
             }
             Shape::Group { children } => {
@@ -408,9 +410,11 @@ impl Obj {
                 *at = lo;
                 *size = new_size;
             }
-            Shape::SymbolInstance { at, scale, .. } => {
+            Shape::SymbolInstance {
+                at, scale, size, ..
+            } => {
                 *at = lo;
-                *scale = new_size / 64.0;
+                *scale = new_size / size.max(Vec2::splat(1.0));
             }
             Shape::Group { children } => {
                 if let Some((old_lo, old_hi)) = prev_bounds {

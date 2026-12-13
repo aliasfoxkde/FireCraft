@@ -25,6 +25,7 @@ mod edit;
 mod files;
 mod find_replace;
 mod object;
+pub use object::symbol_union_bounds;
 
 pub use files::FileIntent;
 #[cfg(test)]

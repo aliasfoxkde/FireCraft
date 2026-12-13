@@ -422,7 +422,10 @@ impl FireCraft {
         hash
     }
 
-    fn copied_objects_to_rgba(copied: &[Obj]) -> Option<(u32, u32, Vec<u8>)> {
+    fn copied_objects_to_rgba(
+        copied: &[Obj],
+        symbols: &[crate::doc::SymbolDef],
+    ) -> Option<(u32, u32, Vec<u8>)> {
         if copied.len() == 1
             && let Shape::Bitmap {
                 pixels, pixel_size, ..
@@ -447,7 +450,7 @@ impl FireCraft {
         if !lo.x.is_finite() || !hi.x.is_finite() {
             return None;
         }
-        let img = crate::formats::rasterize_selection(copied, lo, hi);
+        let img = crate::formats::rasterize_selection(copied, lo, hi, symbols);
         let (w, h) = img.dimensions();
         if w == 0 || h == 0 {
             return None;
@@ -513,7 +516,9 @@ impl FireCraft {
         self.clipboard_set = copied;
         self.clipboard_image_hash = None;
 
-        if let Some((w, h, rgba)) = Self::copied_objects_to_rgba(&self.clipboard_set) {
+        if let Some((w, h, rgba)) =
+            Self::copied_objects_to_rgba(&self.clipboard_set, &self.doc().symbols)
+        {
             self.clipboard_image_hash = Some((w, h, Self::fnv1a_rgba_hash(w, h, &rgba)));
             // Tests and headless CI must not open an OS clipboard connection (X11 clipboard
             // ownership can block indefinitely without a display server).
@@ -1668,7 +1673,9 @@ mod tests {
         assert!(app.clipboard_image_hash.is_some());
 
         // Matching RGBA clipboard payload restores rich internal vector object instead of rasterizing.
-        let (w, h, rgba) = FireCraft::copied_objects_to_rgba(&app.clipboard_set).expect("rgba");
+        let (w, h, rgba) =
+            FireCraft::copied_objects_to_rgba(&app.clipboard_set, &app.doc().symbols)
+                .expect("rgba");
         let matching = image::RgbaImage::from_raw(w, h, rgba).expect("rgba image");
         let mut png_bytes = Vec::new();
         matching
