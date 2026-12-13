@@ -92,7 +92,7 @@ quote. Items without the marker were requested in the visible thread.
 | Text-on-path design | DONE | `11-TEXT-ON-PATH-DESIGN.md` |
 | Command-authority review | DONE | `07-COMMAND-AUTHORITY.md` |
 | Branch/PR/issue consolidation plan | DONE | `06-BRANCH-PR-ISSUE-CONSOLIDATION-PLAN.md` |
-| AI endpoint settings design | DESIGN | `05-ai-endpoint-settings-design.md`; implementation status unknown |
+| AI endpoint settings design | PARTIAL | `05-ai-endpoint-settings-design.md`. Implemented: model discovery (URL, parsing, cache) with a "Get models" button and model combo in the AI settings dialog. Remaining: provider presets and API-style detection, Anthropic Messages request path, response parsing per style, persistence of endpoint/style/model, CORS diagnostics. |
 
 ### Phase 2 - Core fixes
 
