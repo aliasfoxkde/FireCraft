@@ -99,6 +99,17 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
     let p = app.palette;
     let is_read = matches!(app.file_mode, FileMode::Open | FileMode::Import);
     let mut confirm_now = false;
+    // The HTML export options in this dialog edit app.html_setup directly; keep
+    // a snapshot so Cancel restores them instead of leaving live edits behind.
+    let html_snap_id = egui::Id::unique("export_html_setup_snapshot");
+    if app
+        .ctx
+        .data(|d| d.get_temp::<crate::formats::HtmlExportOptions>(html_snap_id))
+        .is_none()
+    {
+        let current = app.html_setup.clone();
+        app.ctx.data_mut(|d| d.insert_temp(html_snap_id, current));
+    }
 
     let (hdr_title, hdr_subtitle) = match app.file_mode {
         FileMode::Open => (
@@ -825,7 +836,17 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         }
     }
     if cancel_clicked {
+        if let Some(snapshot) = app
+            .ctx
+            .data(|d| d.get_temp::<crate::formats::HtmlExportOptions>(html_snap_id))
+        {
+            app.html_setup = snapshot;
+        }
         *close_now = true;
+    }
+    if *close_now {
+        app.ctx
+            .data_mut(|d| d.remove::<crate::formats::HtmlExportOptions>(html_snap_id));
     }
 }
 
@@ -1058,6 +1079,32 @@ mod tests {
         assert!(close_now, "Cancel should close the file browser");
         assert_eq!(app.doc().optimize.quality, 73);
         assert!(!app.doc().page().transparent_bg);
+    }
+
+    #[test]
+    fn cancelling_html_export_options_restores_the_html_setup() {
+        let mut app = app();
+        app.file_mode = FileMode::Export;
+        app.file_dialog_name = "page.html".into();
+        app.show_file_dialog = true;
+        app.html_setup.include_slices = true;
+
+        let shapes = render_body_with_events(&mut app, Vec::new()).0;
+        let include = text_bounds(&shapes, "Include slices");
+        let _ = click_at(&mut app, include.center());
+        assert!(
+            !app.html_setup.include_slices,
+            "the option edits while the dialog is open"
+        );
+
+        let shapes = render_body_with_events(&mut app, Vec::new()).0;
+        let cancel = text_bounds(&shapes, "Cancel");
+        let (_, close_now) = click_at(&mut app, cancel.center());
+        assert!(close_now);
+        assert!(
+            app.html_setup.include_slices,
+            "Cancel must restore the HTML options"
+        );
     }
 
     #[test]
