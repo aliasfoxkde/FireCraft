@@ -2549,6 +2549,9 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.toggle_panel_visibility(pid);
         }
     }
+    if nav.row(ui, p, true, "Find and Replace", "Ctrl+F") {
+        app.show_find_replace = !app.show_find_replace;
+    }
     if nav.row(ui, p, true, "Cascade", "") {
         app.cascade_floating_panels();
     }
