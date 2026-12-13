@@ -2151,3 +2151,35 @@ fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
         "clicking a ramp cell sets the fill"
     );
 }
+
+#[test]
+fn at10_image_editing_panel_flattens_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness
+        .app
+        .focus_or_open_panel(crate::app::PanelId::ImageEditing);
+    harness.frame(1200.0, 2000.0, Vec::new());
+    harness.frame(1200.0, 2000.0, Vec::new());
+    let rect = harness.widget_rect("Flatten Bitmap").unwrap_or_else(|| {
+        panic!(
+            "the Flatten Bitmap button is labelled; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(1200.0, 2000.0, rect.center());
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("the result is selected");
+    assert!(
+        matches!(obj.kind, Shape::Bitmap { .. }),
+        "Flatten Bitmap rasterizes the selection, got {:?}",
+        obj.kind
+    );
+}
