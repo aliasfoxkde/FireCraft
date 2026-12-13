@@ -301,6 +301,11 @@ files), `reference/picture-1.jpg`, and `08-CS6-VISUAL-REFERENCE.md`.
 
 ## 9. Update log
 
+- 2026-12-13: Served bundle verified current for all code commits: served and local dist
+  both `sha256 313BEBA47BC7A2044E102FD8C2514DF025B18C90C7F6BB48277FB97F72432039`, with the
+  markers `feDropShadow`, `data:image/png;base64,` and `flattened PNG` present in the
+  served WASM. The last commit after it (`82c1b78`) is documentation only.
+
 - 2026-12-13: Phased restructure (this revision). Render pipeline confirmed with
   the owner. `6029580` tab-label eliding, `f546ebb` swatch-grid clamp. Vision
   endpoint tested (crops only). Edit-menu CS6 diff recorded.
