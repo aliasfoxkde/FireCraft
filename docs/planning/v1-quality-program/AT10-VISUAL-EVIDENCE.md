@@ -22,6 +22,27 @@ Native build of branch `climb/full-feature-audit-2026-12-12` at commit
 The full-size captures stay in the untracked `capture/at10/` scratch
 area (the repository ignores screenshots).
 
+## Dialog captures
+
+Native build of the branch at `d0b967fa6c`, same environment, captured
+with `firecraft --screenshot <file> --size 1200x740 --new --state <state>`.
+
+![Dialog contact sheet](evidence/at10-dialog-contact-sheet.png)
+
+| State | Feature id |
+|---|---|
+| new-document | DIALOG-NEW_DOCUMENT_DIALOG |
+| canvas-size | DIALOG-CANVAS_SIZE_DIALOG |
+| html-setup | DIALOG-HTML_SETUP_DIALOG |
+| page-setup | DIALOG-PAGE_SETUP_DIALOG |
+| commands | DIALOG-SAVED_COMMANDS_DIALOG |
+| update | DIALOG-UPDATE_DIALOG |
+| quit-confirm | DIALOG-QUIT_CONFIRM_DIALOG |
+| ai-settings | DIALOG-AI_SETTINGS_DIALOG |
+| welcome | DIALOG-WELCOME_OVERLAY |
+| about | DIALOG-ABOUT_DIALOG |
+| preferences, image-size, shortcuts | UI surfaces without a feature id |
+
 ## Not captured
 
 - **Mobile-width chrome** (`CHROME-MOBILE-VERSION-SWITCHER`): the native
@@ -30,10 +51,11 @@ area (the repository ignores screenshots).
   `--size 420x860` clamps to the minimum and the headless capture did
   not complete within 90 s, so there is no mobile screenshot yet; it
   needs the wasm build driven in a browser.
-- **Preferences and the remaining dialogs** need new capture states
-  that do not exist yet; the screenshot mode currently offers `menu`,
-  `flyout`, `find-replace`, `tools-floating` and `file-dialog`, plus
-  the standalone `about`, `splash` and `demo` flags.
+- **Remaining dialogs** (AI chat, custom theme, unsaved changes) need
+  either a model/network harness or a capture state that does not
+  exist yet; the standalone `splash` flag covers the startup splash.
+- **Tools in action** (drawing, dragging, painting) are not captured:
+  the screenshot states set up static UI states only.
 
 Functional evidence for the tool slice is
 `app/src/harness_tests/at10.rs` (60 passing tests, covering 79 of the
