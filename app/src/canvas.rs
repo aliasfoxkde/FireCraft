@@ -1638,13 +1638,13 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     p,
                     true,
                     if app.window_fullscreen {
-                        "Exit Full Screen Mode"
+                        "Exit Application Full Screen"
                     } else {
-                        "Full Screen Mode"
+                        "Application Full Screen"
                     },
-                    "",
+                    "F11",
                 ) {
-                    app.toggle_fullscreen();
+                    app.toggle_window_fullscreen();
                     close_menu = true;
                 }
             }

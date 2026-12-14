@@ -7330,12 +7330,26 @@ impl FireCraft {
 
     pub fn toggle_window_fullscreen(&mut self) {
         self.window_fullscreen = !self.window_fullscreen;
+        #[cfg(not(target_arch = "wasm32"))]
         self.ctx
             .send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.window_fullscreen));
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::JsCast;
+            if let Some(w) = web_sys::window() {
+                if let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftToggleFullscreen"),
+                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
+                {
+                    let _ = func.call0(&w);
+                }
+            }
+        }
         self.status = if self.window_fullscreen {
-            "Window Fullscreen ON (F11 to exit)".to_string()
+            "Application Full Screen ON (F11 to exit)".to_string()
         } else {
-            "Window Fullscreen OFF".to_string()
+            "Application Full Screen OFF".to_string()
         };
     }
 
@@ -7666,23 +7680,6 @@ impl FireCraft {
         {
             if let Some(w) = web_sys::window() {
                 let _ = w.open_with_url_and_target(url, "_blank");
-            }
-        }
-    }
-
-    pub fn toggle_fullscreen(&mut self) {
-        self.toggle_full_screen_canvas();
-        #[cfg(target_arch = "wasm32")]
-        {
-            use wasm_bindgen::JsCast;
-            if let Some(w) = web_sys::window() {
-                if let Ok(f) = js_sys::Reflect::get(
-                    &w,
-                    &wasm_bindgen::JsValue::from_str("__firecraftToggleFullscreen"),
-                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
-                {
-                    let _ = func.call0(&w);
-                }
             }
         }
     }

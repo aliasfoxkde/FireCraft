@@ -539,15 +539,19 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                                 if app.window_fullscreen {
                                     app.toggle_window_fullscreen();
                                 }
-                                app.full_screen_canvas = false;
+                                if app.full_screen_canvas {
+                                    app.toggle_full_screen_canvas();
+                                }
                                 app.status = "Standard Screen Mode".to_string();
                             }
                             1 => {
                                 if app.window_fullscreen {
                                     app.toggle_window_fullscreen();
                                 }
-                                app.full_screen_canvas = true;
-                                app.status = "Full Screen with Menus Mode".to_string();
+                                if !app.full_screen_canvas {
+                                    app.toggle_full_screen_canvas();
+                                }
+                                app.status = "Full Screen Canvas Mode (Tab)".to_string();
                             }
                             _ => {
                                 app.toggle_window_fullscreen();

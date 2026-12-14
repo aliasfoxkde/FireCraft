@@ -156,8 +156,8 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
             });
             entries.push(PaletteEntry {
                 badge: "[View]",
-                title: "Full Screen Canvas (Tab / F4 / F11)".to_string(),
-                desc: "Toggle full-screen distraction-free canvas mode".to_string(),
+                title: "Full Screen Canvas (Tab / F4)".to_string(),
+                desc: "Hide or restore workspace panels for full-canvas view".to_string(),
                 action: PaletteAction::FullScreen,
             });
             entries.push(PaletteEntry {

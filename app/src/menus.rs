@@ -1082,13 +1082,13 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             let fs_btn = ui
                 .add_sized(
                     [22.0, 20.0],
-                    egui::Button::new(if app.full_screen_canvas { "⤢" } else { "⛶" })
+                    egui::Button::new(if app.window_fullscreen { "⤢" } else { "⛶" })
                         .corner_radius(0.0),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text("Toggle Fullscreen (Tab / F11)");
+                .on_hover_text("Toggle Application Full Screen (F11)");
             if fs_btn.clicked() {
-                app.toggle_fullscreen();
+                app.toggle_window_fullscreen();
             }
 
             egui::ComboBox::from_id_salt("workspace_mode_combo")
@@ -1128,7 +1128,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         )
                         .clicked()
                     {
-                        app.toggle_fullscreen();
+                        app.toggle_full_screen_canvas();
                     }
                     ui.separator();
                     if ui.button("Save Current").clicked() {
