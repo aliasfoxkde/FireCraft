@@ -2427,6 +2427,14 @@ impl FireCraft {
         self.with_selection_mut(|obj| obj.width = width);
     }
 
+    /// Set the page's canvas background; undoable like any document edit.
+    pub fn set_canvas_background(&mut self, color: Color32, opaque: bool) {
+        self.push_undo("Canvas Background");
+        let page = self.doc_mut().page_mut();
+        page.bg_color = color;
+        page.transparent_bg = !opaque;
+    }
+
     pub fn set_selected_opacity(&mut self, opacity: f32) {
         self.push_undo("Change Opacity");
         self.with_selection_mut(|obj| obj.opacity = opacity.clamp(0.0, 1.0));

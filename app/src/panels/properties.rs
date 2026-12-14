@@ -1402,9 +1402,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             &mut bg_c,
                             Some(&mut opaque_bg),
                         ) {
-                            let page = app.doc_mut().page_mut();
-                            page.bg_color = bg_c;
-                            page.transparent_bg = !opaque_bg;
+                            app.set_canvas_background(bg_c, opaque_bg);
                         }
                         if ui.button("Canvas Size…").clicked() {
                             app.open_canvas_size_dialog();

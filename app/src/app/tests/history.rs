@@ -295,3 +295,19 @@ fn core_edits_are_undoable() {
     app.undo_action();
     assert_eq!(app.doc().page().layers.len(), layers, "a new layer undoes");
 }
+
+#[test]
+fn canvas_background_changes_are_undoable() {
+    let mut app = DocumentFixture::new().rect().selected().build();
+    let before = app.doc().page().bg_color;
+    let new = egui::Color32::from_rgb(1, 2, 3);
+    app.set_canvas_background(new, true);
+    assert_eq!(app.doc().page().bg_color, new);
+    assert!(!app.doc().page().transparent_bg);
+    app.undo_action();
+    assert_eq!(
+        app.doc().page().bg_color,
+        before,
+        "undo restores the canvas background"
+    );
+}
