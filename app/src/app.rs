@@ -3411,7 +3411,7 @@ impl FireCraft {
         }
         if self.snap_to_grid && self.grid_size >= 2.0 {
             let g = self.grid_size;
-            let grid_tol = tol.min(g * 0.35);
+            let grid_tol = self.snap_tolerance.max(0.5).min(g * 0.5);
             let gx = (p.x / g).round() * g;
             let gy = (p.y / g).round() * g;
             let sx = if (p.x - gx).abs() <= grid_tol {
