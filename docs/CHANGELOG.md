@@ -1543,3 +1543,7 @@ Current version: **0.3.20**.
 - brand: retire the fox motif from the published artwork (#132) (96444dc)
 
 ## Unreleased
+
+### Chores
+
+- **release**: prepare v0.3.20 (41efed32)

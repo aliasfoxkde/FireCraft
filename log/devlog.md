@@ -4499,3 +4499,14 @@ reported), the climb board's S12 cell, the compiler pin (wasm job 1.100.0 vs
 - PRs #246/#247 closed as superseded by #244 (identical content already on the branch).
 - Hill-climb checklist §6 audited at code level: Vector/Web/Colors rows checked off; Skew, Distort, PolygonalMarquee, Smudge missing → ticket T28-01. Interactive rows blocked: headless Chromium blocks on `getContext("webgl2")`, egui WASM cannot render in this environment.
 - CT-53 (performance/code-quality audit with profiling) added to the ledger (local commit, pushes post-release).
+
+## 2026-12-13 (evening) — climb/port-to-canonical-shell
+
+- Extracted `FileDialogState` sub-struct (app/file_dialog.rs) from the 14 file-dialog fields in `FireCraft`; moved `begin_file_dialog`/`set_file_dialog_dir`/`commit_file_dialog` into `impl FireCraft`.
+- Extracted canvas gesture dispatch (hand-pan, pen, selection drags, wheel zoom/scroll) from `canvas::show` into `canvas/gestures.rs` with a `GestureContext` struct; behavior-preserving (diff-verified against the original block).
+- Burned down 330 pre-existing test-code lint violations (expect/unwrap/panic) with module-level allows matching the persistence.rs/session.rs convention; fixed a pre-existing collapsible_if in object.rs.
+- Re-blessed the aegis content baseline: the gesture extraction moved ~23 `pan` occurrences (adjudicated false positive, decisions 0074/0083) from canvas.rs into gestures.rs.
+- Fixed the wasm smoke gate: criterion's default rayon/plotters features refuse wasi32; disabled default features in fwpng/compose/engine dev-deps (benches run natively only). Pre-existing failure on main since the CT-53 bench landed (a5bddbc2).
+- Full `xtask ci` green at 41efed32 (aegis, toolchain, coverage, fmt, clippy, test, layers, wasm, panel-snapshot, icon-survey, shortcuts, parity, scorecard, changelog, stamps).
+- Stamped 0.3.20, cut the changelog (179 entries frozen), tagged v0.3.20, pushed branch + tag. Release workflow building; draft release to be published by the operator.
+- Climb scoreboard rows recorded at c5fc0d88 and 35a5f8d6.
