@@ -806,9 +806,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .open(&mut open);
             if is_maximized {
                 let max_rect = screen.shrink(2.0);
-                win = win
-                    .fixed_pos(max_rect.min)
-                    .fixed_size(max_rect.size());
+                win = win.fixed_pos(max_rect.min).fixed_size(max_rect.size());
             } else if let Some(restore) = ctx.data(|d| d.get_temp::<egui::Rect>(restore_rect_id)) {
                 // Apply restored geometry once after un-maximizing, then clear
                 // the one-shot restore token so the user can move/resize freely.
@@ -818,9 +816,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .data(|d| d.get_temp::<bool>(pending_restore_id))
                     .unwrap_or(false)
                 {
-                    win = win
-                        .current_pos(restore.min)
-                        .fixed_size(restore.size());
+                    win = win.current_pos(restore.min).fixed_size(restore.size());
                     ctx.data_mut(|d| d.remove::<bool>(pending_restore_id));
                 }
             }
@@ -1017,9 +1013,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 {
                                     app.view_mode = CanvasViewMode::Preview;
                                 }
-                                let is_maximized = ui
-                                    .ctx()
-                                    .input(|i| i.viewport().maximized.unwrap_or(false));
+                                let is_maximized =
+                                    ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
@@ -1056,9 +1051,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 .pointer_latest_pos()
                                 .is_some_and(|p| ui.max_rect().contains(p))
                             {
-                                let is_maximized = ui
-                                    .ctx()
-                                    .input(|i| i.viewport().maximized.unwrap_or(false));
+                                let is_maximized =
+                                    ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
                                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(
                                     !is_maximized,
                                 ));
@@ -1651,10 +1645,7 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                     let arrow = if app.right_dock_collapsed { "«" } else { "»" };
                     if ui
-                        .add(
-                            egui::Button::new(RichText::new(arrow).small().strong())
-                                .frame(false),
-                        )
+                        .add(egui::Button::new(RichText::new(arrow).small().strong()).frame(false))
                         .on_hover_text(if app.right_dock_collapsed {
                             "Expand Panels dock"
                         } else {

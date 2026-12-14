@@ -687,8 +687,8 @@ impl FireCraft {
             if joined.len() < 2 {
                 failure = Some("Join needs at least one path with two points".to_string());
             } else {
-                let endpoints_meet = joined.len() >= 3
-                    && (joined[0] - joined[joined.len() - 1]).length() <= 10.0;
+                let endpoints_meet =
+                    joined.len() >= 3 && (joined[0] - joined[joined.len() - 1]).length() <= 10.0;
                 if endpoints_meet {
                     joined.pop();
                     if joined_handles.len() > joined.len() {

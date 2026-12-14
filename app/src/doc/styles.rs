@@ -345,7 +345,10 @@ impl StylePreset {
                     Some(Color32::from_rgb(32, 68, 132)),
                     Some(Color32::from_rgb(20, 44, 88)),
                     1.5,
-                    vec![bevel(2.0, 195, 145), glow(2.5, Color32::from_white_alpha(55), true)],
+                    vec![
+                        bevel(2.0, 195, 145),
+                        glow(2.5, Color32::from_white_alpha(55), true),
+                    ],
                 ),
                 Self::preset(
                     "Platinum Mirror",

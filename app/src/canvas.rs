@@ -296,7 +296,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         Vec2::new(half_w - 1.0, content_rect.height()),
                     )
                 } else {
-                    Rect::from_min_size(content_rect.min, Vec2::new(half_w - 1.0, content_rect.height()))
+                    Rect::from_min_size(
+                        content_rect.min,
+                        Vec2::new(half_w - 1.0, content_rect.height()),
+                    )
                 }
             }
             CanvasViewMode::FourUp => {
@@ -3597,11 +3600,7 @@ fn draw_obj(
             let hot = hovered_grad == Some(handle_kind) || active_drag_grad == Some(drag_kind);
             let radius = if hot { 7.5 } else { 6.5 };
             if hot {
-                painter.circle_stroke(
-                    point,
-                    radius + 2.5,
-                    Stroke::new(1.5, app.palette.selection),
-                );
+                painter.circle_stroke(point, radius + 2.5, Stroke::new(1.5, app.palette.selection));
             }
             painter.circle_filled(point, radius, Color32::WHITE);
             painter.circle_filled(point, radius - 2.0, color);
@@ -3684,8 +3683,7 @@ fn paint_inset_contour(
         } => {
             let flat = crate::geometry::flatten_path(points, handles, *closed, 1.0);
             if *closed && flat.len() >= 3 {
-                let c =
-                    flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p) / flat.len() as f32;
+                let c = flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p) / flat.len() as f32;
                 let inset_pts: Vec<Pos2> = flat
                     .iter()
                     .map(|&pt| {

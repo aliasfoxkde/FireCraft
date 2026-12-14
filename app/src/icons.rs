@@ -229,10 +229,8 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             extra::draw_legacy(painter, rect, icon, color, width);
         }
         Icon::AiChat => {
-            let bubble = Rect::from_center_size(
-                pos2(cx, cy - u * 0.1),
-                Vec2::new(s * 0.82, s * 0.62),
-            );
+            let bubble =
+                Rect::from_center_size(pos2(cx, cy - u * 0.1), Vec2::new(s * 0.82, s * 0.62));
             painter.rect_stroke(bubble, 2.0, st, egui::StrokeKind::Inside);
             painter.line_segment(
                 [
@@ -251,10 +249,7 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             let frame = Rect::from_center_size(r.center(), Vec2::new(s * 0.82, s * 0.7));
             painter.rect_stroke(frame, 1.0, st, egui::StrokeKind::Inside);
             painter.line_segment(
-                [
-                    pos2(frame.left() + 2.0, frame.bottom() - 2.0),
-                    pos2(cx, cy),
-                ],
+                [pos2(frame.left() + 2.0, frame.bottom() - 2.0), pos2(cx, cy)],
                 st,
             );
             painter.line_segment(

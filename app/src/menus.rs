@@ -429,7 +429,10 @@ impl MenuNav {
             let cached_w = ctx
                 .data(|d| d.get_temp::<f32>(sub_w_id))
                 .unwrap_or(SUBMENU_MIN_WIDTH)
-                .clamp(SUBMENU_MIN_WIDTH, (screen.width() - 24.0).clamp(180.0, 420.0));
+                .clamp(
+                    SUBMENU_MIN_WIDTH,
+                    (screen.width() - 24.0).clamp(180.0, 420.0),
+                );
             let cached_h = ctx.data(|d| d.get_temp::<f32>(sub_h_id)).unwrap_or(160.0);
             let outer_w = cached_w + MENU_FRAME_MARGIN_X * 2.0 + 2.0;
             let parent_right = self
@@ -492,9 +495,10 @@ impl MenuNav {
                                     });
                             });
                     });
-            let measured_w = child
-                .max_seen_width
-                .clamp(SUBMENU_MIN_WIDTH, (screen.width() - 24.0).clamp(180.0, 420.0));
+            let measured_w = child.max_seen_width.clamp(
+                SUBMENU_MIN_WIDTH,
+                (screen.width() - 24.0).clamp(180.0, 420.0),
+            );
             let measured_h = sub_resp.response.rect.height();
             if (measured_w - cached_w).abs() > 0.5 || (measured_h - cached_h).abs() > 1.0 {
                 ctx.data_mut(|d| {

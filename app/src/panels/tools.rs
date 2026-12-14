@@ -94,11 +94,7 @@ static SECTIONS: &[ToolSection] = &[
                         Tool::Crop,
                         "Crop (C) — drag to crop the canvas",
                     ),
-                    spec(
-                        icons::Icon::Fit,
-                        Tool::Fit,
-                        "Fit in Window (Ctrl+Alt+0)",
-                    ),
+                    spec(icons::Icon::Fit, Tool::Fit, "Fit in Window (Ctrl+Alt+0)"),
                 ],
             },
         ],
@@ -283,7 +279,11 @@ static SECTIONS: &[ToolSection] = &[
         groups: &[
             ToolGroup {
                 name: "Hand",
-                members: &[spec(icons::Icon::Hand, Tool::Hand, "Hand (H) — scroll canvas")],
+                members: &[spec(
+                    icons::Icon::Hand,
+                    Tool::Hand,
+                    "Hand (H) — scroll canvas",
+                )],
             },
             ToolGroup {
                 name: "Zoom",
@@ -501,7 +501,11 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     } else if resp.hovered() {
                         painter.rect_filled(rect, 0.0, p.well);
                     }
-                    let fg = if is_active { Color32::WHITE } else { p.text_dim };
+                    let fg = if is_active {
+                        Color32::WHITE
+                    } else {
+                        p.text_dim
+                    };
                     let inner = rect.shrink(3.0);
                     painter.rect_stroke(inner, 0.0, Stroke::new(1.0, fg), egui::StrokeKind::Inside);
                     if mode_idx == 0 {
@@ -1025,54 +1029,55 @@ fn section_hover_text(section: &str) -> &'static str {
 /// 2. Fill row (Bucket icon + swatch + dropdown triangle)
 /// 3. 3-button quick row (Default Colors, No Fill/Stroke, Swap Fill & Stroke)
 fn cs6_color_controls_in_rail(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
-    let draw_swatch_row = |ui: &mut Ui,
-                           icon: icons::Icon,
-                           color: Color32,
-                           tip: &str|
-     -> egui::Response {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-            let (ic_r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-            icons::draw(ui.painter(), ic_r, icon, p.text_dim, 1.0);
-            let sw_w = (ui.available_width() - 2.0).clamp(20.0, 32.0);
-            let (sw_r, resp) = ui.allocate_exact_size(Vec2::new(sw_w, 16.0), Sense::click());
-            let painter = ui.painter();
-            painter.rect_filled(sw_r, 0.0, p.well);
-            let inner = sw_r.shrink(1.5);
-            if color.a() == 0 {
-                // Transparent / None: white box with diagonal red slash (CS6 style).
-                painter.rect_filled(inner, 0.0, Color32::WHITE);
-                painter.line_segment(
-                    [inner.left_bottom(), inner.right_top()],
-                    Stroke::new(1.8, Color32::from_rgb(220, 38, 38)),
+    let draw_swatch_row =
+        |ui: &mut Ui, icon: icons::Icon, color: Color32, tip: &str| -> egui::Response {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                let (ic_r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                icons::draw(ui.painter(), ic_r, icon, p.text_dim, 1.0);
+                let sw_w = (ui.available_width() - 2.0).clamp(20.0, 32.0);
+                let (sw_r, resp) = ui.allocate_exact_size(Vec2::new(sw_w, 16.0), Sense::click());
+                let painter = ui.painter();
+                painter.rect_filled(sw_r, 0.0, p.well);
+                let inner = sw_r.shrink(1.5);
+                if color.a() == 0 {
+                    // Transparent / None: white box with diagonal red slash (CS6 style).
+                    painter.rect_filled(inner, 0.0, Color32::WHITE);
+                    painter.line_segment(
+                        [inner.left_bottom(), inner.right_top()],
+                        Stroke::new(1.8, Color32::from_rgb(220, 38, 38)),
+                    );
+                } else {
+                    painter.rect_filled(inner, 0.0, color);
+                }
+                painter.rect_stroke(
+                    sw_r,
+                    0.0,
+                    Stroke::new(
+                        1.0,
+                        if resp.hovered() {
+                            p.selection
+                        } else {
+                            p.text_dim
+                        },
+                    ),
+                    egui::StrokeKind::Inside,
                 );
-            } else {
-                painter.rect_filled(inner, 0.0, color);
-            }
-            painter.rect_stroke(
-                sw_r,
-                0.0,
-                Stroke::new(
-                    1.0,
-                    if resp.hovered() {
-                        p.selection
-                    } else {
-                        p.text_dim
-                    },
-                ),
-                egui::StrokeKind::Inside,
-            );
-            // Small dropdown triangle in bottom-right corner
-            let tri = pos2(sw_r.right() - 5.5, sw_r.bottom() - 1.5);
-            painter.add(egui::Shape::convex_polygon(
-                vec![tri, pos2(tri.x + 4.0, tri.y), pos2(tri.x + 4.0, tri.y - 4.0)],
-                p.text_dim,
-                Stroke::NONE,
-            ));
-            resp.on_hover_text(tip)
-        })
-        .inner
-    };
+                // Small dropdown triangle in bottom-right corner
+                let tri = pos2(sw_r.right() - 5.5, sw_r.bottom() - 1.5);
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        tri,
+                        pos2(tri.x + 4.0, tri.y),
+                        pos2(tri.x + 4.0, tri.y - 4.0),
+                    ],
+                    p.text_dim,
+                    Stroke::NONE,
+                ));
+                resp.on_hover_text(tip)
+            })
+            .inner
+        };
 
     let stroke_resp = draw_swatch_row(
         ui,
@@ -1184,8 +1189,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                     let fly_w = 196.0;
                     ui.set_width(fly_w);
                     ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
-                    let (hdr_r, _) =
-                        ui.allocate_exact_size(Vec2::new(fly_w, 18.0), Sense::hover());
+                    let (hdr_r, _) = ui.allocate_exact_size(Vec2::new(fly_w, 18.0), Sense::hover());
                     ui.painter().text(
                         pos2(hdr_r.left() + 8.0, hdr_r.center().y),
                         egui::Align2::LEFT_CENTER,
@@ -1193,8 +1197,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                         egui::FontId::proportional(10.0),
                         p.text_dim,
                     );
-                    let (sep_r, _) =
-                        ui.allocate_exact_size(Vec2::new(fly_w, 5.0), Sense::hover());
+                    let (sep_r, _) = ui.allocate_exact_size(Vec2::new(fly_w, 5.0), Sense::hover());
                     let sy = sep_r.center().y.round() + 0.5;
                     ui.painter().line_segment(
                         [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
