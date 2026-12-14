@@ -770,6 +770,8 @@ pub struct FireCraft {
     pub stamp_source: Option<Vec2>,
     /// Offset between destination cursor and clone source during a Stamp stroke.
     pub stamp_offset: Option<Vec2>,
+    /// Keep the Rubber Stamp source offset aligned across separate strokes (CS6 Source Aligned).
+    pub stamp_aligned: bool,
     pub grid_size: f32,
     pub polygon_sides: u32,
     pub star_ratio: f32,
@@ -1072,6 +1074,7 @@ impl FireCraft {
             eraser_shape: BrushShape::Round,
             stamp_source: None,
             stamp_offset: None,
+            stamp_aligned: true,
             grid_size: 20.0,
             polygon_sides: 5,
             star_ratio: 0.48,
@@ -4048,7 +4051,11 @@ impl FireCraft {
                     );
                 } else if let Some(src) = self.stamp_source {
                     self.push_undo("Rubber Stamp");
-                    let offset = src - raw_doc_pos;
+                    let offset = if self.stamp_aligned {
+                        self.stamp_offset.unwrap_or(src - raw_doc_pos)
+                    } else {
+                        src - raw_doc_pos
+                    };
                     self.stamp_offset = Some(offset);
                     self.ensure_bitmap_target_at(raw_doc_pos);
                     self.stamp_at(raw_doc_pos, offset);
@@ -4749,6 +4756,7 @@ impl FireCraft {
     fn stamp_at(&mut self, doc_pos: Vec2, offset: Vec2) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
         let feather = self.brush_feather.clamp(0.0, 1.0);
+        let intensity = self.brush_opacity.clamp(0.05, 1.0);
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -4816,7 +4824,7 @@ impl FireCraft {
                 };
                 let sidx = (sy as usize * pixel_w + sx as usize) * 4;
                 let didx = (y as usize * pixel_w + x as usize) * 4;
-                let sa = (snapshot[sidx + 3] as f32 / 255.0) * falloff;
+                let sa = (snapshot[sidx + 3] as f32 / 255.0) * falloff * intensity;
                 if sa <= 0.0 {
                     continue;
                 }

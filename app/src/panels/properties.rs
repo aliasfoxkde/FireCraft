@@ -16,7 +16,17 @@ pub fn properties_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    if matches!(app.tool, Tool::Eraser | Tool::Wand) {
+    if matches!(
+        app.tool,
+        Tool::Eraser
+            | Tool::Wand
+            | Tool::Stamp
+            | Tool::Blur
+            | Tool::Sharpen
+            | Tool::Dodge
+            | Tool::Burn
+            | Tool::Smudge
+    ) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
             if app.tool == Tool::Eraser {
@@ -46,9 +56,97 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     );
                 } else {
                     ui.label(RichText::new("Size:").small().color(p.text_dim));
-                    ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
-                    ui.label(RichText::new("Feather:").small().color(p.text_dim));
-                    ui.add(egui::Slider::new(&mut app.eraser_feather, 0.0..=1.0));
+                    ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=128.0).suffix(" px"));
+                    ui.label(RichText::new("Edge:").small().color(p.text_dim));
+                    let mut edge_pct = (app.eraser_feather * 100.0).round();
+                    if ui
+                        .add(egui::Slider::new(&mut edge_pct, 0.0..=100.0).suffix("%"))
+                        .changed()
+                    {
+                        app.eraser_feather = (edge_pct / 100.0).clamp(0.0, 1.0);
+                    }
+                }
+            } else if app.tool == Tool::Stamp {
+                ui.label(
+                    RichText::new("Rubber Stamp:")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.label(RichText::new("Size:").small().color(p.text_dim));
+                ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=128.0).suffix(" px"));
+                ui.label(RichText::new("Edge:").small().color(p.text_dim));
+                let mut edge_pct = (app.brush_feather * 100.0).round();
+                if ui
+                    .add(egui::Slider::new(&mut edge_pct, 0.0..=100.0).suffix("%"))
+                    .changed()
+                {
+                    app.brush_feather = (edge_pct / 100.0).clamp(0.0, 1.0);
+                }
+                ui.label(RichText::new("Intensity:").small().color(p.text_dim));
+                let mut int_pct = (app.brush_opacity * 100.0).round();
+                if ui
+                    .add(egui::Slider::new(&mut int_pct, 5.0..=100.0).suffix("%"))
+                    .changed()
+                {
+                    app.brush_opacity = (int_pct / 100.0).clamp(0.05, 1.0);
+                }
+                ui.checkbox(
+                    &mut app.stamp_aligned,
+                    RichText::new("Source Aligned").small(),
+                )
+                .on_hover_text("Keep the clone source offset aligned across separate strokes");
+                ui.separator();
+                if let Some(src) = app.stamp_source {
+                    ui.label(
+                        RichText::new(format!("Source: ({:.0}, {:.0})", src.x, src.y))
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    if ui
+                        .small_button("Reset Source")
+                        .on_hover_text("Clear clone source (or Alt+Click canvas to pick a new one)")
+                        .clicked()
+                    {
+                        app.stamp_source = None;
+                        app.stamp_offset = None;
+                        app.status =
+                            "Rubber Stamp source cleared — click canvas to pick source".to_string();
+                    }
+                } else {
+                    ui.label(
+                        RichText::new("Click (or Alt+Click) canvas to set clone source")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                }
+            } else if matches!(
+                app.tool,
+                Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn | Tool::Smudge
+            ) {
+                ui.label(
+                    RichText::new(format!("{}:", app.tool.name()))
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.label(RichText::new("Size:").small().color(p.text_dim));
+                ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=128.0).suffix(" px"));
+                ui.label(RichText::new("Edge:").small().color(p.text_dim));
+                let mut edge_pct = (app.eraser_feather * 100.0).round();
+                if ui
+                    .add(egui::Slider::new(&mut edge_pct, 0.0..=100.0).suffix("%"))
+                    .changed()
+                {
+                    app.eraser_feather = (edge_pct / 100.0).clamp(0.0, 1.0);
+                }
+                ui.label(RichText::new("Intensity:").small().color(p.text_dim));
+                let mut int_pct = (app.brush_opacity * 100.0).round();
+                if ui
+                    .add(egui::Slider::new(&mut int_pct, 5.0..=100.0).suffix("%"))
+                    .changed()
+                {
+                    app.brush_opacity = (int_pct / 100.0).clamp(0.05, 1.0);
                 }
             } else {
                 ui.label(
