@@ -284,42 +284,48 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
     if over_canvas {
+        // Match render_viewport: always map pointer coordinates inside
+        // `content_rect` (inset by the 22px rulers when shown), not outer `rect`,
+        // otherwise every canvas hit-test is offset by (-11px, -11px).
         let pointer_pane_rect = match app.view_mode {
             CanvasViewMode::TwoUp => {
-                let half_w = rect.width() * 0.5;
-                if pointer_pos.x >= rect.min.x + half_w {
+                let half_w = content_rect.width() * 0.5;
+                if pointer_pos.x >= content_rect.min.x + half_w {
                     Rect::from_min_size(
-                        pos2(rect.min.x + half_w + 1.0, rect.min.y),
-                        Vec2::new(half_w - 1.0, rect.height()),
+                        pos2(content_rect.min.x + half_w + 1.0, content_rect.min.y),
+                        Vec2::new(half_w - 1.0, content_rect.height()),
                     )
                 } else {
-                    Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, rect.height()))
+                    Rect::from_min_size(content_rect.min, Vec2::new(half_w - 1.0, content_rect.height()))
                 }
             }
             CanvasViewMode::FourUp => {
-                let half_w = rect.width() * 0.5;
-                let half_h = rect.height() * 0.5;
-                let right = pointer_pos.x >= rect.min.x + half_w;
-                let bottom = pointer_pos.y >= rect.min.y + half_h;
+                let half_w = content_rect.width() * 0.5;
+                let half_h = content_rect.height() * 0.5;
+                let right = pointer_pos.x >= content_rect.min.x + half_w;
+                let bottom = pointer_pos.y >= content_rect.min.y + half_h;
                 match (right, bottom) {
                     (false, false) => {
-                        Rect::from_min_size(rect.min, Vec2::new(half_w - 1.0, half_h - 1.0))
+                        Rect::from_min_size(content_rect.min, Vec2::new(half_w - 1.0, half_h - 1.0))
                     }
                     (true, false) => Rect::from_min_size(
-                        pos2(rect.min.x + half_w + 1.0, rect.min.y),
+                        pos2(content_rect.min.x + half_w + 1.0, content_rect.min.y),
                         Vec2::new(half_w - 1.0, half_h - 1.0),
                     ),
                     (false, true) => Rect::from_min_size(
-                        pos2(rect.min.x, rect.min.y + half_h + 1.0),
+                        pos2(content_rect.min.x, content_rect.min.y + half_h + 1.0),
                         Vec2::new(half_w - 1.0, half_h - 1.0),
                     ),
                     (true, true) => Rect::from_min_size(
-                        pos2(rect.min.x + half_w + 1.0, rect.min.y + half_h + 1.0),
+                        pos2(
+                            content_rect.min.x + half_w + 1.0,
+                            content_rect.min.y + half_h + 1.0,
+                        ),
                         Vec2::new(half_w - 1.0, half_h - 1.0),
                     ),
                 }
             }
-            CanvasViewMode::Original | CanvasViewMode::Preview => rect,
+            CanvasViewMode::Original | CanvasViewMode::Preview => content_rect,
         };
         let pointer_origin: Vec2 =
             (pointer_pane_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
@@ -330,6 +336,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.tool == Tool::Hand || middle_down || space_down || app.alt_hand_pan;
         if hand_mode_active {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        } else if app.drag.as_ref().is_some_and(|d| {
+            matches!(
+                d.kind,
+                DragKind::GradientStart | DragKind::GradientEnd | DragKind::GradientBar
+            )
+        }) {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        } else if matches!(
+            app.tool,
+            Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
+        ) && hit_test_gradient_handle(app, doc_pos).is_some()
+        {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
         } else if app.tool == Tool::Path {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         } else if app.tool == Tool::Stamp {
@@ -3139,65 +3158,7 @@ fn draw_obj(
                         let frac = (s + 1) as f32 / steps as f32;
                         let w = (total_band * frac).max(1.0);
                         let inset_c = color.gamma_multiply((alpha * 0.65 * weight / w_sum) * 1.4);
-                        match &obj.kind {
-                            Shape::Ellipse { .. } => {
-                                let rx = (base_rect.width() * 0.5 - w * 0.5).max(1.0);
-                                let ry = (base_rect.height() * 0.5 - w * 0.5).max(1.0);
-                                let c = base_rect.center();
-                                let pts: Vec<Pos2> = (0..48)
-                                    .map(|i| {
-                                        let a = i as f32 / 48.0 * std::f32::consts::TAU;
-                                        pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
-                                    })
-                                    .collect();
-                                painter.add(egui::Shape::closed_line(pts, Stroke::new(w, inset_c)));
-                            }
-                            Shape::Rect { corner_radius, .. } => {
-                                let max_cr = base_rect.width().min(base_rect.height()) * 0.5;
-                                let cr = (*corner_radius * zoom).clamp(0.0, max_cr);
-                                painter.rect_stroke(
-                                    base_rect,
-                                    cr,
-                                    Stroke::new(w, inset_c),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                            Shape::Path {
-                                points,
-                                closed: true,
-                                handles,
-                            } => {
-                                let flat =
-                                    crate::geometry::flatten_path(points, handles, true, 1.0);
-                                if flat.len() >= 3 {
-                                    let c = flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p)
-                                        / flat.len() as f32;
-                                    let inset_pts: Vec<Pos2> = flat
-                                        .iter()
-                                        .map(|&pt| {
-                                            let dir = (c - pt).normalized();
-                                            to_screen(
-                                                origin,
-                                                zoom,
-                                                pt + dir * (w * 0.5 / zoom.max(0.1)),
-                                            )
-                                        })
-                                        .collect();
-                                    painter.add(egui::Shape::closed_line(
-                                        inset_pts,
-                                        Stroke::new(w, inset_c),
-                                    ));
-                                }
-                            }
-                            _ => {
-                                painter.rect_stroke(
-                                    base_rect,
-                                    0.0,
-                                    Stroke::new(w, inset_c),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                        }
+                        paint_inset_contour(painter, obj, base_rect, origin, zoom, w, inset_c);
                     }
                 }
                 LiveEffect::Glow {
@@ -3220,38 +3181,7 @@ fn draw_obj(
                         let frac = (s + 1) as f32 / steps as f32;
                         let bw = (total_bw * frac).max(1.0);
                         let glow_c = color.gamma_multiply((alpha * 0.55 * weight / w_sum) * 1.4);
-                        match &obj.kind {
-                            Shape::Ellipse { .. } => {
-                                let rx = (base_rect.width() * 0.5 - bw * 0.5).max(1.0);
-                                let ry = (base_rect.height() * 0.5 - bw * 0.5).max(1.0);
-                                let c = base_rect.center();
-                                let pts: Vec<Pos2> = (0..48)
-                                    .map(|i| {
-                                        let a = i as f32 / 48.0 * std::f32::consts::TAU;
-                                        pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
-                                    })
-                                    .collect();
-                                painter.add(egui::Shape::closed_line(pts, Stroke::new(bw, glow_c)));
-                            }
-                            Shape::Rect { corner_radius, .. } => {
-                                let max_cr = base_rect.width().min(base_rect.height()) * 0.5;
-                                let cr = (*corner_radius * zoom).clamp(0.0, max_cr);
-                                painter.rect_stroke(
-                                    base_rect,
-                                    cr,
-                                    Stroke::new(bw, glow_c),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                            _ => {
-                                painter.rect_stroke(
-                                    base_rect,
-                                    0.0,
-                                    Stroke::new(bw, glow_c),
-                                    egui::StrokeKind::Inside,
-                                );
-                            }
-                        }
+                        paint_inset_contour(painter, obj, base_rect, origin, zoom, bw, glow_c);
                     }
                 }
                 LiveEffect::Bevel {
@@ -3299,6 +3229,22 @@ fn draw_obj(
                                 let d = v1 - v0;
                                 let col = if -d.y + d.x > 0.0 { hl } else { sh };
                                 painter.line_segment([v0, v1], Stroke::new(bw, col));
+                            }
+                        }
+                        Shape::Path {
+                            points,
+                            closed: true,
+                            handles,
+                        } => {
+                            let flat = crate::geometry::flatten_path(points, handles, true, 1.5);
+                            if flat.len() >= 3 {
+                                for i in 0..flat.len() {
+                                    let v0 = to_screen(origin, zoom, flat[i]);
+                                    let v1 = to_screen(origin, zoom, flat[(i + 1) % flat.len()]);
+                                    let d = v1 - v0;
+                                    let col = if -d.y + d.x > 0.0 { hl } else { sh };
+                                    painter.line_segment([v0, v1], Stroke::new(bw, col));
+                                }
                             }
                         }
                         _ => {
@@ -3582,13 +3528,29 @@ fn draw_obj(
     {
         let start_screen = to_screen(origin, zoom, start);
         let end_screen = to_screen(origin, zoom, end);
+        let hovered_grad = app
+            .cursor_doc_pos
+            .and_then(|pos| hit_test_gradient_handle(app, pos));
+        let active_drag_grad = app.drag.as_ref().map(|d| d.kind);
+        let bar_hot = hovered_grad == Some(GradientHandle::Bar)
+            || active_drag_grad == Some(DragKind::GradientBar);
         painter.line_segment(
             [start_screen, end_screen],
-            Stroke::new(2.0, Color32::BLACK.gamma_multiply(0.45)),
+            Stroke::new(
+                if bar_hot { 3.5 } else { 2.5 },
+                Color32::BLACK.gamma_multiply(0.55),
+            ),
         );
         painter.line_segment(
             [start_screen, end_screen],
-            Stroke::new(1.5, app.palette.accent),
+            Stroke::new(
+                if bar_hot { 2.2 } else { 1.5 },
+                if bar_hot {
+                    app.palette.selection
+                } else {
+                    app.palette.accent
+                },
+            ),
         );
         let stop_count = gradient.active_stop_count();
         for si in 1..stop_count.saturating_sub(1) {
@@ -3597,10 +3559,132 @@ fn draw_obj(
             painter.circle_filled(pt, 4.0, Color32::WHITE);
             painter.circle_filled(pt, 2.5, stop.color);
         }
-        for (point, color) in [(start_screen, gradient.start), (end_screen, gradient.end)] {
-            painter.circle_filled(point, 6.0, Color32::WHITE);
-            painter.circle_filled(point, 4.0, color);
-            painter.circle_stroke(point, 6.0, Stroke::new(1.0, app.palette.text));
+        for (handle_kind, drag_kind, point, color) in [
+            (
+                GradientHandle::Start,
+                DragKind::GradientStart,
+                start_screen,
+                gradient.start,
+            ),
+            (
+                GradientHandle::End,
+                DragKind::GradientEnd,
+                end_screen,
+                gradient.end,
+            ),
+        ] {
+            let hot = hovered_grad == Some(handle_kind) || active_drag_grad == Some(drag_kind);
+            let radius = if hot { 7.5 } else { 6.5 };
+            if hot {
+                painter.circle_stroke(
+                    point,
+                    radius + 2.5,
+                    Stroke::new(1.5, app.palette.selection),
+                );
+            }
+            painter.circle_filled(point, radius, Color32::WHITE);
+            painter.circle_filled(point, radius - 2.0, color);
+            painter.circle_stroke(
+                point,
+                radius,
+                Stroke::new(
+                    1.2,
+                    if hot {
+                        app.palette.selection
+                    } else {
+                        Color32::from_rgb(20, 22, 26)
+                    },
+                ),
+            );
+        }
+    }
+}
+
+/// Paints an inset contour stroke matching `obj`'s actual silhouette (ellipse,
+/// rounded rect, polygon/star, or closed path) for Inner Shadow and Inner Glow.
+fn paint_inset_contour(
+    painter: &Painter,
+    obj: &Obj,
+    base_rect: Rect,
+    origin: Vec2,
+    zoom: f32,
+    band_w: f32,
+    color: Color32,
+) {
+    match &obj.kind {
+        Shape::Ellipse { .. } => {
+            let rx = (base_rect.width() * 0.5 - band_w * 0.5).max(1.0);
+            let ry = (base_rect.height() * 0.5 - band_w * 0.5).max(1.0);
+            let c = base_rect.center();
+            let pts: Vec<Pos2> = (0..48)
+                .map(|i| {
+                    let a = i as f32 / 48.0 * std::f32::consts::TAU;
+                    pos2(c.x + rx * a.cos(), c.y + ry * a.sin())
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, Stroke::new(band_w, color)));
+        }
+        Shape::Rect { corner_radius, .. } => {
+            let max_cr = base_rect.width().min(base_rect.height()) * 0.5;
+            let cr = (*corner_radius * zoom).clamp(0.0, max_cr);
+            painter.rect_stroke(
+                base_rect,
+                cr,
+                Stroke::new(band_w, color),
+                egui::StrokeKind::Inside,
+            );
+        }
+        Shape::Polygon {
+            center,
+            radius,
+            sides,
+            star_inner,
+            angle_rad,
+        } => {
+            let verts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+            if verts.len() >= 3 {
+                let inset_pts: Vec<Pos2> = verts
+                    .iter()
+                    .map(|&pt| {
+                        let dir = (*center - pt).normalized();
+                        to_screen(origin, zoom, pt + dir * (band_w * 0.5 / zoom.max(0.1)))
+                    })
+                    .collect();
+                painter.add(egui::Shape::closed_line(
+                    inset_pts,
+                    Stroke::new(band_w, color),
+                ));
+            }
+        }
+        Shape::Path {
+            points,
+            closed: true,
+            handles,
+        } => {
+            let flat = crate::geometry::flatten_path(points, handles, true, 1.0);
+            if flat.len() >= 3 {
+                let c =
+                    flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p) / flat.len() as f32;
+                let inset_pts: Vec<Pos2> = flat
+                    .iter()
+                    .map(|&pt| {
+                        let dir = (c - pt).normalized();
+                        to_screen(origin, zoom, pt + dir * (band_w * 0.5 / zoom.max(0.1)))
+                    })
+                    .collect();
+                painter.add(egui::Shape::closed_line(
+                    inset_pts,
+                    Stroke::new(band_w, color),
+                ));
+            }
+        }
+        _ => {
+            painter.rect_stroke(
+                base_rect,
+                0.0,
+                Stroke::new(band_w, color),
+                egui::StrokeKind::Inside,
+            );
         }
     }
 }

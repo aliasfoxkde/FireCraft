@@ -18,11 +18,46 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Key, Order, Pos2, Rect, Sense, Stroke, Ui, Vec2, pos2,
 };
 
-/// Shared popup metrics so every row type (item, check, radio, info) keeps the
-/// same vertical rhythm and text insets.
+/// Shared popup metrics so every row type (item, check, radio, info, submenu)
+/// keeps the same vertical rhythm, left gutter, and right shortcut alignment.
 const MENU_ROW_HEIGHT: f32 = 20.0;
-const MENU_LABEL_X: f32 = 20.0;
-const MENU_SHORTCUT_RIGHT: f32 = 8.0;
+const MENU_LABEL_X: f32 = 22.0;
+const MENU_SHORTCUT_RIGHT: f32 = 10.0;
+const MENU_SHORTCUT_GAP: f32 = 24.0;
+const MENU_MIN_WIDTH: f32 = 220.0;
+const SUBMENU_MIN_WIDTH: f32 = 176.0;
+const MENU_FRAME_MARGIN_X: f32 = 3.0;
+const MENU_FRAME_MARGIN_Y: f32 = 4.0;
+
+/// Shared built-in document templates shown in both File > New from Template
+/// and the header Examples menu.
+const BUILTIN_TEMPLATES: [(&str, &str, f32, f32); 5] = [
+    (
+        "Full HD Showcase (1920×1080)",
+        "Full_HD_1080p_Showcase",
+        1920.0,
+        1080.0,
+    ),
+    ("4K UHD Canvas (3840×2160)", "UHD_4K_Canvas", 3840.0, 2160.0),
+    (
+        "Web Hero Banner (1200×628)",
+        "Web_Hero_Banner",
+        1200.0,
+        628.0,
+    ),
+    (
+        "Mobile App Screen (390×844)",
+        "Mobile_Screen_390",
+        390.0,
+        844.0,
+    ),
+    (
+        "App Icon Master (1024×1024)",
+        "App_Icon_1024",
+        1024.0,
+        1024.0,
+    ),
+];
 
 pub const MENU_TITLES: [(&str, usize); 10] = [
     ("File", 0),     // Alt+F (underline 'F')
@@ -87,9 +122,63 @@ struct MenuNav {
     activate_key: bool,
     closed: bool,
     menu_idx: usize,
+    /// Uniform width applied to every row in this menu/submenu so highlights,
+    /// shortcuts, and `▶` arrows always align flush with the popup right edge.
+    menu_width: f32,
+    /// Largest row width measured during this frame (fed back into temp data
+    /// so the popup settles to exact fit without clipping or overlap).
+    max_seen_width: f32,
+    /// Outer right X of the enclosing popup frame (in screen coordinates) so
+    /// child flyouts dock flush against the menu border rather than an
+    /// individual row's rect.
+    popup_outer_left: f32,
+    popup_outer_right: f32,
+    /// Screen rect of any currently open child submenu popup (used by the
+    /// click-outside dismiss check so clicking inside a submenu is not eaten).
+    submenu_rect: Option<Rect>,
+    /// True when the pointer moved onto a non-submenu row in this menu, which
+    /// dismisses any open sibling flyout.
+    hovered_regular_row: bool,
 }
 
 impl MenuNav {
+    fn measure_row_width(ui: &Ui, label: &str, shortcut: &str, has_arrow: bool) -> f32 {
+        let label_w = ui
+            .painter()
+            .layout_no_wrap(
+                label.to_string(),
+                FontId::proportional(11.0),
+                Color32::WHITE,
+            )
+            .size()
+            .x;
+        let right_w = if !shortcut.is_empty() {
+            ui.painter()
+                .layout_no_wrap(
+                    shortcut.to_string(),
+                    FontId::proportional(10.5),
+                    Color32::WHITE,
+                )
+                .size()
+                .x
+                + MENU_SHORTCUT_GAP
+        } else if has_arrow {
+            22.0
+        } else {
+            8.0
+        };
+        (MENU_LABEL_X + label_w + right_w + MENU_SHORTCUT_RIGHT).ceil()
+    }
+
+    fn separator(&self, ui: &mut Ui, palette: crate::theme::Palette) {
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(self.menu_width, 7.0), Sense::hover());
+        let y = rect.center().y.round() + 0.5;
+        ui.painter().line_segment(
+            [pos2(rect.left() + 4.0, y), pos2(rect.right() - 4.0, y)],
+            Stroke::new(1.0, palette.stroke.gamma_multiply(0.75)),
+        );
+    }
+
     fn row(
         &mut self,
         ui: &mut Ui,
@@ -106,19 +195,19 @@ impl MenuNav {
             None
         };
         let is_selected = idx.is_some_and(|i| i == self.active_idx);
-        let needed_w = (label.chars().count() as f32 * 6.0)
-            + (shortcut.chars().count() as f32 * 6.4)
-            + if shortcut.is_empty() { 36.0 } else { 52.0 };
-        let width = ui.available_width().max(needed_w).max(248.0);
+        let needed_w = Self::measure_row_width(ui, label, shortcut, false);
+        self.max_seen_width = self.max_seen_width.max(needed_w);
+        let width = self.menu_width.max(needed_w);
         let (rect, resp) =
             ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
-        if let Some(i) = idx
-            && resp.hovered()
-            && ui.input(|inp| inp.pointer.delta().length_sq() > 0.01)
-        {
-            self.active_idx = i;
+        let pointer_moved = ui.input(|inp| inp.pointer.delta().length_sq() > 0.01);
+        if resp.hovered() && pointer_moved {
+            self.hovered_regular_row = true;
+            if let Some(i) = idx {
+                self.active_idx = i;
+            }
         }
-        let highlighted = idx.is_some_and(|i| i == self.active_idx);
+        let highlighted = idx.is_some_and(|i| i == self.active_idx) || (enabled && resp.hovered());
         let painter = ui.painter();
         if highlighted && enabled {
             painter.rect_filled(rect, 0.0, palette.selection.gamma_multiply(0.38));
@@ -126,7 +215,7 @@ impl MenuNav {
                 rect,
                 0.0,
                 Stroke::new(1.0, palette.selection),
-                egui::StrokeKind::Middle,
+                egui::StrokeKind::Inside,
             );
         } else if highlighted {
             painter.rect_filled(rect, 0.0, palette.well);
@@ -176,23 +265,32 @@ impl MenuNav {
 
     /// A non-interactive context row. Used for live summaries such as the selected
     /// font, effect values, and document-derived counts.
-    fn info_row(&self, ui: &mut Ui, palette: crate::theme::Palette, label: &str) {
-        let needed_w = (label.chars().count() as f32 * 5.8) + 36.0;
-        let width = ui.available_width().max(needed_w).max(248.0);
+    fn info_row(&mut self, ui: &mut Ui, palette: crate::theme::Palette, label: &str) {
+        let label_w = ui
+            .painter()
+            .layout_no_wrap(
+                label.to_string(),
+                FontId::proportional(10.0),
+                Color32::WHITE,
+            )
+            .size()
+            .x;
+        let needed_w = (MENU_LABEL_X + label_w + MENU_SHORTCUT_RIGHT + 8.0).ceil();
+        self.max_seen_width = self.max_seen_width.max(needed_w);
+        let width = self.menu_width.max(needed_w);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::hover());
         ui.painter().text(
             pos2(rect.left() + MENU_LABEL_X, rect.center().y),
             Align2::LEFT_CENTER,
             label,
             FontId::proportional(10.0),
-            palette.text_dim.gamma_multiply(0.8),
+            palette.text_dim.gamma_multiply(0.85),
         );
     }
 
-    /// A CS6 submenu row: hovering (or clicking / Enter) opens a flyout panel
-    /// to the SIDE of the menu, never a dropdown below it. The open row is
-    /// frame-stamped in egui temp data so it cannot leak into the next time
-    /// the menu opens.
+    /// A CS6 submenu row: hovering (or clicking / Enter / Right arrow) opens a
+    /// flyout panel docked flush against the parent menu's outer border, using
+    /// the exact same row metrics and styling as top-level menus.
     fn submenu<F>(
         &mut self,
         ui: &mut Ui,
@@ -220,21 +318,82 @@ impl MenuNav {
             });
         }
         let is_selected = idx == self.active_idx;
-        let width = ui.available_width().max(248.0);
+        let needed_w = Self::measure_row_width(ui, label, "", true);
+        self.max_seen_width = self.max_seen_width.max(needed_w);
+        let width = self.menu_width.max(needed_w);
         let (rect, resp) =
             ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
         if resp.hovered() && ui.input(|i| i.pointer.delta().length_sq() > 0.01) {
             self.active_idx = idx;
         }
+
+        let ctx = ui.ctx().clone();
+        let open_id = egui::Id::unique(("cs6_submenu_open", self.menu_idx));
+        let stored = ctx.data(|d| d.get_temp::<(u64, usize)>(open_id));
+        let mut open_idx = stored.filter(|(f, _)| *f + 1 >= frame).map(|(_, i)| i);
+        let now = ctx.input(|i| i.time);
+        if enabled && resp.hovered() {
+            match open_idx {
+                Some(current) if current != idx => {
+                    // A sibling flyout is open: switch to this row at once.
+                    open_idx = Some(idx);
+                }
+                None => {
+                    // Hover intent: open after a short dwell, scheduling a
+                    // repaint so the flyout opens even when the pointer stops.
+                    let hover_id = egui::Id::unique(("cs6_submenu_hover", self.menu_idx, idx));
+                    let since = ctx.data(|d| d.get_temp::<f64>(hover_id)).unwrap_or(now);
+                    ctx.data_mut(|d| d.insert_temp(hover_id, since));
+                    if now - since >= 0.12 {
+                        open_idx = Some(idx);
+                    } else {
+                        ctx.request_repaint_after(std::time::Duration::from_millis(40));
+                    }
+                }
+                _ => {}
+            }
+        } else {
+            let hover_id = egui::Id::unique(("cs6_submenu_hover", self.menu_idx, idx));
+            ctx.data_mut(|d| d.remove::<f64>(hover_id));
+        }
+        if enabled && resp.clicked() {
+            open_idx = if open_idx == Some(idx) {
+                None
+            } else {
+                Some(idx)
+            };
+        }
+        if enabled && is_selected && self.activate_key {
+            open_idx = Some(idx);
+        }
+        if enabled
+            && is_selected
+            && ui.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Key {
+                            key: Key::ArrowRight,
+                            pressed: true,
+                            ..
+                        }
+                    )
+                })
+            })
+        {
+            open_idx = Some(idx);
+        }
+
+        let is_open = enabled && open_idx == Some(idx);
         let painter = ui.painter();
-        let highlighted = is_selected || resp.hovered();
+        let highlighted = is_selected || resp.hovered() || is_open;
         if highlighted && enabled {
             painter.rect_filled(rect, 0.0, p.selection.gamma_multiply(0.38));
             painter.rect_stroke(
                 rect,
                 0.0,
                 Stroke::new(1.0, p.selection),
-                egui::StrokeKind::Middle,
+                egui::StrokeKind::Inside,
             );
         }
         let fg = if enabled {
@@ -253,136 +412,98 @@ impl MenuNav {
             pos2(rect.right() - MENU_SHORTCUT_RIGHT, rect.center().y),
             Align2::RIGHT_CENTER,
             "▶",
-            FontId::proportional(9.0),
+            FontId::proportional(8.5),
             fg,
         );
 
-        let ctx = ui.ctx().clone();
-        let open_id = egui::Id::unique(("cs6_submenu_open", self.menu_idx));
-        let stored = ctx.data(|d| d.get_temp::<(u64, usize)>(open_id));
-        let mut open_idx = stored.filter(|(f, _)| *f + 1 >= frame).map(|(_, i)| i);
-        let now = ctx.input(|i| i.time);
-        if enabled && resp.hovered() {
-            match open_idx {
-                Some(current) if current != idx => {
-                    // A sibling flyout is open: switch to this row at once.
-                    open_idx = Some(idx);
-                }
-                None => {
-                    // Hover intent: open after a short dwell, like CS6.
-                    let hover_id = egui::Id::unique(("cs6_submenu_hover", self.menu_idx, idx));
-                    let since = ctx.data(|d| d.get_temp::<f64>(hover_id)).unwrap_or(now);
-                    ctx.data_mut(|d| d.insert_temp(hover_id, since));
-                    if now - since >= 0.3 {
-                        open_idx = Some(idx);
-                    }
-                }
-                _ => {}
-            }
-        }
-        if enabled && resp.clicked() {
-            open_idx = if open_idx == Some(idx) {
-                None
-            } else {
-                Some(idx)
-            };
-        }
-        if enabled && is_selected && self.activate_key {
-            open_idx = Some(idx);
-        }
-        // CS6: Right arrow on a submenu row opens its flyout instead of
-        // moving to the next top-level menu (handled in menu_bar's keyboard
-        // section, which consults the row list recorded here).
-        if enabled
-            && is_selected
-            && ui.input(|i| {
-                i.events.iter().any(|e| {
-                    matches!(
-                        e,
-                        egui::Event::Key {
-                            key: Key::ArrowRight,
-                            pressed: true,
-                            ..
-                        }
-                    )
-                })
-            })
-        {
-            open_idx = Some(idx);
-        }
         if let Some(open) = open_idx {
             ctx.data_mut(|d| d.insert_temp(open_id, (frame, open)));
         } else {
             ctx.data_mut(|d| d.remove::<(u64, usize)>(open_id));
         }
 
-        if enabled && open_idx == Some(idx) {
-            // Fly out to the right, docked flush against the menu's outer
-            // edge (row right + frame margin/stroke), top aligned with the
-            // parent row. Flip left when the screen edge is near.
-            let fly_w = 248.0;
+        if is_open {
             let screen = ctx.content_rect();
-            let x = if rect.right() + 4.0 + fly_w > screen.right() {
-                (rect.left() - fly_w - 4.0).max(screen.left() + 2.0)
+            let sub_w_id = egui::Id::unique(("cs6_submenu_width", self.menu_idx, idx));
+            let sub_h_id = egui::Id::unique(("cs6_submenu_height", self.menu_idx, idx));
+            let cached_w = ctx
+                .data(|d| d.get_temp::<f32>(sub_w_id))
+                .unwrap_or(SUBMENU_MIN_WIDTH)
+                .clamp(SUBMENU_MIN_WIDTH, (screen.width() - 24.0).clamp(180.0, 420.0));
+            let cached_h = ctx.data(|d| d.get_temp::<f32>(sub_h_id)).unwrap_or(160.0);
+            let outer_w = cached_w + MENU_FRAME_MARGIN_X * 2.0 + 2.0;
+            let parent_right = self
+                .popup_outer_right
+                .max(rect.right() + MENU_FRAME_MARGIN_X + 1.0);
+            let parent_left = if self.popup_outer_left > 0.0 {
+                self.popup_outer_left
             } else {
-                rect.right() + 3.0
+                rect.left() - MENU_FRAME_MARGIN_X - 1.0
             };
-            let y = (rect.top() - 5.0).max(screen.top() + 2.0);
+            let x = if parent_right + outer_w > screen.right() - 2.0 {
+                (parent_left - outer_w + 1.0).max(screen.left() + 2.0)
+            } else {
+                parent_right - 1.0
+            };
+            let max_y = (screen.bottom() - cached_h - 4.0).max(screen.top() + 2.0);
+            let y = (rect.top() - MENU_FRAME_MARGIN_Y - 1.0)
+                .min(max_y)
+                .max(screen.top() + 2.0);
             let mut child = MenuNav {
                 cursor: 0,
-                active_idx: 0,
+                active_idx: usize::MAX,
                 activate_key: false,
                 closed: false,
                 menu_idx: self.menu_idx,
+                menu_width: cached_w,
+                max_seen_width: SUBMENU_MIN_WIDTH,
+                popup_outer_left: x,
+                popup_outer_right: x + outer_w,
+                submenu_rect: None,
+                hovered_regular_row: false,
             };
-            egui::Area::new(egui::Id::unique(("cs6_submenu_popup", self.menu_idx, idx)))
-                .order(Order::Foreground)
-                .fixed_pos(pos2(x, y))
-                .show(&ctx, |ui| {
-                    egui::Frame::new()
-                        .fill(p.panel)
-                        .stroke(Stroke::new(1.0, p.stroke))
-                        .inner_margin(egui::Margin::symmetric(3, 4))
-                        .show(ui, |ui| {
-                            ui.set_min_width(fly_w - 12.0);
-                            ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
-                            // Flyout items render as flat full-width rows
-                            // indistinguishable from main-menu rows: no
-                            // shrink-wrapped bordered buttons, same hover
-                            // fill/stroke, same square corners.
-                            ui.with_layout(
-                                egui::Layout::top_down_justified(egui::Align::Min),
-                                |ui| {
-                                    ui.scope(|ui| {
-                                        let hover_fill = p.selection.gamma_multiply(0.38);
-                                        let style = ui.style_mut();
-                                        style.spacing.button_padding = Vec2::new(8.0, 2.0);
-                                        for w in [
-                                            &mut style.visuals.widgets.inactive,
-                                            &mut style.visuals.widgets.hovered,
-                                            &mut style.visuals.widgets.active,
-                                            &mut style.visuals.widgets.open,
-                                        ] {
-                                            w.corner_radius = egui::CornerRadius::ZERO;
-                                        }
-                                        style.visuals.widgets.inactive.bg_fill =
-                                            Color32::TRANSPARENT;
-                                        style.visuals.widgets.inactive.bg_stroke = Stroke::NONE;
-                                        style.visuals.widgets.hovered.bg_fill = hover_fill;
-                                        style.visuals.widgets.hovered.bg_stroke =
-                                            Stroke::new(1.0, p.selection);
-                                        style.visuals.widgets.active.bg_fill = hover_fill;
-                                        style.visuals.widgets.active.bg_stroke =
-                                            Stroke::new(1.0, p.selection);
-                                        style.visuals.widgets.open.bg_fill = hover_fill;
-                                        style.visuals.widgets.open.bg_stroke =
-                                            Stroke::new(1.0, p.selection);
+            let sub_resp =
+                egui::Area::new(egui::Id::unique(("cs6_submenu_popup", self.menu_idx, idx)))
+                    .order(Order::Foreground)
+                    .fixed_pos(pos2(x, y))
+                    .show(&ctx, |ui| {
+                        egui::Frame::new()
+                            .fill(p.panel)
+                            .stroke(Stroke::new(1.0, p.stroke))
+                            .shadow(egui::Shadow {
+                                offset: [2, 4],
+                                blur: 10,
+                                spread: 0,
+                                color: Color32::from_black_alpha(110),
+                            })
+                            .inner_margin(egui::Margin::symmetric(
+                                MENU_FRAME_MARGIN_X as i8,
+                                MENU_FRAME_MARGIN_Y as i8,
+                            ))
+                            .show(ui, |ui| {
+                                ui.set_width(cached_w);
+                                ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
+                                let max_sub_h = (screen.height() - 16.0).max(160.0);
+                                egui::ScrollArea::vertical()
+                                    .id_salt(("cs6_submenu_scroll", self.menu_idx, idx))
+                                    .max_height(max_sub_h)
+                                    .show(ui, |ui| {
                                         add_contents(ui, &mut child);
                                     });
-                                },
-                            );
-                        });
+                            });
+                    });
+            let measured_w = child
+                .max_seen_width
+                .clamp(SUBMENU_MIN_WIDTH, (screen.width() - 24.0).clamp(180.0, 420.0));
+            let measured_h = sub_resp.response.rect.height();
+            if (measured_w - cached_w).abs() > 0.5 || (measured_h - cached_h).abs() > 1.0 {
+                ctx.data_mut(|d| {
+                    d.insert_temp(sub_w_id, measured_w);
+                    d.insert_temp(sub_h_id, measured_h);
                 });
+                ctx.request_repaint();
+            }
+            self.submenu_rect = Some(sub_resp.response.rect);
             if child.closed {
                 self.closed = true;
                 ctx.data_mut(|d| d.remove::<(u64, usize)>(open_id));
@@ -402,16 +523,16 @@ impl MenuNav {
         let idx = self.cursor;
         self.cursor += 1;
         let is_selected = idx == self.active_idx;
-        let needed_w = (label.chars().count() as f32 * 6.0)
-            + (shortcut.chars().count() as f32 * 6.4)
-            + if shortcut.is_empty() { 36.0 } else { 52.0 };
-        let width = ui.available_width().max(needed_w).max(248.0);
+        let needed_w = Self::measure_row_width(ui, label, shortcut, false);
+        self.max_seen_width = self.max_seen_width.max(needed_w);
+        let width = self.menu_width.max(needed_w);
         let (rect, resp) =
             ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
         if resp.hovered() && ui.input(|i| i.pointer.delta().length_sq() > 0.01) {
+            self.hovered_regular_row = true;
             self.active_idx = idx;
         }
-        let highlighted = idx == self.active_idx;
+        let highlighted = idx == self.active_idx || resp.hovered();
         let painter = ui.painter();
         if highlighted {
             painter.rect_filled(rect, 0.0, palette.selection.gamma_multiply(0.38));
@@ -419,7 +540,7 @@ impl MenuNav {
                 rect,
                 0.0,
                 Stroke::new(1.0, palette.selection),
-                egui::StrokeKind::Middle,
+                egui::StrokeKind::Inside,
             );
         }
         if cur {
@@ -774,113 +895,53 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     // changes the active menu, the still-hovered original button would immediately snap it back.
     let pointer_moved = ui.input(|i| i.pointer.delta().length_sq() > 0.01);
     ui.horizontal(|ui| {
-        // Greyscale beveled CS6-inspired "Fc" brand tile with sculpted geometric monogram.
-        let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
+        // Flat FireCraft flame logo directly on the menu bar (no dark boxed
+        // tile); clicking opens the Welcome Screen.
+        let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
         {
             let painter = ui.painter();
-            let top = if fc_resp.hovered() {
-                Color32::from_rgb(98, 102, 110)
-            } else {
-                Color32::from_rgb(76, 80, 88)
-            };
-            let bot = if fc_resp.hovered() {
-                Color32::from_rgb(46, 49, 56)
-            } else {
-                Color32::from_rgb(34, 37, 42)
-            };
-            painter.rect_filled(
-                fc_rect.translate(Vec2::new(0.0, 1.0)),
-                2.5,
-                Color32::from_black_alpha(110),
-            );
-            let bands = 10usize;
-            let bh = fc_rect.height() / bands as f32;
-            for b in 0..bands {
-                let t = (b as f32 + 0.5) / bands as f32;
-                let c = Color32::from_rgb(
-                    (top.r() as f32 * (1.0 - t) + bot.r() as f32 * t) as u8,
-                    (top.g() as f32 * (1.0 - t) + bot.g() as f32 * t) as u8,
-                    (top.b() as f32 * (1.0 - t) + bot.b() as f32 * t) as u8,
-                );
-                let rounding = if b == 0 {
-                    egui::CornerRadius {
-                        nw: 2,
-                        ne: 2,
-                        sw: 0,
-                        se: 0,
-                    }
-                } else if b + 1 == bands {
-                    egui::CornerRadius {
-                        nw: 0,
-                        ne: 0,
-                        sw: 2,
-                        se: 2,
-                    }
-                } else {
-                    egui::CornerRadius::ZERO
-                };
-                painter.rect_filled(
-                    Rect::from_min_size(
-                        pos2(fc_rect.left(), fc_rect.top() + b as f32 * bh),
-                        Vec2::new(fc_rect.width(), bh + 0.5),
-                    ),
-                    rounding,
-                    c,
-                );
+            if fc_resp.hovered() {
+                painter.rect_filled(fc_rect, 2.0, p.well.gamma_multiply(0.7));
             }
-            painter.rect_stroke(
-                fc_rect.shrink(1.0),
-                1.5,
-                Stroke::new(1.0, Color32::from_white_alpha(48)),
-                egui::StrokeKind::Inside,
-            );
-            painter.rect_stroke(
-                fc_rect,
-                2.5,
-                Stroke::new(1.0, Color32::from_rgb(18, 20, 24)),
-                egui::StrokeKind::Inside,
-            );
-            // Sculpted geometric "Fc" monogram with 1px engraved drop shadow.
-            let cx = fc_rect.center().x;
-            let cy = fc_rect.center().y;
-            for (dx, dy, col) in [
-                (0.6, 0.8, Color32::from_rgb(14, 16, 20)),
-                (0.0, 0.0, Color32::from_rgb(235, 238, 243)),
-            ] {
-                let st = Stroke::new(1.85, col);
-                // Stylized 'F'
-                painter.line_segment(
-                    [
-                        pos2(cx - 6.0 + dx, cy - 4.5 + dy),
-                        pos2(cx - 6.0 + dx, cy + 4.8 + dy),
-                    ],
-                    st,
+            let icon_r = fc_rect.shrink2(Vec2::new(2.0, 1.0));
+            if let Some(tex) = &app.logo_tex {
+                painter.image(
+                    tex.id(),
+                    icon_r,
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
                 );
-                painter.line_segment(
-                    [
-                        pos2(cx - 6.8 + dx, cy - 4.5 + dy),
-                        pos2(cx - 0.6 + dx, cy - 4.5 + dy),
-                    ],
-                    st,
-                );
-                painter.line_segment(
-                    [
-                        pos2(cx - 6.0 + dx, cy - 0.1 + dy),
-                        pos2(cx - 1.6 + dx, cy - 0.1 + dy),
-                    ],
-                    Stroke::new(1.65, col),
-                );
-                // Stylized 'c'
-                let c_pts = [
-                    pos2(cx + 6.5 + dx, cy - 1.5 + dy),
-                    pos2(cx + 4.4 + dx, cy - 2.4 + dy),
-                    pos2(cx + 2.0 + dx, cy - 1.4 + dy),
-                    pos2(cx + 1.4 + dx, cy + 1.2 + dy),
-                    pos2(cx + 2.2 + dx, cy + 3.6 + dy),
-                    pos2(cx + 4.5 + dx, cy + 4.4 + dy),
-                    pos2(cx + 6.6 + dx, cy + 3.3 + dy),
+            } else {
+                // Crisp vector flame fallback when texture is not yet loaded.
+                let cx = icon_r.center().x;
+                let cy = icon_r.center().y;
+                let w = icon_r.width() * 0.44;
+                let h = icon_r.height() * 0.48;
+                let outer = vec![
+                    pos2(cx, cy - h),
+                    pos2(cx + w * 0.72, cy - h * 0.2),
+                    pos2(cx + w, cy + h * 0.35),
+                    pos2(cx + w * 0.45, cy + h),
+                    pos2(cx - w * 0.45, cy + h),
+                    pos2(cx - w, cy + h * 0.35),
+                    pos2(cx - w * 0.62, cy - h * 0.25),
                 ];
-                painter.add(egui::Shape::line(c_pts.to_vec(), Stroke::new(1.75, col)));
+                painter.add(egui::Shape::convex_polygon(
+                    outer,
+                    Color32::from_rgb(235, 88, 32),
+                    Stroke::NONE,
+                ));
+                let inner = vec![
+                    pos2(cx + w * 0.05, cy - h * 0.35),
+                    pos2(cx + w * 0.48, cy + h * 0.35),
+                    pos2(cx, cy + h * 0.85),
+                    pos2(cx - w * 0.44, cy + h * 0.35),
+                ];
+                painter.add(egui::Shape::convex_polygon(
+                    inner,
+                    Color32::from_rgb(252, 198, 56),
+                    Stroke::NONE,
+                ));
             }
         }
         if fc_resp
@@ -938,11 +999,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.active_menu = None;
                 } else {
                     app.active_menu = Some(i);
-                    app.active_menu_item = 0;
+                    app.active_menu_item = usize::MAX;
                 }
             } else if pointer_moved && resp.hovered() && app.active_menu.is_some() && !is_open {
                 app.active_menu = Some(i);
-                app.active_menu_item = 0;
+                app.active_menu_item = usize::MAX;
             }
         }
 
@@ -1011,16 +1072,14 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // On small windows the CS6 menus stay visible; file, hand, and zoom controls remain
-            // available from File, the tool rail, and the canvas footer. Demos and Palette stay
-            // in the top row, while workspace selection uses a compact labeled control.
-            ui.spacing_mut().item_spacing = Vec2::new(if compact_header { 4.0 } else { 8.0 }, 4.0);
-            // Intuitive Fullscreen toggle button (browser Fullscreen API + canvas focus).
+            // Right-to-left order so left-to-right reads:
+            // [GitHub] [Palette] [Theme ▾] [Examples ▾] [Mode ▾] [Fullscreen ⛶]
+            ui.spacing_mut().item_spacing = Vec2::new(if compact_header { 4.0 } else { 6.0 }, 2.0);
             let fs_btn = ui
                 .add_sized(
                     [22.0, 20.0],
                     egui::Button::new(if app.full_screen_canvas { "⤢" } else { "⛶" })
-                        .corner_radius(2.0),
+                        .corner_radius(0.0),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text("Toggle Fullscreen (Tab / F11)");
@@ -1028,11 +1087,160 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 app.toggle_fullscreen();
             }
 
-            // Layout is right-to-left: create Examples first, then Palette, so Palette appears
-            // immediately to its left as requested.
+            egui::ComboBox::from_id_salt("workspace_mode_combo")
+                .width(58.0)
+                .selected_text("Mode")
+                .show_ui(ui, |ui| {
+                    ui.label(
+                        egui::RichText::new(format!("Current: {}", app.workspace_preset))
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.separator();
+                    for preset in [
+                        "Expanded Mode",
+                        "CS6 Dual-Column",
+                        "All Panels Floating",
+                        "Iconic Mode",
+                        "Iconic Mode With Panel Names",
+                        "Tablet Mode",
+                        "Mobile Mode",
+                        "Netbook Mode",
+                    ] {
+                        if ui
+                            .selectable_label(
+                                !app.full_screen_canvas && app.workspace_preset == preset,
+                                preset,
+                            )
+                            .clicked()
+                        {
+                            app.apply_workspace_preset(preset);
+                        }
+                    }
+                    if ui
+                        .selectable_label(
+                            app.full_screen_canvas,
+                            "Full Screen Canvas (Tab / F4)",
+                        )
+                        .clicked()
+                    {
+                        app.toggle_fullscreen();
+                    }
+                    ui.separator();
+                    if ui.button("Save Current").clicked() {
+                        app.workspace_label_draft = app.workspace_label.clone();
+                        app.show_save_workspace_dialog = true;
+                        ui.close();
+                    }
+                });
 
-            // Theme dropdown, grouped with the other right-side dropdown options.
-            // Layout is right-to-left: added before Palette, so it sits to its right.
+            egui::ComboBox::from_id_salt("demos_examples_menu")
+                .width(78.0)
+                .selected_text("Examples")
+                .show_ui(ui, |ui| {
+                    ui.set_min_width(220.0);
+                    if ui.button("Load FireCraft Demo").clicked() {
+                        app.load_demo_showcase();
+                        ui.close();
+                    }
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new("START FROM A TEMPLATE")
+                            .small()
+                            .strong()
+                            .color(p.accent),
+                    );
+                    for (label, name, w, h) in BUILTIN_TEMPLATES {
+                        if ui.button(label).clicked() {
+                            app.create_template_document(name, w, h);
+                            ui.close();
+                        }
+                    }
+                    if !app.user_templates.is_empty() {
+                        ui.separator();
+                        ui.label(
+                            egui::RichText::new("MY TEMPLATES")
+                                .small()
+                                .strong()
+                                .color(p.accent),
+                        );
+                        let names: Vec<String> = app
+                            .user_templates
+                            .iter()
+                            .map(|(n, _)| n.clone())
+                            .collect();
+                        for (i, name) in names.iter().enumerate() {
+                            if ui.button(name.clone()).clicked() {
+                                app.open_user_template(i);
+                                ui.close();
+                            }
+                        }
+                    }
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new("TUTORIALS")
+                            .small()
+                            .strong()
+                            .color(p.accent),
+                    );
+                    ui.hyperlink_to(
+                        "Getting Started",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/getting-started.md",
+                    );
+                    ui.hyperlink_to(
+                        "Drawing & Editing",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/drawing-and-editing.md",
+                    );
+                    ui.hyperlink_to(
+                        "Pages & States",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/pages-and-states.md",
+                    );
+                    ui.hyperlink_to(
+                        "Optimize & Export",
+                        "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/optimize-and-export.md",
+                    );
+                    ui.separator();
+                    ui.hyperlink_to(
+                        "All tutorials & documentation",
+                        "https://github.com/aliasfoxkde/FireCraft/tree/main/docs/tutorials",
+                    );
+                    if ui.button("Keyboard Shortcuts (F1)").clicked() {
+                        app.open_shortcuts_dialog();
+                        ui.close();
+                    }
+                });
+
+            egui::ComboBox::from_id_salt("header_theme_combo")
+                .width(64.0)
+                .selected_text("Theme")
+                .show_ui(ui, |ui| {
+                    for mode in [
+                        ThemeMode::Dark,
+                        ThemeMode::Light,
+                        ThemeMode::System,
+                        ThemeMode::Custom,
+                    ] {
+                        if ui
+                            .selectable_label(app.theme_mode == mode, mode.label())
+                            .clicked()
+                        {
+                            app.set_theme(mode);
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Customize Theme…").clicked() {
+                        app.show_custom_theme_dialog = true;
+                        ui.close();
+                    }
+                });
+
+            if ui
+                .add_sized([58.0, 20.0], egui::Button::new("Palette").corner_radius(0.0))
+                .on_hover_text("Search commands, tools and panels (Ctrl+K)")
+                .clicked()
+            {
+                app.show_command_palette = true;
+            }
 
             if compact_header {
                 egui::ComboBox::from_id_salt("mobile_version_switcher")
@@ -1115,22 +1323,50 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     // Render the active dropdown menu popup with full keyboard + mouse support
     if let Some(menu_idx) = app.active_menu {
+        let screen = app.ctx.content_rect();
+        let width_id = egui::Id::unique(("cs6_top_menu_width", menu_idx));
+        let cached_w = app
+            .ctx
+            .data(|d| d.get_temp::<f32>(width_id))
+            .unwrap_or(276.0)
+            .clamp(MENU_MIN_WIDTH, (screen.width() - 16.0).clamp(240.0, 520.0));
+        let outer_w = cached_w + MENU_FRAME_MARGIN_X * 2.0 + 2.0;
         let anchor = menu_anchors[menu_idx];
+        let popup_x = anchor
+            .x
+            .min((screen.right() - outer_w - 2.0).max(screen.left() + 2.0));
+        let popup_y = anchor.y + 2.0;
         let mut nav = MenuNav {
             cursor: 0,
             active_idx: app.active_menu_item,
             activate_key,
             closed: false,
             menu_idx,
+            menu_width: cached_w,
+            max_seen_width: MENU_MIN_WIDTH,
+            popup_outer_left: popup_x,
+            popup_outer_right: popup_x + outer_w,
+            submenu_rect: None,
+            hovered_regular_row: false,
         };
+        let max_menu_h = (screen.bottom() - popup_y - 6.0).max(160.0);
         let area_resp = egui::Area::new(ui.make_persistent_id(("cs6_top_menu_popup", menu_idx)))
             .order(Order::Foreground)
-            .fixed_pos(pos2(anchor.x, anchor.y + 2.0))
+            .fixed_pos(pos2(popup_x, popup_y))
             .show(&app.ctx.clone(), |ui| {
                 egui::Frame::new()
                     .fill(p.panel)
                     .stroke(Stroke::new(1.0, p.stroke))
-                    .inner_margin(egui::Margin::symmetric(3, 4))
+                    .shadow(egui::Shadow {
+                        offset: [2, 4],
+                        blur: 10,
+                        spread: 0,
+                        color: Color32::from_black_alpha(110),
+                    })
+                    .inner_margin(egui::Margin::symmetric(
+                        MENU_FRAME_MARGIN_X as i8,
+                        MENU_FRAME_MARGIN_Y as i8,
+                    ))
                     .show(ui, |ui| {
                         ui.ctx().data_mut(|d| {
                             d.remove::<Vec<usize>>(egui::Id::unique((
@@ -1138,29 +1374,47 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 menu_idx,
                             )));
                         });
-                        ui.set_min_width(276.0);
-                        ui.set_max_width(296.0);
+                        ui.set_width(cached_w);
                         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
-                        match menu_idx {
-                            0 => file_menu(ui, app, &mut nav),
-                            1 => edit_menu(ui, app, &mut nav),
-                            2 => view_menu(ui, app, &mut nav),
-                            3 => select_menu(ui, app, &mut nav),
-                            4 => modify_menu(ui, app, &mut nav),
-                            5 => text_menu(ui, app, &mut nav),
-                            6 => commands_menu(ui, app, &mut nav),
-                            7 => filters_menu(ui, app, &mut nav),
-                            8 => window_menu(ui, app, &mut nav),
-                            _ => help_menu(ui, app, &mut nav),
-                        }
+                        egui::ScrollArea::vertical()
+                            .id_salt(("cs6_top_menu_scroll", menu_idx))
+                            .max_height(max_menu_h)
+                            .show(ui, |ui| match menu_idx {
+                                0 => file_menu(ui, app, &mut nav),
+                                1 => edit_menu(ui, app, &mut nav),
+                                2 => view_menu(ui, app, &mut nav),
+                                3 => select_menu(ui, app, &mut nav),
+                                4 => modify_menu(ui, app, &mut nav),
+                                5 => text_menu(ui, app, &mut nav),
+                                6 => commands_menu(ui, app, &mut nav),
+                                7 => filters_menu(ui, app, &mut nav),
+                                8 => window_menu(ui, app, &mut nav),
+                                _ => help_menu(ui, app, &mut nav),
+                            });
                     });
             });
+        let measured_w = nav
+            .max_seen_width
+            .clamp(MENU_MIN_WIDTH, (screen.width() - 16.0).clamp(240.0, 520.0));
+        if (measured_w - cached_w).abs() > 0.5 {
+            app.ctx.data_mut(|d| d.insert_temp(width_id, measured_w));
+            app.ctx.request_repaint();
+        }
+        if nav.hovered_regular_row {
+            app.ctx.data_mut(|d| {
+                d.remove::<(u64, usize)>(egui::Id::unique(("cs6_submenu_open", menu_idx)));
+            });
+        }
 
         let total = nav.cursor.max(1);
         if nav_delta != 0 {
-            app.active_menu_item =
-                (nav.active_idx as isize + nav_delta).rem_euclid(total as isize) as usize;
-        } else {
+            if nav.active_idx == usize::MAX {
+                app.active_menu_item = if nav_delta > 0 { 0 } else { total - 1 };
+            } else {
+                app.active_menu_item =
+                    (nav.active_idx as isize + nav_delta).rem_euclid(total as isize) as usize;
+            }
+        } else if nav.active_idx != usize::MAX {
             app.active_menu_item = nav.active_idx.min(total - 1);
         }
 
@@ -1171,7 +1425,8 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         {
             let on_bar = menu_rects.iter().any(|r| r.contains(pos));
             let on_popup = area_resp.response.rect.contains(pos);
-            if !on_bar && !on_popup {
+            let on_submenu = nav.submenu_rect.is_some_and(|r| r.contains(pos));
+            if !on_bar && !on_popup && !on_submenu {
                 app.active_menu = None;
             }
         }
@@ -1184,53 +1439,19 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.open_new_document_dialog();
     }
     nav.submenu(ui, p, app.frames as u64, "New from Template", |ui, nav| {
-        for (label, name, w, h) in [
-            (
-                "Full HD Showcase (1920×1080)",
-                "Full_HD_1080p_Showcase",
-                1920.0,
-                1080.0,
-            ),
-            ("4K UHD Canvas (3840×2160)", "UHD_4K_Canvas", 3840.0, 2160.0),
-            (
-                "Web Hero Banner (1200×628)",
-                "Web_Hero_Banner",
-                1200.0,
-                628.0,
-            ),
-            (
-                "Mobile App Screen (390×844)",
-                "Mobile_Screen_390",
-                390.0,
-                844.0,
-            ),
-            (
-                "App Icon Master (1024×1024)",
-                "App_Icon_1024",
-                1024.0,
-                1024.0,
-            ),
-        ] {
-            if ui.button(label).clicked() {
+        for (label, name, w, h) in BUILTIN_TEMPLATES {
+            if nav.row(ui, p, true, label, "") {
                 app.create_template_document(name, w, h);
-                nav.closed = true;
-                ui.close();
             }
         }
         if !app.user_templates.is_empty() {
-            ui.separator();
-            ui.label(
-                egui::RichText::new("My Templates")
-                    .small()
-                    .color(p.text_dim),
-            );
+            nav.separator(ui, p);
+            nav.info_row(ui, p, "My Templates");
             let template_names: Vec<String> =
                 app.user_templates.iter().map(|(n, _)| n.clone()).collect();
             for (i, name) in template_names.iter().enumerate() {
-                if ui.button(name.clone()).clicked() {
+                if nav.row(ui, p, true, name, "") {
                     app.open_user_template(i);
-                    nav.closed = true;
-                    ui.close();
                 }
             }
         }
@@ -1246,11 +1467,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     nav.submenu(ui, p, app.frames as u64, "Open Recent", |ui, nav| {
         if app.recent_files.is_empty() {
-            ui.label(
-                egui::RichText::new("(No recent files)")
-                    .small()
-                    .color(p.text_dim),
-            );
+            nav.info_row(ui, p, "(No recent files)");
         } else {
             let recents = app.recent_files.clone();
             for path in recents.into_iter().take(8) {
@@ -1258,10 +1475,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| path.display().to_string());
-                if ui.button(label).clicked() {
+                if nav.row(ui, p, true, &label, "") {
                     let _ = app.open_path(&path);
-                    nav.closed = true;
-                    ui.close();
                 }
             }
         }
@@ -1353,39 +1568,24 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     ui.separator();
     nav.submenu(ui, p, app.frames as u64, "Insert", |ui, nav| {
-        if ui.button("New Layer").clicked() {
+        if nav.row(ui, p, true, "New Layer", "") {
             app.add_layer();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("New Page").clicked() {
+        if nav.row(ui, p, true, "New Page", "") {
             app.add_page();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("New Animation State").clicked() {
+        if nav.row(ui, p, true, "New Animation State", "") {
             app.add_state();
-            nav.closed = true;
-            ui.close();
         }
-        ui.separator();
-        if ui
-            .add_enabled(has_sel, egui::Button::new("New Symbol… (F8)"))
-            .clicked()
-        {
+        nav.separator(ui, p);
+        if nav.row(ui, p, has_sel, "New Symbol…", "F8") {
             app.convert_selection_to_symbol();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("Rectangular Slice").clicked() {
+        if nav.row(ui, p, true, "Rectangular Slice", "") {
             app.insert_slice(false);
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("Hotspot").clicked() {
+        if nav.row(ui, p, true, "Hotspot", "") {
             app.insert_slice(true);
-            nav.closed = true;
-            ui.close();
         }
     });
     if nav.row(ui, p, true, "Find and Replace…", "Ctrl+F") {
@@ -1478,6 +1678,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.zoom_by(1.0 / constants::ZOOM_STEP);
     }
     nav.submenu(ui, p, app.frames as u64, "Magnification", |ui, nav| {
+        let cur_zoom = app.doc().zoom;
         for (label, zoom) in [
             ("6%", 0.06),
             ("12%", 0.12),
@@ -1494,10 +1695,8 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ("3200%", 32.0),
             ("6400%", 64.0),
         ] {
-            if ui.button(label).clicked() {
+            if nav.radio_row(ui, p, (cur_zoom - zoom).abs() < 0.01, label, "") {
                 app.set_zoom(zoom);
-                nav.closed = true;
-                ui.close();
             }
         }
     });
@@ -1541,30 +1740,30 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     nav.submenu(ui, p, app.frames as u64, "Grid", |ui, nav| {
         let mut grid = app.show_grid;
-        if ui.checkbox(&mut grid, "Show Grid").changed() {
+        if nav.check_row(ui, p, &mut grid, "Show Grid", "") {
             app.show_grid = grid;
         }
         let mut snap = app.snap_to_grid;
-        if ui.checkbox(&mut snap, "Snap to Grid").changed() {
+        if nav.check_row(ui, p, &mut snap, "Snap to Grid", "") {
             app.snap_to_grid = snap;
         }
-        if ui.button("Edit Grid…").clicked() {
+        nav.separator(ui, p);
+        if nav.row(ui, p, true, "Edit Grid…", "") {
             ui.ctx()
                 .data_mut(|d| d.insert_temp(egui::Id::unique("app_snap_settings_popup"), true));
-            nav.closed = true;
-            ui.close();
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Guides", |ui, nav| {
         let mut guides = app.show_guides;
-        if ui.checkbox(&mut guides, "Show Guides").changed() {
+        if nav.check_row(ui, p, &mut guides, "Show Guides", "") {
             app.show_guides = guides;
         }
         let mut snap_guides = app.snap_to_guides;
-        if ui.checkbox(&mut snap_guides, "Snap to Guides").changed() {
+        if nav.check_row(ui, p, &mut snap_guides, "Snap to Guides", "") {
             app.snap_to_guides = snap_guides;
         }
-        if ui.button("Clear Guides").clicked() {
+        nav.separator(ui, p);
+        if nav.row(ui, p, true, "Clear Guides", "") {
             app.push_undo("Clear Guides");
             {
                 let page = app.doc_mut().page_mut();
@@ -1573,16 +1772,11 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             }
             app.doc_mut().dirty = true;
             app.status = "All guides cleared".to_string();
-            ui.close();
-            nav.closed = true;
         }
     });
-    nav.submenu(ui, p, app.frames as u64, "Smart Guides", |ui, _nav| {
+    nav.submenu(ui, p, app.frames as u64, "Smart Guides", |ui, nav| {
         let mut snap_objs = app.snap_to_objects;
-        if ui
-            .checkbox(&mut snap_objs, "Snap to Smart Guides")
-            .changed()
-        {
+        if nav.check_row(ui, p, &mut snap_objs, "Snap to Smart Guides", "") {
             app.snap_to_objects = snap_objs;
         }
     });
@@ -1707,170 +1901,95 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         .is_some_and(|o| matches!(o.kind, crate::doc::Shape::Group { .. }));
 
     nav.submenu(ui, p, app.frames as u64, "Canvas", |ui, nav| {
-        if ui.button("Image Size…").clicked() {
+        if nav.row(ui, p, true, "Image Size…", "") {
             app.open_image_size_dialog();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("Canvas Size…").clicked() {
+        if nav.row(ui, p, true, "Canvas Size…", "") {
             app.open_canvas_size_dialog();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("Trim Canvas (Ctrl+Alt+T)").clicked() {
+        if nav.row(ui, p, true, "Trim Canvas", "Ctrl+Alt+T") {
             app.fit_canvas_to_contents();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("Fit Canvas (Ctrl+Alt+F)").clicked() {
+        if nav.row(ui, p, true, "Fit Canvas", "Ctrl+Alt+F") {
             app.fit_canvas_to_contents();
-            nav.closed = true;
-            ui.close();
         }
-        ui.separator();
-        if ui.button("Rotate Canvas 180°").clicked() {
+        nav.separator(ui, p);
+        if nav.row(ui, p, true, "Rotate Canvas 180°", "") {
             app.rotate_canvas_180();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("Rotate Canvas 90° CW").clicked() {
+        if nav.row(ui, p, true, "Rotate Canvas 90° CW", "") {
             app.rotate_canvas_90();
-            nav.closed = true;
-            ui.close();
         }
-        if ui.button("Rotate Canvas 90° CCW").clicked() {
+        if nav.row(ui, p, true, "Rotate Canvas 90° CCW", "") {
             app.rotate_canvas_ccw_90();
-            nav.closed = true;
-            ui.close();
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Animation", |ui, nav| {
-        if ui.button("New State").clicked() {
+        if nav.row(ui, p, true, "New State", "") {
             app.add_state();
-            nav.closed = true;
-            ui.close();
         }
-        ui.add_enabled(false, egui::Button::new("Animation Settings…"));
+        nav.row(ui, p, false, "Animation Settings…", "");
     });
     nav.submenu(ui, p, app.frames as u64, "Symbol", |ui, nav| {
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Convert to Symbol… (F8)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Convert to Symbol…", "F8") {
             app.convert_selection_to_symbol();
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Tween Instances (3-Step)…"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Tween Instances (3-Step)…", "") {
             app.tween_selected_across_states();
-            nav.closed = true;
-            ui.close();
         }
     });
-    nav.submenu(ui, p, app.frames as u64, "Pop-up Menu", |ui, _nav| {
-        ui.add_enabled(false, egui::Button::new("Edit Pop-up Menu…"));
+    nav.submenu(ui, p, app.frames as u64, "Pop-up Menu", |ui, nav| {
+        nav.row(ui, p, false, "Edit Pop-up Menu…", "");
     });
     nav.submenu(ui, p, app.frames as u64, "Mask", |ui, nav| {
-        if ui
-            .add_enabled(multi_sel, egui::Button::new("Group as Mask"))
-            .clicked()
-        {
+        if nav.row(ui, p, multi_sel, "Group as Mask", "") {
             app.group_selected_as_mask();
-            nav.closed = true;
-            ui.close();
         }
-        ui.add_enabled(false, egui::Button::new("Reveal All"));
-        ui.add_enabled(false, egui::Button::new("Hide All"));
+        nav.row(ui, p, false, "Reveal All", "");
+        nav.row(ui, p, false, "Hide All", "");
     });
-    nav.submenu(ui, p, app.frames as u64, "Selective JPEG", |ui, _nav| {
-        ui.add_enabled(false, egui::Button::new("Save Selection as JPEG Mask"));
-        ui.add_enabled(false, egui::Button::new("Restore JPEG Mask as Selection"));
+    nav.submenu(ui, p, app.frames as u64, "Selective JPEG", |ui, nav| {
+        nav.row(ui, p, false, "Save Selection as JPEG Mask", "");
+        nav.row(ui, p, false, "Restore JPEG Mask as Selection", "");
     });
-    ui.separator();
+    nav.separator(ui, p);
     nav.submenu(ui, p, app.frames as u64, "Transform", |ui, nav| {
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Rotate 90° CW (Ctrl+9)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Rotate 90° CW", "Ctrl+9") {
             app.rotate_90();
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Rotate 90° CCW (Ctrl+7)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Rotate 90° CCW", "Ctrl+7") {
             app.rotate_ccw_90();
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Flip Horizontal"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Flip Horizontal", "") {
             app.flip_horizontal();
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Flip Vertical"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Flip Vertical", "") {
             app.flip_vertical();
-            nav.closed = true;
-            ui.close();
         }
-        ui.separator();
+        nav.separator(ui, p);
         for (factor, label) in [(1.25_f32, "Scale 125%"), (0.8, "Scale 80%")] {
-            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
+            if nav.row(ui, p, has_sel, label, "") {
                 app.scale_selected(factor);
-                nav.closed = true;
-                ui.close();
             }
         }
         for (horizontal, label) in [(true, "Skew Horizontal 15°"), (false, "Skew Vertical 15°")] {
-            if ui.add_enabled(has_sel, egui::Button::new(label)).clicked() {
+            if nav.row(ui, p, has_sel, label, "") {
                 app.skew_selected(horizontal, 15.0);
-                nav.closed = true;
-                ui.close();
             }
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Arrange", |ui, nav| {
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Bring to Front (Ctrl+Shift+↑)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Bring to Front", "Ctrl+Shift+↑") {
             app.reorder_selected(true);
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Bring Forward (Ctrl+↑)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Bring Forward", "Ctrl+↑") {
             app.reorder_selected_step(true);
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Send Backward (Ctrl+↓)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Send Backward", "Ctrl+↓") {
             app.reorder_selected_step(false);
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Send to Back (Ctrl+Shift+↓)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Send to Back", "Ctrl+Shift+↓") {
             app.reorder_selected(false);
-            nav.closed = true;
-            ui.close();
         }
     });
     nav.submenu(ui, p, app.frames as u64, "Align", |ui, nav| {
@@ -1882,13 +2001,11 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ("center_y", "Align Center Vertical"),
             ("bottom", "Align Bottom"),
         ] {
-            if ui.add_enabled(has_sel, egui::Button::new(lbl)).clicked() {
+            if nav.row(ui, p, has_sel, lbl, "") {
                 app.align_selected_to_canvas(op);
-                nav.closed = true;
-                ui.close();
             }
         }
-        ui.separator();
+        nav.separator(ui, p);
         for (op, lbl) in [
             ("left", "Distribute Left"),
             ("center_h", "Distribute Center Horizontal"),
@@ -1897,33 +2014,32 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ("center_v", "Distribute Center Vertical"),
             ("bottom", "Distribute Bottom"),
         ] {
-            if ui.add_enabled(has_sel, egui::Button::new(lbl)).clicked() {
+            if nav.row(ui, p, has_sel, lbl, "") {
                 app.distribute_selected(op);
-                nav.closed = true;
-                ui.close();
             }
         }
-        ui.separator();
-        ui.checkbox(&mut app.align_to_canvas, "Relative to Canvas");
+        nav.separator(ui, p);
+        let mut rel = app.align_to_canvas;
+        if nav.check_row(ui, p, &mut rel, "Relative to Canvas", "") {
+            app.align_to_canvas = rel;
+        }
     });
     if nav.row(ui, p, has_sel, "Convert Path to Marquee…", "") {
         app.convert_selected_path_to_marquee();
     }
-    ui.separator();
+    nav.separator(ui, p);
     nav.submenu(ui, p, app.frames as u64, "Combine Paths", |ui, nav| {
-        for (op, lbl, needs_two) in [
-            ("join", "Join Paths (Ctrl+J)", false),
-            ("split", "Split Paths (Ctrl+Shift+J)", false),
-            ("union", "Union Paths", true),
-            ("intersect", "Intersect Paths", true),
-            ("punch", "Punch Paths", true),
-            ("crop", "Crop Paths", true),
+        for (op, lbl, shortcut, needs_two) in [
+            ("join", "Join Paths", "Ctrl+J", false),
+            ("split", "Split Paths", "Ctrl+Shift+J", false),
+            ("union", "Union Paths", "", true),
+            ("intersect", "Intersect Paths", "", true),
+            ("punch", "Punch Paths", "", true),
+            ("crop", "Crop Paths", "", true),
         ] {
             let enabled = if needs_two { multi_sel } else { has_sel };
-            if ui.add_enabled(enabled, egui::Button::new(lbl)).clicked() {
+            if nav.row(ui, p, enabled, lbl, shortcut) {
                 app.combine_paths_op(op);
-                nav.closed = true;
-                ui.close();
             }
         }
     });
@@ -1931,45 +2047,20 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.convert_selected_to_path();
     }
     nav.submenu(ui, p, app.frames as u64, "Alter Path", |ui, nav| {
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Simplify Path"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Simplify Path", "") {
             app.simplify_selected_path();
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Inset Path (-4 px)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Inset Path (-4 px)", "") {
             app.offset_selected_path(-4.0);
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Outset Path (+4 px)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Outset Path (+4 px)", "") {
             app.offset_selected_path(4.0);
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Inset Path Rounded (-4 px)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Inset Path Rounded (-4 px)", "") {
             app.offset_selected_path_join(-4.0, crate::geometry::OffsetJoin::Round);
-            nav.closed = true;
-            ui.close();
         }
-        if ui
-            .add_enabled(has_sel, egui::Button::new("Outset Path Rounded (+4 px)"))
-            .clicked()
-        {
+        if nav.row(ui, p, has_sel, "Outset Path Rounded (+4 px)", "") {
             app.offset_selected_path_join(4.0, crate::geometry::OffsetJoin::Round);
-            nav.closed = true;
-            ui.close();
         }
     });
     if nav.row(ui, p, has_sel, "Snap To Pixel", "") {
@@ -2027,96 +2118,61 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         Some((family, _)) => format!("Font: {family}"),
         None => "Font".to_string(),
     };
-    nav.submenu(ui, p, app.frames as u64, &family_label, |ui, _nav| {
-        ui.set_min_width(210.0);
-        egui::ScrollArea::vertical()
-            .id_salt("text_font_submenu")
-            .max_height(340.0)
-            .show(ui, |ui| {
-                for fam in &families {
-                    let checked = current.as_ref().is_some_and(|(f, _)| f == fam);
-                    if ui.selectable_label(checked, fam).clicked() {
-                        app.set_selected_font_family(fam);
-                        ui.close();
-                    }
-                }
-            });
+    nav.submenu(ui, p, app.frames as u64, &family_label, |ui, nav| {
+        for fam in &families {
+            let checked = current.as_ref().is_some_and(|(f, _)| f == fam);
+            if nav.radio_row(ui, p, checked, fam, "") {
+                app.set_selected_font_family(fam);
+            }
+        }
     });
     let size_label = match &current {
         Some((_, size)) => format!("Size: {size:.0} pt"),
         None => "Size".to_string(),
     };
-    nav.submenu(ui, p, app.frames as u64, &size_label, |ui, _nav| {
-        ui.set_min_width(120.0);
-        egui::ScrollArea::vertical()
-            .id_salt("text_size_submenu")
-            .max_height(340.0)
-            .show(ui, |ui| {
-                for sz in &sizes {
-                    let checked = current
-                        .as_ref()
-                        .is_some_and(|(_, s)| (*s - *sz).abs() < 0.01);
-                    if ui
-                        .selectable_label(checked, format!("{sz:.0} pt"))
-                        .clicked()
-                    {
-                        app.push_undo("Text Size");
-                        app.set_selected_text_size(*sz);
-                        ui.close();
-                    }
-                }
-            });
+    nav.submenu(ui, p, app.frames as u64, &size_label, |ui, nav| {
+        for sz in &sizes {
+            let checked = current
+                .as_ref()
+                .is_some_and(|(_, s)| (*s - *sz).abs() < 0.01);
+            if nav.radio_row(ui, p, checked, &format!("{sz:.0} pt"), "") {
+                app.push_undo("Text Size");
+                app.set_selected_text_size(*sz);
+            }
+        }
     });
-    nav.submenu(ui, p, app.frames as u64, "Style", |ui, _nav| {
-        ui.set_min_width(150.0);
+    nav.submenu(ui, p, app.frames as u64, "Style", |ui, nav| {
         let state = app.selected_object().and_then(|o| match &o.kind {
             crate::doc::Shape::Text { bold, italic, .. } => {
                 Some((*bold, *italic, o.text_style.underline))
             }
             _ => None,
         });
-        if ui
-            .add_enabled(state.is_some(), egui::Button::new("Plain"))
-            .clicked()
+        if nav.row(ui, p, state.is_some(), "Plain", "")
+            && let Some((bold, italic, underline)) = state
         {
-            if let Some((bold, italic, underline)) = state {
-                if bold {
-                    app.toggle_selected_text_bold();
-                }
-                if italic {
-                    app.toggle_selected_text_italic();
-                }
-                if underline {
-                    app.toggle_selected_text_underline();
-                }
+            if bold {
+                app.toggle_selected_text_bold();
             }
-            ui.close();
+            if italic {
+                app.toggle_selected_text_italic();
+            }
+            if underline {
+                app.toggle_selected_text_underline();
+            }
         }
-        ui.separator();
-        if ui
-            .add_enabled(state.is_some(), egui::Button::new("Faux Bold (Ctrl+B)"))
-            .clicked()
-        {
+        nav.separator(ui, p);
+        if nav.row(ui, p, state.is_some(), "Faux Bold", "Ctrl+B") {
             app.toggle_selected_text_bold();
-            ui.close();
         }
-        if ui
-            .add_enabled(state.is_some(), egui::Button::new("Faux Italic (Ctrl+I)"))
-            .clicked()
-        {
+        if nav.row(ui, p, state.is_some(), "Faux Italic", "Ctrl+I") {
             app.toggle_selected_text_italic();
-            ui.close();
         }
-        if ui
-            .add_enabled(state.is_some(), egui::Button::new("Underline"))
-            .clicked()
-        {
+        if nav.row(ui, p, state.is_some(), "Underline", "") {
             app.toggle_selected_text_underline();
-            ui.close();
         }
     });
-    nav.submenu(ui, p, app.frames as u64, "Align", |ui, _nav| {
-        ui.set_min_width(120.0);
+    nav.submenu(ui, p, app.frames as u64, "Align", |ui, nav| {
         for (align, label) in [
             (crate::doc::TextAlign::Left, "Left"),
             (crate::doc::TextAlign::Center, "Center"),
@@ -2125,13 +2181,12 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             let checked = app
                 .selected_object()
                 .is_some_and(|obj| obj.text_style.align == align);
-            if ui.selectable_label(checked, label).clicked() {
+            if nav.radio_row(ui, p, checked, label, "") {
                 app.set_selected_text_align(align);
-                ui.close();
             }
         }
     });
-    ui.separator();
+    nav.separator(ui, p);
     if nav.row(
         ui,
         p,
@@ -2144,7 +2199,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, app.selected.is_some(), "Detach from Path", "") {
         app.detach_selected_text_from_path();
     }
-    nav.submenu(ui, p, app.frames as u64, "Orientation", |ui, _nav| {
+    nav.submenu(ui, p, app.frames as u64, "Orientation", |ui, nav| {
         let current = app
             .selected_object()
             .and_then(|obj| {
@@ -2161,9 +2216,8 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 "Skew Vertical",
                 "Skew Horizontal",
             ][mode as usize];
-            if ui.selectable_label(current == mode, lbl).clicked() {
+            if nav.radio_row(ui, p, current == mode, lbl, "") {
                 app.set_text_path_orientation(mode);
-                ui.close();
             }
         }
     });
@@ -2207,7 +2261,7 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     // These rows run the exact same catalog commands as MCP/CLI, so the GUI and
     // automation cannot drift apart.
-    nav.submenu(ui, p, app.frames as u64, "Document", |ui, _nav| {
+    nav.submenu(ui, p, app.frames as u64, "Document", |ui, nav| {
         for (id, label) in [
             ("document.new", "New Document"),
             ("document.fitCanvas", "Fit Canvas to Objects"),
@@ -2215,23 +2269,20 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ("document.toggleTransparent", "Toggle Transparent Canvas"),
             ("document.addThirdsGuides", "Add Rule-of-Thirds Guides"),
         ] {
-            if ui.button(label).clicked() {
+            if nav.row(ui, p, true, label, "") {
                 app.status = match crate::mcp::execute_catalog_command(app, id) {
                     Ok(message) => message,
                     Err(error) => error,
                 };
-                ui.close();
             }
         }
-        ui.separator();
-        if ui.button("Center Selection on Canvas").clicked() {
+        nav.separator(ui, p);
+        if nav.row(ui, p, true, "Center Selection on Canvas", "") {
             app.align_selected_to_canvas("center_x");
             app.align_selected_to_canvas("center_y");
-            ui.close();
         }
-        if ui.button("Distribute 3×3 Guides").clicked() {
+        if nav.row(ui, p, true, "Distribute 3×3 Guides", "") {
             app.command_add_thirds_guides();
-            ui.close();
         }
     });
     if nav.row(
@@ -2243,40 +2294,37 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ) {
         app.replay_last_action();
     }
-    nav.submenu(ui, p, app.frames as u64, "Creative", |ui, _nav| {
-        if ui.button("Add Picture Frame").clicked() {
+    nav.submenu(ui, p, app.frames as u64, "Creative", |ui, nav| {
+        if nav.row(ui, p, true, "Add Picture Frame", "") {
             app.command_add_picture_frame();
-            ui.close();
         }
-        if ui.button("Add Drop Shadow Card").clicked() {
+        if nav.row(ui, p, true, "Add Drop Shadow Card", "") {
             app.command_add_shadow_card();
-            ui.close();
         }
-        if ui.button("Convert to Grayscale").clicked() {
+        if nav.row(ui, p, true, "Convert to Grayscale", "") {
             app.apply_color_command("grayscale");
-            ui.close();
         }
-        if ui.button("Convert to Sepia Tone").clicked() {
+        if nav.row(ui, p, true, "Convert to Sepia Tone", "") {
             app.apply_color_command("sepia");
-            ui.close();
         }
     });
-    ui.separator();
-    if nav.row(ui, p, true, "Web ▸ Create Slice from Selection", "") {
-        app.create_slice_from_selection();
-    }
-    ui.separator();
+    nav.separator(ui, p);
+    nav.submenu(ui, p, app.frames as u64, "Web", |ui, nav| {
+        if nav.row(ui, p, true, "Create Slice from Selection", "") {
+            app.create_slice_from_selection();
+        }
+    });
+    nav.separator(ui, p);
     if nav.row(ui, p, true, "Command Palette…", "Ctrl+K") {
         app.show_command_palette = true;
     }
     if nav.row(ui, p, true, "MCP & Headless CLI Console…", "") {
         app.show_mcp_dialog = true;
     }
-    nav.submenu(ui, p, app.frames as u64, "Gradient Presets", |ui, _nav| {
+    nav.submenu(ui, p, app.frames as u64, "Gradient Presets", |ui, nav| {
         for (name, preset) in crate::doc::GradientFill::presets() {
-            if ui.button(name).clicked() {
+            if nav.row(ui, p, true, name, "") {
                 app.set_selected_gradient(Some(preset));
-                ui.close();
             }
         }
     });
@@ -2334,124 +2382,98 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ui.separator();
     nav.info_row(ui, p, "Add live filter (edit values in Properties):");
     ui.add_enabled_ui(has_sel, |ui| {
-        nav.submenu(ui, p, app.frames as u64, "Adjust Color", |ui, _nav| {
-            ui.set_min_width(180.0);
-            if ui.button("Brightness / Contrast").clicked() {
+        nav.submenu(ui, p, app.frames as u64, "Adjust Color", |ui, nav| {
+            if nav.row(ui, p, true, "Brightness / Contrast", "") {
                 app.add_live_effect(LiveEffect::ColorAdjust {
                     brightness: 10.0,
                     contrast: 15.0,
                     saturation: 0.0,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Hue / Saturation").clicked() {
+            if nav.row(ui, p, true, "Hue / Saturation", "") {
                 app.add_live_effect(LiveEffect::ColorAdjust {
                     brightness: 0.0,
                     contrast: 0.0,
                     saturation: 25.0,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Levels").clicked() {
+            if nav.row(ui, p, true, "Levels", "") {
                 app.add_live_effect(LiveEffect::Levels {
                     black: 0.0,
                     white: 255.0,
                     gamma: 1.0,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Curves").clicked() {
+            if nav.row(ui, p, true, "Curves", "") {
                 app.add_live_effect(LiveEffect::Curves {
                     points: vec![(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)],
                     enabled: true,
                 });
-                ui.close();
             }
-            ui.separator();
-            if ui
-                .button("Invert")
-                .on_hover_text("Ctrl+Alt+Shift+I")
-                .clicked()
-            {
+            nav.separator(ui, p);
+            if nav.row(ui, p, true, "Invert", "Ctrl+Alt+Shift+I") {
                 app.apply_color_command("invert");
-                ui.close();
             }
-            if ui.button("Grayscale").clicked() {
+            if nav.row(ui, p, true, "Grayscale", "") {
                 app.apply_color_command("grayscale");
-                ui.close();
             }
-            if ui.button("Sepia Tone").clicked() {
+            if nav.row(ui, p, true, "Sepia Tone", "") {
                 app.apply_color_command("sepia");
-                ui.close();
             }
         });
-        nav.submenu(ui, p, app.frames as u64, "Blur", |ui, _nav| {
-            ui.set_min_width(180.0);
-            if ui.button("Gaussian Blur…").clicked() {
+        nav.submenu(ui, p, app.frames as u64, "Blur", |ui, nav| {
+            if nav.row(ui, p, true, "Gaussian Blur…", "") {
                 app.add_live_effect(LiveEffect::GaussianBlur {
                     radius: 4.0,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Motion Blur").clicked() {
+            if nav.row(ui, p, true, "Motion Blur", "") {
                 app.add_live_effect(LiveEffect::MotionBlur {
                     length: 8.0,
                     angle_deg: 0.0,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Box Blur (Bitmap)").clicked() {
+            if nav.row(ui, p, true, "Box Blur (Bitmap)", "") {
                 app.run_bitmap_filter(Tool::Blur);
-                ui.close();
             }
         });
-        nav.submenu(ui, p, app.frames as u64, "Noise", |ui, _nav| {
-            ui.set_min_width(180.0);
-            if ui.button("Add Noise…").clicked() {
+        nav.submenu(ui, p, app.frames as u64, "Noise", |ui, nav| {
+            if nav.row(ui, p, true, "Add Noise…", "") {
                 app.add_live_effect(LiveEffect::AddNoise {
                     amount: 0.25,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Remove Noise (Median)").clicked() {
+            if nav.row(ui, p, true, "Remove Noise (Median)", "") {
                 app.add_live_effect(LiveEffect::Median { enabled: true });
-                ui.close();
             }
         });
-        nav.submenu(ui, p, app.frames as u64, "Other", |ui, _nav| {
-            ui.set_min_width(180.0);
-            if ui.button("Convert to Alpha").clicked() {
+        nav.submenu(ui, p, app.frames as u64, "Other", |ui, nav| {
+            if nav.row(ui, p, true, "Convert to Alpha", "") {
                 app.add_live_effect(LiveEffect::ConvertToAlpha { enabled: true });
-                ui.close();
             }
-            if ui.button("Find Edges").clicked() {
+            if nav.row(ui, p, true, "Find Edges", "") {
                 app.add_live_effect(LiveEffect::FindEdges { enabled: true });
-                ui.close();
             }
         });
-        nav.submenu(ui, p, app.frames as u64, "Sharpen", |ui, _nav| {
-            ui.set_min_width(180.0);
-            if ui.button("Sharpen").clicked() {
+        nav.submenu(ui, p, app.frames as u64, "Sharpen", |ui, nav| {
+            if nav.row(ui, p, true, "Sharpen", "") {
                 app.add_live_effect(LiveEffect::Sharpen {
                     amount: 0.5,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Unsharp Mask (Bitmap)").clicked() {
+            if nav.row(ui, p, true, "Unsharp Mask (Bitmap)", "") {
                 app.run_bitmap_filter(Tool::Sharpen);
-                ui.close();
             }
         });
-        nav.submenu(ui, p, app.frames as u64, "Shadow and Glow", |ui, _nav| {
-            ui.set_min_width(180.0);
-            if ui.button("Drop Shadow").clicked() {
+        nav.submenu(ui, p, app.frames as u64, "Shadow and Glow", |ui, nav| {
+            if nav.row(ui, p, true, "Drop Shadow", "") {
                 app.add_live_effect(LiveEffect::DropShadow {
                     distance: 5.0,
                     angle_deg: 45.0,
@@ -2459,46 +2481,40 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                     color: Color32::from_black_alpha(150),
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Inner Shadow").clicked() {
+            if nav.row(ui, p, true, "Inner Shadow", "") {
                 app.add_live_effect(LiveEffect::InnerShadow {
                     distance: 3.0,
                     blur: 4.0,
                     color: Color32::from_black_alpha(140),
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Outer Glow").clicked() {
+            if nav.row(ui, p, true, "Outer Glow", "") {
                 app.add_live_effect(LiveEffect::Glow {
                     radius: 6.0,
                     color: Color32::from_rgba_unmultiplied(255, 190, 40, 180),
                     inner: false,
                     enabled: true,
                 });
-                ui.close();
             }
-            if ui.button("Inner Glow").clicked() {
+            if nav.row(ui, p, true, "Inner Glow", "") {
                 app.add_live_effect(LiveEffect::Glow {
                     radius: 5.0,
                     color: Color32::from_rgba_unmultiplied(255, 240, 190, 170),
                     inner: true,
                     enabled: true,
                 });
-                ui.close();
             }
         });
-        nav.submenu(ui, p, app.frames as u64, "Bevel and Emboss", |ui, _nav| {
-            ui.set_min_width(180.0);
-            if ui.button("Inner Bevel").clicked() {
+        nav.submenu(ui, p, app.frames as u64, "Bevel and Emboss", |ui, nav| {
+            if nav.row(ui, p, true, "Inner Bevel", "") {
                 app.add_live_effect(LiveEffect::Bevel {
                     width: 2.0,
                     highlight: Color32::from_white_alpha(190),
                     shadow: Color32::from_black_alpha(160),
                     enabled: true,
                 });
-                ui.close();
             }
         });
     });

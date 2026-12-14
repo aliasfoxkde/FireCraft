@@ -131,6 +131,7 @@ pub enum Tool {
     Marquee,
     OvalMarquee,
     Lasso,
+    PolygonLasso,
     Wand,
     Crop,
     Hand,
@@ -155,6 +156,9 @@ pub enum Tool {
     Star,
     Path,
     Freeform,
+    ReshapeArea,
+    PathScrubberAdd,
+    PathScrubberSub,
     Knife,
     Text,
     Slice,
@@ -173,7 +177,8 @@ impl Tool {
             Tool::Mirror => "Mirror",
             Tool::Marquee => "Marquee Select",
             Tool::OvalMarquee => "Oval Marquee",
-            Tool::Lasso => "Lasso Select",
+            Tool::Lasso => "Lasso",
+            Tool::PolygonLasso => "Polygon Lasso",
             Tool::Wand => "Magic Wand",
             Tool::Crop => "Crop",
             Tool::Hand => "Hand",
@@ -200,7 +205,10 @@ impl Tool {
             Tool::Polygon => "Polygon",
             Tool::Star => "Star",
             Tool::Path => "Pen",
-            Tool::Freeform => "Freeform Path",
+            Tool::Freeform => "Freeform",
+            Tool::ReshapeArea => "Reshape Area",
+            Tool::PathScrubberAdd => "Path Scrubber (Additive)",
+            Tool::PathScrubberSub => "Path Scrubber (Subtractive)",
             Tool::Knife => "Knife",
             Tool::Text => "Text",
             Tool::Slice => "Slice",
@@ -426,6 +434,7 @@ pub enum DragKind {
     AdjustSmartParam,
     GradientStart,
     GradientEnd,
+    GradientBar,
     Resize(usize),
     Pan,
     Paint,
@@ -3147,7 +3156,11 @@ impl FireCraft {
                 | Tool::Dodge
                 | Tool::Burn
                 | Tool::Freeform
+                | Tool::ReshapeArea
+                | Tool::PathScrubberAdd
+                | Tool::PathScrubberSub
                 | Tool::Lasso
+                | Tool::PolygonLasso
         ) {
             raw_doc_pos
         } else {
@@ -3179,13 +3192,14 @@ impl FireCraft {
                     // Select the clicked object first so its nodes can be grabbed.
                     let _ = self.ensure_selection_at(raw_doc_pos);
                 }
-                if self.tool == Tool::Select
+                if matches!(self.tool, Tool::Select | Tool::Scale | Tool::Subselect)
                     && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
                 {
                     self.push_undo("Edit Gradient Direction");
                     let kind = match handle {
                         canvas::GradientHandle::Start => DragKind::GradientStart,
                         canvas::GradientHandle::End => DragKind::GradientEnd,
+                        canvas::GradientHandle::Bar => DragKind::GradientBar,
                     };
                     self.drag = Some(Drag {
                         kind,
@@ -3414,7 +3428,7 @@ impl FireCraft {
                     path: vec![],
                 });
             }
-            Tool::Lasso => {
+            Tool::Lasso | Tool::PolygonLasso => {
                 self.drag = Some(Drag {
                     kind: DragKind::Lasso,
                     start: doc_pos,
@@ -3603,6 +3617,7 @@ impl FireCraft {
                     let kind = match handle {
                         canvas::GradientHandle::Start => DragKind::GradientStart,
                         canvas::GradientHandle::End => DragKind::GradientEnd,
+                        canvas::GradientHandle::Bar => DragKind::GradientBar,
                     };
                     self.drag = Some(Drag {
                         kind,
@@ -3654,6 +3669,41 @@ impl FireCraft {
                     current: doc_pos,
                     orig_bounds: None,
                     path: vec![doc_pos],
+                });
+            }
+            Tool::ReshapeArea => {
+                let _ = self.ensure_selection_at(raw_doc_pos);
+                self.push_undo("Reshape Area");
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
+                    orig_bounds: None,
+                    path: vec![raw_doc_pos],
+                });
+            }
+            Tool::PathScrubberAdd | Tool::PathScrubberSub => {
+                let _ = self.ensure_selection_at(raw_doc_pos);
+                let delta = if self.tool == Tool::PathScrubberAdd {
+                    0.5
+                } else {
+                    -0.5
+                };
+                self.push_undo("Path Scrubber");
+                self.with_selected_mut(|obj| {
+                    obj.width = (obj.width + delta).clamp(0.5, 48.0);
+                });
+                self.status = if delta > 0.0 {
+                    "Path Scrubber (+): stroke widened".to_string()
+                } else {
+                    "Path Scrubber (-): stroke narrowed".to_string()
+                };
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
+                    orig_bounds: None,
+                    path: vec![raw_doc_pos],
                 });
             }
             Tool::Eraser => {
@@ -4632,15 +4682,25 @@ impl FireCraft {
                 | Tool::Dodge
                 | Tool::Burn
                 | Tool::Freeform
+                | Tool::ReshapeArea
+                | Tool::PathScrubberAdd
+                | Tool::PathScrubberSub
                 | Tool::Lasso
+                | Tool::PolygonLasso
         ) {
             raw_doc_pos
         } else {
             self.snap_pos(raw_doc_pos)
         };
-        if let Some(kind @ (DragKind::GradientStart | DragKind::GradientEnd)) =
-            self.drag.as_ref().map(|drag| drag.kind)
+        if let Some(
+            kind @ (DragKind::GradientStart | DragKind::GradientEnd | DragKind::GradientBar),
+        ) = self.drag.as_ref().map(|drag| drag.kind)
         {
+            let prev_pos = self
+                .drag
+                .as_ref()
+                .map(|drag| drag.current)
+                .unwrap_or(raw_doc_pos);
             if let Some(drag) = self.drag.as_mut() {
                 drag.current = raw_doc_pos;
             }
@@ -4655,19 +4715,35 @@ impl FireCraft {
                 ((raw_doc_pos.x - lo.x) / size.x).clamp(-4.0, 5.0),
                 ((raw_doc_pos.y - lo.y) / size.y).clamp(-4.0, 5.0),
             );
-            let is_start = kind == DragKind::GradientStart;
+            let norm_delta = Vec2::new(
+                (raw_doc_pos.x - prev_pos.x) / size.x,
+                (raw_doc_pos.y - prev_pos.y) / size.y,
+            );
             self.with_selected_mut(|obj| {
+                // Ensure tool-created Shape::Gradient objects also carry a live
+                // GradientFill so dragging handles rotates the gradient angle
+                // freely instead of distorting the shape bounds.
+                if obj.gradient.is_none()
+                    && let Shape::Gradient { from, to, .. } = obj.kind
+                {
+                    obj.gradient = Some(GradientFill::new(from, to));
+                }
                 if let Some(gradient) = &mut obj.gradient {
-                    if is_start {
-                        gradient.start_pos = normalized;
-                    } else {
-                        gradient.end_pos = normalized;
+                    match kind {
+                        DragKind::GradientStart => gradient.start_pos = normalized,
+                        DragKind::GradientEnd => gradient.end_pos = normalized,
+                        DragKind::GradientBar => {
+                            gradient.start_pos = Vec2::new(
+                                (gradient.start_pos.x + norm_delta.x).clamp(-4.0, 5.0),
+                                (gradient.start_pos.y + norm_delta.y).clamp(-4.0, 5.0),
+                            );
+                            gradient.end_pos = Vec2::new(
+                                (gradient.end_pos.x + norm_delta.x).clamp(-4.0, 5.0),
+                                (gradient.end_pos.y + norm_delta.y).clamp(-4.0, 5.0),
+                            );
+                        }
+                        _ => {}
                     }
-                } else if let Shape::Gradient { min, max, .. } = &mut obj.kind {
-                    // Tool-created gradients have no GradientFill: their axis is
-                    // the shape geometry, so move the matching endpoint.
-                    let target = if is_start { min } else { max };
-                    *target = lo + Vec2::new(normalized.x * size.x, normalized.y * size.y);
                 }
             });
             self.status = "Gradient direction updated".to_string();
@@ -5102,6 +5178,29 @@ impl FireCraft {
                         );
                     } else if self.tool == Tool::Smudge {
                         self.smudge_segment(previous, doc_pos);
+                    } else if self.tool == Tool::ReshapeArea {
+                        let delta = doc_pos - previous;
+                        let radius = (self.brush_size * 2.5).max(24.0);
+                        self.with_selected_mut(|obj| {
+                            if let Shape::Path { points, .. } = &mut obj.kind {
+                                for pt in points.iter_mut() {
+                                    let dist = (*pt - previous).length();
+                                    if dist < radius {
+                                        let falloff = 1.0 - (dist / radius);
+                                        *pt += delta * falloff;
+                                    }
+                                }
+                            }
+                        });
+                    } else if matches!(self.tool, Tool::PathScrubberAdd | Tool::PathScrubberSub) {
+                        let step = if self.tool == Tool::PathScrubberAdd {
+                            0.25
+                        } else {
+                            -0.25
+                        };
+                        self.with_selected_mut(|obj| {
+                            obj.width = (obj.width + step).clamp(0.5, 48.0);
+                        });
                     } else if matches!(
                         self.tool,
                         Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn
@@ -5386,7 +5485,13 @@ impl FireCraft {
                 if drag.path.len() >= 2
                     && !matches!(
                         self.tool,
-                        Tool::Eraser | Tool::Brush | Tool::Pencil | Tool::Stamp
+                        Tool::Eraser
+                            | Tool::Brush
+                            | Tool::Pencil
+                            | Tool::Stamp
+                            | Tool::ReshapeArea
+                            | Tool::PathScrubberAdd
+                            | Tool::PathScrubberSub
                     ) =>
             {
                 let (stroke, width) = if self.tool == Tool::Freeform {
@@ -5449,6 +5554,7 @@ impl FireCraft {
             | DragKind::MovePathHandle(_, _)
             | DragKind::GradientStart
             | DragKind::GradientEnd
+            | DragKind::GradientBar
             // A gesture that never moved must not leave a phantom undo step
             // or a dirty document behind (ADR-0135 cancel semantics).
             if (doc_pos - drag.start).length() < 0.5 =>
@@ -5479,6 +5585,7 @@ impl FireCraft {
                 | DragKind::MovePathHandle(_, _)
                 | DragKind::GradientStart
                 | DragKind::GradientEnd
+                | DragKind::GradientBar
                 | DragKind::Paint
         );
         if pushed_snapshot {

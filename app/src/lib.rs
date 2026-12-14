@@ -325,6 +325,31 @@ pub(crate) fn open_browser_html_preview(html: &str, filename: &str) -> Result<bo
     }
 }
 
+/// Open a separate browser window/tab for multi-screen or mobile split-screen canvas use.
+/// Returns `true` if the browser opened a new window, or `false` if popups were blocked.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn open_browser_canvas_popout(doc_name: &str) -> bool {
+    let Some(window) = web_sys::window() else {
+        return false;
+    };
+    let base = window
+        .location()
+        .href()
+        .unwrap_or_else(|_| "index.html".to_string());
+    let base_no_hash = base.split('#').next().unwrap_or(&base);
+    let sep = if base_no_hash.contains('?') { '&' } else { '?' };
+    let url = format!("{base_no_hash}{sep}popout=canvas");
+    let _ = doc_name;
+    matches!(
+        window.open_with_url_and_target_and_features(
+            &url,
+            "_blank",
+            "popup=yes,width=1024,height=768,resizable=yes"
+        ),
+        Ok(Some(_))
+    )
+}
+
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn queue_browser_file(mode: app::FileMode, name: String, bytes: Vec<u8>) {
     BROWSER_FILE_QUEUE.with(|queue| queue.borrow_mut().push((mode, name, bytes)));

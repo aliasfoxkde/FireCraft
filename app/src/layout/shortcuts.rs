@@ -98,7 +98,7 @@ pub(super) fn shortcuts(ui: &mut Ui, app: &mut FireCraft) {
 /// `egui::Event::Paste` in the next (the browser resolves the clipboard
 /// asynchronously), sometimes well over 100 ms later. Without this gate the
 /// second dispatch pastes a second copy offset by another 16 px.
-fn paste_once(ui: &Ui, app: &mut FireCraft, text: Option<&str>) -> bool {
+pub(super) fn paste_once(ui: &Ui, app: &mut FireCraft, text: Option<&str>) -> bool {
     let now = app.ctx.input(|i| i.time);
     let last_id = egui::Id::unique("last_paste_dispatch_v2");
     let last = app

@@ -430,15 +430,33 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 if let Some(fi) = float_idx
                     && !app.floating_doc_tabs.contains(&fi)
                 {
-                    app.floating_doc_tabs.push(fi);
-                    app.status = if ui.ctx().embed_viewports() {
-                        format!("Opened {} in a movable workspace window", app.sessions[fi].doc.name)
+                    #[cfg(target_arch = "wasm32")]
+                    let opened_browser_window = if ui.ctx().content_rect().width() < 860.0 {
+                        crate::open_browser_canvas_popout(&app.sessions[fi].doc.name)
                     } else {
-                        format!(
-                            "Floated {} to a movable OS window (drag to any monitor)",
-                            app.sessions[fi].doc.name
-                        )
+                        false
                     };
+                    #[cfg(not(target_arch = "wasm32"))]
+                    let opened_browser_window = false;
+                    if opened_browser_window {
+                        app.status = format!(
+                            "Opened {} in a separate browser window for split-screen",
+                            app.sessions[fi].doc.name
+                        );
+                    } else {
+                        app.floating_doc_tabs.push(fi);
+                        app.status = if ui.ctx().embed_viewports() {
+                            format!(
+                                "Opened {} in a movable workspace window",
+                                app.sessions[fi].doc.name
+                            )
+                        } else {
+                            format!(
+                                "Floated {} to a movable OS window (drag to any monitor)",
+                                app.sessions[fi].doc.name
+                            )
+                        };
+                    }
                 }
                 if let Some(target) = switch_to {
                     app.switch_document_tab(target);
@@ -612,6 +630,75 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     app.bottom_tab = tab;
 }
 
+/// Global bottom status bar rendered below Properties (at the very bottom of
+/// the workspace). Uses fixed-width monospace coordinate slots so hovering over
+/// the canvas never shifts adjacent controls.
+pub(super) fn app_status_bar(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let compact = ui.available_width() < 760.0;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+        // Right side first (fixed-width slots so coordinates never shift other items)
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+            let page = app.doc().page();
+            let doc_dims = format!(
+                "{:.0}×{:.0} px @ {} ppi · {:.0}%",
+                page.width,
+                page.height,
+                app.doc().dpi,
+                app.doc().zoom * 100.0
+            );
+            ui.label(RichText::new(doc_dims).small().color(p.text_dim));
+            ui.separator();
+
+            // Fixed-width monospace coordinate readout so hover updates never cause jitter.
+            let coords = match app.cursor_doc_pos {
+                Some(pos) => format!("X:{:>5.0}  Y:{:>5.0}", pos.x, pos.y),
+                None => "X:    —  Y:    —".to_string(),
+            };
+            ui.add_sized(
+                [124.0, 16.0],
+                egui::Label::new(RichText::new(coords).monospace().small().color(p.text)),
+            );
+            ui.separator();
+
+            if !compact {
+                let sel_text = if app.selected_set.len() > 1 {
+                    format!("Selected: {} objects", app.selected_set.len())
+                } else if let Some(obj) = app.selected_object() {
+                    if let Some((lo, hi)) = obj.bounds() {
+                        format!("{} ({:.0}×{:.0})", obj.name, hi.x - lo.x, hi.y - lo.y)
+                    } else {
+                        obj.name.clone()
+                    }
+                } else {
+                    "Nothing selected".to_string()
+                };
+                ui.add(
+                    egui::Label::new(RichText::new(sel_text).small().color(p.text_dim)).truncate(),
+                );
+                ui.separator();
+                ui.label(
+                    RichText::new(format!("Tool: {}", app.tool.name()))
+                        .small()
+                        .color(p.text_dim),
+                );
+                ui.separator();
+            }
+
+            // Remaining left space: live status message (truncated so it never overflows).
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(
+                    egui::Label::new(RichText::new(app.status.clone()).small().color(p.text))
+                        .truncate(),
+                )
+                .on_hover_text(app.status.clone());
+            });
+        });
+    });
+}
+
 /// The stacked right-hand dock matching Fireworks CS6's Expanded Mode, with fixed body heights
 /// so switching tabs never causes adjacent dock groups to jump around:
 /// 1. Optimize | History | Align | Path (122 px)
@@ -623,10 +710,9 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
     let compact = canvas_footer_is_compact(ui.available_width());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-        // CS6 footer order: export format first (leftmost), then the merged
-        // status text (was a separate bottom bar): message, tool, selection
-        // count, cursor position. Compact widths keep only the document
-        // controls so nothing overflows.
+        // Canvas footer holds steady document/view toggles only — live status
+        // and cursor coordinates live in the global bottom status bar below
+        // Properties so hovering never shifts Grid/Rulers/Snap.
         if compact {
             ui.label(
                 RichText::new(app.doc().optimize.format.as_str())
@@ -640,31 +726,6 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     .small()
                     .color(p.text_dim),
             );
-            ui.separator();
-            ui.label(RichText::new(app.status.clone()).small())
-                .on_hover_text(app.status.clone());
-            ui.separator();
-            ui.label(
-                RichText::new(format!("Tool: {}", app.tool.name()))
-                    .small()
-                    .color(p.text_dim),
-            );
-            if !app.selected_set.is_empty() {
-                ui.separator();
-                ui.label(
-                    RichText::new(format!("Selected: {}", app.selected_set.len()))
-                        .small()
-                        .color(p.selection),
-                );
-            }
-            if let Some(pos) = app.cursor_doc_pos {
-                ui.separator();
-                ui.label(
-                    RichText::new(format!("X: {:.0}, Y: {:.0}", pos.x, pos.y))
-                        .small()
-                        .color(p.text_dim),
-                );
-            }
             ui.separator();
         }
         let snap_on = app.snap_to_guides || app.snap_to_objects || app.snap_to_grid;

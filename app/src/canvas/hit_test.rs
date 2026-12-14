@@ -6,11 +6,12 @@ use crate::app::FireCraft;
 use crate::doc::{GradientFill, Obj, Shape};
 use eframe::egui::{Rect, Vec2};
 
-/// The editable endpoint selected by the Gradient or Pointer tool.
+/// The editable endpoint (or connecting bar) selected by the Gradient or Pointer tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GradientHandle {
     Start,
     End,
+    Bar,
 }
 
 pub fn gradient_handle_positions(app: &FireCraft) -> Option<(Vec2, Vec2)> {
@@ -24,7 +25,8 @@ pub fn gradient_handle_positions(app: &FireCraft) -> Option<(Vec2, Vec2)> {
 
 pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<GradientHandle> {
     let (start, end) = gradient_handle_positions(app)?;
-    let tolerance = 8.0 / app.doc().zoom.max(0.1);
+    let zoom = app.doc().zoom.max(0.1);
+    let tolerance = 12.0 / zoom;
     let start_distance = (start - doc_pos).length();
     let end_distance = (end - doc_pos).length();
     let start_hit = start_distance <= tolerance;
@@ -34,7 +36,19 @@ pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<Gradie
         (true, true) => Some(GradientHandle::End),
         (true, false) => Some(GradientHandle::Start),
         (false, true) => Some(GradientHandle::End),
-        (false, false) => None,
+        (false, false) => {
+            // Also allow grabbing the gradient direction bar itself to shift the axis.
+            let ab = end - start;
+            let len_sq = ab.length_sq();
+            if len_sq > f32::EPSILON {
+                let t = ((doc_pos - start).dot(ab) / len_sq).clamp(0.0, 1.0);
+                let proj = start + ab * t;
+                if (doc_pos - proj).length() <= 7.0 / zoom {
+                    return Some(GradientHandle::Bar);
+                }
+            }
+            None
+        }
     }
 }
 

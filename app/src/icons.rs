@@ -45,6 +45,7 @@ pub enum Icon {
     Scale,
     Marquee,
     Lasso,
+    PolygonLasso,
     Wand,
     Crop,
     Hand,
@@ -186,11 +187,24 @@ fn arc_points(center: Pos2, radius: f32, start: f32, end: f32, steps: usize) -> 
         .collect()
 }
 
-/// Draws `icon` inside `rect` (a square button face).
-/// The hand-drawn legacy set is the primary renderer: thin monochrome line
-/// icons in the CS6 spirit. (The filled Phosphor glyphs read as heavy
-/// clipart next to Fireworks' fine line work, so they are no longer used.)
+/// Draws `icon` inside `rect` (a square button face), using the bundled
+/// Phosphor Regular icon font for uniform stroke weight, sizing, and alignment.
 pub fn draw(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
+    if let Some(glyph) = phosphor::glyph(icon) {
+        let icon_rect = rect.shrink(2.5);
+        let size = icon_rect.width().min(icon_rect.height());
+        painter.text(
+            icon_rect.center(),
+            egui::Align2::CENTER_CENTER,
+            glyph,
+            egui::FontId::new(
+                size * 1.08,
+                egui::FontFamily::Name(PHOSPHOR_FONT_FAMILY.into()),
+            ),
+            color,
+        );
+        return;
+    }
     draw_legacy(painter, rect, icon, color, width);
 }
 
@@ -582,25 +596,50 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             painter.rect_filled(mr.shrink(3.5), 0.0, accent_blue.gamma_multiply(0.18));
         }
         Icon::Lasso => {
-            painter.add(egui::Shape::ellipse_filled(
-                pos2(cx, cy - u * 0.16),
-                Vec2::new(u * 0.72, u * 0.50),
-                accent_blue.gamma_multiply(0.14),
-            ));
-            painter.add(egui::Shape::ellipse_stroke(
-                pos2(cx, cy - u * 0.16),
-                Vec2::new(u * 0.72, u * 0.50),
-                st,
-            ));
-            // Knot + rope tail
-            painter.circle_filled(pos2(cx - u * 0.15, cy + u * 0.34), 2.0, accent);
-            painter.line_segment(
-                [
-                    pos2(cx - u * 0.15, cy + u * 0.34),
-                    pos2(cx - u * 0.45, cy + u * 0.85),
+            // Fireworks-style tilted oval lasso loop + knot + dangling rope tail.
+            let loop_pts: Vec<Pos2> = (0..24)
+                .map(|i| {
+                    let a = i as f32 / 24.0 * std::f32::consts::TAU;
+                    let lx = a.cos() * u * 0.72;
+                    let ly = a.sin() * u * 0.44;
+                    // Slight -20 deg tilt
+                    let rx = lx * 0.94 + ly * 0.34;
+                    let ry = -lx * 0.34 + ly * 0.94;
+                    pos2(cx + rx + u * 0.06, cy + ry - u * 0.14)
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(loop_pts, st));
+            let knot = pos2(cx - u * 0.36, cy + u * 0.28);
+            painter.circle_stroke(knot, 1.8, st);
+            painter.add(egui::Shape::line(
+                vec![
+                    knot,
+                    pos2(cx - u * 0.24, cy + u * 0.62),
+                    pos2(cx - u * 0.46, cy + u * 0.88),
                 ],
                 st,
-            );
+            ));
+        }
+        Icon::PolygonLasso => {
+            // Fireworks-style angular polygon lasso + knot + dangling rope tail.
+            let poly = vec![
+                pos2(cx - u * 0.68, cy - u * 0.56),
+                pos2(cx + u * 0.08, cy - u * 0.16),
+                pos2(cx + u * 0.72, cy - u * 0.62),
+                pos2(cx + u * 0.64, cy + u * 0.28),
+                pos2(cx - u * 0.36, cy + u * 0.32),
+            ];
+            painter.add(egui::Shape::closed_line(poly, st));
+            let knot = pos2(cx - u * 0.36, cy + u * 0.32);
+            painter.circle_stroke(knot, 1.8, st);
+            painter.add(egui::Shape::line(
+                vec![
+                    knot,
+                    pos2(cx - u * 0.24, cy + u * 0.64),
+                    pos2(cx - u * 0.46, cy + u * 0.88),
+                ],
+                st,
+            ));
         }
         Icon::Wand => {
             // Diagonal wand with a 4-point sparkle star at the tip.
