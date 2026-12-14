@@ -976,6 +976,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             let mut changed = false;
                             match smart.kind {
                                 crate::doc::AutoShapeKind::RoundedRect
+                                | crate::doc::AutoShapeKind::BeveledRect
                                 | crate::doc::AutoShapeKind::ChamferRect => {
                                     let max_r = smart.half_size.x.min(smart.half_size.y).max(1.0);
                                     ui.label(RichText::new("Corner:").small().color(p.text_dim));
@@ -984,6 +985,22 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             egui::Slider::new(&mut smart.param1, 0.0..=max_r)
                                                 .suffix(" px"),
                                         )
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::ArrowLine
+                                | crate::doc::AutoShapeKind::MeasureTool => {
+                                    ui.label(RichText::new("Size:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(
+                                            egui::Slider::new(&mut smart.param1, 4.0..=48.0)
+                                                .suffix(" px"),
+                                        )
+                                        .changed();
+                                }
+                                crate::doc::AutoShapeKind::ConnectorLine => {
+                                    ui.label(RichText::new("Bend:").small().color(p.text_dim));
+                                    changed |= ui
+                                        .add(egui::Slider::new(&mut smart.param1, 0.1..=0.9))
                                         .changed();
                                 }
                                 crate::doc::AutoShapeKind::Star

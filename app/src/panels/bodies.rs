@@ -1369,7 +1369,11 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                                 let short_label = match kind {
                                     AutoShapeKind::RoundedRect => "Rounded",
+                                    AutoShapeKind::BeveledRect => "Beveled",
                                     AutoShapeKind::ChamferRect => "Chamfer",
+                                    AutoShapeKind::ArrowLine => "Arrow Line",
+                                    AutoShapeKind::ConnectorLine => "Connector",
+                                    AutoShapeKind::MeasureTool => "Measure",
                                     AutoShapeKind::Polygon => "Polygon",
                                     AutoShapeKind::Callout => "Callout",
                                     AutoShapeKind::Gear => "Gear",
@@ -1850,7 +1854,7 @@ pub(super) fn css_properties_tab(ui: &mut Ui, app: &mut FireCraft) {
     library_panel(ui, app);
 }
 
-fn draw_auto_shape_preview(
+pub(super) fn draw_auto_shape_preview(
     painter: &egui::Painter,
     rect: Rect,
     kind: AutoShapeKind,
@@ -1866,7 +1870,7 @@ fn draw_auto_shape_preview(
             painter.rect_filled(rect.shrink(1.0), 4.0, fill_soft);
             painter.rect_stroke(rect.shrink(1.0), 4.0, st, egui::StrokeKind::Middle);
         }
-        AutoShapeKind::ChamferRect => {
+        AutoShapeKind::ChamferRect | AutoShapeKind::BeveledRect => {
             let b = rect.shrink(1.0);
             let ch = 4.5;
             let pts = vec![
@@ -1991,6 +1995,31 @@ fn draw_auto_shape_preview(
                 pos2(c.x - t, c.y - t),
             ];
             painter.add(egui::Shape::closed_line(pts, st));
+        }
+        AutoShapeKind::ArrowLine => {
+            let b = rect.shrink(2.0);
+            let tip = pos2(b.right(), c.y);
+            painter.line_segment([pos2(b.left(), c.y), tip], st);
+            painter.line_segment([tip, pos2(tip.x - 5.0, c.y - 4.0)], st);
+            painter.line_segment([tip, pos2(tip.x - 5.0, c.y + 4.0)], st);
+        }
+        AutoShapeKind::ConnectorLine => {
+            let b = rect.shrink(2.0);
+            painter.add(egui::Shape::line(
+                vec![
+                    b.left_top(),
+                    pos2(c.x, b.top()),
+                    pos2(c.x, b.bottom()),
+                    b.right_bottom(),
+                ],
+                st,
+            ));
+        }
+        AutoShapeKind::MeasureTool => {
+            let b = rect.shrink(2.0);
+            painter.line_segment([pos2(b.left(), c.y), pos2(b.right(), c.y)], st);
+            painter.line_segment([pos2(b.left(), c.y - 4.5), pos2(b.left(), c.y + 4.5)], st);
+            painter.line_segment([pos2(b.right(), c.y - 4.5), pos2(b.right(), c.y + 4.5)], st);
         }
     }
 }

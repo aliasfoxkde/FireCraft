@@ -7,9 +7,13 @@ use super::{Obj, PathHandles, behavior::WebBehavior, pixels::CowPixels};
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum AutoShapeKind {
     RoundedRect,
+    BeveledRect,
     Star,
     Polygon,
     Arrow,
+    ArrowLine,
+    ConnectorLine,
+    MeasureTool,
     Callout,
     Pie,
     Donut,
@@ -21,27 +25,52 @@ pub enum AutoShapeKind {
 }
 
 impl AutoShapeKind {
-    pub const ALL: [AutoShapeKind; 12] = [
-        AutoShapeKind::RoundedRect,
-        AutoShapeKind::Star,
-        AutoShapeKind::Polygon,
+    pub const ALL: [AutoShapeKind; 16] = [
         AutoShapeKind::Arrow,
-        AutoShapeKind::Callout,
-        AutoShapeKind::Pie,
-        AutoShapeKind::Donut,
-        AutoShapeKind::Spiral,
-        AutoShapeKind::Gear,
+        AutoShapeKind::ArrowLine,
+        AutoShapeKind::BeveledRect,
         AutoShapeKind::ChamferRect,
+        AutoShapeKind::ConnectorLine,
+        AutoShapeKind::Donut,
         AutoShapeKind::LShape,
+        AutoShapeKind::MeasureTool,
+        AutoShapeKind::Pie,
+        AutoShapeKind::RoundedRect,
+        AutoShapeKind::Polygon,
+        AutoShapeKind::Spiral,
+        AutoShapeKind::Star,
+        AutoShapeKind::Callout,
+        AutoShapeKind::Gear,
         AutoShapeKind::Cross,
+    ];
+
+    /// Exact Fireworks CS6 Shapes flyout order (alphabetical below Rectangle/Ellipse/Polygon).
+    pub const CS6_FLYOUT: [AutoShapeKind; 13] = [
+        AutoShapeKind::Arrow,
+        AutoShapeKind::ArrowLine,
+        AutoShapeKind::BeveledRect,
+        AutoShapeKind::ChamferRect,
+        AutoShapeKind::ConnectorLine,
+        AutoShapeKind::Donut,
+        AutoShapeKind::LShape,
+        AutoShapeKind::MeasureTool,
+        AutoShapeKind::Pie,
+        AutoShapeKind::RoundedRect,
+        AutoShapeKind::Polygon,
+        AutoShapeKind::Spiral,
+        AutoShapeKind::Star,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
             AutoShapeKind::RoundedRect => "Rounded Rectangle",
+            AutoShapeKind::BeveledRect => "Beveled Rectangle",
             AutoShapeKind::Star => "Star",
             AutoShapeKind::Polygon => "Smart Polygon",
             AutoShapeKind::Arrow => "Arrow",
+            AutoShapeKind::ArrowLine => "Arrow Line",
+            AutoShapeKind::ConnectorLine => "Connector Line",
+            AutoShapeKind::MeasureTool => "Measure Tool",
             AutoShapeKind::Callout => "Talk Bubble",
             AutoShapeKind::Pie => "Pie",
             AutoShapeKind::Donut => "Doughnut",
@@ -75,11 +104,32 @@ impl SmartShapeParams {
                 param1: 16.0,
                 param2: 0.0,
             },
-            AutoShapeKind::ChamferRect => Self {
+            AutoShapeKind::ChamferRect | AutoShapeKind::BeveledRect => Self {
                 kind,
                 center,
                 half_size: Vec2::new(70.0, 45.0),
                 param1: 18.0,
+                param2: 0.0,
+            },
+            AutoShapeKind::ArrowLine => Self {
+                kind,
+                center,
+                half_size: Vec2::new(72.0, 14.0),
+                param1: 18.0,
+                param2: 0.0,
+            },
+            AutoShapeKind::ConnectorLine => Self {
+                kind,
+                center,
+                half_size: Vec2::new(68.0, 40.0),
+                param1: 0.5,
+                param2: 0.0,
+            },
+            AutoShapeKind::MeasureTool => Self {
+                kind,
+                center,
+                half_size: Vec2::new(74.0, 14.0),
+                param1: 12.0,
                 param2: 0.0,
             },
             AutoShapeKind::Star => Self {
@@ -156,9 +206,21 @@ impl SmartShapeParams {
                 let r = self.param1.clamp(4.0, hs.x.min(hs.y));
                 Vec2::new(c.x - hs.x + r, c.y - hs.y + 10.0)
             }
-            AutoShapeKind::ChamferRect => {
+            AutoShapeKind::ChamferRect | AutoShapeKind::BeveledRect => {
                 let ch = self.param1.clamp(4.0, hs.x.min(hs.y));
                 Vec2::new(c.x - hs.x + ch, c.y - hs.y)
+            }
+            AutoShapeKind::ArrowLine => {
+                let head = self.param1.clamp(6.0, hs.x);
+                Vec2::new(c.x + hs.x - head, c.y - head * 0.5)
+            }
+            AutoShapeKind::ConnectorLine => {
+                let mid_x = c.x - hs.x + (hs.x * 2.0) * self.param1.clamp(0.1, 0.9);
+                Vec2::new(mid_x, c.y)
+            }
+            AutoShapeKind::MeasureTool => {
+                let tick = self.param1.clamp(4.0, 36.0);
+                Vec2::new(c.x - hs.x, c.y - tick)
             }
             AutoShapeKind::Star | AutoShapeKind::Polygon | AutoShapeKind::Gear => {
                 let sides = (self.param2.round() as u32).max(3);
@@ -202,10 +264,22 @@ impl SmartShapeParams {
                 self.param1 = (doc_pos.x - (c.x - hs.x)).clamp(0.0, max_r);
                 format!("Corner Radius: {:.0} px", self.param1)
             }
-            AutoShapeKind::ChamferRect => {
+            AutoShapeKind::ChamferRect | AutoShapeKind::BeveledRect => {
                 let max_ch = hs.x.min(hs.y).max(1.0);
                 self.param1 = (doc_pos.x - (c.x - hs.x)).clamp(0.0, max_ch);
-                format!("Chamfer: {:.0} px", self.param1)
+                format!("Bevel / Chamfer: {:.0} px", self.param1)
+            }
+            AutoShapeKind::ArrowLine => {
+                self.param1 = (c.x + hs.x - doc_pos.x).clamp(6.0, hs.x);
+                format!("Arrowhead Size: {:.0} px", self.param1)
+            }
+            AutoShapeKind::ConnectorLine => {
+                self.param1 = ((doc_pos.x - (c.x - hs.x)) / (hs.x * 2.0).max(1.0)).clamp(0.1, 0.9);
+                format!("Connector Bend: {:.0}%", self.param1 * 100.0)
+            }
+            AutoShapeKind::MeasureTool => {
+                self.param1 = (c.y - doc_pos.y).abs().clamp(4.0, 36.0);
+                format!("Measure Tick: {:.0} px", self.param1)
             }
             AutoShapeKind::Star | AutoShapeKind::Polygon | AutoShapeKind::Gear => {
                 let dist = (doc_pos - c).length();
@@ -272,7 +346,7 @@ impl SmartShapeParams {
                 corner_radius: self.param1,
                 filled: true,
             },
-            AutoShapeKind::ChamferRect => {
+            AutoShapeKind::ChamferRect | AutoShapeKind::BeveledRect => {
                 let ch = self.param1.clamp(0.0, hs.x.min(hs.y));
                 let lo = c - hs;
                 let hi = c + hs;
@@ -420,6 +494,50 @@ impl SmartShapeParams {
                         Vec2::new(lo.x, hi.y),
                     ],
                     closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::ArrowLine => {
+                let head = self.param1.clamp(6.0, hs.x);
+                let wing = (head * 0.55).max(4.0);
+                let tip = Vec2::new(c.x + hs.x, c.y);
+                let tail = Vec2::new(c.x - hs.x, c.y);
+                Shape::Path {
+                    points: vec![
+                        tail,
+                        tip,
+                        Vec2::new(tip.x - head, tip.y - wing),
+                        tip,
+                        Vec2::new(tip.x - head, tip.y + wing),
+                    ],
+                    closed: false,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::ConnectorLine => {
+                let lo = c - hs;
+                let hi = c + hs;
+                let mid_x = lo.x + (hi.x - lo.x) * self.param1.clamp(0.1, 0.9);
+                Shape::Path {
+                    points: vec![lo, Vec2::new(mid_x, lo.y), Vec2::new(mid_x, hi.y), hi],
+                    closed: false,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::MeasureTool => {
+                let tick = self.param1.clamp(4.0, 36.0);
+                let lx = c.x - hs.x;
+                let rx = c.x + hs.x;
+                Shape::Path {
+                    points: vec![
+                        Vec2::new(lx, c.y - tick),
+                        Vec2::new(lx, c.y + tick),
+                        Vec2::new(lx, c.y),
+                        Vec2::new(rx, c.y),
+                        Vec2::new(rx, c.y - tick),
+                        Vec2::new(rx, c.y + tick),
+                    ],
+                    closed: false,
                     handles: vec![],
                 }
             }

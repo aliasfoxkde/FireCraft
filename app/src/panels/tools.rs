@@ -189,13 +189,21 @@ static SECTIONS: &[ToolSection] = &[
                 )],
             },
             ToolGroup {
-                name: "Auto Shapes",
+                name: "Shapes",
                 members: &[
-                    spec(icons::Icon::Rectangle, Tool::Rectangle, "Rectangle (U)"),
-                    spec(icons::Icon::Rounded, Tool::RoundedRect, "Rounded Rectangle"),
-                    spec(icons::Icon::Ellipse, Tool::Ellipse, "Ellipse"),
-                    spec(icons::Icon::Polygon, Tool::Polygon, "Polygon Auto Shape"),
-                    spec(icons::Icon::Star, Tool::Star, "Star Auto Shape"),
+                    spec(
+                        icons::Icon::Rectangle,
+                        Tool::Rectangle,
+                        "Rectangle tool (U)",
+                    ),
+                    spec(icons::Icon::Ellipse, Tool::Ellipse, "Ellipse tool (U)"),
+                    spec(icons::Icon::Polygon, Tool::Polygon, "Polygon tool (U)"),
+                    spec(
+                        icons::Icon::Rounded,
+                        Tool::RoundedRect,
+                        "Rounded Rectangle (U)",
+                    ),
+                    spec(icons::Icon::Star, Tool::Star, "Star (U)"),
                 ],
             },
             ToolGroup {
@@ -1174,6 +1182,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
     };
     let p = app.palette;
     let mut chosen = None;
+    let mut chosen_smart_shape: Option<crate::doc::AutoShapeKind> = None;
     let mut close = false;
     let area = egui::Area::new(ui.make_persistent_id("tool_group_flyout"))
         .order(egui::Order::Tooltip)
@@ -1251,9 +1260,66 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                             chosen = Some(spec.tool);
                         }
                     }
+                    // In the CS6 "Shapes" flyout, list all 13 Fireworks CS6 smart shapes
+                    // below a clean divider so every shape in the reference menu is 1 click away.
+                    if group.name == "Shapes" {
+                        let (sep_r, _) =
+                            ui.allocate_exact_size(Vec2::new(fly_w, 6.0), Sense::hover());
+                        let sy = sep_r.center().y.round() + 0.5;
+                        ui.painter().line_segment(
+                            [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
+                            Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
+                        );
+                        for kind in crate::doc::AutoShapeKind::CS6_FLYOUT {
+                            let (row_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                            let painter = ui.painter();
+                            if resp.hovered() {
+                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                                painter.rect_stroke(
+                                    row_r,
+                                    0.0,
+                                    Stroke::new(1.0, p.selection),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let icon_rect = Rect::from_min_size(
+                                pos2(row_r.left() + 5.0, row_r.top() + 3.0),
+                                Vec2::splat(16.0),
+                            );
+                            let fg = if resp.hovered() {
+                                Color32::WHITE
+                            } else {
+                                p.text
+                            };
+                            super::bodies::draw_auto_shape_preview(
+                                painter,
+                                icon_rect,
+                                kind,
+                                fg.gamma_multiply(0.28),
+                                fg,
+                            );
+                            painter.text(
+                                pos2(icon_rect.right() + 7.0, row_r.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                kind.label(),
+                                egui::FontId::proportional(11.0),
+                                fg,
+                            );
+                            if resp
+                                .on_hover_text(format!("Insert {} parametric shape", kind.label()))
+                                .clicked()
+                            {
+                                chosen_smart_shape = Some(kind);
+                            }
+                        }
+                    }
                 });
         });
-    if let Some(tool) = chosen {
+    if let Some(kind) = chosen_smart_shape {
+        app.insert_auto_shape(kind);
+        close = true;
+    } else if let Some(tool) = chosen {
         app.set_tool(tool);
         app.status = format!("{} selected from {} group", tool.name(), group.name);
         close = true;
@@ -1995,8 +2061,8 @@ mod tests {
     fn auto_shapes_group_exposes_the_dynamic_shape_tools() {
         let group = all_groups()
             .into_iter()
-            .find(|group| group.name == "Auto Shapes")
-            .expect("Auto Shapes group");
+            .find(|group| group.name == "Shapes")
+            .expect("Shapes group");
         for tool in [
             Tool::Rectangle,
             Tool::RoundedRect,
