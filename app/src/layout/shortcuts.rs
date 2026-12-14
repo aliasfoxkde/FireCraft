@@ -896,6 +896,23 @@ mod tests {
     }
 
     #[test]
+    fn catalog_verbs_and_defaults_are_unique() {
+        let catalog = rebindable_shortcuts();
+        let mut verbs: Vec<String> = catalog
+            .iter()
+            .map(|(_, verb, _)| format!("{verb:?}"))
+            .collect();
+        let mut combos: Vec<String> = catalog.iter().map(|(_, _, combo)| combo.label()).collect();
+        let count = catalog.len();
+        verbs.sort();
+        verbs.dedup();
+        combos.sort();
+        combos.dedup();
+        assert_eq!(verbs.len(), count, "each rebindable verb is distinct");
+        assert_eq!(combos.len(), count, "no two verbs share a default combo");
+    }
+
+    #[test]
     fn overrides_round_trip_through_export_and_import() {
         let mut overrides = ShortcutOverrides::default();
         let (_, verb, default) = rebindable_shortcuts()[0].clone();
