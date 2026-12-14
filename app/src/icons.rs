@@ -101,6 +101,9 @@ pub enum Icon {
     SquareHalf,
     DropSlash,
     CornersOut,
+    AiChat,
+    AiMemory,
+    AiImage,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -224,6 +227,43 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
     match icon {
         Icon::Swap | Icon::SquareHalf | Icon::DropSlash | Icon::CornersOut => {
             extra::draw_legacy(painter, rect, icon, color, width);
+        }
+        Icon::AiChat => {
+            let bubble = Rect::from_center_size(
+                pos2(cx, cy - u * 0.1),
+                Vec2::new(s * 0.82, s * 0.62),
+            );
+            painter.rect_stroke(bubble, 2.0, st, egui::StrokeKind::Inside);
+            painter.line_segment(
+                [
+                    pos2(bubble.left() + u * 0.35, bubble.bottom()),
+                    pos2(bubble.left() + u * 0.12, cy + u * 0.78),
+                ],
+                st,
+            );
+        }
+        Icon::AiMemory => {
+            let chip = Rect::from_center_size(r.center(), Vec2::splat(s * 0.56));
+            painter.rect_stroke(chip, 1.0, st, egui::StrokeKind::Inside);
+            painter.circle_filled(r.center(), 1.6, color);
+        }
+        Icon::AiImage => {
+            let frame = Rect::from_center_size(r.center(), Vec2::new(s * 0.82, s * 0.7));
+            painter.rect_stroke(frame, 1.0, st, egui::StrokeKind::Inside);
+            painter.line_segment(
+                [
+                    pos2(frame.left() + 2.0, frame.bottom() - 2.0),
+                    pos2(cx, cy),
+                ],
+                st,
+            );
+            painter.line_segment(
+                [
+                    pos2(cx, cy),
+                    pos2(frame.right() - 2.0, frame.bottom() - 2.0),
+                ],
+                st,
+            );
         }
         Icon::New => {
             // CS6 crisp page with folded dog-ear & amber '+' badge

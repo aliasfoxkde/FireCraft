@@ -2944,16 +2944,46 @@ impl FireCraft {
     }
 
     /// Add one Pen anchor. Clicking the first anchor closes a path with at least three nodes.
-    pub fn pen_add_node(&mut self, doc_pos: Vec2) {
-        // Canvas clicks reach this method directly; snap here as the single Pen placement seam
-        // so the normal pointer dispatcher and accessibility/test callers behave identically.
-        let doc_pos = self.snap_pos(doc_pos);
-        let tol = 8.0 / self.doc().zoom.max(0.1);
-        if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - doc_pos).length() <= tol {
+    pub fn pen_add_node(&mut self, raw_pos: Vec2) {
+        // Check close-to-first-node BEFORE general snapping so grid/guide snaps
+        // never pull the pointer away from the starting anchor.
+        let zoom = self.doc().zoom.max(0.1);
+        let close_tol = 14.0 / zoom;
+        if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - raw_pos).length() <= close_tol {
             self.finish_pen_path(true);
             return;
         }
-        let dup_tol = 2.0 / self.doc().zoom.max(0.1);
+        // Snap to existing pen anchors' X/Y axes for crisp orthogonal edges,
+        // then apply general grid/guide/object snapping.
+        let mut doc_pos = self.snap_pos(raw_pos);
+        let axis_tol = 8.0 / zoom;
+        let mut best_dx = axis_tol;
+        let mut best_dy = axis_tol;
+        let mut snap_x = None;
+        let mut snap_y = None;
+        for &node in &self.pen_nodes {
+            let dx = (node.x - raw_pos.x).abs();
+            if dx < best_dx {
+                best_dx = dx;
+                snap_x = Some(node.x);
+            }
+            let dy = (node.y - raw_pos.y).abs();
+            if dy < best_dy {
+                best_dy = dy;
+                snap_y = Some(node.y);
+            }
+        }
+        if let Some(x) = snap_x {
+            doc_pos.x = x;
+        }
+        if let Some(y) = snap_y {
+            doc_pos.y = y;
+        }
+        if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - doc_pos).length() <= close_tol {
+            self.finish_pen_path(true);
+            return;
+        }
+        let dup_tol = 2.0 / zoom;
         if self
             .pen_nodes
             .last()
@@ -2964,13 +2994,27 @@ impl FireCraft {
         self.pen_nodes.push(doc_pos);
         self.pen_handles.push(PathHandles::default());
         self.status = if self.pen_nodes.len() == 1 {
-            "Pen: click to place the next point · double-click or Enter to finish · click the first point to close".to_string()
+            "Pen: click to place the next point · Ctrl+Z undoes last point · click first point to close".to_string()
         } else {
             format!(
-                "Pen: {} points · double-click/Enter to finish",
+                "Pen: {} points · Ctrl+Z to undo point · click first point to close",
                 self.pen_nodes.len()
             )
         };
+    }
+
+    /// Undo only the most recently placed Pen anchor instead of undoing the
+    /// prior document commit (matching Fireworks CS6).
+    pub fn pen_undo_last_node(&mut self) {
+        if self.pen_nodes.pop().is_some() {
+            let _ = self.pen_handles.pop();
+            self.pen_drag_anchor = None;
+            self.status = if self.pen_nodes.is_empty() {
+                "Pen path cleared".to_string()
+            } else {
+                format!("Pen: undid last point ({} remaining)", self.pen_nodes.len())
+            };
+        }
     }
 
     /// Update the symmetric control handles for the anchor being created by a Pen drag.

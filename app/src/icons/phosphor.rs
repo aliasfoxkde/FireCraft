@@ -72,5 +72,8 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::SquareHalf => "\u{E462}",
         Icon::DropSlash => "\u{E954}",
         Icon::CornersOut => "\u{E1D0}",
+        Icon::AiChat => "\u{E176}",
+        Icon::AiMemory => "\u{E610}",
+        Icon::AiImage => "\u{E2C2}",
     })
 }

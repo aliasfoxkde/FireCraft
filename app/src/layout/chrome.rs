@@ -567,10 +567,10 @@ fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Fireworks CS6 bottom dock: context-sensitive Property Inspector, Symbol Properties & Intelligence.
     const TABS: &[&str] = &[
-        "◊ Properties",
+        "Properties",
         "Symbol Properties",
         "Extensions",
-        "✦ Intelligence",
+        "Intelligence",
     ];
     let mut tab = app.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;

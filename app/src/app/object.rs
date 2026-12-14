@@ -678,7 +678,7 @@ impl FireCraft {
 
         let mut failure: Option<String> = None;
         if op == "join" {
-            let (joined, joined_handles) = Self::join_contours_with_handles(
+            let (mut joined, mut joined_handles) = Self::join_contours_with_handles(
                 indices
                     .iter()
                     .map(|&idx| Self::obj_to_path_with_handles(&objs[idx]))
@@ -687,12 +687,20 @@ impl FireCraft {
             if joined.len() < 2 {
                 failure = Some("Join needs at least one path with two points".to_string());
             } else {
+                let endpoints_meet = joined.len() >= 3
+                    && (joined[0] - joined[joined.len() - 1]).length() <= 10.0;
+                if endpoints_meet {
+                    joined.pop();
+                    if joined_handles.len() > joined.len() {
+                        joined_handles.pop();
+                    }
+                }
                 let has_nonzero_handle = joined_handles
                     .iter()
                     .any(|h| h.incoming != Vec2::ZERO || h.outgoing != Vec2::ZERO);
                 objs[first_idx].kind = Shape::Path {
                     points: joined,
-                    closed: false,
+                    closed: endpoints_meet,
                     handles: if has_nonzero_handle {
                         joined_handles
                     } else {
@@ -1164,15 +1172,26 @@ impl FireCraft {
     }
 
     pub fn split_selected_path(&mut self) {
+        let Some(first_idx) = self.selected else {
+            self.status = "Select a path or vector shape to split".to_string();
+            return;
+        };
+        // Convert vector primitives (Rect, Ellipse, Polygon) to a Path first so
+        // Split Paths works on any selected vector object.
+        if let Some(obj) = self.selected_object()
+            && !matches!(obj.kind, Shape::Path { .. })
+        {
+            self.convert_selected_to_path();
+        }
         let Some(obj) = self.selected_object() else {
             return;
         };
         if let Shape::Path {
             points, handles, ..
         } = &obj.kind
-            && points.len() >= 4
+            && points.len() >= 3
         {
-            self.push_undo("Knife Split Path");
+            self.push_undo("Split Path");
             let mid = points.len() / 2;
             let first_half = points[..=mid].to_vec();
             let second_half = points[mid..].to_vec();
@@ -1192,8 +1211,12 @@ impl FireCraft {
                 handles: second_handles,
             };
             second_obj.name = "Split Path".to_string();
-            self.push_object(second_obj);
+            let second_idx = self.push_object(second_obj);
+            self.selected = Some(first_idx);
+            self.selected_set = vec![first_idx, second_idx];
             self.status = "Split path into two contiguous contours".to_string();
+        } else {
+            self.status = "Split Path needs a path with at least 3 anchors".to_string();
         }
     }
 

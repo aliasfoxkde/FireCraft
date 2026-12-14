@@ -120,6 +120,7 @@ pub fn hit_test_path_control_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(u
 
 pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
     let doc = app.doc();
+    let zoom = doc.zoom.max(0.1);
     for (li, layer) in doc.page().layers.iter().enumerate().rev() {
         if !layer.visible || layer.locked {
             continue;
@@ -131,7 +132,7 @@ pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
             if !obj.visible || obj.locked {
                 continue;
             }
-            if hit_obj(obj, p) {
+            if hit_obj_with_zoom(obj, p, zoom) {
                 return Some((li, oi));
             }
         }
@@ -140,6 +141,11 @@ pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
 }
 
 pub(crate) fn hit_obj(obj: &Obj, p: Vec2) -> bool {
+    hit_obj_with_zoom(obj, p, 1.0)
+}
+
+fn hit_obj_with_zoom(obj: &Obj, p: Vec2, zoom: f32) -> bool {
+    let stroke_tol = (8.0 / zoom.max(0.1)).max(obj.width * 0.5 + 3.0);
     match &obj.kind {
         Shape::Rect { min, max, .. }
         | Shape::Gradient { min, max, .. }
@@ -160,11 +166,11 @@ pub(crate) fn hit_obj(obj: &Obj, p: Vec2) -> bool {
             let dir = *b - *a;
             let len2 = dir.length_sq();
             if len2 <= f32::EPSILON {
-                return (*a - p).length() < 6.0;
+                return (*a - p).length() <= stroke_tol;
             }
             let t = ((p - *a).dot(dir) / len2).clamp(0.0, 1.0);
             let proj = *a + dir * t;
-            (proj - p).length() < 6.0
+            (proj - p).length() <= stroke_tol
         }
         Shape::Path {
             points,
@@ -174,10 +180,6 @@ pub(crate) fn hit_obj(obj: &Obj, p: Vec2) -> bool {
             let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.5);
             if *closed
                 && (obj.fill.is_some_and(|color| color.a() > 0) || obj.gradient.is_some())
-                && obj
-                    .path_triangulation_cache
-                    .triangulate(&path_points)
-                    .is_some()
                 && super::point_in_polygon(&path_points, p)
             {
                 return true;
@@ -197,7 +199,7 @@ pub(crate) fn hit_obj(obj: &Obj, p: Vec2) -> bool {
                 }
                 let t = ((p - a).dot(dir) / len2).clamp(0.0, 1.0);
                 let proj = a + dir * t;
-                if (proj - p).length() < 6.0 {
+                if (proj - p).length() <= stroke_tol {
                     return true;
                 }
             }

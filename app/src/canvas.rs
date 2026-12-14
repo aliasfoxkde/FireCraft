@@ -771,10 +771,25 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .collect();
             painter.add(egui::Shape::line(pts, Stroke::new(1.2, app.palette.accent)));
         }
+        let close_ready = app.pen_nodes.len() >= 3
+            && app
+                .cursor_doc_pos
+                .is_some_and(|c| (app.pen_nodes[0] - c).length() <= 14.0 / zoom.max(0.1));
         for (i, point) in app.pen_nodes.iter().enumerate() {
             let sp = to_screen(origin, zoom, *point);
+            if i == 0 && close_ready {
+                painter.circle_stroke(sp, 8.0, Stroke::new(1.6, app.palette.selection));
+            }
             let r = Rect::from_center_size(sp, Vec2::splat(if i == 0 { 7.0 } else { 5.0 }));
-            painter.rect_filled(r, 1.0, app.palette.accent);
+            painter.rect_filled(
+                r,
+                1.0,
+                if i == 0 && close_ready {
+                    app.palette.selection
+                } else {
+                    app.palette.accent
+                },
+            );
             painter.rect_stroke(
                 r,
                 1.0,
@@ -3233,12 +3248,17 @@ fn draw_obj(
                         }
                         Shape::Path {
                             points,
-                            closed: true,
+                            closed,
                             handles,
                         } => {
-                            let flat = crate::geometry::flatten_path(points, handles, true, 1.5);
-                            if flat.len() >= 3 {
-                                for i in 0..flat.len() {
+                            let flat = crate::geometry::flatten_path(points, handles, *closed, 1.5);
+                            let seg_count = if *closed {
+                                flat.len()
+                            } else {
+                                flat.len().saturating_sub(1)
+                            };
+                            if flat.len() >= 2 {
+                                for i in 0..seg_count {
                                     let v0 = to_screen(origin, zoom, flat[i]);
                                     let v1 = to_screen(origin, zoom, flat[(i + 1) % flat.len()]);
                                     let d = v1 - v0;
@@ -3247,6 +3267,7 @@ fn draw_obj(
                                 }
                             }
                         }
+                        Shape::Line { .. } => {}
                         _ => {
                             painter.line_segment(
                                 [base_rect.left_top(), base_rect.right_top()],
@@ -3658,11 +3679,11 @@ fn paint_inset_contour(
         }
         Shape::Path {
             points,
-            closed: true,
+            closed,
             handles,
         } => {
-            let flat = crate::geometry::flatten_path(points, handles, true, 1.0);
-            if flat.len() >= 3 {
+            let flat = crate::geometry::flatten_path(points, handles, *closed, 1.0);
+            if *closed && flat.len() >= 3 {
                 let c =
                     flat.iter().copied().fold(Vec2::ZERO, |acc, p| acc + p) / flat.len() as f32;
                 let inset_pts: Vec<Pos2> = flat
@@ -3676,8 +3697,12 @@ fn paint_inset_contour(
                     inset_pts,
                     Stroke::new(band_w, color),
                 ));
+            } else if flat.len() >= 2 {
+                let pts: Vec<Pos2> = flat.iter().map(|&pt| to_screen(origin, zoom, pt)).collect();
+                painter.add(egui::Shape::line(pts, Stroke::new(band_w, color)));
             }
         }
+        Shape::Line { .. } => {}
         _ => {
             painter.rect_stroke(
                 base_rect,

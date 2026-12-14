@@ -131,10 +131,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let mut right_outer_rect = None;
     let mut right_inner_rect = None;
     if app.show_right_dock && app.right_dock_zone == crate::app::ToolsDockMode::Right {
-        let collapsed_w = if app.workspace_preset == "Iconic Mode" {
-            36.0
-        } else {
+        let collapsed_w = if app.workspace_preset == "Iconic Mode With Panel Names" {
             94.0
+        } else {
+            36.0
         };
         let resp = if app.right_dock_collapsed {
             egui::Panel::right("dock")
@@ -1716,7 +1716,7 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
         .map(|(i, _)| i)
         .collect();
     if collapsed_iconic {
-        let icon_only = app.workspace_preset == "Iconic Mode";
+        let icon_only = app.workspace_preset != "Iconic Mode With Panel Names";
         let mut flyout_anchor_y: Option<f32> = None;
         egui::ScrollArea::vertical()
             .id_salt(("dock_iconic_scroll", zone as u8))
