@@ -1873,8 +1873,7 @@ fn simplify_polyline(points: &[Vec2], closed: bool, tolerance: f32) -> Vec<Vec2>
                 .length_sq()
                 .total_cmp(&(**b - start).length_sq())
         })
-        .map(|(index, _)| index)
-        .unwrap_or(1);
+        .map_or(1, |(index, _)| index);
     if split == 0 || split == points.len() - 1 {
         return points.to_vec();
     }

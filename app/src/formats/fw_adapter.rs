@@ -92,9 +92,7 @@ pub enum DetectedFormat {
 
 /// Returns `true` when `bytes` is a valid PNG containing Fireworks private chunks (`mkTS`, etc.).
 pub fn is_fireworks_bytes(bytes: &[u8]) -> bool {
-    fwpng::chunk::parse_chunks(bytes)
-        .map(|chunks| fwpng::chunk::is_fireworks(&chunks))
-        .unwrap_or(false)
+    fwpng::chunk::parse_chunks(bytes).is_ok_and(|chunks| fwpng::chunk::is_fireworks(&chunks))
 }
 
 /// Inspects `name` and leading `bytes` to select the non-destructive format adapter.
@@ -300,12 +298,10 @@ fn convert_path(p: &PathObject) -> Obj {
             let anchor = Vec2::new(pt.anchor.x as f32, pt.anchor.y as f32);
             let incoming = pt
                 .primary
-                .map(|c| Vec2::new(c.x as f32, c.y as f32) - anchor)
-                .unwrap_or(Vec2::ZERO);
+                .map_or(Vec2::ZERO, |c| Vec2::new(c.x as f32, c.y as f32) - anchor);
             let outgoing = pt
                 .secondary
-                .map(|c| Vec2::new(c.x as f32, c.y as f32) - anchor)
-                .unwrap_or(Vec2::ZERO);
+                .map_or(Vec2::ZERO, |c| Vec2::new(c.x as f32, c.y as f32) - anchor);
             points.push(anchor);
             handles.push(PathHandles { incoming, outgoing });
         }
@@ -803,7 +799,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 crate::doc::HotspotShape::Circle => 1,
                 crate::doc::HotspotShape::Polygon => 2,
             },
-            fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+            fill_raw: obj.fill.map_or(0, color32_to_abgr),
             name: Some(obj.name.clone()),
             slice_type: if *is_hotspot { None } else { Some(0) },
             link: (!url.is_empty()).then(|| url.clone()),
@@ -853,8 +849,8 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 points: pts,
             }]);
             p.paint = Some(doc::model::PaintStyle {
-                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
-                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                stroke_raw: obj.stroke.map_or(0, color32_to_abgr),
+                fill_raw: obj.fill.map_or(0, color32_to_abgr),
                 fill: None,
             });
             p.name = Some(obj.name.clone());
@@ -887,8 +883,8 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 points: pts,
             }]);
             p.paint = Some(doc::model::PaintStyle {
-                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
-                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                stroke_raw: obj.stroke.map_or(0, color32_to_abgr),
+                fill_raw: obj.fill.map_or(0, color32_to_abgr),
                 fill: None,
             });
             p.name = Some(obj.name.clone());
@@ -958,8 +954,8 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 points: pts,
             }]);
             p.paint = Some(doc::model::PaintStyle {
-                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
-                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                stroke_raw: obj.stroke.map_or(0, color32_to_abgr),
+                fill_raw: obj.fill.map_or(0, color32_to_abgr),
                 fill: None,
             });
             p.name = Some(obj.name.clone());
@@ -990,7 +986,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 points: pts,
             }]);
             p.paint = Some(doc::model::PaintStyle {
-                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
+                stroke_raw: obj.stroke.map_or(0, color32_to_abgr),
                 fill_raw: 0,
                 fill: None,
             });
@@ -1023,8 +1019,8 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 points: pts,
             }]);
             p.paint = Some(doc::model::PaintStyle {
-                stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
-                fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
+                stroke_raw: obj.stroke.map_or(0, color32_to_abgr),
+                fill_raw: obj.fill.map_or(0, color32_to_abgr),
                 fill: None,
             });
             p.name = Some(obj.name.clone());

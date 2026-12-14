@@ -87,8 +87,8 @@ impl GradientFill {
     }
 
     pub fn with_stops(kind: GradientKind, list: &[(f32, Color32)]) -> Self {
-        let first = list.first().map(|s| s.1).unwrap_or(Color32::BLACK);
-        let last = list.last().map(|s| s.1).unwrap_or(Color32::WHITE);
+        let first = list.first().map_or(Color32::BLACK, |s| s.1);
+        let last = list.last().map_or(Color32::WHITE, |s| s.1);
         let mut g = Self::new(first, last);
         g.kind = kind;
         let count = list.len().clamp(2, 6);

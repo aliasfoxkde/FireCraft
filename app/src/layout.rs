@@ -560,26 +560,28 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .panel_groups
                 .iter()
                 .find(|g| g.id == dragged_gid)
-                .map(|g| {
-                    let active = g
-                        .tabs
-                        .get(g.active_tab)
-                        .copied()
-                        .or_else(|| g.tabs.first().copied())
-                        .unwrap_or(crate::app::PanelId::Layers);
+                .map_or(
                     (
-                        g.floating_width.clamp(180.0, 360.0),
-                        FireCraft::panel_group_height(g),
-                        g.tabs.iter().map(|t| t.title().to_string()).collect(),
-                        active,
-                    )
-                })
-                .unwrap_or((
-                    260.0,
-                    160.0,
-                    vec!["Panel".to_string()],
-                    crate::app::PanelId::Layers,
-                ));
+                        260.0,
+                        160.0,
+                        vec!["Panel".to_string()],
+                        crate::app::PanelId::Layers,
+                    ),
+                    |g| {
+                        let active = g
+                            .tabs
+                            .get(g.active_tab)
+                            .copied()
+                            .or_else(|| g.tabs.first().copied())
+                            .unwrap_or(crate::app::PanelId::Layers);
+                        (
+                            g.floating_width.clamp(180.0, 360.0),
+                            FireCraft::panel_group_height(g),
+                            g.tabs.iter().map(|t| t.title().to_string()).collect(),
+                            active,
+                        )
+                    },
+                );
             let ghost_r = egui::Rect::from_min_size(
                 pos - Vec2::new(width * 0.5, 10.0),
                 Vec2::new(width, height),
@@ -626,14 +628,13 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .panel_groups
                         .iter()
                         .find(|g| g.id == dragged_gid)
-                        .map(|g| {
+                        .map_or((260.0, 160.0, ()), |g| {
                             (
                                 g.floating_width.clamp(180.0, 360.0),
                                 FireCraft::panel_group_height(g),
                                 (),
                             )
-                        })
-                        .unwrap_or((260.0, 160.0, ()));
+                        });
                     let snapped = app.snap_floating_pos(
                         dragged_gid,
                         pos - Vec2::new(width * 0.5, 10.0),

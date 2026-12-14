@@ -16,8 +16,7 @@ impl FireCraft {
                 .page()
                 .layers
                 .get(self.selected_layer)
-                .map(|l| l.objects.len())
-                .unwrap_or(0);
+                .map_or(0, |l| l.objects.len());
             self.selected = self.selected.and_then(|idx| {
                 if count == 0 {
                     None
@@ -44,8 +43,7 @@ impl FireCraft {
                 .page()
                 .layers
                 .get(self.selected_layer)
-                .map(|l| l.objects.len())
-                .unwrap_or(0);
+                .map_or(0, |l| l.objects.len());
             self.selected = self.selected.and_then(|idx| {
                 if count == 0 {
                     None
@@ -636,8 +634,7 @@ impl FireCraft {
         let os_text = event_non_empty.map(str::to_string).or(native_text);
         let is_internal_marker = os_text
             .as_deref()
-            .map(|s| s.starts_with("FIRECRAFT_CLIPBOARD"))
-            .unwrap_or(false);
+            .is_some_and(|s| s.starts_with("FIRECRAFT_CLIPBOARD"));
 
         // 3. If we have internal FireCraft objects in `clipboard_set` (or `clipboard`) and either
         // the marker matches or the resolved OS/event clipboard has no text, paste the internal objects.
@@ -794,8 +791,7 @@ impl FireCraft {
             .page()
             .layers
             .get(layer)
-            .map(|l| l.objects.len())
-            .unwrap_or(0);
+            .map_or(0, |l| l.objects.len());
         let prev = self.selected_set.clone();
         self.selected_set = (0..count).filter(|i| !prev.contains(i)).collect();
         self.selected = self.selected_set.last().copied();

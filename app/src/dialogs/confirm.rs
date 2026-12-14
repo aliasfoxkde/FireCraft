@@ -11,8 +11,7 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
     let doc_name = app
         .sessions
         .get(idx)
-        .map(|s| s.doc.name.clone())
-        .unwrap_or_else(|| "Untitled".to_string());
+        .map_or_else(|| "Untitled".to_string(), |s| s.doc.name.clone());
     let has_path = app
         .sessions
         .get(idx)

@@ -61,8 +61,7 @@ impl CommandRegistry {
                 id: mcp::COMMAND_CATALOG
                     .iter()
                     .find(|&&(cid, _)| cid == id)
-                    .map(|&(cid, _)| cid)
-                    .unwrap_or(""),
+                    .map_or("", |&(cid, _)| cid),
                 description: desc,
                 scope: classify_scope(id),
                 requires_selection: requires_selection(id),

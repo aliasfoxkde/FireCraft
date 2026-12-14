@@ -267,8 +267,8 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
             });
             app.new_doc_width = app.canvas_unit.to_px(disp_w, dpi, orig_w).max(1.0);
             app.new_doc_height = app.canvas_unit.to_px(disp_h, dpi, orig_h).max(1.0);
-            let width_changed = width_resp.map(|r| r.changed()).unwrap_or(false);
-            let height_changed = height_resp.map(|r| r.changed()).unwrap_or(false);
+            let width_changed = width_resp.is_some_and(|r| r.changed());
+            let height_changed = height_resp.is_some_and(|r| r.changed());
             if app.canvas_constrain {
                 if width_changed && (app.new_doc_width - prev_w_px).abs() > 0.001 {
                     app.new_doc_height = (app.new_doc_width * aspect).max(1.0);

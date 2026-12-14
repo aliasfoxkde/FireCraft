@@ -105,7 +105,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         app.stroke = stroke;
                         app.set_selected_stroke(Some(stroke));
                     }
-                    let mut opacity = primary.as_ref().map(|o| o.opacity * 100.0).unwrap_or(100.0);
+                    let mut opacity = primary.as_ref().map_or(100.0, |o| o.opacity * 100.0);
                     if ui
                         .add(
                             egui::DragValue::new(&mut opacity)
@@ -536,8 +536,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         .font_catalog
                                                         .entries
                                                         .get(fam)
-                                                        .map(|e| e.origin.label())
-                                                        .unwrap_or("");
+                                                        .map_or("", |e| e.origin.label());
                                                     let label =
                                                         if tag.is_empty() || tag == "Built-in" {
                                                             fam.clone()
@@ -1446,25 +1445,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         ui.label(RichText::new("State:").small().color(p.text_dim));
                         let state_count = app.doc().page().states.len().max(1);
                         let cur_state = app.doc().page().current_state.min(state_count - 1);
-                        let cur_state_name = app
-                            .doc()
-                            .page()
-                            .states
-                            .get(cur_state)
-                            .map(|s| s.name.clone())
-                            .unwrap_or_else(|| format!("State {}", cur_state + 1));
+                        let cur_state_name =
+                            app.doc().page().states.get(cur_state).map_or_else(
+                                || format!("State {}", cur_state + 1),
+                                |s| s.name.clone(),
+                            );
                         egui::ComboBox::from_id_salt("inspector_state_combo")
                             .width(120.0)
                             .selected_text(cur_state_name)
                             .show_ui(ui, |ui| {
                                 for si in 0..state_count {
-                                    let sname = app
-                                        .doc()
-                                        .page()
-                                        .states
-                                        .get(si)
-                                        .map(|s| s.name.clone())
-                                        .unwrap_or_else(|| format!("State {}", si + 1));
+                                    let sname = app.doc().page().states.get(si).map_or_else(
+                                        || format!("State {}", si + 1),
+                                        |s| s.name.clone(),
+                                    );
                                     if ui.selectable_label(cur_state == si, sname).clicked() {
                                         app.doc_mut().page_mut().select_state(si);
                                         app.clear_selection();
@@ -1579,8 +1573,10 @@ pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
             .symbols
             .iter()
             .find(|s| s.id == symbol_id)
-            .map(|s| (s.name.clone(), s.kind.clone(), s.objects.len()))
-            .unwrap_or_else(|| (obj.name.clone(), "Graphic".to_string(), 0));
+            .map_or_else(
+                || (obj.name.clone(), "Graphic".to_string(), 0),
+                |s| (s.name.clone(), s.kind.clone(), s.objects.len()),
+            );
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(

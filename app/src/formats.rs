@@ -319,14 +319,12 @@ fn obj_to_svg(obj: &Obj, next_id: &mut usize) -> String {
     *next_id += 1;
     let fallback_fill = obj
         .fill
-        .map(crate::colors::hex_of)
-        .unwrap_or_else(|| "none".to_string());
+        .map_or_else(|| "none".to_string(), crate::colors::hex_of);
     let (gradient_defs, fill) =
         object_gradient_svg(obj, idx).unwrap_or_else(|| (String::new(), fallback_fill));
     let stroke = obj
         .stroke
-        .map(crate::colors::hex_of)
-        .unwrap_or_else(|| "none".to_string());
+        .map_or_else(|| "none".to_string(), crate::colors::hex_of);
     let width = obj.width.max(0.1);
     let op = obj.opacity.clamp(0.0, 1.0);
     let shape_svg = match &obj.kind {
@@ -897,10 +895,9 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                 for x in lo_x.max(0)..=hi_x.min(img.width() as i32 - 1) {
                     let color = match obj.gradient {
                         Some(g) => gradient_color(g, x as f32, y as f32),
-                        None => obj
-                            .fill
-                            .map(|c| image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]))
-                            .unwrap_or(image::Rgba::<u8>([0, 0, 0, 0])),
+                        None => obj.fill.map_or(image::Rgba::<u8>([0, 0, 0, 0]), |c| {
+                            image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+                        }),
                     };
                     let old = img.get_pixel(x as u32, y as u32);
                     img.put_pixel(x as u32, y as u32, blend(*old, color));
@@ -918,10 +915,9 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
                     if dx * dx + dy * dy <= 1.0 {
                         let color = match obj.gradient {
                             Some(g) => gradient_color(g, x as f32, y as f32),
-                            None => obj
-                                .fill
-                                .map(|c| image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]))
-                                .unwrap_or(image::Rgba::<u8>([0, 0, 0, 0])),
+                            None => obj.fill.map_or(image::Rgba::<u8>([0, 0, 0, 0]), |c| {
+                                image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
+                            }),
                         };
                         let old = img.get_pixel(x as u32, y as u32);
                         img.put_pixel(x as u32, y as u32, blend(*old, color));
@@ -1560,8 +1556,7 @@ pub fn export_animation_video(
     let fps = (100.0 / avg_cs.max(1.0)).clamp(1.0, 60.0);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_nanos());
     let work_dir = std::env::temp_dir().join(format!("firecraft-vid-{stamp}"));
     std::fs::create_dir_all(&work_dir)
         .map_err(|e| format!("Could not create temp video folder: {e}"))?;

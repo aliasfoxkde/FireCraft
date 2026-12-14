@@ -1085,10 +1085,10 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
         .show(ui, |ui| {
             ui.label(RichText::new("R:").small().color(p.text_dim));
             ui.label(RichText::new(format!("{}", app.fill.r())).small());
-            let (cx, cy) = app
-                .cursor_doc_pos
-                .map(|v| (format!("{:.0}", v.x), format!("{:.0}", v.y)))
-                .unwrap_or_else(|| ("—".to_string(), "—".to_string()));
+            let (cx, cy) = app.cursor_doc_pos.map_or_else(
+                || ("—".to_string(), "—".to_string()),
+                |v| (format!("{:.0}", v.x), format!("{:.0}", v.y)),
+            );
             ui.label(RichText::new("X:").small().color(p.text_dim));
             ui.label(RichText::new(cx).small());
             ui.end_row();
@@ -1101,16 +1101,15 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.label(RichText::new("B:").small().color(p.text_dim));
             ui.label(RichText::new(format!("{}", app.fill.b())).small());
-            let (w_str, h_str) = app
-                .selected_object()
-                .and_then(|o| o.bounds())
-                .map(|(lo, hi)| (format!("{:.0}", hi.x - lo.x), format!("{:.0}", hi.y - lo.y)))
-                .unwrap_or_else(|| {
+            let (w_str, h_str) = app.selected_object().and_then(|o| o.bounds()).map_or_else(
+                || {
                     (
                         format!("{:.0}", app.doc().page().width),
                         format!("{:.0}", app.doc().page().height),
                     )
-                });
+                },
+                |(lo, hi)| (format!("{:.0}", hi.x - lo.x), format!("{:.0}", hi.y - lo.y)),
+            );
             ui.label(RichText::new("W:").small().color(p.text_dim));
             ui.label(RichText::new(w_str).small());
             ui.end_row();

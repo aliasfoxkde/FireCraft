@@ -119,86 +119,86 @@ impl FireCraft {
                 if self.align_to_canvas {
                     0.0
                 } else {
-                    items.first().map(|x| x.1.y).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| x.1.y)
                 }
             }
             "center_v" => {
                 if self.align_to_canvas {
-                    items.first().map(|x| (x.2.y - x.1.y) * 0.5).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| (x.2.y - x.1.y) * 0.5)
                 } else {
-                    items.first().map(|x| (x.1.y + x.2.y) * 0.5).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| (x.1.y + x.2.y) * 0.5)
                 }
             }
             "bottom" => {
                 if self.align_to_canvas {
-                    items.first().map(|x| x.2.y - x.1.y).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| x.2.y - x.1.y)
                 } else {
-                    items.first().map(|x| x.2.y).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| x.2.y)
                 }
             }
             "left" => {
                 if self.align_to_canvas {
                     0.0
                 } else {
-                    items.first().map(|x| x.1.x).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| x.1.x)
                 }
             }
             "center_h" => {
                 if self.align_to_canvas {
-                    items.first().map(|x| (x.2.x - x.1.x) * 0.5).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| (x.2.x - x.1.x) * 0.5)
                 } else {
-                    items.first().map(|x| (x.1.x + x.2.x) * 0.5).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| (x.1.x + x.2.x) * 0.5)
                 }
             }
             _ => {
                 if self.align_to_canvas {
-                    items.first().map(|x| x.2.x - x.1.x).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| x.2.x - x.1.x)
                 } else {
-                    items.first().map(|x| x.2.x).unwrap_or(0.0)
+                    items.first().map_or(0.0, |x| x.2.x)
                 }
             }
         };
         let last_val = match mode {
             "top" => {
                 if self.align_to_canvas {
-                    ch - items.last().map(|x| x.2.y - x.1.y).unwrap_or(0.0)
+                    ch - items.last().map_or(0.0, |x| x.2.y - x.1.y)
                 } else {
-                    items.last().map(|x| x.1.y).unwrap_or(ch)
+                    items.last().map_or(ch, |x| x.1.y)
                 }
             }
             "center_v" => {
                 if self.align_to_canvas {
-                    ch - items.last().map(|x| (x.2.y - x.1.y) * 0.5).unwrap_or(0.0)
+                    ch - items.last().map_or(0.0, |x| (x.2.y - x.1.y) * 0.5)
                 } else {
-                    items.last().map(|x| (x.1.y + x.2.y) * 0.5).unwrap_or(ch)
+                    items.last().map_or(ch, |x| (x.1.y + x.2.y) * 0.5)
                 }
             }
             "bottom" => {
                 if self.align_to_canvas {
                     ch
                 } else {
-                    items.last().map(|x| x.2.y).unwrap_or(ch)
+                    items.last().map_or(ch, |x| x.2.y)
                 }
             }
             "left" => {
                 if self.align_to_canvas {
-                    cw - items.last().map(|x| x.2.x - x.1.x).unwrap_or(0.0)
+                    cw - items.last().map_or(0.0, |x| x.2.x - x.1.x)
                 } else {
-                    items.last().map(|x| x.1.x).unwrap_or(cw)
+                    items.last().map_or(cw, |x| x.1.x)
                 }
             }
             "center_h" => {
                 if self.align_to_canvas {
-                    cw - items.last().map(|x| (x.2.x - x.1.x) * 0.5).unwrap_or(0.0)
+                    cw - items.last().map_or(0.0, |x| (x.2.x - x.1.x) * 0.5)
                 } else {
-                    items.last().map(|x| (x.1.x + x.2.x) * 0.5).unwrap_or(cw)
+                    items.last().map_or(cw, |x| (x.1.x + x.2.x) * 0.5)
                 }
             }
             _ => {
                 if self.align_to_canvas {
                     cw
                 } else {
-                    items.last().map(|x| x.2.x).unwrap_or(cw)
+                    items.last().map_or(cw, |x| x.2.x)
                 }
             }
         };
@@ -315,11 +315,9 @@ impl FireCraft {
             g
         } else {
             let total_span = if horizontal {
-                items.last().map(|x| x.2.x).unwrap_or(0.0)
-                    - items.first().map(|x| x.1.x).unwrap_or(0.0)
+                items.last().map_or(0.0, |x| x.2.x) - items.first().map_or(0.0, |x| x.1.x)
             } else {
-                items.last().map(|x| x.2.y).unwrap_or(0.0)
-                    - items.first().map(|x| x.1.y).unwrap_or(0.0)
+                items.last().map_or(0.0, |x| x.2.y) - items.first().map_or(0.0, |x| x.1.y)
             };
             let sum_sizes: f32 = items
                 .iter()
@@ -370,8 +368,7 @@ impl FireCraft {
             .page()
             .layers
             .get(layer)
-            .map(|l| l.objects.len())
-            .unwrap_or(0);
+            .map_or(0, |l| l.objects.len());
         if len < 2 {
             return;
         }

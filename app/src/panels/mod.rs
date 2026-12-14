@@ -1287,8 +1287,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             let title = g
                 .tabs
                 .get(g.active_tab.min(g.tabs.len() - 1))
-                .map(|t| t.title().to_string())
-                .unwrap_or_else(|| "Panel".to_string());
+                .map_or_else(|| "Panel".to_string(), |t| t.title().to_string());
             (g.id, title)
         })
         .collect();

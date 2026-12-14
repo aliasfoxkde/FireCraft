@@ -59,8 +59,7 @@ impl FireCraft {
             .map(|oi| (self.doc().current_page, self.selected_layer, oi));
         let pos = current
             .and_then(|cur| matches.iter().position(|m| *m == cur))
-            .map(|p| (p + 1) % matches.len())
-            .unwrap_or(0);
+            .map_or(0, |p| (p + 1) % matches.len());
         let (pi, li, oi) = matches[pos];
         if self.doc().current_page != pi {
             self.doc_mut().current_page = pi;

@@ -316,7 +316,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                     );
                     if key_response.lost_focus()
                         && key_draft.trim().is_empty()
-                        && std::env::var("FIRECRAFT_AI_API_KEY").map(|k| !k.trim().is_empty()).unwrap_or(false)
+                        && std::env::var("FIRECRAFT_AI_API_KEY").is_ok_and(|k| !k.trim().is_empty())
                     {
                         app.ai_status = "Using FIRECRAFT_AI_API_KEY from environment.".to_string();
                     }

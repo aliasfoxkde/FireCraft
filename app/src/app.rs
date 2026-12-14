@@ -1651,8 +1651,7 @@ impl FireCraft {
                 .tabs
                 .get(g.active_tab)
                 .copied()
-                .map(|t| t.title())
-                .unwrap_or("Panel");
+                .map_or("Panel", |t| t.title());
             self.status = match zone {
                 DockZone::RightOuter => format!("Pinned {title} to Primary Right Dock"),
                 DockZone::RightInner => format!("Pinned {title} to Secondary Inner-Right Dock"),
@@ -1726,8 +1725,7 @@ impl FireCraft {
                 .panel_groups
                 .iter()
                 .find(|g| g.id == child_id)
-                .map(Self::panel_group_height)
-                .unwrap_or(160.0);
+                .map_or(160.0, Self::panel_group_height);
             if let Some(child) = self.panel_groups.iter_mut().find(|g| g.id == child_id) {
                 child.stack_parent = None;
                 child.zone = DockZone::Floating;
@@ -1945,8 +1943,7 @@ impl FireCraft {
             .layers
             .get(layer)
             .and_then(|l| l.objects.get(object))
-            .map(|o| o.name.as_str())
-            .unwrap_or("Bitmap");
+            .map_or("Bitmap", |o| o.name.as_str());
         self.status = format!("Selected {count} pixel(s) in {name}");
         true
     }
@@ -5479,33 +5476,36 @@ impl FireCraft {
                 .current_path
                 .as_ref()
                 .and_then(|p| p.file_name())
-                .map(|n| {
-                    let s = n.to_string_lossy();
-                    if s.to_ascii_lowercase().ends_with(".fw.png") {
-                        s.to_string()
-                    } else {
-                        let stem = std::path::Path::new(s.as_ref())
-                            .file_stem()
-                            .and_then(|st| st.to_str())
-                            .filter(|st| !st.is_empty())
-                            .unwrap_or("untitled");
-                        format!("{stem}.fw.png")
-                    }
-                })
-                .unwrap_or_else(|| self.doc().name.clone()),
+                .map_or_else(
+                    || self.doc().name.clone(),
+                    |n| {
+                        let s = n.to_string_lossy();
+                        if s.to_ascii_lowercase().ends_with(".fw.png") {
+                            s.to_string()
+                        } else {
+                            let stem = std::path::Path::new(s.as_ref())
+                                .file_stem()
+                                .and_then(|st| st.to_str())
+                                .filter(|st| !st.is_empty())
+                                .unwrap_or("untitled");
+                            format!("{stem}.fw.png")
+                        }
+                    },
+                ),
             FileMode::Export => self
                 .current_path
                 .as_ref()
                 .and_then(|p| p.file_name())
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "export.png".to_string()),
+                .map_or_else(
+                    || "export.png".to_string(),
+                    |n| n.to_string_lossy().to_string(),
+                ),
         };
         let dir = self
             .current_path
             .as_ref()
             .and_then(|p| p.parent())
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| self.file_dialog_dir.clone());
+            .map_or_else(|| self.file_dialog_dir.clone(), |p| p.to_path_buf());
         self.set_file_dialog_dir(dir);
         self.file_dialog_needs_position = true;
         self.show_file_dialog = true;
@@ -5826,14 +5826,16 @@ impl FireCraft {
                         .path()
                         .file_name()
                         .and_then(|n| n.to_str())
-                        .map(str::to_string)
-                        .unwrap_or_else(|| {
-                            if crate::formats::looks_like_svg(&bytes) {
-                                "Dropped.svg".to_string()
-                            } else {
-                                "Dropped.png".to_string()
-                            }
-                        });
+                        .map_or_else(
+                            || {
+                                if crate::formats::looks_like_svg(&bytes) {
+                                    "Dropped.svg".to_string()
+                                } else {
+                                    "Dropped.png".to_string()
+                                }
+                            },
+                            str::to_string,
+                        );
                     if crate::formats::looks_like_svg(&bytes)
                         && let Ok(imported) =
                             crate::formats::open_bytes(std::path::Path::new(&drop_name), &bytes)
@@ -6366,9 +6368,7 @@ impl FireCraft {
 
     pub fn ai_key_present(&self) -> bool {
         !self.ai_key.trim().is_empty()
-            || std::env::var("FIRECRAFT_AI_API_KEY")
-                .map(|k| !k.trim().is_empty())
-                .unwrap_or(false)
+            || std::env::var("FIRECRAFT_AI_API_KEY").is_ok_and(|k| !k.trim().is_empty())
     }
 
     pub fn start_ai_request(&mut self) {

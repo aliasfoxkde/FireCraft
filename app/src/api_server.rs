@@ -239,8 +239,7 @@ impl ApiServerHandle {
         let _ = listener.set_nonblocking(true);
         let bound_addr = listener
             .local_addr()
-            .map(|a| a.to_string())
-            .unwrap_or_else(|_| addr);
+            .map_or_else(|_| addr, |a| a.to_string());
         let stop = Arc::new(AtomicBool::new(false));
         let stop_flag = Arc::clone(&stop);
         let shared_cfg = Arc::new(std::sync::RwLock::new(config));
@@ -261,7 +260,7 @@ impl ApiServerHandle {
                                 let (k, v) = l.split_once(':')?;
                                 k.eq_ignore_ascii_case("authorization").then(|| v.trim())
                             });
-                            let body = req.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+                            let body = req.split_once("\r\n\r\n").map_or("", |(_, b)| b);
                             let cfg = shared_cfg.read().map(|g| g.clone()).unwrap_or_default();
                             let resp = handle_http_request(&cfg, method, path, auth, body);
                             let reason = match resp.status {

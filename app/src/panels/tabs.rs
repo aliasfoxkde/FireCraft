@@ -201,8 +201,9 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .page()
                 .layers
                 .get(app.selected_layer)
-                .map(|l| (l.is_web_layer, l.blend_mode, l.opacity * 100.0))
-                .unwrap_or((false, BlendMode::Normal, 100.0));
+                .map_or((false, BlendMode::Normal, 100.0), |l| {
+                    (l.is_web_layer, l.blend_mode, l.opacity * 100.0)
+                });
             ui.add_enabled_ui(!is_web_layer, |ui| {
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("layer_blend_combo")

@@ -564,8 +564,7 @@ fn parse_svg_paint(raw: &str) -> Option<Color32> {
         if parts.len() >= 3 {
             let a = parts
                 .get(3)
-                .map(|a| (a.clamp(0.0, 1.0) * 255.0).round() as u8)
-                .unwrap_or(255);
+                .map_or(255, |a| (a.clamp(0.0, 1.0) * 255.0).round() as u8);
             return Some(Color32::from_rgba_unmultiplied(
                 parts[0].clamp(0.0, 255.0) as u8,
                 parts[1].clamp(0.0, 255.0) as u8,

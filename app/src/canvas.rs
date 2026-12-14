@@ -261,11 +261,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let egui_dragging_widget = ui.ctx().dragged_id().is_some_and(|id| id != canvas_resp.id)
         && app.drag.is_none()
         && app.pen_drag_anchor.is_none();
-    let press_origin_over_canvas = press_origin
-        .map(|o| {
-            rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)) && !press_above_canvas
-        })
-        .unwrap_or(false);
+    let press_origin_over_canvas = press_origin.is_some_and(|o| {
+        rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)) && !press_above_canvas
+    });
     let gesture_allowed = !pressed || press_origin_over_canvas;
     let canvas_pointer_active =
         canvas_resp.hovered() || app.drag.is_some() || (pressed && press_origin_over_canvas);
@@ -2307,10 +2305,9 @@ fn draw_obj(
         c
     };
     let fill = obj.fill.map(|c| adjust_color(c).gamma_multiply(alpha));
-    let stroke = obj
-        .stroke
-        .map(|c| adjust_color(c).gamma_multiply(alpha))
-        .unwrap_or(Color32::TRANSPARENT);
+    let stroke = obj.stroke.map_or(Color32::TRANSPARENT, |c| {
+        adjust_color(c).gamma_multiply(alpha)
+    });
     let sw = (obj.width * zoom).max(0.6);
 
     // Draw Live Effects (Drop Shadow, Outer Glow) underneath the object, following the actual

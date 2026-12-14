@@ -149,9 +149,9 @@ pub fn parse_request(raw: RawHostMessage) -> Option<HostRequest> {
     };
 
     let payload_ok = match &raw.apply_payload {
-        Some(payload) => serde_json::to_vec(payload)
-            .map(|bytes| bytes.len() <= MAX_PAYLOAD_BYTES)
-            .unwrap_or(false),
+        Some(payload) => {
+            serde_json::to_vec(payload).is_ok_and(|bytes| bytes.len() <= MAX_PAYLOAD_BYTES)
+        }
         None => true,
     };
     if !payload_ok {

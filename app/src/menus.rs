@@ -795,10 +795,10 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         } else {
             let recents = app.recent_files.clone();
             for path in recents.into_iter().take(8) {
-                let label = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| path.display().to_string());
+                let label = path.file_name().map_or_else(
+                    || path.display().to_string(),
+                    |n| n.to_string_lossy().into_owned(),
+                );
                 if ui.button(label).clicked() {
                     let _ = app.open_path(&path);
                     nav.closed = true;
@@ -1424,11 +1424,10 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         .selected_object()
         .map(|obj| obj.effects)
         .unwrap_or_default();
-    let repeat_label = app
-        .last_effect
-        .as_ref()
-        .map(|effect| format!("Repeat {}", effect.label()))
-        .unwrap_or_else(|| "Repeat Last Filter".to_string());
+    let repeat_label = app.last_effect.as_ref().map_or_else(
+        || "Repeat Last Filter".to_string(),
+        |effect| format!("Repeat {}", effect.label()),
+    );
     if nav.row(
         ui,
         p,
