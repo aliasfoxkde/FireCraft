@@ -456,6 +456,21 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.finish_pen_path(false);
                 } else if app.tool == Tool::PolygonLasso && !app.polygon_lasso_nodes.is_empty() {
                     app.finish_polygon_lasso(shift);
+                } else if matches!(
+                    app.tool,
+                    Tool::Zoom | Tool::Hand | Tool::Stamp | Tool::Picker | Tool::Crop
+                ) || (matches!(
+                    app.tool,
+                    Tool::Marquee
+                        | Tool::OvalMarquee
+                        | Tool::Lasso
+                        | Tool::PolygonLasso
+                        | Tool::Wand
+                ) && app.bitmap_selection.is_some())
+                {
+                    // Tool-specific context menus preserve current selection (e.g. so Zoom's
+                    // "Fit Selection" and Marquee's pixel operations stay enabled).
+                    app.context_menu_pos = Some(pointer_pos);
                 } else {
                     // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
                     if let Some((li, oi)) = hit_test(app, doc_pos) {
@@ -1403,15 +1418,27 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         .is_some_and(|o| matches!(o.kind, Shape::Path { .. }));
     let is_locked = sel_obj.as_ref().is_some_and(|o| o.locked);
 
+    let is_tool_zoom = matches!(app.tool, Tool::Zoom | Tool::Hand);
+    let is_tool_bitmap_sel = matches!(
+        app.tool,
+        Tool::Marquee | Tool::OvalMarquee | Tool::Lasso | Tool::PolygonLasso | Tool::Wand
+    ) && app.bitmap_selection.is_some();
+    let is_tool_crop = app.tool == Tool::Crop;
+    let is_tool_stamp = app.tool == Tool::Stamp;
+    let is_tool_picker = app.tool == Tool::Picker;
+
     let p = app.palette;
     let screen = ui.ctx().content_rect();
-    let est_h = if !has_sel {
-        380.0
-    } else if is_hotspot || is_slice {
-        360.0
-    } else {
-        520.0
-    };
+    let est_h =
+        if is_tool_zoom || is_tool_bitmap_sel || is_tool_crop || is_tool_stamp || is_tool_picker {
+            240.0
+        } else if !has_sel {
+            380.0
+        } else if is_hotspot || is_slice {
+            360.0
+        } else {
+            520.0
+        };
     let clamped_pos = pos2(
         menu_pos
             .x
@@ -1447,7 +1474,148 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         ui.set_max_width(264.0);
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
-            if has_sel && (is_hotspot || is_slice) {
+            if is_tool_zoom {
+                // Exact Fireworks CS6 Zoom / Hand tool context menu
+                if ctx_menu_row(ui, p, true, "Zoom In", "Ctrl+=") {
+                    app.zoom_by(crate::constants::ZOOM_STEP);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Zoom Out", "Ctrl+-") {
+                    app.zoom_by(1.0 / crate::constants::ZOOM_STEP);
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Magnification", |ui| {
+                    let cur_pct = (app.doc().zoom * 100.0).round() as u32;
+                    for pct in [25u32, 50, 66, 100, 150, 200, 400, 800, 1600] {
+                        let prefix = if cur_pct == pct { "✓ " } else { "   " };
+                        let sc = if pct == 100 { "Ctrl+1" } else { "" };
+                        if ctx_submenu_row(ui, p, true, &format!("{prefix}{pct}%"), sc) {
+                            app.set_zoom(pct as f32 / 100.0);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                });
+                if ctx_menu_row(ui, p, has_sel, "Fit Selection", "Ctrl+Alt+0") {
+                    app.fit_selection_in_window();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Fit All", "Ctrl+0") {
+                    app.fit_in_window();
+                    close_menu = true;
+                }
+            } else if is_tool_bitmap_sel {
+                ui.label(
+                    egui::RichText::new("  Bitmap Selection")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
+                    app.select_inverse();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Deselect", "Ctrl+D") {
+                    app.bitmap_selection = None;
+                    app.status = "Deselected bitmap marquee".to_string();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut Pixels", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy Pixels", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Erase Selected Pixels", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Crop Bitmap to Selection", "") {
+                    app.crop_selected_bitmap();
+                    close_menu = true;
+                }
+            } else if is_tool_crop {
+                ui.label(
+                    egui::RichText::new("  Crop Tool")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Fit Canvas to Contents", "Ctrl+Alt+F") {
+                    app.fit_canvas_to_contents();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Canvas Size…", "") {
+                    app.open_canvas_size_dialog();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Image Size…", "") {
+                    app.open_image_size_dialog();
+                    close_menu = true;
+                }
+            } else if is_tool_stamp {
+                ui.label(
+                    egui::RichText::new("  Rubber Stamp")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    app.stamp_source.is_some(),
+                    "Reset Clone Source",
+                    "Alt+Click",
+                ) {
+                    app.stamp_source = None;
+                    app.stamp_offset = None;
+                    app.status =
+                        "Rubber Stamp source cleared — click canvas to pick source".to_string();
+                    close_menu = true;
+                }
+                let aligned_lbl = if app.stamp_aligned {
+                    "✓ Source Aligned"
+                } else {
+                    "   Source Aligned"
+                };
+                if ctx_menu_row(ui, p, true, aligned_lbl, "") {
+                    app.stamp_aligned = !app.stamp_aligned;
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Increase Brush Size", "]") {
+                    app.brush_size = (app.brush_size + 4.0).min(128.0);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Decrease Brush Size", "[") {
+                    app.brush_size = (app.brush_size - 4.0).max(1.0);
+                    close_menu = true;
+                }
+            } else if is_tool_picker {
+                ui.label(
+                    egui::RichText::new("  Eyedropper")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Swap Fill & Stroke", "X") {
+                    std::mem::swap(&mut app.fill, &mut app.stroke);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Default Colors (White / Black)", "D") {
+                    app.fill = Color32::WHITE;
+                    app.stroke = Color32::BLACK;
+                    close_menu = true;
+                }
+            } else if has_sel && (is_hotspot || is_slice) {
                 // Dedicated CS6 dynamic context menu for Hotspots and Web Slices
                 let kind_title = if is_hotspot { "Hotspot" } else { "Web Slice" };
                 ui.label(
