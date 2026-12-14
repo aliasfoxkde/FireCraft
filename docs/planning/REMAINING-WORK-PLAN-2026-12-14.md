@@ -71,9 +71,16 @@ whether the shell keeps its keymap.
       70% of them cast lints (`cast_possible_truncation`, `cast_sign_loss`,
       `cast_precision_loss`, `cast_possible_wrap`). Tier 1 therefore allows the cast
       group and fixes the rest in batches; each batch lowers the allowlist.
-- [ ] D2. Coverage: the enforced gate is 80% lines / 77% funcs. Raise it stepwise
-      (80 -> 85 -> 90 -> 95 -> 99) as each crate is measured and its gaps are real
-      code, not unreachable UI. Every raise needs the measurement to support it.
+- [ ] D2. Coverage: the enforced gate is 80% lines / 77% funcs (ratcheted to
+      80.5 in this branch). Measured 2026-12-14: lines 80.7%, functions 76.7%.
+      The largest uncovered surfaces are tooling and the legacy shell, not the
+      new editor: xtask/src/corpus.rs (25%), xtask/src/dist.rs (48%),
+      app/src/shell/panels_web.rs (21%), app/src/shell/mod.rs (56%, 1320 lines
+      missed), app/src/shell/chrome.rs (60%). Conclusion: the way to raise
+      coverage on the product is to finish the two-tree consolidation and delete
+      the duplicated shell, not to add tests for code that is being retired.
+      Raise the ratchet (80.5 -> 85 -> 90 -> 95 -> 99) only as each measurement
+      supports it.
 - [ ] D3. WCAG 2.2 AA audit of the web surfaces: keyboard access, focus order, names
       and roles, contrast, reduced motion, zoom. Record findings and fixes.
 - [ ] D4. Aegis: keep the baseline reconciled and the scan in the gate; never bless
