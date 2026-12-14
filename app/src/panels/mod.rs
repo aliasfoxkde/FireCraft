@@ -354,7 +354,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::Path,
-        default_height: 300.0,
+        default_height: 316.0,
         render: paths_panel,
     },
     PanelDescriptor {
@@ -374,7 +374,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::Styles,
-        default_height: 118.0,
+        default_height: 210.0,
         render: styles_panel,
     },
     PanelDescriptor {
@@ -409,7 +409,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::AutoShapes,
-        default_height: 118.0,
+        default_height: 240.0,
         render: auto_shapes_tab,
     },
     PanelDescriptor {
@@ -424,7 +424,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::CommonLibrary,
-        default_height: 118.0,
+        default_height: 290.0,
         render: common_library_panel,
     },
     PanelDescriptor {

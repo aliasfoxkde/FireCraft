@@ -1643,9 +1643,14 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                    let arrow = if app.right_dock_collapsed { "«" } else { "»" };
+                    let label = if app.right_dock_collapsed {
+                        "«"
+                    } else {
+                        "» Panels"
+                    };
                     if ui
-                        .add(egui::Button::new(RichText::new(arrow).small().strong()).frame(false))
+                        .add(egui::Button::new(RichText::new(label).small().strong()).frame(false))
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .on_hover_text(if app.right_dock_collapsed {
                             "Expand Panels dock"
                         } else {
@@ -1656,7 +1661,6 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                         app.right_dock_collapsed = !app.right_dock_collapsed;
                     }
                     if !app.right_dock_collapsed {
-                        ui.label(RichText::new("Panels").small().color(p.text_dim));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
                             if ui
