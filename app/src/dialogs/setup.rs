@@ -220,262 +220,389 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
     let mut open = app.show_canvas_size_dialog;
     let mut close_now = false;
     let p = app.palette;
-    egui::Window::new("Canvas Size & Resolution")
+    let cur_page_only_id = egui::Id::unique("canvas_size_current_page_only");
+    let mut current_page_only: bool = app
+        .ctx
+        .data(|d| d.get_temp(cur_page_only_id).unwrap_or(true));
+
+    egui::Window::new("Canvas Size")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
-        .default_width(560.0)
+        .default_width(396.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
-            dialog_header(
-                ui,
-                p,
-                "Canvas Size & Resolution",
-                "Resize the canvas, pick an anchor (objects stay put), and lock proportions — without scaling artwork.",
-            );
-            // Grouped preset browser: click stages a size in the fields
-            // below; nothing applies until Apply (Cancel really cancels).
-            ui.label(
-                RichText::new("Canvas Presets — grouped by screen type (click to stage):")
-                    .small()
-                    .strong()
-                    .color(p.text_dim),
-            );
-            let mut delete_preset: Option<usize> = None;
-            egui::ScrollArea::vertical()
-                .id_salt("canvas_preset_groups")
-                .auto_shrink([false, false])
-                .max_height(150.0)
-                .show(ui, |ui| {
-                    for (group, items) in constants::RESOLUTION_PRESET_GROUPS {
-                        ui.label(
-                            RichText::new(*group).small().strong().color(p.accent),
-                        );
-                        for &(label, w, h) in *items {
-                            let active = (app.new_doc_width - w).abs() < 0.5
-                                && (app.new_doc_height - h).abs() < 0.5;
-                            if ui
-                                .selectable_label(active, format!("{label} — {w:.0}×{h:.0}"))
-                                .clicked()
-                            {
-                                app.new_doc_width = w;
-                                app.new_doc_height = h;
-                            }
-                        }
-                    }
-                    if !app.custom_canvas_presets.is_empty() {
-                        ui.label(
-                            RichText::new("My Presets")
-                                .small()
-                                .strong()
-                                .color(p.accent),
-                        );
-                        for (i, (name, w, h)) in app.custom_canvas_presets.iter().enumerate() {
-                            let active = (app.new_doc_width - *w).abs() < 0.5
-                                && (app.new_doc_height - *h).abs() < 0.5;
-                            ui.horizontal(|ui| {
+            let dpi = app.doc().dpi as f32;
+            let (orig_w, orig_h) = app.canvas_size_original;
+
+            // Preset selector dropdown + quick W/H swap button
+            let active_preset_label = constants::RESOLUTION_PRESET_GROUPS
+                .iter()
+                .flat_map(|(_, items)| items.iter())
+                .find(|&&(_, w, h)| {
+                    (app.new_doc_width - w).abs() < 0.5 && (app.new_doc_height - h).abs() < 0.5
+                })
+                .map(|&(lbl, w, h)| format!("{lbl} ({w:.0}×{h:.0})"))
+                .or_else(|| {
+                    app.custom_canvas_presets
+                        .iter()
+                        .find(|(_, w, h)| {
+                            (app.new_doc_width - *w).abs() < 0.5
+                                && (app.new_doc_height - *h).abs() < 0.5
+                        })
+                        .map(|(n, w, h)| format!("{n} ({w:.0}×{h:.0})"))
+                })
+                .unwrap_or_else(|| "Custom".to_string());
+
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Preset:").small().color(p.text_dim));
+                egui::ComboBox::from_id_salt("canvas_size_preset_combo")
+                    .width(268.0)
+                    .selected_text(active_preset_label)
+                    .show_ui(ui, |ui| {
+                        for (group, items) in constants::RESOLUTION_PRESET_GROUPS {
+                            ui.label(RichText::new(*group).small().strong().color(p.accent));
+                            for &(label, w, h) in *items {
+                                let active = (app.new_doc_width - w).abs() < 0.5
+                                    && (app.new_doc_height - h).abs() < 0.5;
                                 if ui
-                                    .selectable_label(
-                                        active,
-                                        format!("{name} — {w:.0}×{h:.0}"),
-                                    )
+                                    .selectable_label(active, format!("{label} — {w:.0}×{h:.0}"))
                                     .clicked()
                                 {
-                                    app.new_doc_width = *w;
-                                    app.new_doc_height = *h;
+                                    app.new_doc_width = w;
+                                    app.new_doc_height = h;
                                 }
-                                if ui.small_button("×").on_hover_text("Delete preset").clicked() {
-                                    delete_preset = Some(i);
+                            }
+                            ui.separator();
+                        }
+                        if !app.custom_canvas_presets.is_empty() {
+                            ui.label(RichText::new("My Presets").small().strong().color(p.accent));
+                            let presets = app.custom_canvas_presets.clone();
+                            for (name, w, h) in presets {
+                                let active = (app.new_doc_width - w).abs() < 0.5
+                                    && (app.new_doc_height - h).abs() < 0.5;
+                                if ui
+                                    .selectable_label(active, format!("{name} — {w:.0}×{h:.0}"))
+                                    .clicked()
+                                {
+                                    app.new_doc_width = w;
+                                    app.new_doc_height = h;
                                 }
-                            });
+                            }
+                        }
+                    });
+                if ui
+                    .small_button("⇄")
+                    .on_hover_text("Swap Width and Height")
+                    .clicked()
+                {
+                    std::mem::swap(&mut app.new_doc_width, &mut app.new_doc_height);
+                }
+            });
+            ui.add_space(6.0);
+
+            // ── "New size" framed group box (Fireworks CS6 layout) ──
+            ui.label(RichText::new("New size").small().strong().color(p.text));
+            egui::Frame::new()
+                .fill(p.panel_alt)
+                .stroke(egui::Stroke::new(1.0, p.stroke))
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    let mut disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
+                    let mut disp_h = app.canvas_unit.display(app.new_doc_height, dpi, orig_h);
+                    let (disp_min, disp_max) = match app.canvas_unit {
+                        constants::CanvasSizeUnit::Inches => (0.5, 500.0),
+                        constants::CanvasSizeUnit::Percent => (1.0, 4000.0),
+                        _ => (1.0, 10000.0),
+                    };
+                    let prev_w_px = app.new_doc_width;
+                    let prev_h_px = app.new_doc_height;
+                    let aspect = (prev_h_px / prev_w_px.max(1.0)).max(0.01);
+                    let mut width_changed = false;
+                    let mut height_changed = false;
+
+                    egui::Grid::new("canvas_new_size_grid")
+                        .num_columns(4)
+                        .spacing([8.0, 6.0])
+                        .show(ui, |ui| {
+                            ui.label(RichText::new("↔").strong().color(p.text));
+                            width_changed = ui
+                                .add_sized(
+                                    [72.0, 22.0],
+                                    egui::DragValue::new(&mut disp_w)
+                                        .speed(1.0)
+                                        .range(disp_min..=disp_max),
+                                )
+                                .changed();
+                            egui::ComboBox::from_id_salt("canvas_size_unit_w")
+                                .width(128.0)
+                                .selected_text(app.canvas_unit.label())
+                                .show_ui(ui, |ui| {
+                                    for u in constants::CanvasSizeUnit::ALL {
+                                        if ui
+                                            .selectable_label(app.canvas_unit == *u, u.label())
+                                            .clicked()
+                                        {
+                                            app.canvas_unit = *u;
+                                        }
+                                    }
+                                });
+                            ui.label(
+                                RichText::new(format!("W: {:.0}", app.new_doc_width))
+                                    .monospace()
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                            ui.end_row();
+
+                            ui.label(RichText::new("↕").strong().color(p.text));
+                            height_changed = ui
+                                .add_sized(
+                                    [72.0, 22.0],
+                                    egui::DragValue::new(&mut disp_h)
+                                        .speed(1.0)
+                                        .range(disp_min..=disp_max),
+                                )
+                                .changed();
+                            egui::ComboBox::from_id_salt("canvas_size_unit_h")
+                                .width(128.0)
+                                .selected_text(app.canvas_unit.label())
+                                .show_ui(ui, |ui| {
+                                    for u in constants::CanvasSizeUnit::ALL {
+                                        if ui
+                                            .selectable_label(app.canvas_unit == *u, u.label())
+                                            .clicked()
+                                        {
+                                            app.canvas_unit = *u;
+                                        }
+                                    }
+                                });
+                            ui.label(
+                                RichText::new(format!("H: {:.0}", app.new_doc_height))
+                                    .monospace()
+                                    .small()
+                                    .color(p.text_dim),
+                            );
+                            ui.end_row();
+                        });
+
+                    app.new_doc_width = app.canvas_unit.to_px(disp_w, dpi, orig_w).max(1.0);
+                    app.new_doc_height = app.canvas_unit.to_px(disp_h, dpi, orig_h).max(1.0);
+                    if app.canvas_constrain {
+                        if width_changed && (app.new_doc_width - prev_w_px).abs() > 0.001 {
+                            app.new_doc_height = (app.new_doc_width * aspect).max(1.0);
+                        } else if height_changed && (app.new_doc_height - prev_h_px).abs() > 0.001 {
+                            app.new_doc_width = (app.new_doc_height / aspect).max(1.0);
+                        }
+                    }
+
+                    ui.add_space(10.0);
+                    // 3×3 Visual Anchor Grid (matching Fireworks CS6 directional anchor tiles)
+                    ui.horizontal_top(|ui| {
+                        ui.add_space(4.0);
+                        ui.label(RichText::new("Anchor:").color(p.text));
+                        ui.add_space(4.0);
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::splat(3.0);
+                            for row in 0..3 {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::splat(3.0);
+                                    for col in 0..3 {
+                                        let idx = row * 3 + col;
+                                        let anchor = constants::CanvasAnchor::ALL[idx];
+                                        let selected = anchor == app.canvas_anchor;
+                                        let glyph = match idx {
+                                            0 => "↘",
+                                            1 => "↓",
+                                            2 => "↙",
+                                            3 => "→",
+                                            4 => "✥",
+                                            5 => "←",
+                                            6 => "↗",
+                                            7 => "↑",
+                                            _ => "↖",
+                                        };
+                                        let btn = egui::Button::new(
+                                            RichText::new(if selected { "●" } else { glyph })
+                                                .small()
+                                                .strong()
+                                                .color(if selected {
+                                                    Color32::WHITE
+                                                } else {
+                                                    p.text
+                                                }),
+                                        )
+                                        .fill(if selected { p.selection } else { p.well })
+                                        .stroke(egui::Stroke::new(
+                                            1.0,
+                                            if selected { p.accent } else { p.stroke },
+                                        ))
+                                        .corner_radius(3.0)
+                                        .min_size(Vec2::new(26.0, 24.0));
+                                        if ui
+                                            .add(btn)
+                                            .on_hover_text(format!(
+                                                "Anchor: {} (keeps this point fixed)",
+                                                anchor.label()
+                                            ))
+                                            .clicked()
+                                        {
+                                            app.canvas_anchor = anchor;
+                                        }
+                                    }
+                                });
+                            }
+                            ui.add_space(4.0);
+                            ui.checkbox(&mut current_page_only, "Current page only");
+                        });
+                    });
+                });
+
+            ui.add_space(6.0);
+            // ── Collapsible Advanced Options ──
+            egui::CollapsingHeader::new(
+                RichText::new("Advanced Options")
+                    .small()
+                    .strong()
+                    .color(p.text),
+            )
+            .id_salt("canvas_size_advanced_options")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.checkbox(
+                    &mut app.canvas_constrain,
+                    "Constrain proportions (Lock Aspect)",
+                );
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Quick Δ:").small().color(p.text_dim));
+                    for delta in [-50.0_f32, -20.0, 20.0, 50.0, 100.0] {
+                        let lbl = if delta > 0.0 {
+                            format!("+{delta:.0}")
+                        } else {
+                            format!("{delta:.0}")
+                        };
+                        if ui.small_button(lbl).clicked() {
+                            app.new_doc_width = (app.new_doc_width + delta).max(1.0);
+                            app.new_doc_height = (app.new_doc_height + delta).max(1.0);
+                        }
+                    }
+                    if ui.small_button("Fit to Objects").clicked() {
+                        app.fit_canvas_to_contents();
+                        close_now = true;
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Resolution:").small().color(p.text_dim));
+                    ui.add(
+                        egui::DragValue::new(&mut app.canvas_dpi_draft)
+                            .speed(5.0)
+                            .range(36..=1200)
+                            .suffix(" ppi"),
+                    );
+                    for &preset_dpi in &[72u32, 96, 150, 300] {
+                        if ui
+                            .selectable_label(
+                                app.canvas_dpi_draft == preset_dpi,
+                                format!("{preset_dpi}"),
+                            )
+                            .clicked()
+                        {
+                            app.canvas_dpi_draft = preset_dpi;
                         }
                     }
                 });
-            if let Some(i) = delete_preset
-                && i < app.custom_canvas_presets.len()
-            {
-                let (name, _, _) = app.custom_canvas_presets.remove(i);
-                app.status = format!("Deleted canvas preset '{name}'");
-            }
-            ui.horizontal(|ui| {
-                ui.label("Save current size as preset:");
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.canvas_preset_name_draft)
-                        .desired_width(170.0)
-                        .hint_text("Preset name"),
-                );
-                if ui.button("Save / Update").clicked() {
-                    let name = app.canvas_preset_name_draft.trim().to_string();
-                    if !name.is_empty() {
-                        app.custom_canvas_presets
-                            .retain(|(n, _, _)| n != &name);
-                        app.custom_canvas_presets.push((
-                            name.clone(),
-                            app.new_doc_width,
-                            app.new_doc_height,
-                        ));
-                        app.status = format!(
-                            "Saved canvas preset '{name}' ({:.0}×{:.0})",
-                            app.new_doc_width, app.new_doc_height
-                        );
-                    }
-                }
-            });
-            let dpi = app.doc().dpi as f32;
-            let (orig_w, orig_h) = app.canvas_size_original;
-            let unit_suffix = format!(" {}", app.canvas_unit.label());
-            let mut disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
-            let mut disp_h = app.canvas_unit.display(app.new_doc_height, dpi, orig_h);
-            let (disp_min, disp_max) = match app.canvas_unit {
-                constants::CanvasSizeUnit::Inches => (0.5, 500.0),
-                constants::CanvasSizeUnit::Percent => (1.0, 4000.0),
-                _ => (1.0, 10000.0),
-            };
-            let prev_w_px = app.new_doc_width;
-            let prev_h_px = app.new_doc_height;
-            let aspect = (prev_h_px / prev_w_px.max(1.0)).max(0.01);
-            let mut width_resp = None;
-            let mut height_resp = None;
-            ui.horizontal(|ui| {
-                ui.label("Width:");
-                width_resp = Some(ui.add(
-                    egui::DragValue::new(&mut disp_w)
-                        .speed(2.0)
-                        .range(disp_min..=disp_max)
-                        .suffix(unit_suffix.as_str()),
-                ));
-                ui.label("Height:");
-                height_resp = Some(ui.add(
-                    egui::DragValue::new(&mut disp_h)
-                        .speed(2.0)
-                        .range(disp_min..=disp_max)
-                        .suffix(unit_suffix.as_str()),
-                ));
-            });
-            app.new_doc_width = app.canvas_unit.to_px(disp_w, dpi, orig_w).max(1.0);
-            app.new_doc_height = app.canvas_unit.to_px(disp_h, dpi, orig_h).max(1.0);
-            let width_changed = width_resp.map(|r| r.changed()).unwrap_or(false);
-            let height_changed = height_resp.map(|r| r.changed()).unwrap_or(false);
-            if app.canvas_constrain {
-                if width_changed && (app.new_doc_width - prev_w_px).abs() > 0.001 {
-                    app.new_doc_height = (app.new_doc_width * aspect).max(1.0);
-                } else if height_changed && (app.new_doc_height - prev_h_px).abs() > 0.001 {
-                    app.new_doc_width = (app.new_doc_height / aspect).max(1.0);
-                }
-            }
-            ui.label(
-                RichText::new("Resize anchor — the marked point stays fixed when updating this canvas:")
+                let mm_w = app.new_doc_width * 25.4 / app.canvas_dpi_draft as f32;
+                let mm_h = app.new_doc_height * 25.4 / app.canvas_dpi_draft as f32;
+                let in_w = app.new_doc_width / app.canvas_dpi_draft as f32;
+                let in_h = app.new_doc_height / app.canvas_dpi_draft as f32;
+                ui.label(
+                    RichText::new(format!(
+                        "Print: {in_w:.2} × {in_h:.2} in  ({mm_w:.1} × {mm_h:.1} mm)"
+                    ))
                     .small()
                     .color(p.text_dim),
-            );
-            ui.horizontal(|ui| {
-                ui.label("Anchor:");
-                for (cell_idx, anchor) in constants::CanvasAnchor::ALL.iter().enumerate() {
-                    let selected = *anchor == app.canvas_anchor;
-                    let glyph = match cell_idx {
-                        0 => "\u{2196}", 1 => "\u{2191}", 2 => "\u{2197}",
-                        3 => "\u{2190}", 4 => "\u{25c9}", 5 => "\u{2192}",
-                        6 => "\u{2199}", 7 => "\u{2193}", 8 => "\u{2198}",
-                        _ => "?",
-                    };
-                    let btn = egui::Button::new(RichText::new(glyph).small())
-                        .fill(if selected { p.accent } else { p.panel_alt })
-                        .min_size(Vec2::new(26.0, 22.0));
-                    if ui
-                        .add(btn)
-                        .on_hover_text(format!("Anchor: {} (keeps this point fixed)", anchor.label()))
-                        .clicked()
-                    {
-                        app.canvas_anchor = *anchor;
-                    }
-                }
-                ui.add_space(6.0);
-                ui.checkbox(&mut app.canvas_constrain, "Constrain proportions");
-            });
-            ui.label(
-                RichText::new(format!(
-                    "Anchor: {}  ·  {}",
-                    app.canvas_anchor.label(),
-                    if app.canvas_constrain { "locked proportions" } else { "free proportions" },
-                ))
-                .small()
-                .color(p.text_dim),
-            );
-            ui.horizontal(|ui| {
-                ui.label("Units:");
-                egui::ComboBox::from_id_salt("canvas_size_unit_combo")
-                    .width(100.0)
-                    .selected_text(app.canvas_unit.label())
-                    .show_ui(ui, |ui| {
-                        for u in constants::CanvasSizeUnit::ALL {
-                            if ui
-                                .selectable_label(app.canvas_unit == *u, u.label())
-                                .clicked()
-                            {
-                                app.canvas_unit = *u;
-                            }
-                        }
-                    });
-                ui.label("Resolution:");
-                ui.add(
-                    egui::DragValue::new(&mut app.canvas_dpi_draft)
-                        .speed(5.0)
-                        .range(36..=1200)
-                        .suffix(" ppi"),
                 );
-                egui::ComboBox::from_id_salt("canvas_size_dpi_combo")
-                    .width(90.0)
-                    .selected_text("Presets")
-                    .show_ui(ui, |ui| {
-                        for &dpi in constants::DPI_PRESETS {
-                            if ui
-                                .selectable_label(app.canvas_dpi_draft == dpi, format!("{dpi} ppi"))
-                                .clicked()
-                            {
-                                app.canvas_dpi_draft = dpi;
-                            }
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.canvas_preset_name_draft)
+                            .desired_width(160.0)
+                            .hint_text("Save custom preset…"),
+                    );
+                    if ui.small_button("Save Preset").clicked() {
+                        let name = app.canvas_preset_name_draft.trim().to_string();
+                        if !name.is_empty() {
+                            app.custom_canvas_presets.retain(|(n, _, _)| n != &name);
+                            app.custom_canvas_presets.push((
+                                name.clone(),
+                                app.new_doc_width,
+                                app.new_doc_height,
+                            ));
+                            app.status = format!(
+                                "Saved canvas preset '{name}' ({:.0}×{:.0})",
+                                app.new_doc_width, app.new_doc_height
+                            );
                         }
-                    });
+                    }
+                });
             });
-            // Physical size + computed pixel size, shown once under the inputs.
-            let mm_w = app.new_doc_width * 25.4 / app.canvas_dpi_draft as f32;
-            let mm_h = app.new_doc_height * 25.4 / app.canvas_dpi_draft as f32;
-            let in_w = app.new_doc_width / app.canvas_dpi_draft as f32;
-            let in_h = app.new_doc_height / app.canvas_dpi_draft as f32;
-            ui.label(
-                RichText::new(format!(
-                    "≈ {mm_w:.1} × {mm_h:.1} mm  ·  {in_w:.2} × {in_h:.2} in  ·  {:.0} × {:.0} px @ {} ppi",
-                    app.new_doc_width, app.new_doc_height, app.canvas_dpi_draft
-                ))
-                .small()
-                .color(p.text_dim),
-            );
+
+            ui.add_space(6.0);
+            // ── "Current size" framed group box (matching Fireworks CS6) ──
+            ui.label(RichText::new("Current size").small().strong().color(p.text));
+            egui::Frame::new()
+                .fill(p.panel_alt)
+                .stroke(egui::Stroke::new(1.0, p.stroke))
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(14, 8))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("↔").color(p.text_dim));
+                        ui.label(RichText::new(format!("{orig_w:.0}  pixels")).color(p.text));
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("↕").color(p.text_dim));
+                        ui.label(RichText::new(format!("{orig_h:.0}  pixels")).color(p.text));
+                    });
+                });
+
             dialog_footer_rule(ui, p);
             match dialog_action_bar(
                 ui,
                 p,
                 "canvas_size",
                 &[
-                    DialogButtonSpec::new("Fit to Objects", Some(0), Some(Key::F), false, false),
+                    DialogButtonSpec::new("OK", Some(0), Some(Key::O), true, true),
                     DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, false),
-                    DialogButtonSpec::new("Apply", Some(0), Some(Key::A), true, true),
                 ],
             ) {
                 Some(0) => {
-                    app.fit_canvas_to_contents();
+                    if !current_page_only {
+                        let cur_idx = app.doc().current_page;
+                        let page_count = app.doc().pages.len();
+                        let new_w = app.new_doc_width.max(1.0);
+                        let new_h = app.new_doc_height.max(1.0);
+                        for pi in 0..page_count {
+                            if pi != cur_idx
+                                && let Some(pg) = app.doc_mut().pages.get_mut(pi)
+                            {
+                                pg.width = new_w;
+                                pg.height = new_h;
+                            }
+                        }
+                    }
+                    app.apply_canvas_size_dialog();
                     close_now = true;
                 }
                 Some(1) => {
                     close_now = true;
                 }
-                Some(2) => {
-                    app.apply_canvas_size_dialog();
-                    close_now = true;
-                }
                 _ => {}
             }
         });
+    app.ctx
+        .data_mut(|d| d.insert_temp(cur_page_only_id, current_page_only));
     app.show_canvas_size_dialog = open && !close_now;
 }
 
@@ -705,85 +832,423 @@ pub fn image_size_dialog(app: &mut FireCraft) {
     let mut open = app.show_image_size_dialog;
     let mut close_now = false;
     let p = app.palette;
+
+    let px_unit_id = egui::Id::unique("img_size_px_unit");
+    let print_unit_id = egui::Id::unique("img_size_print_unit");
+    let res_unit_id = egui::Id::unique("img_size_res_unit");
+    let resample_mode_id = egui::Id::unique("img_size_resample_mode");
+    let cur_page_id = egui::Id::unique("img_size_cur_page_only");
+
+    let mut px_unit: u8 = app.ctx.data(|d| d.get_temp(px_unit_id).unwrap_or(0)); // 0=Pixels, 1=Percent
+    let mut print_unit: u8 = app.ctx.data(|d| d.get_temp(print_unit_id).unwrap_or(0)); // 0=Inches, 1=cm, 2=mm
+    let mut res_unit: u8 = app.ctx.data(|d| d.get_temp(res_unit_id).unwrap_or(0)); // 0=Pixels/Inch, 1=Pixels/cm
+    let mut resample_mode: u8 = app.ctx.data(|d| d.get_temp(resample_mode_id).unwrap_or(0)); // 0=Bicubic..4=Nearest
+    let mut current_page_only: bool = app.ctx.data(|d| d.get_temp(cur_page_id).unwrap_or(true));
+
+    const RESAMPLE_MODES: &[&str] = &[
+        "Bicubic",
+        "Bicubic Smoother",
+        "Bicubic Sharper",
+        "Bilinear",
+        "Nearest Neighbor",
+    ];
+
     egui::Window::new("Image Size")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .movable(true)
-        .default_width(480.0)
+        .default_width(420.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
-            dialog_header(
-                ui,
-                p,
-                "Image Size",
-                "Scale document dimensions and artwork together (with optional bitmap resampling).",
-            );
             let (orig_w, orig_h) = app.canvas_size_original;
             let aspect = (orig_h / orig_w.max(1.0)).max(0.01);
-            let mut w = app.new_doc_width;
-            let mut h = app.new_doc_height;
-            let mut w_changed = false;
-            let mut h_changed = false;
-            egui::Grid::new("image_size_grid")
-                .num_columns(2)
-                .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label("Width:");
-                    w_changed = ui
-                        .add(
-                            egui::DragValue::new(&mut w)
-                                .speed(2.0)
-                                .range(1.0..=16_384.0)
-                                .suffix(" px"),
-                        )
-                        .changed();
-                    ui.end_row();
-                    ui.label("Height:");
-                    h_changed = ui
-                        .add(
-                            egui::DragValue::new(&mut h)
-                                .speed(2.0)
-                                .range(1.0..=16_384.0)
-                                .suffix(" px"),
-                        )
-                        .changed();
-                    ui.end_row();
-                    ui.label("Resolution:");
-                    ui.add(
-                        egui::DragValue::new(&mut app.new_doc_dpi)
-                            .speed(1.0)
-                            .range(36..=1200)
-                            .suffix(" ppi"),
-                    );
-                    ui.end_row();
+            let mut w = app.new_doc_width.max(1.0);
+            let mut h = app.new_doc_height.max(1.0);
+            let mut dpi = app.new_doc_dpi.clamp(36, 1200) as f32;
+
+            let est_bytes = (w as f64) * (h as f64) * 4.0;
+            let mem_lbl = if est_bytes >= 1_048_576.0 {
+                format!("{:.2} MB", est_bytes / 1_048_576.0)
+            } else {
+                format!("{:.1} KB", est_bytes / 1024.0)
+            };
+
+            // ── 1. Pixel dimensions framed box ──
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Pixel dimensions")
+                        .small()
+                        .strong()
+                        .color(p.text),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(RichText::new(mem_lbl).small().monospace().color(p.text_dim));
                 });
-            if app.canvas_constrain {
-                if w_changed {
-                    h = (w * aspect).max(1.0);
-                } else if h_changed {
-                    w = (h / aspect).max(1.0);
-                }
-            }
+            });
+            egui::Frame::new()
+                .fill(p.panel_alt)
+                .stroke(egui::Stroke::new(1.0, p.stroke))
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    ui.add_enabled_ui(app.image_size_resample, |ui| {
+                        let px_unit_lbl = if px_unit == 0 { "Pixels" } else { "Percent" };
+                        let mut disp_w = if px_unit == 0 {
+                            w
+                        } else {
+                            (w / orig_w.max(1.0)) * 100.0
+                        };
+                        let mut disp_h = if px_unit == 0 {
+                            h
+                        } else {
+                            (h / orig_h.max(1.0)) * 100.0
+                        };
+                        let mut w_changed = false;
+                        let mut h_changed = false;
+
+                        ui.horizontal(|ui| {
+                            egui::Grid::new("img_px_dims_grid")
+                                .num_columns(3)
+                                .spacing([8.0, 6.0])
+                                .show(ui, |ui| {
+                                    ui.label(RichText::new("↔").strong().color(p.text));
+                                    w_changed = ui
+                                        .add_sized(
+                                            [76.0, 22.0],
+                                            egui::DragValue::new(&mut disp_w)
+                                                .speed(if px_unit == 0 { 1.0 } else { 0.5 })
+                                                .range(1.0..=16_384.0),
+                                        )
+                                        .changed();
+                                    egui::ComboBox::from_id_salt("img_px_unit_w")
+                                        .width(136.0)
+                                        .selected_text(px_unit_lbl)
+                                        .show_ui(ui, |ui| {
+                                            if ui.selectable_label(px_unit == 0, "Pixels").clicked()
+                                            {
+                                                px_unit = 0;
+                                            }
+                                            if ui
+                                                .selectable_label(px_unit == 1, "Percent")
+                                                .clicked()
+                                            {
+                                                px_unit = 1;
+                                            }
+                                        });
+                                    ui.end_row();
+
+                                    ui.label(RichText::new("↕").strong().color(p.text));
+                                    h_changed = ui
+                                        .add_sized(
+                                            [76.0, 22.0],
+                                            egui::DragValue::new(&mut disp_h)
+                                                .speed(if px_unit == 0 { 1.0 } else { 0.5 })
+                                                .range(1.0..=16_384.0),
+                                        )
+                                        .changed();
+                                    egui::ComboBox::from_id_salt("img_px_unit_h")
+                                        .width(136.0)
+                                        .selected_text(px_unit_lbl)
+                                        .show_ui(ui, |ui| {
+                                            if ui.selectable_label(px_unit == 0, "Pixels").clicked()
+                                            {
+                                                px_unit = 0;
+                                            }
+                                            if ui
+                                                .selectable_label(px_unit == 1, "Percent")
+                                                .clicked()
+                                            {
+                                                px_unit = 1;
+                                            }
+                                        });
+                                    ui.end_row();
+                                });
+
+                            // Aspect lock bracket indicator (matching CS6)
+                            if ui
+                                .selectable_label(
+                                    app.canvas_constrain,
+                                    RichText::new(if app.canvas_constrain {
+                                        "]\n🔒"
+                                    } else {
+                                        "]\n🔓"
+                                    })
+                                    .small(),
+                                )
+                                .on_hover_text("Toggle Constrain Proportions")
+                                .clicked()
+                            {
+                                app.canvas_constrain = !app.canvas_constrain;
+                            }
+                        });
+
+                        if w_changed {
+                            w = if px_unit == 0 {
+                                disp_w
+                            } else {
+                                orig_w * (disp_w / 100.0)
+                            }
+                            .clamp(1.0, 16_384.0);
+                            if app.canvas_constrain {
+                                h = (w * aspect).clamp(1.0, 16_384.0);
+                            }
+                        } else if h_changed {
+                            h = if px_unit == 0 {
+                                disp_h
+                            } else {
+                                orig_h * (disp_h / 100.0)
+                            }
+                            .clamp(1.0, 16_384.0);
+                            if app.canvas_constrain {
+                                w = (h / aspect).clamp(1.0, 16_384.0);
+                            }
+                        }
+                    });
+                });
+
+            ui.add_space(6.0);
+            // ── 2. Print size framed box ──
+            ui.label(RichText::new("Print size").small().strong().color(p.text));
+            egui::Frame::new()
+                .fill(p.panel_alt)
+                .stroke(egui::Stroke::new(1.0, p.stroke))
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    let print_factor = match print_unit {
+                        1 => 2.54_f32, // cm per inch
+                        2 => 25.4_f32, // mm per inch
+                        _ => 1.0_f32,  // inches
+                    };
+                    let print_unit_lbl = match print_unit {
+                        1 => "Centimeters",
+                        2 => "Millimeters",
+                        _ => "Inches",
+                    };
+                    let mut pw = (w / dpi) * print_factor;
+                    let mut ph = (h / dpi) * print_factor;
+                    let mut disp_res = if res_unit == 0 { dpi } else { dpi / 2.54 };
+                    let res_unit_lbl = if res_unit == 0 {
+                        "Pixels/Inch"
+                    } else {
+                        "Pixels/cm"
+                    };
+                    let mut pw_changed = false;
+                    let mut ph_changed = false;
+                    let mut res_changed = false;
+
+                    egui::Grid::new("img_print_size_grid")
+                        .num_columns(3)
+                        .spacing([8.0, 6.0])
+                        .show(ui, |ui| {
+                            ui.label(RichText::new("↔").strong().color(p.text));
+                            pw_changed = ui
+                                .add_sized(
+                                    [76.0, 22.0],
+                                    egui::DragValue::new(&mut pw)
+                                        .speed(0.05)
+                                        .fixed_decimals(3)
+                                        .range(0.01..=10000.0),
+                                )
+                                .changed();
+                            egui::ComboBox::from_id_salt("img_print_unit_w")
+                                .width(136.0)
+                                .selected_text(print_unit_lbl)
+                                .show_ui(ui, |ui| {
+                                    for (idx, lbl) in
+                                        [(0u8, "Inches"), (1, "Centimeters"), (2, "Millimeters")]
+                                    {
+                                        if ui.selectable_label(print_unit == idx, lbl).clicked() {
+                                            print_unit = idx;
+                                        }
+                                    }
+                                });
+                            ui.end_row();
+
+                            ui.label(RichText::new("↕").strong().color(p.text));
+                            ph_changed = ui
+                                .add_sized(
+                                    [76.0, 22.0],
+                                    egui::DragValue::new(&mut ph)
+                                        .speed(0.05)
+                                        .fixed_decimals(3)
+                                        .range(0.01..=10000.0),
+                                )
+                                .changed();
+                            egui::ComboBox::from_id_salt("img_print_unit_h")
+                                .width(136.0)
+                                .selected_text(print_unit_lbl)
+                                .show_ui(ui, |ui| {
+                                    for (idx, lbl) in
+                                        [(0u8, "Inches"), (1, "Centimeters"), (2, "Millimeters")]
+                                    {
+                                        if ui.selectable_label(print_unit == idx, lbl).clicked() {
+                                            print_unit = idx;
+                                        }
+                                    }
+                                });
+                            ui.end_row();
+
+                            ui.label(RichText::new("Resolution:").small().color(p.text));
+                            res_changed = ui
+                                .add_sized(
+                                    [76.0, 22.0],
+                                    egui::DragValue::new(&mut disp_res)
+                                        .speed(1.0)
+                                        .range(10.0..=1200.0),
+                                )
+                                .changed();
+                            egui::ComboBox::from_id_salt("img_res_unit")
+                                .width(136.0)
+                                .selected_text(res_unit_lbl)
+                                .show_ui(ui, |ui| {
+                                    if ui.selectable_label(res_unit == 0, "Pixels/Inch").clicked() {
+                                        res_unit = 0;
+                                    }
+                                    if ui.selectable_label(res_unit == 1, "Pixels/cm").clicked() {
+                                        res_unit = 1;
+                                    }
+                                });
+                            ui.end_row();
+                        });
+
+                    if pw_changed {
+                        let inches_w = (pw / print_factor).max(0.01);
+                        if app.image_size_resample {
+                            w = (inches_w * dpi).clamp(1.0, 16_384.0);
+                            if app.canvas_constrain {
+                                h = (w * aspect).clamp(1.0, 16_384.0);
+                            }
+                        } else {
+                            dpi = (w / inches_w).clamp(36.0, 1200.0);
+                        }
+                    } else if ph_changed {
+                        let inches_h = (ph / print_factor).max(0.01);
+                        if app.image_size_resample {
+                            h = (inches_h * dpi).clamp(1.0, 16_384.0);
+                            if app.canvas_constrain {
+                                w = (h / aspect).clamp(1.0, 16_384.0);
+                            }
+                        } else {
+                            dpi = (h / inches_h).clamp(36.0, 1200.0);
+                        }
+                    } else if res_changed {
+                        let new_dpi = if res_unit == 0 {
+                            disp_res
+                        } else {
+                            disp_res * 2.54
+                        }
+                        .clamp(36.0, 1200.0);
+                        if app.image_size_resample {
+                            let scale = new_dpi / dpi.max(1.0);
+                            w = (w * scale).clamp(1.0, 16_384.0);
+                            h = (h * scale).clamp(1.0, 16_384.0);
+                        }
+                        dpi = new_dpi;
+                    }
+                });
+
+            ui.add_space(6.0);
+            // ── 3. Fireworks CS6 Bottom Options ──
+            ui.checkbox(&mut app.canvas_constrain, "Constrain proportions");
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut app.image_size_resample, "Resample image");
+                ui.add_enabled_ui(app.image_size_resample, |ui| {
+                    egui::ComboBox::from_id_salt("img_resample_mode_combo")
+                        .width(176.0)
+                        .selected_text(
+                            RESAMPLE_MODES
+                                .get(resample_mode as usize)
+                                .copied()
+                                .unwrap_or("Bicubic"),
+                        )
+                        .show_ui(ui, |ui| {
+                            for (i, &mode) in RESAMPLE_MODES.iter().enumerate() {
+                                if ui
+                                    .selectable_label(resample_mode as usize == i, mode)
+                                    .clicked()
+                                {
+                                    resample_mode = i as u8;
+                                }
+                            }
+                        });
+                });
+            });
+            ui.checkbox(&mut current_page_only, "Current page only");
+
+            ui.add_space(4.0);
+            // ── 4. Collapsible Advanced Options ──
+            egui::CollapsingHeader::new(
+                RichText::new("Advanced Options")
+                    .small()
+                    .strong()
+                    .color(p.text),
+            )
+            .id_salt("image_size_advanced_options")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Scale:").small().color(p.text_dim));
+                    for (lbl, mul) in [
+                        ("0.25×", 0.25_f32),
+                        ("0.5×", 0.5),
+                        ("1×", 1.0),
+                        ("2×", 2.0),
+                        ("3×", 3.0),
+                        ("4×", 4.0),
+                    ] {
+                        if ui.small_button(lbl).clicked() {
+                            w = (orig_w * mul).clamp(1.0, 16_384.0);
+                            h = (orig_h * mul).clamp(1.0, 16_384.0);
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("DPI Presets:").small().color(p.text_dim));
+                    for &preset_dpi in &[72.0_f32, 96.0, 150.0, 300.0, 600.0] {
+                        if ui
+                            .selectable_label(
+                                (dpi - preset_dpi).abs() < 0.5,
+                                format!("{preset_dpi:.0}"),
+                            )
+                            .clicked()
+                        {
+                            dpi = preset_dpi;
+                        }
+                    }
+                });
+            });
+
             app.new_doc_width = w.max(1.0);
             app.new_doc_height = h.max(1.0);
-            ui.add_space(6.0);
-            ui.checkbox(&mut app.canvas_constrain, "Constrain Proportions");
-            ui.checkbox(&mut app.image_size_resample, "Resample Bitmaps (Bilinear)");
+            app.new_doc_dpi = dpi.round().clamp(36.0, 1200.0) as u32;
+
             dialog_footer_rule(ui, p);
             match dialog_action_bar(
                 ui,
                 p,
                 "image_size",
                 &[
-                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, false),
                     DialogButtonSpec::new("OK", Some(0), Some(Key::O), true, true),
+                    DialogButtonSpec::new("Cancel", Some(0), Some(Key::C), false, false),
                 ],
             ) {
                 Some(0) => {
-                    close_now = true;
-                }
-                Some(1) => {
+                    if !current_page_only {
+                        let cur_idx = app.doc().current_page;
+                        let page_count = app.doc().pages.len();
+                        let new_w = app.new_doc_width.max(1.0);
+                        let new_h = app.new_doc_height.max(1.0);
+                        for pi in 0..page_count {
+                            if pi != cur_idx
+                                && let Some(pg) = app.doc_mut().pages.get_mut(pi)
+                            {
+                                pg.width = new_w;
+                                pg.height = new_h;
+                            }
+                        }
+                    }
                     app.apply_image_size(
                         app.new_doc_width,
                         app.new_doc_height,
@@ -792,9 +1257,20 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                     );
                     close_now = true;
                 }
+                Some(1) => {
+                    close_now = true;
+                }
                 _ => {}
             }
         });
+
+    app.ctx.data_mut(|d| {
+        d.insert_temp(px_unit_id, px_unit);
+        d.insert_temp(print_unit_id, print_unit);
+        d.insert_temp(res_unit_id, res_unit);
+        d.insert_temp(resample_mode_id, resample_mode);
+        d.insert_temp(cur_page_id, current_page_only);
+    });
     app.show_image_size_dialog = open && !close_now;
 }
 
