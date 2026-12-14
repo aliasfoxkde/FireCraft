@@ -65,3 +65,12 @@ Functional evidence for the tool slice is
 requires build-matched functional **and** visual evidence for each of
 the 99 features, and per-feature captures for the remaining features
 are still outstanding.
+
+## Harness limits (measured 2026-12-14)
+
+- Right-outer dock panels (Info, Auto Shape Properties) execute their body with a
+  selected object, but their widgets never enter the accesskit tree, even as the
+  only dock group at 1200x2000. They cannot be driven headlessly this way.
+- Reachable through the tree: the Color Palette space tabs, Swatches cells,
+  Blender ramp cells, Image Editing actions, the Auto Shapes gallery, and every
+  native dialog control tested above.
