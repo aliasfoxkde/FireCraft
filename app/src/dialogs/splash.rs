@@ -7,6 +7,7 @@ pub fn startup_splash(ui: &mut egui::Ui, app: &mut FireCraft) {
     let t = ctx.input(|i| i.time);
     let skip_id = ui.make_persistent_id("splash_skipped");
     let start_id = ui.make_persistent_id("splash_started_at");
+    const DURATION: f64 = 2.4;
     let tex_id = ui.make_persistent_id("firecraft_splash_tex");
     let area_id = ui.make_persistent_id("cs6_startup_splash");
     let skipped = ctx.data(|d| d.get_temp::<bool>(skip_id).unwrap_or(false));
@@ -14,7 +15,6 @@ pub fn startup_splash(ui: &mut egui::Ui, app: &mut FireCraft) {
     if skip_requested {
         ctx.data_mut(|d| d.insert_temp(skip_id, true));
     }
-    const DURATION: f64 = 2.4;
     if skipped || skip_requested || app.screenshot_path.is_some() {
         return;
     }

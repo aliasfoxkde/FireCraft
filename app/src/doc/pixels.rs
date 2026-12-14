@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::fmt::Write as _;
 
 /// Copy-on-write pixel buffer backed by `Arc<Vec<u8>>`.
 ///
@@ -58,7 +59,6 @@ impl Serialize for CowPixels {
                         break;
                     }
                 }
-                use std::fmt::Write;
                 let _ = write!(
                     out,
                     "{:04x}{:02x}{:02x}{:02x}{:02x}",
