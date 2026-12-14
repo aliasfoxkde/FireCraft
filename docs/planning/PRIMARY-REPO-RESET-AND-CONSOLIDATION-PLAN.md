@@ -6,11 +6,11 @@
 > **Release baseline at preparation:** published `v0.3.0` (2026-11-26); current source is preparing `0.3.1`.
 > **Legacy reference repository:** `aliasfoxkde/FireCraft`.
 > **Execution ledger:** [TASKS.md](../TASKS.md) is the only active checkbox ledger.
-> **Primary supporting docs:** [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [PLAN.md](PLAN.md), [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md), [AUDIT.md](../audits/AUDIT-2026-11-25.md), [architecture.md](../architecture.md), [build-release.md](../build-release.md), and [PROGRESS.md](../PROGRESS.md).
+> **Primary supporting docs:** [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [PLAN.md](PLAN.md), [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md), [AUDIT.md](../audits/AUDIT-2026-11-25.md), [architecture.md](../architecture.md), [build-release.md](../archive/legacy-plans/build-release.md), and [PROGRESS.md](../archive/legacy-plans/PROGRESS.md).
 
 > **Status update — 2026-11-27:** PR #13 merged as `00b1fd0`; PR #14's reconciled plan merged as
 > `62e004c`; v0.3.1 release prep merged as `3efe9c1`. The all-platform release and GitHub Pages
-> deployment passed on `3efe9c1`. See the newest [`PROGRESS.md`](../PROGRESS.md) entry and Phases 32–34
+> deployment passed on `3efe9c1`. See the newest [`PROGRESS.md`](../archive/legacy-plans/PROGRESS.md) entry and Phases 32–34
 > in [`TASKS.md`](../TASKS.md) for current status and remaining acceptance work.
 
 ---
@@ -240,7 +240,7 @@ Do not create another overlapping task list or leave legacy root FireCraft docs 
 
 This subsection preserves the review scope at the time the plan was drafted. The work is complete:
 PR #13's full changeset was reviewed, its title/body were corrected, exact-SHA hosted checks passed,
-and it was merged as `00b1fd0` on 2026-11-27. See [PROGRESS.md](../PROGRESS.md) for the release receipt.
+and it was merged as `00b1fd0` on 2026-11-27. See [PROGRESS.md](../archive/legacy-plans/PROGRESS.md) for the release receipt.
 
 At the audit snapshot, [experiment PR #13](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/pull/13) was open, mergeable, two commits ahead and not behind `main`, with **20 changed files (+787 / -249)**.
 
@@ -276,7 +276,7 @@ Also reconcile:
 
 **Goal:** determine what the older repo contributes without creating a second active implementation.
 
-Use [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md) as the detailed mapping. The first task is an evidence matrix, not file copying.
+Use [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../archive/history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md) as the detailed mapping. The first task is an evidence matrix, not file copying.
 
 ### 7.1 Required comparison dimensions
 
@@ -447,7 +447,7 @@ Refresh README and docs index with direct links to:
 
 ## 13. Phase 8 — Full issue, PR, branch and worktree closeout
 
-Use [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md) for the 31 legacy open issues and old branch/PR inventory.
+Use [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../archive/history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md) for the 31 legacy open issues and old branch/PR inventory.
 
 ### 13.1 Rules
 

@@ -6,8 +6,8 @@
 > **Canonical repository:** https://github.com/aliasfoxkde/FireCraft
 > **Parent handoff:** [FireCraft 1.0 Consolidation and Release Handoff](FIRECRAFT-1.0-CONSOLIDATION-AND-RELEASE-HANDOFF.md).
 > **Product strategy:** [Product Expansion Roadmap](FIRECRAFT-PRODUCT-ROADMAP-AND-EXPANSION.md).
-> **Release authorities:** [Release Engineering Plan](../RELEASE-ENGINEERING-PLAN.md), [Releasing](../RELEASING.md), [Artifact Matrix](../release/ARTIFACT-MATRIX.md), and [T27 Cross-Platform Release](../tasks/T27-cross-platform-release.md).
-> **Marketing:** [Marketing Site Roadmap](../MARKETING-SITE-ROADMAP.md).
+> **Release authorities:** [Release Engineering Plan](../archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md), [Releasing](../RELEASING.md), [Artifact Matrix](../release/ARTIFACT-MATRIX.md), and [T27 Cross-Platform Release](../tasks/T27-cross-platform-release.md).
+> **Marketing:** [Marketing Site Roadmap](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md).
 > **Live task authority:** [TASKS.md](../TASKS.md). This document is not a second task board.
 
 ---

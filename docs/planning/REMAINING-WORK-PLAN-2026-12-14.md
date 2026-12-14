@@ -4,7 +4,7 @@ Status: active planning document. Last reviewed 2026-12-14.
 
 This is the consolidated plan for finishing FireCraft: closing the AT-10 audit, the
 CS6 parity rows, the architectural debt listed in
-[HILL-CLIMB-CRITIQUE-AND-PLAN-2026-12-13](../audits/HILL-CLIMB-CRITIQUE-AND-PLAN-2026-12-13.md),
+`HILL-CLIMB-CRITIQUE-AND-PLAN-2026-12-13.md`,
 the two-tree consolidation
 ([TWO-TREE-EDITOR-CONSOLIDATION-TASKS](../tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md)),
 and the quality gates. It does not redefine any existing decision record.

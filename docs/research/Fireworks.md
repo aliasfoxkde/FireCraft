@@ -18,6 +18,6 @@ The tree is not just a scene graph. It also carries application state and compat
 ## Deeper references
 
 - [Full node dictionary](fireworks-png-nodes.md)
-- [Format and architecture plan](../PLANNING.md)
+- [Format and architecture plan](../archive/legacy-plans/PLANNING.md)
 - [Research evidence and attribution](../ATTRIBUTION.md)
 - [Document reader/writer](../../crates/fwpng/)

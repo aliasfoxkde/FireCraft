@@ -123,5 +123,5 @@ Use these as small atomic tasks in `docs/TASKS.md` or GitHub issues. They are re
 ## References
 
 - Experiment workflows: [CI](../../.github/workflows/ci.yml), [release](../../.github/workflows/release.yml), [GitForge](../../.gitforge.yml).
-- Experiment local gate: [`scripts/ci-local.sh`](../../scripts/ci-local.sh), [`scripts/coverage.sh`](../../scripts/coverage.sh), [Build & Release](../build-release.md).
+- Experiment local gate: [`scripts/ci-local.sh`](../../scripts/ci-local.sh), [`scripts/coverage.sh`](../../scripts/coverage.sh), [Build & Release](../archive/legacy-plans/build-release.md).
 - Local sibling FireCraft reference: `/nas/Temp/repos/FireCraft/.github/workflows/ci.yml`, `release.yml`, `deploy-site.yml`, `.gitforge.yml`, `scripts/validate_workflow_pins.py`, `scripts/validate_release_aggregate.sh`, and `docs/decisions/0099-workflow-actions-are-pinned.md`. This is a local reference branch/state, not proof that this experiment repository inherits its gates.

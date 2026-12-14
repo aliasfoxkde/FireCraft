@@ -1,6 +1,6 @@
 # 0096 — The animation clock is a core over elapsed time
 
-Date: 2026-11-12 · Ticket: [T8](../tasks/T8-animation-timeline.md) · Issue: [#116](https://github.com/mkinney/firecraft/issues/116) · Status: accepted
+Date: 2026-11-12 · Ticket: [T8](../archive/tasks/T8-animation-timeline.md) · Issue: [#116](https://github.com/mkinney/firecraft/issues/116) · Status: accepted
 
 ## Context
 

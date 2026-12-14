@@ -1,6 +1,6 @@
 # 0094 — The States panel is the animation timeline
 
-Date: 2026-11-11 · Ticket: [T8](../tasks/T8-animation-timeline.md) · Status: accepted
+Date: 2026-11-11 · Ticket: [T8](../archive/tasks/T8-animation-timeline.md) · Status: accepted
 
 ## Context
 

@@ -10,7 +10,7 @@ Where things live, not why. For seams, invariants and “must not own” rules r
   Flags: `--demo`, `--new`, `--splash`, `--about`, `--tab <0-3>`, `--size 1360x860`,
   `--screenshot <path>`, plus an optional file path. `--version`, `--help`, `list-commands`, `info`,
   `export`, `convert`, `batch`, `apply` and `mcp` dispatch through `mcp::try_run_cli` without
-  opening a window. The full table is in [`docs/build-release.md`](../docs/build-release.md).
+  opening a window. The full table is in [`docs/build-release.md`](../docs/archive/legacy-plans/build-release.md).
 - `src/mcp.rs` — CLI verbs, the `COMMAND_CATALOG` (68 commands shared with the command palette),
   and the JSON-RPC 2.0 MCP server (`2025-06-18`).
 - `src/demo.rs` — the **showcase** document (`showcase(width, height) -> Vec<Obj>`) used by

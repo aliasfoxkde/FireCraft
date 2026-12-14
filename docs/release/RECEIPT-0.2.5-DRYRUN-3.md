@@ -114,7 +114,7 @@ it. The fix is a tool, not a procedure: `xtask stamp <version>` moves
 all six stamps together, and `xtask stamps` fails the release lane
 when any of them drifts — including a lock whose references name a
 package the lock no longer holds. See
-[`xtask/src/stamp.rs`](../xtask/src/stamp.rs) and
+[`xtask/src/stamp.rs`](../../xtask/src/stamp.rs) and
 [`docs/RELEASING.md`](../RELEASING.md).
 
 ## Two naming defects the rehearsal exposed

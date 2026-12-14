@@ -53,8 +53,8 @@ release history. Do not merge unrelated repository histories, create a second ap
 or maintain duplicate task and product roadmaps.
 
 The operating plan is [PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md](PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md);
-the donor capability/ticket mapping is [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md);
-the immediate agent sequence is [AGENT-HANDOFF-2026-11-26.md](../history/AGENT-HANDOFF-2026-11-26.md).
+the donor capability/ticket mapping is [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../archive/history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md);
+the immediate agent sequence is [AGENT-HANDOFF-2026-11-26.md](../archive/history/AGENT-HANDOFF-2026-11-26.md).
 Execution checkboxes remain exclusively in [TASKS.md](../TASKS.md).
 
 ## Current product foundations
@@ -192,7 +192,7 @@ capability is included in the current product claims.
 
 1. Maintain a public roadmap, completed feature list, tutorials, keybinding guide, format compatibility matrix, contributor guide, and changelog as dedicated documents linked from README and in-app Help.
 2. Add a dedicated FireCraft marketing-site page for extensions. Explain official and community status, compatibility, permissions, review process, support expectations, licensing, and a clear submit-extension path; link to the public catalog when it is operational.
-3. Establish issue templates and in-app feedback links; review submissions and publish decisions in the repository issue tracker. The [support pipeline proposal](../history/SUPPORT-FEEDBACK-PIPELINE-HANDOFF-2026-11-27.md) is a design reference only; it does not approve autonomous merge or release authority.
+3. Establish issue templates and in-app feedback links; review submissions and publish decisions in the repository issue tracker. The [support pipeline proposal](../archive/history/SUPPORT-FEEDBACK-PIPELINE-HANDOFF-2026-11-27.md) is a design reference only; it does not approve autonomous merge or release authority.
 4. Reconcile experiment and main FireCraft repositories through an explicit migration plan: source-of-truth decision, history/branch mapping, duplicate issue and PR mapping, remote settings, release tags, and rollback path.
 5. Repair GitHub Actions and local GitForge CI drift; use one source SHA and record build/test/artifact identities. Require semantic application smoke tests, not health checks alone.
 6. Build target-native packages and validate install, launch, edit, save, reopen, export, update, and uninstall on supported operating systems. Cross-compilation alone is not platform certification.

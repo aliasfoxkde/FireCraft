@@ -1,9 +1,9 @@
 # FireCraft — Release execution board (T27)
 
 > **Parent campaign:** [T27 — Cross-platform release engineering and certification](../tasks/T27-cross-platform-release.md)
-> **Authority:** [RELEASE-ENGINEERING-PLAN.md](../RELEASE-ENGINEERING-PLAN.md) ·
+> **Authority:** [RELEASE-ENGINEERING-PLAN.md](../archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md) ·
 > [ARTIFACT-MATRIX.md](ARTIFACT-MATRIX.md) ·
-> [Cross-Platform Releas.txt (campaign mandate)](../../planning/release-compaign/Cross-Platform%20Releas.txt)
+> [Cross-Platform Releas.txt (campaign mandate)](../archive/planning/release-compaign/Cross-Platform%20Releas.txt)
 > **Board created:** 2026-11-08 · **Branch:** `docs/release-execution-board`
 > **Board baseline SHA:** `eb267611e525461efa1eddf3b2f4273bf097b899` (PR #9 head, branch `docs/cross-platform-release-plan`)
 > **`main` baseline SHA:** `5fac7a2267ebc6b61432d5302ab6b02a1ff15c0f` · **Workspace version:** `0.2.5`
