@@ -25,6 +25,7 @@ pub(super) fn draw_grid(
 ) {
     let z = zoom.max(0.01);
     let (major_step, sub_step, show_pixel_grid) = grid_steps(step, z);
+    let clip = painter.with_clip_rect(rect);
 
     let draw_lines = |canvas_step: f32, stroke: Stroke, skip_every: Option<i64>| {
         let screen_step = canvas_step * z;
@@ -40,14 +41,20 @@ pub(super) fn draw_grid(
                 continue;
             }
             let x = origin.x + i as f32 * screen_step;
-            painter.vline(x, rect.top()..=rect.bottom(), stroke);
+            if x < rect.left() - 0.5 || x > rect.right() + 0.5 {
+                continue;
+            }
+            clip.vline(x, rect.top()..=rect.bottom(), stroke);
         }
         for i in first_y..=last_y {
             if skip_every.is_some_and(|m| i.rem_euclid(m) == 0) {
                 continue;
             }
             let y = origin.y + i as f32 * screen_step;
-            painter.hline(rect.left()..=rect.right(), y, stroke);
+            if y < rect.top() - 0.5 || y > rect.bottom() + 0.5 {
+                continue;
+            }
+            clip.hline(rect.left()..=rect.right(), y, stroke);
         }
     };
 

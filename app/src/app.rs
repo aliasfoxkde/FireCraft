@@ -760,6 +760,9 @@ pub struct FireCraft {
     pub brush_shape: BrushShape,
     /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
     pub eraser_feather: f32,
+    pub eraser_magic_mode: bool,
+    pub wand_tolerance: u8,
+    pub wand_contiguous: bool,
     pub eraser_shape: BrushShape,
     /// Sampled clone source point for the Rubber Stamp tool (Alt+Click).
     pub stamp_source: Option<Vec2>,
@@ -1060,6 +1063,9 @@ impl FireCraft {
             brush_opacity: 1.0,
             brush_shape: BrushShape::Round,
             eraser_feather: 0.2,
+            eraser_magic_mode: false,
+            wand_tolerance: 32,
+            wand_contiguous: true,
             eraser_shape: BrushShape::Round,
             stamp_source: None,
             stamp_offset: None,
@@ -2264,38 +2270,59 @@ impl FireCraft {
             pixels[seed_off + 2],
             pixels[seed_off + 3],
         ];
+        let max_diff = (self.wand_tolerance as i32) * 3;
         let mut mask = vec![false; pw * ph];
-        let mut queue = std::collections::VecDeque::new();
-        mask[sy * pw + sx] = true;
-        queue.push_back((sx, sy));
         let mut min_px = sx;
         let mut min_py = sy;
         let mut max_px = sx;
         let mut max_py = sy;
-        while let Some((x, y)) = queue.pop_front() {
-            min_px = min_px.min(x);
-            min_py = min_py.min(y);
-            max_px = max_px.max(x);
-            max_py = max_py.max(y);
-            let neighbors = [
-                x.checked_sub(1).map(|nx| (nx, y)),
-                (x + 1 < pw).then_some((x + 1, y)),
-                y.checked_sub(1).map(|ny| (x, ny)),
-                (y + 1 < ph).then_some((x, y + 1)),
-            ];
-            for (nx, ny) in neighbors.into_iter().flatten() {
-                let idx = ny * pw + nx;
-                if mask[idx] {
-                    continue;
+        if self.wand_contiguous {
+            let mut queue = std::collections::VecDeque::new();
+            mask[sy * pw + sx] = true;
+            queue.push_back((sx, sy));
+            while let Some((x, y)) = queue.pop_front() {
+                min_px = min_px.min(x);
+                min_py = min_py.min(y);
+                max_px = max_px.max(x);
+                max_py = max_py.max(y);
+                let neighbors = [
+                    x.checked_sub(1).map(|nx| (nx, y)),
+                    (x + 1 < pw).then_some((x + 1, y)),
+                    y.checked_sub(1).map(|ny| (x, ny)),
+                    (y + 1 < ph).then_some((x, y + 1)),
+                ];
+                for (nx, ny) in neighbors.into_iter().flatten() {
+                    let idx = ny * pw + nx;
+                    if mask[idx] {
+                        continue;
+                    }
+                    let off = idx * 4;
+                    let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                        + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                        + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                        + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                    if diff <= max_diff {
+                        mask[idx] = true;
+                        queue.push_back((nx, ny));
+                    }
                 }
-                let off = idx * 4;
-                let diff = (pixels[off] as i32 - seed[0] as i32).abs()
-                    + (pixels[off + 1] as i32 - seed[1] as i32).abs()
-                    + (pixels[off + 2] as i32 - seed[2] as i32).abs()
-                    + (pixels[off + 3] as i32 - seed[3] as i32).abs();
-                if diff <= 64 {
-                    mask[idx] = true;
-                    queue.push_back((nx, ny));
+            }
+        } else {
+            for y in 0..ph {
+                for x in 0..pw {
+                    let idx = y * pw + x;
+                    let off = idx * 4;
+                    let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                        + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                        + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                        + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                    if diff <= max_diff {
+                        mask[idx] = true;
+                        min_px = min_px.min(x);
+                        min_py = min_py.min(y);
+                        max_px = max_px.max(x);
+                        max_py = max_py.max(y);
+                    }
                 }
             }
         }
@@ -3821,40 +3848,44 @@ impl FireCraft {
                 });
             }
             Tool::Eraser => {
-                if self.bitmap_target_at(doc_pos) {
-                    self.push_undo("Erase Pixels");
-                    self.erase_at(doc_pos);
+                if self.eraser_magic_mode {
+                    self.magic_erase_at(raw_doc_pos);
+                } else {
+                    if self.bitmap_target_at(raw_doc_pos) {
+                        self.push_undo("Erase Pixels");
+                        self.erase_at(raw_doc_pos);
+                    }
+                    self.drag = Some(Drag {
+                        kind: DragKind::Paint,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: None,
+                        path: vec![raw_doc_pos],
+                    });
                 }
-                self.drag = Some(Drag {
-                    kind: DragKind::Paint,
-                    start: doc_pos,
-                    current: doc_pos,
-                    orig_bounds: None,
-                    path: vec![doc_pos],
-                });
             }
             Tool::Stamp => {
                 // First click (or Alt+click) picks the clone source; the tool then
                 // behaves as a brush that clones from that point.
                 if alt || self.stamp_source.is_none() {
-                    self.stamp_source = Some(doc_pos);
+                    self.stamp_source = Some(raw_doc_pos);
                     self.stamp_offset = None;
                     self.status = format!(
                         "Rubber Stamp source set at ({:.0}, {:.0}) — drag to clone pixels",
-                        doc_pos.x, doc_pos.y
+                        raw_doc_pos.x, raw_doc_pos.y
                     );
                 } else if let Some(src) = self.stamp_source {
                     self.push_undo("Rubber Stamp");
-                    let offset = src - doc_pos;
+                    let offset = src - raw_doc_pos;
                     self.stamp_offset = Some(offset);
-                    self.ensure_bitmap_target_at(doc_pos);
-                    self.stamp_at(doc_pos, offset);
+                    self.ensure_bitmap_target_at(raw_doc_pos);
+                    self.stamp_at(raw_doc_pos, offset);
                     self.drag = Some(Drag {
                         kind: DragKind::Paint,
-                        start: doc_pos,
-                        current: doc_pos,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
                         orig_bounds: None,
-                        path: vec![doc_pos],
+                        path: vec![raw_doc_pos],
                     });
                 }
             }
@@ -5314,30 +5345,33 @@ impl FireCraft {
                 }
             }
             DragKind::Paint | DragKind::Lasso => {
-                drag.current = doc_pos;
-                if (doc_pos - drag.path.last().copied().unwrap_or(doc_pos)).length() > 2.0 {
-                    let previous = drag.path.last().copied().unwrap_or(doc_pos);
-                    drag.path.push(doc_pos);
+                // Freehand painting, erasing, retouching, and lasso strokes must
+                // follow raw pointer coordinates without snapping to the grid.
+                let pt = raw_doc_pos;
+                drag.current = pt;
+                if (pt - drag.path.last().copied().unwrap_or(pt)).length() > 2.0 {
+                    let previous = drag.path.last().copied().unwrap_or(pt);
+                    drag.path.push(pt);
                     if self.tool == Tool::Eraser {
-                        self.erase_segment(previous, doc_pos);
+                        self.erase_segment(previous, pt);
                     } else if matches!(self.tool, Tool::Brush | Tool::Pencil) {
                         self.paint_brush_segment_with_feather(
                             previous,
-                            doc_pos,
+                            pt,
                             (self.tool == Tool::Pencil).then_some(0.0),
                         );
                     } else if self.tool == Tool::Smudge {
-                        self.smudge_segment(previous, doc_pos);
+                        self.smudge_segment(previous, pt);
                     } else if self.tool == Tool::ReshapeArea {
-                        let delta = doc_pos - previous;
+                        let delta = pt - previous;
                         let radius = (self.brush_size * 2.5).max(24.0);
                         self.with_selected_mut(|obj| {
                             if let Shape::Path { points, .. } = &mut obj.kind {
-                                for pt in points.iter_mut() {
-                                    let dist = (*pt - previous).length();
+                                for p in points.iter_mut() {
+                                    let dist = (*p - previous).length();
                                     if dist < radius {
                                         let falloff = 1.0 - (dist / radius);
-                                        *pt += delta * falloff;
+                                        *p += delta * falloff;
                                     }
                                 }
                             }
@@ -5355,11 +5389,11 @@ impl FireCraft {
                         self.tool,
                         Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn
                     ) {
-                        self.retouch_segment(previous, doc_pos);
+                        self.retouch_segment(previous, pt);
                     } else if self.tool == Tool::Stamp
                         && let Some(offset) = self.stamp_offset
                     {
-                        self.stamp_segment(previous, doc_pos, offset);
+                        self.stamp_segment(previous, pt, offset);
                     }
                 }
             }
@@ -8033,6 +8067,120 @@ impl FireCraft {
         } else {
             self.focus_or_open_panel(panel);
         }
+    }
+
+    /// Magic Eraser: erases all pixels on the bitmap under `raw_doc_pos` whose
+    /// color matches the clicked pixel within `wand_tolerance` (contiguous flood-fill
+    /// or whole-bitmap match), setting them to transparent in one undoable step.
+    pub fn magic_erase_at(&mut self, raw_doc_pos: Vec2) -> usize {
+        let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) else {
+            self.status = "Magic Eraser: click a bitmap to erase matching color".to_string();
+            return 0;
+        };
+        let is_bitmap = matches!(
+            self.doc().page().layers[layer].objects[index].kind,
+            Shape::Bitmap { .. }
+        );
+        if !is_bitmap {
+            self.status =
+                "Magic Eraser operates on bitmaps — rasterize or select a bitmap first".to_string();
+            return 0;
+        }
+        self.push_undo("Magic Erase");
+        let tol = (self.wand_tolerance as i32) * 3;
+        let contiguous = self.wand_contiguous;
+        let mut erased = 0usize;
+        if let Some(obj) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(index))
+            && let Shape::Bitmap {
+                at,
+                size,
+                pixel_size,
+                pixels,
+            } = &mut obj.kind
+        {
+            let pw = (pixel_size.x.round() as usize).max(1);
+            let ph = (pixel_size.y.round() as usize).max(1);
+            if pixels.len() >= pw * ph * 4 {
+                let rel_x =
+                    ((raw_doc_pos.x - at.x) / size.x.max(1e-3) * pw as f32).floor() as isize;
+                let rel_y =
+                    ((raw_doc_pos.y - at.y) / size.y.max(1e-3) * ph as f32).floor() as isize;
+                let sx = rel_x.clamp(0, pw as isize - 1) as usize;
+                let sy = rel_y.clamp(0, ph as isize - 1) as usize;
+                let seed_off = (sy * pw + sx) * 4;
+                let seed = [
+                    pixels[seed_off],
+                    pixels[seed_off + 1],
+                    pixels[seed_off + 2],
+                    pixels[seed_off + 3],
+                ];
+                let mut mask = vec![false; pw * ph];
+                if contiguous {
+                    let mut queue = std::collections::VecDeque::new();
+                    mask[sy * pw + sx] = true;
+                    queue.push_back((sx, sy));
+                    while let Some((x, y)) = queue.pop_front() {
+                        let neighbors = [
+                            x.checked_sub(1).map(|nx| (nx, y)),
+                            (x + 1 < pw).then_some((x + 1, y)),
+                            y.checked_sub(1).map(|ny| (x, ny)),
+                            (y + 1 < ph).then_some((x, y + 1)),
+                        ];
+                        for (nx, ny) in neighbors.into_iter().flatten() {
+                            let idx = ny * pw + nx;
+                            if mask[idx] {
+                                continue;
+                            }
+                            let off = idx * 4;
+                            let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                                + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                                + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                                + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                            if diff <= tol {
+                                mask[idx] = true;
+                                queue.push_back((nx, ny));
+                            }
+                        }
+                    }
+                } else {
+                    for (idx, m) in mask.iter_mut().enumerate() {
+                        let off = idx * 4;
+                        let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                            + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                            + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                            + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                        if diff <= tol {
+                            *m = true;
+                        }
+                    }
+                }
+                for (idx, &hit) in mask.iter().enumerate() {
+                    if hit {
+                        let off = idx * 4;
+                        pixels[off] = 0;
+                        pixels[off + 1] = 0;
+                        pixels[off + 2] = 0;
+                        pixels[off + 3] = 0;
+                        erased += 1;
+                    }
+                }
+            }
+        }
+        if erased > 0 {
+            self.doc_mut().page_mut().sync_state();
+            self.textures.clear();
+            self.status = format!(
+                "Magic Eraser cleared {erased} pixel(s) (tolerance {}, {})",
+                self.wand_tolerance,
+                if contiguous { "contiguous" } else { "global" }
+            );
+        }
+        erased
     }
 
     pub fn trigger_pwa_install(&mut self) {

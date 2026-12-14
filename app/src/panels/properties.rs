@@ -16,6 +16,68 @@ pub fn properties_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    if matches!(app.tool, Tool::Eraser | Tool::Wand) {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
+            if app.tool == Tool::Eraser {
+                ui.label(RichText::new("Eraser:").small().strong().color(p.accent));
+                if ui
+                    .selectable_label(!app.eraser_magic_mode, RichText::new("Brush").small())
+                    .clicked()
+                {
+                    app.eraser_magic_mode = false;
+                }
+                if ui
+                    .selectable_label(app.eraser_magic_mode, RichText::new("Magic Eraser").small())
+                    .clicked()
+                {
+                    app.eraser_magic_mode = true;
+                }
+                ui.separator();
+                if app.eraser_magic_mode {
+                    ui.label(RichText::new("Tolerance:").small().color(p.text_dim));
+                    let mut tol = app.wand_tolerance as u32;
+                    if ui.add(egui::Slider::new(&mut tol, 0..=255)).changed() {
+                        app.wand_tolerance = tol as u8;
+                    }
+                    ui.checkbox(
+                        &mut app.wand_contiguous,
+                        RichText::new("Contiguous").small(),
+                    );
+                } else {
+                    ui.label(RichText::new("Size:").small().color(p.text_dim));
+                    ui.add(egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"));
+                    ui.label(RichText::new("Feather:").small().color(p.text_dim));
+                    ui.add(egui::Slider::new(&mut app.eraser_feather, 0.0..=1.0));
+                }
+            } else {
+                ui.label(
+                    RichText::new("Magic Wand:")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.label(RichText::new("Tolerance:").small().color(p.text_dim));
+                let mut tol = app.wand_tolerance as u32;
+                if ui.add(egui::Slider::new(&mut tol, 0..=255)).changed() {
+                    app.wand_tolerance = tol as u8;
+                }
+                ui.checkbox(
+                    &mut app.wand_contiguous,
+                    RichText::new("Contiguous").small(),
+                );
+                if app.bitmap_selection.is_some()
+                    && ui
+                        .small_button("Erase Selected Pixels")
+                        .on_hover_text("Clear selected bitmap pixels to transparent")
+                        .clicked()
+                {
+                    app.delete_selected();
+                }
+            }
+        });
+        ui.separator();
+    }
     if app.selected_set.len() + app.selected_extra_layers.len() >= 2 {
         let primary = app.selected_object();
         ui.horizontal(|ui| {

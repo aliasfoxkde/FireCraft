@@ -435,6 +435,63 @@ fn eraser_square_shape_erases_corners_within_half_width() {
 }
 
 #[test]
+fn magic_eraser_clears_matching_color_and_respects_contiguous() {
+    let mut app = FireCraft::new(None);
+    // 10x10 bitmap: left 4 cols red, middle 2 cols blue, right 4 cols red
+    let mut pixels = vec![0u8; 10 * 10 * 4];
+    for y in 0..10 {
+        for x in 0..10 {
+            let i = (y * 10 + x) * 4;
+            if (4..6).contains(&x) {
+                pixels[i] = 20;
+                pixels[i + 1] = 40;
+                pixels[i + 2] = 220;
+                pixels[i + 3] = 255;
+            } else {
+                pixels[i] = 220;
+                pixels[i + 1] = 30;
+                pixels[i + 2] = 30;
+                pixels[i + 3] = 255;
+            }
+        }
+    }
+    let bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::new(10.0, 10.0),
+            pixel_size: Vec2::new(10.0, 10.0),
+        },
+        None,
+        None,
+    );
+    let idx = app.push_object(bmp);
+    app.select_single(Some(idx));
+    app.wand_tolerance = 16;
+    app.wand_contiguous = true;
+
+    // Contiguous erase on left red band clears 40 pixels, leaving right red band intact.
+    let erased = app.magic_erase_at(Vec2::new(1.5, 5.5));
+    assert_eq!(erased, 40);
+    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
+        assert_eq!(pixels[(5 * 10 + 1) * 4 + 3], 0);
+        assert_eq!(pixels[(5 * 10 + 5) * 4 + 3], 255);
+        assert_eq!(pixels[(5 * 10 + 8) * 4 + 3], 255);
+    }
+
+    // Undo and erase with contiguous = false clears both red bands (80 pixels).
+    app.undo_action();
+    app.wand_contiguous = false;
+    let erased_global = app.magic_erase_at(Vec2::new(1.5, 5.5));
+    assert_eq!(erased_global, 80);
+    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
+        assert_eq!(pixels[(5 * 10 + 1) * 4 + 3], 0);
+        assert_eq!(pixels[(5 * 10 + 5) * 4 + 3], 255);
+        assert_eq!(pixels[(5 * 10 + 8) * 4 + 3], 0);
+    }
+}
+
+#[test]
 fn rubber_stamp_clones_pixels_from_alt_click_source_without_duplicating_object() {
     let mut app = FireCraft::new(None);
     let mut pixels = vec![0u8; 40 * 40 * 4];
