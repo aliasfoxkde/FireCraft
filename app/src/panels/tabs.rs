@@ -116,9 +116,11 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
         0 => {
             // Pages tab with CS6 page preview thumbnail box + bottom status/action bar
             let count = app.doc().pages.len();
+            let list_h = (ui.available_height() - 34.0).max(40.0);
             egui::ScrollArea::vertical()
                 .id_salt("pages_tab_scroll")
-                .max_height(114.0)
+                .max_height(list_h)
+                .auto_shrink([false, false])
                 .show(ui, |ui| {
                     for i in 0..count {
                         let selected = app.doc().current_page == i;
@@ -193,9 +195,11 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             // States (Animation / Rollover states) tab
             let state_count = app.doc().page().states.len();
             let current_st = app.doc().page().current_state;
+            let list_h = (ui.available_height() - 56.0).max(40.0);
             egui::ScrollArea::vertical()
                 .id_salt("states_tab_scroll")
-                .max_height(110.0)
+                .max_height(list_h)
+                .auto_shrink([false, false])
                 .show(ui, |ui| {
                     for i in 0..state_count {
                         let (name, delay, obj_cnt) = {

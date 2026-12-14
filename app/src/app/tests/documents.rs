@@ -652,9 +652,9 @@ fn support_ticket_manager_queues_deduplicates_and_manages_notifications() {
 
 #[test]
 fn parse_semver_tuple_compares_versions_and_strips_v_prefix() {
-    assert_eq!(FireCraft::parse_semver_tuple("v0.3.22"), (0, 3, 22));
-    assert_eq!(FireCraft::parse_semver_tuple("0.4.0-rc.1"), (0, 4, 0));
-    assert!(FireCraft::parse_semver_tuple("v0.3.23") > FireCraft::parse_semver_tuple("0.3.22"));
+    assert_eq!(FireCraft::parse_semver_tuple("v1.2.3"), (1, 2, 3));
+    assert_eq!(FireCraft::parse_semver_tuple("2.0.0-rc.1"), (2, 0, 0));
+    assert!(FireCraft::parse_semver_tuple("v1.2.4") > FireCraft::parse_semver_tuple("1.2.3"));
 }
 
 #[test]

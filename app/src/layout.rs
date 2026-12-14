@@ -1752,7 +1752,17 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
         .panel_groups
         .iter()
         .enumerate()
-        .filter(|(_, g)| g.zone == zone && !g.tabs.is_empty())
+        .filter(|(_, g)| {
+            let zone_match = if collapsed_iconic {
+                matches!(
+                    g.zone,
+                    crate::app::DockZone::RightOuter | crate::app::DockZone::RightInner
+                )
+            } else {
+                g.zone == zone
+            };
+            zone_match && !g.tabs.is_empty()
+        })
         .map(|(i, _)| i)
         .collect();
     if collapsed_iconic {

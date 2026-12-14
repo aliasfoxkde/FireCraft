@@ -1540,6 +1540,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 shown.push(active_idx);
                 shown.sort_unstable();
             }
+            let mut close_tab_id: Option<PanelId> = None;
+            let mut popout_tab_id: Option<PanelId> = None;
+            let mut add_panel_id: Option<PanelId> = None;
             for (slot, &ti) in shown.iter().enumerate() {
                 let tab_id = group.tabs[ti];
                 let tab_r = Rect::from_min_size(
@@ -1573,17 +1576,63 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         ui.make_persistent_id(("pg_tab", group.id, ti)),
                         Sense::click_and_drag(),
                     )
-                    .on_hover_text(tab_id.title());
-                if tab_click_without_drag(&tab_resp)
+                    .on_hover_text(format!(
+                        "{} (middle-click or right-click to close)",
+                        tab_id.title()
+                    ));
+                if tab_resp.middle_clicked() {
+                    close_tab_id = Some(tab_id);
+                } else if tab_click_without_drag(&tab_resp)
                     && let Some(g) = app.panel_groups.get_mut(group_idx)
                 {
                     g.active_tab = ti;
                     g.collapsed = false;
                     app.focus_canvas = true;
                 }
+                tab_resp.context_menu(|ui| {
+                    if ui.button(format!("Close \"{}\"", tab_id.title())).clicked() {
+                        close_tab_id = Some(tab_id);
+                        ui.close();
+                    }
+                    if ui
+                        .button(format!("Pop Out \"{}\"", tab_id.title()))
+                        .clicked()
+                    {
+                        popout_tab_id = Some(tab_id);
+                        ui.close();
+                    }
+                    ui.separator();
+                    ui.menu_button("Add Panel…", |ui| {
+                        for pid in PanelId::ALL {
+                            if !group.tabs.contains(&pid) && ui.button(pid.title()).clicked() {
+                                add_panel_id = Some(pid);
+                                ui.close();
+                            }
+                        }
+                    });
+                });
                 if tab_resp.drag_started() {
                     app.dragging_panel = Some(tab_id);
                 }
+            }
+            if let Some(cid) = close_tab_id {
+                app.close_panel(cid);
+                return;
+            }
+            if let Some(pid) = popout_tab_id {
+                let screen = ui.ctx().content_rect();
+                let target = pos2(
+                    (header_rect.left() - 270.0).clamp(48.0, (screen.right() - 280.0).max(48.0)),
+                    header_rect
+                        .top()
+                        .clamp(64.0, (screen.bottom() - 200.0).max(64.0)),
+                );
+                app.ungroup_panel_to_floating(pid, target);
+                return;
+            }
+            if let Some(aid) = add_panel_id {
+                app.add_panel_to_group(aid, group.id);
+                return;
             }
 
             if needs_overflow {

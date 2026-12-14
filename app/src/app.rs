@@ -582,6 +582,16 @@ pub struct AppNotification {
     pub ticket_id: Option<u64>,
 }
 
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct SavedWorkspace {
+    pub name: String,
+    pub panel_groups: Vec<PanelGroup>,
+    pub right_dock_collapsed: bool,
+    pub tools_collapsed: bool,
+    pub bottom_height: f32,
+    pub bottom_floating: bool,
+}
+
 pub struct FireCraft {
     pub ctx: Context,
     /// Document I/O boundary; defaults to `FormatFileService` (real disk I/O).
@@ -767,6 +777,7 @@ pub struct FireCraft {
     pub show_save_workspace_dialog: bool,
     pub workspace_label_draft: String,
     pub workspace_label: String,
+    pub saved_workspaces: Vec<SavedWorkspace>,
     pub show_image_size_dialog: bool,
     pub image_size_resample: bool,
     pub show_preferences_dialog: bool,
@@ -1062,6 +1073,7 @@ impl FireCraft {
             show_save_workspace_dialog: false,
             workspace_label_draft: String::new(),
             workspace_label: "Expanded Mode".to_string(),
+            saved_workspaces: Vec::new(),
             show_image_size_dialog: false,
             image_size_resample: true,
             show_preferences_dialog: false,
@@ -7962,6 +7974,65 @@ impl FireCraft {
             encode_component(title),
             encode_component(body),
         )
+    }
+
+    pub fn save_current_workspace(&mut self, name: String) {
+        let trimmed = name.trim();
+        let label = if trimmed.is_empty() {
+            "Custom Layout".to_string()
+        } else {
+            trimmed.to_string()
+        };
+        let snap = SavedWorkspace {
+            name: label.clone(),
+            panel_groups: self.panel_groups.clone(),
+            right_dock_collapsed: self.right_dock_collapsed,
+            tools_collapsed: self.tools_collapsed,
+            bottom_height: self.bottom_height,
+            bottom_floating: self.bottom_floating,
+        };
+        if let Some(existing) = self.saved_workspaces.iter_mut().find(|w| w.name == label) {
+            *existing = snap;
+        } else {
+            self.saved_workspaces.push(snap);
+        }
+        self.workspace_label = label.clone();
+        let _ = crate::persistence::save(self);
+        self.status = format!("Saved custom workspace mode \"{label}\"");
+    }
+
+    pub fn apply_saved_workspace(&mut self, idx: usize) {
+        let Some(ws) = self.saved_workspaces.get(idx).cloned() else {
+            return;
+        };
+        self.full_screen_canvas = false;
+        self.panel_groups = ws.panel_groups;
+        self.right_dock_collapsed = ws.right_dock_collapsed;
+        self.tools_collapsed = ws.tools_collapsed;
+        self.bottom_height = ws.bottom_height;
+        self.bottom_floating = ws.bottom_floating;
+        self.workspace_label = ws.name.clone();
+        self.status = format!("Switched to custom mode \"{}\"", ws.name);
+    }
+
+    pub fn add_panel_to_group(&mut self, panel: PanelId, group_id: u64) {
+        for g in &mut self.panel_groups {
+            if let Some(pos) = g.tabs.iter().position(|&t| t == panel) {
+                g.tabs.remove(pos);
+                if g.active_tab >= g.tabs.len() && !g.tabs.is_empty() {
+                    g.active_tab = g.tabs.len() - 1;
+                }
+            }
+        }
+        self.panel_groups.retain(|g| !g.tabs.is_empty());
+        if let Some(target) = self.panel_groups.iter_mut().find(|g| g.id == group_id) {
+            target.tabs.push(panel);
+            target.active_tab = target.tabs.len() - 1;
+            target.collapsed = false;
+            self.status = format!("Added {} panel", panel.title());
+        } else {
+            self.focus_or_open_panel(panel);
+        }
     }
 
     pub fn trigger_pwa_install(&mut self) {

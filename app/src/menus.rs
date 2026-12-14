@@ -1036,6 +1036,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     }
     if app.show_save_workspace_dialog {
         let mut open = app.show_save_workspace_dialog;
+        let mut close_now = false;
         let ctx = app.ctx.clone();
         egui::Window::new("Save Workspace Layout")
             .open(&mut open)
@@ -1043,30 +1044,25 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
             .show(&ctx, |ui| {
-                ui.label("Name this layout:");
-                ui.add(
+                ui.label("Save current panels and docks as a custom Mode:");
+                let resp = ui.add(
                     egui::TextEdit::singleline(&mut app.workspace_label_draft).desired_width(240.0),
                 );
+                let enter_pressed =
+                    resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
-                        app.workspace_label = if app.workspace_label_draft.trim().is_empty() {
-                            "Custom Layout".to_string()
-                        } else {
-                            app.workspace_label_draft.trim().to_string()
-                        };
-                        if crate::persistence::save(app) {
-                            app.status =
-                                format!("Saved workspace layout \"{}\"", app.workspace_label);
-                        }
-                        app.show_save_workspace_dialog = false;
+                    if ui.button("Save").clicked() || enter_pressed {
+                        let name = app.workspace_label_draft.clone();
+                        app.save_current_workspace(name);
+                        close_now = true;
                     }
                     if ui.button("Cancel").clicked() {
-                        app.show_save_workspace_dialog = false;
+                        close_now = true;
                     }
                 });
             });
-        app.show_save_workspace_dialog = open;
+        app.show_save_workspace_dialog = open && !close_now;
     }
     let mut menu_anchors: [Pos2; 10] = [Pos2::ZERO; 10];
     let mut menu_rects: [Rect; 10] = [Rect::NOTHING; 10];
@@ -1366,9 +1362,55 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     {
                         app.toggle_full_screen_canvas();
                     }
+                    if !app.saved_workspaces.is_empty() {
+                        ui.separator();
+                        ui.label(
+                            egui::RichText::new("SAVED MODES")
+                                .small()
+                                .strong()
+                                .color(p.accent),
+                        );
+                        let names: Vec<String> = app
+                            .saved_workspaces
+                            .iter()
+                            .map(|w| w.name.clone())
+                            .collect();
+                        let mut apply_idx: Option<usize> = None;
+                        let mut remove_idx: Option<usize> = None;
+                        for (idx, name) in names.iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .selectable_label(app.workspace_label == *name, name)
+                                    .clicked()
+                                {
+                                    apply_idx = Some(idx);
+                                    ui.close();
+                                }
+                                if ui
+                                    .small_button("×")
+                                    .on_hover_text("Delete saved mode")
+                                    .clicked()
+                                {
+                                    remove_idx = Some(idx);
+                                }
+                            });
+                        }
+                        if let Some(idx) = apply_idx {
+                            app.apply_saved_workspace(idx);
+                        }
+                        if let Some(idx) = remove_idx
+                            && idx < app.saved_workspaces.len()
+                        {
+                            app.saved_workspaces.remove(idx);
+                        }
+                    }
                     ui.separator();
-                    if ui.button("Save Current").clicked() {
-                        app.workspace_label_draft = app.workspace_label.clone();
+                    if ui.button("Save Current as Mode…").clicked() {
+                        app.workspace_label_draft = if app.workspace_label.is_empty() {
+                            "Custom Mode".to_string()
+                        } else {
+                            app.workspace_label.clone()
+                        };
                         app.show_save_workspace_dialog = true;
                         ui.close();
                     }
