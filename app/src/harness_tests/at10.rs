@@ -2955,3 +2955,28 @@ fn at10_brush_stroke_creates_a_bitmap_through_the_ui() {
         "the stroke is a bitmap"
     );
 }
+
+#[test]
+fn at10_reorder_brings_the_selection_to_the_front() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(640.0, 340.0),
+        Pos2::new(720.0, 420.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    harness.app.selected = Some(0);
+    harness.app.selected_set = vec![0];
+    harness.app.reorder_selected(true);
+    assert_eq!(
+        harness.app.selected,
+        Some(1),
+        "the reordered object is now on top"
+    );
+}
