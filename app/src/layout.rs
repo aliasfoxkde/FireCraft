@@ -1708,41 +1708,41 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                                     app.right_dock_zone = crate::app::ToolsDockMode::Floating;
                                 }
                             }
+                            let all_collapsed = app.all_panels_collapsed();
+                            let (arrow, tip) = if all_collapsed {
+                                ("▸", "Expand all panel groups")
+                            } else {
+                                ("▾", "Collapse all panel groups")
+                            };
                             if ui
-                                .add(egui::Button::new(RichText::new("▾").small()).frame(false))
-                                .on_hover_text("Collapse all panel groups")
+                                .add(egui::Button::new(RichText::new(arrow).small()).frame(false))
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .on_hover_text(tip)
                                 .clicked()
                             {
-                                app.collapse_all_panels(true);
-                            }
-                            if ui
-                                .add(egui::Button::new(RichText::new("▸").small()).frame(false))
-                                .on_hover_text("Expand all panel groups")
-                                .clicked()
-                            {
-                                app.collapse_all_panels(false);
+                                app.toggle_collapse_all_panels();
                             }
                         });
                     }
                 });
             });
     } else if !collapsed_iconic {
+        let all_collapsed = app.all_panels_collapsed();
+        let (arrow, tip) = if all_collapsed {
+            ("▸", "Expand all panel groups")
+        } else {
+            ("▾", "Collapse all panel groups")
+        };
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .small_button("▸")
-                    .on_hover_text("Expand all panels in dock")
+                    .add(egui::Button::new(RichText::new(arrow).small()).frame(false))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(tip)
                     .clicked()
                 {
-                    app.collapse_all_panels(false);
-                }
-                if ui
-                    .small_button("▾")
-                    .on_hover_text("Collapse all panels in dock")
-                    .clicked()
-                {
-                    app.collapse_all_panels(true);
+                    app.toggle_collapse_all_panels();
                 }
             });
         });

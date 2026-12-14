@@ -1798,6 +1798,24 @@ impl FireCraft {
         }
     }
 
+    pub fn all_panels_collapsed(&self) -> bool {
+        let mut has_any = false;
+        for g in &self.panel_groups {
+            if !g.tabs.is_empty() {
+                has_any = true;
+                if !g.collapsed {
+                    return false;
+                }
+            }
+        }
+        has_any
+    }
+
+    pub fn toggle_collapse_all_panels(&mut self) {
+        let next_collapsed = !self.all_panels_collapsed();
+        self.collapse_all_panels(next_collapsed);
+    }
+
     pub fn collapse_all_panels(&mut self, collapsed: bool) {
         for g in &mut self.panel_groups {
             g.collapsed = collapsed;

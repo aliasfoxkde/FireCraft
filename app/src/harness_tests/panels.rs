@@ -247,12 +247,24 @@ fn collapse_chevrons_work_with_a_single_click() {
     // menu (the old CS6-unlike "Panels" header bar was removed); the toggle
     // logic itself is exercised directly here.
     harness.frame(1360.0, 860.0, Vec::new());
-    harness.app.collapse_all_panels(true);
+    assert!(
+        !harness.app.all_panels_collapsed(),
+        "default workspace should have expanded panel groups"
+    );
+    harness.app.toggle_collapse_all_panels();
+    assert!(
+        harness.app.all_panels_collapsed(),
+        "first toggle_collapse_all_panels did not collapse every group"
+    );
     assert!(
         harness.app.panel_groups.iter().all(|group| group.collapsed),
-        "collapse_all_panels(true) did not collapse every group"
+        "toggle_collapse_all_panels did not collapse every group"
     );
-    harness.app.collapse_all_panels(false);
+    harness.app.toggle_collapse_all_panels();
+    assert!(
+        !harness.app.all_panels_collapsed(),
+        "second toggle_collapse_all_panels did not expand every group"
+    );
     assert!(
         harness
             .app
