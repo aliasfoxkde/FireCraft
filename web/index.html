@@ -37,7 +37,7 @@
 <!-- Accessible fallback: replaced once the egui runtime takes the
      canvas over; readable by screen readers while the wasm loads and
      if it never does. -->
-<canvas id="firecraft-canvas" aria-label="FireCraft editor canvas" aria-describedby="firecraft-fallback">
+<canvas id="firecraft-canvas" tabindex="0" role="application" aria-label="FireCraft editor canvas" aria-describedby="firecraft-fallback">
     <span id="firecraft-fallback">
         FireCraft is a vector and bitmap editor. It needs WebAssembly
         and WebGL; your browser did not start it. See
