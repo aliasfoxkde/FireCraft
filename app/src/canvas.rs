@@ -1291,9 +1291,32 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
     let is_bitmap = sel_obj
         .as_ref()
         .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. }));
-    let is_slice = sel_obj
-        .as_ref()
-        .is_some_and(|o| matches!(o.kind, Shape::Slice { .. }));
+    let is_slice = sel_obj.as_ref().is_some_and(|o| {
+        matches!(
+            o.kind,
+            Shape::Slice {
+                is_hotspot: false,
+                ..
+            }
+        )
+    });
+    let is_hotspot = sel_obj.as_ref().is_some_and(|o| {
+        matches!(
+            o.kind,
+            Shape::Slice {
+                is_hotspot: true,
+                ..
+            }
+        )
+    });
+    let cur_hotspot_shape = sel_obj.as_ref().and_then(|o| match o.kind {
+        Shape::Slice {
+            is_hotspot: true,
+            hotspot_shape,
+            ..
+        } => Some(hotspot_shape),
+        _ => None,
+    });
     let is_path = sel_obj
         .as_ref()
         .is_some_and(|o| matches!(o.kind, Shape::Path { .. }));
@@ -1301,11 +1324,17 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     let p = app.palette;
     let screen = ui.ctx().content_rect();
-    let est_h = if has_sel { 520.0 } else { 440.0 };
+    let est_h = if !has_sel {
+        380.0
+    } else if is_hotspot || is_slice {
+        360.0
+    } else {
+        520.0
+    };
     let clamped_pos = pos2(
         menu_pos
             .x
-            .clamp(screen.left() + 4.0, (screen.right() - 260.0).max(4.0)),
+            .clamp(screen.left() + 4.0, (screen.right() - 268.0).max(4.0)),
         menu_pos
             .y
             .clamp(screen.top() + 4.0, (screen.bottom() - est_h).max(4.0)),
@@ -1337,7 +1366,133 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         ui.set_max_width(264.0);
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
-            if has_sel {
+            if has_sel && (is_hotspot || is_slice) {
+                // Dedicated CS6 dynamic context menu for Hotspots and Web Slices
+                let kind_title = if is_hotspot { "Hotspot" } else { "Web Slice" };
+                ui.label(
+                    egui::RichText::new(format!("  {kind_title}"))
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
+                    app.undo_action();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
+                    app.redo_action();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
+                    app.paste();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+Alt+D") {
+                    app.duplicate_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Delete", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                ui.separator();
+                if is_hotspot {
+                    ui.menu_button("  Hotspot Shape", |ui| {
+                        for hs in crate::doc::HotspotShape::ALL {
+                            let prefix = if cur_hotspot_shape == Some(hs) {
+                                "✓ "
+                            } else {
+                                "   "
+                            };
+                            if ctx_submenu_row(ui, p, true, &format!("{prefix}{}", hs.label()), "")
+                            {
+                                app.set_selected_hotspot_shape(hs);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                } else {
+                    if ctx_menu_row(ui, p, true, "Export Slice (Optimize Panel)…", "") {
+                        app.focus_or_open_panel(crate::app::PanelId::Optimize);
+                        close_menu = true;
+                    }
+                }
+                if ctx_menu_row(ui, p, true, "Add Swap Image Behavior…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onMouseOver".to_string(),
+                        action: "Swap Image".to_string(),
+                        info: "State 2".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Add Pop-up Menu…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onClick".to_string(),
+                        action: "Pop-up Menu".to_string(),
+                        info: "Nav Menu".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Add Status Bar Message…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onMouseOver".to_string(),
+                        action: "Set Text of Status Bar".to_string(),
+                        info: "Ready".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Assign URL…", "") {
+                    app.focus_or_open_panel(crate::app::PanelId::Url);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Behaviors Panel…", "Shift+F3") {
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if app.show_slices {
+                        "Hide Web Layer"
+                    } else {
+                        "Show Web Layer"
+                    },
+                    "2",
+                ) {
+                    app.show_slices = !app.show_slices;
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if is_locked {
+                        "Unlock Selection"
+                    } else {
+                        "Lock Selection"
+                    },
+                    "Ctrl+L",
+                ) {
+                    app.toggle_lock_selection();
+                    close_menu = true;
+                }
+            } else if has_sel {
                 if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
                     app.undo_action();
                     close_menu = true;
@@ -1444,6 +1599,10 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.toggle_selected_text_italic();
                         close_menu = true;
                     }
+                    if ctx_menu_row(ui, p, true, "Toggle Underline", "") {
+                        app.toggle_selected_text_underline();
+                        close_menu = true;
+                    }
                 } else if is_bitmap {
                     ui.menu_button("  Bitmap Filter", |ui| {
                         for (tool, lbl) in [
@@ -1459,40 +1618,8 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             }
                         }
                     });
-                } else if is_slice {
-                    if ctx_menu_row(ui, p, true, "Add Swap Image Behavior…", "") {
-                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
-                            event: "onMouseOver".to_string(),
-                            action: "Swap Image".to_string(),
-                            info: "State 2".to_string(),
-                        });
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Add Status Bar Message…", "") {
-                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
-                            event: "onMouseOver".to_string(),
-                            action: "Set Text of Status Bar".to_string(),
-                            info: "Ready".to_string(),
-                        });
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Add Pop-up Menu…", "") {
-                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
-                            event: "onClick".to_string(),
-                            action: "Pop-up Menu".to_string(),
-                            info: "Nav Menu".to_string(),
-                        });
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Assign URL…", "") {
-                        app.focus_or_open_panel(crate::app::PanelId::Url);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Attach Behavior…", "Shift+F3") {
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    if ctx_menu_row(ui, p, true, "Crop Selected Bitmap", "") {
+                        app.crop_selected_bitmap();
                         close_menu = true;
                     }
                 }
@@ -1501,7 +1628,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.set_tool(Tool::Subselect);
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
+                if !is_bitmap && ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
                     app.convert_selected_to_path();
                     close_menu = true;
                 }

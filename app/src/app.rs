@@ -779,6 +779,8 @@ pub struct FireCraft {
     pub grid_size: f32,
     pub polygon_sides: u32,
     pub star_ratio: f32,
+    /// Active shape variant for newly drawn Hotspots (Rectangle / Circle / Polygon).
+    pub hotspot_shape: HotspotShape,
     pub current_path: Option<PathBuf>,
     pub recent_files: Vec<PathBuf>,
     pub show_new_dialog: bool,
@@ -1082,6 +1084,7 @@ impl FireCraft {
             grid_size: 20.0,
             polygon_sides: 5,
             star_ratio: 0.48,
+            hotspot_shape: HotspotShape::Rectangle,
             current_path: None,
             recent_files: Vec::new(),
             show_new_dialog: false,
@@ -5899,7 +5902,7 @@ impl FireCraft {
                             target: "_self".to_string(),
                             format: "PNG32".to_string(),
                             is_hotspot: self.tool == Tool::Hotspot,
-                            hotspot_shape: HotspotShape::Rectangle,
+                            hotspot_shape: self.hotspot_shape,
                             behaviors: Vec::new(),
                         }
                     }

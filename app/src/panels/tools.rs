@@ -600,7 +600,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     flat_index += 1;
                     let shown = group.displayed(app.tool);
                     let active = group.contains(app.tool);
-                    let flyout = group.members.len() > 1;
+                    let flyout = group.members.len() > 1 || group.name == "Hotspot";
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
                     let tip = if flyout {
@@ -1195,6 +1195,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
     let p = app.palette;
     let mut chosen = None;
     let mut chosen_smart_shape: Option<crate::doc::AutoShapeKind> = None;
+    let mut chosen_hotspot_shape: Option<crate::doc::HotspotShape> = None;
     let mut close = false;
     let area = egui::Area::new(ui.make_persistent_id("tool_group_flyout"))
         .order(egui::Order::Tooltip)
@@ -1228,48 +1229,105 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                         [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
                         Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
                     );
-                    for spec in group.members {
-                        let selected = app.tool == spec.tool;
-                        let (row_r, resp) =
-                            ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
-                        let painter = ui.painter();
-                        if selected || resp.hovered() {
-                            painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
-                            painter.rect_stroke(
-                                row_r,
-                                0.0,
-                                Stroke::new(1.0, p.selection),
-                                egui::StrokeKind::Inside,
+                    if group.name == "Hotspot" {
+                        for (hs, icon, label, tip) in [
+                            (
+                                crate::doc::HotspotShape::Rectangle,
+                                icons::Icon::Hotspot,
+                                "Rectangle Hotspot (J)",
+                                "Draw a rectangular clickable image-map hotspot",
+                            ),
+                            (
+                                crate::doc::HotspotShape::Circle,
+                                icons::Icon::Ellipse,
+                                "Circle Hotspot (J)",
+                                "Draw a circular clickable image-map hotspot",
+                            ),
+                            (
+                                crate::doc::HotspotShape::Polygon,
+                                icons::Icon::Polygon,
+                                "Polygon Hotspot (J)",
+                                "Draw a polygonal clickable image-map hotspot",
+                            ),
+                        ] {
+                            let selected = app.tool == Tool::Hotspot && app.hotspot_shape == hs;
+                            let (row_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                            let painter = ui.painter();
+                            if selected || resp.hovered() {
+                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                                painter.rect_stroke(
+                                    row_r,
+                                    0.0,
+                                    Stroke::new(1.0, p.selection),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let icon_rect = Rect::from_min_size(
+                                pos2(row_r.left() + 4.0, row_r.top() + 2.0),
+                                Vec2::splat(18.0),
                             );
+                            let fg = if selected || resp.hovered() {
+                                Color32::WHITE
+                            } else {
+                                p.text
+                            };
+                            icons::draw(painter, icon_rect, icon, fg, 1.25);
+                            painter.text(
+                                pos2(icon_rect.right() + 6.0, row_r.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                label,
+                                egui::FontId::proportional(11.0),
+                                fg,
+                            );
+                            if resp.on_hover_text(tip).clicked() {
+                                chosen_hotspot_shape = Some(hs);
+                            }
                         }
-                        let icon_rect = Rect::from_min_size(
-                            pos2(row_r.left() + 4.0, row_r.top() + 2.0),
-                            Vec2::splat(18.0),
-                        );
-                        icons::draw(
-                            painter,
-                            icon_rect,
-                            spec.icon,
+                    } else {
+                        for spec in group.members {
+                            let selected = app.tool == spec.tool;
+                            let (row_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                            let painter = ui.painter();
                             if selected || resp.hovered() {
-                                Color32::WHITE
-                            } else {
-                                p.text
-                            },
-                            1.25,
-                        );
-                        painter.text(
-                            pos2(icon_rect.right() + 6.0, row_r.center().y),
-                            egui::Align2::LEFT_CENTER,
-                            spec.tool.name(),
-                            egui::FontId::proportional(11.0),
-                            if selected || resp.hovered() {
-                                Color32::WHITE
-                            } else {
-                                p.text
-                            },
-                        );
-                        if resp.on_hover_text(spec.tip).clicked() {
-                            chosen = Some(spec.tool);
+                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                                painter.rect_stroke(
+                                    row_r,
+                                    0.0,
+                                    Stroke::new(1.0, p.selection),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let icon_rect = Rect::from_min_size(
+                                pos2(row_r.left() + 4.0, row_r.top() + 2.0),
+                                Vec2::splat(18.0),
+                            );
+                            icons::draw(
+                                painter,
+                                icon_rect,
+                                spec.icon,
+                                if selected || resp.hovered() {
+                                    Color32::WHITE
+                                } else {
+                                    p.text
+                                },
+                                1.25,
+                            );
+                            painter.text(
+                                pos2(icon_rect.right() + 6.0, row_r.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                spec.tool.name(),
+                                egui::FontId::proportional(11.0),
+                                if selected || resp.hovered() {
+                                    Color32::WHITE
+                                } else {
+                                    p.text
+                                },
+                            );
+                            if resp.on_hover_text(spec.tip).clicked() {
+                                chosen = Some(spec.tool);
+                            }
                         }
                     }
                     // In the CS6 "Shapes" flyout, list all 13 Fireworks CS6 smart shapes
@@ -1328,7 +1386,12 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                     }
                 });
         });
-    if let Some(kind) = chosen_smart_shape {
+    if let Some(hs) = chosen_hotspot_shape {
+        app.hotspot_shape = hs;
+        app.set_tool(Tool::Hotspot);
+        app.status = format!("{} Hotspot tool selected", hs.label());
+        close = true;
+    } else if let Some(kind) = chosen_smart_shape {
         app.insert_auto_shape(kind);
         close = true;
     } else if let Some(tool) = chosen {
