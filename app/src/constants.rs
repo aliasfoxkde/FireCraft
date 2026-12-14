@@ -34,7 +34,7 @@ pub const SWATCH_ROWS: usize = 12;
 /// Export default format. Cited from `sub_402060` at `0x402060`.
 pub const EXPORT_DEFAULT_FORMAT: &str = "PNG32";
 
-/// Export default DPI (144 DPI HiDPI default).
+/// Export default DPI (144 DPI `HiDPI` default).
 pub const EXPORT_DEFAULT_DPI: u32 = 144;
 
 /// Standard resolution presets (DPI).

@@ -229,8 +229,7 @@ fn collapse_chevrons_work_with_a_single_click() {
     harness.click(1360.0, 860.0, properties_toggle.center());
     assert!(
         harness.app.bottom_collapsed,
-        "Properties chevron did not collapse at {:?}",
-        properties_toggle
+        "Properties chevron did not collapse at {properties_toggle:?}"
     );
     harness.frame(1360.0, 860.0, Vec::new());
     let properties_toggle = harness

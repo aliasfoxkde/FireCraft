@@ -1297,7 +1297,7 @@ mod tests {
             app.push_undo(&format!("step-{i}"));
             samples_us.push(t0.elapsed().as_secs_f64() * 1_000_000.0);
         }
-        samples_us.sort_by(|a, b| a.total_cmp(b));
+        samples_us.sort_by(f64::total_cmp);
         let median_us = samples_us[samples_us.len() / 2];
         let p95_us = samples_us[(samples_us.len() * 95) / 100];
 

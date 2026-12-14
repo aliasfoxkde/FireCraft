@@ -1,4 +1,4 @@
-//! Theme: FireCraft ships in a crisp Fireworks CS6 Charcoal Dark theme, can follow the OS,
+//! Theme: `FireCraft` ships in a crisp Fireworks CS6 Charcoal Dark theme, can follow the OS,
 //! and can be switched to the measured Fireworks CS6 Classic Light theme (`#D6D6D6` / `#EDEDED` / `#999999`)
 //! from the top header bar or the Window menu.
 //!

@@ -199,7 +199,7 @@ pub fn open(path: &Path) -> Result<Document, String> {
     open_bytes(path, &bytes)
 }
 
-/// Opens an image or FireCraft document supplied by a host, such as the browser file picker.
+/// Opens an image or `FireCraft` document supplied by a host, such as the browser file picker.
 pub fn open_bytes(name: &Path, bytes: &[u8]) -> Result<Document, String> {
     let format = Format::from_path(name);
     match format {
@@ -661,7 +661,7 @@ pub fn generate_css_for_object(obj: &Obj) -> String {
     if let Shape::Rect { corner_radius, .. } = &obj.kind
         && *corner_radius > 0.0
     {
-        css.push_str(&format!("  border-radius: {:.0}px;\n", corner_radius));
+        css.push_str(&format!("  border-radius: {corner_radius:.0}px;\n"));
     }
     if matches!(&obj.kind, Shape::Ellipse { .. }) {
         css.push_str("  border-radius: 50%;\n");
@@ -728,7 +728,7 @@ pub fn generate_css_for_object(obj: &Obj) -> String {
                 ));
             }
             LiveEffect::GaussianBlur { radius, .. } => {
-                css.push_str(&format!("  filter: blur({:.1}px);\n", radius));
+                css.push_str(&format!("  filter: blur({radius:.1}px);\n"));
             }
             _ => {}
         }
@@ -763,10 +763,10 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
             }
             let combined_alpha =
                 ((layer.opacity * obj.opacity).clamp(0.0, 1.0) * 255.0).round() as u8;
-            let eff_mode = if obj.blend_mode != crate::doc::BlendMode::Normal {
-                obj.blend_mode
-            } else {
+            let eff_mode = if obj.blend_mode == crate::doc::BlendMode::Normal {
                 layer.blend_mode
+            } else {
+                obj.blend_mode
             };
             let has_color_adjust = obj
                 .effects
@@ -940,9 +940,10 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
         } => {
             let pts = Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
             if obj.gradient.is_some() || obj.fill.is_some() {
-                raster_shapes::fill_simple_polygon(img, &pts, |x, y| match obj.gradient {
-                    Some(g) => gradient_color(g, x as f32, y as f32),
-                    None => {
+                raster_shapes::fill_simple_polygon(img, &pts, |x, y| {
+                    if let Some(g) = obj.gradient {
+                        gradient_color(g, x as f32, y as f32)
+                    } else {
                         let c = obj.fill.expect("checked above");
                         image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
                     }
@@ -962,9 +963,10 @@ fn draw_obj_content(img: &mut image::RgbaImage, obj: &Obj, alpha: u8) {
         } => {
             let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.25);
             if *closed && (obj.gradient.is_some() || obj.fill.is_some()) {
-                raster_shapes::fill_simple_polygon(img, &path_points, |x, y| match obj.gradient {
-                    Some(g) => gradient_color(g, x as f32, y as f32),
-                    None => {
+                raster_shapes::fill_simple_polygon(img, &path_points, |x, y| {
+                    if let Some(g) = obj.gradient {
+                        gradient_color(g, x as f32, y as f32)
+                    } else {
                         let c = obj.fill.expect("checked above");
                         image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
                     }
@@ -1535,7 +1537,7 @@ pub fn export_animated_gif(doc: &Document, scale_pct: u32) -> Result<Vec<u8>, St
     Ok(out)
 }
 
-/// Encode all page `AnimationState` frames into MP4 (`H.264`) or WebM (`VP9`) using `ffmpeg`.
+/// Encode all page `AnimationState` frames into MP4 (`H.264`) or `WebM` (`VP9`) using `ffmpeg`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn export_animation_video(
     doc: &Document,

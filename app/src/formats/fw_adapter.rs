@@ -82,7 +82,7 @@ pub fn validate_document_bounds(doc: &Document) -> Result<(), String> {
 pub enum DetectedFormat {
     /// Native Fireworks `.fw.png` carrying an `mkTS` node tree chunk.
     NativeFireworksPng,
-    /// FireCraft PNG carrying an `iTXt` `firecraft` JSON payload.
+    /// `FireCraft` PNG carrying an `iTXt` `firecraft` JSON payload.
     FireCraftJsonPng,
     /// Plain raster image (PNG without `mkTS`/`firecraft`, JPEG, GIF, WebP, BMP, TIFF, ICO).
     PlainRaster,
@@ -1036,7 +1036,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
 
 /// Splices Adobe Fireworks CS6 `mkTS`/`mkBT` chunks generated from `doc` right before
 /// `IEND` in an already-encoded PNG byte stream, making `.fw.png` files natively editable
-/// in Adobe Fireworks CS6 while keeping `IDAT` and FireCraft `iTXt` intact.
+/// in Adobe Fireworks CS6 while keeping `IDAT` and `FireCraft` `iTXt` intact.
 pub fn embed_fireworks_chunks(png_bytes: &[u8], doc: &Document) -> Result<Vec<u8>, String> {
     let core = to_core_document(doc);
     let fw_png = io::fireworks::save(&core, &doc::fwmap::UnknownBag::default(), &[])

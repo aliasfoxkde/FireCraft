@@ -30,8 +30,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
             if let Some((cw, ch)) = app.clipboard_prefill {
                 ui.label(
                     RichText::new(format!(
-                        "Pre-sized to clipboard image ({:.0}×{:.0} px) — the canvas will fit to it when created.",
-                        cw, ch
+                        "Pre-sized to clipboard image ({cw:.0}×{ch:.0} px) — the canvas will fit to it when created."
                     ))
                     .small()
                     .color(app.palette.accent),

@@ -252,7 +252,7 @@ fn at10_align_top_uses_the_selection_bounds() {
         .layers
         .iter()
         .flat_map(|layer| layer.objects.iter())
-        .filter_map(|obj| obj.bounds())
+        .filter_map(crate::doc::Obj::bounds)
         .map(|(lo, _)| lo.y)
         .collect();
     assert_eq!(tops.len(), 2);
@@ -713,7 +713,7 @@ fn at10_canvas_size_keeps_the_chosen_anchor_fixed() {
             .layers
             .iter()
             .flat_map(|layer| layer.objects.iter())
-            .find_map(|obj| obj.bounds())
+            .find_map(crate::doc::Obj::bounds)
             .expect("rect bounds")
             .0
     };
@@ -2535,7 +2535,7 @@ fn at10_dragging_the_side_handle_scales_text() {
         other => panic!("expected text, got {other:?}"),
     };
     let size_before = size_of(&harness);
-    let handle_doc = Vec2::new(before.1.x, (before.0.y + before.1.y) * 0.5);
+    let handle_doc = Vec2::new(before.1.x, f32::midpoint(before.0.y, before.1.y));
     let handle = screen_of(&mut harness, handle_doc, Pos2::new(600.0, 400.0));
     harness.drag(W, H, handle, Pos2::new(handle.x + 40.0, handle.y));
     let size_after = size_of(&harness);

@@ -7,7 +7,7 @@ use super::*;
 
 const FILE_DIALOG_ID: &str = "firecraft_file_dialog";
 
-/// FireCraft's file browser, used for Open, Save, Import and Export. It is an in-app window rather
+/// `FireCraft`'s file browser, used for Open, Save, Import and Export. It is an in-app window rather
 /// than a second immediate-mode OS viewport: dragging is smooth, the address bar is editable, and
 /// the file-type selector is part of the same compact CS6-style layout.
 pub fn file_dialog(app: &mut FireCraft) {

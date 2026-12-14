@@ -82,16 +82,17 @@ impl FireCraft {
                 Ok(()) => FileOutcome::Opened,
                 Err(err) => FileOutcome::Failed(err),
             },
-            FileIntent::SaveCurrent => match self.current_path.clone() {
-                Some(path) => match self.save_to(&path) {
-                    Ok(()) => FileOutcome::Saved(path),
-                    Err(err) => FileOutcome::Failed(err),
-                },
-                None => {
+            FileIntent::SaveCurrent => {
+                if let Some(path) = self.current_path.clone() {
+                    match self.save_to(&path) {
+                        Ok(()) => FileOutcome::Saved(path),
+                        Err(err) => FileOutcome::Failed(err),
+                    }
+                } else {
                     self.begin_file_dialog(FileMode::Save);
                     FileOutcome::WaitingForPath
                 }
-            },
+            }
             FileIntent::SaveAs(path) => match self.save_to(&path) {
                 Ok(()) => FileOutcome::Saved(path),
                 Err(err) => FileOutcome::Failed(err),
@@ -475,7 +476,10 @@ impl FireCraft {
     }
 
     pub fn request_close_document_tab(&mut self, idx: usize) {
-        let is_dirty = self.sessions.get(idx).is_some_and(|s| s.is_dirty());
+        let is_dirty = self
+            .sessions
+            .get(idx)
+            .is_some_and(super::super::session::DocumentSession::is_dirty);
         if is_dirty {
             self.pending_close_tab = Some(idx);
         } else {

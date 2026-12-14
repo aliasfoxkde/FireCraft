@@ -419,7 +419,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                                 blur: 6.0,
                                 color: Color32::from_black_alpha(110),
                                 enabled: true,
-                            })
+                            });
                         }
                         "outer_glow" => app.add_live_effect(crate::doc::LiveEffect::Glow {
                             radius: 8.0,
@@ -443,7 +443,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                             app.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
                                 radius: 4.0,
                                 enabled: true,
-                            })
+                            });
                         }
                         "brightness" => app.add_live_effect(crate::doc::LiveEffect::ColorAdjust {
                             brightness: 0.12,

@@ -1613,7 +1613,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         .tabs
                         .get(g.active_tab)
                         .copied()
-                        .map_or(160.0, |t| t.default_height());
+                        .map_or(160.0, super::app::PanelId::default_height);
                 }
                 if split_resp.dragged()
                     && let Some(g) = app.panel_groups.get_mut(group_idx)

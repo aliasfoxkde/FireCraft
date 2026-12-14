@@ -1488,20 +1488,20 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
                 ui.menu_button("  Panels", |ui| {
                     use crate::app::PanelId;
-                    let tools_lbl = if !app.tools_collapsed {
-                        "✓ Tools"
-                    } else {
+                    let tools_lbl = if app.tools_collapsed {
                         "  Tools"
+                    } else {
+                        "✓ Tools"
                     };
                     if ctx_submenu_row(ui, p, true, tools_lbl, "Ctrl+F2") {
                         app.tools_collapsed = !app.tools_collapsed;
                         close_menu = true;
                         ui.close();
                     }
-                    let props_lbl = if !app.bottom_collapsed {
-                        "✓ Properties"
-                    } else {
+                    let props_lbl = if app.bottom_collapsed {
                         "  Properties"
+                    } else {
+                        "✓ Properties"
                     };
                     if ctx_submenu_row(ui, p, true, props_lbl, "Ctrl+F3") {
                         app.bottom_collapsed = !app.bottom_collapsed;
@@ -2954,7 +2954,7 @@ fn draw_obj(
                                 let t1 = ((i + 1) as f32 / segs as f32) * std::f32::consts::TAU;
                                 let p0 = pos2(c.x + rx * t0.cos(), c.y + ry * t0.sin());
                                 let p1 = pos2(c.x + rx * t1.cos(), c.y + ry * t1.sin());
-                                let mid = (t0 + t1) * 0.5;
+                                let mid = f32::midpoint(t0, t1);
                                 let col = if mid.cos() + mid.sin() < 0.0 { hl } else { sh };
                                 painter.line_segment([p0, p1], Stroke::new(bw, col));
                             }

@@ -302,7 +302,7 @@ pub(super) fn shortcuts_with_deferred_close(
         return false;
     }
     if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
-        if let Some(fid) = ui.ctx().memory(|m| m.focused()) {
+        if let Some(fid) = ui.ctx().memory(egui::Memory::focused) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
         let closed_popup =
@@ -397,7 +397,7 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         let tab_toggled = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab));
         if tab_toggled {
-            if let Some(fid) = ui.ctx().memory(|m| m.focused()) {
+            if let Some(fid) = ui.ctx().memory(egui::Memory::focused) {
                 ui.ctx().memory_mut(|m| m.surrender_focus(fid));
             }
             app.toggle_full_screen_canvas();
@@ -724,7 +724,7 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         Some(Shortcut::ToggleToolsDock) => app.show_tools_dock = !app.show_tools_dock,
         Some(Shortcut::TogglePropertiesDock) => {
-            app.show_bottom_inspector = !app.show_bottom_inspector
+            app.show_bottom_inspector = !app.show_bottom_inspector;
         }
         Some(Shortcut::FocusRightPanel(group, tab)) => {
             app.full_screen_canvas = false;

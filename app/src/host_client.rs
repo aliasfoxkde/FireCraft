@@ -1,10 +1,10 @@
-//! FireCraft ↔ WebOS host client — pure protocol logic.
+//! `FireCraft` ↔ `WebOS` host client — pure protocol logic.
 //!
-//! The shared host contract (WebOS repo: `webos/src/shell/EmbedFrame.jsx` and
+//! The shared host contract (`WebOS` repo: `webos/src/shell/EmbedFrame.jsx` and
 //! `webos/src/os/bridge.js`):
 //!
 //! - **Inbound (host → app)**: `{ source: 'webos-host', requestId?, type, bytes?, name?, payload? }`.
-//!   `requestId` is optional (the legacy contract also allows a bare ArrayBuffer, which is
+//!   `requestId` is optional (the legacy contract also allows a bare `ArrayBuffer`, which is
 //!   shorthand for `openDocument` with no `requestId`). `bytes` are only valid for
 //!   `openDocument`; `name`+`payload` are only valid for `apply`.
 //! - **Outbound replies (app → host)**: `{ source: 'firecraft', requestId?, ok, error?, bytes? }`,
@@ -92,7 +92,7 @@ pub struct HostRequest {
 }
 
 impl HostRequest {
-    /// Bare openDocument shorthand: a host may send a bare ArrayBuffer instead of a
+    /// Bare openDocument shorthand: a host may send a bare `ArrayBuffer` instead of a
     /// message object, meaning "load these document bytes".
     pub fn open_document_shorthand(bytes: Vec<u8>) -> Option<Self> {
         if bytes.len() as u64 > MAX_HOST_BYTES {
@@ -109,7 +109,7 @@ impl HostRequest {
 }
 
 /// Raw parts of a host-initiated message, before validation. The glue extracts these
-/// from the incoming `postMessage` event (object shape or bare ArrayBuffer).
+/// from the incoming `postMessage` event (object shape or bare `ArrayBuffer`).
 #[derive(Debug, Clone, Default)]
 pub struct RawHostMessage {
     pub source: String,
@@ -214,7 +214,7 @@ pub fn parse_request(raw: RawHostMessage) -> Option<HostRequest> {
 
 /// A correlated reply the app sends back to the host.
 ///
-/// Replies never carry a `type` field: the WebOS shell keys its startup/autosave/export
+/// Replies never carry a `type` field: the `WebOS` shell keys its startup/autosave/export
 /// handlers off `type === 'ready' | 'applied' | 'exportPng'` notifications, so a typed
 /// reply would trigger spurious restore/autosave/export cycles. Notifications are the only
 /// fire-and-forget messages and are built by [`HostNotification`].

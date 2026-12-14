@@ -367,21 +367,19 @@ impl FireCraft {
     }
 
     fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
-        match &obj.kind {
-            Shape::Path {
-                points, handles, ..
-            } => {
-                let mut h = handles.clone();
-                if h.len() != points.len() {
-                    h.resize(points.len(), crate::doc::PathHandles::default());
-                }
-                (points.clone(), h)
+        if let Shape::Path {
+            points, handles, ..
+        } = &obj.kind
+        {
+            let mut h = handles.clone();
+            if h.len() != points.len() {
+                h.resize(points.len(), crate::doc::PathHandles::default());
             }
-            _ => {
-                let pts = Self::obj_to_polygon_points(obj);
-                let h = vec![crate::doc::PathHandles::default(); pts.len()];
-                (pts, h)
-            }
+            (points.clone(), h)
+        } else {
+            let pts = Self::obj_to_polygon_points(obj);
+            let h = vec![crate::doc::PathHandles::default(); pts.len()];
+            (pts, h)
         }
     }
 
@@ -1440,7 +1438,7 @@ impl FireCraft {
                 None,
                 None,
             );
-            flat.name = format!("Flattened Bitmap ({:.0}×{:.0})", w, h);
+            flat.name = format!("Flattened Bitmap ({w:.0}×{h:.0})");
             let insert_at = first_idx.min(l.objects.len());
             l.objects.insert(insert_at, flat);
             self.select_single(Some(insert_at));
@@ -1745,7 +1743,7 @@ fn clip_cubic_path_halfplane(
                 let mut hi = t_cur;
                 let mut d_lo = d_prev;
                 for _ in 0..16 {
-                    let mid = 0.5 * (lo + hi);
+                    let mid = f32::midpoint(lo, hi);
                     let d_mid = side(eval_cubic(p0, p1, p2, p3, mid));
                     if (d_lo > 0.0 && d_mid > 0.0) || (d_lo < 0.0 && d_mid < 0.0) {
                         lo = mid;
@@ -1754,7 +1752,7 @@ fn clip_cubic_path_halfplane(
                         hi = mid;
                     }
                 }
-                let t_root = 0.5 * (lo + hi);
+                let t_root = f32::midpoint(lo, hi);
                 if t_root > 1e-3 && t_root < 1.0 - 1e-3 {
                     roots.push(t_root);
                 }

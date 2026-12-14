@@ -255,7 +255,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     ui.ctx().memory_mut(|m| {
                         m.data
-                            .remove::<egui::containers::panel::PanelState>(resp.response.id)
+                            .remove::<egui::containers::panel::PanelState>(resp.response.id);
                     });
                 }
                 right_outer_rect = Some(resp.response.rect);
@@ -296,7 +296,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     ui.ctx().memory_mut(|m| {
                         m.data
-                            .remove::<egui::containers::panel::PanelState>(resp.response.id)
+                            .remove::<egui::containers::panel::PanelState>(resp.response.id);
                     });
                 }
                 right_outer_rect = Some(resp.response.rect);

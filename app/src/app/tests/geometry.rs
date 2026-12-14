@@ -237,7 +237,7 @@ fn fit_canvas_expands_to_contents_without_moving_objects() {
         .layers
         .iter()
         .flat_map(|layer| layer.objects.iter())
-        .find_map(|obj| obj.bounds())
+        .find_map(crate::doc::Obj::bounds)
         .expect("object bounds");
     assert!(
         (lo.x - (w + 40.0)).abs() < 0.01 && (lo.y - (h + 30.0)).abs() < 0.01,
@@ -267,7 +267,7 @@ fn trim_canvas_crops_to_bounds_and_offsets_content_to_origin() {
         .layers
         .iter()
         .flat_map(|layer| layer.objects.iter())
-        .find_map(|obj| obj.bounds())
+        .find_map(crate::doc::Obj::bounds)
         .expect("object bounds");
     assert!(
         lo.x.abs() < 0.01 && lo.y.abs() < 0.01,

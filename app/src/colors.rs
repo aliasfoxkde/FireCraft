@@ -74,7 +74,7 @@ pub fn rgb_to_hls(c: Color32) -> Hls {
     let b = c.b() as f32 / 255.0;
     let max = r.max(g).max(b);
     let min = r.min(g).min(b);
-    let l = (max + min) / 2.0;
+    let l = f32::midpoint(max, min);
     let d = max - min;
     if d <= f32::EPSILON {
         return Hls { h: 0.0, l, s: 0.0 };

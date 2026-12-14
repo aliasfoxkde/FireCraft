@@ -935,7 +935,7 @@ mod tests {
         };
         let mut output = ctx.run_ui(input(0.0, Vec::new()), |ui| {
             ui.set_max_width(40.0);
-            tools_panel_body(ui, &mut app)
+            tools_panel_body(ui, &mut app);
         });
         let pointer = output
             .shapes
@@ -946,12 +946,12 @@ mod tests {
 
         let mut output = ctx.run_ui(input(0.1, vec![egui::Event::PointerMoved(pointer)]), |ui| {
             ui.set_max_width(40.0);
-            tools_panel_body(ui, &mut app)
+            tools_panel_body(ui, &mut app);
         });
         output.textures_delta.clear();
         let mut output = ctx.run_ui(input(1.2, Vec::new()), |ui| {
             ui.set_max_width(40.0);
-            tools_panel_body(ui, &mut app)
+            tools_panel_body(ui, &mut app);
         });
         let saw_full_category_name = output
             .shapes

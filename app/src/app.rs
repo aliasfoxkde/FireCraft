@@ -761,7 +761,7 @@ pub struct FireCraft {
     pub clipboard: Option<Obj>,
     pub clipboard_set: Vec<Obj>,
     /// Fingerprint `(width, height, fnv1a_hash)` of the last RGBA image written to the system
-    /// clipboard by FireCraft, so pasting back into FireCraft preserves internal objects while
+    /// clipboard by `FireCraft`, so pasting back into `FireCraft` preserves internal objects while
     /// external clipboard images still take precedence.
     pub clipboard_image_hash: Option<(u32, u32, u64)>,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
@@ -2969,7 +2969,7 @@ impl FireCraft {
                 sizes.push(preset);
             }
         }
-        sizes.sort_by(|a, b| a.total_cmp(b));
+        sizes.sort_by(f32::total_cmp);
         sizes
     }
 
@@ -3194,79 +3194,76 @@ impl FireCraft {
                     return;
                 }
                 let hit = canvas::hit_test(self, raw_doc_pos);
-                match hit {
-                    Some((layer, index)) => {
-                        if (shift || ctrl) && !alt {
-                            // Compose the multi-selection across layers without starting a
-                            // move drag: shift/ctrl+click toggles membership in place.
-                            if self.selected_layer != layer {
-                                // Cross-layer toggle: add/remove in the extras, never collapse.
-                                let existing = self
-                                    .selected_extra_layers
-                                    .iter()
-                                    .position(|&(li, oi)| li == layer && oi == index);
-                                if let Some(pos) = existing {
-                                    self.selected_extra_layers.remove(pos);
-                                } else {
-                                    self.selected_extra_layers.push((layer, index));
-                                }
-                                // Promote the first extra layer to primary when the primary
-                                // layer holds no picks.
-                                if self.selected_set.is_empty()
-                                    && !self.selected_extra_layers.is_empty()
-                                {
-                                    let first_li = self.selected_extra_layers[0].0;
-                                    let mut new_primary = Vec::new();
-                                    let mut new_extras = Vec::new();
-                                    for (li, oi) in self.selected_extra_layers.drain(..) {
-                                        if li == first_li {
-                                            new_primary.push(oi);
-                                        } else {
-                                            new_extras.push((li, oi));
-                                        }
-                                    }
-                                    self.selected_extra_layers = new_extras;
-                                    self.selected_set = new_primary;
-                                    self.selected_layer = first_li;
-                                }
-                                self.selected = self.selected_set.last().copied();
-                            } else {
-                                self.toggle_select(index);
-                            }
-                            self.status = format!(
-                                "{} object(s) selected",
-                                self.selected_set.len() + self.selected_extra_layers.len()
-                            );
-                            return;
-                        } else if !self.is_selected(index) || self.selected_layer != layer {
-                            self.selected_layer = layer;
-                            self.select_single(Some(index));
-                        }
-                        if alt {
-                            self.duplicate_selected();
+                if let Some((layer, index)) = hit {
+                    if (shift || ctrl) && !alt {
+                        // Compose the multi-selection across layers without starting a
+                        // move drag: shift/ctrl+click toggles membership in place.
+                        if self.selected_layer == layer {
+                            self.toggle_select(index);
                         } else {
-                            self.push_undo("Move");
+                            // Cross-layer toggle: add/remove in the extras, never collapse.
+                            let existing = self
+                                .selected_extra_layers
+                                .iter()
+                                .position(|&(li, oi)| li == layer && oi == index);
+                            if let Some(pos) = existing {
+                                self.selected_extra_layers.remove(pos);
+                            } else {
+                                self.selected_extra_layers.push((layer, index));
+                            }
+                            // Promote the first extra layer to primary when the primary
+                            // layer holds no picks.
+                            if self.selected_set.is_empty()
+                                && !self.selected_extra_layers.is_empty()
+                            {
+                                let first_li = self.selected_extra_layers[0].0;
+                                let mut new_primary = Vec::new();
+                                let mut new_extras = Vec::new();
+                                for (li, oi) in self.selected_extra_layers.drain(..) {
+                                    if li == first_li {
+                                        new_primary.push(oi);
+                                    } else {
+                                        new_extras.push((li, oi));
+                                    }
+                                }
+                                self.selected_extra_layers = new_extras;
+                                self.selected_set = new_primary;
+                                self.selected_layer = first_li;
+                            }
+                            self.selected = self.selected_set.last().copied();
                         }
-                        self.drag = Some(Drag {
-                            kind: DragKind::Move,
-                            start: doc_pos,
-                            current: doc_pos,
-                            orig_bounds: None,
-                            path: vec![],
-                        });
+                        self.status = format!(
+                            "{} object(s) selected",
+                            self.selected_set.len() + self.selected_extra_layers.len()
+                        );
+                        return;
+                    } else if !self.is_selected(index) || self.selected_layer != layer {
+                        self.selected_layer = layer;
+                        self.select_single(Some(index));
                     }
-                    None => {
-                        if !shift && !ctrl {
-                            self.clear_selection();
-                        }
-                        self.drag = Some(Drag {
-                            kind: DragKind::Marquee,
-                            start: doc_pos,
-                            current: doc_pos,
-                            orig_bounds: None,
-                            path: vec![],
-                        });
+                    if alt {
+                        self.duplicate_selected();
+                    } else {
+                        self.push_undo("Move");
                     }
+                    self.drag = Some(Drag {
+                        kind: DragKind::Move,
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
+                } else {
+                    if !shift && !ctrl {
+                        self.clear_selection();
+                    }
+                    self.drag = Some(Drag {
+                        kind: DragKind::Marquee,
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
                 }
             }
             Tool::Marquee | Tool::OvalMarquee | Tool::Crop => {
@@ -4070,7 +4067,7 @@ impl FireCraft {
                 let g = px[1] as u32;
                 let b = px[2] as u32;
                 if r > 65 && r > g * 3 / 2 && r > b * 3 / 2 {
-                    px[0] = ((g + b) / 2).min(255) as u8;
+                    px[0] = u32::midpoint(g, b).min(255) as u8;
                     corrected += 1;
                 }
             }
@@ -4245,7 +4242,9 @@ impl FireCraft {
                         .get(layer)
                     {
                         for &idx in &indices {
-                            if let Some((a, b)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                            if let Some((a, b)) =
+                                l.objects.get(idx).and_then(super::doc::Obj::bounds)
+                            {
                                 lo = lo.min(a);
                                 hi = hi.max(b);
                             }
@@ -4273,14 +4272,14 @@ impl FireCraft {
                                         continue;
                                     }
                                     if let Some((oa, ob)) = other.bounds() {
-                                        x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
-                                        y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
+                                        x_targets.extend([oa.x, f32::midpoint(oa.x, ob.x), ob.x]);
+                                        y_targets.extend([oa.y, f32::midpoint(oa.y, ob.y), ob.y]);
                                     }
                                 }
                             }
                         }
-                        let sel_xs = [lo.x, (lo.x + hi.x) * 0.5, hi.x];
-                        let sel_ys = [lo.y, (lo.y + hi.y) * 0.5, hi.y];
+                        let sel_xs = [lo.x, f32::midpoint(lo.x, hi.x), hi.x];
+                        let sel_ys = [lo.y, f32::midpoint(lo.y, hi.y), hi.y];
                         let mut best_dx: Option<(f32, f32)> = None;
                         for &sx in &sel_xs {
                             for &tx in &x_targets {
@@ -4459,11 +4458,7 @@ impl FireCraft {
                     return;
                 }
                 let mut picked: Vec<(usize, usize)> = Vec::new();
-                if !is_box {
-                    if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                        picked.push((layer, index));
-                    }
-                } else {
+                if is_box {
                     let center = (lo + hi) * 0.5;
                     let radius = ((hi - lo) * 0.5).max(Vec2::splat(1.0));
                     let inside_oval = |p: Vec2| {
@@ -4498,6 +4493,10 @@ impl FireCraft {
                                 }
                             }
                         }
+                    }
+                } else {
+                    if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                        picked.push((layer, index));
                     }
                 }
                 self.set_picked_selection(&picked, shift);
@@ -4789,13 +4788,15 @@ impl FireCraft {
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        self.sessions.iter().any(|s| s.is_dirty())
+        self.sessions
+            .iter()
+            .any(super::session::DocumentSession::is_dirty)
     }
 
     /// Saves every dirty document that already has a file path. Untitled documents cannot be
     /// saved without asking for a path, so they are reported rather than silently discarded.
     /// Pixel size of an image the clipboard currently holds, if any. Uses the OS
-    /// clipboard for native images and an internal FireCraft copy otherwise.
+    /// clipboard for native images and an internal `FireCraft` copy otherwise.
     pub fn clipboard_image_size(&self) -> Option<(f32, f32)> {
         // Native clipboard image (Win+Shift+S screenshot, browser Copy Image, etc.)
         #[cfg(all(not(target_arch = "wasm32"), not(test)))]
@@ -4841,7 +4842,7 @@ impl FireCraft {
             self.new_doc_width = w.round().max(1.0);
             self.new_doc_height = h.round().max(1.0);
             self.clipboard_prefill = Some((w, h));
-            self.status = format!("New Document pre-sized to clipboard ({:.0}×{:.0} px)", w, h);
+            self.status = format!("New Document pre-sized to clipboard ({w:.0}×{h:.0} px)");
         } else {
             self.clipboard_prefill = None;
         }
@@ -4978,10 +4979,7 @@ impl FireCraft {
         self.doc_mut().dpi = new_dpi;
         self.doc_mut().dirty = true;
         self.textures.clear();
-        self.status = format!(
-            "Image resized to {:.0}×{:.0} px @ {} DPI",
-            new_w, new_h, new_dpi
-        );
+        self.status = format!("Image resized to {new_w:.0}×{new_h:.0} px @ {new_dpi} DPI");
     }
 
     pub fn open_preferences_dialog(&mut self) {
@@ -5505,7 +5503,10 @@ impl FireCraft {
             .current_path
             .as_ref()
             .and_then(|p| p.parent())
-            .map_or_else(|| self.file_dialog_dir.clone(), |p| p.to_path_buf());
+            .map_or_else(
+                || self.file_dialog_dir.clone(),
+                std::path::Path::to_path_buf,
+            );
         self.set_file_dialog_dir(dir);
         self.file_dialog_needs_position = true;
         self.show_file_dialog = true;
@@ -5516,7 +5517,7 @@ impl FireCraft {
         self.file_dialog_address = dir.display().to_string();
         let mut entries: Vec<PathBuf> = std::fs::read_dir(&dir)
             .map(|rd| {
-                rd.filter_map(|e| e.ok())
+                rd.filter_map(std::result::Result::ok)
                     .map(|e| e.path())
                     .filter(|p| p.is_dir() || !p.to_string_lossy().ends_with(".exe"))
                     .collect()
@@ -5590,7 +5591,7 @@ impl FireCraft {
     }
 
     /// Apply a host-requested command and reply. `object.createPath` is the payload-aware
-    /// bridge command the WebOS probe drives; any other catalog command runs through the
+    /// bridge command the `WebOS` probe drives; any other catalog command runs through the
     /// canonical registry (same commands the CLI/MCP/palette use) and ignores the payload.
     #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn apply_host_request(
@@ -5620,7 +5621,7 @@ impl FireCraft {
         }
     }
 
-    /// Create an object from the WebOS `object.createPath` payload.
+    /// Create an object from the `WebOS` `object.createPath` payload.
     ///
     /// Recognized fields: `kind` (`"rect"` | `"ellipse"`), `x`, `y`, `width`, `height`,
     /// optional `corner_radius` (rect only), `page` (0-based index) and `layer`
@@ -5925,10 +5926,10 @@ impl FireCraft {
         let mut min = Vec2::splat(f32::INFINITY);
         let mut max = Vec2::splat(f32::NEG_INFINITY);
         let mut found = false;
-        let indices: Vec<usize> = if !self.selected_set.is_empty() {
-            self.selected_set.clone()
-        } else {
+        let indices: Vec<usize> = if self.selected_set.is_empty() {
             self.selected.into_iter().collect()
+        } else {
+            self.selected_set.clone()
         };
         for idx in indices {
             if let Some((lo, hi)) = self
@@ -5937,7 +5938,7 @@ impl FireCraft {
                 .layers
                 .get(self.selected_layer)
                 .and_then(|l| l.objects.get(idx))
-                .and_then(|o| o.bounds())
+                .and_then(super::doc::Obj::bounds)
             {
                 min = min.min(lo);
                 max = max.max(hi);
@@ -6390,10 +6391,10 @@ impl FireCraft {
             self.ai_status = "Enter a question or instruction first.".to_string();
             return;
         }
-        let key = if !self.ai_key.trim().is_empty() {
-            self.ai_key.trim().to_string()
-        } else {
+        let key = if self.ai_key.trim().is_empty() {
             std::env::var("FIRECRAFT_AI_API_KEY").unwrap_or_default()
+        } else {
+            self.ai_key.trim().to_string()
         };
         let base = self.ai_base_url.trim().trim_end_matches('/').to_string();
         if base.is_empty() {

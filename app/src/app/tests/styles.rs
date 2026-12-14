@@ -30,8 +30,7 @@ fn styles_library_categories_and_apply() {
         let list = StylePreset::library_styles(lib);
         assert!(
             !list.is_empty(),
-            "Expected non-empty style library for {:?}",
-            lib
+            "Expected non-empty style library for {lib:?}"
         );
     }
     let dark_chrome = StylePreset::library_styles(crate::doc::StyleLibrary::DarkChrome);

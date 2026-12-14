@@ -1,6 +1,6 @@
 //! Workspace + document persistence.
 //!
-//! FireCraft keeps the window chrome (panel layout, docks, theme, grid/snap
+//! `FireCraft` keeps the window chrome (panel layout, docks, theme, grid/snap
 //! flags) and the open documents in an automatic snapshot, so a refresh or
 //! restart returns to where the user left off.
 //!
@@ -245,7 +245,9 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
 }
 
 fn any_docs_dirty(app: &FireCraft) -> bool {
-    app.sessions.iter().any(|s| s.is_dirty())
+    app.sessions
+        .iter()
+        .any(super::session::DocumentSession::is_dirty)
 }
 
 /// Where the native snapshot lives.
@@ -387,7 +389,10 @@ fn migrate_snapshot_value(mut val: serde_json::Value) -> Result<WorkspaceSnapsho
     let obj = val
         .as_object_mut()
         .ok_or_else(|| "Workspace snapshot root must be a JSON object".to_string())?;
-    let version = obj.get("version").and_then(|v| v.as_u64()).unwrap_or(0);
+    let version = obj
+        .get("version")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0);
     match version {
         0 => {
             obj.insert(
@@ -479,15 +484,14 @@ fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
     };
     let is_legacy = serde_json::from_str::<serde_json::Value>(&raw)
         .ok()
-        .and_then(|v| v.get("version").and_then(|n| n.as_u64()))
+        .and_then(|v| v.get("version").and_then(serde_json::Value::as_u64))
         .is_some_and(|v| v < u64::from(SNAPSHOT_VERSION));
     if is_legacy {
-        match backup_and_migrate_file(path, app) {
-            Ok(ok) => return ok,
-            Err(_) => {
-                let _ = rollback_from_backup(path);
-                return false;
-            }
+        if let Ok(ok) = backup_and_migrate_file(path, app) {
+            return ok;
+        } else {
+            let _ = rollback_from_backup(path);
+            return false;
         }
     }
     restore_str_with_migration(&raw, app).unwrap_or(false)

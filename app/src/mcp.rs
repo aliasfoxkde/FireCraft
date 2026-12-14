@@ -1,4 +1,4 @@
-//! MCP (Model Context Protocol) JSON-RPC 2.0 Server & Headless CLI engine for FireCraft.
+//! MCP (Model Context Protocol) JSON-RPC 2.0 Server & Headless CLI engine for `FireCraft`.
 //!
 //! Extracted and adapted from `C:\Repos\FireCraft\crates\app-cli\src\mcp.rs` and `main.rs`:
 //! - Headless CLI verbs:
@@ -1114,7 +1114,7 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
             }
             match formats::save(app.doc(), Path::new(output)) {
                 Ok(()) => {
-                    println!("Exported {} -> {}", input, output);
+                    println!("Exported {input} -> {output}");
                     Some(0)
                 }
                 Err(e) => {

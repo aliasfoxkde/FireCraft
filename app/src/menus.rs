@@ -82,10 +82,10 @@ impl MenuNav {
         } else if highlighted {
             painter.rect_filled(rect, 0.0, palette.well);
         }
-        let fg = if !enabled {
-            palette.text_dim.gamma_multiply(0.55)
-        } else {
+        let fg = if enabled {
             palette.text
+        } else {
+            palette.text_dim.gamma_multiply(0.55)
         };
         painter.text(
             pos2(rect.left() + 20.0, rect.center().y),

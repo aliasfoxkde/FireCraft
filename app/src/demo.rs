@@ -1,4 +1,4 @@
-//! The FireCraft showcase document.
+//! The `FireCraft` showcase document.
 //!
 //! Page-relative geometry for the object set that ships as `--demo`, the Welcome window and
 //! document templates. Building it here keeps the app module free of layout arithmetic and
@@ -425,8 +425,8 @@ mod tests {
         let objects = showcase(1920.0, 1080.0);
         let (_, (btn_lo, btn_hi)) = bounds_of(&objects, "Primary CTA Button");
         let (_, (lo, hi)) = bounds_of(&objects, "CTA Button Label");
-        let button_centre = (btn_lo.y + btn_hi.y) * 0.5;
-        let label_centre = (lo.y + hi.y) * 0.5;
+        let button_centre = f32::midpoint(btn_lo.y, btn_hi.y);
+        let label_centre = f32::midpoint(lo.y, hi.y);
         assert!(
             (label_centre - button_centre).abs() < (btn_hi.y - btn_lo.y) * 0.25,
             "label centre {label_centre} is far from button centre {button_centre}"

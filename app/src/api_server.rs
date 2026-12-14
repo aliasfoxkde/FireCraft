@@ -1,4 +1,4 @@
-//! Opt-in local loopback HTTP API, OpenAPI spec, and interactive `/docs` + Webhook tester
+//! Opt-in local loopback HTTP API, `OpenAPI` spec, and interactive `/docs` + Webhook tester
 //! (`INT-03`, `INT-04`, `INT-10`). Disabled by default; protected by bearer token & revocation.
 
 use serde::{Deserialize, Serialize};
@@ -70,7 +70,7 @@ pub struct ApiHttpResponse {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-/// Evaluates an HTTP request against the FireCraft API router cleanly and deterministically.
+/// Evaluates an HTTP request against the `FireCraft` API router cleanly and deterministically.
 pub fn handle_http_request(
     config: &ApiAccessConfig,
     method: &str,

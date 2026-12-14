@@ -22,7 +22,9 @@ impl FireCraft {
             let mut u_hi = Vec2::splat(f32::MIN);
             if let Some(l) = self.doc().page().layers.get(layer) {
                 for &idx in &indices {
-                    if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                    if let Some((lo, hi)) =
+                        l.objects.get(idx).and_then(super::super::doc::Obj::bounds)
+                    {
                         u_lo = u_lo.min(lo);
                         u_hi = u_hi.max(hi);
                     }
@@ -99,7 +101,8 @@ impl FireCraft {
         let mut items: Vec<(usize, Vec2, Vec2)> = Vec::new();
         if let Some(l) = self.doc().page().layers.get(layer) {
             for &idx in &indices {
-                if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                if let Some((lo, hi)) = l.objects.get(idx).and_then(super::super::doc::Obj::bounds)
+                {
                     items.push((idx, lo, hi));
                 }
             }
@@ -126,7 +129,7 @@ impl FireCraft {
                 if self.align_to_canvas {
                     items.first().map_or(0.0, |x| (x.2.y - x.1.y) * 0.5)
                 } else {
-                    items.first().map_or(0.0, |x| (x.1.y + x.2.y) * 0.5)
+                    items.first().map_or(0.0, |x| f32::midpoint(x.1.y, x.2.y))
                 }
             }
             "bottom" => {
@@ -147,7 +150,7 @@ impl FireCraft {
                 if self.align_to_canvas {
                     items.first().map_or(0.0, |x| (x.2.x - x.1.x) * 0.5)
                 } else {
-                    items.first().map_or(0.0, |x| (x.1.x + x.2.x) * 0.5)
+                    items.first().map_or(0.0, |x| f32::midpoint(x.1.x, x.2.x))
                 }
             }
             _ => {
@@ -170,7 +173,7 @@ impl FireCraft {
                 if self.align_to_canvas {
                     ch - items.last().map_or(0.0, |x| (x.2.y - x.1.y) * 0.5)
                 } else {
-                    items.last().map_or(ch, |x| (x.1.y + x.2.y) * 0.5)
+                    items.last().map_or(ch, |x| f32::midpoint(x.1.y, x.2.y))
                 }
             }
             "bottom" => {
@@ -191,7 +194,7 @@ impl FireCraft {
                 if self.align_to_canvas {
                     cw - items.last().map_or(0.0, |x| (x.2.x - x.1.x) * 0.5)
                 } else {
-                    items.last().map_or(cw, |x| (x.1.x + x.2.x) * 0.5)
+                    items.last().map_or(cw, |x| f32::midpoint(x.1.x, x.2.x))
                 }
             }
             _ => {
@@ -245,7 +248,9 @@ impl FireCraft {
             let mut max_h = 1.0f32;
             if let Some(l) = self.doc().page().layers.get(layer) {
                 for &idx in &indices {
-                    if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                    if let Some((lo, hi)) =
+                        l.objects.get(idx).and_then(super::super::doc::Obj::bounds)
+                    {
                         max_w = max_w.max(hi.x - lo.x);
                         max_h = max_h.max(hi.y - lo.y);
                     }
@@ -298,7 +303,8 @@ impl FireCraft {
         let mut items: Vec<(usize, Vec2, Vec2)> = Vec::new();
         if let Some(l) = self.doc().page().layers.get(layer) {
             for &idx in &indices {
-                if let Some((lo, hi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                if let Some((lo, hi)) = l.objects.get(idx).and_then(super::super::doc::Obj::bounds)
+                {
                     items.push((idx, lo, hi));
                 }
             }
@@ -573,7 +579,9 @@ impl FireCraft {
         let mut any = false;
         if let Some(l) = self.doc().page().layers.get(layer) {
             for &idx in &indices {
-                if let Some((olo, ohi)) = l.objects.get(idx).and_then(|o| o.bounds()) {
+                if let Some((olo, ohi)) =
+                    l.objects.get(idx).and_then(super::super::doc::Obj::bounds)
+                {
                     lo = lo.min(olo);
                     hi = hi.max(ohi);
                     any = true;

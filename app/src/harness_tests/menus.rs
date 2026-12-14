@@ -185,7 +185,7 @@ fn ctrl_alt_t_trims_and_ctrl_alt_f_fits_canvas_through_the_shortcut_path() {
             .layers
             .iter()
             .flat_map(|layer| layer.objects.iter())
-            .find_map(|obj| obj.bounds())
+            .find_map(crate::doc::Obj::bounds)
             .expect("demo content has bounds")
     };
 
@@ -217,7 +217,7 @@ fn ctrl_alt_t_trims_and_ctrl_alt_f_fits_canvas_through_the_shortcut_path() {
         .layers
         .iter()
         .flat_map(|layer| layer.objects.iter())
-        .filter_map(|obj| obj.bounds())
+        .filter_map(crate::doc::Obj::bounds)
         .map(|(lo, _)| lo)
         .fold(Vec2::splat(f32::MIN), Vec2::max);
 
@@ -231,7 +231,7 @@ fn ctrl_alt_t_trims_and_ctrl_alt_f_fits_canvas_through_the_shortcut_path() {
         .layers
         .iter()
         .flat_map(|layer| layer.objects.iter())
-        .filter_map(|obj| obj.bounds())
+        .filter_map(crate::doc::Obj::bounds)
         .map(|(lo, _)| lo)
         .fold(Vec2::splat(f32::MIN), Vec2::max);
     assert!(

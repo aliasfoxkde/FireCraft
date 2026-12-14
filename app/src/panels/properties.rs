@@ -814,7 +814,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 for s in 0..segs {
                                     let t0 = s as f32 / segs as f32;
                                     let t1 = (s + 1) as f32 / segs as f32;
-                                    let col = g.sample_t((t0 + t1) * 0.5);
+                                    let col = g.sample_t(f32::midpoint(t0, t1));
                                     let seg_r = egui::Rect::from_min_max(
                                         egui::pos2(
                                             ramp_rect.left() + ramp_rect.width() * t0,
@@ -878,9 +878,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 {
                                     let cur = g.stop_at(app.selected_gradient_stop);
                                     let next_off = if app.selected_gradient_stop + 1 < stop_count {
-                                        (cur.offset
-                                            + g.stop_at(app.selected_gradient_stop + 1).offset)
-                                            * 0.5
+                                        f32::midpoint(
+                                            cur.offset,
+                                            g.stop_at(app.selected_gradient_stop + 1).offset,
+                                        )
                                     } else {
                                         (cur.offset * 0.5).clamp(0.05, 0.95)
                                     };

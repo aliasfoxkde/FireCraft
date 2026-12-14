@@ -500,7 +500,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             if resp.clicked() {
                                 app.view_mode = mode;
                                 app.focus_canvas = true;
-                                app.status = format!("{} view active", label);
+                                app.status = format!("{label} view active");
                             }
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
