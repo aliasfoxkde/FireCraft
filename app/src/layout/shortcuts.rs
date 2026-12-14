@@ -153,7 +153,12 @@ pub(super) fn shortcuts_with_deferred_close(
 ) -> bool {
     // Check the pen state first: `consume_key` removes the event, so consuming it here and then
     // testing `pen_nodes` would swallow Escape whenever no pen path is being drawn.
-    if !app.pen_nodes.is_empty() && ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::Z)) {
+    if !app.pen_nodes.is_empty()
+        && ui.input_mut(|i| {
+            i.consume_key(egui::Modifiers::CTRL, Key::Z)
+                || i.consume_key(egui::Modifiers::NONE, Key::Backspace)
+        })
+    {
         app.pen_undo_last_node();
         ui.ctx().request_repaint();
         return false;

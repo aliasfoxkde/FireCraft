@@ -414,18 +414,24 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.inline_text_edit_obj = None;
                 } else if app.tool == Tool::Path {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
-                    // symmetric Bézier handle; a double-click commits the open contour.
-                    if canvas_resp.double_clicked() {
-                        app.finish_pen_path(false);
+                    // symmetric Bézier handle; Shift constrains to 45°/90° from the last anchor.
+                    let target = if shift && let Some(prev) = app.pen_nodes.last().copied() {
+                        let d = doc_pos - prev;
+                        let angle = d.y.atan2(d.x);
+                        let snapped = (angle / std::f32::consts::FRAC_PI_4).round()
+                            * std::f32::consts::FRAC_PI_4;
+                        let len = d.length();
+                        prev + Vec2::new(snapped.cos() * len, snapped.sin() * len)
                     } else {
-                        let previous_count = app.pen_nodes.len();
-                        app.pen_add_node(doc_pos);
-                        app.pen_drag_anchor = if app.pen_nodes.len() > previous_count {
-                            Some(app.pen_nodes.len() - 1)
-                        } else {
-                            None
-                        };
-                    }
+                        doc_pos
+                    };
+                    let previous_count = app.pen_nodes.len();
+                    app.pen_add_node(target);
+                    app.pen_drag_anchor = if app.pen_nodes.len() > previous_count {
+                        Some(app.pen_nodes.len() - 1)
+                    } else {
+                        None
+                    };
                 } else if hit_test_slice_behavior_handle(app, doc_pos) {
                     // Fireworks CS6: clicking the center (+) behavior handle on a selected
                     // Hotspot or Web Slice opens its interactive Behavior / Link menu.
@@ -440,16 +446,22 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
                 }
             }
-            if canvas_resp.double_clicked()
-                && let Some((li, oi)) = hit_test(app, doc_pos)
-                && matches!(
-                    app.doc().page().layers[li].objects[oi].kind,
-                    Shape::Text { .. }
-                )
-            {
-                app.selected_layer = li;
-                app.select_single(Some(oi));
-                app.inline_text_edit_obj = Some(oi);
+            if canvas_resp.double_clicked() {
+                if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
+                    // Double-click finishes the open Pen contour cleanly (egui fires
+                    // `double_clicked()` on mouse-up, not on the `pressed` frame).
+                    app.pen_drag_anchor = None;
+                    app.finish_pen_path(false);
+                } else if let Some((li, oi)) = hit_test(app, doc_pos)
+                    && matches!(
+                        app.doc().page().layers[li].objects[oi].kind,
+                        Shape::Text { .. }
+                    )
+                {
+                    app.selected_layer = li;
+                    app.select_single(Some(oi));
+                    app.inline_text_edit_obj = Some(oi);
+                }
             }
             if secondary_clicked || canvas_resp.secondary_clicked() {
                 if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
@@ -824,6 +836,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         | Tool::Burn
                         | Tool::Smudge
                         | Tool::Stamp
+                        | Tool::Freeform
                         | Tool::ReshapeArea
                         | Tool::PathScrubberAdd
                         | Tool::PathScrubberSub
@@ -832,7 +845,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     // the brush footprint ring, never a painted line overlay.
                     if let Some(cur) = drag.path.last() {
                         let c = to_screen(origin, zoom, *cur);
-                        let r = (app.brush_size * 0.5 * zoom).max(3.0);
+                        let doc_r = match app.tool {
+                            Tool::Freeform => (app.brush_size * 1.6).max(16.0),
+                            Tool::ReshapeArea => (app.brush_size * 2.5).max(24.0),
+                            _ => app.brush_size * 0.5,
+                        };
+                        let r = (doc_r * zoom).max(3.0);
                         painter.circle_stroke(
                             c,
                             r + 0.8,
@@ -875,22 +893,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     } else if matches!(
                         app.tool,
-                        Tool::Brush
-                            | Tool::Pencil
-                            | Tool::Freeform
-                            | Tool::VectorPath
-                            | Tool::RedrawPath
+                        Tool::Brush | Tool::Pencil | Tool::VectorPath | Tool::RedrawPath
                     ) {
                         let preview_color = if app.tool == Tool::Brush {
                             app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
                         } else if app.tool == Tool::RedrawPath {
                             app.palette.selection
-                        } else if matches!(app.tool, Tool::Freeform | Tool::VectorPath) {
+                        } else if app.tool == Tool::VectorPath {
                             app.stroke
                         } else {
                             app.fill
                         };
-                        let stroke_w = if matches!(app.tool, Tool::Freeform | Tool::RedrawPath) {
+                        let stroke_w = if app.tool == Tool::RedrawPath {
                             1.5
                         } else {
                             (app.brush_size * zoom).max(1.0)
@@ -908,6 +922,29 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
             _ => {}
         }
+    }
+
+    // Live hover footprint ring for Freeform, Reshape Area, and Path Scrubber tools.
+    if app.drag.is_none()
+        && matches!(
+            app.tool,
+            Tool::Freeform | Tool::ReshapeArea | Tool::PathScrubberAdd | Tool::PathScrubberSub
+        )
+        && let Some(dp) = app.cursor_doc_pos
+    {
+        let c = to_screen(origin, zoom, dp);
+        let doc_r = match app.tool {
+            Tool::Freeform => (app.brush_size * 1.6).max(16.0),
+            Tool::ReshapeArea => (app.brush_size * 2.5).max(24.0),
+            _ => (app.brush_size * 0.5).max(8.0),
+        };
+        let r = (doc_r * zoom).max(4.0);
+        painter.circle_stroke(
+            c,
+            r + 0.8,
+            Stroke::new(1.4, Color32::from_rgba_unmultiplied(15, 23, 42, 180)),
+        );
+        painter.circle_stroke(c, r, Stroke::new(1.0, app.palette.selection));
     }
 
     // Live Eyedropper color loupe & Paint Bucket target indicator when hovering canvas.

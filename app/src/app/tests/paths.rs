@@ -222,3 +222,204 @@ fn knife_cut_rejects_bitmap_and_slice() {
     assert_eq!(app.doc().page().layers[0].objects.len(), count_before);
     assert!(app.status.contains("vector"));
 }
+
+#[test]
+fn freeform_tool_converts_shape_subdivides_edge_and_deforms_without_spawning_new_object() {
+    let mut app = FireCraft::new(None);
+    app.doc_mut().page_mut().layers[0].objects.clear();
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(300.0, 200.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(80, 140, 220)),
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(idx));
+    app.set_tool(Tool::Freeform);
+    app.brush_size = 20.0;
+
+    // Push downward through the middle of the top edge (x=200, y=100 -> y=130).
+    app.on_pointer_down(Vec2::new(200.0, 100.0), Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(Vec2::new(200.0, 115.0), false);
+    app.on_pointer_drag(Vec2::new(200.0, 130.0), false);
+    app.on_pointer_up(Vec2::new(200.0, 130.0), false);
+
+    assert_eq!(
+        app.doc().page().layers[0].objects.len(),
+        1,
+        "Freeform must deform the selected shape in-place without creating a stray path"
+    );
+    let obj = app.selected_object().expect("shape remains selected");
+    let Shape::Path { points, closed, .. } = &obj.kind else {
+        panic!("expected Rect to convert to Path, got {:?}", obj.kind);
+    };
+    assert!(*closed, "deformed Rect must remain closed");
+    assert!(
+        points.len() > 4,
+        "long edge must subdivide so mid-edge push bends smoothly"
+    );
+    assert!(
+        points
+            .iter()
+            .any(|p| (p.x - 200.0).abs() < 30.0 && p.y > 105.0 && p.y < 195.0),
+        "mid-edge vertices must have moved downward into the shape: {points:?}"
+    );
+}
+
+#[test]
+fn reshape_area_deforms_middle_of_straight_line() {
+    let mut app = FireCraft::new(None);
+    app.doc_mut().page_mut().layers[0].objects.clear();
+    let idx = app.push_object(Obj::new(
+        Shape::Line {
+            a: Vec2::new(50.0, 100.0),
+            b: Vec2::new(250.0, 100.0),
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(idx));
+    app.set_tool(Tool::ReshapeArea);
+    app.brush_size = 16.0;
+
+    app.on_pointer_down(Vec2::new(150.0, 100.0), Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(Vec2::new(150.0, 75.0), false);
+    app.on_pointer_up(Vec2::new(150.0, 75.0), false);
+
+    let obj = app.selected_object().expect("line remains selected");
+    let Shape::Path { points, closed, .. } = &obj.kind else {
+        panic!("expected Line to convert to Path, got {:?}", obj.kind);
+    };
+    assert!(!closed, "reshaped Line must remain open");
+    assert!(
+        points.iter().any(|p| p.y < 92.0),
+        "Reshape Area must bend the middle of a straight line upward: {points:?}"
+    );
+}
+
+#[test]
+fn redraw_path_replaces_shorter_arc_on_closed_shape() {
+    let mut app = FireCraft::new(None);
+    app.doc_mut().page_mut().layers[0].objects.clear();
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(300.0, 300.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(100, 180, 120)),
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(idx));
+    app.set_tool(Tool::RedrawPath);
+
+    // Redraw a bow along the top edge (140,100) -> (200,60) -> (260,100).
+    app.on_pointer_down(Vec2::new(140.0, 100.0), Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(Vec2::new(200.0, 60.0), false);
+    app.on_pointer_drag(Vec2::new(260.0, 100.0), false);
+    app.on_pointer_up(Vec2::new(260.0, 100.0), false);
+
+    assert_eq!(app.doc().page().layers[0].objects.len(), 1);
+    let obj = app.selected_object().expect("redrawn shape selected");
+    let Shape::Path { points, closed, .. } = &obj.kind else {
+        panic!("expected Path after RedrawPath, got {:?}", obj.kind);
+    };
+    assert!(*closed);
+    // The bow apex near y=60 must be present AND the bottom corners near y=300 must be preserved!
+    assert!(
+        points.iter().any(|p| p.y < 70.0),
+        "new redrawn arc must be present: {points:?}"
+    );
+    assert!(
+        points.iter().any(|p| (p.y - 300.0).abs() < 1.0),
+        "bottom of closed shape must be preserved (shorter arc replaced): {points:?}"
+    );
+}
+
+#[test]
+fn split_selected_path_respects_selected_anchor_nodes() {
+    let mut app = FireCraft::new(None);
+    app.doc_mut().page_mut().layers[0].objects.clear();
+    let idx = app.push_object(Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(0.0, 0.0),
+                Vec2::new(100.0, 0.0),
+                Vec2::new(100.0, 100.0),
+                Vec2::new(0.0, 100.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(idx));
+    app.selected_path_nodes = vec![1];
+    app.split_selected_path();
+
+    // 1 selected anchor on a closed path opens it at that anchor (still 1 object, now open).
+    assert_eq!(app.doc().page().layers[0].objects.len(), 1);
+    let opened = app.selected_object().unwrap();
+    let Shape::Path { points, closed, .. } = &opened.kind else {
+        panic!("expected Path");
+    };
+    assert!(!closed, "splitting closed path at 1 node must open it");
+    assert_eq!(points.first().copied(), Some(Vec2::new(100.0, 0.0)));
+    assert_eq!(points.last().copied(), Some(Vec2::new(100.0, 0.0)));
+}
+
+#[test]
+fn knife_tool_cuts_unselected_vector_on_another_visible_layer() {
+    let mut app = FireCraft::new(None);
+    app.doc_mut().page_mut().layers[0].objects.clear();
+    let _ = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(50.0, 50.0),
+            max: Vec2::new(150.0, 150.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.add_layer(); // selected_layer is now 1 (empty), object is on layer 0
+    app.clear_selection();
+
+    app.knife_cut_along_segment(Vec2::new(100.0, 20.0), Vec2::new(100.0, 180.0));
+    assert_eq!(
+        app.doc().page().layers[0].objects.len(),
+        2,
+        "Knife must cut the crossed vector on layer 0 even when layer 1 is active"
+    );
+}
+
+#[test]
+fn path_scrubber_add_initializes_stroke_on_fill_only_shape() {
+    let mut app = FireCraft::new(None);
+    app.doc_mut().page_mut().layers[0].objects.clear();
+    let idx = app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(40.0, 40.0),
+            max: Vec2::new(120.0, 120.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    app.select_single(Some(idx));
+    app.set_tool(Tool::PathScrubberAdd);
+    app.on_pointer_down(Vec2::new(80.0, 80.0), Vec2::ZERO, false, false, false);
+    app.on_pointer_up(Vec2::new(80.0, 80.0), false);
+
+    let obj = app.selected_object().unwrap();
+    assert!(
+        obj.stroke.is_some(),
+        "Path Scrubber (+) must initialize a visible stroke on fill-only shapes"
+    );
+}

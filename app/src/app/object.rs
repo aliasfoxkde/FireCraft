@@ -535,7 +535,7 @@ impl FireCraft {
         }
     }
 
-    fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
+    pub(super) fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
         match &obj.kind {
             Shape::Path {
                 points, handles, ..
@@ -1242,48 +1242,127 @@ impl FireCraft {
             self.status = "Select a path or vector shape to split".to_string();
             return;
         };
-        // Convert vector primitives (Rect, Ellipse, Polygon) to a Path first so
-        // Split Paths works on any selected vector object.
-        if let Some(obj) = self.selected_object()
-            && !matches!(obj.kind, Shape::Path { .. })
-        {
-            self.convert_selected_to_path();
-        }
-        let Some(obj) = self.selected_object() else {
+        let Some(orig_obj) = self.selected_object() else {
             return;
         };
-        if let Shape::Path {
-            points, handles, ..
-        } = &obj.kind
-            && points.len() >= 3
-        {
-            self.push_undo("Split Path");
-            let mid = points.len() / 2;
-            let first_half = points[..=mid].to_vec();
-            let second_half = points[mid..].to_vec();
-            let first_handles = handles.get(..=mid).unwrap_or_default().to_vec();
-            let second_handles = handles.get(mid..).unwrap_or_default().to_vec();
-            self.with_selected_mut(|o| {
-                o.kind = Shape::Path {
-                    points: first_half,
-                    closed: false,
-                    handles: first_handles,
-                };
-            });
-            let mut second_obj = obj.clone();
-            second_obj.kind = Shape::Path {
-                points: second_half,
-                closed: false,
-                handles: second_handles,
-            };
-            second_obj.name = "Split Path".to_string();
-            let second_idx = self.push_object(second_obj);
-            self.selected = Some(first_idx);
-            self.selected_set = vec![first_idx, second_idx];
-            self.status = "Split path into two contiguous contours".to_string();
-        } else {
+        let (points, closed, handles) = match &orig_obj.kind {
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            } => (points.clone(), *closed, handles.clone()),
+            Shape::Rect { .. }
+            | Shape::Ellipse { .. }
+            | Shape::Polygon { .. }
+            | Shape::Line { .. }
+            | Shape::Gradient { .. } => {
+                let (pts, hdls) = Self::obj_to_path_with_handles(&orig_obj);
+                let is_closed = !matches!(orig_obj.kind, Shape::Line { .. });
+                (pts, is_closed, hdls)
+            }
+            _ => {
+                self.status = "Select a path or vector shape to split".to_string();
+                return;
+            }
+        };
+        if points.len() < 3 {
             self.status = "Split Path needs a path with at least 3 anchors".to_string();
+            return;
         }
+        let mut norm_handles = handles;
+        norm_handles.resize(points.len(), PathHandles::default());
+
+        let mut sel_nodes: Vec<usize> = self
+            .selected_path_nodes
+            .iter()
+            .copied()
+            .filter(|&i| i < points.len())
+            .collect();
+        sel_nodes.sort_unstable();
+        sel_nodes.dedup();
+
+        // Case 1: Closed path with 1 selected anchor -> open the contour at that anchor.
+        if closed && sel_nodes.len() == 1 {
+            let k = sel_nodes[0];
+            let mut opened_pts = Vec::with_capacity(points.len() + 1);
+            let mut opened_hdls = Vec::with_capacity(points.len() + 1);
+            opened_pts.extend_from_slice(&points[k..]);
+            opened_pts.extend_from_slice(&points[..=k]);
+            opened_hdls.extend_from_slice(&norm_handles[k..]);
+            opened_hdls.extend_from_slice(&norm_handles[..=k]);
+            if let Some(first_h) = opened_hdls.first_mut() {
+                first_h.incoming = Vec2::ZERO;
+            }
+            if let Some(last_h) = opened_hdls.last_mut() {
+                last_h.outgoing = Vec2::ZERO;
+            }
+            self.push_undo("Split Path");
+            self.with_selected_mut(|o| {
+                o.smart_shape = None;
+                o.kind = Shape::Path {
+                    points: opened_pts,
+                    closed: false,
+                    handles: opened_hdls,
+                };
+                o.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+            });
+            self.selected_path_nodes.clear();
+            self.status = format!("Opened closed path at anchor {}", k + 1);
+            return;
+        }
+
+        // Case 2: Closed path with 2+ selected anchors -> split into the two arcs between them.
+        let (first_half, first_handles, second_half, second_handles) =
+            if closed && sel_nodes.len() >= 2 {
+                let a = sel_nodes[0];
+                let b = sel_nodes[1];
+                let fh = points[a..=b].to_vec();
+                let fhd = norm_handles[a..=b].to_vec();
+                let mut sh = points[b..].to_vec();
+                sh.extend_from_slice(&points[..=a]);
+                let mut shd = norm_handles[b..].to_vec();
+                shd.extend_from_slice(&norm_handles[..=a]);
+                (fh, fhd, sh, shd)
+            } else {
+                // Open path (or closed path with no specific node selected): split at selected
+                // interior anchor if present, otherwise at the midpoint.
+                let split_at = sel_nodes
+                    .iter()
+                    .copied()
+                    .find(|&k| k > 0 && k + 1 < points.len())
+                    .unwrap_or(points.len() / 2);
+                (
+                    points[..=split_at].to_vec(),
+                    norm_handles[..=split_at].to_vec(),
+                    points[split_at..].to_vec(),
+                    norm_handles[split_at..].to_vec(),
+                )
+            };
+
+        self.push_undo("Split Path");
+        self.with_selected_mut(|o| {
+            o.smart_shape = None;
+            o.kind = Shape::Path {
+                points: first_half,
+                closed: false,
+                handles: first_handles,
+            };
+            o.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+        });
+        let mut second_obj = orig_obj;
+        second_obj.smart_shape = None;
+        second_obj.kind = Shape::Path {
+            points: second_half,
+            closed: false,
+            handles: second_handles,
+        };
+        second_obj.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+        second_obj.name = "Split Path".to_string();
+        let second_idx = self.push_object(second_obj);
+        self.selected = Some(first_idx);
+        self.selected_set = vec![first_idx, second_idx];
+        self.selected_path_nodes.clear();
+        self.status = "Split path into two contiguous contours".to_string();
     }
 
     /// Slices the selected object (or topmost object crossed by `a..b`) into two pieces along the
@@ -1293,7 +1372,6 @@ impl FireCraft {
         if dir.length_sq() < 1.0 {
             return;
         }
-        let layer = self.selected_layer;
         let seg_lo = a.min(b);
         let seg_hi = a.max(b);
         let is_vector_cuttable = |o: &Obj| {
@@ -1307,24 +1385,36 @@ impl FireCraft {
                     | Shape::Gradient { .. }
             )
         };
-        let target_idx = self.selected.or_else(|| {
-            self.doc().page().layers.get(layer).and_then(|l| {
-                l.objects.iter().rposition(|o| {
-                    o.visible
-                        && !o.locked
-                        && is_vector_cuttable(o)
-                        && o.bounds().is_some_and(|(lo, hi)| {
-                            hi.x >= seg_lo.x
-                                && lo.x <= seg_hi.x
-                                && hi.y >= seg_lo.y
-                                && lo.y <= seg_hi.y
-                        })
-                })
-            })
-        });
-        let Some(idx) = target_idx else {
-            self.status = "Knife: drag across a vector object to cut it".to_string();
-            return;
+        let (layer, idx) = if let Some(sel_idx) = self.selected {
+            (self.selected_layer, sel_idx)
+        } else {
+            // Search all visible, unlocked layers top-to-bottom so Knife works on any visible vector.
+            let layers = &self.doc().page().layers;
+            let found = layers.iter().enumerate().rev().find_map(|(li, l)| {
+                if !crate::doc::layer_effective_visible(layers, li) || l.locked {
+                    return None;
+                }
+                l.objects
+                    .iter()
+                    .rposition(|o| {
+                        o.visible
+                            && !o.locked
+                            && is_vector_cuttable(o)
+                            && o.bounds().is_some_and(|(lo, hi)| {
+                                hi.x >= seg_lo.x
+                                    && lo.x <= seg_hi.x
+                                    && hi.y >= seg_lo.y
+                                    && lo.y <= seg_hi.y
+                            })
+                    })
+                    .map(|oi| (li, oi))
+            });
+            let Some((li, oi)) = found else {
+                self.status = "Knife: drag across a vector object to cut it".to_string();
+                return;
+            };
+            self.selected_layer = li;
+            (li, oi)
         };
         let Some(orig) = self
             .doc()
@@ -1376,12 +1466,15 @@ impl FireCraft {
                 closed: false,
                 handles: vec![],
             };
+            second.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
             if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
                 l.objects[idx].kind = Shape::Path {
                     points: left,
                     closed: false,
                     handles: vec![],
                 };
+                l.objects[idx].path_triangulation_cache =
+                    crate::geometry::PathTriangulationCache::default();
                 l.objects.insert(idx + 1, second);
             }
             self.select_single(Some(idx));
@@ -1421,6 +1514,7 @@ impl FireCraft {
             closed: true,
             handles: right_hdls,
         };
+        second.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
         if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
             l.objects[idx].smart_shape = None;
             l.objects[idx].kind = Shape::Path {
@@ -1428,6 +1522,8 @@ impl FireCraft {
                 closed: true,
                 handles: left_hdls,
             };
+            l.objects[idx].path_triangulation_cache =
+                crate::geometry::PathTriangulationCache::default();
             l.objects.insert(idx + 1, second);
         }
         self.select_single(Some(idx));

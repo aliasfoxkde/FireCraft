@@ -3445,6 +3445,290 @@ impl FireCraft {
         }
     }
 
+    /// Ensures a vector object is selected (picking the hit object or nearest vector within
+    /// `search_radius` if needed) and converts vector primitives in-place to `Shape::Path`
+    /// without changing the active tool or pushing an extra undo entry.
+    fn ensure_selected_vector_as_path(&mut self, pos: Vec2, search_radius: f32) -> bool {
+        let is_vector = |o: &Obj| {
+            matches!(
+                o.kind,
+                Shape::Path { .. }
+                    | Shape::Rect { .. }
+                    | Shape::Ellipse { .. }
+                    | Shape::Polygon { .. }
+                    | Shape::Line { .. }
+                    | Shape::Gradient { .. }
+            )
+        };
+        if !self.selected_object().as_ref().is_some_and(is_vector) {
+            if let Some((layer, index)) = canvas::hit_test(self, pos)
+                && self
+                    .doc()
+                    .page()
+                    .layers
+                    .get(layer)
+                    .and_then(|l| l.objects.get(index))
+                    .is_some_and(is_vector)
+            {
+                self.selected_layer = layer;
+                self.select_single(Some(index));
+            } else {
+                // Fallback: find the closest vector outline within `search_radius` across visible layers.
+                let mut best: Option<(f32, usize, usize)> = None;
+                let layers = &self.doc().page().layers;
+                for (li, layer) in layers.iter().enumerate().rev() {
+                    if !crate::doc::layer_effective_visible(layers, li) || layer.locked {
+                        continue;
+                    }
+                    for (oi, obj) in layer.objects.iter().enumerate().rev() {
+                        if !obj.visible || obj.locked || !is_vector(obj) {
+                            continue;
+                        }
+                        let pts = Self::obj_to_polygon_points(obj);
+                        if pts.len() < 2 {
+                            continue;
+                        }
+                        let closed = !matches!(
+                            obj.kind,
+                            Shape::Line { .. } | Shape::Path { closed: false, .. }
+                        );
+                        let seg_count = if closed { pts.len() } else { pts.len() - 1 };
+                        for i in 0..seg_count {
+                            let d = point_segment_distance(pos, pts[i], pts[(i + 1) % pts.len()]);
+                            if d <= search_radius && best.is_none_or(|(bd, _, _)| d < bd) {
+                                best = Some((d, li, oi));
+                            }
+                        }
+                    }
+                }
+                if let Some((_, li, oi)) = best {
+                    self.selected_layer = li;
+                    self.select_single(Some(oi));
+                }
+            }
+        }
+        let Some(obj) = self.selected_object() else {
+            return false;
+        };
+        if matches!(obj.kind, Shape::Path { .. }) {
+            return true;
+        }
+        if !is_vector(&obj) {
+            return false;
+        }
+        let (pts, hdls) = Self::obj_to_path_with_handles(&obj);
+        if pts.len() < 2 {
+            return false;
+        }
+        let closed = !matches!(obj.kind, Shape::Line { .. });
+        let override_fill = match &obj.kind {
+            Shape::Gradient { from, .. } => Some(Some(*from)),
+            _ => None,
+        };
+        self.with_selected_mut(|o| {
+            o.smart_shape = None;
+            o.kind = Shape::Path {
+                points: pts,
+                closed,
+                handles: hdls,
+            };
+            if let Some(f) = override_fill {
+                o.fill = f;
+            }
+            o.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+        });
+        true
+    }
+
+    /// Subdivides segments near the brush and smoothly displaces vertices along `cur - prev`
+    /// (Fireworks CS6 Freeform push/pull & Reshape Area behavior).
+    fn deform_path_with_brush(
+        points: &mut Vec<Vec2>,
+        handles: &mut Vec<PathHandles>,
+        closed: bool,
+        prev: Vec2,
+        cur: Vec2,
+        radius: f32,
+        strength: f32,
+    ) -> bool {
+        if points.len() < 2 || radius <= 1.0 {
+            return false;
+        }
+        let delta = cur - prev;
+        if delta.length_sq() < 1e-4 {
+            return false;
+        }
+        let max_seg_len = (radius * 0.28).max(4.0);
+        const MAX_POINTS: usize = 512;
+
+        // Pass 1: subdivide long segments passing through the brush footprint so edges bend smoothly.
+        if points.len() < MAX_POINTS {
+            let n = points.len();
+            let seg_count = if closed { n } else { n - 1 };
+            let mut subdivided = Vec::with_capacity(n + 16);
+            for i in 0..seg_count {
+                let a = points[i];
+                let b = points[(i + 1) % n];
+                subdivided.push(a);
+                let seg_len = (b - a).length();
+                if seg_len > max_seg_len && subdivided.len() < MAX_POINTS {
+                    let near = point_segment_distance(prev, a, b) <= radius * 1.15
+                        || point_segment_distance(cur, a, b) <= radius * 1.15;
+                    if near {
+                        let steps = ((seg_len / max_seg_len).ceil() as usize)
+                            .min(MAX_POINTS.saturating_sub(subdivided.len()).max(1));
+                        for s in 1..steps {
+                            let t = s as f32 / steps as f32;
+                            subdivided.push(a + (b - a) * t);
+                        }
+                    }
+                }
+            }
+            if !closed && let Some(&last) = points.last() {
+                subdivided.push(last);
+            }
+            if subdivided.len() != points.len() {
+                let count = subdivided.len();
+                *points = subdivided;
+                *handles = vec![PathHandles::default(); count];
+            }
+        }
+
+        // Pass 2: smoothstep displacement of vertices within `radius`.
+        let mut moved = false;
+        for (i, p) in points.iter_mut().enumerate() {
+            let dist = (*p - prev).length().min((*p - cur).length());
+            if dist < radius {
+                let u = (1.0 - dist / radius).clamp(0.0, 1.0);
+                let falloff = u * u * (3.0 - 2.0 * u) * strength;
+                *p += delta * falloff;
+                if let Some(h) = handles.get_mut(i) {
+                    // Scale down stale Bezier handles on deformed vertices so they don't loop back.
+                    h.incoming *= 1.0 - falloff * 0.5;
+                    h.outgoing *= 1.0 - falloff * 0.5;
+                }
+                moved = true;
+            }
+        }
+        moved
+    }
+
+    /// Replaces the segment of `points` between the closest projections of `stroke[0]` and
+    /// `stroke[last]` (choosing the shorter arc on closed paths).
+    fn redraw_path_segment(
+        points: &mut Vec<Vec2>,
+        handles: &mut Vec<PathHandles>,
+        closed: bool,
+        stroke: &[Vec2],
+    ) -> bool {
+        if points.len() < 2 || stroke.len() < 2 {
+            return false;
+        }
+        let project_onto_path = |pts: &[Vec2], target: Vec2| -> (usize, f32, Vec2) {
+            let n = pts.len();
+            let segs = if closed { n } else { n - 1 };
+            let mut best = (0usize, 0.0f32, pts[0], f32::INFINITY);
+            for i in 0..segs {
+                let a = pts[i];
+                let b = pts[(i + 1) % n];
+                let ab = b - a;
+                let len_sq = ab.length_sq();
+                let t = if len_sq > 1e-6 {
+                    ((target - a).dot(ab) / len_sq).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let proj = a + ab * t;
+                let d2 = (proj - target).length_sq();
+                if d2 < best.3 {
+                    best = (i, t, proj, d2);
+                }
+            }
+            (best.0, best.1, best.2)
+        };
+
+        let mut work = points.clone();
+        let insert_cut = |pts: &mut Vec<Vec2>, target: Vec2| -> usize {
+            let (seg, t, proj) = project_onto_path(pts, target);
+            if t <= 0.02 {
+                seg
+            } else if t >= 0.98 {
+                (seg + 1) % pts.len()
+            } else {
+                let idx = seg + 1;
+                pts.insert(idx, proj);
+                idx
+            }
+        };
+
+        let i0 = insert_cut(&mut work, stroke[0]);
+        let i1 = insert_cut(&mut work, stroke[stroke.len() - 1]);
+        if i0 == i1 {
+            return false;
+        }
+        let n = work.len();
+
+        let next_pts = if closed {
+            // Measure forward (i0 -> i1) vs backward (i1 -> i0) arc lengths and replace the shorter one.
+            let arc_len = |from: usize, to: usize| -> f32 {
+                let mut cur = from;
+                let mut total = 0.0f32;
+                while cur != to {
+                    let next = (cur + 1) % n;
+                    total += (work[next] - work[cur]).length();
+                    cur = next;
+                }
+                total
+            };
+            let fwd_len = arc_len(i0, i1);
+            let bwd_len = arc_len(i1, i0);
+            let mut out = Vec::with_capacity(n + stroke.len());
+            if fwd_len <= bwd_len {
+                // Replace forward arc (i0 -> i1) with `stroke`, keep backward arc (i1 -> i0).
+                out.extend_from_slice(stroke);
+                let mut cur = (i1 + 1) % n;
+                while cur != i0 {
+                    out.push(work[cur]);
+                    cur = (cur + 1) % n;
+                }
+            } else {
+                // Replace backward arc (i1 -> i0) with reversed `stroke`, keep forward arc (i0 -> i1).
+                for &pt in stroke.iter().rev() {
+                    out.push(pt);
+                }
+                let mut cur = (i0 + 1) % n;
+                while cur != i1 {
+                    out.push(work[cur]);
+                    cur = (cur + 1) % n;
+                }
+            }
+            out
+        } else {
+            let (lo, hi, replacement): (usize, usize, Vec<Vec2>) = if i0 <= i1 {
+                (i0, i1, stroke.to_vec())
+            } else {
+                let mut rev = stroke.to_vec();
+                rev.reverse();
+                (i1, i0, rev)
+            };
+            let mut out = Vec::with_capacity(n + replacement.len());
+            out.extend_from_slice(&work[..lo]);
+            out.extend(replacement);
+            if hi + 1 < n {
+                out.extend_from_slice(&work[hi + 1..]);
+            }
+            out
+        };
+
+        if next_pts.len() < 2 {
+            return false;
+        }
+        let count = next_pts.len();
+        *points = next_pts;
+        *handles = vec![PathHandles::default(); count];
+        true
+    }
+
     pub fn on_pointer_down(
         &mut self,
         raw_doc_pos: Vec2,
@@ -3501,10 +3785,6 @@ impl FireCraft {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
-                if self.tool == Tool::Subselect {
-                    // Select the clicked object first so its nodes can be grabbed.
-                    let _ = self.ensure_selection_at(raw_doc_pos);
-                }
                 if matches!(self.tool, Tool::Select | Tool::Scale | Tool::Subselect)
                     && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
                 {
@@ -3523,6 +3803,8 @@ impl FireCraft {
                     });
                     return;
                 }
+                // Check active path's Bezier handles & anchor nodes BEFORE re-picking another
+                // object so clicking a handle that overlaps a neighbor never steals selection.
                 if self.tool == Tool::Subselect
                     && let Some((node_idx, incoming)) =
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
@@ -3538,6 +3820,11 @@ impl FireCraft {
                         path: vec![],
                     });
                     return;
+                }
+                if self.tool == Tool::Subselect {
+                    // Only pick a clicked object when nothing is selected yet (or after checking
+                    // handles on the currently selected path).
+                    let _ = self.ensure_selection_at(raw_doc_pos);
                 }
                 if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
@@ -4013,8 +4300,31 @@ impl FireCraft {
                     });
                 }
             }
-            Tool::Freeform | Tool::VectorPath => {
+            Tool::VectorPath => {
+                self.push_undo("Vector Path");
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
+                    orig_bounds: None,
+                    path: vec![raw_doc_pos],
+                });
+            }
+            Tool::Freeform | Tool::ReshapeArea => {
+                let radius = if self.tool == Tool::Freeform {
+                    (self.brush_size * 1.6).max(16.0)
+                } else {
+                    (self.brush_size * 2.5).max(24.0)
+                };
                 self.push_undo(self.tool.name());
+                if !self.ensure_selected_vector_as_path(raw_doc_pos, radius) {
+                    self.session_mut().undo.pop();
+                    self.status = format!(
+                        "{}: select or drag across a vector path/shape to deform it",
+                        self.tool.name()
+                    );
+                    return;
+                }
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
                     start: raw_doc_pos,
@@ -4024,21 +4334,8 @@ impl FireCraft {
                 });
             }
             Tool::RedrawPath => {
-                if self.selected.is_none() {
-                    let _ = self.ensure_selection_at(raw_doc_pos);
-                }
                 self.push_undo("Redraw Path");
-                self.drag = Some(Drag {
-                    kind: DragKind::Paint,
-                    start: raw_doc_pos,
-                    current: raw_doc_pos,
-                    orig_bounds: None,
-                    path: vec![raw_doc_pos],
-                });
-            }
-            Tool::ReshapeArea => {
-                let _ = self.ensure_selection_at(raw_doc_pos);
-                self.push_undo("Reshape Area");
+                let _ = self.ensure_selected_vector_as_path(raw_doc_pos, 24.0);
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
                     start: raw_doc_pos,
@@ -4048,14 +4345,22 @@ impl FireCraft {
                 });
             }
             Tool::PathScrubberAdd | Tool::PathScrubberSub => {
-                let _ = self.ensure_selection_at(raw_doc_pos);
                 let delta = if self.tool == Tool::PathScrubberAdd {
-                    0.5
+                    0.75
                 } else {
-                    -0.5
+                    -0.75
                 };
                 self.push_undo("Path Scrubber");
+                if !self.ensure_selected_vector_as_path(raw_doc_pos, 24.0) {
+                    self.session_mut().undo.pop();
+                    self.status = "Path Scrubber: select or click a vector path".to_string();
+                    return;
+                }
+                let fallback_stroke = self.stroke;
                 self.with_selected_mut(|obj| {
+                    if delta > 0.0 && obj.stroke.is_none() {
+                        obj.stroke = Some(fallback_stroke);
+                    }
                     obj.width = (obj.width + delta).clamp(0.5, 48.0);
                 });
                 self.status = if delta > 0.0 {
@@ -5630,27 +5935,37 @@ impl FireCraft {
                         );
                     } else if self.tool == Tool::Smudge {
                         self.smudge_segment(previous, pt);
-                    } else if self.tool == Tool::ReshapeArea {
-                        let delta = pt - previous;
-                        let radius = (self.brush_size * 2.5).max(24.0);
+                    } else if matches!(self.tool, Tool::Freeform | Tool::ReshapeArea) {
+                        let (radius, strength) = if self.tool == Tool::Freeform {
+                            ((self.brush_size * 1.6).max(16.0), 1.0)
+                        } else {
+                            ((self.brush_size * 2.5).max(24.0), 0.85)
+                        };
                         self.with_selected_mut(|obj| {
-                            if let Shape::Path { points, .. } = &mut obj.kind {
-                                for p in points.iter_mut() {
-                                    let dist = (*p - previous).length();
-                                    if dist < radius {
-                                        let falloff = 1.0 - (dist / radius);
-                                        *p += delta * falloff;
-                                    }
-                                }
+                            if let Shape::Path {
+                                points,
+                                closed,
+                                handles,
+                            } = &mut obj.kind
+                                && Self::deform_path_with_brush(
+                                    points, handles, *closed, previous, pt, radius, strength,
+                                )
+                            {
+                                obj.path_triangulation_cache =
+                                    crate::geometry::PathTriangulationCache::default();
                             }
                         });
                     } else if matches!(self.tool, Tool::PathScrubberAdd | Tool::PathScrubberSub) {
                         let step = if self.tool == Tool::PathScrubberAdd {
-                            0.25
+                            0.35
                         } else {
-                            -0.25
+                            -0.35
                         };
+                        let fallback_stroke = self.stroke;
                         self.with_selected_mut(|obj| {
+                            if step > 0.0 && obj.stroke.is_none() {
+                                obj.stroke = Some(fallback_stroke);
+                            }
                             obj.width = (obj.width + step).clamp(0.5, 48.0);
                         });
                     } else if matches!(
@@ -5963,10 +6278,7 @@ impl FireCraft {
             }
             DragKind::Paint
                 if drag.path.len() >= 2
-                    && matches!(
-                        self.tool,
-                        Tool::Freeform | Tool::VectorPath | Tool::RedrawPath
-                    ) =>
+                    && matches!(self.tool, Tool::VectorPath | Tool::RedrawPath) =>
             {
                 // Thin near-duplicate samples so vector paths stay clean and editable.
                 let mut simplified = Vec::with_capacity(drag.path.len());
@@ -5991,49 +6303,23 @@ impl FireCraft {
                         .is_some_and(|o| matches!(o.kind, Shape::Path { .. }))
                     && simplified.len() >= 2
                 {
-                    let start_pt = simplified[0];
-                    let end_pt = simplified[simplified.len() - 1];
+                    let mut redrawn = false;
                     self.with_selected_mut(|obj| {
                         if let Shape::Path {
-                            points, handles, ..
+                            points,
+                            closed,
+                            handles,
                         } = &mut obj.kind
-                            && points.len() >= 2
+                            && Self::redraw_path_segment(points, handles, *closed, &simplified)
                         {
-                            let nearest = |target: Vec2| -> usize {
-                                points
-                                    .iter()
-                                    .enumerate()
-                                    .min_by(|(_, a), (_, b)| {
-                                        (**a - target)
-                                            .length_sq()
-                                            .total_cmp(&(**b - target).length_sq())
-                                    })
-                                    .map(|(i, _)| i)
-                                    .unwrap_or(0)
-                            };
-                            let i0 = nearest(start_pt);
-                            let i1 = nearest(end_pt);
-                            let (lo, hi, replacement) = if i0 <= i1 {
-                                (i0, i1, simplified.clone())
-                            } else {
-                                let mut rev = simplified.clone();
-                                rev.reverse();
-                                (i1, i0, rev)
-                            };
-                            let mut next_pts = Vec::with_capacity(points.len() + replacement.len());
-                            next_pts.extend_from_slice(&points[..lo]);
-                            next_pts.extend(replacement);
-                            if hi + 1 < points.len() {
-                                next_pts.extend_from_slice(&points[hi + 1..]);
-                            }
-                            let count = next_pts.len();
-                            *points = next_pts;
-                            *handles = vec![PathHandles::default(); count];
                             obj.path_triangulation_cache =
                                 crate::geometry::PathTriangulationCache::default();
+                            redrawn = true;
                         }
                     });
-                    self.status = "Redrew selected vector path segment".to_string();
+                    if redrawn {
+                        self.status = "Redrew selected vector path segment".to_string();
+                    }
                 } else {
                     let (stroke, width) = if self.tool == Tool::VectorPath {
                         (self.stroke, self.brush_size.clamp(1.0, 24.0))
@@ -6056,7 +6342,7 @@ impl FireCraft {
                     self.status = match self.tool {
                         Tool::VectorPath => "Vector path created".to_string(),
                         Tool::RedrawPath => "Redraw Path created new vector path".to_string(),
-                        _ => "Freeform vector path created".to_string(),
+                        _ => "Vector path created".to_string(),
                     };
                 }
             }
