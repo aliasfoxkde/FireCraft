@@ -199,11 +199,11 @@ cmd_create() {
   done
 
   # Assets are the positional filename arguments after the tag. `gh
-  # release create` has no -a/--asset flag. The title is the bare
-  # version ("0.2.6") — the repository name and the asset filenames
-  # already carry the product name. A rehearsal is titled `TEST <version>`
-  # and is a prerelease, so it cannot be mistaken for the release.
-  local title="${tag#v}"
+  # release create` has no -a/--asset flag. The title is the version tag
+  # ("v0.2.6") — the repository name and the asset filenames already carry
+  # the product name. A rehearsal is titled `TEST <tag>` and is a
+  # prerelease, so it cannot be mistaken for the release.
+  local title="$tag"
   local -a flags=()
   local notes_arg=$notes
   local banner=""
