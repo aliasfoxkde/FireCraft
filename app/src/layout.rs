@@ -370,7 +370,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 let max_h = (screen.height() - 160.0).max(260.0);
                 let resp = egui::Area::new(ui.make_persistent_id("floating_right_dock"))
                     .order(egui::Order::Middle)
-                    .fixed_pos(app.right_dock_floating_pos)
+                    .movable(true)
+                    .default_pos(app.right_dock_floating_pos)
                     .constrain(true)
                     .show(ui.ctx(), |ui| {
                         egui::Frame::new()
@@ -389,6 +390,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 right_dock(ui, app);
                             });
                     });
+                app.right_dock_floating_pos = resp.response.rect.min;
                 right_outer_rect = Some(resp.response.rect);
             }
         }
@@ -540,7 +542,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         // fpos via current_pos.
         let area = egui::Area::new(ui.make_persistent_id(("floating_pg", gid)))
             .order(egui::Order::Middle)
-            .movable(!stacked);
+            .movable(!stacked)
+            .default_pos(fpos);
         let area = if stacked {
             area.current_pos(fpos)
         } else {
@@ -1679,6 +1682,33 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                     if !app.right_dock_collapsed {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                            let is_floating =
+                                app.right_dock_zone == crate::app::ToolsDockMode::Floating;
+                            if ui
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new(if is_floating { "Dock" } else { "⧉" })
+                                            .small(),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .on_hover_text(if is_floating {
+                                    "Dock Panels back to right side"
+                                } else {
+                                    "Pop out Panels dock into a movable floating window"
+                                })
+                                .clicked()
+                            {
+                                if is_floating {
+                                    app.right_dock_zone = crate::app::ToolsDockMode::Right;
+                                } else {
+                                    let screen = ui.ctx().content_rect();
+                                    app.right_dock_floating_pos =
+                                        egui::pos2((screen.right() - 280.0).max(80.0), 68.0);
+                                    app.right_dock_zone = crate::app::ToolsDockMode::Floating;
+                                }
+                            }
                             if ui
                                 .add(egui::Button::new(RichText::new("▾").small()).frame(false))
                                 .on_hover_text("Collapse all panel groups")

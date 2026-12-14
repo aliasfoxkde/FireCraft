@@ -1406,11 +1406,50 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 g.collapsed = !g.collapsed;
             }
 
-            // Right-side header control: Panel Options menu (`≡`) only.
-            // CS6 docked groups have no per-group close × (visibility is
-            // managed from the Window menu); the ≡ menu keeps Collapse,
-            // grouping, and tab-close actions one click away.
-            let ctrl_w = 20.0;
+            // Right-side header controls: Pop-out/Dock (`⧉` / `📌`) + Panel Options menu (`≡`).
+            let ctrl_w = 38.0;
+            let pop_r = Rect::from_min_size(
+                pos2(header_rect.right() - 36.0, header_rect.top()),
+                Vec2::new(18.0, header_h),
+            );
+            let pop_resp = ui
+                .interact(
+                    pop_r,
+                    ui.make_persistent_id(("pg_popout", group.id)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(if is_floating {
+                    "Dock panel back to Right Dock"
+                } else {
+                    "Pop out panel into a movable floating window"
+                });
+            ui.painter().text(
+                pop_r.center(),
+                Align2::CENTER_CENTER,
+                if is_floating { "📌" } else { "⧉" },
+                FontId::proportional(10.5),
+                if pop_resp.hovered() {
+                    p.accent
+                } else {
+                    p.text_dim
+                },
+            );
+            if pop_resp.clicked() {
+                if is_floating {
+                    app.move_group_to_zone(group.id, DockZone::RightOuter, None);
+                } else {
+                    let screen = ui.ctx().content_rect();
+                    let target = pos2(
+                        (header_rect.left() - 270.0)
+                            .clamp(48.0, (screen.right() - 280.0).max(48.0)),
+                        header_rect
+                            .top()
+                            .clamp(64.0, (screen.bottom() - 200.0).max(64.0)),
+                    );
+                    app.ungroup_panel_to_floating(active_panel, target);
+                }
+            }
             let menu_r = Rect::from_min_size(
                 pos2(header_rect.right() - 18.0, header_rect.top()),
                 Vec2::new(18.0, header_h),
