@@ -181,6 +181,18 @@ cmd_create() {
       docs/releases/*) ;;
       *) die "a production release must carry its tracked release notes (docs/releases/<tag>.md); got: $notes" ;;
     esac
+    local first_line=""
+    while IFS= read -r first_line || [ -n "$first_line" ]; do
+      first_line=${first_line%$'\r'}
+      if [ -n "${first_line//[[:space:]]/}" ]; then
+        break
+      fi
+    done < "$notes"
+    case "$first_line" in
+      "# FireCraft "*|"# firecraft "*)
+        die "release notes must not repeat the product name and version as a top heading (got: $first_line)"
+        ;;
+    esac
   fi
 
   local -a assets=()
