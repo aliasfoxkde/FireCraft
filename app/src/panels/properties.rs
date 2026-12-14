@@ -28,6 +28,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
             | Tool::Smudge
             | Tool::Picker
             | Tool::Fill
+            | Tool::Polygon
+            | Tool::Star
     ) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
@@ -203,6 +205,57 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         .small()
                         .color(p.text_dim),
                 );
+            } else if matches!(app.tool, Tool::Polygon | Tool::Star) {
+                ui.label(
+                    RichText::new(if app.tool == Tool::Star {
+                        "Star:"
+                    } else {
+                        "Polygon:"
+                    })
+                    .small()
+                    .strong()
+                    .color(p.accent),
+                );
+                if ui
+                    .selectable_label(app.tool == Tool::Polygon, "Polygon")
+                    .clicked()
+                {
+                    app.set_tool(Tool::Polygon);
+                }
+                if ui
+                    .selectable_label(app.tool == Tool::Star, "Star")
+                    .clicked()
+                {
+                    app.set_tool(Tool::Star);
+                }
+                ui.label(RichText::new("Sides:").small().color(p.text_dim));
+                if ui
+                    .small_button("−")
+                    .on_hover_text("Fewer sides/points")
+                    .clicked()
+                    && app.polygon_sides > 3
+                {
+                    app.polygon_sides -= 1;
+                }
+                ui.add(egui::DragValue::new(&mut app.polygon_sides).range(3..=100));
+                if ui
+                    .small_button("+")
+                    .on_hover_text("More sides/points")
+                    .clicked()
+                    && app.polygon_sides < 100
+                {
+                    app.polygon_sides += 1;
+                }
+                if app.tool == Tool::Star {
+                    ui.label(RichText::new("Inner:").small().color(p.text_dim));
+                    let mut pct = (app.star_ratio * 100.0).clamp(10.0, 95.0);
+                    if ui
+                        .add(egui::Slider::new(&mut pct, 10.0..=95.0).suffix("%"))
+                        .changed()
+                    {
+                        app.star_ratio = (pct / 100.0).clamp(0.10, 0.95);
+                    }
+                }
             } else {
                 ui.label(
                     RichText::new("Magic Wand:")
@@ -1007,8 +1060,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
                     }
 
-                    // Row 3: Shape-specific parameters (Roundness, Smart Shape, Polygon, Text, Slice, Group, etc.)
-                    ui.horizontal(|ui| {
+                    // Row 3: Shape-specific parameters (Roundness, Smart Shape, Polygon/Star, Text, Slice, Group, etc.)
+                    ui.horizontal_wrapped(|ui| {
                         if let Some(mut smart) = obj.smart_shape {
                             ui.label(
                                 RichText::new(format!("◆ {}:", smart.kind.label()))
@@ -1023,12 +1076,28 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 | crate::doc::AutoShapeKind::ChamferRect => {
                                     let max_r = smart.half_size.x.min(smart.half_size.y).max(1.0);
                                     ui.label(RichText::new("Corner:").small().color(p.text_dim));
+                                    if ui.small_button("−").clicked() {
+                                        smart.param1 = (smart.param1 - 4.0).clamp(0.0, max_r);
+                                        changed = true;
+                                    }
                                     changed |= ui
                                         .add(
                                             egui::Slider::new(&mut smart.param1, 0.0..=max_r)
                                                 .suffix(" px"),
                                         )
                                         .changed();
+                                    if ui.small_button("+").clicked() {
+                                        smart.param1 = (smart.param1 + 4.0).clamp(0.0, max_r);
+                                        changed = true;
+                                    }
+                                    if ui.small_button("Sharp").clicked() {
+                                        smart.param1 = 0.0;
+                                        changed = true;
+                                    }
+                                    if ui.small_button("Pill").clicked() {
+                                        smart.param1 = max_r;
+                                        changed = true;
+                                    }
                                 }
                                 crate::doc::AutoShapeKind::ArrowLine
                                 | crate::doc::AutoShapeKind::MeasureTool => {
@@ -1049,19 +1118,50 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 crate::doc::AutoShapeKind::Star
                                 | crate::doc::AutoShapeKind::Polygon
                                 | crate::doc::AutoShapeKind::Gear => {
-                                    let mut sides = smart.param2.round().clamp(3.0, 36.0) as u32;
+                                    let mut sides = smart.param2.round().clamp(3.0, 100.0) as u32;
+                                    let is_star = smart.param1 < 0.99;
+                                    if ui.selectable_label(!is_star, "Polygon").clicked() {
+                                        smart.param1 = 1.0;
+                                        changed = true;
+                                    }
+                                    if ui.selectable_label(is_star, "Star").clicked() {
+                                        smart.param1 = 0.48;
+                                        changed = true;
+                                    }
                                     ui.label(RichText::new("Sides:").small().color(p.text_dim));
+                                    if ui.small_button("−").on_hover_text("Remove side/point").clicked()
+                                        && sides > 3
+                                    {
+                                        sides -= 1;
+                                        smart.param2 = sides as f32;
+                                        changed = true;
+                                    }
                                     if ui
-                                        .add(egui::DragValue::new(&mut sides).range(3..=36))
+                                        .add(egui::DragValue::new(&mut sides).range(3..=100))
                                         .changed()
                                     {
                                         smart.param2 = sides as f32;
                                         changed = true;
                                     }
+                                    if ui.small_button("+").on_hover_text("Add side/point").clicked()
+                                        && sides < 100
+                                    {
+                                        sides += 1;
+                                        smart.param2 = sides as f32;
+                                        changed = true;
+                                    }
                                     ui.label(RichText::new("Inner:").small().color(p.text_dim));
-                                    changed |= ui
-                                        .add(egui::Slider::new(&mut smart.param1, 0.12..=1.0))
-                                        .changed();
+                                    let mut inner_pct = (smart.param1 * 100.0).clamp(10.0, 100.0);
+                                    if ui
+                                        .add(
+                                            egui::Slider::new(&mut inner_pct, 10.0..=100.0)
+                                                .suffix("%"),
+                                        )
+                                        .changed()
+                                    {
+                                        smart.param1 = (inner_pct / 100.0).clamp(0.10, 1.0);
+                                        changed = true;
+                                    }
                                 }
                                 crate::doc::AutoShapeKind::Pie => {
                                     ui.label(RichText::new("Sweep:").small().color(p.text_dim));
@@ -1071,6 +1171,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                 .suffix("°"),
                                         )
                                         .changed();
+                                    for deg in [90.0_f32, 180.0, 270.0] {
+                                        if ui.small_button(format!("{deg:.0}°")).clicked() {
+                                            smart.param1 = deg;
+                                            changed = true;
+                                        }
+                                    }
                                     ui.label(RichText::new("Start:").small().color(p.text_dim));
                                     changed |= ui
                                         .add(
@@ -1084,12 +1190,26 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     changed |= ui
                                         .add(egui::Slider::new(&mut smart.param1, 0.15..=0.88))
                                         .changed();
+                                    for (lbl, v) in [("Thin", 0.78), ("Med", 0.55), ("Thick", 0.30)] {
+                                        if ui.small_button(lbl).clicked() {
+                                            smart.param1 = v;
+                                            changed = true;
+                                        }
+                                    }
                                 }
                                 crate::doc::AutoShapeKind::Spiral => {
                                     ui.label(RichText::new("Turns:").small().color(p.text_dim));
+                                    if ui.small_button("−").clicked() {
+                                        smart.param1 = (smart.param1 - 0.5).clamp(1.0, 12.0);
+                                        changed = true;
+                                    }
                                     changed |= ui
-                                        .add(egui::Slider::new(&mut smart.param1, 1.0..=6.0))
+                                        .add(egui::Slider::new(&mut smart.param1, 1.0..=12.0))
                                         .changed();
+                                    if ui.small_button("+").clicked() {
+                                        smart.param1 = (smart.param1 + 0.5).clamp(1.0, 12.0);
+                                        changed = true;
+                                    }
                                 }
                                 crate::doc::AutoShapeKind::Arrow
                                 | crate::doc::AutoShapeKind::Cross
@@ -1108,6 +1228,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         )
                                         .changed();
                                 }
+                            }
+                            if ui
+                                .small_button("Convert to Path")
+                                .on_hover_text("Convert Smart Shape to editable Bezier Vector Path")
+                                .clicked()
+                            {
+                                app.convert_selected_to_path();
+                                return;
                             }
                             if changed {
                                 app.update_selected_smart_shape(smart);
@@ -1128,26 +1256,73 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                             }
                             Shape::Polygon {
-                                sides, star_inner, ..
+                                sides,
+                                star_inner,
+                                angle_rad,
+                                ..
                             } => {
                                 let mut s = *sides;
                                 let mut inner = *star_inner;
+                                let is_star = inner < 0.99;
+                                if ui.selectable_label(!is_star, "Polygon").clicked() {
+                                    app.push_undo("Switch to Polygon");
+                                    app.set_selected_polygon_params(s, 1.0);
+                                }
+                                if ui.selectable_label(is_star, "Star").clicked() {
+                                    app.push_undo("Switch to Star");
+                                    app.set_selected_polygon_params(
+                                        s,
+                                        app.star_ratio.clamp(0.15, 0.85),
+                                    );
+                                }
                                 ui.label(RichText::new("Sides:").small().color(p.text_dim));
-                                let s_resp = ui.add(egui::DragValue::new(&mut s).range(3..=36));
+                                if ui.small_button("−").on_hover_text("Fewer sides/points").clicked()
+                                    && s > 3
+                                {
+                                    app.push_undo("Adjust Sides");
+                                    app.set_selected_polygon_params(s - 1, inner);
+                                }
+                                let s_resp = ui.add(egui::DragValue::new(&mut s).range(3..=100));
                                 if s_resp.drag_started() || s_resp.gained_focus() {
                                     app.push_undo("Adjust Smart Shape");
                                 }
                                 if s_resp.changed() {
                                     app.set_selected_polygon_params(s, inner);
                                 }
-                                ui.label(RichText::new("Star Ratio:").small().color(p.text_dim));
-                                let ratio_resp =
-                                    ui.add(egui::Slider::new(&mut inner, 0.15..=1.0));
+                                if ui.small_button("+").on_hover_text("More sides/points").clicked()
+                                    && s < 100
+                                {
+                                    app.push_undo("Adjust Sides");
+                                    app.set_selected_polygon_params(s + 1, inner);
+                                }
+                                ui.label(RichText::new("Inner:").small().color(p.text_dim));
+                                let mut pct = (inner * 100.0).clamp(10.0, 100.0);
+                                let ratio_resp = ui.add(
+                                    egui::Slider::new(&mut pct, 10.0..=100.0).suffix("%"),
+                                );
                                 if ratio_resp.drag_started() || ratio_resp.gained_focus() {
                                     app.push_undo("Adjust Star Pointiness");
                                 }
                                 if ratio_resp.changed() {
+                                    inner = (pct / 100.0).clamp(0.10, 1.0);
                                     app.set_selected_polygon_params(s, inner);
+                                }
+                                ui.label(RichText::new("Angle:").small().color(p.text_dim));
+                                let mut deg = angle_rad.to_degrees();
+                                let ang_resp = ui.add(
+                                    egui::DragValue::new(&mut deg)
+                                        .range(-180.0..=180.0)
+                                        .speed(1.0)
+                                        .suffix("°"),
+                                );
+                                if ang_resp.drag_started() || ang_resp.gained_focus() {
+                                    app.push_undo("Rotate Polygon/Star");
+                                }
+                                if ang_resp.changed() {
+                                    app.set_selected_polygon_angle(deg);
+                                }
+                                if ui.small_button("Convert to Path").clicked() {
+                                    app.convert_selected_to_path();
                                 }
                             }
                             Shape::Text {

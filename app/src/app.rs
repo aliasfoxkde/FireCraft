@@ -2638,15 +2638,24 @@ impl FireCraft {
     }
 
     pub fn set_selected_polygon_params(&mut self, new_sides: u32, new_inner: f32) {
-        self.polygon_sides = new_sides.clamp(3, 36);
+        self.polygon_sides = new_sides.clamp(3, 100);
         self.star_ratio = new_inner.clamp(0.1, 1.0);
         self.with_selected_mut(|obj| {
             if let Shape::Polygon {
                 sides, star_inner, ..
             } = &mut obj.kind
             {
-                *sides = new_sides.clamp(3, 36);
+                *sides = new_sides.clamp(3, 100);
                 *star_inner = new_inner.clamp(0.1, 1.0);
+            }
+        });
+    }
+
+    pub fn set_selected_polygon_angle(&mut self, angle_deg: f32) {
+        let rad = angle_deg.to_radians();
+        self.with_selected_mut(|obj| {
+            if let Shape::Polygon { angle_rad, .. } = &mut obj.kind {
+                *angle_rad = rad;
             }
         });
     }
