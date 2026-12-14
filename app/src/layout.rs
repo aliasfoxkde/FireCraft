@@ -1510,78 +1510,122 @@ fn panel_mini_icon(id: crate::app::PanelId) -> icons::Icon {
 fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let w = ui.available_width().max(26.0);
-    let (bar_r, _) = ui.allocate_exact_size(Vec2::new(w, 15.0), egui::Sense::hover());
+    let (bar_r, _) = ui.allocate_exact_size(Vec2::new(w, 19.0), egui::Sense::hover());
     let painter = ui.painter();
     painter.rect_filled(bar_r, 0.0, p.panel_alt);
-    painter.line_segment(
-        [bar_r.left_bottom(), bar_r.right_bottom()],
+    painter.rect_stroke(
+        bar_r,
+        0.0,
         egui::Stroke::new(1.0, p.stroke),
+        egui::StrokeKind::Inside,
     );
 
-    // Collapse / Expand chevron button (<< collapse to one column, >> show the full three-column palette)
-    let btn_r = egui::Rect::from_min_max(
-        egui::pos2(bar_r.right() - 16.0, bar_r.top() + 1.0),
-        egui::pos2(bar_r.right() - 1.0, bar_r.bottom() - 1.0),
+    // Left: Collapse-to-icons / Expand chevron button (matches `» Panels` header)
+    let collapse_r = egui::Rect::from_min_max(
+        egui::pos2(bar_r.left() + 1.0, bar_r.top() + 1.0),
+        egui::pos2(
+            (bar_r.left() + 18.0).min(bar_r.right() - 1.0),
+            bar_r.bottom() - 1.0,
+        ),
     );
-    let btn_resp = ui.interact(
-        btn_r,
+    let collapse_resp = ui.interact(
+        collapse_r,
         ui.make_persistent_id("tools_collapse_btn"),
         egui::Sense::click(),
     );
-    if btn_resp.hovered() {
-        painter.rect_filled(btn_r, 0.0, p.well);
+    if collapse_resp.hovered() {
+        painter.rect_filled(collapse_r, 0.0, p.well);
     }
     let chevron = match (app.tools_zone, app.tools_collapsed) {
-        (crate::app::ToolsDockMode::Right, false) => ">>",
-        (crate::app::ToolsDockMode::Right, true) => "<<",
-        (_, false) => "<<",
-        (_, true) => ">>",
+        (crate::app::ToolsDockMode::Right, false) => "»",
+        (crate::app::ToolsDockMode::Right, true) => "«",
+        (_, false) => "«",
+        (_, true) => "»",
     };
     painter.text(
-        btn_r.center(),
+        collapse_r.center(),
         egui::Align2::CENTER_CENTER,
         chevron,
-        egui::FontId::proportional(9.0),
-        if btn_resp.hovered() {
+        egui::FontId::proportional(11.0),
+        if collapse_resp.hovered() {
             p.accent
         } else {
-            p.text_dim
+            p.text
         },
     );
-    if btn_resp.clicked() {
+    if collapse_resp.clicked() {
         app.tools_collapsed = !app.tools_collapsed;
     }
-    btn_resp.on_hover_text(if app.tools_collapsed {
-        "Expand tool palette"
-    } else {
-        "Collapse tool palette"
-    });
+    collapse_resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(if app.tools_collapsed {
+            "Expand Tools to 2 columns"
+        } else {
+            "Collapse Tools to 1-column icon strip"
+        });
 
-    // Draggable CS6 dotted grip (drag to float anywhere or snap to left/right edge)
-    let grip_r =
-        egui::Rect::from_min_max(bar_r.left_top(), egui::pos2(btn_r.left(), bar_r.bottom()));
+    // Right: Pop-out / Dock button (matches `» Panels` header `⧉` button)
+    let is_floating = app.tools_zone == crate::app::ToolsDockMode::Floating;
+    let show_popout = w >= 38.0;
+    let pop_left = if show_popout {
+        let pop_r = egui::Rect::from_min_max(
+            egui::pos2(
+                (bar_r.right() - 18.0).max(collapse_r.right() + 1.0),
+                bar_r.top() + 1.0,
+            ),
+            egui::pos2(bar_r.right() - 1.0, bar_r.bottom() - 1.0),
+        );
+        let pop_resp = ui.interact(
+            pop_r,
+            ui.make_persistent_id("tools_popout_btn"),
+            egui::Sense::click(),
+        );
+        if pop_resp.hovered() {
+            painter.rect_filled(pop_r, 0.0, p.well);
+        }
+        painter.text(
+            pop_r.center(),
+            egui::Align2::CENTER_CENTER,
+            "⧉",
+            egui::FontId::proportional(10.5),
+            if pop_resp.hovered() {
+                p.accent
+            } else {
+                p.text_dim
+            },
+        );
+        if pop_resp.clicked() {
+            if is_floating {
+                app.tools_zone = crate::app::ToolsDockMode::Left;
+                app.status = "Tools palette docked to left".to_string();
+            } else {
+                app.tools_zone = crate::app::ToolsDockMode::Floating;
+                app.tools_floating_pos = egui::pos2(bar_r.left() + 28.0, bar_r.top() + 24.0);
+                app.status = "Tools palette popped out (drag header to move)".to_string();
+            }
+        }
+        pop_resp
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(if is_floating {
+                "Dock Tools palette back to left edge"
+            } else {
+                "Pop out Tools palette into a movable floating window"
+            });
+        pop_r.left()
+    } else {
+        bar_r.right() - 1.0
+    };
+
+    // Clean draggable header body (no dotted line — drag to float/move or dock left/right)
+    let grip_r = egui::Rect::from_min_max(
+        egui::pos2(collapse_r.right(), bar_r.top()),
+        egui::pos2(pop_left.max(collapse_r.right() + 2.0), bar_r.bottom()),
+    );
     let grip_resp = ui.interact(
         grip_r,
         ui.make_persistent_id("tools_drag_grip"),
         egui::Sense::click_and_drag(),
     );
-    let dot_col = if grip_resp.hovered() || grip_resp.dragged() {
-        p.accent
-    } else {
-        p.text_dim
-    };
-    let dots = ((grip_r.width() - 6.0) / 4.0).floor().clamp(3.0, 6.0) as usize;
-    let start_x = grip_r.left() + 4.0;
-    for i in 0..dots {
-        painter.rect_filled(
-            egui::Rect::from_center_size(
-                egui::pos2(start_x + i as f32 * 4.0, grip_r.center().y),
-                Vec2::splat(1.5),
-            ),
-            0.0,
-            dot_col,
-        );
-    }
     let pending_tools_drag = ui.make_persistent_id("tools_drag_pending");
     if grip_resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
