@@ -577,7 +577,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     let palette = app.palette;
     let collapsed = app.bottom_collapsed;
 
-    if !collapsed {
+    if !collapsed && !app.bottom_floating {
         // Slim resize grip owned by the app so the height survives content re-measurement.
         let (grip, grip_resp) = ui.allocate_exact_size(
             Vec2::new(ui.available_width(), 4.0),
@@ -601,7 +601,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         grip_resp.on_hover_text("Drag to resize · double-click to reset height");
     }
 
-    let (toggle, _collapse_rect) = panels::panel_collapsible(
+    let (toggle, collapse_rect) = panels::panel_collapsible(
         ui,
         "Properties",
         TABS,
@@ -609,6 +609,8 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         palette,
         if collapsed {
             None
+        } else if app.bottom_floating {
+            Some((ui.available_height() - 34.0).clamp(80.0, 480.0))
         } else {
             Some((app.bottom_height - 42.0).clamp(58.0, 300.0))
         },
@@ -620,9 +622,38 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             _ => panels::properties_panel(ui, app),
         },
     );
+    // Pop-out / Dock button on the right edge of the Properties tab bar
+    if collapse_rect.is_positive() {
+        let btn_w = if app.bottom_floating { 38.0 } else { 20.0 };
+        let btn_r = egui::Rect::from_min_size(
+            egui::pos2(
+                (ui.max_rect().right() - btn_w - 6.0).max(collapse_rect.right() + 4.0),
+                collapse_rect.top() + 1.0,
+            ),
+            Vec2::new(btn_w, 18.0),
+        );
+        let mut pop_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_r));
+        let label = if app.bottom_floating { "Dock" } else { "⧉" };
+        let tip = if app.bottom_floating {
+            "Dock Properties back to bottom"
+        } else {
+            "Pop out Properties into a movable floating window"
+        };
+        if pop_ui
+            .add(egui::Button::new(RichText::new(label).small()).frame(false))
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(tip)
+            .clicked()
+        {
+            app.bottom_floating = !app.bottom_floating;
+            if app.bottom_floating {
+                app.bottom_collapsed = false;
+            }
+        }
+    }
     #[cfg(test)]
     {
-        app.properties_collapse_rect = Some(_collapse_rect);
+        app.properties_collapse_rect = Some(collapse_rect);
     }
     if toggle {
         app.bottom_collapsed = !app.bottom_collapsed;

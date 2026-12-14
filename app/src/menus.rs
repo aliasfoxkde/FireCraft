@@ -489,6 +489,9 @@ impl MenuNav {
                                 let max_sub_h = (screen.height() - 16.0).max(160.0);
                                 egui::ScrollArea::vertical()
                                     .id_salt(("cs6_submenu_scroll", self.menu_idx, idx))
+                                    .scroll_bar_visibility(
+                                        egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
+                                    )
                                     .max_height(max_sub_h)
                                     .show(ui, |ui| {
                                         add_contents(ui, &mut child);
@@ -1382,6 +1385,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
                         egui::ScrollArea::vertical()
                             .id_salt(("cs6_top_menu_scroll", menu_idx))
+                            .scroll_bar_visibility(
+                                egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
+                            )
                             .max_height(max_menu_h)
                             .show(ui, |ui| match menu_idx {
                                 0 => file_menu(ui, app, &mut nav),

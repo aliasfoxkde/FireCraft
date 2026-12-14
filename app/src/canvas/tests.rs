@@ -783,6 +783,7 @@ fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
             app.palette,
             crate::app::RulerUnit::Pixels,
             96.0,
+            22.0,
         );
         draw_dotted_rect(
             &painter,

@@ -47,11 +47,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         app.apply_fit_from_canvas();
     }
 
+    let ruler_size = ruler_thickness(app, rect.width());
     let content_rect = if app.show_rulers {
         Rect::from_min_max(
             pos2(
-                (rect.left() + 22.0).min(rect.right()),
-                (rect.top() + 22.0).min(rect.bottom()),
+                (rect.left() + ruler_size).min(rect.right()),
+                (rect.top() + ruler_size).min(rect.bottom()),
             ),
             rect.max,
         )
@@ -180,8 +181,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.palette,
             app.ruler_unit,
             app.doc().dpi as f32,
+            ruler_size,
         );
-        let corner = Rect::from_min_size(rect.min, Vec2::splat(22.0));
+        let corner = Rect::from_min_size(rect.min, Vec2::splat(ruler_size));
         if ui
             .interact(
                 corner,

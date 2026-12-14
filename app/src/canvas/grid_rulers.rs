@@ -79,6 +79,17 @@ pub(super) fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32
     }
 }
 
+/// Compact ruler thickness (14 px) in Mobile/Tablet modes or narrow viewports;
+/// classic 22 px CS6 ruler on desktop.
+pub(super) fn ruler_thickness(app: &FireCraft, viewport_w: f32) -> f32 {
+    if matches!(app.workspace_preset, "Mobile Mode" | "Tablet Mode") || viewport_w < 900.0 {
+        14.0
+    } else {
+        22.0
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_rulers(
     painter: &Painter,
     rect: Rect,
@@ -87,15 +98,15 @@ pub(super) fn draw_rulers(
     palette: crate::theme::Palette,
     unit: crate::app::RulerUnit,
     dpi: f32,
+    ruler: f32,
 ) {
-    const RULER: f32 = 22.0;
     let strip_h = Rect::from_min_max(
         pos2(rect.left(), rect.top()),
-        pos2(rect.right(), rect.top() + RULER),
+        pos2(rect.right(), rect.top() + ruler),
     );
     let strip_v = Rect::from_min_max(
         pos2(rect.left(), rect.top()),
-        pos2(rect.left() + RULER, rect.bottom()),
+        pos2(rect.left() + ruler, rect.bottom()),
     );
     painter.rect_filled(strip_h, 0.0, palette.panel);
     painter.rect_filled(strip_v, 0.0, palette.panel);
@@ -133,7 +144,7 @@ pub(super) fn draw_rulers(
     let end_x = ((rect.right() - origin.x) / (step_px * zoom)).ceil() as i64;
     for i in start_x..=end_x {
         let x = origin.x + i as f32 * step_px * zoom;
-        if x >= strip_h.left() + RULER && x <= strip_h.right() {
+        if x >= strip_h.left() + ruler && x <= strip_h.right() {
             h_painter.vline(x, strip_h.top()..=strip_h.bottom(), major_line);
             let label = fmt_val(i as f32 * unit_step);
             // Skip tick labels that would clip against the right edge of the ruler strip.
@@ -142,7 +153,7 @@ pub(super) fn draw_rulers(
                     pos2(x + 2.0, strip_h.top() + 1.0),
                     Align2::LEFT_TOP,
                     label,
-                    FontId::proportional(8.5),
+                    FontId::proportional(if ruler < 18.0 { 7.0 } else { 8.5 }),
                     palette.text_dim,
                 );
             }
@@ -151,13 +162,15 @@ pub(super) fn draw_rulers(
         if step_px * zoom >= 24.0 {
             for s in 1..subs {
                 let sx = origin.x + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sx < strip_h.left() + RULER || sx > strip_h.right() {
+                if sx < strip_h.left() + ruler || sx > strip_h.right() {
                     continue;
                 }
                 let tick_h = if s * 2 == subs {
-                    9.0
+                    if ruler < 18.0 { 5.5 } else { 9.0 }
                 } else if subs == 8 && s % 2 == 0 {
-                    6.5
+                    if ruler < 18.0 { 4.0 } else { 6.5 }
+                } else if ruler < 18.0 {
+                    2.5
                 } else {
                     4.0
                 };
@@ -175,14 +188,14 @@ pub(super) fn draw_rulers(
     let end_y = ((rect.bottom() - origin.y) / (step_px * zoom)).ceil() as i64;
     for i in start_y..=end_y {
         let y = origin.y + i as f32 * step_px * zoom;
-        if y >= strip_v.top() + RULER && y <= strip_v.bottom() {
+        if y >= strip_v.top() + ruler && y <= strip_v.bottom() {
             v_painter.hline(strip_v.left()..=strip_v.right(), y, major_line);
             if y + 10.0 <= strip_v.bottom() - 2.0 {
                 v_painter.text(
-                    pos2(strip_v.left() + 2.0, y + 1.0),
+                    pos2(strip_v.left() + 1.5, y + 1.0),
                     Align2::LEFT_TOP,
                     fmt_val(i as f32 * unit_step),
-                    FontId::proportional(8.0),
+                    FontId::proportional(if ruler < 18.0 { 6.5 } else { 8.0 }),
                     palette.text_dim,
                 );
             }
@@ -190,13 +203,15 @@ pub(super) fn draw_rulers(
         if step_px * zoom >= 24.0 {
             for s in 1..subs {
                 let sy = origin.y + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sy < strip_v.top() + RULER || sy > strip_v.bottom() {
+                if sy < strip_v.top() + ruler || sy > strip_v.bottom() {
                     continue;
                 }
                 let tick_w = if s * 2 == subs {
-                    9.0
+                    if ruler < 18.0 { 5.5 } else { 9.0 }
                 } else if subs == 8 && s % 2 == 0 {
-                    6.5
+                    if ruler < 18.0 { 4.0 } else { 6.5 }
+                } else if ruler < 18.0 {
+                    2.5
                 } else {
                     4.0
                 };
@@ -206,7 +221,7 @@ pub(super) fn draw_rulers(
     }
 
     // Top-left corner unit badge
-    let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER));
+    let corner = Rect::from_min_size(rect.min, Vec2::splat(ruler));
     painter.rect_filled(corner, 0.0, palette.panel_alt);
     painter.rect_stroke(
         corner,
@@ -218,7 +233,7 @@ pub(super) fn draw_rulers(
         corner.center(),
         Align2::CENTER_CENTER,
         unit.short_code(),
-        FontId::proportional(8.5),
+        FontId::proportional(if ruler < 18.0 { 7.0 } else { 8.5 }),
         palette.accent,
     );
 }

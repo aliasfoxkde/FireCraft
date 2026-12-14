@@ -215,23 +215,39 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     // Height is owned by the app (not egui panel memory) so a drag cannot snap back when the
     // nested panel re-measures its content.
     if app.show_bottom_inspector {
-        let frame =
-            egui::Frame::new()
-                .fill(app.palette.panel)
-                .inner_margin(egui::Margin::symmetric(
-                    8,
-                    if app.bottom_collapsed { 2 } else { 5 },
-                ));
-        let dock_h = if app.bottom_collapsed {
-            30.0
+        if app.bottom_floating {
+            let mut open = true;
+            egui::Window::new("Properties")
+                .id(egui::Id::unique("properties_floating_window"))
+                .open(&mut open)
+                .resizable(true)
+                .movable(true)
+                .collapsible(true)
+                .default_size(Vec2::new(720.0, app.bottom_height.clamp(140.0, 360.0)))
+                .min_size(Vec2::new(320.0, 120.0))
+                .show(ui.ctx(), |ui| chrome::bottom_properties_dock(ui, app));
+            if !open {
+                app.bottom_floating = false;
+            }
         } else {
-            app.bottom_height.clamp(92.0, 340.0)
-        };
-        egui::Panel::bottom("properties_dock")
-            .exact_size(dock_h)
-            .resizable(false)
-            .frame(frame)
-            .show(ui, |ui| chrome::bottom_properties_dock(ui, app));
+            let frame =
+                egui::Frame::new()
+                    .fill(app.palette.panel)
+                    .inner_margin(egui::Margin::symmetric(
+                        8,
+                        if app.bottom_collapsed { 2 } else { 5 },
+                    ));
+            let dock_h = if app.bottom_collapsed {
+                30.0
+            } else {
+                app.bottom_height.clamp(92.0, 340.0)
+            };
+            egui::Panel::bottom("properties_dock")
+                .exact_size(dock_h)
+                .resizable(false)
+                .frame(frame)
+                .show(ui, |ui| chrome::bottom_properties_dock(ui, app));
+        }
     }
 
     // 5. Left/Right/Floating CS6 Tool Strip (with top grip bar to drag/float/snap + >> / << collapse)

@@ -621,6 +621,7 @@ pub struct FireCraft {
     pub floating_doc_tabs: Vec<usize>,
     pub show_bottom_inspector: bool,
     pub bottom_collapsed: bool,
+    pub bottom_floating: bool,
     pub bottom_height: f32,
     #[cfg(test)]
     pub properties_collapse_rect: Option<egui::Rect>,
@@ -934,6 +935,7 @@ impl FireCraft {
             floating_doc_tabs: Vec::new(),
             show_bottom_inspector: true,
             bottom_collapsed: false,
+            bottom_floating: false,
             bottom_height: 104.0,
             #[cfg(test)]
             properties_collapse_rect: None,

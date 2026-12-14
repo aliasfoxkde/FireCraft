@@ -19,7 +19,7 @@
     <a href="https://github.com/AIshihzong/awesome-reverse-engineer-anything"><img alt="Featured in Awesome REA" src="https://img.shields.io/badge/Featured%20in-Awesome%20REA-f0b429" /></a>
   </p>
   <p>
-    <img alt="Rust" src="https://img.shields.io/badge/Rust-2024%20Pure%20Rust-000000?logo=rust" />
+    <img alt="Rust" src="https://img.shields.io/badge/Rust-Edition%202024%20%7C%20Pure%20Rust-000000?logo=rust" />
     <img alt="WebAssembly" src="https://img.shields.io/badge/WebAssembly-WASM%20%2B%20PWA-654FF0?logo=webassembly&logoColor=white" />
     <img alt="Platforms" src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Web-2F5D8A" />
     <img alt="MCP Ready" src="https://img.shields.io/badge/Automation-CLI%20%2B%20MCP%20%2B%20Python%2FNode%20SDK-3A72A8" />
