@@ -62,11 +62,17 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     assert!(app.show_bottom_inspector);
     assert!(app.show_main_toolbar);
 
-    // Application Full Screen (F11 / top-right button) must NOT hide panels or
-    // toggle full_screen_canvas.
+    // Application Full Screen (F11 / top-right button) must NOT hide panels,
+    // toggle full_screen_canvas, or reset the user's zoom/pan via pending_fit.
+    app.pending_fit = false;
+    app.doc_mut().zoom = 4.0;
+    app.doc_mut().pan = egui::Vec2::new(42.0, -18.0);
     app.toggle_window_fullscreen();
     assert!(app.window_fullscreen);
     assert!(!app.full_screen_canvas);
+    assert!(!app.pending_fit);
+    assert_eq!(app.doc().zoom, 4.0);
+    assert_eq!(app.doc().pan, egui::Vec2::new(42.0, -18.0));
     assert!(app.show_tools_dock);
     assert!(app.show_right_dock);
     assert!(app.show_bottom_inspector);
@@ -75,5 +81,7 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     app.toggle_window_fullscreen();
     assert!(!app.window_fullscreen);
     assert!(!app.full_screen_canvas);
+    assert!(!app.pending_fit);
+    assert_eq!(app.doc().zoom, 4.0);
     assert!(app.show_tools_dock);
 }

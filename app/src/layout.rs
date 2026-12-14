@@ -68,14 +68,13 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             } else {
                 app.pending_fit = true;
             }
-        } else if let Some(prev) = app.last_viewport_size {
-            let orientation_flipped = (prev.x >= prev.y) != (vp_size.x >= vp_size.y);
-            let resized_significantly = (vp_size.x - prev.x).abs() > prev.x * 0.15
-                || (vp_size.y - prev.y).abs() > prev.y * 0.15;
-            if orientation_flipped || resized_significantly {
-                app.last_viewport_size = Some(vp_size);
-                app.pending_fit = true;
-            }
+        } else if let Some(prev) = app.last_viewport_size
+            && ((vp_size.x - prev.x).abs() > 0.5 || (vp_size.y - prev.y).abs() > 0.5)
+        {
+            // Track viewport size changes without resetting the user's zoom/pan.
+            // Entering/exiting Application Full Screen (F11) or resizing the window
+            // must never trigger Fit All implicitly.
+            app.last_viewport_size = Some(vp_size);
         }
     }
     let theme_id = ui.make_persistent_id("applied_theme_mode");
