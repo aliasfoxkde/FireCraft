@@ -1547,7 +1547,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .layers
                     .iter()
                     .any(|l| !l.objects.is_empty());
-                if ctx_menu_row(ui, p, app.clipboard.is_some(), "Paste", "Ctrl+V") {
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
                     app.paste();
                     close_menu = true;
                 }

@@ -275,8 +275,7 @@ impl FireCraft {
         }
     }
 
-    /// Opens or imports bytes supplied by a browser file picker or drag-and-drop event.
-    #[cfg(any(target_arch = "wasm32", test))]
+    /// Opens or imports bytes supplied by a browser file picker, drag-and-drop event, or clipboard.
     pub fn open_browser_file(
         &mut self,
         mode: FileMode,

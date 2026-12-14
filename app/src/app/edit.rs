@@ -565,7 +565,23 @@ impl FireCraft {
         }
     }
 
+    pub fn is_internal_clipboard_image(&self, payload: &str) -> bool {
+        if let Some((width, height, pixels)) = decode_browser_clipboard_image(payload) {
+            let hash = Self::fnv1a_rgba_hash(width, height, &pixels);
+            self.clipboard_image_hash == Some((width, height, hash))
+                && (!self.clipboard_set.is_empty() || self.clipboard.is_some())
+        } else {
+            false
+        }
+    }
+
     pub fn paste(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if crate::request_browser_clipboard_read() {
+                return;
+            }
+        }
         self.paste_with_text(None);
     }
 
@@ -669,6 +685,20 @@ impl FireCraft {
         if let Some(raw_text) = os_text {
             let trimmed = raw_text.trim();
             if !trimmed.is_empty() && !trimmed.starts_with("FIRECRAFT_CLIPBOARD") {
+                // Import pasted SVG markup as real vector objects instead of raw text.
+                if (trimmed.starts_with("<svg")
+                    || (trimmed.starts_with("<?xml") && trimmed.contains("<svg")))
+                    && self
+                        .open_browser_file(
+                            crate::app::FileMode::Import,
+                            "clipboard.svg",
+                            trimmed.as_bytes(),
+                        )
+                        .is_ok()
+                {
+                    self.status = "Pasted SVG vector graphics from clipboard".to_string();
+                    return;
+                }
                 // Check if it's a file path on disk
                 let unquoted = trimmed.trim_matches('"').trim_matches('\'');
                 let candidate_path = std::path::Path::new(unquoted);
