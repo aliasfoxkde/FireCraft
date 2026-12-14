@@ -29,7 +29,9 @@ serde = ["dep:serde"]
 # also accept — the two suites coexist in one workspace lockfile).
 # Bump runner and this together.
 wasm-bindgen-test = "=0.3.80"
-criterion = "0.7.0"
+# default-features off: criterion's rayon/plotters defaults break the
+# wasm32 smoke gate (rayon refuses wasi32). Benches run natively only.
+criterion = { version = "0.7.0", default-features = false }
 
 [[bench]]
 name = "roundtrip"

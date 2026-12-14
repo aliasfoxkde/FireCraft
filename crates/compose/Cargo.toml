@@ -18,7 +18,9 @@ text = { path = "../text" }
 vello_cpu = { version = "0.3", default-features = false, features = ["std", "u8_pipeline"] }
 
 [dev-dependencies]
-criterion = "0.7.0"
+# default-features off: criterion's rayon/plotters defaults break the
+# wasm32 smoke gate (rayon refuses wasi32). Benches run natively only.
+criterion = { version = "0.7.0", default-features = false }
 flate2 = "1.1.10"
 fwpng = { path = "../fwpng" }
 
