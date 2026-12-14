@@ -2934,3 +2934,24 @@ fn at10_scale_tool_resizes_through_the_ui() {
         "the Scale tool's corner handle grows the object: {before:?} -> {after:?}"
     );
 }
+
+#[test]
+fn at10_brush_stroke_creates_a_bitmap_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Brush);
+    let base = harness.app.doc().total_objects_on_page();
+    harness.drag(W, H, Pos2::new(550.0, 380.0), Pos2::new(620.0, 420.0));
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        base + 1,
+        "one brush stroke creates one object"
+    );
+    assert!(
+        matches!(
+            harness.app.selected_object().expect("the stroke").kind,
+            Shape::Bitmap { .. }
+        ),
+        "the stroke is a bitmap"
+    );
+}
