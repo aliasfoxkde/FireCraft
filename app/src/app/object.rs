@@ -272,9 +272,75 @@ impl FireCraft {
                 (Some(start), Some(end)) => Some(GradientFill::new(start, end)),
                 _ => None,
             };
+            obj.style_name = Some(preset.name.clone());
         }
         self.with_selection_mut(|obj| apply_to_obj(obj, &preset_clone, true));
         self.status = format!("Applied style: {name}");
+    }
+
+    pub fn clear_selected_style(&mut self) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            return;
+        }
+        self.push_undo("Clear Style");
+        self.with_selection_mut(|obj| {
+            obj.style_name = None;
+            obj.effects.clear();
+            obj.gradient = None;
+            obj.fill_texture = crate::doc::FillTexture::None;
+            obj.fill_texture_amount = 0.0;
+        });
+        self.status = "Cleared style (No Style)".to_string();
+    }
+
+    pub fn set_selected_fill_edge(&mut self, edge: crate::doc::FillEdge, feather: f32) {
+        let clamped = feather.clamp(0.0, 100.0);
+        self.with_selection_mut(|obj| {
+            obj.fill_edge = edge;
+            obj.fill_feather = if edge == crate::doc::FillEdge::Feather {
+                clamped
+            } else {
+                0.0
+            };
+        });
+    }
+
+    pub fn set_selected_fill_texture(
+        &mut self,
+        texture: crate::doc::FillTexture,
+        amount: f32,
+        transparent: bool,
+    ) {
+        let clamped = amount.clamp(0.0, 100.0);
+        self.with_selection_mut(|obj| {
+            obj.fill_texture = texture;
+            obj.fill_texture_amount = clamped;
+            obj.fill_texture_transparent = transparent;
+        });
+    }
+
+    pub fn set_selected_stroke_position(&mut self, pos: crate::doc::StrokePosition) {
+        self.push_undo("Stroke Position");
+        self.with_selection_mut(|obj| {
+            obj.stroke_position = pos;
+        });
+    }
+
+    pub fn set_selected_stroke_style(&mut self, style: crate::doc::StrokeStyle) {
+        self.push_undo("Stroke Style");
+        self.with_selection_mut(|obj| {
+            obj.stroke_style = style;
+            if style == crate::doc::StrokeStyle::PixelSoft && obj.width <= 0.0 {
+                obj.width = 1.0;
+            }
+        });
+    }
+
+    pub fn set_selected_stroke_edge(&mut self, edge: f32) {
+        let clamped = edge.clamp(0.0, 100.0);
+        self.with_selection_mut(|obj| {
+            obj.stroke_edge = clamped;
+        });
     }
 
     /// Parses an array of style presets from JSON and appends them to the

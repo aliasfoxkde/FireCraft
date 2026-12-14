@@ -2627,6 +2627,12 @@ fn draw_obj(
         }
     }
 
+    let stroke_kind = match obj.stroke_position {
+        crate::doc::StrokePosition::Inside => egui::StrokeKind::Inside,
+        crate::doc::StrokePosition::Center => egui::StrokeKind::Middle,
+        crate::doc::StrokePosition::Outside => egui::StrokeKind::Outside,
+    };
+
     match &obj.kind {
         Shape::Rect {
             min,
@@ -2638,6 +2644,18 @@ fn draw_obj(
             let b = to_screen(origin, zoom, *max);
             let r = Rect::from_min_max(a.min(b), a.max(b));
             let cr = *corner_radius * zoom;
+            if obj.fill_edge == crate::doc::FillEdge::Feather
+                && obj.fill_feather > 0.0
+                && let Some(f) = fill
+            {
+                let feather_px = (obj.fill_feather * zoom).clamp(1.0, 48.0);
+                for step in (1..=3).rev() {
+                    let frac = step as f32 / 3.0;
+                    let a_step = ((f.a() as f32) * (0.28 * (1.0 - frac * 0.65))) as u8;
+                    let fc = Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a_step);
+                    painter.rect_filled(r.expand(feather_px * frac * 0.5), cr, fc);
+                }
+            }
             if let Some(g) = obj.gradient {
                 let points = rounded_rect_gradient_points(r, cr);
                 let triangles = gradient_fan_triangles(points.len() - 1);
@@ -2645,14 +2663,69 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 painter.rect_filled(r, cr, f);
             }
+            paint_fill_texture(painter, r, obj, zoom, alpha);
             if obj.stroke.is_some() && obj.width > 0.0 {
-                painter.rect_stroke(r, cr, Stroke::new(sw, stroke), egui::StrokeKind::Middle);
+                if matches!(
+                    obj.stroke_style,
+                    crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+                ) {
+                    let inset = match obj.stroke_position {
+                        crate::doc::StrokePosition::Inside => sw * 0.5,
+                        crate::doc::StrokePosition::Center => 0.0,
+                        crate::doc::StrokePosition::Outside => -sw * 0.5,
+                    };
+                    let sr = r.shrink(inset);
+                    let pts = [
+                        sr.left_top(),
+                        sr.right_top(),
+                        sr.right_bottom(),
+                        sr.left_bottom(),
+                    ];
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        true,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
+                } else {
+                    if matches!(
+                        obj.stroke_style,
+                        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+                    ) || obj.stroke_edge > 0.0
+                    {
+                        let soft = ((obj.stroke_edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+                        let halo = Color32::from_rgba_unmultiplied(
+                            stroke.r(),
+                            stroke.g(),
+                            stroke.b(),
+                            ((stroke.a() as f32) * 0.28) as u8,
+                        );
+                        painter.rect_stroke(r, cr, Stroke::new(sw + soft, halo), stroke_kind);
+                    }
+                    painter.rect_stroke(r, cr, Stroke::new(sw, stroke), stroke_kind);
+                }
             }
         }
         Shape::Ellipse { center, radius, .. } => {
             let c = to_screen(origin, zoom, *center);
             let rr = Vec2::new(radius.x.abs() * zoom, radius.y.abs() * zoom);
             let bounds = Rect::from_center_size(c, rr * 2.0);
+            if obj.fill_edge == crate::doc::FillEdge::Feather
+                && obj.fill_feather > 0.0
+                && let Some(f) = fill
+            {
+                let feather_px = (obj.fill_feather * zoom).clamp(1.0, 48.0);
+                for step in (1..=3).rev() {
+                    let frac = step as f32 / 3.0;
+                    let a_step = ((f.a() as f32) * (0.28 * (1.0 - frac * 0.65))) as u8;
+                    let fc = Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a_step);
+                    let pad = feather_px * frac * 0.5;
+                    painter.add(egui::Shape::ellipse_filled(c, rr + Vec2::splat(pad), fc));
+                }
+            }
             if let Some(g) = obj.gradient {
                 let segments = 64;
                 let mut points = Vec::with_capacity(segments + 1);
@@ -2666,14 +2739,67 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 painter.add(egui::Shape::ellipse_filled(c, rr, f));
             }
+            paint_fill_texture(painter, bounds, obj, zoom, alpha);
             if obj.stroke.is_some() && obj.width > 0.0 {
-                painter.add(egui::Shape::ellipse_stroke(c, rr, Stroke::new(sw, stroke)));
+                let delta = match obj.stroke_position {
+                    crate::doc::StrokePosition::Inside => -sw * 0.5,
+                    crate::doc::StrokePosition::Center => 0.0,
+                    crate::doc::StrokePosition::Outside => sw * 0.5,
+                };
+                let srr = Vec2::new((rr.x + delta).max(0.5), (rr.y + delta).max(0.5));
+                if matches!(
+                    obj.stroke_style,
+                    crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+                ) {
+                    let segs = 48usize;
+                    let pts: Vec<Pos2> = (0..segs)
+                        .map(|i| {
+                            let ang = std::f32::consts::TAU * i as f32 / segs as f32;
+                            pos2(c.x + srr.x * ang.cos(), c.y + srr.y * ang.sin())
+                        })
+                        .collect();
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        true,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
+                } else {
+                    if matches!(
+                        obj.stroke_style,
+                        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+                    ) || obj.stroke_edge > 0.0
+                    {
+                        let soft = ((obj.stroke_edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+                        let halo = Color32::from_rgba_unmultiplied(
+                            stroke.r(),
+                            stroke.g(),
+                            stroke.b(),
+                            ((stroke.a() as f32) * 0.28) as u8,
+                        );
+                        painter.add(egui::Shape::ellipse_stroke(
+                            c,
+                            srr,
+                            Stroke::new(sw + soft, halo),
+                        ));
+                    }
+                    painter.add(egui::Shape::ellipse_stroke(c, srr, Stroke::new(sw, stroke)));
+                }
             }
         }
         Shape::Line { a, b } => {
-            painter.line_segment(
-                [to_screen(origin, zoom, *a), to_screen(origin, zoom, *b)],
-                Stroke::new(sw, stroke),
+            let pts = [to_screen(origin, zoom, *a), to_screen(origin, zoom, *b)];
+            paint_styled_polyline(
+                painter,
+                &pts,
+                false,
+                sw,
+                stroke,
+                obj.stroke_style,
+                obj.stroke_edge,
             );
         }
         Shape::Polygon {
@@ -2699,8 +2825,17 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 fill_polygon(painter, &pts, *star_inner, center_screen, f);
             }
+            paint_fill_texture(painter, bounds, obj, zoom, alpha);
             if obj.stroke.is_some() && obj.width > 0.0 {
-                painter.add(egui::Shape::closed_line(pts, Stroke::new(sw, stroke)));
+                paint_styled_polyline(
+                    painter,
+                    &pts,
+                    true,
+                    sw,
+                    stroke,
+                    obj.stroke_style,
+                    obj.stroke_edge,
+                );
             }
         }
         Shape::Path {
@@ -2725,11 +2860,28 @@ fn draw_obj(
                             paint_solid_mesh(painter, &pts, &triangles, f);
                         }
                     }
+                    paint_fill_texture(painter, bounds, obj, zoom, alpha);
                     if obj.stroke.is_some() && obj.width > 0.0 {
-                        painter.add(egui::Shape::closed_line(pts, Stroke::new(sw, stroke)));
+                        paint_styled_polyline(
+                            painter,
+                            &pts,
+                            true,
+                            sw,
+                            stroke,
+                            obj.stroke_style,
+                            obj.stroke_edge,
+                        );
                     }
                 } else {
-                    painter.add(egui::Shape::line(pts, Stroke::new(sw, stroke)));
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        false,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
                 }
             }
         }
@@ -3821,6 +3973,228 @@ pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
             Some((1, *center + Vec2::new(ang.cos(), ang.sin()) * r))
         }
         _ => None,
+    }
+}
+
+fn paint_fill_texture(painter: &Painter, bounds: Rect, obj: &Obj, zoom: f32, alpha: f32) {
+    if obj.fill_texture == crate::doc::FillTexture::None || obj.fill_texture_amount <= 0.0 {
+        return;
+    }
+    if bounds.width() < 2.0 || bounds.height() < 2.0 {
+        return;
+    }
+    let intensity = (obj.fill_texture_amount / 100.0).clamp(0.0, 1.0) * alpha;
+    let a = (intensity
+        * if obj.fill_texture_transparent {
+            90.0
+        } else {
+            140.0
+        }) as u8;
+    if a == 0 {
+        return;
+    }
+    let clipped = painter.with_clip_rect(bounds.intersect(painter.clip_rect()));
+    let dark = Color32::from_rgba_unmultiplied(24, 24, 24, a);
+    let light = Color32::from_rgba_unmultiplied(245, 245, 245, (a / 2).max(1));
+    let step = (8.0 * zoom).clamp(4.0, 28.0);
+    match obj.fill_texture {
+        crate::doc::FillTexture::None => {}
+        crate::doc::FillTexture::Lines => {
+            let mut y = bounds.top() + step * 0.5;
+            while y < bounds.bottom() {
+                clipped.line_segment(
+                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
+                    Stroke::new(1.0, dark),
+                );
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Grid => {
+            let mut x = bounds.left() + step;
+            while x < bounds.right() {
+                clipped.line_segment(
+                    [pos2(x, bounds.top()), pos2(x, bounds.bottom())],
+                    Stroke::new(1.0, dark),
+                );
+                x += step;
+            }
+            let mut y = bounds.top() + step;
+            while y < bounds.bottom() {
+                clipped.line_segment(
+                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
+                    Stroke::new(1.0, dark),
+                );
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Dots => {
+            let r = (step * 0.16).clamp(1.0, 4.0);
+            let mut y = bounds.top() + step * 0.5;
+            while y < bounds.bottom() {
+                let mut x = bounds.left() + step * 0.5;
+                while x < bounds.right() {
+                    clipped.circle_filled(pos2(x, y), r, dark);
+                    x += step;
+                }
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Grain | crate::doc::FillTexture::Parchment => {
+            let mut row = 0usize;
+            let mut y = bounds.top() + step * 0.35;
+            let s = (step * 0.65).max(3.5);
+            while y < bounds.bottom() {
+                let offset = if row.is_multiple_of(2) { 0.0 } else { s * 0.5 };
+                let mut x = bounds.left() + offset;
+                while x < bounds.right() {
+                    let col = if (row + (x as usize)).is_multiple_of(3) {
+                        light
+                    } else {
+                        dark
+                    };
+                    clipped.rect_filled(
+                        Rect::from_center_size(pos2(x, y), Vec2::splat((s * 0.28).max(1.2))),
+                        0.0,
+                        col,
+                    );
+                    x += s;
+                }
+                y += s;
+                row += 1;
+            }
+        }
+        crate::doc::FillTexture::Wood => {
+            let mut y = bounds.top() + step * 0.5;
+            let mut idx = 0usize;
+            while y < bounds.bottom() {
+                let segs = 12usize;
+                let mut pts = Vec::with_capacity(segs + 1);
+                for i in 0..=segs {
+                    let t = i as f32 / segs as f32;
+                    let px = bounds.left() + bounds.width() * t;
+                    let wave =
+                        (t * std::f32::consts::TAU * 1.5 + idx as f32 * 0.7).sin() * (step * 0.22);
+                    pts.push(pos2(px, y + wave));
+                }
+                clipped.add(egui::Shape::line(pts, Stroke::new(1.1, dark)));
+                y += step * 0.85;
+                idx += 1;
+            }
+        }
+        crate::doc::FillTexture::Canvas => {
+            let s = (step * 0.75).max(4.0);
+            let mut y = bounds.top();
+            while y < bounds.bottom() {
+                clipped.line_segment(
+                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
+                    Stroke::new(1.0, dark),
+                );
+                clipped.line_segment(
+                    [pos2(bounds.left(), y + 1.0), pos2(bounds.right(), y + 1.0)],
+                    Stroke::new(0.8, light),
+                );
+                y += s;
+            }
+            let mut x = bounds.left();
+            while x < bounds.right() {
+                clipped.line_segment(
+                    [pos2(x, bounds.top()), pos2(x, bounds.bottom())],
+                    Stroke::new(1.0, dark),
+                );
+                x += s;
+            }
+        }
+    }
+}
+
+fn paint_styled_polyline(
+    painter: &Painter,
+    pts: &[Pos2],
+    closed: bool,
+    sw: f32,
+    color: Color32,
+    style: crate::doc::StrokeStyle,
+    edge: f32,
+) {
+    if pts.len() < 2 {
+        return;
+    }
+    let draw_stroke = Stroke::new(
+        if style == crate::doc::StrokeStyle::Calligraphy {
+            (sw * 1.35).max(1.5)
+        } else {
+            sw
+        },
+        color,
+    );
+    if matches!(
+        style,
+        crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+    ) {
+        let (dash_len, gap_len) = if style == crate::doc::StrokeStyle::Dashed {
+            ((sw * 3.5).max(6.0), (sw * 2.2).max(4.0))
+        } else {
+            (sw.max(1.5), (sw * 2.2).max(3.5))
+        };
+        let period = dash_len + gap_len;
+        let seg_count = if closed { pts.len() } else { pts.len() - 1 };
+        let mut phase = 0.0_f32;
+        for i in 0..seg_count {
+            let a = pts[i];
+            let b = pts[(i + 1) % pts.len()];
+            let delta = b - a;
+            let len = delta.length();
+            if len < 0.01 {
+                continue;
+            }
+            let dir = delta / len;
+            let mut dist = 0.0_f32;
+            while dist < len {
+                let in_period = phase % period;
+                if in_period < dash_len {
+                    let seg_end = (dist + (dash_len - in_period)).min(len);
+                    let p0 = a + dir * dist;
+                    let p1 = a + dir * seg_end;
+                    painter.line_segment([p0, p1], draw_stroke);
+                    phase += seg_end - dist;
+                    dist = seg_end;
+                } else {
+                    let skip = (period - in_period).min(len - dist);
+                    phase += skip;
+                    dist += skip;
+                }
+            }
+        }
+        return;
+    }
+    if matches!(
+        style,
+        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+    ) || edge > 0.0
+    {
+        let soft = ((edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+        let halo = Color32::from_rgba_unmultiplied(
+            color.r(),
+            color.g(),
+            color.b(),
+            ((color.a() as f32) * 0.28) as u8,
+        );
+        if closed {
+            painter.add(egui::Shape::closed_line(
+                pts.to_vec(),
+                Stroke::new(sw + soft, halo),
+            ));
+        } else {
+            painter.add(egui::Shape::line(
+                pts.to_vec(),
+                Stroke::new(sw + soft, halo),
+            ));
+        }
+    }
+    if closed {
+        painter.add(egui::Shape::closed_line(pts.to_vec(), draw_stroke));
+    } else {
+        painter.add(egui::Shape::line(pts.to_vec(), draw_stroke));
     }
 }
 
