@@ -181,6 +181,51 @@ pub fn rebindable_shortcuts() -> Vec<(&'static str, Shortcut, KeyCombo)> {
             Shortcut::Ungroup,
             KeyCombo::new(Key::G, true, true, false),
         ),
+        (
+            "Select All",
+            Shortcut::SelectAll,
+            KeyCombo::new(Key::A, true, false, false),
+        ),
+        (
+            "Select Inverse",
+            Shortcut::SelectInverse,
+            KeyCombo::new(Key::I, true, true, false),
+        ),
+        (
+            "Clone",
+            Shortcut::Clone,
+            KeyCombo::new(Key::D, true, true, false),
+        ),
+        (
+            "Copy",
+            Shortcut::Copy,
+            KeyCombo::new(Key::C, true, false, false),
+        ),
+        (
+            "Cut",
+            Shortcut::Cut,
+            KeyCombo::new(Key::X, true, false, false),
+        ),
+        (
+            "Save",
+            Shortcut::Save,
+            KeyCombo::new(Key::S, true, false, false),
+        ),
+        (
+            "Join",
+            Shortcut::JoinPaths,
+            KeyCombo::new(Key::J, true, false, false),
+        ),
+        (
+            "Split",
+            Shortcut::SplitPaths,
+            KeyCombo::new(Key::J, true, true, false),
+        ),
+        (
+            "Convert to Path",
+            Shortcut::ConvertToPath,
+            KeyCombo::new(Key::P, true, true, false),
+        ),
     ]
 }
 
