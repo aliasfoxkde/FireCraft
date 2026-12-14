@@ -507,7 +507,7 @@ impl FireCraft {
         #[cfg(target_arch = "wasm32")]
         {
             if let Err(err) =
-                self.save_browser_document_with_scale(Path::new(&filename), &sel_doc, false, 100)
+                self.download_browser_document(Path::new(&filename), &sel_doc, false, 100)
             {
                 self.status = format!("Export selection failed: {err}");
             } else {
