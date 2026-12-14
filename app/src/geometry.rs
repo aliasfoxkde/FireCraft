@@ -391,6 +391,12 @@ fn segments_intersect(
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::{
         PathTriangulationCache, flatten_path, point_in_polygon, triangulate_simple_polygon,
     };

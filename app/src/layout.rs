@@ -2008,6 +2008,12 @@ fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
 
 #[cfg(test)]
 mod floating_tools_tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::*;
 
     #[test]

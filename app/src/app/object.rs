@@ -1146,13 +1146,12 @@ impl FireCraft {
                     subdivided_points.push(midpoint);
                     subdivided_handles.push(midpoint_handles);
                 }
-                if !*closed {
-                    if let (Some(last_pt), Some(last_h)) =
+                if !*closed
+                    && let (Some(last_pt), Some(last_h)) =
                         (original_points.last(), original_handles.last())
-                    {
-                        subdivided_points.push(*last_pt);
-                        subdivided_handles.push(*last_h);
-                    }
+                {
+                    subdivided_points.push(*last_pt);
+                    subdivided_handles.push(*last_h);
                 }
                 *points = subdivided_points;
                 *handles = subdivided_handles;

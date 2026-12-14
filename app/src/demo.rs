@@ -323,6 +323,12 @@ pub fn showcase(w: f32, h: f32) -> Vec<Obj> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::*;
     use crate::doc::Shape;
 

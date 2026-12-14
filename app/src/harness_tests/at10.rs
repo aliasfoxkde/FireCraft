@@ -2,6 +2,12 @@
 //! tool's input path and asserts an observable document effect, not just that
 //! something rendered.
 
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::unreachable
+)]
 use super::*;
 use crate::doc::Shape;
 

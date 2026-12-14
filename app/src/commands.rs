@@ -169,6 +169,12 @@ fn requires_selection(id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::*;
     use crate::doc::{Obj, Shape};
     use eframe::egui::{Color32, Vec2};

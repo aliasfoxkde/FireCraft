@@ -131,6 +131,12 @@ pub fn welcome_overlay(app: &mut FireCraft) {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::startup_splash_alpha;
     use super::startup_splash_image_bytes;
 

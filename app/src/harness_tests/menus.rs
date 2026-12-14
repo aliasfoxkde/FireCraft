@@ -1,3 +1,9 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::unreachable
+)]
 use super::*;
 
 #[test]
@@ -253,7 +259,7 @@ fn unavailable_bridge_menu_entry_does_not_open_the_file_browser() {
     // must neither open FireCraft's ordinary file browser nor close File.
     harness.click(1360.0, 860.0, Pos2::new(54.0, 126.0));
 
-    assert!(!harness.app.show_file_dialog);
+    assert!(!harness.app.file_dialog.visible);
     assert_eq!(harness.app.active_menu, Some(0));
 }
 

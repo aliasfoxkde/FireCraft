@@ -699,6 +699,12 @@ impl FireCraft {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::*;
 
     fn rect(app: &mut FireCraft, lo: Vec2, hi: Vec2) -> usize {

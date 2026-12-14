@@ -1,3 +1,9 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::unreachable
+)]
 use super::*;
 
 // ---- 18.8 / ROADMAP 4.5: built-in styles and live filters on single and

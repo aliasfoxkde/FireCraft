@@ -389,6 +389,12 @@ pub fn reply_target_origin(pinned: Option<&str>, carries_bytes: bool) -> Option<
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::*;
 
     fn mk_raw(message_type: &str) -> RawHostMessage {

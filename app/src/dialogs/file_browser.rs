@@ -11,25 +11,25 @@ const FILE_DIALOG_ID: &str = "firecraft_file_dialog";
 /// than a second immediate-mode OS viewport: dragging is smooth, the address bar is editable, and
 /// the file-type selector is part of the same compact CS6-style layout.
 pub fn file_dialog(app: &mut FireCraft) {
-    if !app.show_file_dialog {
+    if !app.file_dialog.visible {
         return;
     }
-    let title = match app.file_mode {
+    let title = match app.file_dialog.mode {
         FileMode::Open => "Open Document",
         FileMode::Import => "Import Image or Vector",
         FileMode::Save => "Save Document As",
         FileMode::Export => "Export Artwork",
     };
-    if app.file_dialog_address.is_empty() {
-        app.file_dialog_address = app.file_dialog_dir.display().to_string();
+    if app.file_dialog.address.is_empty() {
+        app.file_dialog.address = app.file_dialog.dir.display().to_string();
     }
-    let mut open = app.show_file_dialog;
+    let mut open = app.file_dialog.visible;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let viewport = app.ctx.content_rect();
     let available = viewport.size();
-    let browser_save_form =
-        cfg!(target_arch = "wasm32") && matches!(app.file_mode, FileMode::Save | FileMode::Export);
-    let is_export = app.file_mode == FileMode::Export;
+    let browser_save_form = cfg!(target_arch = "wasm32")
+        && matches!(app.file_dialog.mode, FileMode::Save | FileMode::Export);
+    let is_export = app.file_dialog.mode == FileMode::Export;
     let dialog_size = if browser_save_form {
         Vec2::new(
             560.0_f32.min((available.x - 48.0).max(420.0)),
@@ -47,10 +47,11 @@ pub fn file_dialog(app: &mut FireCraft) {
     );
     let center = viewport.center();
     let viewport_changed = app
-        .file_dialog_last_viewport_size
+        .file_dialog
+        .last_viewport_size
         .is_some_and(|last| last != available);
-    let reposition = app.file_dialog_needs_position || viewport_changed;
-    app.file_dialog_last_viewport_size = Some(available);
+    let reposition = app.file_dialog.needs_position || viewport_changed;
+    app.file_dialog.last_viewport_size = Some(available);
 
     let mut dialog = egui::Window::new(title)
         .id(egui::Id::unique(FILE_DIALOG_ID))
@@ -84,10 +85,10 @@ pub fn file_dialog(app: &mut FireCraft) {
         ui.set_min_width(dialog_size.x);
         file_dialog_body(ui, app, &mut close_now);
     });
-    app.file_dialog_needs_position = false;
+    app.file_dialog.needs_position = false;
     if close_now || !open {
-        app.show_file_dialog = false;
-        app.file_dialog_needs_position = true;
+        app.file_dialog.visible = false;
+        app.file_dialog.needs_position = true;
         // A cancelled Save As must not leave a tab close or quit waiting forever.
         app.pending_close_after_save = None;
         app.pending_close_tabs.clear();
@@ -97,10 +98,10 @@ pub fn file_dialog(app: &mut FireCraft) {
 
 fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool) {
     let p = app.palette;
-    let is_read = matches!(app.file_mode, FileMode::Open | FileMode::Import);
+    let is_read = matches!(app.file_dialog.mode, FileMode::Open | FileMode::Import);
     let mut confirm_now = false;
 
-    let (hdr_title, hdr_subtitle) = match app.file_mode {
+    let (hdr_title, hdr_subtitle) = match app.file_dialog.mode {
         FileMode::Open => (
             "Open Document",
             "Open an editable Fireworks PNG (.fw.png), raster image, or vector file in a new tab.",
@@ -124,32 +125,32 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         // Address bar: editable, Enter/Go navigates, Up and Refresh are always available.
         ui.horizontal(|ui| {
             if ui.button("↑").on_hover_text("Parent folder").clicked()
-                && let Some(parent) = app.file_dialog_dir.parent()
+                && let Some(parent) = app.file_dialog.dir.parent()
             {
                 let parent = parent.to_path_buf();
                 app.set_file_dialog_dir(parent);
             }
             if ui.button("↻").on_hover_text("Refresh").clicked() {
-                let cur = app.file_dialog_dir.clone();
+                let cur = app.file_dialog.dir.clone();
                 app.set_file_dialog_dir(cur);
             }
             // Keep space for the Go button: an infinite-width text edit consumes the
             // entire row and silently pushes the button outside the visible clip rect.
             let address_width = (ui.available_width() - 38.0).max(100.0);
             let edit = ui.add(
-                egui::TextEdit::singleline(&mut app.file_dialog_address)
+                egui::TextEdit::singleline(&mut app.file_dialog.address)
                     .desired_width(address_width)
                     .font(egui::TextStyle::Monospace)
                     .hint_text("Type a folder path and press Enter"),
             );
             let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.button("Go").clicked() || enter {
-                let raw = app.file_dialog_address.trim().trim_matches('"');
+                let raw = app.file_dialog.address.trim().trim_matches('"');
                 let path = std::path::PathBuf::from(raw);
                 if path.is_dir() {
                     app.set_file_dialog_dir(path);
                 } else if let Some(parent) = path.parent().filter(|p| p.is_dir()) {
-                    app.file_dialog_name = path
+                    app.file_dialog.name = path
                         .file_name()
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or_default();
@@ -161,7 +162,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         });
 
         ui.horizontal(|ui| {
-            let location_label = match app.file_mode {
+            let location_label = match app.file_dialog.mode {
                 FileMode::Open => "Open from:",
                 FileMode::Import => "Import from:",
                 FileMode::Save => "Save in:",
@@ -173,7 +174,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             );
             let mut nav_target: Option<std::path::PathBuf> = None;
             let mut accum = std::path::PathBuf::new();
-            for comp in app.file_dialog_dir.components() {
+            for comp in app.file_dialog.dir.components() {
                 accum.push(comp);
                 let lbl = comp.as_os_str().to_string_lossy();
                 if ui.small_button(lbl.as_ref()).clicked() {
@@ -190,12 +191,12 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         ui.horizontal(|ui| {
             ui.label(RichText::new("Filter:").small().color(p.text_dim));
             ui.add(
-                egui::TextEdit::singleline(&mut app.file_dialog_filter)
+                egui::TextEdit::singleline(&mut app.file_dialog.filter)
                     .desired_width(250.0)
                     .hint_text("Search this folder…"),
             );
-            if !app.file_dialog_filter.is_empty() && ui.small_button("×").clicked() {
-                app.file_dialog_filter.clear();
+            if !app.file_dialog.filter.is_empty() && ui.small_button("×").clicked() {
+                app.file_dialog.filter.clear();
             }
             if is_read {
                 ui.separator();
@@ -208,21 +209,21 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                     "PSD / AI (bridge required)",
                     "All files",
                 ];
-                let idx = app.file_dialog_type_filter.min(options.len() - 1);
+                let idx = app.file_dialog.type_filter.min(options.len() - 1);
                 egui::ComboBox::from_id_salt("file_browser_type")
                     .width(205.0)
                     .selected_text(options[idx])
                     .show_ui(ui, |ui| {
                         for (i, label) in options.iter().enumerate() {
                             if ui.selectable_label(idx == i, *label).clicked() {
-                                app.file_dialog_type_filter = i;
+                                app.file_dialog.type_filter = i;
                             }
                         }
                     });
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
-                    RichText::new(format!("{} items", app.file_dialog_entries.len()))
+                    RichText::new(format!("{} items", app.file_dialog.entries.len()))
                         .small()
                         .color(p.text_dim),
                 );
@@ -235,7 +236,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
     // remaining height by design, which pushed the filename/actions below the window.
     // Allocate the list's actual height so those persistent actions stay in the dialog.
     if !cfg!(target_arch = "wasm32") {
-        let reserve = if app.file_mode == FileMode::Export {
+        let reserve = if app.file_dialog.mode == FileMode::Export {
             270.0
         } else {
             215.0
@@ -271,7 +272,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                         hp.join(sub)
                                     };
                                     if target.exists() {
-                                        let selected = app.file_dialog_dir == target;
+                                        let selected = app.file_dialog.dir == target;
                                         if ui
                                             .add_sized(
                                                 [ui.available_width(), 21.0],
@@ -291,8 +292,8 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                     .add_sized(
                                         [ui.available_width(), 21.0],
                                         egui::Button::new(RichText::new("Workspace").small())
-                                            .selected(app.file_dialog_dir == cwd)
-                                            .frame(app.file_dialog_dir == cwd),
+                                            .selected(app.file_dialog.dir == cwd)
+                                            .frame(app.file_dialog.dir == cwd),
                                     )
                                     .clicked()
                             {
@@ -349,9 +350,9 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                         p.text_dim,
                     );
 
-                    let q = app.file_dialog_filter.trim().to_lowercase();
+                    let q = app.file_dialog.filter.trim().to_lowercase();
                     let visible_entries: Vec<_> = app
-                        .file_dialog_entries
+                        .file_dialog.entries
                         .iter()
                         .filter(|entry| {
                             let name = entry
@@ -392,7 +393,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                     egui::Sense::click(),
                                 );
                                 let (rect, resp) = row;
-                                let selected = !is_dir && app.file_dialog_name == name;
+                                let selected = !is_dir && app.file_dialog.name == name;
                                 if selected {
                                     ui.painter().rect_filled(
                                         rect,
@@ -405,10 +406,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                 if resp.clicked() && is_dir {
                                     app.set_file_dialog_dir(entry.clone());
                                 } else if resp.clicked() {
-                                    app.file_dialog_name = name.clone();
+                                    app.file_dialog.name = name.clone();
                                 }
                                 if resp.double_clicked() && !is_dir {
-                                    app.file_dialog_name = name.clone();
+                                    app.file_dialog.name = name.clone();
                                     confirm_now = true;
                                 }
                                 let icon_rect = egui::Rect::from_center_size(
@@ -491,7 +492,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 egui::Label::new(RichText::new("File name:").strong()),
             );
             let name_edit = ui.add(
-                egui::TextEdit::singleline(&mut app.file_dialog_name).desired_width(f32::INFINITY),
+                egui::TextEdit::singleline(&mut app.file_dialog.name).desired_width(f32::INFINITY),
             );
             if name_edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 confirm_now = true;
@@ -504,7 +505,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             .inner_margin(egui::Margin::same(8))
             .show(ui, |ui| {
                 ui.label(
-                    RichText::new(if app.file_mode == FileMode::Open {
+                    RichText::new(if app.file_dialog.mode == FileMode::Open {
                         "Click \"Choose File…\" below to pick a file from your computer, or drag and drop a file directly onto the canvas."
                     } else {
                         "Click \"Choose File…\" below to import an image or vector onto the current layer, or drag and drop onto the canvas."
@@ -515,9 +516,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         ui.add_space(4.0);
     }
 
-    if app.file_mode == FileMode::Save {
+    if app.file_dialog.mode == FileMode::Save {
         let (save_ext, save_note) = if app
-            .file_dialog_name
+            .file_dialog
+            .name
             .to_ascii_lowercase()
             .ends_with(".fw.png")
         {
@@ -525,7 +527,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 "Fireworks Layered PNG (.fw.png)",
                 "Preserves all pages, layers, editable vectors, text, slices, and live filters.",
             )
-        } else if app.file_dialog_name.to_ascii_lowercase().ends_with(".svg") {
+        } else if app.file_dialog.name.to_ascii_lowercase().ends_with(".svg") {
             (
                 "Scalable Vector (.svg)",
                 "Saves vector paths and shapes as standard editable SVG.",
@@ -554,14 +556,14 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                             .selectable_label(save_ext.starts_with(&lbl[..12]), lbl)
                             .clicked()
                         {
-                            let raw = app.file_dialog_name.trim();
+                            let raw = app.file_dialog.name.trim();
                             let base = raw
                                 .strip_suffix(".fw.png")
                                 .or_else(|| raw.strip_suffix(".png"))
                                 .or_else(|| raw.strip_suffix(".svg"))
                                 .unwrap_or(raw);
                             let base = if base.is_empty() { "untitled" } else { base };
-                            app.file_dialog_name = format!("{base}{ext}");
+                            app.file_dialog.name = format!("{base}{ext}");
                         }
                     }
                 });
@@ -571,8 +573,8 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             ui.label(RichText::new(save_note).small().color(p.text_dim));
         });
     }
-    if app.file_mode == FileMode::Export {
-        let format = crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog_name));
+    if app.file_dialog.mode == FileMode::Export {
+        let format = crate::formats::Format::from_path(std::path::Path::new(&app.file_dialog.name));
         // Format picker: choosing a format rewrites the filename extension to match.
         ui.horizontal(|ui| {
             ui.add_sized(
@@ -596,15 +598,15 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                             .clicked()
                             && *f != format
                         {
-                            let stem = strip_export_stem(&app.file_dialog_name);
-                            app.file_dialog_name = format!("{stem}.{}", f.extension());
+                            let stem = strip_export_stem(&app.file_dialog.name);
+                            app.file_dialog.name = format!("{stem}.{}", f.extension());
                         }
                     }
                 });
             ui.label(
                 RichText::new(format!(
                     "Est. ~{} KB",
-                    app.estimated_export_kb_for(format, app.file_dialog_export_quality)
+                    app.estimated_export_kb_for(format, app.file_dialog.export_quality)
                 ))
                 .small()
                 .color(p.accent),
@@ -626,17 +628,17 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                     egui::Label::new(RichText::new("Scale:").small().color(p.text_dim)),
                 );
                 ui.add(
-                    egui::Slider::new(&mut app.file_dialog_export_scale, 25..=400)
+                    egui::Slider::new(&mut app.file_dialog.export_scale, 25..=400)
                         .step_by(25.0)
                         .suffix("%"),
                 );
                 ui.separator();
-                if app.file_dialog_export_scale != 100 {
+                if app.file_dialog.export_scale != 100 {
                     ui.label(
                         RichText::new(format!(
                             "{:.0}×{:.0} px",
-                            app.doc().page().width * app.file_dialog_export_scale as f32 / 100.0,
-                            app.doc().page().height * app.file_dialog_export_scale as f32 / 100.0
+                            app.doc().page().width * app.file_dialog.export_scale as f32 / 100.0,
+                            app.doc().page().height * app.file_dialog.export_scale as f32 / 100.0
                         ))
                         .small()
                         .color(p.text_dim),
@@ -657,7 +659,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                 ) {
                     ui.label(RichText::new("Quality").small().color(p.text_dim));
                     ui.add(
-                        egui::Slider::new(&mut app.file_dialog_export_quality, 10..=100)
+                        egui::Slider::new(&mut app.file_dialog.export_quality, 10..=100)
                             .suffix("%"),
                     );
                     ui.separator();
@@ -671,7 +673,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                         | crate::formats::Format::Ico
                 ) {
                     ui.checkbox(
-                        &mut app.file_dialog_export_transparent_bg,
+                        &mut app.file_dialog.export_transparent_bg,
                         "Transparent background",
                     );
                 }
@@ -775,7 +777,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
         ui.label(
             RichText::new(if is_read {
                 ".fw.png preserves pages, layers & off-page objects."
-            } else if app.file_mode == FileMode::Save {
+            } else if app.file_dialog.mode == FileMode::Save {
                 "Tip: choose .fw.png to keep all layers editable."
             } else {
                 "Tip: use PNG32/WebP for alpha transparency."
@@ -784,7 +786,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             .color(p.text_dim),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let action = match app.file_mode {
+            let action = match app.file_dialog.mode {
                 FileMode::Open => {
                     if cfg!(target_arch = "wasm32") {
                         "Choose File…"
@@ -820,7 +822,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
 
     if confirm_now || commit_clicked {
         app.commit_file_dialog();
-        if !app.show_file_dialog {
+        if !app.file_dialog.visible {
             *close_now = true;
         }
     }
@@ -855,7 +857,7 @@ fn file_passes_filter(app: &FireCraft, entry: &std::path::Path, ext: &str) -> bo
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    match app.file_dialog_type_filter {
+    match app.file_dialog.type_filter {
         0 => matches!(
             ext,
             "png"
@@ -910,6 +912,12 @@ fn relative_modified(time: std::time::SystemTime) -> String {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::*;
     use crate::formats::Format;
     use std::path::Path;
@@ -1019,9 +1027,9 @@ mod tests {
     #[test]
     fn cancelling_export_options_does_not_mutate_the_document() {
         let mut app = app();
-        app.file_mode = FileMode::Export;
-        app.file_dialog_name = "image.png".into();
-        app.show_file_dialog = true;
+        app.file_dialog.mode = FileMode::Export;
+        app.file_dialog.name = "image.png".into();
+        app.file_dialog.visible = true;
         app.doc_mut().optimize.quality = 73;
         app.doc_mut().page_mut().transparent_bg = false;
 
@@ -1029,7 +1037,7 @@ mod tests {
         let transparent = text_bounds(&shapes, "Transparent background");
         let _ = click_at(&mut app, transparent.center());
 
-        assert!(app.file_dialog_export_transparent_bg);
+        assert!(app.file_dialog.export_transparent_bg);
         assert_eq!(app.doc().optimize.quality, 73);
         assert!(
             !app.doc().page().transparent_bg,
@@ -1057,13 +1065,13 @@ mod tests {
                 let dir = temporary_browser_folder();
                 let mut app = app();
                 app.set_file_dialog_dir(dir.clone());
-                app.file_mode = mode;
-                app.file_dialog_name = if matches!(mode, FileMode::Save | FileMode::Export) {
+                app.file_dialog.mode = mode;
+                app.file_dialog.name = if matches!(mode, FileMode::Save | FileMode::Export) {
                     "image.png".into()
                 } else {
                     String::new()
                 };
-                app.show_file_dialog = true;
+                app.file_dialog.visible = true;
 
                 let screen =
                     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(width, height));
@@ -1112,17 +1120,17 @@ mod tests {
         let dir = temporary_browser_folder();
         let mut app = app();
         app.set_file_dialog_dir(dir.clone());
-        app.file_mode = FileMode::Export;
-        app.file_dialog_name = "image.png".into();
-        app.show_file_dialog = true;
+        app.file_dialog.mode = FileMode::Export;
+        app.file_dialog.name = "image.png".into();
+        app.file_dialog.visible = true;
         let ctx = app.ctx.clone();
 
         for (width, height) in [(1360.0, 860.0), (800.0, 600.0)] {
             if width == 800.0 {
                 // The headless frame harness does not model the browser backend's resize event
                 // scheduling. Preserve the real pre-resize dimensions as app state explicitly.
-                app.file_dialog_last_viewport_size = Some(egui::vec2(1360.0, 860.0));
-                app.file_dialog_needs_position = false;
+                app.file_dialog.last_viewport_size = Some(egui::vec2(1360.0, 860.0));
+                app.file_dialog.needs_position = false;
             }
             let screen =
                 egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(width, height));
@@ -1147,14 +1155,14 @@ mod tests {
                 "file dialog is outside the {width}×{height} viewport: {:?}; content {:?}; last {:?}",
                 state.rect(),
                 app.ctx.content_rect(),
-                app.file_dialog_last_viewport_size
+                app.file_dialog.last_viewport_size
             );
             assert!(
                 (state.rect().center().x - screen.center().x).abs() <= 6.0,
                 "file dialog should be horizontally centered after opening or resizing: {:?}; content {:?}; last {:?}; pivot {:?}",
                 state.rect(),
                 app.ctx.content_rect(),
-                app.file_dialog_last_viewport_size,
+                app.file_dialog.last_viewport_size,
                 state.pivot_pos
             );
             assert!(
@@ -1179,14 +1187,14 @@ mod tests {
             FileMode::Save,
             FileMode::Export,
         ] {
-            app.file_mode = mode;
-            app.file_dialog_name = if matches!(mode, FileMode::Save | FileMode::Export) {
+            app.file_dialog.mode = mode;
+            app.file_dialog.name = if matches!(mode, FileMode::Save | FileMode::Export) {
                 "image.jpg".into()
             } else {
                 String::new()
             };
-            app.file_dialog_type_filter = 0;
-            app.file_dialog_filter.clear();
+            app.file_dialog.type_filter = 0;
+            app.file_dialog.filter.clear();
             assert!(
                 render_body(&mut app) > 20,
                 "{mode:?} dialog should paint its controls"
@@ -1194,13 +1202,13 @@ mod tests {
         }
 
         // Search and type filtering are applied to the listing while preserving directory rows.
-        app.file_mode = FileMode::Open;
-        app.file_dialog_filter = "photo".into();
-        app.file_dialog_type_filter = 3;
+        app.file_dialog.mode = FileMode::Open;
+        app.file_dialog.filter = "photo".into();
+        app.file_dialog.type_filter = 3;
         assert!(render_body(&mut app) > 20);
-        app.file_dialog_filter.clear();
+        app.file_dialog.filter.clear();
         for filter in 0..=5 {
-            app.file_dialog_type_filter = filter;
+            app.file_dialog.type_filter = filter;
             assert!(render_body(&mut app) > 20);
         }
 
@@ -1212,7 +1220,7 @@ mod tests {
         let dir = temporary_browser_folder();
         let mut app = app();
         app.set_file_dialog_dir(dir.clone());
-        app.show_file_dialog = true;
+        app.file_dialog.visible = true;
         let ctx = app.ctx.clone();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(1024.0, 700.0));
         let input = egui::RawInput {
@@ -1227,8 +1235,8 @@ mod tests {
             FileMode::Save,
             FileMode::Export,
         ] {
-            app.file_mode = mode;
-            app.file_dialog_needs_position = true;
+            app.file_dialog.mode = mode;
+            app.file_dialog.needs_position = true;
             for _ in 0..2 {
                 let mut output = ctx.run_pass(input.clone(), |_| file_dialog(&mut app));
                 output.textures_delta.clear();
@@ -1253,9 +1261,9 @@ mod tests {
         let mut app = app();
         let dir = temporary_browser_folder();
         app.set_file_dialog_dir(dir.clone());
-        app.file_mode = FileMode::Open;
-        app.file_dialog_type_filter = 0;
-        app.file_dialog_entries = vec![dir.join("photo.jpg"); 1_000];
+        app.file_dialog.mode = FileMode::Open;
+        app.file_dialog.type_filter = 0;
+        app.file_dialog.entries = vec![dir.join("photo.jpg"); 1_000];
 
         let painted_shapes = render_body(&mut app);
 
@@ -1269,7 +1277,7 @@ mod tests {
     #[test]
     fn escape_closes_file_dialog_and_clears_pending_close_state() {
         let mut app = app();
-        app.show_file_dialog = true;
+        app.file_dialog.visible = true;
         app.pending_close_after_save = Some(0);
         app.pending_close_tabs.push(1);
         app.pending_quit_after_save = true;
@@ -1290,7 +1298,7 @@ mod tests {
         let ctx = app.ctx.clone();
         let mut output = ctx.run_ui(input, |_| file_dialog(&mut app));
         output.textures_delta.clear();
-        assert!(!app.show_file_dialog);
+        assert!(!app.file_dialog.visible);
         assert_eq!(app.pending_close_after_save, None);
         assert!(app.pending_close_tabs.is_empty());
         assert!(!app.pending_quit_after_save);
@@ -1329,7 +1337,7 @@ mod tests {
         ];
 
         for (filter, filename, ext, expected) in cases {
-            app.file_dialog_type_filter = filter;
+            app.file_dialog.type_filter = filter;
             assert_eq!(
                 file_passes_filter(&app, Path::new(filename), ext),
                 expected,

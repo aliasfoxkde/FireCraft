@@ -154,7 +154,7 @@ impl FireCraft {
             .trim_end_matches(".fw.png")
             .trim_end_matches(".png");
         let stem = if stem.is_empty() { "animation" } else { stem };
-        self.file_dialog_name = format!("{stem}.{ext}");
+        self.file_dialog.name = format!("{stem}.{ext}");
     }
 
     pub fn export_to(&mut self, path: &Path) -> Result<(), String> {
@@ -314,7 +314,7 @@ impl FireCraft {
                 return Err("Browser file input only supports Open and Import".to_string());
             }
         }
-        self.show_file_dialog = false;
+        self.file_dialog.visible = false;
         Ok(())
     }
 
@@ -564,6 +564,12 @@ impl FireCraft {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::unreachable
+    )]
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
@@ -867,15 +873,15 @@ mod tests {
             "Save As should target the untitled tab"
         );
         assert!(app.pending_quit_after_save);
-        assert!(app.show_file_dialog);
-        assert_eq!(app.file_mode, FileMode::Save);
+        assert!(app.file_dialog.visible);
+        assert_eq!(app.file_dialog.mode, FileMode::Save);
 
-        app.file_dialog_dir = PathBuf::from("/fake");
-        app.file_dialog_name = "untitled.fire".into();
+        app.file_dialog.dir = PathBuf::from("/fake");
+        app.file_dialog.name = "untitled.fire".into();
         app.commit_file_dialog();
 
         let untitled_path = PathBuf::from("/fake/untitled.fire");
-        assert!(!app.show_file_dialog);
+        assert!(!app.file_dialog.visible);
         assert!(!app.pending_quit_after_save);
         assert!(
             !app.should_intercept_close(),
