@@ -7695,6 +7695,7 @@ impl FireCraft {
         }
     }
 
+    #[cfg(any(not(target_arch = "wasm32"), test))]
     pub(crate) fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
         let clean = v
             .trim_start_matches('v')
