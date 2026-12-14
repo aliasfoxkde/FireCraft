@@ -155,6 +155,8 @@ pub enum Tool {
     Polygon,
     Star,
     Path,
+    VectorPath,
+    RedrawPath,
     Freeform,
     ReshapeArea,
     PathScrubberAdd,
@@ -205,6 +207,8 @@ impl Tool {
             Tool::Polygon => "Polygon",
             Tool::Star => "Star",
             Tool::Path => "Pen",
+            Tool::VectorPath => "Vector Path",
+            Tool::RedrawPath => "Redraw Path",
             Tool::Freeform => "Freeform",
             Tool::ReshapeArea => "Reshape Area",
             Tool::PathScrubberAdd => "Path Scrubber (Additive)",
@@ -3447,6 +3451,8 @@ impl FireCraft {
                 | Tool::Dodge
                 | Tool::Burn
                 | Tool::Freeform
+                | Tool::VectorPath
+                | Tool::RedrawPath
                 | Tool::ReshapeArea
                 | Tool::PathScrubberAdd
                 | Tool::PathScrubberSub
@@ -3977,14 +3983,27 @@ impl FireCraft {
                     });
                 }
             }
-            Tool::Freeform => {
-                self.push_undo("Paint");
+            Tool::Freeform | Tool::VectorPath => {
+                self.push_undo(self.tool.name());
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
-                    start: doc_pos,
-                    current: doc_pos,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
                     orig_bounds: None,
-                    path: vec![doc_pos],
+                    path: vec![raw_doc_pos],
+                });
+            }
+            Tool::RedrawPath => {
+                if self.selected.is_none() {
+                    let _ = self.ensure_selection_at(raw_doc_pos);
+                }
+                self.push_undo("Redraw Path");
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
+                    orig_bounds: None,
+                    path: vec![raw_doc_pos],
                 });
             }
             Tool::ReshapeArea => {
@@ -5044,6 +5063,8 @@ impl FireCraft {
                 | Tool::Dodge
                 | Tool::Burn
                 | Tool::Freeform
+                | Tool::VectorPath
+                | Tool::RedrawPath
                 | Tool::ReshapeArea
                 | Tool::PathScrubberAdd
                 | Tool::PathScrubberSub
@@ -5901,22 +5922,104 @@ impl FireCraft {
                 self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
             }
-            DragKind::Paint if drag.path.len() >= 2 && self.tool == Tool::Freeform => {
-                let (stroke, width) = (self.stroke, 1.0);
-                let handle_count = drag.path.len();
-                let mut obj = Obj::new(
-                    Shape::Path {
-                        points: drag.path,
-                        closed: false,
-                        handles: vec![PathHandles::default(); handle_count],
-                    },
-                    None,
-                    Some(stroke),
-                );
-                obj.width = width;
-                let index = self.push_object(obj);
-                self.selected = Some(index);
-                self.status = "Freeform vector path created".to_string();
+            DragKind::Paint
+                if drag.path.len() >= 2
+                    && matches!(
+                        self.tool,
+                        Tool::Freeform | Tool::VectorPath | Tool::RedrawPath
+                    ) =>
+            {
+                // Thin near-duplicate samples so vector paths stay clean and editable.
+                let mut simplified = Vec::with_capacity(drag.path.len());
+                for pt in &drag.path {
+                    if simplified
+                        .last()
+                        .is_none_or(|prev: &Vec2| (*pt - *prev).length() >= 3.0)
+                    {
+                        simplified.push(*pt);
+                    }
+                }
+                if let Some(&last) = drag.path.last()
+                    && simplified
+                        .last()
+                        .is_none_or(|prev| (last - *prev).length() > 0.5)
+                {
+                    simplified.push(last);
+                }
+                if self.tool == Tool::RedrawPath
+                    && self
+                        .selected_object()
+                        .is_some_and(|o| matches!(o.kind, Shape::Path { .. }))
+                    && simplified.len() >= 2
+                {
+                    let start_pt = simplified[0];
+                    let end_pt = simplified[simplified.len() - 1];
+                    self.with_selected_mut(|obj| {
+                        if let Shape::Path {
+                            points, handles, ..
+                        } = &mut obj.kind
+                            && points.len() >= 2
+                        {
+                            let nearest = |target: Vec2| -> usize {
+                                points
+                                    .iter()
+                                    .enumerate()
+                                    .min_by(|(_, a), (_, b)| {
+                                        (**a - target)
+                                            .length_sq()
+                                            .total_cmp(&(**b - target).length_sq())
+                                    })
+                                    .map(|(i, _)| i)
+                                    .unwrap_or(0)
+                            };
+                            let i0 = nearest(start_pt);
+                            let i1 = nearest(end_pt);
+                            let (lo, hi, replacement) = if i0 <= i1 {
+                                (i0, i1, simplified.clone())
+                            } else {
+                                let mut rev = simplified.clone();
+                                rev.reverse();
+                                (i1, i0, rev)
+                            };
+                            let mut next_pts = Vec::with_capacity(points.len() + replacement.len());
+                            next_pts.extend_from_slice(&points[..lo]);
+                            next_pts.extend(replacement);
+                            if hi + 1 < points.len() {
+                                next_pts.extend_from_slice(&points[hi + 1..]);
+                            }
+                            let count = next_pts.len();
+                            *points = next_pts;
+                            *handles = vec![PathHandles::default(); count];
+                            obj.path_triangulation_cache =
+                                crate::geometry::PathTriangulationCache::default();
+                        }
+                    });
+                    self.status = "Redrew selected vector path segment".to_string();
+                } else {
+                    let (stroke, width) = if self.tool == Tool::VectorPath {
+                        (self.stroke, self.brush_size.clamp(1.0, 24.0))
+                    } else {
+                        (self.stroke, 1.0)
+                    };
+                    let handle_count = simplified.len();
+                    let mut obj = Obj::new(
+                        Shape::Path {
+                            points: simplified,
+                            closed: false,
+                            handles: vec![PathHandles::default(); handle_count],
+                        },
+                        None,
+                        Some(stroke),
+                    );
+                    obj.width = width;
+                    let index = self.push_object(obj);
+                    self.select_single(Some(index));
+                    self.status = match self.tool {
+                        Tool::VectorPath => "Vector path created".to_string(),
+                        Tool::RedrawPath => "Redraw Path created new vector path".to_string(),
+                        _ => "Freeform vector path created".to_string(),
+                    };
+                }
             }
             DragKind::KnifeCut => {
                 if (doc_pos - drag.start).length() >= 4.0 {

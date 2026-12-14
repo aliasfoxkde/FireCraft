@@ -851,15 +851,24 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 }
                             }
                         }
-                    } else if matches!(app.tool, Tool::Brush | Tool::Pencil | Tool::Freeform) {
+                    } else if matches!(
+                        app.tool,
+                        Tool::Brush
+                            | Tool::Pencil
+                            | Tool::Freeform
+                            | Tool::VectorPath
+                            | Tool::RedrawPath
+                    ) {
                         let preview_color = if app.tool == Tool::Brush {
                             app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
-                        } else if app.tool == Tool::Freeform {
+                        } else if app.tool == Tool::RedrawPath {
+                            app.palette.selection
+                        } else if matches!(app.tool, Tool::Freeform | Tool::VectorPath) {
                             app.stroke
                         } else {
                             app.fill
                         };
-                        let stroke_w = if app.tool == Tool::Freeform {
+                        let stroke_w = if matches!(app.tool, Tool::Freeform | Tool::RedrawPath) {
                             1.5
                         } else {
                             (app.brush_size * zoom).max(1.0)

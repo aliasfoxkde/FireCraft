@@ -182,11 +182,23 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Pen",
-                members: &[spec(
-                    icons::Icon::Pen,
-                    Tool::Path,
-                    "Pen (P) — click points; double-click or Enter finishes",
-                )],
+                members: &[
+                    spec(
+                        icons::Icon::Pen,
+                        Tool::Path,
+                        "Pen tool (P) — click points; double-click or Enter finishes",
+                    ),
+                    spec(
+                        icons::Icon::Brush,
+                        Tool::VectorPath,
+                        "Vector Path tool (P) — freehand draw a vector path",
+                    ),
+                    spec(
+                        icons::Icon::Redo,
+                        Tool::RedrawPath,
+                        "Redraw Path tool (P) — drag across a selected path to redraw it",
+                    ),
+                ],
             },
             ToolGroup {
                 name: "Shapes",
