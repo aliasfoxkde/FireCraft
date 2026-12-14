@@ -375,7 +375,16 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             && hit_test_auto_handle(app, doc_pos).is_some()
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        } else if app.tool == Tool::Path {
+        } else if matches!(
+            app.tool,
+            Tool::Path
+                | Tool::Marquee
+                | Tool::OvalMarquee
+                | Tool::Lasso
+                | Tool::PolygonLasso
+                | Tool::Wand
+                | Tool::Crop
+        ) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         } else if app.tool == Tool::Stamp {
             // Crosshair while picking the clone source, then a paint cursor.
@@ -414,6 +423,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                             None
                         };
                     }
+                } else if app.tool == Tool::PolygonLasso {
+                    if canvas_resp.double_clicked() {
+                        app.finish_polygon_lasso(shift);
+                    } else {
+                        app.polygon_lasso_add_node(doc_pos, shift);
+                    }
                 } else {
                     app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
                 }
@@ -432,6 +447,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             if secondary_clicked || canvas_resp.secondary_clicked() {
                 if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
                     app.finish_pen_path(false);
+                } else if app.tool == Tool::PolygonLasso && !app.polygon_lasso_nodes.is_empty() {
+                    app.finish_polygon_lasso(shift);
                 } else {
                     // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
                     if let Some((li, oi)) = hit_test(app, doc_pos) {
@@ -443,6 +460,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.clear_selection();
                     }
                     app.context_menu_pos = Some(pointer_pos);
+                }
+            }
+            if app.tool == Tool::PolygonLasso && !app.polygon_lasso_nodes.is_empty() {
+                if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    app.finish_polygon_lasso(shift);
+                } else if ui.input(|i| i.key_pressed(egui::Key::Backspace)) {
+                    app.polygon_lasso_pop_node();
+                } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    app.cancel_active_gesture();
                 }
             }
             if app.drag.is_some() && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape)) {
@@ -584,25 +610,53 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 let a = (origin + drag.start * zoom).to_pos2();
                 let b = (origin + drag.current * zoom).to_pos2();
                 let sel = Rect::from_min_max(a.min(b), a.max(b));
+                let dark = Stroke::new(2.0, Color32::from_rgba_unmultiplied(15, 23, 42, 210));
+                let light = Stroke::new(1.2, Color32::WHITE);
                 if app.tool == Tool::OvalMarquee {
                     painter.add(egui::Shape::ellipse_filled(
                         sel.center(),
                         sel.size() * 0.5,
-                        app.palette.selection.gamma_multiply(0.15),
+                        app.palette.selection.gamma_multiply(0.14),
                     ));
                     painter.add(egui::Shape::ellipse_stroke(
                         sel.center(),
                         sel.size() * 0.5,
-                        Stroke::new(1.0, app.palette.selection),
+                        dark,
+                    ));
+                    painter.add(egui::Shape::ellipse_stroke(
+                        sel.center(),
+                        sel.size() * 0.5,
+                        Stroke::new(1.1, Color32::from_rgb(125, 211, 252)),
                     ));
                 } else {
-                    painter.rect_filled(sel, 0.0, app.palette.selection.gamma_multiply(0.15));
-                    painter.rect_stroke(
-                        sel,
-                        0.0,
-                        Stroke::new(1.0, app.palette.selection),
-                        egui::StrokeKind::Middle,
+                    painter.rect_filled(sel, 0.0, app.palette.selection.gamma_multiply(0.14));
+                    painter.rect_stroke(sel, 0.0, dark, egui::StrokeKind::Middle);
+                    painter.add(egui::Shape::dashed_line(
+                        &[
+                            sel.left_top(),
+                            sel.right_top(),
+                            sel.right_bottom(),
+                            sel.left_bottom(),
+                            sel.left_top(),
+                        ],
+                        light,
+                        5.0,
+                        4.0,
+                    ));
+                }
+                let dw = (drag.current.x - drag.start.x).abs();
+                let dh = (drag.current.y - drag.start.y).abs();
+                if dw > 2.0 || dh > 2.0 {
+                    let badge_pos = pos2(sel.right() + 6.0, sel.bottom() + 4.0);
+                    let text = format!("{:.0} × {:.0} px", dw, dh);
+                    let galley =
+                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                    let bg = Rect::from_min_size(
+                        badge_pos - Vec2::new(4.0, 2.0),
+                        galley.size() + Vec2::new(8.0, 4.0),
                     );
+                    painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 220));
+                    painter.galley(badge_pos, galley, Color32::WHITE);
                 }
             }
             DragKind::Lasso if drag.path.len() > 1 => {
@@ -611,17 +665,31 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .iter()
                     .map(|p| to_screen(origin, zoom, *p))
                     .collect();
-                if pts.len() >= 3 {
-                    painter.add(egui::Shape::convex_polygon(
-                        pts.clone(),
-                        app.palette.selection.gamma_multiply(0.14),
-                        Stroke::NONE,
+                let dark = Stroke::new(2.2, Color32::from_rgba_unmultiplied(15, 23, 42, 210));
+                let light = Stroke::new(1.3, Color32::WHITE);
+                painter.add(egui::Shape::line(pts.clone(), dark));
+                painter.add(egui::Shape::dashed_line(&pts, light, 5.0, 4.0));
+                if let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
+                    painter.add(egui::Shape::dashed_line(
+                        &[last, first],
+                        Stroke::new(1.2, app.palette.selection),
+                        4.0,
+                        4.0,
                     ));
+                    painter.circle_filled(first, 4.0, Color32::WHITE);
+                    painter.circle_stroke(first, 4.5, Stroke::new(1.6, app.palette.selection));
+                    painter.circle_filled(last, 3.0, app.palette.selection);
+                    let badge_pos = pos2(last.x + 10.0, last.y + 8.0);
+                    let text = format!("Lasso · {} pts", pts.len());
+                    let galley =
+                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                    let bg = Rect::from_min_size(
+                        badge_pos - Vec2::new(4.0, 2.0),
+                        galley.size() + Vec2::new(8.0, 4.0),
+                    );
+                    painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 220));
+                    painter.galley(badge_pos, galley, Color32::WHITE);
                 }
-                painter.add(egui::Shape::closed_line(
-                    pts,
-                    Stroke::new(1.2, app.palette.selection),
-                ));
             }
             DragKind::Create => {
                 let a = (origin + drag.start * zoom).to_pos2();
@@ -778,6 +846,67 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 painter.circle_filled(b, 3.0, Color32::from_rgb(255, 90, 90));
             }
             _ => {}
+        }
+    }
+
+    // Polygon Lasso live preview: vertices, dual-contrast marching-ants segments,
+    // rubber-band line to cursor, and close-loop snap ring on vertex 0.
+    if app.tool == Tool::PolygonLasso && !app.polygon_lasso_nodes.is_empty() {
+        let spts: Vec<Pos2> = app
+            .polygon_lasso_nodes
+            .iter()
+            .map(|p| to_screen(origin, zoom, *p))
+            .collect();
+        let dark = Stroke::new(2.2, Color32::from_rgba_unmultiplied(15, 23, 42, 215));
+        let light = Stroke::new(1.3, Color32::WHITE);
+        if spts.len() >= 2 {
+            painter.add(egui::Shape::line(spts.clone(), dark));
+            painter.add(egui::Shape::dashed_line(&spts, light, 5.0, 4.0));
+        }
+        let cursor_screen = ui
+            .ctx()
+            .pointer_hover_pos()
+            .filter(|pos| rect.contains(*pos));
+        let hovering_close =
+            spts.len() >= 3 && cursor_screen.is_some_and(|cp| (cp - spts[0]).length() <= 12.0);
+        if let (Some(&last), Some(cp)) = (spts.last(), cursor_screen) {
+            let target = if hovering_close { spts[0] } else { cp };
+            painter.add(egui::Shape::dashed_line(
+                &[last, target],
+                Stroke::new(1.4, app.palette.selection),
+                5.0,
+                4.0,
+            ));
+            let hint = if hovering_close {
+                "Click to close loop".to_string()
+            } else if spts.len() >= 3 {
+                format!("{} pts · click start / dbl-click / Enter", spts.len())
+            } else {
+                format!("{} pt(s) · click to add", spts.len())
+            };
+            let badge_pos = pos2(cp.x + 12.0, cp.y + 10.0);
+            let galley = painter.layout_no_wrap(hint, FontId::proportional(10.5), Color32::WHITE);
+            let bg = Rect::from_min_size(
+                badge_pos - Vec2::new(4.0, 2.0),
+                galley.size() + Vec2::new(8.0, 4.0),
+            );
+            painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 220));
+            painter.galley(badge_pos, galley, Color32::WHITE);
+        }
+        for (i, &sp) in spts.iter().enumerate() {
+            if i == 0 {
+                let ring_r = if hovering_close { 7.5 } else { 5.0 };
+                let ring_col = if hovering_close {
+                    Color32::from_rgb(34, 197, 94)
+                } else {
+                    app.palette.selection
+                };
+                painter.circle_filled(sp, 3.8, Color32::WHITE);
+                painter.circle_stroke(sp, ring_r, Stroke::new(1.8, ring_col));
+            } else {
+                painter.circle_filled(sp, 3.2, Color32::WHITE);
+                painter.circle_stroke(sp, 3.5, Stroke::new(1.4, app.palette.selection));
+            }
         }
     }
 
@@ -3597,9 +3726,12 @@ fn draw_obj(
         }
     }
 
-    // Subselection tool: contour-hugging selection outline + draggable path/line anchor points
+    // Subselection tool (or Lasso / PolygonLasso when path anchor points are selected):
+    // contour-hugging selection outline + draggable path/line anchor points
     if !preview_mode
-        && app.tool == Tool::Subselect
+        && (app.tool == Tool::Subselect
+            || (matches!(app.tool, Tool::Lasso | Tool::PolygonLasso)
+                && !app.selected_path_nodes.is_empty()))
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
             || app
                 .selected_extra_layers

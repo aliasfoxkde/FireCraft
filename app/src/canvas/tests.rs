@@ -930,3 +930,79 @@ fn smart_guide_intersections_finds_center_crosshair() {
         vec![Vec2::new(400.0, 300.0)]
     );
 }
+
+#[test]
+fn polygon_lasso_places_vertices_and_closes_on_start_point() {
+    let mut app = app_with_objects(vec![rect(50.0, 50.0, 100.0, 100.0)]);
+    app.set_tool(Tool::PolygonLasso);
+    app.polygon_lasso_add_node(Vec2::new(20.0, 20.0), false);
+    app.polygon_lasso_add_node(Vec2::new(140.0, 20.0), false);
+    app.polygon_lasso_add_node(Vec2::new(140.0, 140.0), false);
+    app.polygon_lasso_add_node(Vec2::new(20.0, 140.0), false);
+    assert_eq!(app.polygon_lasso_nodes.len(), 4);
+    // Clicking near vertex 0 closes the polygon and selects the enclosed object.
+    app.polygon_lasso_add_node(Vec2::new(22.0, 21.0), false);
+    assert!(app.polygon_lasso_nodes.is_empty());
+    assert_eq!(app.selected, Some(0));
+}
+
+#[test]
+fn lasso_selects_path_anchor_points_on_selected_path() {
+    let path = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(10.0, 10.0),
+                Vec2::new(100.0, 10.0),
+                Vec2::new(100.0, 100.0),
+                Vec2::new(10.0, 100.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let mut app = app_with_objects(vec![path]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Lasso);
+    let loop_poly = [
+        Vec2::new(80.0, 0.0),
+        Vec2::new(120.0, 0.0),
+        Vec2::new(120.0, 120.0),
+        Vec2::new(80.0, 120.0),
+    ];
+    app.commit_lasso_selection(&loop_poly, false);
+    assert_eq!(app.selected_path_nodes, vec![1, 2]);
+}
+
+#[test]
+fn subselect_marquee_selects_path_anchor_points_without_clearing_path() {
+    let path = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(20.0, 20.0),
+                Vec2::new(80.0, 20.0),
+                Vec2::new(80.0, 80.0),
+                Vec2::new(20.0, 80.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let mut app = app_with_objects(vec![path]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Subselect);
+    app.on_pointer_down(
+        Vec2::new(5.0, 5.0),
+        Vec2::new(5.0, 5.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(90.0, 40.0), false);
+    app.on_pointer_up(Vec2::new(90.0, 40.0), false);
+    assert_eq!(app.selected, Some(0));
+    assert_eq!(app.selected_path_nodes, vec![0, 1]);
+}

@@ -680,6 +680,8 @@ pub struct FireCraft {
     pub tool_flyout: Option<(usize, egui::Pos2)>,
     /// Nodes placed by the Pen tool before the path is committed.
     pub pen_nodes: Vec<Vec2>,
+    /// Vertices placed by the Polygon Lasso tool before closing the selection loop.
+    pub polygon_lasso_nodes: Vec<Vec2>,
     /// Relative control handles for the in-progress Pen contour.
     pub pen_handles: Vec<PathHandles>,
     /// Anchor currently receiving a Pen drag handle, until its pointer release.
@@ -1001,6 +1003,7 @@ impl FireCraft {
             floating_window_rects: Vec::new(),
             tool_flyout: None,
             pen_nodes: Vec::new(),
+            polygon_lasso_nodes: Vec::new(),
             pen_handles: Vec::new(),
             pen_drag_anchor: None,
             focus_canvas: false,
@@ -3025,7 +3028,151 @@ impl FireCraft {
         if tool != Tool::Path && !self.pen_nodes.is_empty() {
             self.finish_pen_path(false);
         }
+        if tool != Tool::PolygonLasso && !self.polygon_lasso_nodes.is_empty() {
+            self.polygon_lasso_nodes.clear();
+        }
         self.tool = tool;
+    }
+
+    /// Add one vertex to the active Polygon Lasso loop. Clicking near the first vertex
+    /// with at least 3 vertices closes and commits the selection.
+    pub fn polygon_lasso_add_node(&mut self, raw_pos: Vec2, shift: bool) {
+        let zoom = self.doc().zoom.max(0.1);
+        let close_tol = 12.0 / zoom;
+        if self.polygon_lasso_nodes.len() >= 3
+            && (self.polygon_lasso_nodes[0] - raw_pos).length() <= close_tol
+        {
+            self.finish_polygon_lasso(shift);
+            return;
+        }
+        self.polygon_lasso_nodes.push(raw_pos);
+        let count = self.polygon_lasso_nodes.len();
+        self.status = if count >= 3 {
+            format!(
+                "Polygon Lasso: {count} points — click start point, double-click, or Enter to close"
+            )
+        } else {
+            format!("Polygon Lasso: {count} point(s) — click to add vertices (Esc to cancel)")
+        };
+    }
+
+    pub fn polygon_lasso_pop_node(&mut self) -> bool {
+        if self.polygon_lasso_nodes.pop().is_some() {
+            let count = self.polygon_lasso_nodes.len();
+            self.status = if count == 0 {
+                "Polygon Lasso cleared".to_string()
+            } else {
+                format!("Polygon Lasso: removed last point ({count} remaining)")
+            };
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn finish_polygon_lasso(&mut self, shift: bool) {
+        let poly = std::mem::take(&mut self.polygon_lasso_nodes);
+        if poly.len() < 3 {
+            self.status = "Polygon Lasso needs at least 3 points".to_string();
+            return;
+        }
+        self.commit_lasso_selection(&poly, shift);
+    }
+
+    /// Commits a closed lasso polygon (used by both freehand Lasso and Polygon Lasso).
+    /// 1. Selects bitmap pixels if a bitmap object is under the polygon.
+    /// 2. Selects individual path anchor points if a Path/Line is selected and has vertices inside.
+    /// 3. Otherwise selects all vector objects with any vertex, corner, or center inside the loop.
+    pub fn commit_lasso_selection(&mut self, poly: &[Vec2], shift: bool) {
+        if poly.len() >= 3 && self.try_select_bitmap_lasso(poly, shift) {
+            return;
+        }
+        if poly.len() >= 3
+            && let Some(obj) = self.selected_object()
+        {
+            let node_pts: Option<Vec<Vec2>> = match &obj.kind {
+                Shape::Path { points, .. } => Some(points.clone()),
+                Shape::Line { a, b } => Some(vec![*a, *b]),
+                _ => None,
+            };
+            if let Some(pts) = node_pts {
+                let mut inside_nodes: Vec<usize> = if shift {
+                    self.selected_path_nodes.clone()
+                } else {
+                    Vec::new()
+                };
+                for (ni, pt) in pts.iter().enumerate() {
+                    if point_in_polygon(*pt, poly) && !inside_nodes.contains(&ni) {
+                        inside_nodes.push(ni);
+                    }
+                }
+                if !inside_nodes.is_empty() {
+                    inside_nodes.sort_unstable();
+                    let count = inside_nodes.len();
+                    self.selected_path_nodes = inside_nodes;
+                    self.status = format!("Lasso selected {count} anchor point(s)");
+                    return;
+                }
+            }
+        }
+        let mut picked: Vec<(usize, usize)> = Vec::new();
+        if poly.len() >= 3 {
+            let page = self.doc().page();
+            for (li, layer) in page.layers.iter().enumerate() {
+                if !layer.visible || layer.locked {
+                    continue;
+                }
+                for (oi, obj) in layer.objects.iter().enumerate() {
+                    if !obj.visible || obj.locked {
+                        continue;
+                    }
+                    let mut hit = false;
+                    match &obj.kind {
+                        Shape::Path { points, .. } => {
+                            hit = points.iter().any(|&pt| point_in_polygon(pt, poly));
+                        }
+                        Shape::Line { a, b } => {
+                            hit = point_in_polygon(*a, poly)
+                                || point_in_polygon(*b, poly)
+                                || point_in_polygon((*a + *b) * 0.5, poly);
+                        }
+                        Shape::Polygon {
+                            center,
+                            radius,
+                            sides,
+                            star_inner,
+                            angle_rad,
+                        } => {
+                            let verts = Obj::polygon_vertices(
+                                *center,
+                                *radius,
+                                *sides,
+                                *star_inner,
+                                *angle_rad,
+                            );
+                            hit = point_in_polygon(*center, poly)
+                                || verts.iter().any(|&pt| point_in_polygon(pt, poly));
+                        }
+                        _ => {}
+                    }
+                    if !hit && let Some((a, b)) = obj.bounds() {
+                        let center = (a + b) * 0.5;
+                        let corners = [center, a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
+                        hit = corners.iter().any(|&pt| point_in_polygon(pt, poly));
+                    }
+                    if hit {
+                        picked.push((li, oi));
+                    }
+                }
+            }
+        }
+        self.set_picked_selection(&picked, shift);
+        let total = self.selected_set.len() + self.selected_extra_layers.len();
+        self.status = if total > 0 {
+            format!("Lasso selected {total} object(s)")
+        } else {
+            "Lasso: no objects or points inside loop".to_string()
+        };
     }
 
     /// Toggle between the current tool and the last distinct tool selected.
@@ -3565,7 +3712,11 @@ impl FireCraft {
                         });
                     }
                     None => {
-                        if !shift && !ctrl {
+                        let keep_path_for_subselect = self.tool == Tool::Subselect
+                            && self.selected_object().is_some_and(|o| {
+                                matches!(o.kind, Shape::Path { .. } | Shape::Line { .. })
+                            });
+                        if !shift && !ctrl && !keep_path_for_subselect {
                             self.clear_selection();
                         }
                         self.drag = Some(Drag {
@@ -3587,14 +3738,17 @@ impl FireCraft {
                     path: vec![],
                 });
             }
-            Tool::Lasso | Tool::PolygonLasso => {
+            Tool::Lasso => {
                 self.drag = Some(Drag {
                     kind: DragKind::Lasso,
-                    start: doc_pos,
-                    current: doc_pos,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
                     orig_bounds: None,
-                    path: vec![doc_pos],
+                    path: vec![raw_doc_pos],
                 });
+            }
+            Tool::PolygonLasso => {
+                self.polygon_lasso_add_node(raw_doc_pos, shift);
             }
             Tool::Wand => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
@@ -5503,40 +5657,21 @@ impl FireCraft {
         }
         match drag.kind {
             DragKind::Lasso => {
-                if drag.path.len() >= 3 && self.try_select_bitmap_lasso(&drag.path, shift) {
-                    return;
-                }
-                let mut picked: Vec<(usize, usize)> = Vec::new();
                 if drag.path.len() >= 3 {
-                    let page = self.doc().page();
-                    for (li, layer) in page.layers.iter().enumerate() {
-                        if !layer.visible || layer.locked {
-                            continue;
-                        }
-                        for (oi, obj) in layer.objects.iter().enumerate() {
-                            if !obj.visible || obj.locked {
-                                continue;
-                            }
-                            if let Some((a, b)) = obj.bounds() {
-                                let center = (a + b) * 0.5;
-                                let corners =
-                                    [center, a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
-                                if corners.iter().any(|&pt| point_in_polygon(pt, &drag.path)) {
-                                    picked.push((li, oi));
-                                }
-                            }
-                        }
-                    }
-                } else if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    picked.push((layer, index));
-                }
-                self.set_picked_selection(&picked, shift);
-                let total = self.selected_set.len() + self.selected_extra_layers.len();
-                self.status = if total > 0 {
-                    format!("Lasso selected {total} object(s)")
+                    self.commit_lasso_selection(&drag.path, shift);
                 } else {
-                    "Lasso: no objects inside loop".to_string()
-                };
+                    let mut picked: Vec<(usize, usize)> = Vec::new();
+                    if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                        picked.push((layer, index));
+                    }
+                    self.set_picked_selection(&picked, shift);
+                    let total = self.selected_set.len() + self.selected_extra_layers.len();
+                    self.status = if total > 0 {
+                        format!("Lasso selected {total} object(s)")
+                    } else {
+                        "Lasso: drag a loop around objects or points".to_string()
+                    };
+                }
             }
             DragKind::Marquee => {
                 let lo = drag.start.min(doc_pos);
@@ -5546,6 +5681,44 @@ impl FireCraft {
                     return;
                 }
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
+                if self.tool == Tool::Subselect
+                    && let Some(obj) = self.selected_object()
+                {
+                    let node_pts: Option<Vec<Vec2>> = match &obj.kind {
+                        Shape::Path { points, .. } => Some(points.clone()),
+                        Shape::Line { a, b } => Some(vec![*a, *b]),
+                        _ => None,
+                    };
+                    if let Some(pts) = node_pts {
+                        if is_box {
+                            let mut inside_nodes: Vec<usize> = if shift {
+                                self.selected_path_nodes.clone()
+                            } else {
+                                Vec::new()
+                            };
+                            for (ni, pt) in pts.iter().enumerate() {
+                                if pt.x >= lo.x
+                                    && pt.x <= hi.x
+                                    && pt.y >= lo.y
+                                    && pt.y <= hi.y
+                                    && !inside_nodes.contains(&ni)
+                                {
+                                    inside_nodes.push(ni);
+                                }
+                            }
+                            if !inside_nodes.is_empty() {
+                                inside_nodes.sort_unstable();
+                                let count = inside_nodes.len();
+                                self.selected_path_nodes = inside_nodes;
+                                self.status =
+                                    format!("Subselection: selected {count} anchor point(s)");
+                                return;
+                            }
+                        } else if !shift {
+                            self.selected_path_nodes.clear();
+                        }
+                    }
+                }
                 let oval = self.tool == Tool::OvalMarquee;
                 if is_box
                     && matches!(self.tool, Tool::Marquee | Tool::OvalMarquee)
@@ -5773,6 +5946,11 @@ impl FireCraft {
     /// Cancels an active pointer gesture (on `Escape` or window focus loss),
     /// restoring any pre-drag snapshot so no partial mutation or stray undo remains.
     pub fn cancel_active_gesture(&mut self) -> bool {
+        if !self.polygon_lasso_nodes.is_empty() {
+            self.polygon_lasso_nodes.clear();
+            self.status = "Polygon Lasso cancelled".to_string();
+            return true;
+        }
         let Some(drag) = self.drag.take() else {
             return false;
         };
