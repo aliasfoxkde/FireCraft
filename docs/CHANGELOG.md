@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.3.19**.
+Current version: **0.3.20**.
 
 ## 0.3.0
 
@@ -1328,11 +1328,13 @@ Current version: **0.3.19**.
 ### Chores
 
 - regenerate icon survey, scripts report, fuzz lockfile (8379cdd8)
-
-## Unreleased
+## 0.3.20
 
 ### Features
 
+- **lints**: add unwrap/expect/panic denies to app lints (ffc8c6da)
+- **canvas**: add cursor color sampling from composed raster (9420ec76)
+- **app**: configurable preview browsers with snapshot persistence (0acd040c)
 - **ui,svg,api**: dialog mnemonics/arrows, full SVG paths, 2-col panel grouping, command parity (49a0a0ec)
 - **gradient,wasm**: multi-stop gradient controls and mobile HTML preview fix (0b45e9de)
 - **snap,tools**: snap to canvas center/layers and add Mirror tool (e5d62765)
@@ -1375,6 +1377,9 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **wasm**: disable criterion default features for wasm32 smoke gate (366ccf00)
+- **panels**: add dirty tracking to page/state/lock mutations (70e40847)
+- **app**: bind advertised menu shortcuts and separate trim from fit canvas (8165112c)
 - **app**: gesture cancel leaves no undo step or dirty trace (2d98752c)
 - **web**: pin bridge reply origin to the inbound host origin (5cc16715)
 - **ui**: polish menus, context menu, rulers, panel scroll, and restore Intelligence tab (fa9ebc0f)
@@ -1424,6 +1429,14 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **climb**: record 2026-12-13 scoreboard row at 35a5f8d6 (c11a8348)
+- **climb**: record 2026-12-13 scoreboard row at c5fc0d88 (8614964b)
+- **tasks**: archive 13 completed T27 release tickets (c5fc0d88)
+- **planning**: archive superseded consolidation and handoff docs (f715aa02)
+- **audit**: record the AT-10 visual evidence slice (32ea15e6)
+- **attribution**: add OFL rows and adjacent license for bundled UI fonts (f61f6337)
+- **ct-53**: encode phase-split baselines and perf-tool blocker note (#251) (15f64385)
+- **architecture**: consolidate editor trees and standardize integrations (#244) (b45c9751)
 - **tasks**: CT-31 dispatch-map findings; unblock CT-52 migration order (78ca2159)
 - **tasks**: reopen CT-31/32 after ARCH-1 audit, add CT-52 (a0b1cf26)
 - **release**: v0.3.19 release notes (a0c14133)
@@ -1465,12 +1478,17 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **commands**: cover the shared dispatch helper's failure and success paths (c569dd90)
+- **app**: extend the AT-10 functional slice to fourteen features (2d58c6fc)
+- **app**: verify nine core tools end-to-end and correct the group parity row (0758f72e)
 - **formats**: add standalone iTXt corpus, field mapper, and overflow guard (CT-21..CT-23) (50305024)
 - **app**: the Optimize preview is the export, byte for byte (#156) (978215e)
 - **app**: the web panels dispatch their commands (#152) (02b9cec)
 
 ### Refactoring
 
+- **app**: extract FileDialogState and canvas gesture dispatch (35a5f8d6)
+- **commands**: route menus and shortcuts through the canonical registry (95a9f7a3)
 - **app**: split SVG import path out of the formats module (15451514)
 - **app**: split doc module into per-concern child modules (38cdc50c)
 - **app**: split harness test module into per-area child modules (f22333fd)
@@ -1504,6 +1522,7 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **aegis**: re-bless baseline for canvas gesture extraction (b338cf26)
 - wasm dead-code cfg, aegis baseline path normalization (087dc3fa)
 - **release**: prepare v0.3.19 (4bce3c33)
 - **fmt**: rustfmt pass over app/ with pinned 1.99.1 toolchain (ef356349)
@@ -1515,9 +1534,12 @@ Current version: **0.3.19**.
 
 ### Other
 
+- Research: audit external editor references for tools and options (#242) (6f700fe7)
 - brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f3)
 - brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f)
 - release: 0.3.0 release prep — stamps, changelog, coverage gate (afaa863)
 - The last eight verbs reach their named surfaces #150 (23f872e)
 - brand: use the approved flame artwork consistently (#144) (ad3fc65)
 - brand: retire the fox motif from the published artwork (#132) (96444dc)
+
+## Unreleased
