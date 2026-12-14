@@ -624,7 +624,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     app.stack_group(dragged_gid, target_id, !drop_above);
                 } else {
                     // Anchor the drop exactly where the ghost landed, at the same size.
-                    let (width, height, _) = app
+                    let (width, height, ()) = app
                         .panel_groups
                         .iter()
                         .find(|g| g.id == dragged_gid)

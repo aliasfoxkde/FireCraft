@@ -33,7 +33,7 @@ pub use splash::{startup_splash, welcome_overlay};
 
 /// Shared modal window builder: keeps every popup centered, consistently sized,
 /// and immune to layout-jump across content mode changes.
-pub(crate) fn modal_window<'a>(title: &'a str, width: f32) -> egui::Window<'a> {
+pub(crate) fn modal_window(title: &str, width: f32) -> egui::Window<'_> {
     egui::Window::new(title)
         .collapsible(false)
         .resizable(false)

@@ -210,7 +210,7 @@ fn apply_unknown_command_fails_and_known_command_succeeds() {
         "apply {first} failed: {}",
         stderr(&out)
     );
-    assert!(!stdout(&out).trim().is_empty());
+    assert_ne!(stdout(&out).trim(), "");
 
     let saved = dir.join("applied.png");
     let out = run(&["apply", first, "--out", saved.to_str().unwrap()]);

@@ -41,7 +41,7 @@ pub(super) fn parse_svg_path_data(d: &str) -> Vec<(Vec<Vec2>, Vec<crate::doc::Pa
         bytes: &'a [u8],
         pos: usize,
     }
-    impl<'a> PathScanner<'a> {
+    impl PathScanner<'_> {
         fn skip_sep(&mut self) {
             while self.pos < self.bytes.len()
                 && (self.bytes[self.pos].is_ascii_whitespace() || self.bytes[self.pos] == b',')
