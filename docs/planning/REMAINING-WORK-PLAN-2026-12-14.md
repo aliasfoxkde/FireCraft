@@ -67,6 +67,10 @@ whether the shell keeps its keymap.
 
 - [ ] D1. Strict lints in tiers: enable clippy `cargo`, then `pedantic`, then selected
       `nursery` groups, with a bounded allowlist that shrinks every release.
+      Measured 2026-12-14 on `app/`: `clippy::pedantic` reports 1598 warnings, about
+      70% of them cast lints (`cast_possible_truncation`, `cast_sign_loss`,
+      `cast_precision_loss`, `cast_possible_wrap`). Tier 1 therefore allows the cast
+      group and fixes the rest in batches; each batch lowers the allowlist.
 - [ ] D2. Coverage: the enforced gate is 80% lines / 77% funcs. Raise it stepwise
       (80 -> 85 -> 90 -> 95 -> 99) as each crate is measured and its gaps are real
       code, not unreachable UI. Every raise needs the measurement to support it.
