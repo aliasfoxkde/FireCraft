@@ -1942,7 +1942,7 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 #[path = "layout/shortcuts.rs"]
-mod shortcuts;
+pub(crate) mod shortcuts;
 
 /// Capture the rendered window to `app.screenshot_path` after a few frames and exit.
 fn screenshot(ui: &mut Ui, app: &mut FireCraft) {

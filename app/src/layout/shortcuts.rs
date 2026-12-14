@@ -2,7 +2,8 @@ use super::*;
 use crate::app::Tool;
 use eframe::egui::Key;
 
-enum Shortcut {
+#[derive(Clone, PartialEq, Debug)]
+pub enum Shortcut {
     OpenMenu(usize),
     ToggleFullScreenCanvas,
     ToggleWindowFullscreen,
@@ -84,6 +85,62 @@ enum Shortcut {
     InfiniteCanvas,
 }
 
+/// A key combination with its modifier state.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct KeyCombo {
+    pub key: Key,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+
+impl KeyCombo {
+    pub const fn new(key: Key, ctrl: bool, shift: bool, alt: bool) -> Self {
+        Self {
+            key,
+            ctrl,
+            shift,
+            alt,
+        }
+    }
+}
+
+/// Per-verb shortcut rebinding: a combo either triggers a verb or is
+/// swallowed because the verb moved to another combo.
+#[derive(Clone, Debug, Default)]
+pub struct ShortcutOverrides {
+    entries: Vec<(KeyCombo, Option<Shortcut>)>,
+    /// A verb waiting for its next key combination.
+    pub awaiting: Option<(Shortcut, KeyCombo)>,
+}
+
+impl ShortcutOverrides {
+    /// What `combo` does: `Some(Some(verb))` triggers it, `Some(None)`
+    /// is swallowed, `None` leaves the default table in charge.
+    pub fn claim(&self, combo: KeyCombo) -> Option<Option<Shortcut>> {
+        self.entries
+            .iter()
+            .find(|(c, _)| *c == combo)
+            .map(|(_, verb)| verb.clone())
+    }
+
+    /// Move `verb` from `old` to `new`; the old combo stops firing it.
+    pub fn rebind(&mut self, verb: Shortcut, old: KeyCombo, new: KeyCombo) {
+        self.entries
+            .retain(|(c, v)| *c != old && *c != new && v.as_ref() != Some(&verb));
+        self.entries.push((old, None));
+        self.entries.push((new, Some(verb)));
+    }
+
+    /// The combo `verb` is currently bound to, if it was rebound.
+    pub fn combo_for(&self, verb: &Shortcut) -> Option<KeyCombo> {
+        self.entries
+            .iter()
+            .find(|(_, v)| v.as_ref() == Some(verb))
+            .map(|(c, _)| *c)
+    }
+}
+
 pub(super) fn shortcuts(ui: &mut Ui, app: &mut FireCraft) {
     let _ = shortcuts_with_deferred_close(ui, app, false);
 }
@@ -147,6 +204,32 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         ui.ctx().request_repaint();
         return false;
+    }
+    // A pending rebind captures the next key combination even while the
+    // shortcuts dialog (a modal) is open.
+    if let Some((verb, old)) = app.shortcut_overrides.awaiting.clone() {
+        let pressed = ui.input(|i| {
+            i.events.iter().find_map(|event| match event {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => Some((*key, modifiers.ctrl, modifiers.shift, modifiers.alt)),
+                _ => None,
+            })
+        });
+        if let Some((key, ctrl, shift, alt)) = pressed {
+            if key == Key::Escape {
+                app.shortcut_overrides.awaiting = None;
+            } else {
+                app.shortcut_overrides
+                    .rebind(verb, old, KeyCombo::new(key, ctrl, shift, alt));
+                app.shortcut_overrides.awaiting = None;
+            }
+            ui.ctx().request_repaint();
+            return false;
+        }
     }
     if app.has_open_modal() {
         return false;
@@ -247,6 +330,17 @@ pub(super) fn shortcuts_with_deferred_close(
                     let shift = modifiers.shift;
                     let alt = modifiers.alt;
                     let step = if shift { 10.0 } else { 1.0 };
+                    match app
+                        .shortcut_overrides
+                        .claim(KeyCombo::new(*key, ctrl, shift, alt))
+                    {
+                        Some(Some(verb)) => {
+                            action = Some(verb);
+                            break;
+                        }
+                        Some(None) => break,
+                        None => {}
+                    }
 
                     // 1. Alt+Letter Menu Bar Mnemonics (Alt+F, Alt+E, Alt+V, Alt+S, Alt+M, Alt+T, Alt+C, Alt+L/I, Alt+W, Alt+H)
                     if alt && !ctrl && !shift {

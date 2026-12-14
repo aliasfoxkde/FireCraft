@@ -2729,3 +2729,75 @@ fn at10_tool_shortcuts_switch_tools() {
         assert_eq!(harness.app.tool, tool, "{key:?} selects {tool:?}");
     }
 }
+
+#[test]
+fn at10_rebound_shortcut_replaces_the_default_combo() {
+    use crate::layout::shortcuts::{KeyCombo, Shortcut};
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    let ctrl_d = KeyCombo::new(egui::Key::D, true, false, false);
+    let ctrl_shift_u = KeyCombo::new(egui::Key::U, true, true, false);
+    harness
+        .app
+        .shortcut_overrides
+        .rebind(Shortcut::Deselect, ctrl_d, ctrl_shift_u);
+    harness.frame(W, H, vec![key_event(egui::Key::D, true, Modifiers::CTRL)]);
+    harness.frame(W, H, vec![key_event(egui::Key::D, false, Modifiers::CTRL)]);
+    assert!(
+        harness.app.selected.is_some(),
+        "the old combo no longer deselects"
+    );
+    let ctrl_shift = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Default::default()
+    };
+    harness.frame(W, H, vec![key_event(egui::Key::U, true, ctrl_shift)]);
+    harness.frame(W, H, vec![key_event(egui::Key::U, false, ctrl_shift)]);
+    assert!(
+        harness.app.selected.is_none(),
+        "the rebound combo deselects"
+    );
+}
+
+#[test]
+fn at10_shortcut_editor_rebinds_through_the_ui() {
+    use crate::layout::shortcuts::{KeyCombo, Shortcut};
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.show_shortcuts_dialog = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let button = harness.widget_rect("Rebind Undo").unwrap_or_else(|| {
+        panic!(
+            "the rebind button is labelled; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, button.center());
+    assert!(
+        harness.app.shortcut_overrides.awaiting.is_some(),
+        "the Rebind button arms the capture"
+    );
+    let mods = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Default::default()
+    };
+    harness.frame(W, H, vec![key_event(egui::Key::U, true, mods)]);
+    harness.frame(W, H, vec![key_event(egui::Key::U, false, mods)]);
+    assert_eq!(
+        harness
+            .app
+            .shortcut_overrides
+            .claim(KeyCombo::new(egui::Key::U, true, true, false)),
+        Some(Some(Shortcut::Undo)),
+        "the editor captured Ctrl+Shift+U for Undo"
+    );
+}

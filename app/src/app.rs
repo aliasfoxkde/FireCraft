@@ -686,6 +686,8 @@ pub struct FireCraft {
     pub preview_draft_scale: f32,
     pub show_shortcuts_dialog: bool,
     pub shortcuts_filter: String,
+    /// Per-verb rebinding applied before the default shortcut table.
+    pub shortcut_overrides: crate::layout::shortcuts::ShortcutOverrides,
     pub show_html_setup_dialog: bool,
     pub show_page_setup_dialog: bool,
     pub html_setup: crate::formats::HtmlExportOptions,
@@ -947,6 +949,7 @@ impl FireCraft {
             preview_draft_scale: 100.0,
             show_shortcuts_dialog: false,
             shortcuts_filter: String::new(),
+            shortcut_overrides: Default::default(),
             show_html_setup_dialog: false,
             show_page_setup_dialog: false,
             html_setup: crate::formats::HtmlExportOptions::default(),
