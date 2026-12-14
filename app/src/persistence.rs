@@ -558,6 +558,10 @@ mod tests {
         app.show_grid = true;
         app.panel_groups[0].tabs = vec![crate::app::PanelId::Layers, crate::app::PanelId::Pages];
         app.panel_groups[0].active_tab = 1;
+        let (_, verb, default) = crate::layout::shortcuts::rebindable_shortcuts()[0].clone();
+        let rebound = crate::layout::shortcuts::KeyCombo::new(egui::Key::U, true, true, false);
+        app.shortcut_overrides
+            .rebind(verb.clone(), default, rebound);
 
         let (json, skipped) = serialize_snapshot(&app);
         assert!(!skipped);
@@ -575,6 +579,12 @@ mod tests {
         assert_eq!(restored.panel_groups[0].tabs.len(), 2);
         assert_eq!(restored.panel_groups[0].active_tab, 1);
         assert_eq!(restored.sessions.len(), app.sessions.len());
+        assert_eq!(
+            restored.shortcut_overrides.claim(rebound),
+            Some(Some(verb)),
+            "the rebound shortcut survives a reload"
+        );
+        assert_eq!(restored.shortcut_overrides.claim(default), Some(None));
         std::fs::remove_file(&path).ok();
     }
 
