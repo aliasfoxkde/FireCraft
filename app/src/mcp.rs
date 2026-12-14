@@ -60,18 +60,29 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("edit.cut", "Cut selection to clipboard (Ctrl+X)"),
     ("edit.copy", "Copy selection to clipboard (Ctrl+C)"),
     ("edit.paste", "Paste clipboard onto active layer (Ctrl+V)"),
-    ("edit.duplicate", "Duplicate selection (Ctrl+D)"),
+    ("edit.duplicate", "Duplicate selection (Ctrl+Alt+D)"),
     ("edit.clone", "Clone selection in place (Ctrl+Shift+D)"),
     ("edit.delete", "Delete selected object(s) (Del)"),
     (
         "edit.selectAll",
         "Select all objects on active layer (Ctrl+A)",
     ),
-    ("edit.deselect", "Clear selection (Ctrl+Shift+D)"),
+    ("edit.deselect", "Clear selection (Ctrl+D or Escape)"),
     (
         "object.group",
         "Group selected objects into a single compound object (Ctrl+G)",
     ),
+    (
+        "object.groupAsMask",
+        "Group selection as a mask group (top object masks the rest)",
+    ),
+    ("object.skewHorizontal", "Skew selection horizontally 15°"),
+    ("object.skewVertical", "Skew selection vertically 15°"),
+    (
+        "text.attachToPath",
+        "Attach selected text to the selected path",
+    ),
+    ("text.detachFromPath", "Detach selected text from its path"),
     (
         "object.ungroup",
         "Ungroup selected group into individual objects (Ctrl+Shift+G)",
@@ -130,6 +141,8 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
     ("filter.outerGlow", "Add Live Filter: Outer Glow"),
     ("filter.innerBevel", "Add Live Filter: Inner Bevel"),
     ("filter.gaussianBlur", "Add Live Filter: Gaussian Blur"),
+    ("filter.levels", "Add Live Filter: Levels"),
+    ("filter.curves", "Add Live Filter: Curves"),
     ("filter.brighten", "Adjust Color: Brightness +"),
     ("filter.darken", "Adjust Color: Darken -"),
     ("filter.invert", "Adjust Color: Invert Colors"),
@@ -142,7 +155,10 @@ pub const COMMAND_CATALOG: &[(&str, &str)] = &[
         "web.copyCss",
         "Generate and copy CSS3 properties for selection",
     ),
-    ("view.fitInWindow", "Zoom to fit page in viewport (Ctrl+0)"),
+    (
+        "view.fitInWindow",
+        "Zoom to fit page in viewport (Ctrl+Alt+0)",
+    ),
     ("view.zoom100", "Set magnification to 100%"),
     ("view.toggleGrid", "Toggle document grid overlay"),
     ("view.toggleGuides", "Toggle cyan guides overlay"),
@@ -599,9 +615,45 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             });
             Ok(app.status.clone())
         }
+        "object.groupAsMask" => {
+            app.group_selected_as_mask();
+            Ok(app.status.clone())
+        }
+        "object.skewHorizontal" => {
+            app.skew_selected(true, 15.0);
+            Ok(app.status.clone())
+        }
+        "object.skewVertical" => {
+            app.skew_selected(false, 15.0);
+            Ok(app.status.clone())
+        }
+        "text.attachToPath" => {
+            app.attach_selected_text_to_path();
+            Ok(app.status.clone())
+        }
+        "text.detachFromPath" => {
+            app.detach_selected_text_from_path();
+            Ok(app.status.clone())
+        }
         "filter.gaussianBlur" => {
             app.add_live_effect(LiveEffect::GaussianBlur {
                 radius: 4.0,
+                enabled: true,
+            });
+            Ok(app.status.clone())
+        }
+        "filter.levels" => {
+            app.add_live_effect(LiveEffect::Levels {
+                black: 0.0,
+                white: 255.0,
+                gamma: 1.0,
+                enabled: true,
+            });
+            Ok(app.status.clone())
+        }
+        "filter.curves" => {
+            app.add_live_effect(LiveEffect::Curves {
+                points: vec![(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)],
                 enabled: true,
             });
             Ok(app.status.clone())
@@ -999,45 +1051,34 @@ fn tool_err(id: &str, text: &str) -> String {
 }
 
 fn extract_json_id(json: &str) -> String {
-    if let Some(pos) = json.find("\"id\"") {
-        let rest = &json[pos + 4..];
-        if let Some(colon) = rest.find(':') {
-            let val = rest[colon + 1..].trim_start();
-            if let Some(stripped) = val.strip_prefix('"') {
-                if let Some(end) = stripped.find('"') {
-                    return format!("\"{}\"", &stripped[..end]);
-                }
-            } else {
-                let digits: String = val
-                    .chars()
-                    .take_while(|c| c.is_ascii_digit() || *c == '-')
-                    .collect();
-                if !digits.is_empty() {
-                    return digits;
-                }
-            }
-        }
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
+        return "null".to_string();
+    };
+    match value.get("id") {
+        Some(serde_json::Value::String(s)) => serde_json::Value::String(s.clone()).to_string(),
+        Some(id @ serde_json::Value::Number(_)) => id.to_string(),
+        _ => "null".to_string(),
     }
-    "null".to_string()
+}
+
+/// First string value for `key` anywhere in the JSON tree - the same reach as
+/// the old flat scanner, but escape- and nesting-correct because serde parses it.
+fn find_json_str(value: &serde_json::Value, key: &str) -> Option<String> {
+    match value {
+        serde_json::Value::Object(map) => {
+            if let Some(found) = map.get(key).and_then(|v| v.as_str()) {
+                return Some(found.to_string());
+            }
+            map.values().find_map(|v| find_json_str(v, key))
+        }
+        serde_json::Value::Array(items) => items.iter().find_map(|v| find_json_str(v, key)),
+        _ => None,
+    }
 }
 
 pub fn extract_json_str(json: &str, key: &str) -> Option<String> {
-    let pattern = format!("\"{key}\"");
-    let mut search_from = 0;
-    while let Some(pos) = json[search_from..].find(&pattern) {
-        let abs = search_from + pos + pattern.len();
-        let rest = json[abs..].trim_start();
-        if let Some(after_colon) = rest.strip_prefix(':') {
-            let val = after_colon.trim_start();
-            if let Some(inner) = val.strip_prefix('"')
-                && let Some(end) = inner.find('"')
-            {
-                return Some(inner[..end].to_string());
-            }
-        }
-        search_from = abs;
-    }
-    None
+    let value: serde_json::Value = serde_json::from_str(json).ok()?;
+    find_json_str(&value, key)
 }
 
 /// Run the headless CLI or MCP stdio loop when a CLI subcommand is passed on the command line.
@@ -1230,6 +1271,26 @@ pub fn try_run_cli(args: &[String]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn json_helpers_handle_nested_and_escaped_values() {
+        let json = r#"{"jsonrpc":"2.0","id":7,"params":{"name":"apply","arguments":{"command":"export","path":"C:\\tmp\\a.png"}}}"#;
+        assert_eq!(extract_json_id(json), "7");
+        assert_eq!(extract_json_str(json, "name").as_deref(), Some("apply"));
+        assert_eq!(extract_json_str(json, "command").as_deref(), Some("export"));
+        assert_eq!(
+            extract_json_str(json, "path").as_deref(),
+            Some(r"C:\tmp\a.png")
+        );
+        // Escaped quotes used to break the flat scanner.
+        let escaped = r#"{"method":"x","params":{"text":"say \"hi\""}}"#;
+        assert_eq!(
+            extract_json_str(escaped, "text").as_deref(),
+            Some("say \"hi\"")
+        );
+        assert_eq!(extract_json_id(r#"{"id":"abc"}"#), "\"abc\"");
+        assert_eq!(extract_json_id("not json"), "null");
+    }
 
     #[test]
     fn mcp_jsonrpc_initialize_tools_and_apply() {

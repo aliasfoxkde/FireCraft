@@ -129,3 +129,78 @@ unsafe fn new_link(
     }
     Ok(link)
 }
+
+/// Shows the native Windows Open dialog. `Ok(None)` means the user cancelled.
+///
+/// The in-app file browser stays the cross-platform fallback (and is required on the
+/// web), but on Windows File > Open should use the shell dialog: it has the places
+/// bar, remembers the last folder, and handles UNC/network paths that the built-in
+/// browser mishandles (issue #249).
+#[cfg_attr(test, allow(dead_code))]
+pub fn open_file_dialog(title: &str) -> Result<Option<PathBuf>, String> {
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    let dialog: windows::Win32::UI::Shell::IFileOpenDialog = unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        CoCreateInstance(
+            &windows::Win32::UI::Shell::FileOpenDialog,
+            None,
+            CLSCTX_INPROC_SERVER,
+        )
+        .map_err(|e| format!("Could not create the Windows Open dialog: {e}"))?
+    };
+    unsafe {
+        let mut options = dialog
+            .GetOptions()
+            .map_err(|e| format!("Could not configure the Windows Open dialog: {e}"))?;
+        options |= windows::Win32::UI::Shell::FOS_FORCEFILESYSTEM
+            | windows::Win32::UI::Shell::FOS_FILEMUSTEXIST
+            | windows::Win32::UI::Shell::FOS_PATHMUSTEXIST;
+        dialog
+            .SetOptions(options)
+            .map_err(|e| format!("Could not configure the Windows Open dialog: {e}"))?;
+        let title_wide = wide(title);
+        dialog
+            .SetTitle(windows::core::PCWSTR(title_wide.as_ptr()))
+            .map_err(|e| format!("Could not configure the Windows Open dialog: {e}"))?;
+
+        let supported_name = wide("All supported files");
+        let supported_spec =
+            wide("*.fw.png;*.png;*.jpg;*.jpeg;*.gif;*.webp;*.tiff;*.bmp;*.ico;*.svg;*.json");
+        let all_name = wide("All files");
+        let all_spec = wide("*.*");
+        let filters = [
+            windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC {
+                pszName: windows::core::PCWSTR(supported_name.as_ptr()),
+                pszSpec: windows::core::PCWSTR(supported_spec.as_ptr()),
+            },
+            windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC {
+                pszName: windows::core::PCWSTR(all_name.as_ptr()),
+                pszSpec: windows::core::PCWSTR(all_spec.as_ptr()),
+            },
+        ];
+        dialog
+            .SetFileTypes(&filters)
+            .map_err(|e| format!("Could not configure the Windows Open dialog: {e}"))?;
+
+        match dialog.Show(None) {
+            Ok(()) => {}
+            // HRESULT_FROM_WIN32(ERROR_CANCELLED): the user closed the dialog.
+            Err(e) if e.code().0 == 0x8007_04C7u32 as i32 => return Ok(None),
+            Err(e) => return Err(format!("The Windows Open dialog failed: {e}")),
+        }
+
+        let item = dialog
+            .GetResult()
+            .map_err(|e| format!("Could not read the chosen file: {e}"))?;
+        let name = item
+            .GetDisplayName(windows::Win32::UI::Shell::SIGDN_FILESYSPATH)
+            .map_err(|e| format!("Could not read the chosen file path: {e}"))?;
+        let path = name
+            .to_string()
+            .map_err(|e| format!("Could not decode the chosen file path: {e}"))?;
+        Ok(Some(PathBuf::from(path)))
+    }
+}

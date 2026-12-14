@@ -213,3 +213,65 @@ fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
     );
     app.on_pointer_up(Vec2::new(317.0, 63.0), false);
 }
+
+#[test]
+fn smart_snapping_targets_real_outline_midpoints_of_odd_shapes() {
+    let mut app = FireCraft::new(None);
+    *app.doc_mut() = Document::new(400.0, 300.0);
+    app.selected_layer = 0;
+    app.snap_to_objects = true;
+    app.snap_to_guides = false;
+    app.snap_to_grid = false;
+    app.snap_to_canvas_center = false;
+
+    let page = app.doc_mut().page_mut();
+    page.layers.push(Layer::new("Overlay"));
+    let center = Vec2::new(300.0, 60.0);
+    let radius = 40.0_f32;
+    let vertices = Obj::polygon_vertices(center, radius, 4, 1.0, 0.0);
+    page.layers[1].objects.push(Obj::new(
+        Shape::Polygon {
+            center,
+            radius,
+            sides: 4,
+            star_inner: 1.0,
+            angle_rad: 0.0,
+        },
+        Some(Color32::from_rgb(80, 120, 220)),
+        None,
+    ));
+    // Midpoint of the first outline edge: not on any bounding-box edge or centre.
+    let midpoint = (vertices[0] + vertices[1]) * 0.5;
+    page.layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(100.0, 130.0),
+            max: Vec2::new(140.0, 170.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(240, 90, 60)),
+        None,
+    ));
+    let obj_idx = page.layers[0].objects.len() - 1;
+    app.select_single(Some(obj_idx));
+    app.tool = Tool::Select;
+
+    // Drag the rect so its top-left lands 3 px from the outline midpoint.
+    let pointer_start = Vec2::new(120.0, 150.0);
+    let target_lo = midpoint + Vec2::new(3.0, -3.0);
+    let pointer_end = pointer_start + (target_lo - Vec2::new(100.0, 130.0));
+    app.on_pointer_down(pointer_start, Vec2::ZERO, false, false, false);
+    app.on_pointer_drag(pointer_end, false);
+    let (a, _b) = app.doc().page().layers[0].objects[obj_idx]
+        .bounds()
+        .expect("moved bounds");
+    assert!(
+        (a.x - midpoint.x).abs() < 0.01,
+        "expected x snap to midpoint {midpoint:?}, got {a:?}"
+    );
+    assert!(
+        (a.y - midpoint.y).abs() < 0.01,
+        "expected y snap to midpoint {midpoint:?}, got {a:?}"
+    );
+    app.on_pointer_up(pointer_end, false);
+}

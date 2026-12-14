@@ -23,6 +23,7 @@ fn pen_builds_a_path_from_clicks_and_commits_it() {
 #[test]
 fn pen_anchors_snap_to_grid_and_guides() {
     let mut app = FireCraft::new(None);
+    app.doc_mut().zoom = 1.0;
     app.set_tool(Tool::Path);
     app.snap_to_guides = false;
     app.snap_to_grid = true;

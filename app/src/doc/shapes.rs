@@ -498,10 +498,19 @@ pub enum Shape {
         symbol_id: usize,
         at: Vec2,
         scale: Vec2,
+        /// Stored native size of the symbol definition (union of its object
+        /// bounds at placement time). Older files predate this field and
+        /// default to the historical 64×64 placeholder box.
+        #[serde(default = "default_symbol_instance_size")]
+        size: Vec2,
     },
     Group {
         children: Vec<Obj>,
     },
+}
+
+fn default_symbol_instance_size() -> Vec2 {
+    Vec2::splat(64.0)
 }
 
 /// Geometry shape used by a web hotspot overlay.

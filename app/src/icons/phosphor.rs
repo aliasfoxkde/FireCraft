@@ -1,3 +1,6 @@
+//! Phosphor Regular icon-font glyph mapping for consistent, crisp iconography
+//! across the tools rail, main toolbar, and panels.
+
 use super::Icon;
 
 pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
@@ -7,18 +10,21 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::Save => "\u{E248}",
         Icon::Import => "\u{E20C}",
         Icon::Export => "\u{E4C0}",
+        // No printer glyph in the bundled subset: fall through to draw_legacy.
+        Icon::Print => return None,
         Icon::Cut => "\u{EAE0}",
         Icon::Copy => "\u{E1CA}",
         Icon::Paste => "\u{E196}",
         Icon::Duplicate | Icon::Group => "\u{E466}",
-        Icon::Ungroup => "\u{ED3C}",
         Icon::Undo => "\u{E038}",
         Icon::Redo => "\u{E036}",
         Icon::Select => "\u{E1DC}",
         Icon::Subselect | Icon::Hotspot => "\u{E7C8}",
         Icon::Scale => "\u{E0A2}",
         Icon::Marquee => "\u{E69A}",
-        Icon::Lasso => "\u{E746}",
+        // Custom vector Lasso / PolygonLasso loops read much more clearly than
+        // Phosphor's square selection glyph.
+        Icon::Lasso | Icon::PolygonLasso => return None,
         Icon::Wand => "\u{E6B6}",
         Icon::Crop | Icon::Slice => "\u{E1D4}",
         Icon::Hand => "\u{E298}",
@@ -61,9 +67,13 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::StatePause => "\u{E39E}",
         Icon::StateNext => "\u{E13A}",
         Icon::StateLast => "\u{E5A6}",
+        Icon::StateStop => return None,
         Icon::Swap => "\u{E83C}",
         Icon::SquareHalf => "\u{E462}",
         Icon::DropSlash => "\u{E954}",
         Icon::CornersOut => "\u{E1D0}",
+        Icon::AiChat => "\u{E176}",
+        Icon::AiMemory => "\u{E610}",
+        Icon::AiImage => "\u{E2C2}",
     })
 }

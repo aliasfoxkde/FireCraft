@@ -4,7 +4,16 @@ use super::*;
 
 impl FireCraft {
     pub fn push_undo(&mut self, label: &str) {
-        self.session_mut().push_undo(label);
+        // One undo step per call. Coalescing drag frames by label alone merged
+        // separate gestures (a second move never recorded its own start state,
+        // so undo jumped back to an older position) - correctness first.
+        self.session_mut().push_undo_coalesced(label, false);
+    }
+
+    /// Records an undo step that captures the whole page list - use it for
+    /// structural page edits (add, delete, duplicate).
+    pub fn push_undo_all_pages(&mut self, label: &str) {
+        self.session_mut().push_undo_all_pages(label);
     }
 
     pub fn undo_action(&mut self) {
@@ -276,15 +285,23 @@ impl FireCraft {
     }
 
     pub fn check_spelling(&mut self) {
+        // Honest state: this build ships no dictionary and the Windows
+        // spell-check API would need new native COM interop (forbidden
+        // here), so we cannot actually proof text yet. Report the scan
+        // result without claiming words were verified.
         let mut text_objects = 0usize;
+        let mut words = 0usize;
         for layer in &self.doc().page().layers {
             for obj in &layer.objects {
-                if matches!(obj.kind, Shape::Text { .. }) {
+                if let Shape::Text { text, .. } = &obj.kind {
                     text_objects += 1;
+                    words += text.split_whitespace().count();
                 }
             }
         }
-        self.status = format!("Spelling check complete: {text_objects} text object(s) verified");
+        self.status = format!(
+            "Spell check unavailable (no dictionary in this build): scanned {words} word(s) in {text_objects} text object(s)"
+        );
     }
 
     fn extract_bitmap_selection_obj(&self, sel: &BitmapSelection) -> Option<Obj> {
@@ -359,7 +376,7 @@ impl FireCraft {
         Some(cropped)
     }
 
-    fn clear_bitmap_selection_pixels(&mut self, undo_label: &str) -> bool {
+    pub(crate) fn clear_bitmap_selection_pixels(&mut self, undo_label: &str) -> bool {
         let Some(sel) = self.bitmap_selection.take() else {
             return false;
         };
@@ -413,7 +430,10 @@ impl FireCraft {
         hash
     }
 
-    fn copied_objects_to_rgba(copied: &[Obj]) -> Option<(u32, u32, Vec<u8>)> {
+    fn copied_objects_to_rgba(
+        copied: &[Obj],
+        symbols: &[crate::doc::SymbolDef],
+    ) -> Option<(u32, u32, Vec<u8>)> {
         if copied.len() == 1
             && let Shape::Bitmap {
                 pixels, pixel_size, ..
@@ -438,7 +458,7 @@ impl FireCraft {
         if !lo.x.is_finite() || !hi.x.is_finite() {
             return None;
         }
-        let img = crate::formats::rasterize_selection(copied, lo, hi);
+        let img = crate::formats::rasterize_selection(copied, lo, hi, symbols);
         let (w, h) = img.dimensions();
         if w == 0 || h == 0 {
             return None;
@@ -504,7 +524,9 @@ impl FireCraft {
         self.clipboard_set = copied;
         self.clipboard_image_hash = None;
 
-        if let Some((w, h, rgba)) = Self::copied_objects_to_rgba(&self.clipboard_set) {
+        if let Some((w, h, rgba)) =
+            Self::copied_objects_to_rgba(&self.clipboard_set, &self.doc().symbols)
+        {
             self.clipboard_image_hash = Some((w, h, Self::fnv1a_rgba_hash(w, h, &rgba)));
             // Tests and headless CI must not open an OS clipboard connection (X11 clipboard
             // ownership can block indefinitely without a display server).
@@ -736,6 +758,34 @@ impl FireCraft {
         self.textures.clear();
         self.show_welcome = false;
         self.status = format!("Pasted bitmap image ({width:.0}×{height:.0} px) from clipboard");
+    }
+
+    /// Snapshots the whole selection (objects, layers, path nodes, bitmap marquee).
+    pub fn save_selection(&mut self) {
+        self.saved_selection = Some(SavedSelection {
+            selected: self.selected,
+            selected_set: self.selected_set.clone(),
+            selected_layer: self.selected_layer,
+            selected_extra_layers: self.selected_extra_layers.clone(),
+            selected_path_nodes: self.selected_path_nodes.clone(),
+            bitmap_selection: self.bitmap_selection.clone(),
+        });
+        self.status = "Selection saved".to_string();
+    }
+
+    /// Restores the selection saved by [`Self::save_selection`].
+    pub fn restore_selection(&mut self) {
+        let Some(saved) = self.saved_selection.clone() else {
+            self.status = "No saved selection to restore".to_string();
+            return;
+        };
+        self.selected = saved.selected;
+        self.selected_set = saved.selected_set;
+        self.selected_layer = saved.selected_layer;
+        self.selected_extra_layers = saved.selected_extra_layers;
+        self.selected_path_nodes = saved.selected_path_nodes;
+        self.bitmap_selection = saved.bitmap_selection;
+        self.status = "Selection restored".to_string();
     }
 
     pub fn select_all(&mut self) {
@@ -977,6 +1027,227 @@ impl FireCraft {
         page.sync_state();
         self.doc_mut().dirty = true;
         self.status = "Pasted Fill, Stroke, Opacity & Live Filters".to_string();
+    }
+
+    /// Edit > Copy as Vectors: copies the selection as standalone SVG markup
+    /// (the same exporter used for SVG file export, selection only).
+    pub fn copy_selected_as_vectors(&mut self) {
+        let mut indices = self.selected_set.clone();
+        if let Some(s) = self.selected
+            && !indices.contains(&s)
+        {
+            indices.push(s);
+        }
+        indices.sort_unstable();
+        indices.dedup();
+        if indices.is_empty() {
+            self.status = "Select an object first to Copy as Vectors".to_string();
+            return;
+        }
+        let layer = self.selected_layer;
+        let mut temp = self.doc().clone();
+        if let Some(l) = temp.page_mut().layers.get_mut(layer) {
+            let keep: Vec<usize> = indices.clone();
+            let mut objs: Vec<crate::doc::Obj> = Vec::new();
+            for (i, o) in l.objects.iter().enumerate() {
+                if keep.contains(&i) {
+                    objs.push(o.clone());
+                }
+            }
+            l.objects = objs;
+        }
+        let svg = crate::formats::export_svg(&temp);
+        self.ctx.copy_text(svg);
+        self.status = format!("Copied {} object(s) as SVG vectors", indices.len());
+    }
+
+    /// Edit > Paste Inside / Paste as Mask: pastes the internal clipboard as
+    /// a mask group clipped by a copy of the selected object (the mask sits
+    /// on top, per MaskGroup semantics), replacing the original selection.
+    pub fn paste_clipboard_into_selection(&mut self, as_mask: bool) {
+        let mut clip = self.clipboard_set.clone();
+        if clip.is_empty()
+            && let Some(single) = self.clipboard.clone()
+        {
+            clip.push(single);
+        }
+        if clip.is_empty() {
+            self.status = "Copy an object first (Ctrl+C), then Paste Inside/Mask".to_string();
+            return;
+        }
+        let Some(sel_idx) = self.selected else {
+            self.status = "Select the object to paste inside/mask first".to_string();
+            return;
+        };
+        let layer = self.selected_layer;
+        let Some(mask_obj) = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(sel_idx))
+            .cloned()
+        else {
+            return;
+        };
+        self.push_undo(if as_mask {
+            "Paste as Mask"
+        } else {
+            "Paste Inside"
+        });
+        let mut children = clip;
+        children.push(mask_obj);
+        let mut grp = Obj::new(Shape::Group { children }, None, None);
+        grp.name = if as_mask {
+            "Pasted as Mask".to_string()
+        } else {
+            "Pasted Inside".to_string()
+        };
+        grp.effects.push(LiveEffect::MaskGroup {
+            enabled: true,
+            luminance: false,
+            invert: false,
+        });
+        let page = self.doc_mut().page_mut();
+        if let Some(l) = page.layers.get_mut(layer) {
+            if sel_idx < l.objects.len() {
+                l.objects.remove(sel_idx);
+            }
+            l.objects.push(grp);
+        }
+        page.sync_state();
+        let new_idx = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .map_or(0, |l| l.objects.len().saturating_sub(1));
+        self.select_single(Some(new_idx));
+        self.doc_mut().dirty = true;
+        self.status = if as_mask {
+            "Pasted clipboard as mask group".to_string()
+        } else {
+            "Pasted clipboard inside selection (mask group)".to_string()
+        };
+    }
+
+    /// Edit > Crop Selected Bitmap: crops the bitmap holding the current
+    /// bitmap selection down to the selection bounds.
+    pub fn crop_selected_bitmap(&mut self) {
+        let Some(sel) = self.bitmap_selection.clone() else {
+            self.status = "Make a bitmap selection first (Marquee tool)".to_string();
+            return;
+        };
+        let bounds = match &sel.outline {
+            BitmapSelectionOutline::PixelBounds { min, max }
+            | BitmapSelectionOutline::Rect { min, max }
+            | BitmapSelectionOutline::Oval { min, max } => (*min, *max),
+            BitmapSelectionOutline::Lasso(_) => {
+                // Lasso: fall back to the mask's tight pixel bounds.
+                let (mut lo, mut hi) = (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY));
+                let mw = sel.width.max(1);
+                for (i, m) in sel.mask.iter().enumerate() {
+                    if *m {
+                        lo.x = lo.x.min((i % mw) as f32);
+                        lo.y = lo.y.min((i / mw) as f32);
+                        hi.x = hi.x.max((i % mw) as f32);
+                        hi.y = hi.y.max((i / mw) as f32);
+                    }
+                }
+                if !lo.x.is_finite() {
+                    self.status = "Bitmap selection is empty".to_string();
+                    return;
+                }
+                // Mask pixels are bitmap pixels; convert via stored outline
+                // of the owning bitmap at crop time below using pixel units.
+                (lo, hi + Vec2::ONE)
+            }
+        };
+        let layer = sel.layer;
+        let Some(obj) = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(sel.object))
+            .cloned()
+        else {
+            self.status = "Bitmap selection target is gone".to_string();
+            return;
+        };
+        let Shape::Bitmap {
+            pixels,
+            at: min,
+            size,
+            pixel_size,
+            ..
+        } = &obj.kind
+        else {
+            self.status = "Bitmap selection target is not a bitmap".to_string();
+            return;
+        };
+        let is_lasso = matches!(sel.outline, BitmapSelectionOutline::Lasso(_));
+        let pw = (pixel_size.x.round() as usize).max(1);
+        let ph = (pixel_size.y.round() as usize).max(1);
+        if pixels.len() < pw * ph * 4 {
+            self.status = "Bitmap pixel data is incomplete".to_string();
+            return;
+        }
+        let scale = Vec2::new(size.x / pw as f32, size.y / ph as f32);
+        let (px0, py0, px1, py1) = if is_lasso {
+            (
+                bounds.0.x as i32,
+                bounds.0.y as i32,
+                bounds.1.x as i32,
+                bounds.1.y as i32,
+            )
+        } else {
+            (
+                ((bounds.0.x - min.x) / scale.x.max(f32::EPSILON)).floor() as i32,
+                ((bounds.0.y - min.y) / scale.y.max(f32::EPSILON)).floor() as i32,
+                ((bounds.1.x - min.x) / scale.x.max(f32::EPSILON)).ceil() as i32,
+                ((bounds.1.y - min.y) / scale.y.max(f32::EPSILON)).ceil() as i32,
+            )
+        };
+        let x0 = px0.clamp(0, pw as i32) as usize;
+        let y0 = py0.clamp(0, ph as i32) as usize;
+        let x1 = px1.clamp(0, pw as i32) as usize;
+        let y1 = py1.clamp(0, ph as i32) as usize;
+        if x1 <= x0 || y1 <= y0 {
+            self.status = "Selection does not intersect the bitmap".to_string();
+            return;
+        }
+        self.push_undo("Crop Selected Bitmap");
+        let mut out = vec![0u8; (x1 - x0) * (y1 - y0) * 4];
+        for y in y0..y1 {
+            let src_off = ((y * pw) + x0) * 4;
+            let dst_off = ((y - y0) * (x1 - x0)) * 4;
+            out[dst_off..dst_off + (x1 - x0) * 4]
+                .copy_from_slice(&pixels[src_off..src_off + (x1 - x0) * 4]);
+        }
+        if let Some(o) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(sel.object))
+            && let Shape::Bitmap {
+                pixels: p,
+                at: mn,
+                size: sz,
+                pixel_size: ps,
+                ..
+            } = &mut o.kind
+        {
+            *p = out.into();
+            *mn += Vec2::new(x0 as f32 * scale.x, y0 as f32 * scale.y);
+            *sz = Vec2::new((x1 - x0) as f32 * scale.x, (y1 - y0) as f32 * scale.y);
+            *ps = Vec2::new((x1 - x0) as f32, (y1 - y0) as f32);
+        }
+        self.bitmap_selection = None;
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.status = "Cropped bitmap to selection".to_string();
     }
 }
 
@@ -1254,7 +1525,7 @@ mod tests {
         app.check_spelling();
         assert_eq!(
             app.status,
-            "Spelling check complete: 0 text object(s) verified"
+            "Spell check unavailable (no dictionary in this build): scanned 0 word(s) in 0 text object(s)"
         );
         app.selected = None;
         app.selected_set.clear();
@@ -1410,7 +1681,9 @@ mod tests {
         assert!(app.clipboard_image_hash.is_some());
 
         // Matching RGBA clipboard payload restores rich internal vector object instead of rasterizing.
-        let (w, h, rgba) = FireCraft::copied_objects_to_rgba(&app.clipboard_set).expect("rgba");
+        let (w, h, rgba) =
+            FireCraft::copied_objects_to_rgba(&app.clipboard_set, &app.doc().symbols)
+                .expect("rgba");
         let matching = image::RgbaImage::from_raw(w, h, rgba).expect("rgba image");
         let mut png_bytes = Vec::new();
         matching

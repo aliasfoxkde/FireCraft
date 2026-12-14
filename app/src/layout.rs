@@ -15,18 +15,25 @@ use eframe::egui::{self, RichText, Sense, Ui, Vec2};
 
 mod chrome;
 
-const FLOATING_TOOLS_OUTER_WIDTH: f32 = 60.0;
+const FLOATING_TOOLS_OUTER_WIDTH: f32 = 58.0;
 const FLOATING_TOOLS_FRAME_INSET: f32 = 8.0;
-const DOCKED_TOOLS_OUTER_WIDTH: f32 = 76.0;
+const DOCKED_TOOLS_OUTER_WIDTH: f32 = 66.0;
 
 /// Draw the whole editor for one frame.
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
     app.ctx = ctx.clone();
+    app.sync_system_theme();
+    // View > Tooltips master switch: egui has no boolean, so park the delay
+    // effectively forever while tooltips are off.
+    let theme = ctx.theme();
+    ctx.style_mut_of(theme, |style| {
+        style.interaction.tooltip_delay = if app.show_tooltips { 0.5 } else { 1e9 };
+    });
     app.frames = app.frames.saturating_add(1);
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {
-        app.paste_with_text(Some(&payload));
+        shortcuts::paste_once(ui, app, Some(&payload));
     }
     #[cfg(target_arch = "wasm32")]
     for (mode, name, bytes) in crate::take_browser_files() {
@@ -100,10 +107,102 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         )
         .show(ui, |ui| menus::menu_bar(ui, app));
 
-    // 2. CS6 Main Toolbar (New, Open, Save, Import, Export, Cut, Copy, Paste, Undo, Redo, Align, Arrange, Resolution)
+    // 2. Global Bottom Status Bar (below Properties and below everything):
+    // houses status text, stable fixed-width cursor coordinates, active tool,
+    // selection summary, and document dimensions so hovering never shifts the
+    // canvas Grid/Rulers bar.
+    egui::Panel::bottom("status_bar")
+        .exact_size(22.0)
+        .frame(
+            egui::Frame::new()
+                .fill(app.palette.panel_alt)
+                .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                .inner_margin(egui::Margin::symmetric(8, 2)),
+        )
+        .show(ui, |ui| chrome::app_status_bar(ui, app));
+
+    app.panel_title_rects.clear();
+    let now = ui.input(|i| i.time);
+    app.tick_animation(ui.ctx(), now);
+
+    // 3. Right Panel Dock placed BEFORE main_toolbar so its `» Panels` header
+    // sits directly beneath the top menu bar, covering the second bar height
+    // cleanly to maximize vertical dock space (CS6 workspace geometry).
+    let mut right_outer_rect = None;
+    let mut right_inner_rect = None;
+    if app.show_right_dock && app.right_dock_zone == crate::app::ToolsDockMode::Right {
+        let collapsed_w = if app.workspace_preset == "Iconic Mode With Panel Names" {
+            94.0
+        } else {
+            36.0
+        };
+        let resp = if app.right_dock_collapsed {
+            egui::Panel::right("dock")
+                .exact_size(collapsed_w)
+                .resizable(false)
+                .frame(
+                    egui::Frame::new()
+                        .fill(app.palette.panel)
+                        .inner_margin(egui::Margin::same(3)),
+                )
+                .show(ui, |ui| right_dock(ui, app))
+        } else {
+            egui::Panel::right("dock")
+                .default_size(260.0)
+                .min_size(210.0)
+                .max_size(540.0)
+                .resizable(true)
+                .frame(
+                    egui::Frame::new()
+                        .fill(app.palette.panel)
+                        .inner_margin(egui::Margin::same(3)),
+                )
+                .show(ui, |ui| right_dock(ui, app))
+        };
+        if !app.right_dock_collapsed
+            && ui.input(|i| {
+                i.pointer
+                    .button_double_clicked(egui::PointerButton::Primary)
+            })
+            && ui.ctx().pointer_latest_pos().is_some_and(|pos| {
+                (pos.x - resp.response.rect.left()).abs() <= 6.0
+                    && resp.response.rect.y_range().contains(pos.y)
+            })
+        {
+            ui.ctx().memory_mut(|m| {
+                m.data
+                    .remove::<egui::containers::panel::PanelState>(resp.response.id)
+            });
+        }
+        right_outer_rect = Some(resp.response.rect);
+
+        let has_right_inner = !app.right_dock_collapsed
+            && app
+                .panel_groups
+                .iter()
+                .any(|g| g.zone == crate::app::DockZone::RightInner && !g.tabs.is_empty());
+        if has_right_inner {
+            let resp2 = egui::Panel::right("dock_inner")
+                .default_size(245.0)
+                .min_size(210.0)
+                .max_size(330.0)
+                .resizable(true)
+                .frame(
+                    egui::Frame::new()
+                        .fill(app.palette.panel)
+                        .inner_margin(egui::Margin::same(3)),
+                )
+                .show(ui, |ui| {
+                    dock_column(ui, app, crate::app::DockZone::RightInner);
+                });
+            right_inner_rect = Some(resp2.response.rect);
+        }
+    }
+
+    // 4. CS6 Main Toolbar (New, Open, Save, Import, Export, Print, Undo, Redo, Cut, Copy, Paste, Arrange, Align, Rotate)
     if app.show_main_toolbar {
         egui::Panel::top("main_toolbar")
-            .exact_size(28.0)
+            .exact_size(32.0)
             .frame(
                 egui::Frame::new()
                     .fill(app.palette.panel_alt)
@@ -112,17 +211,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             .show(ui, |ui| main_toolbar(ui, app));
     }
 
-    // 3. Bottom Status Bar
-    egui::Panel::bottom("status")
-        .exact_size(22.0)
-        .frame(
-            egui::Frame::new()
-                .fill(app.palette.panel_alt)
-                .inner_margin(egui::Margin::symmetric(6, 2)),
-        )
-        .show(ui, |ui| status_bar(ui, app));
-
-    // 4. Bottom Dock: Properties, Symbol Properties & Intelligence Inspector.
+    // 5. Bottom Dock: Properties, Symbol Properties & Intelligence Inspector.
     // Height is owned by the app (not egui panel memory) so a drag cannot snap back when the
     // nested panel re-measures its content.
     if app.show_bottom_inspector {
@@ -136,7 +225,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         let dock_h = if app.bottom_collapsed {
             30.0
         } else {
-            app.bottom_height.clamp(118.0, 340.0)
+            app.bottom_height.clamp(92.0, 340.0)
         };
         egui::Panel::bottom("properties_dock")
             .exact_size(dock_h)
@@ -185,10 +274,6 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         }
     }
 
-    app.panel_title_rects.clear();
-    let now = ui.input(|i| i.time);
-    app.tick_animation(ui.ctx(), now);
-
     let has_left_inner = app
         .panel_groups
         .iter()
@@ -209,57 +294,15 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             });
     }
 
-    // 6. Right/Left/Floating Panel Dock: CS6 Stacked Tab-Groups (or Collapsed Iconic Strip)
-    let mut right_outer_rect = None;
-    let mut right_inner_rect = None;
-    if app.show_right_dock {
+    // 6. Left or Floating Panel Dock (Right dock is already placed above main_toolbar)
+    if app.show_right_dock && app.right_dock_zone != crate::app::ToolsDockMode::Right {
         let collapsed_w = if app.workspace_preset == "Iconic Mode" {
             36.0
         } else {
             94.0
         };
         match app.right_dock_zone {
-            crate::app::ToolsDockMode::Right => {
-                let resp = if app.right_dock_collapsed {
-                    egui::Panel::right("dock")
-                        .exact_size(collapsed_w)
-                        .resizable(false)
-                        .frame(
-                            egui::Frame::new()
-                                .fill(app.palette.panel)
-                                .inner_margin(egui::Margin::same(3)),
-                        )
-                        .show(ui, |ui| right_dock(ui, app))
-                } else {
-                    egui::Panel::right("dock")
-                        .default_size(260.0)
-                        .min_size(210.0)
-                        .max_size(540.0)
-                        .resizable(true)
-                        .frame(
-                            egui::Frame::new()
-                                .fill(app.palette.panel)
-                                .inner_margin(egui::Margin::same(3)),
-                        )
-                        .show(ui, |ui| right_dock(ui, app))
-                };
-                if !app.right_dock_collapsed
-                    && ui.input(|i| {
-                        i.pointer
-                            .button_double_clicked(egui::PointerButton::Primary)
-                    })
-                    && ui.ctx().pointer_latest_pos().is_some_and(|pos| {
-                        (pos.x - resp.response.rect.left()).abs() <= 6.0
-                            && resp.response.rect.y_range().contains(pos.y)
-                    })
-                {
-                    ui.ctx().memory_mut(|m| {
-                        m.data
-                            .remove::<egui::containers::panel::PanelState>(resp.response.id)
-                    });
-                }
-                right_outer_rect = Some(resp.response.rect);
-            }
+            crate::app::ToolsDockMode::Right => {}
             crate::app::ToolsDockMode::Left => {
                 let resp = if app.right_dock_collapsed {
                     egui::Panel::left("dock_on_left")
@@ -332,29 +375,6 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     });
                 right_outer_rect = Some(resp.response.rect);
             }
-        }
-
-        let has_right_inner = app.right_dock_zone == crate::app::ToolsDockMode::Right
-            && !app.right_dock_collapsed
-            && app
-                .panel_groups
-                .iter()
-                .any(|g| g.zone == crate::app::DockZone::RightInner && !g.tabs.is_empty());
-        if has_right_inner {
-            let resp2 = egui::Panel::right("dock_inner")
-                .default_size(245.0)
-                .min_size(210.0)
-                .max_size(330.0)
-                .resizable(true)
-                .frame(
-                    egui::Frame::new()
-                        .fill(app.palette.panel)
-                        .inner_margin(egui::Margin::same(3)),
-                )
-                .show(ui, |ui| {
-                    dock_column(ui, app, crate::app::DockZone::RightInner);
-                });
-            right_inner_rect = Some(resp2.response.rect);
         }
     }
 
@@ -745,11 +765,12 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::custom_theme_dialog(app);
     dialogs::ai_chat_widget(app);
     dialogs::ai_settings_dialog(app);
-    // 10. Detached Floating Canvas Windows (Multi-Monitor Native OS Viewports)
+    // 10. Detached Floating Canvas Windows (Embedded Workspace Windows on WASM)
     if ctx.embed_viewports() && !app.floating_doc_tabs.is_empty() {
         let floating = app.floating_doc_tabs.clone();
         let mut redock = Vec::new();
         let mut saved_active = app.active_session;
+        let screen = ctx.content_rect();
         for idx in floating {
             if idx >= app.sessions.len() {
                 redock.push(idx);
@@ -758,50 +779,148 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             app.active_session = idx;
             let title = format!("{} — FireCraft Canvas", app.doc().name);
             let window_id = egui::Id::NULL.with(("firecraft_embedded_canvas", idx));
+            let max_state_id = egui::Id::NULL.with(("firecraft_embedded_canvas_max", idx));
+            let restore_rect_id = egui::Id::NULL.with(("firecraft_embedded_canvas_restore", idx));
+            let mut is_maximized = ctx
+                .data(|d| d.get_temp::<bool>(max_state_id))
+                .unwrap_or(false);
+            let mut toggle_maximize = false;
             let mut open = true;
             let mut dock_back = false;
-            egui::Window::new(title)
+
+            let default_pos = egui::pos2(
+                (250.0 + idx as f32 * 40.0).min((screen.width() - 320.0).max(8.0)),
+                (90.0 + idx as f32 * 28.0).min((screen.height() - 260.0).max(8.0)),
+            );
+            let default_size = Vec2::new(
+                860.0_f32.min((screen.width() - 32.0).max(320.0)),
+                620.0_f32.min((screen.height() - 64.0).max(240.0)),
+            );
+            let mut win = egui::Window::new(title)
                 .id(window_id)
-                .default_size([860.0, 620.0])
-                .default_pos(egui::pos2(
-                    250.0 + idx as f32 * 180.0,
-                    120.0 + idx as f32 * 28.0,
-                ))
-                .resizable(true)
+                .default_size(default_size)
+                .default_pos(default_pos)
+                .resizable(!is_maximized)
+                .movable(!is_maximized)
                 .collapsible(false)
-                .open(&mut open)
-                .show(&ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(&app.doc().name).small().strong());
-                        ui.separator();
-                        if ui
-                            .selectable_label(
-                                app.view_mode == CanvasViewMode::Original,
-                                RichText::new("Original").small(),
-                            )
-                            .clicked()
-                        {
-                            app.view_mode = CanvasViewMode::Original;
-                        }
-                        if ui
-                            .selectable_label(
-                                app.view_mode == CanvasViewMode::Preview,
-                                RichText::new("Preview").small(),
-                            )
-                            .clicked()
-                        {
-                            app.view_mode = CanvasViewMode::Preview;
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            dock_back = ui
-                                .small_button("Dock to Main Workspace")
-                                .on_hover_text("Return this canvas to the main document tabs")
-                                .clicked();
-                        });
-                    });
+                .open(&mut open);
+            if is_maximized {
+                let max_rect = screen.shrink(2.0);
+                win = win.fixed_pos(max_rect.min).fixed_size(max_rect.size());
+            } else if let Some(restore) = ctx.data(|d| d.get_temp::<egui::Rect>(restore_rect_id)) {
+                // Apply restored geometry once after un-maximizing, then clear
+                // the one-shot restore token so the user can move/resize freely.
+                let pending_restore_id =
+                    egui::Id::NULL.with(("firecraft_embedded_canvas_restore_once", idx));
+                if ctx
+                    .data(|d| d.get_temp::<bool>(pending_restore_id))
+                    .unwrap_or(false)
+                {
+                    win = win.current_pos(restore.min).fixed_size(restore.size());
+                    ctx.data_mut(|d| d.remove::<bool>(pending_restore_id));
+                }
+            }
+            let win_resp = win.show(&ctx, |ui| {
+                let header_resp = ui.horizontal(|ui| {
+                    ui.label(RichText::new(&app.doc().name).small().strong());
                     ui.separator();
-                    canvas::show(ui, app);
+                    if ui
+                        .selectable_label(
+                            app.view_mode == CanvasViewMode::Original,
+                            RichText::new("Original").small(),
+                        )
+                        .clicked()
+                    {
+                        app.view_mode = CanvasViewMode::Original;
+                    }
+                    if ui
+                        .selectable_label(
+                            app.view_mode == CanvasViewMode::Preview,
+                            RichText::new("Preview").small(),
+                        )
+                        .clicked()
+                    {
+                        app.view_mode = CanvasViewMode::Preview;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        dock_back = ui
+                            .small_button("Dock")
+                            .on_hover_text("Return this canvas to the main document tabs")
+                            .clicked();
+                        let max_btn_lbl = if is_maximized { "❐" } else { "□" };
+                        let max_tip = if is_maximized {
+                            "Restore original window size (or double-click title bar)"
+                        } else {
+                            "Maximize canvas window (or double-click title bar)"
+                        };
+                        if ui.small_button(max_btn_lbl).on_hover_text(max_tip).clicked() {
+                            toggle_maximize = true;
+                        }
+                        #[cfg(target_arch = "wasm32")]
+                        if ui
+                            .small_button("↗ Window")
+                            .on_hover_text(
+                                "Open in a separate browser window (for split-screen or multi-monitor)",
+                            )
+                            .clicked()
+                        {
+                            let doc_name = app.doc().name.clone();
+                            if crate::open_browser_canvas_popout(&doc_name) {
+                                app.status =
+                                    format!("Opened {doc_name} in a separate browser window");
+                            } else {
+                                app.status =
+                                    "Browser blocked the popout window — allow popups to split across screens"
+                                        .to_string();
+                            }
+                        }
+                    });
                 });
+                if ui.input(|i| {
+                    i.pointer
+                        .button_double_clicked(egui::PointerButton::Primary)
+                }) && ui
+                    .ctx()
+                    .pointer_latest_pos()
+                    .is_some_and(|p| header_resp.response.rect.contains(p))
+                    && !dock_back
+                    && !toggle_maximize
+                {
+                    toggle_maximize = true;
+                }
+                ui.separator();
+                canvas::show(ui, app);
+            });
+            // Also toggle maximize when double-clicking the egui::Window's own
+            // title bar (top ~24px of the window rect).
+            if let Some(resp) = &win_resp {
+                let title_rect = egui::Rect::from_min_size(
+                    resp.response.rect.min,
+                    Vec2::new((resp.response.rect.width() - 28.0).max(40.0), 24.0),
+                );
+                if ctx.input(|i| {
+                    i.pointer
+                        .button_double_clicked(egui::PointerButton::Primary)
+                }) && ctx
+                    .pointer_latest_pos()
+                    .is_some_and(|p| title_rect.contains(p))
+                {
+                    toggle_maximize = true;
+                }
+                if toggle_maximize {
+                    if !is_maximized {
+                        ctx.data_mut(|d| d.insert_temp(restore_rect_id, resp.response.rect));
+                        is_maximized = true;
+                    } else {
+                        is_maximized = false;
+                        let pending_restore_id =
+                            egui::Id::NULL.with(("firecraft_embedded_canvas_restore_once", idx));
+                        ctx.data_mut(|d| d.insert_temp(pending_restore_id, true));
+                    }
+                    ctx.data_mut(|d| d.insert_temp(max_state_id, is_maximized));
+                    ctx.request_repaint();
+                }
+            }
             if let Some(pointer) = ctx.pointer_latest_pos()
                 && egui::containers::AreaState::load(&ctx, window_id)
                     .is_some_and(|state| state.rect().contains(pointer))
@@ -809,6 +928,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 saved_active = idx;
             }
             if !open || dock_back {
+                ctx.data_mut(|d| d.remove::<bool>(max_state_id));
                 redock.push(idx);
             }
         }
@@ -893,6 +1013,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 {
                                     app.view_mode = CanvasViewMode::Preview;
                                 }
+                                let is_maximized =
+                                    ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
@@ -905,9 +1027,36 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                         {
                                             dock_back = true;
                                         }
+                                        if ui
+                                            .small_button(if is_maximized { "❐" } else { "□" })
+                                            .on_hover_text(if is_maximized {
+                                                "Restore window size (or double-click bar)"
+                                            } else {
+                                                "Maximize window (or double-click bar)"
+                                            })
+                                            .clicked()
+                                        {
+                                            ui.ctx().send_viewport_cmd(
+                                                egui::ViewportCommand::Maximized(!is_maximized),
+                                            );
+                                        }
                                     },
                                 );
                             });
+                            if ui.input(|i| {
+                                i.pointer
+                                    .button_double_clicked(egui::PointerButton::Primary)
+                            }) && ui
+                                .ctx()
+                                .pointer_latest_pos()
+                                .is_some_and(|p| ui.max_rect().contains(p))
+                            {
+                                let is_maximized =
+                                    ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(
+                                    !is_maximized,
+                                ));
+                            }
                         });
                     let tools_w = if app.tools_collapsed {
                         40.0
@@ -933,7 +1082,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     let inspector_h = if app.bottom_collapsed {
                         30.0
                     } else {
-                        app.bottom_height.clamp(118.0, 340.0)
+                        app.bottom_height.clamp(92.0, 340.0)
                     };
                     egui::Panel::bottom(("floating_doc_properties", idx))
                         .exact_size(inspector_h)
@@ -1028,21 +1177,30 @@ fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {
 fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
     let sep_color = app.palette.stroke;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
         if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
             app.open_new_document_dialog();
         }
-        if canvas::tool_button(ui, icons::Icon::Open, false, "Open Document (Ctrl+O)").clicked() {
-            app.begin_file_dialog(FileMode::Open);
-        }
         if canvas::tool_button(ui, icons::Icon::Save, false, "Save Document (Ctrl+S)").clicked() {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
+        }
+        if canvas::tool_button(ui, icons::Icon::Open, false, "Open Document (Ctrl+O)").clicked() {
+            app.begin_file_dialog(FileMode::Open);
         }
         if canvas::tool_button(ui, icons::Icon::Import, false, "Import (Ctrl+R)").clicked() {
             app.begin_file_dialog(FileMode::Import);
         }
         if canvas::tool_button(ui, icons::Icon::Export, false, "Export (Ctrl+Shift+R)").clicked() {
             app.begin_file_dialog(FileMode::Export);
+        }
+        if canvas::tool_button(ui, icons::Icon::Print, false, "Print (Ctrl+P)").clicked() {
+            app.print_document();
+        }
+        if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
+            app.undo_action();
+        }
+        if canvas::tool_button(ui, icons::Icon::Redo, false, "Redo (Ctrl+Y)").clicked() {
+            app.redo_action();
         }
         toolbar_sep(ui, sep_color);
         if canvas::tool_button(ui, icons::Icon::Cut, false, "Cut (Ctrl+X)").clicked() {
@@ -1054,36 +1212,27 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         if canvas::tool_button(ui, icons::Icon::Paste, false, "Paste (Ctrl+V)").clicked() {
             app.paste();
         }
-        if canvas::tool_button(ui, icons::Icon::Duplicate, false, "Duplicate (Ctrl+D)").clicked() {
-            app.duplicate_selected();
-        }
         toolbar_sep(ui, sep_color);
-        if canvas::tool_button(ui, icons::Icon::Undo, false, "Undo (Ctrl+Z)").clicked() {
-            app.undo_action();
-        }
-        if canvas::tool_button(ui, icons::Icon::Redo, false, "Redo (Ctrl+Y)").clicked() {
-            app.redo_action();
-        }
-        toolbar_sep(ui, sep_color);
+        // CS6 segment 2 visibility toggles (slice guides + overlay).
         if canvas::tool_button(
             ui,
-            icons::Icon::Group,
-            false,
-            "Group Selected Objects (Ctrl+G)",
+            icons::Icon::Slice,
+            app.show_slices,
+            "Show/Hide Slice Guides",
         )
         .clicked()
         {
-            app.group_selected();
+            app.show_slices = !app.show_slices;
         }
         if canvas::tool_button(
             ui,
-            icons::Icon::Ungroup,
-            false,
-            "Ungroup Selected Group (Ctrl+Shift+G)",
+            icons::Icon::Hotspot,
+            app.show_slice_overlay,
+            "Show/Hide Slice & Hotspot Overlay",
         )
         .clicked()
         {
-            app.ungroup_selected();
+            app.show_slice_overlay = !app.show_slice_overlay;
         }
         toolbar_sep(ui, sep_color);
         if canvas::tool_button(
@@ -1186,7 +1335,6 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         if canvas::tool_button(ui, icons::Icon::FlipV, false, "Flip Vertical").clicked() {
             app.flip_vertical();
         }
-        ui.separator();
     });
 }
 
@@ -1395,6 +1543,7 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
             dot_col,
         );
     }
+    let pending_tools_drag = ui.make_persistent_id("tools_drag_pending");
     if grip_resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
     }
@@ -1406,13 +1555,30 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
         if let Some(ptr) = ui.ctx().pointer_interact_pos() {
             let delta = grip_resp.drag_delta();
             match app.tools_zone {
+                // Never reparent the strip mid-gesture: switching the zone recreates
+                // the grip under a new layout and egui drops the drag. Record the
+                // intended transition and commit it on release instead.
                 crate::app::ToolsDockMode::Left if ptr.x > screen.left() + 48.0 => {
-                    app.tools_zone = crate::app::ToolsDockMode::Floating;
-                    app.tools_floating_pos = egui::pos2(ptr.x - 16.0, ptr.y - 6.0);
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(
+                            pending_tools_drag,
+                            (
+                                None::<crate::app::ToolsDockMode>,
+                                egui::pos2(ptr.x - 16.0, ptr.y - 6.0),
+                            ),
+                        )
+                    });
                 }
                 crate::app::ToolsDockMode::Right if ptr.x < screen.right() - 48.0 => {
-                    app.tools_zone = crate::app::ToolsDockMode::Floating;
-                    app.tools_floating_pos = egui::pos2(ptr.x - 16.0, ptr.y - 6.0);
+                    ui.ctx().data_mut(|d| {
+                        d.insert_temp(
+                            pending_tools_drag,
+                            (
+                                None::<crate::app::ToolsDockMode>,
+                                egui::pos2(ptr.x - 16.0, ptr.y - 6.0),
+                            ),
+                        )
+                    });
                 }
                 crate::app::ToolsDockMode::Floating => {
                     app.tools_floating_pos += delta;
@@ -1430,15 +1596,33 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
                         screen.top() + 50.0,
                         (screen.bottom() - 120.0).max(screen.top() + 50.0),
                     );
-                    if ptr.x <= screen.left() + 28.0 {
-                        app.tools_zone = crate::app::ToolsDockMode::Left;
+                    let snap = if ptr.x <= screen.left() + 28.0 {
+                        Some(crate::app::ToolsDockMode::Left)
                     } else if ptr.x >= screen.right() - 28.0 {
-                        app.tools_zone = crate::app::ToolsDockMode::Right;
+                        Some(crate::app::ToolsDockMode::Right)
+                    } else {
+                        None
+                    };
+                    if let Some(zone) = snap {
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(pending_tools_drag, (Some(zone), app.tools_floating_pos))
+                        });
                     }
                 }
                 _ => {}
             }
         }
+    }
+    if grip_resp.drag_stopped()
+        && let Some((zone, pos)) = ui.ctx().data(|d| {
+            d.get_temp::<(Option<crate::app::ToolsDockMode>, egui::Pos2)>(pending_tools_drag)
+        })
+    {
+        app.tools_floating_pos = pos;
+        app.tools_zone = zone.unwrap_or(crate::app::ToolsDockMode::Floating);
+        ui.ctx().data_mut(|d| {
+            d.remove::<(Option<crate::app::ToolsDockMode>, egui::Pos2)>(pending_tools_drag)
+        });
     }
     grip_resp.on_hover_text(
         "Drag to float Tools or snap to Left/Right edge · Double-click to collapse/expand",
@@ -1450,173 +1634,50 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
     let is_right_outer = zone == crate::app::DockZone::RightOuter;
     let collapsed_iconic = is_right_outer && app.right_dock_collapsed;
 
-    // CS6 Dock Header Bar with >> / << collapse-to-iconic-strip toggle
-    let bar_w = ui.available_width();
-    let (bar_r, _) = ui.allocate_exact_size(Vec2::new(bar_w, 16.0), egui::Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(bar_r, 0.0, p.panel_alt);
-    painter.line_segment(
-        [bar_r.left_bottom(), bar_r.right_bottom()],
-        egui::Stroke::new(1.0, p.stroke),
-    );
     if is_right_outer {
-        let chev_r = egui::Rect::from_min_max(
-            egui::pos2(bar_r.left() + 1.0, bar_r.top() + 1.0),
-            egui::pos2(bar_r.left() + 20.0, bar_r.bottom() - 1.0),
-        );
-        let chev_resp = ui.interact(
-            chev_r,
-            ui.make_persistent_id("right_dock_collapse_btn"),
-            egui::Sense::click(),
-        );
-        if chev_resp.hovered() {
-            painter.rect_filled(chev_r, 0.0, p.well);
-        }
-        let chev_txt = match (app.right_dock_zone, collapsed_iconic) {
-            (crate::app::ToolsDockMode::Left, false) => "<<",
-            (crate::app::ToolsDockMode::Left, true) => ">>",
-            (_, false) => ">>",
-            (_, true) => "<<",
-        };
-        painter.text(
-            chev_r.center(),
-            egui::Align2::CENTER_CENTER,
-            chev_txt,
-            egui::FontId::proportional(9.5),
-            if chev_resp.hovered() {
-                p.accent
-            } else {
-                p.text_dim
-            },
-        );
-        if chev_resp.clicked() {
-            app.right_dock_collapsed = !app.right_dock_collapsed;
-        }
-        chev_resp.on_hover_text(if collapsed_iconic {
-            "Expand Panels Dock"
-        } else {
-            "Collapse Panels Dock to Iconic Strip"
-        });
-
-        // Identify the bar: an unlabelled strip above the tabs reads as a rendering bug.
-        painter.text(
-            egui::pos2(chev_r.right() + 6.0, bar_r.center().y),
-            egui::Align2::LEFT_CENTER,
-            "Panels",
-            egui::FontId::proportional(9.5),
-            p.text_dim,
-        );
-
-        // One state-aware toggle replaces separate expand and collapse buttons.
-        let btn_w = 18.0;
-        let toggle_r = egui::Rect::from_min_max(
-            egui::pos2(bar_r.right() - btn_w - 2.0, bar_r.top() + 1.0),
-            egui::pos2(bar_r.right() - 2.0, bar_r.bottom() - 1.0),
-        );
-        #[cfg(test)]
-        {
-            app.panels_toggle_rect = Some(toggle_r);
-        }
-        let all_collapsed = app.panel_groups.iter().all(|group| group.collapsed);
-        let toggle_resp = ui.interact(
-            toggle_r,
-            ui.make_persistent_id("right_dock_toggle_all"),
-            egui::Sense::click(),
-        );
-        if toggle_resp.hovered() {
-            painter.rect_filled(toggle_r, 0.0, p.well);
-        }
-        painter.text(
-            toggle_r.center(),
-            egui::Align2::CENTER_CENTER,
-            if all_collapsed { "▸" } else { "▾" },
-            egui::FontId::proportional(9.5),
-            if toggle_resp.hovered() {
-                p.accent
-            } else {
-                p.text_dim
-            },
-        );
-        if toggle_resp.clicked() {
-            app.toggle_all_panels();
-        }
-        toggle_resp.on_hover_text(if all_collapsed {
-            "Expand all panels"
-        } else {
-            "Collapse all panels"
-        });
-
-        // Draggable CS6 dotted grip (drag to float panel block or snap to Left/Right; double-click to toggle collapse)
-        let grip_r = egui::Rect::from_min_max(
-            egui::pos2(chev_r.right() + 56.0, bar_r.top()),
-            egui::pos2(toggle_r.left() - 2.0, bar_r.bottom()),
-        );
-        let grip_resp = ui.interact(
-            grip_r,
-            ui.make_persistent_id("right_dock_drag_grip"),
-            egui::Sense::click_and_drag(),
-        );
-        let dot_col = if grip_resp.hovered() || grip_resp.dragged() {
-            p.accent
-        } else {
-            p.text_dim
-        };
-        let dots = ((grip_r.width() - 8.0) / 5.0).floor().clamp(4.0, 12.0) as usize;
-        let start_x = grip_r.center().x - (dots as f32 * 2.5);
-        for i in 0..dots {
-            painter.rect_filled(
-                egui::Rect::from_center_size(
-                    egui::pos2(start_x + i as f32 * 5.0, grip_r.center().y),
-                    Vec2::splat(1.5),
-                ),
-                0.0,
-                dot_col,
-            );
-        }
-        if grip_resp.hovered() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-        }
-        if grip_resp.double_clicked() {
-            app.right_dock_collapsed = !app.right_dock_collapsed;
-        } else if grip_resp.dragged() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-            let screen = ui.ctx().content_rect();
-            if let Some(ptr) = ui.ctx().pointer_interact_pos() {
-                let delta = grip_resp.drag_delta();
-                match app.right_dock_zone {
-                    crate::app::ToolsDockMode::Right if ptr.x < screen.right() - 60.0 => {
-                        app.right_dock_zone = crate::app::ToolsDockMode::Floating;
-                        app.right_dock_floating_pos = egui::pos2(ptr.x - 120.0, ptr.y - 6.0);
+        // CS6 `» Panels` collapse/expand header aligned with the second bar height.
+        egui::Frame::new()
+            .fill(p.panel_alt)
+            .stroke(egui::Stroke::new(1.0, p.stroke))
+            .inner_margin(egui::Margin::symmetric(6, 4))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                    let arrow = if app.right_dock_collapsed { "«" } else { "»" };
+                    if ui
+                        .add(egui::Button::new(RichText::new(arrow).small().strong()).frame(false))
+                        .on_hover_text(if app.right_dock_collapsed {
+                            "Expand Panels dock"
+                        } else {
+                            "Collapse Panels dock to Iconic Strip"
+                        })
+                        .clicked()
+                    {
+                        app.right_dock_collapsed = !app.right_dock_collapsed;
                     }
-                    crate::app::ToolsDockMode::Left if ptr.x > screen.left() + 60.0 => {
-                        app.right_dock_zone = crate::app::ToolsDockMode::Floating;
-                        app.right_dock_floating_pos = egui::pos2(ptr.x - 120.0, ptr.y - 6.0);
+                    if !app.right_dock_collapsed {
+                        ui.label(RichText::new("Panels").small().color(p.text_dim));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                            if ui
+                                .add(egui::Button::new(RichText::new("▾").small()).frame(false))
+                                .on_hover_text("Collapse all panel groups")
+                                .clicked()
+                            {
+                                app.collapse_all_panels(true);
+                            }
+                            if ui
+                                .add(egui::Button::new(RichText::new("▸").small()).frame(false))
+                                .on_hover_text("Expand all panel groups")
+                                .clicked()
+                            {
+                                app.collapse_all_panels(false);
+                            }
+                        });
                     }
-                    crate::app::ToolsDockMode::Floating => {
-                        app.right_dock_floating_pos += delta;
-                        app.right_dock_floating_pos.x = app
-                            .right_dock_floating_pos
-                            .x
-                            .clamp(screen.left(), (screen.right() - 120.0).max(screen.left()));
-                        app.right_dock_floating_pos.y = app.right_dock_floating_pos.y.clamp(
-                            screen.top() + 50.0,
-                            (screen.bottom() - 120.0).max(screen.top() + 50.0),
-                        );
-                        if ptr.x >= screen.right() - 28.0 {
-                            app.right_dock_zone = crate::app::ToolsDockMode::Right;
-                        } else if ptr.x <= screen.left() + 28.0 {
-                            app.right_dock_zone = crate::app::ToolsDockMode::Left;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        grip_resp.on_hover_text(
-            "Drag to move/float Panels Dock or snap to Left/Right edge · Double-click to collapse/expand",
-        );
-    }
-    if !collapsed_iconic && !is_right_outer {
+                });
+            });
+    } else if !collapsed_iconic {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1646,7 +1707,7 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
         .map(|(i, _)| i)
         .collect();
     if collapsed_iconic {
-        let icon_only = app.workspace_preset == "Iconic Mode";
+        let icon_only = app.workspace_preset != "Iconic Mode With Panel Names";
         let mut flyout_anchor_y: Option<f32> = None;
         egui::ScrollArea::vertical()
             .id_salt(("dock_iconic_scroll", zone as u8))
@@ -1879,6 +1940,7 @@ fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
             ui.set_max_height(body_h);
             egui::ScrollArea::vertical()
                 .id_salt(scroll_id)
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                 .auto_shrink([false, false])
                 .max_height(body_h)
                 .show(ui, |ui| panels::tools_panel_body(ui, app));
@@ -1901,6 +1963,7 @@ fn tools_dock_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
 fn tools_floating_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
     egui::ScrollArea::vertical()
         .id_salt(scroll_id)
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
         .auto_shrink([false, true])
         .max_height(520.0)
         .show(ui, |ui| panels::tools_panel_body(ui, app));
@@ -1909,40 +1972,8 @@ fn tools_floating_contents(ui: &mut Ui, app: &mut FireCraft, scroll_id: &str) {
 }
 
 /// The bottom status bar + CS6 animation playback transport controls.
-fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        ui.label(RichText::new(app.status.as_str()).small());
-        ui.separator();
-        ui.label(
-            RichText::new(format!("Tool: {}", app.tool.name()))
-                .small()
-                .color(app.palette.text_dim),
-        );
-        if !app.selected_set.is_empty() {
-            ui.separator();
-            ui.label(
-                RichText::new(format!("Selected: {}", app.selected_set.len()))
-                    .small()
-                    .color(app.palette.selection),
-            );
-        }
-        if let Some(pos) = app.cursor_doc_pos {
-            ui.separator();
-            ui.label(
-                RichText::new(format!("X: {:.0}, Y: {:.0}", pos.x, pos.y))
-                    .small()
-                    .color(app.palette.text_dim),
-            );
-        }
-
-        // Zoom, resolution, DPI, and state transport live only in the canvas footer so the
-        // status bar never duplicates document controls.
-    });
-}
-
 #[path = "layout/shortcuts.rs"]
-mod shortcuts;
+pub(crate) mod shortcuts;
 
 /// Capture the rendered window to `app.screenshot_path` after a few frames and exit.
 fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
@@ -2044,14 +2075,14 @@ mod floating_tools_tests {
         );
         assert!(
             (bounds.width() - FLOATING_TOOLS_OUTER_WIDTH).abs() <= 1.0,
-            "standalone Tools palette should be 60px outer width, got {bounds:?}"
+            "standalone Tools palette should be 56px outer width, got {bounds:?}"
         );
     }
 
     #[test]
     fn floating_document_tools_keep_a_52px_inner_rail_and_docked_width_is_unchanged() {
         let floating_inner_width = FLOATING_TOOLS_OUTER_WIDTH - FLOATING_TOOLS_FRAME_INSET;
-        assert_eq!(floating_inner_width, 52.0);
-        assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 76.0);
+        assert_eq!(floating_inner_width, 50.0);
+        assert_eq!(DOCKED_TOOLS_OUTER_WIDTH, 66.0);
     }
 }

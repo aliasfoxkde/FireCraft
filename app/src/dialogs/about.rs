@@ -24,7 +24,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                 "FireCraft can check GitHub Releases for a newer build.",
             );
             ui.label(
-                RichText::new(format!("FireCraft v{}", env!("CARGO_PKG_VERSION")))
+                RichText::new(format!("FireCraft v{}", crate::product_copy::display_version()))
                     .strong()
                     .color(p.accent),
             );
@@ -86,7 +86,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                 if ui.button("Copy Version Info").clicked() {
                     app.ctx.copy_text(format!(
                         "FireCraft v{} ({})",
-                        env!("CARGO_PKG_VERSION"),
+                        crate::product_copy::display_version(),
                         std::env::consts::OS
                     ));
                 }
@@ -117,7 +117,6 @@ pub fn about_dialog(app: &mut FireCraft) {
         .default_height(440.0)
         .min_height(360.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             ui.horizontal(|ui| {
                 if let Some(tex) = &app.logo_tex {
@@ -145,7 +144,7 @@ pub fn about_dialog(app: &mut FireCraft) {
                         RichText::new(format!(
                             "{} · v{} · {}",
                             crate::product_copy::ABOUT_VERSION_LABEL,
-                            env!("CARGO_PKG_VERSION"),
+                            crate::product_copy::display_version(),
                             os_label
                         ))
                         .small()
@@ -199,12 +198,13 @@ pub fn about_dialog(app: &mut FireCraft) {
                             for (k, d) in [
                                 ("V  A  Q  U  P  T  B  E  G  I", "Core CS6 tool switches"),
                                 ("Tab / F4", "Full-screen canvas; Shift+Tab toggles right dock"),
-                                ("Ctrl+0 / Ctrl+1 / Ctrl+2", "Fit, 100%, and 200% zoom"),
+                                ("Ctrl+0 / Ctrl+Alt+0 / Ctrl+1", "Fit selection / fit all / 100%"),
                                 ("Ctrl+F", "Find & Replace (text, names, fills, strokes, any color)"),
                                 ("Ctrl+Shift+F", "God-view infinite canvas"),
                                 ("Ctrl+G / Ctrl+Shift+G", "Group / ungroup selection"),
                                 ("F2 / F5 / F6", "Layers / Pages / Optimize panels"),
-                                ("Ctrl+K / Ctrl+P", "Command palette"),
+                                ("Ctrl+K", "Command palette"),
+                                ("Ctrl+P", "Print"),
                                 ("Space / middle-drag / Alt+wheel", "Pan without changing tools"),
                             ] {
                                 ui.label(RichText::new(k).monospace().color(p.selection));
@@ -275,14 +275,18 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 ("File", "F12 / Ctrl+Q", "Preview in Browser / Exit"),
                 ("Edit", "Ctrl+Z / Ctrl+Y", "Undo / Redo"),
                 ("Edit", "Ctrl+X / Ctrl+C / Ctrl+V", "Cut / Copy / Paste"),
-                ("Edit", "Ctrl+Shift+C / Ctrl+D", "Copy CSS / Clone"),
+                (
+                    "Edit",
+                    "Ctrl+Alt+C / Ctrl+Alt+D",
+                    "Copy HTML Code / Duplicate",
+                ),
                 ("Edit", "Ctrl+U / Ctrl+F", "Preferences / Find & Replace"),
-                ("Select", "Ctrl+A / Ctrl+Shift+D", "Select All / Deselect"),
+                ("Select", "Ctrl+A / Ctrl+D", "Select All / Deselect"),
                 ("Select", "Ctrl+Shift+I", "Select Inverse"),
                 (
                     "View",
-                    "Ctrl+0 / Ctrl+1 / Ctrl+2 / Ctrl+5",
-                    "Fit / 100% / 200% / 50%",
+                    "Ctrl+0 / Ctrl+Alt+0 / Ctrl+1 / Ctrl+5",
+                    "Fit selection / fit all / 100% / 50%",
                 ),
                 ("View", "Ctrl+Shift+R / Ctrl+Shift+G", "Rulers / Grid"),
                 ("View", "Ctrl+; / Tab / F4", "Guides / Full-Screen Canvas"),

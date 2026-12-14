@@ -52,6 +52,87 @@ fn assert_golden(name: &str, actual: &str) {
 }
 
 #[test]
+fn svg_export_uses_a_mask_for_mask_groups() {
+    let mut doc = Document::new(20.0, 20.0);
+    let rect = |fill: Color32| {
+        Obj::new(
+            Shape::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::splat(20.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(fill),
+            None,
+        )
+    };
+    let mut group = Obj::new(
+        Shape::Group {
+            children: vec![rect(Color32::RED), rect(Color32::BLACK)],
+        },
+        None,
+        None,
+    );
+    group.effects.push(LiveEffect::MaskGroup {
+        enabled: true,
+        luminance: true,
+        invert: false,
+    });
+    doc.page_mut().layers[0].objects.push(group);
+    let svg = export_svg(&doc);
+    assert!(svg.contains("<mask id=\"mask_"), "{svg:.300}");
+    assert!(svg.contains("mask=\"url(#mask_"), "{svg:.300}");
+}
+
+#[test]
+fn raster_export_masks_groups_with_luminance() {
+    let masked_doc = |mask_fill: Color32| {
+        let mut doc = Document::new(20.0, 20.0);
+        doc.page_mut().transparent_bg = true;
+        let rect = |fill: Color32| {
+            Obj::new(
+                Shape::Rect {
+                    min: Vec2::ZERO,
+                    max: Vec2::splat(20.0),
+                    corner_radius: 0.0,
+                    filled: true,
+                },
+                Some(fill),
+                None,
+            )
+        };
+        let content = rect(Color32::from_rgb(200, 30, 30));
+        let mask = rect(mask_fill);
+        let mut group = Obj::new(
+            Shape::Group {
+                children: vec![content, mask],
+            },
+            None,
+            None,
+        );
+        group.effects.push(LiveEffect::MaskGroup {
+            enabled: true,
+            luminance: true,
+            invert: false,
+        });
+        doc.page_mut().layers[0].objects.push(group);
+        doc
+    };
+    let hidden = rasterize(&masked_doc(Color32::BLACK));
+    assert_eq!(
+        hidden.get_pixel(10, 10)[3],
+        0,
+        "a black mask hides the group"
+    );
+    let shown = rasterize(&masked_doc(Color32::WHITE));
+    assert_eq!(
+        shown.get_pixel(10, 10)[3],
+        255,
+        "a white mask keeps the group"
+    );
+}
+
+#[test]
 fn svg_and_html_output_match_their_golden_files() {
     let doc = golden_doc();
     assert_golden("simple.svg", &export_svg(&doc));
@@ -121,6 +202,39 @@ fn opening_a_corrupt_png_is_an_error_not_a_panic() {
     let err = open(&path).unwrap_err();
     assert!(!err.is_empty());
     std::fs::remove_file(&path).ok();
+}
+
+#[test]
+fn svg_export_uses_text_path_for_attached_text() {
+    let mut doc = Document::new(240.0, 120.0);
+    let mut obj = Obj::new(
+        Shape::Text {
+            at: Vec2::new(8.0, 8.0),
+            text: "Hello".to_string(),
+            size: 14.0,
+            bold: false,
+            italic: false,
+            font_family: "Inter".to_string(),
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+    obj.effects.push(LiveEffect::TextOnPath {
+        points: vec![Vec2::new(0.0, 60.0), Vec2::new(240.0, 60.0)],
+        offset: 10.0,
+        orientation: 0,
+        enabled: true,
+    });
+    doc.page_mut().layers[0].objects.push(obj);
+
+    let svg = export_svg(&doc);
+    assert!(svg.contains("<path id=\"text_path_"), "{svg:.400}");
+    assert!(svg.contains("<textPath"), "{svg:.400}");
+    assert!(svg.contains("startOffset=\"10\""), "{svg:.400}");
+    assert!(
+        !svg.contains("<text x="),
+        "attached text must not fall back to a flat text run"
+    );
 }
 
 #[test]
@@ -954,4 +1068,50 @@ fn svg_import_parses_compound_paths_transforms_and_nameless_svg_bytes() {
         _ => panic!("expected compound path group"),
     }
     assert!(matches!(objs[1].kind, Shape::Text { .. }));
+}
+
+#[test]
+fn symbol_instance_expands_in_svg_and_raster() {
+    let mut doc = Document::new(200.0, 200.0);
+    let inner = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(30.0, 30.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(200, 30, 30)),
+        None,
+    );
+    doc.symbols.push(SymbolDef {
+        id: 0,
+        name: "Box".to_string(),
+        kind: "Graphic".to_string(),
+        objects: vec![inner],
+    });
+    let inst = Obj::new(
+        Shape::SymbolInstance {
+            symbol_id: 0,
+            at: Vec2::new(100.0, 100.0),
+            scale: Vec2::splat(2.0),
+            size: Vec2::new(20.0, 20.0),
+        },
+        None,
+        None,
+    );
+    // Bounds follow the stored native size, not the old 64px placeholder.
+    assert_eq!(
+        inst.bounds(),
+        Some((Vec2::new(100.0, 100.0), Vec2::new(140.0, 140.0)))
+    );
+    doc.page_mut().layers[0].objects.push(inst);
+    let svg = export_svg(&doc);
+    assert!(svg.contains("<g transform="), "svg was {svg}");
+    assert!(svg.contains("scale(2 2)"), "svg was {svg}");
+    let img = rasterize(&doc);
+    let px = img.get_pixel(110, 110);
+    assert!(
+        px.0[1] < 80 && px.0[0] > 150,
+        "instance rasterizes the red symbol body, got {px:?}"
+    );
 }

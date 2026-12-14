@@ -6,6 +6,7 @@ mod behavior;
 mod effects;
 mod gradient;
 mod pixels;
+pub(crate) use pixels::{transform_bitmap_pixels, warp_bitmap_grid, warp_bitmap_quad};
 mod shapes;
 mod styles;
 mod text;
@@ -60,6 +61,9 @@ pub struct Obj {
     pub smart_shape: Option<SmartShapeParams>,
     #[serde(default, skip_serializing_if = "TextStyle::is_default")]
     pub text_style: TextStyle,
+    /// Nine-slice insets (left, top, right, bottom) in object units.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nine_slice: Option<[f32; 4]>,
     #[serde(skip)]
     pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
 }
@@ -117,8 +121,33 @@ impl Obj {
             effects: Vec::new(),
             smart_shape: None,
             text_style: TextStyle::default(),
+            nine_slice: None,
             path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
         }
+    }
+
+    /// Nine-slice split fractions along each axis: `[0, a, b, 1]`. `insets` are
+    /// (left, top, right, bottom) in source units and `size` is the full extent
+    /// of the rect being split, so callers pass the pixel size for the source
+    /// and the display size for the destination.
+    pub fn nine_slice_splits(size: Vec2, insets: [f32; 4]) -> ([f32; 4], [f32; 4]) {
+        let [left, top, right, bottom] = insets;
+        let w = size.x.max(1.0);
+        let h = size.y.max(1.0);
+        (
+            [
+                0.0,
+                (left / w).clamp(0.0, 0.49),
+                (1.0 - right / w).clamp(0.51, 1.0),
+                1.0,
+            ],
+            [
+                0.0,
+                (top / h).clamp(0.0, 0.49),
+                (1.0 - bottom / h).clamp(0.51, 1.0),
+                1.0,
+            ],
+        )
     }
 
     pub fn type_label(&self) -> &'static str {
@@ -237,8 +266,10 @@ impl Obj {
             Shape::Gradient { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
             Shape::Bitmap { at, size, .. } => Some((*at, *at + *size)),
             Shape::Slice { min, max, .. } => Some(((*min).min(*max), (*min).max(*max))),
-            Shape::SymbolInstance { at, scale, .. } => {
-                let s = Vec2::new(64.0 * scale.x.abs(), 64.0 * scale.y.abs());
+            Shape::SymbolInstance {
+                at, scale, size, ..
+            } => {
+                let s = Vec2::new(size.x * scale.x.abs(), size.y * scale.y.abs());
                 Some((*at, *at + s))
             }
             Shape::Group { children } => {
@@ -379,9 +410,11 @@ impl Obj {
                 *at = lo;
                 *size = new_size;
             }
-            Shape::SymbolInstance { at, scale, .. } => {
+            Shape::SymbolInstance {
+                at, scale, size, ..
+            } => {
                 *at = lo;
-                *scale = new_size / 64.0;
+                *scale = new_size / size.max(Vec2::splat(1.0));
             }
             Shape::Group { children } => {
                 if let Some((old_lo, old_hi)) = prev_bounds {
@@ -408,6 +441,10 @@ pub struct Layer {
     pub blend_mode: BlendMode,
     pub is_web_layer: bool,
     pub objects: Vec<Obj>,
+    /// Parent layer index for sublayer organization. Flat layer order still
+    /// drives paint order; nesting only affects the Layers tree.
+    #[serde(default)]
+    pub parent: Option<usize>,
 }
 
 impl Layer {
@@ -420,6 +457,7 @@ impl Layer {
             blend_mode: BlendMode::Normal,
             is_web_layer: false,
             objects: Vec::new(),
+            parent: None,
         }
     }
 
@@ -427,6 +465,59 @@ impl Layer {
         let mut l = Self::new("Web Layer");
         l.is_web_layer = true;
         l
+    }
+}
+
+/// Depth of a layer in the sublayer tree (0 for top-level layers). A malformed
+/// cyclic `parent` chain is capped at the layer count instead of looping.
+pub fn layer_depth(layers: &[Layer], index: usize) -> usize {
+    let mut depth = 0usize;
+    let mut current = layers.get(index).and_then(|l| l.parent);
+    while let Some(parent) = current {
+        if parent >= layers.len() || depth >= layers.len() {
+            break;
+        }
+        depth += 1;
+        current = layers.get(parent).and_then(|l| l.parent);
+    }
+    depth
+}
+
+/// A layer is visible only when it and every ancestor group are visible.
+pub fn layer_effective_visible(layers: &[Layer], index: usize) -> bool {
+    let mut current = Some(index);
+    let mut guard = 0usize;
+    while let Some(idx) = current {
+        let Some(layer) = layers.get(idx) else {
+            return false;
+        };
+        if !layer.visible {
+            return false;
+        }
+        current = layer.parent;
+        guard += 1;
+        if guard > layers.len() {
+            break;
+        }
+    }
+    true
+}
+
+/// Clears parent links that point at the layer itself or form a cycle, so the
+/// tree stays finite after reorders and deletions.
+pub fn sanitize_layer_parents(layers: &mut [Layer]) {
+    let len = layers.len();
+    for index in 0..len {
+        let mut current = layers[index].parent;
+        let mut guard = 0usize;
+        while let Some(parent) = current {
+            if parent >= len || parent == index || guard >= len {
+                layers[index].parent = None;
+                break;
+            }
+            current = layers[parent].parent;
+            guard += 1;
+        }
     }
 }
 
@@ -612,6 +703,9 @@ pub struct Snapshot {
     pub layers: Vec<Layer>,
     pub width: f32,
     pub height: f32,
+    /// Whole page list, captured only for structural page edits (add, delete,
+    /// duplicate). Regular object edits leave this `None` so they stay cheap.
+    pub pages: Option<Vec<Page>>,
 }
 
 impl Document {
@@ -622,10 +716,29 @@ impl Document {
             layers: self.page().layers.clone(),
             width: self.page().width,
             height: self.page().height,
+            pages: None,
+        }
+    }
+
+    /// Captures the whole page list so structural page edits can be undone;
+    /// regular edits use [`Self::snapshot`] and stay single-page.
+    pub fn snapshot_all_pages(&self, label: &str) -> Snapshot {
+        Snapshot {
+            pages: Some(self.pages.clone()),
+            ..self.snapshot(label)
         }
     }
 
     pub fn restore(&mut self, snap: &Snapshot) {
+        if let Some(pages) = &snap.pages {
+            self.pages = pages.clone();
+            let idx = snap.page.min(self.pages.len().saturating_sub(1));
+            self.current_page = idx;
+            self.width = self.pages[idx].width;
+            self.height = self.pages[idx].height;
+            self.dirty = true;
+            return;
+        }
         if self.pages.is_empty() {
             return;
         }

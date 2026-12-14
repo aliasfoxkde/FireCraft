@@ -51,8 +51,29 @@ impl DocumentSession {
     }
 
     /// Captures the current page as an undo step, clearing redo history.
-    pub fn push_undo(&mut self, label: &str) {
+    ///
+    /// When `coalesce` is set and the newest step already carries the same
+    /// label (a drag continuing over several frames), it only marks the
+    /// document dirty instead of stacking another identical step. One gesture
+    /// therefore costs one undo step.
+    pub fn push_undo_coalesced(&mut self, label: &str, coalesce: bool) {
+        if coalesce && self.undo.last().is_some_and(|snap| snap.label == label) {
+            self.redo.clear();
+            self.mark_dirty();
+            return;
+        }
         let snap = self.doc.snapshot(label);
+        self.record(snap);
+    }
+
+    /// Captures the whole page list - for structural page edits (add, delete,
+    /// duplicate), which a single-page snapshot cannot undo.
+    pub fn push_undo_all_pages(&mut self, label: &str) {
+        let snap = self.doc.snapshot_all_pages(label);
+        self.record(snap);
+    }
+
+    fn record(&mut self, snap: Snapshot) {
         self.undo.push(snap);
         if self.undo.len() > constants::UNDO_LIMIT {
             self.undo.remove(0);
@@ -108,7 +129,7 @@ mod tests {
         assert_eq!(session.id, SessionId(1));
         assert!(!session.is_dirty());
 
-        session.push_undo("Add Rect");
+        session.push_undo_coalesced("Add Rect", false);
         session.doc.page_mut().layers[0].objects.push(Obj::new(
             Shape::Rect {
                 min: Vec2::ZERO,
@@ -133,7 +154,7 @@ mod tests {
         let mut s1 = DocumentSession::new(SessionId(1), Document::new(100.0, 100.0));
         let mut s2 = DocumentSession::new(SessionId(2), Document::new(300.0, 200.0));
 
-        s1.push_undo("Rect in S1");
+        s1.push_undo_coalesced("Rect in S1", false);
         s1.doc.page_mut().layers[0].objects.push(Obj::new(
             Shape::Rect {
                 min: Vec2::ZERO,
@@ -161,5 +182,23 @@ mod tests {
         assert!(s2.doc.page().layers[0].objects.is_empty());
         s2.mark_dirty();
         assert!(s2.is_dirty());
+    }
+
+    #[test]
+    fn coalesced_pushes_keep_one_undo_step_per_gesture() {
+        let mut session = DocumentSession::new(SessionId(1), Document::new(64.0, 64.0));
+        session.push_undo_coalesced("Edit Fill", false);
+        session.push_undo_coalesced("Edit Fill", false);
+        assert_eq!(session.undo.len(), 2, "separate gestures stay separate");
+
+        // A continuing drag pushes the same label with coalescing on.
+        session.push_undo_coalesced("Edit Fill", true);
+        session.push_undo_coalesced("Edit Fill", true);
+        assert_eq!(session.undo.len(), 2, "a drag must not stack steps");
+
+        // A different action still records its own step.
+        session.push_undo_coalesced("Move Object", true);
+        assert_eq!(session.undo.len(), 3);
+        assert!(session.is_dirty());
     }
 }

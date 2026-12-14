@@ -21,9 +21,26 @@ impl Default for ApiAccessConfig {
         Self {
             enabled: false,
             port: 17420,
-            bearer_token: "fc_local_dev_token".to_string(),
+            bearer_token: default_bearer_token(),
             revoked: false,
         }
+    }
+}
+
+/// A per-process token. The API server only runs natively; wasm has no clock and
+/// never starts it, so it gets an empty token that can never authorize.
+fn default_bearer_token() -> String {
+    #[cfg(target_arch = "wasm32")]
+    {
+        String::new()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        format!("fc_tok_{nanos:032x}")
     }
 }
 
@@ -48,7 +65,17 @@ impl ApiAccessConfig {
         let Some(token) = header.strip_prefix("Bearer ").map(str::trim) else {
             return false;
         };
-        token == self.bearer_token
+        if token.is_empty() {
+            return false;
+        }
+        // Constant-time comparison so a wrong token cannot be guessed byte by byte.
+        let (given, expected) = (token.as_bytes(), self.bearer_token.as_bytes());
+        let mut diff = given.len() ^ expected.len();
+        for i in 0..given.len().max(expected.len()) {
+            diff |= (given.get(i).copied().unwrap_or(0) ^ expected.get(i).copied().unwrap_or(0))
+                as usize;
+        }
+        diff == 0
     }
 
     pub fn revoke(&mut self) {
@@ -193,7 +220,7 @@ pre{{background:#141518;padding:12px;border-radius:6px;overflow:auto;}}
 <h1>FireCraft Local API &amp; Webhook Tester</h1>
 <p>Loopback Base URL: <code>{base}</code> · <a href="/api/v1/openapi.json" style="color:#7ab4ff">OpenAPI 3.1 JSON</a></p>
 <div class="card">
-  <label>Bearer Token: <input id="tok" type="password" value="{tok}" size="36"></label>
+  <label>Bearer Token: <input id="tok" type="password" placeholder="paste the token from the app" size="36"></label>
   <button onclick="hit('GET','/api/v1/health')">Test Health</button>
   <button onclick="hit('GET','/api/v1/commands')">List Commands</button>
 </div>
@@ -214,7 +241,6 @@ async function hit(method, path, body) {{
 }}
 </script></body></html>"#,
         base = config.base_url(),
-        tok = config.bearer_token,
     )
 }
 

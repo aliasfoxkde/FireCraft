@@ -142,7 +142,19 @@ impl FireCraft {
             #[cfg(windows)]
             crate::shell_windows::update_jump_list(&self.recent_files);
         }
-        self.status = format!("Saved {}", path.display());
+        // A plain .png keeps only the flattened composite; say so instead of
+        // implying the layer structure survived.
+        let lower = path.to_string_lossy().to_ascii_lowercase();
+        let flattened_png = lower.ends_with(".png") && !lower.ends_with(".fw.png");
+        let layer_count = self.doc().page().layers.len();
+        self.status = if flattened_png && layer_count > 1 {
+            format!(
+                "Saved {} as a flattened PNG ({layer_count} layers merged); use .fw.png to keep layers",
+                path.display()
+            )
+        } else {
+            format!("Saved {}", path.display())
+        };
         Ok(())
     }
 
@@ -614,7 +626,6 @@ mod tests {
     /// Rc wrapper so the test keeps a handle to the fake behind the box.
     #[derive(Debug)]
     struct FakeHandle(std::rc::Rc<FakeFiles>);
-
     impl FileService for FakeHandle {
         fn open(&self, path: &Path) -> Result<Document, String> {
             self.0.open(path)
@@ -625,6 +636,40 @@ mod tests {
         fn save_bytes_to_path(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
             self.0.save_bytes_to_path(path, bytes)
         }
+    }
+
+    /// File service whose writes always fail, to pin error reporting.
+    #[derive(Debug)]
+    struct FailingFiles;
+
+    impl FileService for FailingFiles {
+        fn open(&self, _path: &Path) -> Result<Document, String> {
+            Err("no such file".to_string())
+        }
+        fn save(&self, _doc: &Document, _path: &Path) -> Result<(), String> {
+            Err("disk full".to_string())
+        }
+        fn save_bytes_to_path(&self, _path: &Path, _bytes: &[u8]) -> Result<(), String> {
+            Err("disk full".to_string())
+        }
+    }
+
+    #[test]
+    fn save_all_reports_write_failures_and_keeps_the_document_dirty() {
+        let mut app = FireCraft::new(None);
+        app.file_io = Box::new(FailingFiles);
+        app.doc_mut().file_path = Some(PathBuf::from("/fake/doc.fire"));
+        app.doc_mut().dirty = true;
+        app.save_all_documents();
+        assert!(
+            app.status.contains("disk full"),
+            "a failed write must be reported, status was {:?}",
+            app.status
+        );
+        assert!(
+            app.doc().dirty,
+            "a failed save must not clear the dirty flag"
+        );
     }
 
     #[test]
@@ -692,6 +737,22 @@ mod tests {
             FileOutcome::WaitingForPath
         );
         assert!(app.doc().dirty, "an unsaved document must stay dirty");
+    }
+
+    #[test]
+    fn saving_a_multi_layer_document_as_plain_png_says_it_flattened() {
+        let mut app = FireCraft::new(None);
+        app.add_layer();
+        assert!(app.doc().page().layers.len() > 1);
+        let path = temp("flattened.png");
+        app.doc_mut().dirty = true;
+        app.run_file_intent(FileIntent::SaveAs(path.clone()));
+        assert!(
+            app.status.contains("flattened PNG"),
+            "status should warn about flattening, was {:?}",
+            app.status
+        );
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]

@@ -9,7 +9,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     let scope = app.ai_context_scope;
 
     // Compact header strip: status + sub-tab switcher + AI Chat CTA + More menu
-    ui.horizontal(|ui| {
+    // Wrapped so the controls do not clip in a narrow dock.
+    ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("●").color(if configured { p.accent } else { p.text_dim }));
         for (idx, label) in [
             (0usize, "Chat & Keys"),
@@ -130,6 +131,29 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
             });
+            // Session memory is only useful if it can be reviewed and pruned.
+            egui::ScrollArea::vertical()
+                .id_salt("intel_memory_list")
+                .max_height(90.0)
+                .show(ui, |ui| {
+                    let mut remove = None;
+                    for (idx, note) in app.memory_entries.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(format!("{}. {note}", idx + 1)).small());
+                            if ui
+                                .small_button("x")
+                                .on_hover_text("Forget this note")
+                                .clicked()
+                            {
+                                remove = Some(idx);
+                            }
+                        });
+                    }
+                    if let Some(idx) = remove {
+                        app.memory_entries.remove(idx);
+                        app.status = "Forgot an Intelligence memory note".to_string();
+                    }
+                });
         }
         2 => {
             // Third-Party MCP Tools & Opt-In Local HTTP API + Interactive Webhook Docs
@@ -141,17 +165,39 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.set_api_access_enabled(api_on);
                 }
+                // Port/token are staged so typing does not reconfigure the server per keystroke.
+                let api_draft_id = ui.make_persistent_id("intel_api_draft");
+                let (mut port_draft, mut token_draft) = ui
+                    .ctx()
+                    .data(|d| d.get_temp::<(u16, String)>(api_draft_id))
+                    .unwrap_or((app.api_config.port, app.api_config.bearer_token.clone()));
                 ui.label(RichText::new("Port:").small().color(p.text_dim));
-                ui.add(egui::DragValue::new(&mut app.api_config.port).range(1024..=65535));
+                ui.add(egui::DragValue::new(&mut port_draft).range(1024..=65535));
                 ui.label(RichText::new("Token:").small().color(p.text_dim));
                 ui.add(
-                    egui::TextEdit::singleline(&mut app.api_config.bearer_token)
+                    egui::TextEdit::singleline(&mut token_draft)
                         .password(true)
                         .desired_width(120.0),
                 );
+                if ui.small_button("Apply").clicked() {
+                    app.api_config.port = port_draft;
+                    app.api_config.bearer_token = token_draft.clone();
+                    app.status = "Applied API port and token".to_string();
+                }
                 if ui.small_button("Regen").clicked() {
-                    let seed = app.frames as u64 + 17;
+                    let frames = app.frames as u64;
+                    // Real entropy, not the frame counter: the token must not be
+                    // guessable from observable state.
+                    #[cfg(target_arch = "wasm32")]
+                    let seed = (js_sys::Date::now() as u64) ^ frames.rotate_left(17);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    let seed = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_nanos() as u64)
+                        .unwrap_or(0)
+                        ^ frames.rotate_left(17);
                     app.api_config.regenerate_token(seed);
+                    token_draft = app.api_config.bearer_token.clone();
                     app.status = "Generated new API Bearer token".to_string();
                 }
                 if ui.small_button("Revoke").clicked() {
@@ -163,6 +209,8 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.ctx.copy_text(url.clone());
                     app.status = format!("Copied API docs URL: {url}");
                 }
+                ui.ctx()
+                    .data_mut(|d| d.insert_temp(api_draft_id, (port_draft, token_draft)));
             });
             ui.horizontal(|ui| {
                 ui.label(RichText::new("3rd-Party MCP:").small().color(p.text_dim));
@@ -194,6 +242,27 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
             });
+            // Added servers must be visible and removable, not just counted.
+            let mut remove_server = None;
+            for (idx, (name, endpoint, enabled)) in
+                app.mcp_third_party_servers.iter_mut().enumerate()
+            {
+                ui.horizontal(|ui| {
+                    ui.checkbox(enabled, name.as_str());
+                    ui.label(RichText::new(endpoint.as_str()).small().color(p.text_dim));
+                    if ui
+                        .small_button("x")
+                        .on_hover_text("Remove this MCP server")
+                        .clicked()
+                    {
+                        remove_server = Some(idx);
+                    }
+                });
+            }
+            if let Some(idx) = remove_server {
+                app.mcp_third_party_servers.remove(idx);
+                app.status = "Removed a third-party MCP server".to_string();
+            }
         }
         3 => {
             // SDK Documentation & Code Reference

@@ -72,7 +72,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
     app.show_commands_dialog = open && !close_now;
 }
 
-/// Searchable Command Palette (`Ctrl+K` / `Ctrl+P`, extracted from `C:\Repos\FireCraft\crates\app\src\shell\palette.rs`).
+/// Searchable Command Palette (`Ctrl+K`), extracted from `C:\Repos\FireCraft\crates\app\src\shell\palette.rs`.
 pub fn command_palette_dialog(app: &mut FireCraft) {
     if !app.show_command_palette {
         return;
@@ -156,8 +156,8 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
             });
             entries.push(PaletteEntry {
                 badge: "[View]",
-                title: "Full Screen Canvas (Tab / F4 / F11)".to_string(),
-                desc: "Toggle full-screen distraction-free canvas mode".to_string(),
+                title: "Full Screen Canvas (Tab / F4)".to_string(),
+                desc: "Hide or restore workspace panels for full-canvas view".to_string(),
                 action: PaletteAction::FullScreen,
             });
             entries.push(PaletteEntry {

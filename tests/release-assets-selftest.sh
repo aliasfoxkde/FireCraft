@@ -72,7 +72,7 @@ make_tree() {
   printf 'source\n' > "$dir/tree/source/firecraft-0.2.6-source.tar.gz"
   printf 'sbom\n' > "$dir/tree/sbom/firecraft-0.2.6-sbom.cdx.json"
   printf 'checksums\n' > "$dir/tree/RELEASE_SHA256.txt"
-  printf '# FireCraft 0.2.6\n\nRelease notes.\n' > "$dir/docs/releases/v0.2.6.md"
+  printf 'Release notes.\n' > "$dir/docs/releases/v0.2.6.md"
   printf 'checksums\n' > "$dir/RELEASE_SHA256.txt"
 }
 
@@ -139,7 +139,7 @@ GH_ARGV_FILE="$prod/argv" GH_NOTES_CAPTURE="$prod/notes-capture" \
     bash "$script" create v0.2.6 assets.zlist docs/releases/v0.2.6.md production 2>&1)
 argv=$(cat "$prod/argv" 2>/dev/null || true)
 if printf '%s\n' "$argv" | grep -qx -- '--draft' \
-  && printf '%s\n' "$argv" | grep -qx -- '0.2.6' \
+  && printf '%s\n' "$argv" | grep -qx -- 'v0.2.6' \
   && ! printf '%s\n' "$argv" | grep -qx -- '--prerelease' \
   && ! printf '%s\n' "$argv" | grep -q '^TEST '; then
   ok "create in production mode is a draft titled by the version"
@@ -162,7 +162,7 @@ out=$(cd "$testmode" && PATH="$testmode/bin:$PATH" GH_ARGV_FILE="$testmode/argv"
   bash "$script" create v0.2.6-dryrun.1 assets.zlist RELEASE_SHA256.txt test 2>&1)
 argv=$(cat "$testmode/argv" 2>/dev/null || true)
 if printf '%s\n' "$argv" | grep -qx -- '--prerelease' \
-  && printf '%s\n' "$argv" | grep -qx -- 'TEST 0.2.6-dryrun.1'; then
+  && printf '%s\n' "$argv" | grep -qx -- 'TEST v0.2.6-dryrun.1'; then
   ok "create in test mode is a prerelease titled TEST <version>"
 else
   bad "create in test mode is a prerelease titled TEST <version>" "$argv"
@@ -171,6 +171,22 @@ if head -1 "$testmode/notes-capture" 2>/dev/null | grep -q 'TEST RELEASE'; then
   ok "create in test mode banners the notes as not for publication"
 else
   bad "create in test mode banners the notes as not for publication" "$(head -3 "$testmode/notes-capture" 2>/dev/null)"
+fi
+
+# --- production refuses redundant "# FireCraft ..." top header -----------
+redhdr="$work/redhdr"
+make_tree "$redhdr"
+make_stub "$redhdr/bin"
+printf '# FireCraft v0.2.6\n\nRelease notes.\n' > "$redhdr/docs/releases/v0.2.6.md"
+(cd "$redhdr" && PATH="$redhdr/bin:$PATH" bash "$script" stage tree flat assets.zlist >/dev/null 2>&1)
+out=$(cd "$redhdr" && PATH="$redhdr/bin:$PATH" GH_ARGV_FILE="$redhdr/argv" \
+  GH_NOTES_CAPTURE="$redhdr/notes-capture" \
+  bash "$script" create v0.2.6 assets.zlist docs/releases/v0.2.6.md production 2>&1)
+if [ $? -ne 0 ] && [ ! -f "$redhdr/argv" ] \
+  && printf '%s' "$out" | grep -q 'must not repeat the product name'; then
+  ok "create in production mode refuses redundant product/version top heading"
+else
+  bad "create in production mode refuses redundant product/version top heading" "$out"
 fi
 
 # --- production refuses notes that are not the tracked release notes -----

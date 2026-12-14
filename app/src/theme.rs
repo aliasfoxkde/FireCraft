@@ -27,16 +27,6 @@ impl ThemeMode {
             ThemeMode::Custom => "Custom",
         }
     }
-
-    #[allow(dead_code)]
-    pub fn short_label(self) -> &'static str {
-        match self {
-            ThemeMode::Dark => "Theme: Dark",
-            ThemeMode::Light => "Theme: Light",
-            ThemeMode::System => "Theme: Auto",
-            ThemeMode::Custom => "Theme: Custom",
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -118,10 +108,12 @@ pub const LIGHT: Palette = Palette {
     welcome: Color32::from_rgb(0xed, 0xed, 0xed),
 };
 
-/// Reads the operating system's light/dark preference on Windows (cached).
+/// Reads the operating system's light/dark preference on Windows.
+/// Deliberately uncached: this runs only on theme resolution (startup,
+/// picker, persisted load), and a cached answer would make System Theme
+/// ignore an OS flip between resolutions.
 pub fn system_is_light() -> bool {
-    static CACHED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CACHED.get_or_init(|| {
+    {
         #[cfg(target_os = "windows")]
         {
             use std::os::windows::process::CommandExt;
@@ -152,7 +144,7 @@ pub fn system_is_light() -> bool {
         {
             false
         }
-    })
+    }
 }
 
 pub fn resolve(mode: ThemeMode, custom: &Palette) -> Palette {
@@ -250,7 +242,8 @@ pub fn apply_cs6_style(ctx: &egui::Context, p: &Palette, dark: bool) {
         style.spacing.menu_margin = egui::Margin::same(2);
         style.spacing.button_padding = egui::Vec2::new(8.0, 3.0);
         style.spacing.item_spacing = egui::Vec2::new(6.0, 4.0);
-        style.spacing.window_margin = egui::Margin::same(10);
+        style.spacing.window_margin = egui::Margin::same(8);
+        style.spacing.indent = 14.0;
         style.spacing.interact_size.y = 21.0;
         style.spacing.combo_width = 120.0;
         style.spacing.slider_width = 120.0;

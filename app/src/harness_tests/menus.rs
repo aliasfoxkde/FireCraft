@@ -156,13 +156,42 @@ fn named_menu_actions_perform_their_effects() {
     harness.app.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
 
-    // File > New from Template creates a 1920x1080 page.
+    // File > New from Template is a CS6-style sideways flyout: Enter opens
+    // the flyout and the menu stays open (it is not a trigger row).
     harness.app.active_menu = Some(0);
     harness.app.active_menu_item = 1;
     press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
-    let page = harness.app.doc().page();
-    assert_eq!((page.width, page.height), (1920.0, 1080.0));
+    assert_eq!(
+        harness.app.active_menu,
+        Some(0),
+        "opening a submenu flyout must not close the menu"
+    );
+    assert!(!harness.app.show_file_dialog);
+    // Escape closes only the flyout first (CS6), menu stays open; a second
+    // Escape closes the menu.
+    press(&mut harness, 1360.0, 860.0, Key::Escape, Modifiers::NONE);
+    assert_eq!(
+        harness.app.active_menu,
+        Some(0),
+        "first Escape closes only the submenu flyout"
+    );
+    press(&mut harness, 1360.0, 860.0, Key::Escape, Modifiers::NONE);
+    assert_eq!(
+        harness.app.active_menu, None,
+        "second Escape closes the menu"
+    );
+    harness.app.active_menu = Some(0);
+    harness.app.active_menu_item = 1;
+    press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
+    // File > Open (next row) is a trigger: it opens the dialog and closes.
+    harness.app.active_menu_item = 2;
+    press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
+    assert!(
+        harness.app.show_file_dialog,
+        "Open trigger opens the file dialog"
+    );
     assert_eq!(harness.app.active_menu, None, "trigger closes the menu");
+    harness.app.show_file_dialog = false;
 
     // View > Full Screen canvas toggle (Tab preview already covered);
     // Window menu toggles the right dock instead.

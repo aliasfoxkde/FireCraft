@@ -107,10 +107,11 @@ pub fn welcome_overlay(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Start Blank 1080p Canvas").clicked() {
+                        app.start_blank_canvas_preserving_work(1920.0, 1080.0);
                         app.show_welcome = false;
                     }
                     if ui.button("Load FireCraft Demo").clicked() {
-                        app.load_demo_showcase();
+                        app.load_demo_showcase_preserving_work();
                         app.show_welcome = false;
                     }
                 });

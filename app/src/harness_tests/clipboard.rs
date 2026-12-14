@@ -36,6 +36,42 @@ fn ctrl_v_shortcut_pastes_internal_clipboard_objects_through_the_real_frame() {
 }
 
 #[test]
+fn key_v_then_delayed_paste_event_pastes_once() {
+    // One Ctrl+V surfaces as Key::V in one frame and Event::Paste in a later
+    // frame (async browser clipboard). The late Paste event must not create
+    // a second, further-offset copy.
+    let mut harness = Harness::new();
+    harness.app.select_all();
+    harness.app.copy_selected();
+    let copied = harness.app.clipboard_set.len();
+    let before = harness.app.doc().total_objects_on_page();
+    assert!(copied > 0);
+
+    harness.frame_at(
+        1360.0,
+        860.0,
+        10.0,
+        vec![
+            egui::Event::ModifiersChanged(Modifiers::CTRL),
+            egui::Event::Key {
+                key: Key::V,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::CTRL,
+            },
+        ],
+    );
+    harness.frame_at(1360.0, 860.0, 10.3, vec![egui::Event::Paste(String::new())]);
+
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        before + copied,
+        "a delayed Paste event for the same Ctrl+V must not paste twice"
+    );
+}
+
+#[test]
 fn canvas_click_takes_focus_from_a_persistent_text_field_before_ctrl_v() {
     let mut harness = Harness::new();
     harness.frame(1360.0, 860.0, Vec::new());

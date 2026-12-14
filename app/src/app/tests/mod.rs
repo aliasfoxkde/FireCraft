@@ -120,7 +120,7 @@ fn is_panel_visible_tracks_active_uncollapsed_tab() {
 #[test]
 fn rotate_canvas_ccw_and_180_work_cleanly() {
     let mut app = FireCraft::new(None);
-    app.resize_canvas(400.0, 200.0);
+    app.resize_canvas_anchored(400.0, 200.0, crate::constants::CanvasAnchor::ALL[0]);
     app.rotate_canvas_ccw_90();
     assert_eq!(app.doc().page().width, 200.0);
     assert_eq!(app.doc().page().height, 400.0);

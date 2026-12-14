@@ -220,7 +220,17 @@ fn frame_time_with_500_objects_stays_within_budget_at_1920x1080() {
 fn show_all_toggle_is_reachable_in_the_compact_canvas_footer() {
     let mut harness = Harness::new();
     harness.app.infinite_canvas = false;
-    harness.click(960.0, 640.0, Pos2::new(350.0, 483.0));
+    // The footer bar's exact position follows the inspector height and the
+    // merged status text, so sweep the band above the bottom dock in both
+    // axes and stop at the first hit instead of hard-coding one pixel.
+    'outer: for y in (440..=560).step_by(8) {
+        for x in (180..=900).step_by(24) {
+            harness.click(960.0, 640.0, Pos2::new(x as f32, y as f32));
+            if harness.app.infinite_canvas {
+                break 'outer;
+            }
+        }
+    }
     assert!(
         harness.app.infinite_canvas,
         "Show All should be a reachable control at 960x640"

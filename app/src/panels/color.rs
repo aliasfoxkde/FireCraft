@@ -6,12 +6,10 @@ use super::*;
 pub fn color_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
-    egui::ScrollArea::vertical()
-        .id_salt("color_palette_scroll")
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            color_panel_inner(ui, app, p);
-        });
+    // No nested ScrollArea: the panel-group body already scrolls as one
+    // clean viewport. A second unbounded scroll region here produced two
+    // fighting scrollbars and clipped slider rows at the group edge.
+    color_panel_inner(ui, app, p);
 }
 
 fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
@@ -106,6 +104,59 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             app.set_selected_fill(Some(c));
         }
     });
+
+    if app.color_subtab == 1 {
+        // Mixers tab (CS6 Color Mixers): numeric RGB + HSB sliders for the
+        // Fill or Stroke color. Distinct from Selector (the SV square).
+        let target_id = egui::Id::unique("mixer_target_fill");
+        let mut target_fill = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(target_id).unwrap_or(true));
+        ui.horizontal(|ui| {
+            if ui.selectable_label(target_fill, "Fill").clicked() {
+                target_fill = true;
+            }
+            if ui.selectable_label(!target_fill, "Stroke").clicked() {
+                target_fill = false;
+            }
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(target_id, target_fill));
+        let original = if target_fill { app.fill } else { app.stroke };
+        let mut col = original;
+        let (mut r, mut g, mut b) = (col.r() as f32, col.g() as f32, col.b() as f32);
+        let mut changed = false;
+        changed |= slider_row(ui, "R", &mut r, 0.0, 255.0, "");
+        changed |= slider_row(ui, "G", &mut g, 0.0, 255.0, "");
+        changed |= slider_row(ui, "B", &mut b, 0.0, 255.0, "");
+        if changed {
+            col = Color32::from_rgb(
+                r.round().clamp(0.0, 255.0) as u8,
+                g.round().clamp(0.0, 255.0) as u8,
+                b.round().clamp(0.0, 255.0) as u8,
+            );
+        }
+        let mut hsv = colors::rgb_to_hsv(col);
+        let (mut s_pct, mut v_pct) = (hsv.s * 100.0, hsv.v * 100.0);
+        let mut changed_h = false;
+        changed_h |= slider_row(ui, "H", &mut hsv.h, 0.0, 360.0, "°");
+        changed_h |= slider_row(ui, "S", &mut s_pct, 0.0, 100.0, "%");
+        changed_h |= slider_row(ui, "B", &mut v_pct, 0.0, 100.0, "%");
+        if changed_h {
+            hsv.s = (s_pct / 100.0).clamp(0.0, 1.0);
+            hsv.v = (v_pct / 100.0).clamp(0.0, 1.0);
+            col = colors::hsv_to_rgb(hsv);
+        }
+        if col != original {
+            if target_fill {
+                app.fill = col;
+                app.set_selected_fill(Some(col));
+            } else {
+                app.stroke = col;
+                app.set_selected_stroke(Some(col));
+            }
+        }
+        return;
+    }
 
     if app.color_subtab == 2 {
         // Blender tab: live 12-step interpolation ramp between Stroke and Fill

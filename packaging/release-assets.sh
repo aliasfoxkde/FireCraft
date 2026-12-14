@@ -181,6 +181,18 @@ cmd_create() {
       docs/releases/*) ;;
       *) die "a production release must carry its tracked release notes (docs/releases/<tag>.md); got: $notes" ;;
     esac
+    local first_line=""
+    while IFS= read -r first_line || [ -n "$first_line" ]; do
+      first_line=${first_line%$'\r'}
+      if [ -n "${first_line//[[:space:]]/}" ]; then
+        break
+      fi
+    done < "$notes"
+    case "$first_line" in
+      "# FireCraft "*|"# firecraft "*)
+        die "release notes must not repeat the product name and version as a top heading (got: $first_line)"
+        ;;
+    esac
   fi
 
   local -a assets=()
@@ -199,11 +211,11 @@ cmd_create() {
   done
 
   # Assets are the positional filename arguments after the tag. `gh
-  # release create` has no -a/--asset flag. The title is the bare
-  # version ("0.2.6") — the repository name and the asset filenames
-  # already carry the product name. A rehearsal is titled `TEST <version>`
-  # and is a prerelease, so it cannot be mistaken for the release.
-  local title="${tag#v}"
+  # release create` has no -a/--asset flag. The title is the version tag
+  # ("v0.2.6") — the repository name and the asset filenames already carry
+  # the product name. A rehearsal is titled `TEST <tag>` and is a
+  # prerelease, so it cannot be mistaken for the release.
+  local title="$tag"
   local -a flags=()
   local notes_arg=$notes
   local banner=""

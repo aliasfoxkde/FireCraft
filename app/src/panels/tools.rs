@@ -48,11 +48,18 @@ static SECTIONS: &[ToolSection] = &[
         groups: &[
             ToolGroup {
                 name: "Pointer",
-                members: &[spec(
-                    icons::Icon::Select,
-                    Tool::Select,
-                    "Pointer (V) — select and move",
-                )],
+                members: &[
+                    spec(
+                        icons::Icon::Select,
+                        Tool::Select,
+                        "Pointer (V) — select and move",
+                    ),
+                    spec(
+                        icons::Icon::FlipH,
+                        Tool::Mirror,
+                        "Mirror — flip selected raster or vector object",
+                    ),
+                ],
             },
             ToolGroup {
                 name: "Subselection",
@@ -64,48 +71,59 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Scale",
-                members: &[spec(
-                    icons::Icon::Scale,
-                    Tool::Scale,
-                    "Scale / Transform (Q)",
-                )],
-            },
-            ToolGroup {
-                name: "Mirror",
-                members: &[spec(
-                    icons::Icon::FlipH,
-                    Tool::Mirror,
-                    "Mirror — flip selected raster or vector object (Shift: vertical, drag axis)",
-                )],
-            },
-            ToolGroup {
-                name: "Crop",
-                members: &[spec(
-                    icons::Icon::Crop,
-                    Tool::Crop,
-                    "Crop (C) — drag to crop the canvas",
-                )],
-            },
-            ToolGroup {
-                name: "Marquee",
                 members: &[
-                    spec(icons::Icon::Marquee, Tool::Marquee, "Marquee Select (M)"),
-                    spec(icons::Icon::Marquee, Tool::OvalMarquee, "Oval Marquee"),
+                    spec(icons::Icon::Scale, Tool::Scale, "Scale / Transform (Q)"),
+                    spec(icons::Icon::Scale, Tool::Skew, "Skew (Q) — drag to shear"),
+                    spec(
+                        icons::Icon::Scale,
+                        Tool::Distort,
+                        "Distort (Q) — drag a corner",
+                    ),
+                    spec(
+                        icons::Icon::Slice,
+                        Tool::NineSlice,
+                        "9-Slice Scaling (Q) — drag the slice guides",
+                    ),
                 ],
             },
             ToolGroup {
-                name: "Lasso",
-                members: &[spec(icons::Icon::Lasso, Tool::Lasso, "Lasso Select (L)")],
-            },
-            ToolGroup {
-                name: "Magic Wand",
-                members: &[spec(icons::Icon::Wand, Tool::Wand, "Magic Wand (W)")],
+                name: "Crop",
+                members: &[
+                    spec(
+                        icons::Icon::Crop,
+                        Tool::Crop,
+                        "Crop (C) — drag to crop the canvas",
+                    ),
+                    spec(icons::Icon::Fit, Tool::Fit, "Fit in Window (Ctrl+Alt+0)"),
+                ],
             },
         ],
     },
     ToolSection {
         name: "BITMAP",
         groups: &[
+            ToolGroup {
+                name: "Marquee",
+                members: &[
+                    spec(icons::Icon::Marquee, Tool::Marquee, "Marquee Select (M)"),
+                    spec(icons::Icon::Ellipse, Tool::OvalMarquee, "Oval Marquee"),
+                ],
+            },
+            ToolGroup {
+                name: "Lasso",
+                members: &[
+                    spec(icons::Icon::Lasso, Tool::Lasso, "Lasso tool (L)"),
+                    spec(
+                        icons::Icon::PolygonLasso,
+                        Tool::PolygonLasso,
+                        "Polygon Lasso tool (L)",
+                    ),
+                ],
+            },
+            ToolGroup {
+                name: "Magic Wand",
+                members: &[spec(icons::Icon::Wand, Tool::Wand, "Magic Wand (W)")],
+            },
             ToolGroup {
                 name: "Brush",
                 members: &[spec(icons::Icon::Brush, Tool::Brush, "Brush (B)")],
@@ -119,17 +137,17 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Eraser, Tool::Eraser, "Eraser (E)")],
             },
             ToolGroup {
-                name: "Blur / Sharpen",
+                name: "Blur / Sharpen / Retouch",
                 members: &[
                     spec(icons::Icon::Blur, Tool::Blur, "Blur"),
                     spec(icons::Icon::Sharpen, Tool::Sharpen, "Sharpen"),
-                ],
-            },
-            ToolGroup {
-                name: "Dodge / Burn",
-                members: &[
                     spec(icons::Icon::Dodge, Tool::Dodge, "Dodge — lighten"),
                     spec(icons::Icon::Burn, Tool::Burn, "Burn — darken"),
+                    spec(
+                        icons::Icon::Dodge,
+                        Tool::Smudge,
+                        "Smudge — pull pixels along the drag",
+                    ),
                 ],
             },
             ToolGroup {
@@ -156,6 +174,7 @@ static SECTIONS: &[ToolSection] = &[
     },
     ToolSection {
         name: "VECTOR",
+        // CS6 visible order: Line | Pen / Auto Shapes | Text / Freeform | Knife.
         groups: &[
             ToolGroup {
                 name: "Line",
@@ -163,18 +182,11 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Pen",
-                members: &[
-                    spec(
-                        icons::Icon::Pen,
-                        Tool::Path,
-                        "Pen (P) — click points; double-click or Enter finishes",
-                    ),
-                    spec(
-                        icons::Icon::Pencil,
-                        Tool::Freeform,
-                        "Freeform Path (F) — draw with the current stroke",
-                    ),
-                ],
+                members: &[spec(
+                    icons::Icon::Pen,
+                    Tool::Path,
+                    "Pen (P) — click points; double-click or Enter finishes",
+                )],
             },
             ToolGroup {
                 name: "Auto Shapes",
@@ -191,6 +203,31 @@ static SECTIONS: &[ToolSection] = &[
                 members: &[spec(icons::Icon::Text, Tool::Text, "Text (T)")],
             },
             ToolGroup {
+                name: "Freeform",
+                members: &[
+                    spec(
+                        icons::Icon::Pencil,
+                        Tool::Freeform,
+                        "Freeform tool (O) — draw or push vector paths",
+                    ),
+                    spec(
+                        icons::Icon::Subselect,
+                        Tool::ReshapeArea,
+                        "Reshape Area tool (O) — reshape path vertices smoothly",
+                    ),
+                    spec(
+                        icons::Icon::Brush,
+                        Tool::PathScrubberAdd,
+                        "Path Scrubber tool - additive (O) — widen stroke along path",
+                    ),
+                    spec(
+                        icons::Icon::Eraser,
+                        Tool::PathScrubberSub,
+                        "Path Scrubber tool - subtractive (O) — narrow stroke along path",
+                    ),
+                ],
+            },
+            ToolGroup {
                 name: "Knife",
                 members: &[spec(
                     icons::Icon::Knife,
@@ -204,16 +241,16 @@ static SECTIONS: &[ToolSection] = &[
         name: "WEB",
         groups: &[
             ToolGroup {
-                name: "Slice",
-                members: &[spec(icons::Icon::Slice, Tool::Slice, "Rectangle Slice (K)")],
-            },
-            ToolGroup {
                 name: "Hotspot",
                 members: &[spec(
                     icons::Icon::Hotspot,
                     Tool::Hotspot,
                     "Rectangle Hotspot (J)",
                 )],
+            },
+            ToolGroup {
+                name: "Slice",
+                members: &[spec(icons::Icon::Slice, Tool::Slice, "Rectangle Slice (K)")],
             },
         ],
     },
@@ -229,12 +266,11 @@ static SECTIONS: &[ToolSection] = &[
                 )],
             },
             ToolGroup {
-                name: "Paint Bucket",
-                members: &[spec(icons::Icon::Fill, Tool::Fill, "Paint Bucket (G)")],
-            },
-            ToolGroup {
-                name: "Gradient",
-                members: &[spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)")],
+                name: "Paint Bucket / Gradient",
+                members: &[
+                    spec(icons::Icon::Fill, Tool::Fill, "Paint Bucket (G)"),
+                    spec(icons::Icon::Gradient, Tool::Gradient, "Gradient (G)"),
+                ],
             },
         ],
     },
@@ -243,7 +279,11 @@ static SECTIONS: &[ToolSection] = &[
         groups: &[
             ToolGroup {
                 name: "Hand",
-                members: &[spec(icons::Icon::Hand, Tool::Hand, "Hand (H) — pan")],
+                members: &[spec(
+                    icons::Icon::Hand,
+                    Tool::Hand,
+                    "Hand (H) — scroll canvas",
+                )],
             },
             ToolGroup {
                 name: "Zoom",
@@ -252,10 +292,6 @@ static SECTIONS: &[ToolSection] = &[
                     Tool::Zoom,
                     "Zoom (Z) — click to zoom in, Alt+click out",
                 )],
-            },
-            ToolGroup {
-                name: "Fit",
-                members: &[spec(icons::Icon::Fit, Tool::Fit, "Fit in Window (Ctrl+0)")],
             },
         ],
     },
@@ -282,19 +318,19 @@ fn palette_tool_button(
     if ui.is_rect_visible(rect) {
         if active {
             ui.painter()
-                .rect_filled(rect, 2.0, p.selection.bg_fill.gamma_multiply(0.38));
+                .rect_filled(rect, 0.0, p.selection.bg_fill.gamma_multiply(0.38));
             ui.painter().rect_stroke(
                 rect,
-                2.0,
+                0.0,
                 Stroke::new(1.0, p.selection.stroke.color),
                 egui::StrokeKind::Inside,
             );
         } else if response.hovered() {
             ui.painter()
-                .rect_filled(rect, 2.0, p.widgets.hovered.bg_fill);
+                .rect_filled(rect, 0.0, p.widgets.hovered.bg_fill);
             ui.painter().rect_stroke(
                 rect,
-                2.0,
+                0.0,
                 Stroke::new(1.0, p.widgets.hovered.bg_stroke.color),
                 egui::StrokeKind::Inside,
             );
@@ -305,13 +341,16 @@ fn palette_tool_button(
             p.text_color()
         };
         icons::draw(ui.painter(), rect, spec.icon, color, 1.35);
-        // CS6's small corner triangle marks a group leader. It is also the click target
-        // that opens the flyout, so the grouping is visible rather than a hidden gesture.
+        // CS6 corner flyout triangle marks an expandable tool group.
         if flyout {
-            let a = pos2(rect.right() - 6.0, rect.bottom() - 1.5);
+            let a = pos2(rect.right() - 6.5, rect.bottom() - 1.5);
             ui.painter().add(egui::Shape::convex_polygon(
-                vec![a, pos2(a.x + 4.5, a.y), pos2(a.x + 4.5, a.y - 4.5)],
-                p.weak_text_color(),
+                vec![a, pos2(a.x + 5.0, a.y), pos2(a.x + 5.0, a.y - 5.0)],
+                if active {
+                    Color32::WHITE.gamma_multiply(0.85)
+                } else {
+                    p.weak_text_color()
+                },
                 Stroke::NONE,
             ));
         }
@@ -401,37 +440,128 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let width = ui.available_width();
     let narrow = tool_categories_are_abbreviated(width);
-    let compact = width < 58.0;
+    let compact = width < 50.0;
     let columns = tool_grid_columns(width);
     let mut open_flyout: Option<(usize, egui::Pos2)> = None;
     let mut flat_index = 0usize;
 
-    for section in SECTIONS {
-        // CS6 labels each compact tool family on the rail; keep the label visible
-        // so the palette reads as grouped tools instead of an unlabeled icon grid.
-        ui.add_space(if compact { 2.0 } else { 5.0 });
-        let band_h = if compact { 14.0 } else { 17.0 };
+    for (sec_idx, section) in SECTIONS.iter().enumerate() {
+        if sec_idx > 0 {
+            ui.add_space(if compact { 2.0 } else { 4.0 });
+            let (sep_r, _) =
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
+            let y = sep_r.center().y.round() + 0.5;
+            ui.painter().line_segment(
+                [pos2(sep_r.left() + 2.0, y), pos2(sep_r.right() - 2.0, y)],
+                Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
+            );
+        }
+        ui.add_space(if compact { 2.0 } else { 3.0 });
+        let band_h = if compact { 14.0 } else { 15.0 };
         let (band, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
         response.on_hover_text(section_hover_text(section.name));
-        ui.painter()
-            .rect_filled(band, 2.0, p.panel_alt.gamma_multiply(0.45));
         let title = section_title(section.name, narrow);
         ui.painter().text(
-            pos2(band.left() + 5.0, band.center().y),
-            egui::Align2::LEFT_CENTER,
+            pos2(band.center().x, band.center().y),
+            egui::Align2::CENTER_CENTER,
             title,
-            egui::FontId::proportional(9.5),
+            egui::FontId::proportional(10.5),
             p.text_dim,
         );
-        ui.painter().line_segment(
-            [
-                pos2(band.left(), band.bottom()),
-                pos2(band.right(), band.bottom()),
-            ],
-            Stroke::new(1.0, p.stroke.gamma_multiply(0.40)),
-        );
         ui.add_space(if compact { 1.0 } else { 2.0 });
+
+        if section.name == "VIEW" && !narrow {
+            // CS6 3-button Screen Mode row above Hand / Zoom:
+            // Standard Screen Mode | Full Screen with Menus | Full Screen Mode.
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                let btn_w = ((ui.available_width() - 4.0) / 3.0).clamp(14.0, 18.0);
+                for (mode_idx, tip) in [
+                    (0u8, "Standard Screen Mode"),
+                    (1u8, "Full Screen with Menus Mode (Tab / F4)"),
+                    (2u8, "Full Screen Mode (F11)"),
+                ] {
+                    let is_active = match mode_idx {
+                        0 => !app.full_screen_canvas && !app.window_fullscreen,
+                        1 => app.full_screen_canvas && !app.window_fullscreen,
+                        _ => app.window_fullscreen,
+                    };
+                    let (rect, resp) =
+                        ui.allocate_exact_size(Vec2::new(btn_w, 16.0), Sense::click());
+                    let painter = ui.painter();
+                    if is_active {
+                        painter.rect_filled(rect, 0.0, p.selection.gamma_multiply(0.38));
+                        painter.rect_stroke(
+                            rect,
+                            0.0,
+                            Stroke::new(1.0, p.selection),
+                            egui::StrokeKind::Inside,
+                        );
+                    } else if resp.hovered() {
+                        painter.rect_filled(rect, 0.0, p.well);
+                    }
+                    let fg = if is_active {
+                        Color32::WHITE
+                    } else {
+                        p.text_dim
+                    };
+                    let inner = rect.shrink(3.0);
+                    painter.rect_stroke(inner, 0.0, Stroke::new(1.0, fg), egui::StrokeKind::Inside);
+                    if mode_idx == 0 {
+                        // Standard: title bar + inner window box
+                        painter.line_segment(
+                            [
+                                pos2(inner.left(), inner.top() + 3.0),
+                                pos2(inner.right(), inner.top() + 3.0),
+                            ],
+                            Stroke::new(1.0, fg),
+                        );
+                        painter.rect_stroke(
+                            inner.shrink2(Vec2::new(2.0, 4.0)),
+                            0.0,
+                            Stroke::new(0.8, fg),
+                            egui::StrokeKind::Inside,
+                        );
+                    } else if mode_idx == 1 {
+                        // Full Screen with Menus: top menu bar line
+                        painter.line_segment(
+                            [
+                                pos2(inner.left(), inner.top() + 2.5),
+                                pos2(inner.right(), inner.top() + 2.5),
+                            ],
+                            Stroke::new(1.2, fg),
+                        );
+                    }
+                    if resp.on_hover_text(tip).clicked() {
+                        match mode_idx {
+                            0 => {
+                                if app.window_fullscreen {
+                                    app.toggle_window_fullscreen();
+                                }
+                                if app.full_screen_canvas {
+                                    app.toggle_full_screen_canvas();
+                                }
+                                app.status = "Standard Screen Mode".to_string();
+                            }
+                            1 => {
+                                if app.window_fullscreen {
+                                    app.toggle_window_fullscreen();
+                                }
+                                if !app.full_screen_canvas {
+                                    app.toggle_full_screen_canvas();
+                                }
+                                app.status = "Full Screen Canvas Mode (Tab)".to_string();
+                            }
+                            _ => {
+                                app.toggle_window_fullscreen();
+                            }
+                        }
+                    }
+                }
+            });
+            ui.add_space(2.0);
+        }
 
         let mut cells: Vec<Option<&ToolGroup>> = section.groups.iter().map(Some).collect();
         // Fill the grid row-major so the reading order matches CS6's left-to-right flow.
@@ -455,7 +585,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         palette_tool_button(ui, shown, active, flyout, compact);
                     let tip = if flyout {
                         format!(
-                            "{} — {} tools. Click the corner triangle or right-click for the group.",
+                            "{} — {} tools. Click the corner triangle, right-click, or press and hold for the group.",
                             group.name,
                             group.members.len()
                         )
@@ -471,7 +601,33 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     } else {
                         rect.right() + 2.0
                     };
-                    if response.clicked() {
+                    // CS6 press-and-hold opens the group flyout without
+                    // selecting the leader on release.
+                    let hold_id = egui::Id::unique(("tool_hold", group_index));
+                    let mut consumed_by_hold = false;
+                    if flyout {
+                        let now = ui.ctx().input(|i| i.time);
+                        let (since, consumed) = ui
+                            .ctx()
+                            .data(|d| d.get_temp::<(f64, bool)>(hold_id).unwrap_or((now, false)));
+                        if response.is_pointer_button_down_on() {
+                            if now - since >= 0.35 && !consumed {
+                                open_flyout = Some((
+                                    group_index,
+                                    pos2(flyout_x, rect.top() - 2.0),
+                                ));
+                                ui.ctx()
+                                    .data_mut(|d| d.insert_temp(hold_id, (since, true)));
+                            }
+                            consumed_by_hold = consumed;
+                        } else {
+                            // Release frame: honor the consumed flag once so
+                            // the leader is not selected after a hold-open.
+                            consumed_by_hold = consumed;
+                            ui.ctx().data_mut(|d| d.remove::<(f64, bool)>(hold_id));
+                        }
+                    }
+                    if response.clicked() && !consumed_by_hold {
                         if flyout && corner_click {
                             open_flyout = Some((
                                 group_index,
@@ -544,13 +700,290 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 });
             }
         }
+        if section.name == "COLORS" && !narrow {
+            ui.add_space(3.0);
+            cs6_color_controls_in_rail(ui, app, p);
+        }
     }
+
+    ai_tools_section(ui, app, p, compact, narrow, columns);
 
     let opened_now = open_flyout.is_some();
     if let Some(open) = open_flyout {
         app.tool_flyout = Some(open);
     }
     tool_group_flyout(ui, app, opened_now);
+}
+
+/// Clean `AI` section at the bottom of the left tools rail: AI Chat, AI Memory,
+/// and a grouped AI Image Tools flyout (Upscale, Expand, Edit/Inpaint, Remove BG).
+fn ai_tools_section(
+    ui: &mut Ui,
+    app: &mut FireCraft,
+    p: crate::theme::Palette,
+    compact: bool,
+    narrow: bool,
+    columns: usize,
+) {
+    ui.add_space(if compact { 2.0 } else { 4.0 });
+    let (sep_r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
+    let y = sep_r.center().y.round() + 0.5;
+    ui.painter().line_segment(
+        [pos2(sep_r.left() + 2.0, y), pos2(sep_r.right() - 2.0, y)],
+        Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
+    );
+    ui.add_space(if compact { 2.0 } else { 3.0 });
+    let band_h = if compact { 14.0 } else { 15.0 };
+    let (band, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
+    response.on_hover_text("AI Assistant, Memory & Image Tools");
+    ui.painter().text(
+        pos2(band.center().x, band.center().y),
+        egui::Align2::CENTER_CENTER,
+        "AI",
+        egui::FontId::proportional(10.5),
+        p.text_dim,
+    );
+    ui.add_space(if compact { 1.0 } else { 2.0 });
+
+    let side = if compact { 20.0 } else { 24.0 };
+    let draw_ai_btn = |ui: &mut Ui,
+                       icon: icons::Icon,
+                       active: bool,
+                       flyout: bool,
+                       tip: &str|
+     -> (egui::Response, Rect) {
+        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+        if ui.is_rect_visible(rect) {
+            let painter = ui.painter();
+            if active {
+                painter.rect_filled(rect, 0.0, p.selection.gamma_multiply(0.38));
+                painter.rect_stroke(
+                    rect,
+                    0.0,
+                    Stroke::new(1.0, p.selection),
+                    egui::StrokeKind::Inside,
+                );
+            } else if resp.hovered() {
+                painter.rect_filled(rect, 0.0, p.well);
+                painter.rect_stroke(
+                    rect,
+                    0.0,
+                    Stroke::new(1.0, p.accent),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            let fg = if active { Color32::WHITE } else { p.text };
+            icons::draw(painter, rect, icon, fg, 1.3);
+            if flyout {
+                let a = pos2(rect.right() - 6.5, rect.bottom() - 1.5);
+                painter.add(egui::Shape::convex_polygon(
+                    vec![a, pos2(a.x + 5.0, a.y), pos2(a.x + 5.0, a.y - 5.0)],
+                    if active {
+                        Color32::WHITE.gamma_multiply(0.85)
+                    } else {
+                        p.text_dim
+                    },
+                    Stroke::NONE,
+                ));
+            }
+        }
+        (resp.on_hover_text(tip), rect)
+    };
+
+    let ai_flyout_id = egui::Id::unique("ai_image_tools_flyout_anchor");
+    let mut opened_ai_flyout = false;
+    let intel_open = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 3;
+    let _ = narrow;
+
+    let mut run_row_1 = |ui: &mut Ui| {
+        let (chat_resp, _) = draw_ai_btn(
+            ui,
+            icons::Icon::AiChat,
+            app.ai_chat_open,
+            false,
+            "AI Chat — converse with the FireCraft assistant",
+        );
+        if chat_resp.clicked() {
+            app.ai_chat_open = !app.ai_chat_open;
+            app.status = if app.ai_chat_open {
+                "AI Chat opened".to_string()
+            } else {
+                "AI Chat closed".to_string()
+            };
+        }
+        let (mem_resp, _) = draw_ai_btn(
+            ui,
+            icons::Icon::AiMemory,
+            intel_open,
+            false,
+            "AI Memory & Intelligence — inspect context and models",
+        );
+        if mem_resp.clicked() {
+            app.show_bottom_inspector = true;
+            app.bottom_collapsed = false;
+            app.bottom_tab = 3;
+            app.status = "Opened Intelligence & Memory panel".to_string();
+        }
+    };
+    if columns == 1 {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+            run_row_1(ui);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+            run_row_1(ui);
+        });
+    }
+
+    let img_flyout_open = ui
+        .ctx()
+        .data(|d| d.get_temp::<egui::Pos2>(ai_flyout_id))
+        .is_some();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+        let (img_resp, img_rect) = draw_ai_btn(
+            ui,
+            icons::Icon::AiImage,
+            img_flyout_open,
+            true,
+            "AI Image Tools — Upscale, Expand, Edit / Inpaint, Remove Background",
+        );
+        if img_resp.clicked() || img_resp.secondary_clicked() {
+            if img_flyout_open {
+                ui.ctx().data_mut(|d| d.remove::<egui::Pos2>(ai_flyout_id));
+            } else {
+                let fx = if img_rect.right() + 210.0 > ui.ctx().content_rect().right() {
+                    (img_rect.left() - 210.0).max(4.0)
+                } else {
+                    img_rect.right() + 2.0
+                };
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(ai_flyout_id, pos2(fx, img_rect.top() - 2.0));
+                });
+                opened_ai_flyout = true;
+            }
+        }
+    });
+
+    if let Some(anchor) = ui.ctx().data(|d| d.get_temp::<egui::Pos2>(ai_flyout_id)) {
+        let mut close = false;
+        let area = egui::Area::new(ui.make_persistent_id("ai_image_tools_flyout_area"))
+            .order(egui::Order::Tooltip)
+            .fixed_pos(anchor)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::new()
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .shadow(egui::Shadow {
+                        offset: [2, 4],
+                        blur: 10,
+                        spread: 0,
+                        color: Color32::from_black_alpha(110),
+                    })
+                    .inner_margin(egui::Margin::symmetric(3, 4))
+                    .show(ui, |ui| {
+                        let fly_w = 204.0;
+                        ui.set_width(fly_w);
+                        ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
+                        let (hdr_r, _) =
+                            ui.allocate_exact_size(Vec2::new(fly_w, 18.0), Sense::hover());
+                        ui.painter().text(
+                            pos2(hdr_r.left() + 8.0, hdr_r.center().y),
+                            egui::Align2::LEFT_CENTER,
+                            "AI Image Tools",
+                            egui::FontId::proportional(10.0),
+                            p.text_dim,
+                        );
+                        let (sep_r, _) =
+                            ui.allocate_exact_size(Vec2::new(fly_w, 5.0), Sense::hover());
+                        let sy = sep_r.center().y.round() + 0.5;
+                        ui.painter().line_segment(
+                            [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
+                            Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
+                        );
+                        for (icon, label, tip) in [
+                            (
+                                icons::Icon::Scale,
+                                "Upscale Image (2× / 4×)",
+                                "AI super-resolution upscale for the active canvas or selection",
+                            ),
+                            (
+                                icons::Icon::CornersOut,
+                                "Expand Image (Outpaint)",
+                                "AI generative canvas expansion beyond current bounds",
+                            ),
+                            (
+                                icons::Icon::Wand,
+                                "Generative Edit / Inpaint",
+                                "Prompt-guided AI edit on the active selection",
+                            ),
+                            (
+                                icons::Icon::Eraser,
+                                "Remove Background",
+                                "AI foreground isolation and transparent cutout",
+                            ),
+                        ] {
+                            let (row_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                            let painter = ui.painter();
+                            if resp.hovered() {
+                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                                painter.rect_stroke(
+                                    row_r,
+                                    0.0,
+                                    Stroke::new(1.0, p.selection),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let ic_r = Rect::from_min_size(
+                                pos2(row_r.left() + 4.0, row_r.top() + 2.0),
+                                Vec2::splat(18.0),
+                            );
+                            icons::draw(
+                                painter,
+                                ic_r,
+                                icon,
+                                if resp.hovered() {
+                                    Color32::WHITE
+                                } else {
+                                    p.text
+                                },
+                                1.2,
+                            );
+                            painter.text(
+                                pos2(ic_r.right() + 6.0, row_r.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                label,
+                                egui::FontId::proportional(11.0),
+                                if resp.hovered() {
+                                    Color32::WHITE
+                                } else {
+                                    p.text
+                                },
+                            );
+                            if resp.on_hover_text(tip).clicked() {
+                                app.ai_chat_open = true;
+                                app.status = format!("AI Image Tool ready: {label}");
+                                close = true;
+                            }
+                        }
+                    });
+            });
+        if ui.input(|i| i.key_pressed(egui::Key::Escape))
+            || (!opened_ai_flyout
+                && ui.ctx().pointer_interact_pos().is_some_and(|ptr| {
+                    ui.input(|i| i.pointer.any_click()) && !area.response.rect.contains(ptr)
+                }))
+        {
+            close = true;
+        }
+        if close {
+            ui.ctx().data_mut(|d| d.remove::<egui::Pos2>(ai_flyout_id));
+        }
+    }
 }
 
 fn tool_categories_are_abbreviated(width: f32) -> bool {
@@ -595,6 +1028,136 @@ fn section_hover_text(section: &str) -> &'static str {
     }
 }
 
+/// CS6 Colors section rows inside the rail:
+/// 1. Stroke row (Pencil icon + swatch with red no-stroke slash + dropdown triangle)
+/// 2. Fill row (Bucket icon + swatch + dropdown triangle)
+/// 3. 3-button quick row (Default Colors, No Fill/Stroke, Swap Fill & Stroke)
+fn cs6_color_controls_in_rail(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
+    let draw_swatch_row =
+        |ui: &mut Ui, icon: icons::Icon, color: Color32, tip: &str| -> egui::Response {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+                let (ic_r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                icons::draw(ui.painter(), ic_r, icon, p.text_dim, 1.0);
+                let sw_w = (ui.available_width() - 2.0).clamp(20.0, 32.0);
+                let (sw_r, resp) = ui.allocate_exact_size(Vec2::new(sw_w, 16.0), Sense::click());
+                let painter = ui.painter();
+                painter.rect_filled(sw_r, 0.0, p.well);
+                let inner = sw_r.shrink(1.5);
+                if color.a() == 0 {
+                    // Transparent / None: white box with diagonal red slash (CS6 style).
+                    painter.rect_filled(inner, 0.0, Color32::WHITE);
+                    painter.line_segment(
+                        [inner.left_bottom(), inner.right_top()],
+                        Stroke::new(1.8, Color32::from_rgb(220, 38, 38)),
+                    );
+                } else {
+                    painter.rect_filled(inner, 0.0, color);
+                }
+                painter.rect_stroke(
+                    sw_r,
+                    0.0,
+                    Stroke::new(
+                        1.0,
+                        if resp.hovered() {
+                            p.selection
+                        } else {
+                            p.text_dim
+                        },
+                    ),
+                    egui::StrokeKind::Inside,
+                );
+                // Small dropdown triangle in bottom-right corner
+                let tri = pos2(sw_r.right() - 5.5, sw_r.bottom() - 1.5);
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        tri,
+                        pos2(tri.x + 4.0, tri.y),
+                        pos2(tri.x + 4.0, tri.y - 4.0),
+                    ],
+                    p.text_dim,
+                    Stroke::NONE,
+                ));
+                resp.on_hover_text(tip)
+            })
+            .inner
+        };
+
+    let stroke_resp = draw_swatch_row(
+        ui,
+        icons::Icon::Pencil,
+        app.stroke,
+        "Stroke Color — click to pick",
+    );
+    if stroke_resp.clicked() {
+        app.begin_stroke_edit();
+    }
+    let mut stroke_pop_color = app.stroke;
+    egui::Popup::from_toggle_button_response(&stroke_resp).show(|ui| {
+        ui.set_min_width(180.0);
+        ui.label(egui::RichText::new("Stroke Color").small().strong());
+        if egui::color_picker::color_picker_color32(
+            ui,
+            &mut stroke_pop_color,
+            egui::color_picker::Alpha::OnlyBlend,
+        ) {
+            app.stroke = stroke_pop_color;
+            app.set_selected_stroke(Some(stroke_pop_color));
+        }
+    });
+
+    ui.add_space(2.0);
+    let fill_resp = draw_swatch_row(
+        ui,
+        icons::Icon::Fill,
+        app.fill,
+        "Fill Color — click to pick",
+    );
+    if fill_resp.clicked() {
+        app.begin_fill_edit();
+    }
+    let mut fill_pop_color = app.fill;
+    egui::Popup::from_toggle_button_response(&fill_resp).show(|ui| {
+        ui.set_min_width(180.0);
+        ui.label(egui::RichText::new("Fill Color").small().strong());
+        if egui::color_picker::color_picker_color32(
+            ui,
+            &mut fill_pop_color,
+            egui::color_picker::Alpha::OnlyBlend,
+        ) {
+            app.fill = fill_pop_color;
+            app.set_selected_fill(Some(fill_pop_color));
+        }
+    });
+
+    ui.add_space(3.0);
+    // CS6 3-button quick row: Default Colors | No Fill | Swap Fill & Stroke
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+        let btn_w = ((ui.available_width() - 4.0) / 3.0).clamp(14.0, 18.0);
+        for (icon, tip, action) in [
+            (icons::Icon::SquareHalf, "Default Colors (D)", 1u8),
+            (icons::Icon::DropSlash, "No Fill on Selection", 2u8),
+            (icons::Icon::Swap, "Swap Fill & Stroke (X)", 0u8),
+        ] {
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(btn_w, 16.0), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(rect, 0.0, p.well);
+                ui.painter().rect_stroke(
+                    rect,
+                    0.0,
+                    Stroke::new(1.0, p.accent),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            icons::draw(ui.painter(), rect, icon, p.text_dim, 1.0);
+            if resp.on_hover_text(tip).clicked() {
+                apply_color_view_action(app, action);
+            }
+        }
+    });
+}
+
 /// The open group flyout. It is anchored beside the tool strip and lists every member with
 /// its shortcut, including members hidden behind the leader button.
 fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
@@ -613,29 +1176,80 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
     let mut chosen = None;
     let mut close = false;
     let area = egui::Area::new(ui.make_persistent_id("tool_group_flyout"))
-        .order(egui::Order::Foreground)
+        .order(egui::Order::Tooltip)
         .fixed_pos(anchor)
         .show(ui.ctx(), |ui| {
-            egui::Frame::popup(ui.style())
+            egui::Frame::new()
                 .fill(p.panel)
-                .stroke(Stroke::new(1.0, p.accent))
+                .stroke(Stroke::new(1.0, p.stroke))
+                .shadow(egui::Shadow {
+                    offset: [2, 4],
+                    blur: 10,
+                    spread: 0,
+                    color: Color32::from_black_alpha(110),
+                })
+                .inner_margin(egui::Margin::symmetric(3, 4))
                 .show(ui, |ui| {
-                    ui.set_min_width(188.0);
-                    ui.label(RichText::new(group.name).small().strong().color(p.text_dim));
-                    ui.separator();
+                    let fly_w = 196.0;
+                    ui.set_width(fly_w);
+                    ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
+                    let (hdr_r, _) = ui.allocate_exact_size(Vec2::new(fly_w, 18.0), Sense::hover());
+                    ui.painter().text(
+                        pos2(hdr_r.left() + 8.0, hdr_r.center().y),
+                        egui::Align2::LEFT_CENTER,
+                        group.name,
+                        egui::FontId::proportional(10.0),
+                        p.text_dim,
+                    );
+                    let (sep_r, _) = ui.allocate_exact_size(Vec2::new(fly_w, 5.0), Sense::hover());
+                    let sy = sep_r.center().y.round() + 0.5;
+                    ui.painter().line_segment(
+                        [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
+                        Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
+                    );
                     for spec in group.members {
                         let selected = app.tool == spec.tool;
-                        ui.horizontal(|ui| {
-                            let (icon_rect, _) =
-                                ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
-                            icons::draw(ui.painter(), icon_rect, spec.icon, p.text, 1.25);
-                            let response = ui
-                                .selectable_label(selected, spec.tool.name())
-                                .on_hover_text(spec.tip);
-                            if response.clicked() {
-                                chosen = Some(spec.tool);
-                            }
-                        });
+                        let (row_r, resp) =
+                            ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                        let painter = ui.painter();
+                        if selected || resp.hovered() {
+                            painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                            painter.rect_stroke(
+                                row_r,
+                                0.0,
+                                Stroke::new(1.0, p.selection),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        let icon_rect = Rect::from_min_size(
+                            pos2(row_r.left() + 4.0, row_r.top() + 2.0),
+                            Vec2::splat(18.0),
+                        );
+                        icons::draw(
+                            painter,
+                            icon_rect,
+                            spec.icon,
+                            if selected || resp.hovered() {
+                                Color32::WHITE
+                            } else {
+                                p.text
+                            },
+                            1.25,
+                        );
+                        painter.text(
+                            pos2(icon_rect.right() + 6.0, row_r.center().y),
+                            egui::Align2::LEFT_CENTER,
+                            spec.tool.name(),
+                            egui::FontId::proportional(11.0),
+                            if selected || resp.hovered() {
+                                Color32::WHITE
+                            } else {
+                                p.text
+                            },
+                        );
+                        if resp.on_hover_text(spec.tip).clicked() {
+                            chosen = Some(spec.tool);
+                        }
                     }
                 });
         });
@@ -723,20 +1337,46 @@ fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
         );
         let stroke_resp = ui.allocate_rect(stroke_rect, Sense::click());
         let painter = ui.painter();
-        painter.rect_stroke(
-            stroke_rect,
-            1.0,
-            Stroke::new(1.0, p.stroke),
-            egui::StrokeKind::Inside,
-        );
-        painter.rect_filled(stroke_rect.shrink(2.5), 0.0, app.stroke);
-        painter.rect_stroke(
-            fill_rect,
-            1.0,
-            Stroke::new(1.0, p.stroke),
-            egui::StrokeKind::Inside,
-        );
-        painter.rect_filled(fill_rect.shrink(2.5), 0.0, app.fill);
+        // Crisp CS6 well frames: a defined border so the swatch reads as a
+        // control at any size, plus a checkerboard behind translucent
+        // colors so alpha is visible instead of blending into the rail.
+        let well = |painter: &egui::Painter, rect: Rect, color: Color32| {
+            painter.rect_stroke(
+                rect,
+                0.0,
+                Stroke::new(1.5, p.text_dim),
+                egui::StrokeKind::Inside,
+            );
+            let inner = rect.shrink(1.5);
+            if color.a() < 255 {
+                let cell = 4.0;
+                let cols = (inner.width() / cell).ceil() as i32;
+                let rows = (inner.height() / cell).ceil() as i32;
+                for ry in 0..rows {
+                    for rx in 0..cols {
+                        let c = if (rx + ry) % 2 == 0 {
+                            Color32::from_gray(210)
+                        } else {
+                            Color32::from_gray(160)
+                        };
+                        painter.rect_filled(
+                            Rect::from_min_size(
+                                pos2(
+                                    inner.left() + rx as f32 * cell,
+                                    inner.top() + ry as f32 * cell,
+                                ),
+                                Vec2::splat(cell),
+                            ),
+                            0.0,
+                            c,
+                        );
+                    }
+                }
+            }
+            painter.rect_filled(inner, 0.0, color);
+        };
+        well(painter, stroke_rect, app.stroke);
+        well(painter, fill_rect, app.fill);
         if fill_resp.clicked() {
             app.begin_fill_edit();
         }
@@ -828,6 +1468,9 @@ mod tests {
         for tool in [Tool::Pencil, Tool::Picker, Tool::Fill, Tool::Gradient] {
             let matches: Vec<_> = groups.iter().filter(|group| group.contains(tool)).collect();
             assert_eq!(matches.len(), 1, "{} must be represented once", tool.name());
+        }
+        for tool in [Tool::Pencil, Tool::Picker] {
+            let matches: Vec<_> = groups.iter().filter(|group| group.contains(tool)).collect();
             assert_eq!(
                 matches[0].members.len(),
                 1,

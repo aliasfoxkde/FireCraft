@@ -25,6 +25,18 @@ fn assert_panel_renders(app: &mut FireCraft, body: impl FnMut(&mut Ui, &mut Fire
 }
 
 #[test]
+fn swatch_cell_never_overflows_the_available_width() {
+    for width in [40.0f32, 100.0, 150.0, 168.0, 230.0, 400.0] {
+        let cell = swatch_cell(width, crate::constants::SWATCH_COLS);
+        assert!(
+            cell * crate::constants::SWATCH_COLS as f32 <= width + 0.001,
+            "width {width} -> cell {cell} overflows"
+        );
+    }
+    assert_eq!(swatch_cell(1000.0, crate::constants::SWATCH_COLS), 14.0);
+}
+
+#[test]
 fn primary_panel_bodies_render_empty_and_populated_states() {
     let mut app = FireCraft::new(None);
     assert_panel_renders(&mut app, optimize_panel);

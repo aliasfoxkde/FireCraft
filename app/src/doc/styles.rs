@@ -315,6 +315,57 @@ impl StylePreset {
                     1.5,
                     vec![bevel(1.5, 170, 140)],
                 ),
+                Self::preset(
+                    "Rose Gold",
+                    Color32::from_rgb(242, 186, 174),
+                    Some(Color32::from_rgb(166, 98, 88)),
+                    Some(Color32::from_rgb(118, 64, 58)),
+                    1.5,
+                    vec![bevel(2.0, 210, 130), shadow(3.0, 5.0, 95)],
+                ),
+                Self::preset(
+                    "Satin Nickel",
+                    Color32::from_rgb(214, 212, 206),
+                    Some(Color32::from_rgb(130, 128, 122)),
+                    Some(Color32::from_rgb(86, 84, 80)),
+                    1.0,
+                    vec![bevel(1.5, 190, 120)],
+                ),
+                Self::preset(
+                    "Antique Bronze",
+                    Color32::from_rgb(188, 146, 92),
+                    Some(Color32::from_rgb(94, 68, 36)),
+                    Some(Color32::from_rgb(58, 40, 20)),
+                    1.5,
+                    vec![bevel(2.0, 165, 155), shadow(3.0, 5.0, 120)],
+                ),
+                Self::preset(
+                    "Cobalt Anodized",
+                    Color32::from_rgb(96, 152, 224),
+                    Some(Color32::from_rgb(32, 68, 132)),
+                    Some(Color32::from_rgb(20, 44, 88)),
+                    1.5,
+                    vec![
+                        bevel(2.0, 195, 145),
+                        glow(2.5, Color32::from_white_alpha(55), true),
+                    ],
+                ),
+                Self::preset(
+                    "Platinum Mirror",
+                    Color32::from_rgb(248, 250, 255),
+                    Some(Color32::from_rgb(156, 166, 182)),
+                    Some(Color32::from_rgb(112, 120, 134)),
+                    1.5,
+                    vec![bevel(2.0, 235, 125), shadow(3.0, 5.0, 95)],
+                ),
+                Self::preset(
+                    "Gunmetal Alloy",
+                    Color32::from_rgb(122, 128, 138),
+                    Some(Color32::from_rgb(44, 48, 56)),
+                    Some(Color32::from_rgb(24, 26, 32)),
+                    1.5,
+                    vec![bevel(2.0, 160, 185), shadow(4.0, 6.0, 130)],
+                ),
             ],
             StyleLibrary::GlassGel => vec![
                 Self::preset(
@@ -537,6 +588,132 @@ impl StylePreset {
                     enabled: true,
                 }],
             },
+            // Additional CS6-flavoured starter styles: each carries the full
+            // fill + gradient + stroke + live-effect stack so the thumbnail
+            // preview matches what is applied.
+            Self::preset(
+                "Fireworks Orange Gloss",
+                Color32::from_rgb(255, 156, 40),
+                Some(Color32::from_rgb(206, 92, 10)),
+                Some(Color32::from_rgb(120, 52, 6)),
+                1.5,
+                vec![
+                    LiveEffect::Bevel {
+                        width: 1.5,
+                        highlight: Color32::from_white_alpha(170),
+                        shadow: Color32::from_black_alpha(150),
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 3.0,
+                        angle_deg: 90.0,
+                        blur: 4.0,
+                        color: Color32::from_black_alpha(110),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Glass Pill",
+                Color32::from_rgba_unmultiplied(210, 235, 255, 235),
+                Some(Color32::from_rgba_unmultiplied(120, 180, 230, 220)),
+                Some(Color32::from_rgba_unmultiplied(255, 255, 255, 200)),
+                1.0,
+                vec![
+                    LiveEffect::Glow {
+                        radius: 4.0,
+                        color: Color32::from_white_alpha(120),
+                        inner: true,
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 2.0,
+                        angle_deg: 90.0,
+                        blur: 4.0,
+                        color: Color32::from_black_alpha(90),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Steel Button",
+                Color32::from_rgb(170, 176, 186),
+                Some(Color32::from_rgb(92, 98, 108)),
+                Some(Color32::from_rgb(44, 48, 56)),
+                1.5,
+                vec![
+                    LiveEffect::Bevel {
+                        width: 2.0,
+                        highlight: Color32::from_white_alpha(200),
+                        shadow: Color32::from_black_alpha(170),
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 4.0,
+                        angle_deg: 90.0,
+                        blur: 5.0,
+                        color: Color32::from_black_alpha(120),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Green Web Badge",
+                Color32::from_rgb(126, 214, 92),
+                Some(Color32::from_rgb(46, 140, 40)),
+                Some(Color32::from_rgb(24, 86, 20)),
+                1.5,
+                vec![
+                    LiveEffect::Bevel {
+                        width: 1.5,
+                        highlight: Color32::from_white_alpha(160),
+                        shadow: Color32::from_black_alpha(140),
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 3.0,
+                        angle_deg: 90.0,
+                        blur: 4.0,
+                        color: Color32::from_black_alpha(100),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Red Alert Button",
+                Color32::from_rgb(238, 92, 84),
+                Some(Color32::from_rgb(168, 30, 28)),
+                Some(Color32::from_rgb(106, 12, 12)),
+                1.5,
+                vec![
+                    LiveEffect::Glow {
+                        radius: 5.0,
+                        color: Color32::from_rgba_unmultiplied(255, 80, 70, 150),
+                        inner: false,
+                        enabled: true,
+                    },
+                    LiveEffect::DropShadow {
+                        distance: 3.0,
+                        angle_deg: 90.0,
+                        blur: 5.0,
+                        color: Color32::from_black_alpha(120),
+                        enabled: true,
+                    },
+                ],
+            ),
+            Self::preset(
+                "Violet Text Glow",
+                Color32::from_rgb(158, 112, 236),
+                Some(Color32::from_rgb(86, 42, 160)),
+                Some(Color32::from_rgb(58, 24, 112)),
+                1.0,
+                vec![LiveEffect::Glow {
+                    radius: 5.0,
+                    color: Color32::from_rgba_unmultiplied(190, 140, 255, 160),
+                    inner: false,
+                    enabled: true,
+                }],
+            ),
         ]
     }
 }

@@ -2,8 +2,79 @@
 
 use super::*;
 
+/// Binary dilation (`grow=true`) or erosion of a row-major mask by a
+/// square radius, clamped at the edges.
+pub fn dilate_mask(mask: &[bool], w: usize, h: usize, grow: bool, radius: usize) -> Vec<bool> {
+    let mut out = vec![false; w * h];
+    for y in 0..h as i32 {
+        for x in 0..w as i32 {
+            let mut acc = !grow;
+            'outer: for dy in -(radius as i32)..=(radius as i32) {
+                for dx in -(radius as i32)..=(radius as i32) {
+                    let (nx, ny) = (x + dx, y + dy);
+                    let inside = nx >= 0 && ny >= 0 && nx < w as i32 && ny < h as i32;
+                    let v = inside && mask[ny as usize * w + nx as usize];
+                    if grow && v {
+                        acc = true;
+                        break 'outer;
+                    }
+                    if !grow && !v {
+                        acc = false;
+                        break 'outer;
+                    }
+                }
+            }
+            out[y as usize * w + x as usize] = acc;
+        }
+    }
+    out
+}
+
+/// Union bounds of a symbol definition's objects (its local origin/size).
+pub fn symbol_union_bounds(objects: &[crate::doc::Obj]) -> Option<(egui::Vec2, egui::Vec2)> {
+    let mut lo = egui::Vec2::splat(f32::INFINITY);
+    let mut hi = egui::Vec2::splat(f32::NEG_INFINITY);
+    let mut any = false;
+    for obj in objects {
+        if let Some((olo, ohi)) = obj.bounds() {
+            lo = lo.min(olo);
+            hi = hi.max(ohi);
+            any = true;
+        }
+    }
+    any.then_some((lo, hi))
+}
+
+pub fn text_orientation_label(orientation: u8) -> &'static str {
+    match orientation {
+        1 => "Vertical",
+        2 => "Skew Vertical",
+        3 => "Skew Horizontal",
+        _ => "Rotate Around Path",
+    }
+}
+
 impl FireCraft {
+    pub fn delete_state(&mut self) {
+        let state_count = self.doc().page().states.len();
+        if state_count <= 1 {
+            self.status = "Cannot delete the last animation state".to_string();
+            return;
+        }
+        self.push_undo("Delete State");
+        let page = self.doc_mut().page_mut();
+        page.sync_state();
+        let cur = page.current_state.min(page.states.len() - 1);
+        let removed = page.states.remove(cur);
+        let next = cur.min(page.states.len() - 1);
+        page.select_state(next);
+        self.selected = None;
+        self.selected_set.clear();
+        self.status = format!("Deleted {}", removed.name);
+    }
+
     pub fn duplicate_state(&mut self) {
+        self.push_undo("Duplicate State");
         let page = self.doc_mut().page_mut();
         page.sync_state();
         let cur = page.current_state.min(page.states.len() - 1);
@@ -16,6 +87,7 @@ impl FireCraft {
     }
 
     pub fn tween_selected_across_states(&mut self) {
+        self.push_undo("Tween States");
         let Some(obj) = self.selected_object() else {
             self.status = "Select an object to tween across 3 animation states".to_string();
             return;
@@ -93,6 +165,8 @@ impl FireCraft {
         let (at, _) = obj
             .bounds()
             .unwrap_or((Vec2::new(100.0, 100.0), Vec2::new(164.0, 164.0)));
+        let inst_size = symbol_union_bounds(std::slice::from_ref(&obj))
+            .map_or(Vec2::splat(64.0), |(lo, hi)| hi - lo);
         self.doc_mut().symbols.push(SymbolDef {
             id,
             name: name.clone(),
@@ -104,6 +178,7 @@ impl FireCraft {
                 symbol_id: id,
                 at,
                 scale: Vec2::splat(1.0),
+                size: inst_size,
             },
             Some(self.fill),
             Some(self.stroke),
@@ -137,15 +212,22 @@ impl FireCraft {
 
     pub fn place_symbol_instance(&mut self, symbol_id: usize) {
         self.push_undo("Place Symbol");
+        let size = self
+            .doc()
+            .symbols
+            .get(symbol_id)
+            .and_then(|def| symbol_union_bounds(&def.objects))
+            .map_or(Vec2::splat(64.0), |(lo, hi)| hi - lo);
         let center = Vec2::new(
-            self.doc().page().width * 0.5 - 32.0,
-            self.doc().page().height * 0.5 - 32.0,
+            self.doc().page().width * 0.5 - size.x * 0.5,
+            self.doc().page().height * 0.5 - size.y * 0.5,
         );
         let inst = Obj::new(
             Shape::SymbolInstance {
                 symbol_id,
                 at: center,
-                scale: Vec2::splat(1.2),
+                scale: Vec2::splat(1.0),
+                size,
             },
             Some(self.fill),
             Some(self.stroke),
@@ -195,6 +277,24 @@ impl FireCraft {
         self.status = format!("Applied style: {name}");
     }
 
+    /// Parses an array of style presets from JSON and appends them to the
+    /// current document's style library in one undoable step.
+    pub fn import_styles_json(&mut self, json: &str) -> Result<usize, String> {
+        let presets: Vec<StylePreset> =
+            serde_json::from_str(json).map_err(|e| format!("Invalid styles JSON: {e}"))?;
+        if presets.is_empty() {
+            return Err("No styles found in the JSON".to_string());
+        }
+        self.push_undo("Import Styles");
+        let added = presets.len();
+        self.doc_mut().styles.extend(presets);
+        self.style_library = crate::doc::StyleLibrary::CurrentDocument;
+        self.selected_style_idx = None;
+        self.doc_mut().dirty = true;
+        self.status = format!("Imported {added} style(s)");
+        Ok(added)
+    }
+
     pub fn delete_selected_style(&mut self) {
         if self.style_library != crate::doc::StyleLibrary::CurrentDocument {
             return;
@@ -202,6 +302,7 @@ impl FireCraft {
         if let Some(idx) = self.selected_style_idx
             && idx < self.doc().styles.len()
         {
+            self.push_undo("Delete Style");
             let removed = self.doc_mut().styles.remove(idx);
             self.selected_style_idx = None;
             self.doc_mut().dirty = true;
@@ -213,6 +314,7 @@ impl FireCraft {
         let Some(obj) = self.selected_object() else {
             return;
         };
+        self.push_undo("Save Style");
         let name = format!("Style {}", self.doc().styles.len() + 1);
         self.doc_mut().styles.push(StylePreset {
             name: name.clone(),
@@ -260,6 +362,7 @@ impl FireCraft {
             && let Shape::Text { mut text, .. } = obj.kind
         {
             text.push_str(glyph);
+            self.push_undo("Insert Character");
             self.set_selected_text(text);
             self.status = format!("Appended '{glyph}' to selected text");
             return;
@@ -333,7 +436,7 @@ impl FireCraft {
 
     // ---- Path, Alignment, Color & Document Commands ------------------------
 
-    fn obj_to_polygon_points(obj: &Obj) -> Vec<Vec2> {
+    pub(crate) fn obj_to_polygon_points(obj: &Obj) -> Vec<Vec2> {
         match &obj.kind {
             Shape::Rect { min, max, .. } => {
                 let lo = min.min(*max);
@@ -575,7 +678,7 @@ impl FireCraft {
 
         let mut failure: Option<String> = None;
         if op == "join" {
-            let (joined, joined_handles) = Self::join_contours_with_handles(
+            let (mut joined, mut joined_handles) = Self::join_contours_with_handles(
                 indices
                     .iter()
                     .map(|&idx| Self::obj_to_path_with_handles(&objs[idx]))
@@ -584,12 +687,20 @@ impl FireCraft {
             if joined.len() < 2 {
                 failure = Some("Join needs at least one path with two points".to_string());
             } else {
+                let endpoints_meet =
+                    joined.len() >= 3 && (joined[0] - joined[joined.len() - 1]).length() <= 10.0;
+                if endpoints_meet {
+                    joined.pop();
+                    if joined_handles.len() > joined.len() {
+                        joined_handles.pop();
+                    }
+                }
                 let has_nonzero_handle = joined_handles
                     .iter()
                     .any(|h| h.incoming != Vec2::ZERO || h.outgoing != Vec2::ZERO);
                 objs[first_idx].kind = Shape::Path {
                     points: joined,
-                    closed: false,
+                    closed: endpoints_meet,
                     handles: if has_nonzero_handle {
                         joined_handles
                     } else {
@@ -637,6 +748,232 @@ impl FireCraft {
         }
         self.select_single(Some(first_idx));
         self.status = format!("Applied Combine Paths: {op}");
+    }
+
+    /// Groups the selection and turns the group into a mask group, where the
+    /// topmost object masks the objects below it.
+    pub fn group_selected_as_mask(&mut self) {
+        self.group_selected();
+        let is_group = matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Group { .. })
+        );
+        if is_group {
+            self.add_live_effect(LiveEffect::MaskGroup {
+                enabled: true,
+                luminance: false,
+                invert: false,
+            });
+            self.status = "Mask group: the top object masks the rest".to_string();
+        }
+    }
+
+    /// Attaches the selected text object to the selected path (Text > Attach to Path).
+    pub fn attach_selected_text_to_path(&mut self) {
+        let layer = self.selected_layer;
+        let mut indices: Vec<usize> = if self.selected_set.is_empty() {
+            self.selected.into_iter().collect()
+        } else {
+            self.selected_set.clone()
+        };
+        indices.sort_unstable();
+        let Some(objects) = self.doc().page().layers.get(layer).map(|l| &l.objects) else {
+            return;
+        };
+        let text_idx = indices.iter().copied().find(|&index| {
+            matches!(
+                objects.get(index).map(|o| &o.kind),
+                Some(Shape::Text { .. })
+            )
+        });
+        let path_points =
+            indices
+                .iter()
+                .find_map(|&index| match objects.get(index).map(|o| &o.kind) {
+                    Some(Shape::Path { points, .. }) => Some(points.clone()),
+                    _ => None,
+                });
+        let (Some(text_idx), Some(points)) = (text_idx, path_points) else {
+            self.status = "Select a text object and a vector path to attach".to_string();
+            return;
+        };
+        self.push_undo("Attach Text to Path");
+        if let Some(obj) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(text_idx))
+        {
+            obj.effects.push(LiveEffect::TextOnPath {
+                points,
+                offset: 0.0,
+                orientation: 0,
+                enabled: true,
+            });
+        }
+        self.selected = Some(text_idx);
+        self.selected_set.clear();
+        self.selected_path_nodes.clear();
+        self.status = "Attached text to path".to_string();
+    }
+
+    /// Removes any path attachment from the selected text object.
+    pub fn detach_selected_text_from_path(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a text object first".to_string();
+            return;
+        };
+        if !obj
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, LiveEffect::TextOnPath { .. }))
+        {
+            self.status = "The selection has no path attachment".to_string();
+            return;
+        }
+        self.push_undo("Detach Text from Path");
+        self.with_selected_mut(|obj| {
+            obj.effects
+                .retain(|effect| !matches!(effect, LiveEffect::TextOnPath { .. }));
+        });
+        self.status = "Detached text from path".to_string();
+    }
+
+    /// Sets 9-slice insets (source pixels) on the selected object(s).
+    pub fn set_selected_nine_slice(&mut self, insets: Option<[f32; 4]>) {
+        self.with_selected_mut(|obj| obj.nine_slice = insets);
+    }
+
+    /// Insets (negative `delta`) or outsets (positive) a closed path by `delta`
+    /// document units, flattening curves into a new editable contour.
+    pub fn offset_selected_path(&mut self, delta: f32) {
+        self.offset_selected_path_join(delta, crate::geometry::OffsetJoin::Miter(4.0));
+    }
+
+    /// Insets or outsets the selected closed path with an explicit join style.
+    pub fn offset_selected_path_join(&mut self, delta: f32, join: crate::geometry::OffsetJoin) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            self.status = "Select a path to offset".to_string();
+            return;
+        }
+        let was_path = matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        );
+        if !self.ensure_editable_path() {
+            self.status = "Select a path to offset".to_string();
+            return;
+        }
+        let Some(obj) = self.selected_object() else {
+            return;
+        };
+        let Shape::Path {
+            points,
+            handles,
+            closed,
+        } = &obj.kind
+        else {
+            return;
+        };
+        let flattened = crate::geometry::flatten_path(points, handles, *closed, 0.5);
+        let mut offset = if *closed {
+            crate::geometry::offset_polygon_join(&flattened, delta, join)
+        } else {
+            // Open paths offset into a closed ribbon outline.
+            crate::geometry::offset_open_polyline(&flattened, delta)
+        };
+        if *closed {
+            // Inset/outset self-intersections leave loops on the wrong side of the
+            // original contour; drop them before the collapse check.
+            {
+                let cleaned =
+                    crate::geometry::clip_offset_to_source(&flattened, &offset, delta < 0.0);
+                if cleaned.len() >= 3 {
+                    offset = cleaned;
+                }
+            }
+            // A large inset can turn the contour inside out or collapse it; refuse
+            // that instead of writing a self-intersecting mess.
+            let signed_area = |points: &[Vec2]| -> f32 {
+                let mut area = 0.0;
+                for index in 0..points.len() {
+                    let a = points[index];
+                    let b = points[(index + 1) % points.len()];
+                    area += a.x * b.y - b.x * a.y;
+                }
+                area * 0.5
+            };
+            let before = signed_area(&flattened);
+            let after = signed_area(&offset);
+            if before * after <= 0.0 || after.abs() < 1.0 {
+                self.status = "Inset/Outset collapsed the path; nothing was applied".to_string();
+                return;
+            }
+        }
+        if offset.len() < 3 {
+            self.status = "Inset/Outset produced a degenerate path".to_string();
+            return;
+        }
+        if was_path {
+            self.push_undo("Offset Path");
+        }
+        self.with_selected_mut(|obj| {
+            obj.kind = Shape::Path {
+                points: offset,
+                closed: true,
+                handles: Vec::new(),
+            };
+        });
+        self.textures.clear();
+        self.doc_mut().dirty = true;
+        self.status = if delta < 0.0 {
+            format!("Inset path by {:.0} px", -delta)
+        } else {
+            format!("Outset path by {delta:.0} px")
+        };
+    }
+
+    /// Converts the selected text object into editable vector outlines (a group
+    /// of closed paths) using the loaded font. Undo restores the text object.
+    pub fn convert_selected_text_to_outlines(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a text object first".to_string();
+            return;
+        };
+        let Shape::Text { font_family, .. } = &obj.kind else {
+            self.status = "Convert Text to Path needs a text object".to_string();
+            return;
+        };
+        let family = font_family.clone();
+        let bytes = self
+            .font_catalog
+            .custom_bytes
+            .get(&family)
+            .cloned()
+            .or_else(|| {
+                self.font_catalog
+                    .entries
+                    .get(&family)
+                    .and_then(|entry| entry.path.as_ref())
+                    .and_then(|path| std::fs::read(path).ok())
+            });
+        let Some(bytes) = bytes else {
+            self.status = format!("No font file available for {family}");
+            return;
+        };
+        let Some(group) = crate::text_outline::text_to_outline_group(&obj, &bytes) else {
+            self.status = "The font produced no outlines for this text".to_string();
+            return;
+        };
+        self.push_undo("Convert Text to Outlines");
+        self.with_selected_mut(|obj| {
+            obj.name = format!("{} (outlines)", obj.name);
+            obj.kind = group;
+        });
+        self.textures.clear();
+        self.doc_mut().dirty = true;
+        self.status = "Converted text to editable outlines".to_string();
     }
 
     pub fn convert_selected_to_path(&mut self) {
@@ -835,15 +1172,26 @@ impl FireCraft {
     }
 
     pub fn split_selected_path(&mut self) {
+        let Some(first_idx) = self.selected else {
+            self.status = "Select a path or vector shape to split".to_string();
+            return;
+        };
+        // Convert vector primitives (Rect, Ellipse, Polygon) to a Path first so
+        // Split Paths works on any selected vector object.
+        if let Some(obj) = self.selected_object()
+            && !matches!(obj.kind, Shape::Path { .. })
+        {
+            self.convert_selected_to_path();
+        }
         let Some(obj) = self.selected_object() else {
             return;
         };
         if let Shape::Path {
             points, handles, ..
         } = &obj.kind
-            && points.len() >= 4
+            && points.len() >= 3
         {
-            self.push_undo("Knife Split Path");
+            self.push_undo("Split Path");
             let mid = points.len() / 2;
             let first_half = points[..=mid].to_vec();
             let second_half = points[mid..].to_vec();
@@ -863,8 +1211,12 @@ impl FireCraft {
                 handles: second_handles,
             };
             second_obj.name = "Split Path".to_string();
-            self.push_object(second_obj);
+            let second_idx = self.push_object(second_obj);
+            self.selected = Some(first_idx);
+            self.selected_set = vec![first_idx, second_idx];
             self.status = "Split path into two contiguous contours".to_string();
+        } else {
+            self.status = "Split Path needs a path with at least 3 anchors".to_string();
         }
     }
 
@@ -1200,6 +1552,795 @@ impl FireCraft {
         self.status = format!("Deleted {} selected anchor(s)", selected.len());
     }
 
+    /// Makes sure the selection is an editable path (converting auto shapes once)
+    /// and returns its anchor count, or `None` with a status message.
+    fn editable_path_point_count(&mut self) -> Option<usize> {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a path first".to_string();
+            return None;
+        };
+        if !matches!(obj.kind, Shape::Path { .. }) {
+            self.convert_selected_to_path();
+        }
+        match self.selected_object().map(|o| o.kind) {
+            Some(Shape::Path { points, .. }) => Some(points.len()),
+            _ => {
+                self.status = "The selection has no editable points".to_string();
+                None
+            }
+        }
+    }
+
+    pub fn select_all_path_points(&mut self) {
+        if let Some(count) = self.editable_path_point_count() {
+            self.selected_path_nodes = (0..count).collect();
+            self.set_tool(Tool::Subselect);
+            self.status = format!("Selected all {count} path point(s)");
+        }
+    }
+
+    pub fn invert_path_point_selection(&mut self) {
+        if let Some(count) = self.editable_path_point_count() {
+            self.selected_path_nodes = (0..count)
+                .filter(|index| !self.selected_path_nodes.contains(index))
+                .collect();
+            self.set_tool(Tool::Subselect);
+            self.status = format!(
+                "Inverted point selection ({} selected)",
+                self.selected_path_nodes.len()
+            );
+        }
+    }
+
+    pub fn select_first_path_point(&mut self) {
+        if self.editable_path_point_count().is_some() {
+            self.selected_path_nodes = vec![0];
+            self.set_tool(Tool::Subselect);
+            self.status = "Selected the first point on the contour".to_string();
+        }
+    }
+
+    fn cycle_path_point_selection(&mut self, backwards: bool) {
+        let Some(count) = self.editable_path_point_count() else {
+            return;
+        };
+        if count == 0 {
+            return;
+        }
+        let current = self
+            .selected_path_nodes
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(if backwards { 0 } else { count - 1 });
+        let next = if backwards {
+            (current + count - 1) % count
+        } else {
+            (current + 1) % count
+        };
+        self.selected_path_nodes = vec![next];
+        self.set_tool(Tool::Subselect);
+        self.status = format!("Selected point {} of {count}", next + 1);
+    }
+
+    pub fn select_previous_path_point(&mut self) {
+        self.cycle_path_point_selection(true);
+    }
+
+    pub fn select_next_path_point(&mut self) {
+        self.cycle_path_point_selection(false);
+    }
+
+    /// Zeroes the Bezier handles of the selected anchors, turning them into
+    /// sharp corners.
+    pub fn convert_selected_path_points_to_corner(&mut self) {
+        let selected = self.selected_path_nodes.clone();
+        if selected.is_empty() {
+            self.status = "Select one or more anchors with Subselection first".to_string();
+            return;
+        }
+        self.push_undo("Convert to Corner Point");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path { handles, .. } = &mut obj.kind {
+                for &index in &selected {
+                    if let Some(handle) = handles.get_mut(index) {
+                        handle.incoming = Vec2::ZERO;
+                        handle.outgoing = Vec2::ZERO;
+                    }
+                }
+            }
+        });
+        self.status = format!("Converted {} point(s) to corner", selected.len());
+    }
+
+    /// Gives the selected anchors smooth, tangent-aligned handles derived from
+    /// their neighbours.
+    pub fn convert_selected_path_points_to_smooth(&mut self) {
+        let selected = self.selected_path_nodes.clone();
+        if selected.is_empty() {
+            self.status = "Select one or more anchors with Subselection first".to_string();
+            return;
+        }
+        self.push_undo("Convert to Smooth Point");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points,
+                handles,
+                closed,
+                ..
+            } = &mut obj.kind
+            {
+                let len = points.len();
+                for &index in &selected {
+                    if index >= len {
+                        continue;
+                    }
+                    let prev = if index > 0 {
+                        index - 1
+                    } else if *closed {
+                        len - 1
+                    } else {
+                        index
+                    };
+                    let next = if index + 1 < len {
+                        index + 1
+                    } else if *closed {
+                        0
+                    } else {
+                        index
+                    };
+                    let tangent = points[next] - points[prev];
+                    let tangent_len = tangent.length();
+                    if tangent_len <= f32::EPSILON {
+                        continue;
+                    }
+                    let dir = tangent / tangent_len;
+                    let in_len = (points[index] - points[prev]).length() / 3.0;
+                    let out_len = (points[next] - points[index]).length() / 3.0;
+                    if let Some(handle) = handles.get_mut(index) {
+                        handle.incoming = -dir * in_len;
+                        handle.outgoing = dir * out_len;
+                    }
+                }
+            }
+        });
+        self.status = format!("Converted {} point(s) to smooth", selected.len());
+    }
+
+    /// Cuts each selected anchor into two corner points on its adjacent edges,
+    /// producing a chamfered corner.
+    pub fn chamfer_selected_path_points(&mut self, amount: f32) {
+        let selected = self.selected_path_nodes.clone();
+        if selected.is_empty() {
+            self.status = "Select one or more anchors with Subselection first".to_string();
+            return;
+        }
+        self.push_undo("Chamfer Path Points");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points,
+                handles,
+                closed,
+            } = &mut obj.kind
+            {
+                let original_len = points.len();
+                let mut targets: Vec<usize> = selected
+                    .iter()
+                    .copied()
+                    .filter(|&index| index < original_len)
+                    .collect();
+                targets.sort_unstable();
+                targets.dedup();
+                // Descending order so insertions never invalidate a pending index.
+                for &index in targets.iter().rev() {
+                    let prev = if index > 0 {
+                        Some(index - 1)
+                    } else if *closed {
+                        Some(original_len - 1)
+                    } else {
+                        None
+                    };
+                    let next = if index + 1 < original_len {
+                        Some(index + 1)
+                    } else if *closed {
+                        Some(0)
+                    } else {
+                        None
+                    };
+                    let (Some(prev), Some(next)) = (prev, next) else {
+                        continue;
+                    };
+                    let anchor = points[index];
+                    let in_dir = points[prev] - anchor;
+                    let out_dir = points[next] - anchor;
+                    let in_len = in_dir.length();
+                    let out_len = out_dir.length();
+                    if in_len <= f32::EPSILON || out_len <= f32::EPSILON {
+                        continue;
+                    }
+                    let cut = amount.min(in_len * 0.45).min(out_len * 0.45);
+                    if cut < 0.5 {
+                        continue;
+                    }
+                    points[index] = anchor + in_dir / in_len * cut;
+                    if let Some(handle) = handles.get_mut(index) {
+                        *handle = PathHandles::default();
+                    }
+                    points.insert(index + 1, anchor + out_dir / out_len * cut);
+                    handles.insert(index + 1, PathHandles::default());
+                }
+            }
+        });
+        self.status = format!("Chamfered {} point(s)", selected.len());
+    }
+
+    /// Appends one segment to the end of the selected open path, continuing in
+    /// the direction of its last segment, and selects the new endpoint.
+    pub fn extend_selected_path(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select an open path first".to_string();
+            return;
+        };
+        match &obj.kind {
+            Shape::Path { points, closed, .. } if !*closed && points.len() >= 2 => {}
+            Shape::Path { .. } => {
+                self.status = "Extend Path needs an open path with at least two points".to_string();
+                return;
+            }
+            _ => {
+                self.status = "Convert the selection to a path first".to_string();
+                return;
+            }
+        }
+        self.push_undo("Extend Path");
+        let mut new_len = 0usize;
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
+                let Some(&tail) = points.last() else {
+                    return;
+                };
+                let prev = points[points.len().saturating_sub(2)];
+                points.push(tail + (tail - prev));
+                handles.push(PathHandles::default());
+                new_len = points.len();
+            }
+        });
+        if new_len > 0 {
+            self.selected_path_nodes = vec![new_len - 1];
+            self.set_tool(Tool::Subselect);
+            self.status = "Extended path by one segment".to_string();
+        }
+    }
+
+    /// Deletes a layer, reparenting its sublayers to its own parent and keeping
+    /// the remaining parent indices valid.
+    pub fn delete_layer_at(&mut self, index: usize) {
+        let count = self.doc().page().layers.len();
+        if index >= count || count <= 1 {
+            return;
+        }
+        if self.doc().page().layers[index].is_web_layer {
+            self.status = "Web Layer cannot be deleted".to_string();
+            return;
+        }
+        self.push_undo("Delete Layer");
+        {
+            let page = self.doc_mut().page_mut();
+            let inherited = page.layers[index].parent;
+            page.layers.remove(index);
+            for layer in page.layers.iter_mut() {
+                layer.parent = match layer.parent {
+                    Some(parent) if parent == index => inherited,
+                    Some(parent) if parent > index => Some(parent - 1),
+                    other => other,
+                };
+            }
+            crate::doc::sanitize_layer_parents(&mut page.layers);
+            page.sync_state();
+        }
+        self.selected_layer = index.saturating_sub(1);
+        self.clear_selection();
+        self.doc_mut().dirty = true;
+        self.status = "Deleted layer".to_string();
+    }
+
+    /// Merges layer `li` into the layer below it (objects keep draw order:
+    /// the lower layer's objects first, then the merged layer's on top).
+    /// Caller handles undo/status. Returns false when the merge is not valid.
+    fn merge_layer_down_at(&mut self, li: usize) -> bool {
+        if li == 0 {
+            return false;
+        }
+        let page = self.doc_mut().page_mut();
+        if li >= page.layers.len()
+            || page.layers[li].is_web_layer
+            || page.layers[li - 1].is_web_layer
+        {
+            return false;
+        }
+        let target = li - 1;
+        let objs = std::mem::take(&mut page.layers[li].objects);
+        page.layers[target].objects.extend(objs);
+        page.layers.remove(li);
+        for layer in page.layers.iter_mut() {
+            layer.parent = match layer.parent {
+                Some(parent) if parent == li => Some(target),
+                Some(parent) if parent > li => Some(parent - 1),
+                other => other,
+            };
+        }
+        crate::doc::sanitize_layer_parents(&mut page.layers);
+        page.sync_state();
+        true
+    }
+
+    /// Modify > Merge Down (Ctrl+E): merge the selected layer into the one below.
+    pub fn merge_selected_layer_down(&mut self) {
+        let li = self.selected_layer;
+        if li == 0 {
+            self.status = "Merge Down needs a layer above the bottom layer".to_string();
+            return;
+        }
+        self.push_undo("Merge Down");
+        if self.merge_layer_down_at(li) {
+            self.selected_layer = li - 1;
+            self.clear_selection();
+            self.doc_mut().dirty = true;
+            self.status = "Merged layer down".to_string();
+        }
+    }
+
+    /// Modify > Flatten Layers (Ctrl+Alt+E): merge every non-web layer into
+    /// the bottom non-web layer in one undo step.
+    pub fn flatten_all_layers(&mut self) {
+        let page = self.doc().page();
+        let non_web: Vec<usize> = page
+            .layers
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| !l.is_web_layer)
+            .map(|(i, _)| i)
+            .collect();
+        if non_web.len() < 2 {
+            self.status = "Flatten Layers needs at least two layers".to_string();
+            return;
+        }
+        self.push_undo("Flatten Layers");
+        // Merge top-down so indices below the current one stay valid; skip
+        // only the bottom non-web layer itself.
+        for &li in non_web.iter().rev().take(non_web.len() - 1) {
+            // Each layer merges into the next non-web layer below it; the
+            // repeated merge_layer_down_at walks objects to the bottom.
+            let mut cur = li;
+            while cur > non_web[0] && self.merge_layer_down_at(cur) {
+                cur -= 1;
+                if self
+                    .doc()
+                    .page()
+                    .layers
+                    .get(cur)
+                    .is_none_or(|l| l.is_web_layer)
+                {
+                    break;
+                }
+            }
+        }
+        self.selected_layer = 0;
+        self.clear_selection();
+        self.doc_mut().dirty = true;
+        self.status = "Layers flattened".to_string();
+    }
+
+    /// Text > Reverse Direction: reverses the selected path's node order
+    /// (handles swap in/out), or reverses a text object's on-path points.
+    pub fn reverse_selected_direction(&mut self) {
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a path or attached text to reverse".to_string();
+            return;
+        };
+        let on_path = obj
+            .effects
+            .iter()
+            .any(|e| matches!(e, LiveEffect::TextOnPath { .. }));
+        let is_path = matches!(obj.kind, Shape::Path { .. });
+        if !on_path && !is_path {
+            self.status = "Select a path or attached text to reverse".to_string();
+            return;
+        }
+        self.push_undo("Reverse Direction");
+        self.with_selected_mut(|obj| {
+            if on_path {
+                for eff in obj.effects.iter_mut() {
+                    if let LiveEffect::TextOnPath { points, .. } = eff {
+                        points.reverse();
+                    }
+                }
+            }
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
+                points.reverse();
+                handles.reverse();
+                for h in handles.iter_mut() {
+                    std::mem::swap(&mut h.incoming, &mut h.outgoing);
+                }
+            }
+        });
+        self.status = "Direction reversed".to_string();
+        self.doc_mut().dirty = true;
+    }
+
+    /// Modify > Convert Path to Marquee: turns the selected path into a
+    /// bitmap selection on the first bitmap object of its layer. Closed
+    /// paths fill their interior; open paths select a 1px stroke band.
+    pub fn convert_selected_path_to_marquee(&mut self) {
+        let layer = self.selected_layer;
+        let Some(obj) = self.selected_object() else {
+            self.status = "Select a vector path to convert to a marquee".to_string();
+            return;
+        };
+        let Shape::Path {
+            points,
+            handles,
+            closed,
+        } = &obj.kind
+        else {
+            self.status = "Select a vector path to convert to a marquee".to_string();
+            return;
+        };
+        if points.len() < 2 {
+            self.status = "Path needs at least two points".to_string();
+            return;
+        }
+        let flat = crate::geometry::flatten_path(points, handles, *closed, 0.5);
+        if flat.len() < 2 {
+            self.status = "Path has no outline".to_string();
+            return;
+        }
+        let bmp_idx = self.doc().page().layers.get(layer).and_then(|l| {
+            l.objects
+                .iter()
+                .position(|o| matches!(o.kind, Shape::Bitmap { .. }))
+        });
+        let Some(bmp_idx) = bmp_idx else {
+            self.status =
+                "No bitmap object on this layer to hold the marquee selection".to_string();
+            return;
+        };
+        let (bmin, bsize, ps) = {
+            let o = &self.doc().page().layers[layer].objects[bmp_idx];
+            let Shape::Bitmap {
+                at,
+                size,
+                pixel_size,
+                ..
+            } = &o.kind
+            else {
+                return;
+            };
+            (*at, *size, *pixel_size)
+        };
+        let pw = (ps.x.round() as usize).max(1);
+        let ph = (ps.y.round() as usize).max(1);
+        let scale = Vec2::new(
+            bsize.x / (pw as f32).max(1.0),
+            bsize.y / (ph as f32).max(1.0),
+        );
+        let inside = |pt: Vec2| -> bool {
+            if *closed {
+                // Ray-cast point-in-polygon over the flattened outline.
+                let mut inside = false;
+                let mut j = flat.len() - 1;
+                for i in 0..flat.len() {
+                    let (a, b) = (flat[i], flat[j]);
+                    if (a.y > pt.y) != (b.y > pt.y)
+                        && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x
+                    {
+                        inside = !inside;
+                    }
+                    j = i;
+                }
+                inside
+            } else {
+                // Open path: nearest-segment distance within one pixel.
+                flat.windows(2)
+                    .any(|seg| point_segment_distance(pt, seg[0], seg[1]) <= scale.x.max(scale.y))
+            }
+        };
+        let mut mask = vec![false; pw * ph];
+        for y in 0..ph {
+            for x in 0..pw {
+                let pt = bmin + Vec2::new((x as f32 + 0.5) * scale.x, (y as f32 + 0.5) * scale.y);
+                mask[y * pw + x] = inside(pt);
+            }
+        }
+        if !mask.iter().any(|m| *m) {
+            self.status = "Path produced an empty marquee".to_string();
+            return;
+        }
+        let lo = flat
+            .iter()
+            .copied()
+            .reduce(|a, b| a.min(b))
+            .unwrap_or(Vec2::ZERO);
+        let hi = flat
+            .iter()
+            .copied()
+            .reduce(|a, b| a.max(b))
+            .unwrap_or(Vec2::ZERO);
+        self.bitmap_selection = Some(BitmapSelection {
+            layer,
+            object: bmp_idx,
+            width: pw,
+            height: ph,
+            mask,
+            outline: BitmapSelectionOutline::PixelBounds { min: lo, max: hi },
+        });
+        self.status = "Path converted to marquee selection".to_string();
+        self.doc_mut().dirty = true;
+    }
+
+    /// Select > Border Marquee: shrink the bitmap selection to a 2px band
+    /// just inside its current edge (mask AND NOT erode(mask, 2)).
+    pub fn border_selected_bitmap_selection(&mut self) {
+        let Some(sel) = self.bitmap_selection.as_mut() else {
+            self.status = "Make a bitmap selection first (Marquee tool)".to_string();
+            return;
+        };
+        let (w, h, mask) = (sel.width, sel.height, sel.mask.clone());
+        let eroded = dilate_mask(&mask, w, h, false, 2);
+        for (m, e) in sel.mask.iter_mut().zip(eroded.iter()) {
+            *m = *m && !*e;
+        }
+        if !sel.mask.iter().any(|m| *m) {
+            self.status = "Border marquee consumed the whole selection".to_string();
+        } else {
+            self.status = "Bitmap selection bordered (2 px inside edge)".to_string();
+        }
+    }
+
+    /// Select > Smooth Marquee: two 3x3 box-blur passes over the mask,
+    /// thresholded at 50% so jagged marching-ants edges soften.
+    pub fn smooth_selected_bitmap_selection(&mut self) {
+        let Some(sel) = self.bitmap_selection.as_mut() else {
+            self.status = "Make a bitmap selection first (Marquee tool)".to_string();
+            return;
+        };
+        let (w, h) = (sel.width, sel.height);
+        let mut cur: Vec<f32> = sel
+            .mask
+            .iter()
+            .map(|m| if *m { 1.0 } else { 0.0 })
+            .collect();
+        for _ in 0..2 {
+            let src = cur.clone();
+            for y in 0..h as i32 {
+                for x in 0..w as i32 {
+                    let mut sum = 0.0f32;
+                    let mut n = 0.0f32;
+                    for dy in -1..=1 {
+                        for dx in -1..=1 {
+                            let (nx, ny) = (x + dx, y + dy);
+                            if nx >= 0 && ny >= 0 && nx < w as i32 && ny < h as i32 {
+                                sum += src[ny as usize * w + nx as usize];
+                                n += 1.0;
+                            }
+                        }
+                    }
+                    cur[y as usize * w + x as usize] = sum / n.max(1.0);
+                }
+            }
+        }
+        for (m, v) in sel.mask.iter_mut().zip(cur.iter()) {
+            *m = *v >= 0.5;
+        }
+        self.status = "Bitmap selection smoothed".to_string();
+    }
+
+    /// Window > Duplicate Window: opens a copy of the current document in a
+    /// new tab (edits after this point are independent).
+    pub fn duplicate_window(&mut self) {
+        let id = self.allocate_session_id();
+        let doc = self.doc().clone();
+        self.sessions
+            .push(crate::session::DocumentSession::new(id, doc));
+        self.active_session = self.sessions.len() - 1;
+        self.status = "Duplicated window".to_string();
+    }
+
+    /// Window > Cascade: staggers floating panel groups diagonally.
+    pub fn cascade_floating_panels(&mut self) {
+        let mut i = 0usize;
+        for group in self.panel_groups.iter_mut() {
+            if group.zone == DockZone::Floating {
+                group.floating_pos =
+                    egui::pos2(120.0 + (i as f32) * 36.0, 90.0 + (i as f32) * 36.0);
+                i += 1;
+            }
+        }
+        self.status = if i == 0 {
+            "No floating panels to cascade (drag a tab out of the dock first)".to_string()
+        } else {
+            format!("Cascaded {i} floating panel(s)")
+        };
+    }
+
+    /// File > Save As Template: keeps a session copy of the current document
+    /// in the New from Template submenu.
+    pub fn save_current_as_template(&mut self) {
+        let name = self
+            .doc()
+            .name
+            .trim_end_matches(".fw.png")
+            .trim_end_matches(".png")
+            .to_string();
+        let name = if name.is_empty() {
+            "My Template".to_string()
+        } else {
+            name
+        };
+        let doc = self.doc().clone();
+        self.user_templates.retain(|(n, _)| n != &name);
+        self.user_templates.push((name.clone(), doc));
+        self.status = format!("Saved '{name}' as a template (this session)");
+    }
+
+    /// Opens a user template saved this session in a new tab.
+    pub fn open_user_template(&mut self, idx: usize) {
+        let Some((name, doc)) = self.user_templates.get(idx).cloned() else {
+            return;
+        };
+        let id = self.allocate_session_id();
+        self.sessions
+            .push(crate::session::DocumentSession::new(id, doc));
+        self.active_session = self.sessions.len() - 1;
+        self.status = format!("Opened template '{name}'");
+    }
+
+    /// Text > Orientation submenu: 0 rotate around path, 1 vertical,
+    /// 2 skew vertical, 3 skew horizontal (see text_on_path::paint_text_on_path).
+    pub fn set_text_path_orientation(&mut self, orientation: u8) {
+        let has = self.selected_object().is_some_and(|obj| {
+            obj.effects
+                .iter()
+                .any(|e| matches!(e, LiveEffect::TextOnPath { .. }))
+        });
+        if !has {
+            self.status = "Select attached text to set orientation".to_string();
+            return;
+        }
+        self.push_undo("Text Path Orientation");
+        self.with_selected_mut(|obj| {
+            for eff in obj.effects.iter_mut() {
+                if let LiveEffect::TextOnPath { orientation: o, .. } = eff {
+                    *o = orientation;
+                }
+            }
+        });
+        self.doc_mut().dirty = true;
+        self.status = format!("Text orientation: {}", text_orientation_label(orientation));
+    }
+
+    /// Hides every selected object (CS6 View > Hide Selection).
+    pub fn hide_selected_objects(&mut self) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            self.status = "Select an object to hide".to_string();
+            return;
+        }
+        self.push_undo("Hide Selection");
+        self.with_selection_mut(|obj| obj.visible = false);
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.status = "Hid selection".to_string();
+    }
+
+    /// Makes every object and layer visible again (CS6 View > Show All).
+    pub fn show_all_objects(&mut self) {
+        self.push_undo("Show All");
+        for layer in self.doc_mut().page_mut().layers.iter_mut() {
+            layer.visible = true;
+            for obj in layer.objects.iter_mut() {
+                obj.visible = true;
+            }
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.status = "Showing all objects and layers".to_string();
+    }
+
+    /// Nests `child` under `parent`, refusing cycles (a layer cannot become a
+    /// descendant of itself) and recording one undo entry.
+    pub fn set_layer_parent(&mut self, child: usize, parent: usize) {
+        let count = self.doc().page().layers.len();
+        if child >= count || parent >= count || child == parent {
+            return;
+        }
+        let mut current = Some(parent);
+        let mut guard = 0usize;
+        while let Some(index) = current {
+            if index == child {
+                self.status = "Cannot nest a layer inside its own sublayer".to_string();
+                return;
+            }
+            if guard > count {
+                break;
+            }
+            current = self.doc().page().layers[index].parent;
+            guard += 1;
+        }
+        self.push_undo("Nest Layer");
+        if let Some(layer) = self.doc_mut().page_mut().layers.get_mut(child) {
+            layer.parent = Some(parent);
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.selected_layer = child;
+        self.status = "Nested layer".to_string();
+    }
+
+    /// Moves an object inside a layer to another index in one undoable step.
+    pub fn move_object(&mut self, layer: usize, from: usize, to: usize) {
+        let count = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .map(|l| l.objects.len())
+            .unwrap_or(0);
+        if from >= count || to >= count || from == to {
+            return;
+        }
+        self.push_undo("Reorder Objects");
+        if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
+            let obj = l.objects.remove(from);
+            l.objects.insert(to, obj);
+        }
+        self.doc_mut().page_mut().sync_state();
+        self.doc_mut().dirty = true;
+        self.selected_layer = layer;
+        self.selected = Some(to);
+        self.selected_set.clear();
+        self.status = format!("Moved object to position {}", to + 1);
+    }
+
+    /// Moves a layer to another index in one undoable step, keeping it selected.
+    pub fn move_layer(&mut self, from: usize, to: usize) {
+        let count = self.doc().page().layers.len();
+        if from >= count || to >= count || from == to {
+            return;
+        }
+        self.push_undo("Reorder Layers");
+        {
+            let page = self.doc_mut().page_mut();
+            let layer = page.layers.remove(from);
+            page.layers.insert(to, layer);
+            // Parent links are indices: remap them through the same permutation.
+            let remap = |index: usize| -> usize {
+                if index == from {
+                    to
+                } else if from < to && index > from && index <= to {
+                    index - 1
+                } else if to < from && index >= to && index < from {
+                    index + 1
+                } else {
+                    index
+                }
+            };
+            for layer in page.layers.iter_mut() {
+                layer.parent = layer.parent.map(remap);
+            }
+            crate::doc::sanitize_layer_parents(&mut page.layers);
+            page.sync_state();
+        }
+        self.doc_mut().dirty = true;
+        self.selected_layer = to;
+        self.status = format!("Moved layer to position {}", to + 1);
+    }
+
     pub fn round_selected_path_points(&mut self, delta_radius: f32) {
         let Some(obj) = self.selected_object() else {
             return;
@@ -1212,6 +2353,41 @@ impl FireCraft {
             self.status =
                 "Freeform corner rounding is unavailable; the path was left unchanged".to_string();
         }
+    }
+
+    /// Replaces each corner of the selected path with a tangent circular arc.
+    pub fn fillet_selected_path_points(&mut self, radius: f32) {
+        let path = self.selected_object().and_then(|obj| match &obj.kind {
+            Shape::Path { points, closed, .. } => Some((points.clone(), *closed)),
+            _ => None,
+        });
+        let Some((points, closed)) = path else {
+            self.status = "Convert the selection to a path first".to_string();
+            return;
+        };
+        if points.len() < 3 {
+            self.status = "A fillet needs at least three path points".to_string();
+            return;
+        }
+        let mut work = points.clone();
+        if closed {
+            work.push(points[0]);
+        }
+        let mut filleted = crate::geometry::fillet_polyline(&work, radius, 4);
+        if closed && filleted.len() > 1 {
+            filleted.pop();
+        }
+        self.push_undo("Fillet Points");
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
+                *points = filleted.clone();
+                handles.clear();
+            }
+        });
+        self.status = format!("Filleted path corners (radius {radius:.0} px)");
     }
 
     pub fn align_selected_path_points(&mut self, horizontal: bool) {
@@ -1421,7 +2597,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Flatten Selection");
-        let img = crate::formats::rasterize_selection(&objs, lo, hi);
+        let img = crate::formats::rasterize_selection(&objs, lo, hi, &self.doc().symbols);
         let (w, h) = (img.width() as f32, img.height() as f32);
         let first_idx = indices[0];
         if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {

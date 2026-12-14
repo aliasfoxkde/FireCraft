@@ -258,20 +258,39 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .color(p.text_dim),
         );
     } else {
-        let labels: Vec<String> = app.session().undo.iter().map(|s| s.label.clone()).collect();
+        // Chronological history: applied steps, then the redoable future in order.
+        let undo_labels: Vec<String> = app.session().undo.iter().map(|s| s.label.clone()).collect();
+        let redo_labels: Vec<String> = app
+            .session()
+            .redo
+            .iter()
+            .rev()
+            .map(|s| s.label.clone())
+            .collect();
+        let current = undo_labels.len();
         egui::ScrollArea::vertical()
             .id_salt("history_panel_scroll")
-            .max_height(100.0)
+            .max_height((ui.available_height() - 30.0).max(80.0))
             .show(ui, |ui| {
-                for (idx, lbl) in labels.iter().enumerate() {
-                    let is_last = idx + 1 == labels.len();
+                for idx in 0..(undo_labels.len() + redo_labels.len()) {
+                    let label = if idx < undo_labels.len() {
+                        &undo_labels[idx]
+                    } else {
+                        &redo_labels[idx - undo_labels.len()]
+                    };
+                    let is_current = idx + 1 == current;
+                    let marker = if idx < current { "" } else { " (redo)" };
                     if ui
-                        .selectable_label(is_last, format!("{}. {}", idx + 1, lbl))
+                        .selectable_label(is_current, format!("{}. {label}{marker}", idx + 1))
                         .clicked()
                     {
-                        let steps_back = labels.len() - idx;
+                        let steps_back = current.saturating_sub(idx + 1);
+                        let steps_forward = (idx + 1).saturating_sub(current);
                         for _ in 0..steps_back {
                             app.undo_action();
+                        }
+                        for _ in 0..steps_forward {
+                            app.redo_action();
                         }
                     }
                 }
@@ -319,7 +338,7 @@ pub(super) fn align_icon_btn(
     active: bool,
     tooltip: &str,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
     let painter = ui.painter();
     let bg = if active {
         palette.accent.gamma_multiply(0.32)
@@ -360,7 +379,7 @@ pub(super) fn path_icon_btn(
     enabled: bool,
     tooltip: &str,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(22.0, 18.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
     let painter = ui.painter();
     let bg = if response.hovered() && enabled {
         palette.well
@@ -675,20 +694,15 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         if path_icon_btn(ui, p, icons::PathIcon::HardEdge, has_sel, "Hard Path Edge").clicked()
             && has_sel
         {
-            app.clear_live_effects();
+            app.remove_selected_feather();
         }
-        if path_icon_btn(
+        path_icon_btn(
             ui,
             p,
             icons::PathIcon::AntiAlias,
-            has_sel,
-            "Anti-Alias Edge",
-        )
-        .clicked()
-            && has_sel
-        {
-            app.status = "Path edge mode set to Anti-Alias".to_string();
-        }
+            false,
+            "Anti-Alias Edge (always on)",
+        );
         if path_icon_btn(
             ui,
             p,
@@ -773,7 +787,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
             p,
             icons::PathIcon::SnapToPixel,
             has_sel,
-            "Snap to Pixel (Ctrl+K)",
+            "Snap to Pixel",
         )
         .clicked()
             && has_sel
@@ -825,7 +839,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.round_selected_path_points(-4.0);
+            app.convert_selected_path_points_to_corner();
         }
         if path_icon_btn(
             ui,
@@ -837,7 +851,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.round_selected_path_points(4.0);
+            app.convert_selected_path_points_to_smooth();
         }
         if path_icon_btn(
             ui,
@@ -861,7 +875,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.round_selected_path_points(10.0);
+            app.fillet_selected_path_points(10.0);
         }
         if path_icon_btn(
             ui,
@@ -873,7 +887,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         .clicked()
             && has_sel
         {
-            app.convert_selected_to_path();
+            app.chamfer_selected_path_points(10.0);
         }
     });
     ui.horizontal(|ui| {
@@ -893,7 +907,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         if path_icon_btn(ui, p, icons::PathIcon::JoinPoints, has_sel, "Join Points").clicked()
             && has_sel
         {
-            app.toggle_selected_path_closed();
+            app.combine_paths_op("join");
         }
         if path_icon_btn(
             ui,
@@ -934,12 +948,12 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
         if path_icon_btn(ui, p, icons::PathIcon::ExtendPath, has_sel, "Extend Path").clicked()
             && has_sel
         {
-            app.add_points_to_selected_path();
+            app.extend_selected_path();
         }
         if path_icon_btn(ui, p, icons::PathIcon::SharpApex, has_sel, "Sharpen Corner").clicked()
             && has_sel
         {
-            app.simplify_selected_path();
+            app.convert_selected_path_points_to_corner();
         }
     });
 
@@ -947,27 +961,65 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.label(RichText::new("Select Points:").small().color(p.text_dim));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        for (icon, tip) in [
-            (
-                icons::PathIcon::InversePoints,
-                "Inverse Point Selection (Subselect Tool)",
-            ),
-            (
-                icons::PathIcon::SelectAllPoints,
-                "Select All Points on Path",
-            ),
-            (icons::PathIcon::FirstPoint, "Select First Point on Contour"),
-            (
-                icons::PathIcon::PrevPoint,
-                "Select Previous Point on Contour",
-            ),
-            (icons::PathIcon::NextPoint, "Select Next Point on Contour"),
-        ] {
-            if path_icon_btn(ui, p, icon, has_sel, tip).clicked() && has_sel {
-                app.convert_selected_to_path();
-                app.set_tool(Tool::Subselect);
-                app.status = format!("{tip} active");
-            }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::InversePoints,
+            has_sel,
+            "Inverse Point Selection (Subselect Tool)",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.invert_path_point_selection();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::SelectAllPoints,
+            has_sel,
+            "Select All Points on Path",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_all_path_points();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::FirstPoint,
+            has_sel,
+            "Select First Point on Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_first_path_point();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::PrevPoint,
+            has_sel,
+            "Select Previous Point on Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_previous_path_point();
+        }
+        if path_icon_btn(
+            ui,
+            p,
+            icons::PathIcon::NextPoint,
+            has_sel,
+            "Select Next Point on Contour",
+        )
+        .clicked()
+            && has_sel
+        {
+            app.select_next_path_point();
         }
         // CS6 node-chain schematic graphic on the right side of Select Points
         let (diag_r, _) = ui.allocate_exact_size(Vec2::new(42.0, 20.0), Sense::hover());
@@ -1000,13 +1052,22 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     });
 }
 
+/// Side length of one swatch cell so that `cols` of them always fit `width`.
+/// CS6's look caps the cell at 14 px; the floor is 1 px so the grid can never
+/// be wider than the space it was given.
+fn swatch_cell(width: f32, cols: usize) -> f32 {
+    (width.max(1.0) / cols.max(1) as f32)
+        .floor()
+        .clamp(1.0, 14.0)
+}
+
 /// Colour swatches, laid out as Fireworks CS6's 21×12 Color Cubes ramp.
 pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let cols = constants::SWATCH_COLS;
-    let cell = (ui.available_width() / cols as f32)
-        .floor()
-        .clamp(8.0, 14.0);
+    // Never force the grid wider than the panel: when the dock is narrow the
+    // cells shrink below CS6's ideal 8 px instead of spilling out of the panel.
+    let cell = swatch_cell(ui.available_width(), cols);
     let swatches = app.swatches.clone();
     let rows = swatches.len().div_ceil(cols);
     let (grid_rect, response) = ui.allocate_exact_size(
@@ -1131,7 +1192,7 @@ pub(super) fn small_icon_cell(
     active: bool,
     tooltip: &str,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(rect, 0.0, palette.well);
     }
@@ -1203,6 +1264,8 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             // Image Editing — CS6 top icon bar + categorized action rows (`screenshots/Fireworks-All_Window_Panels.jpg`)
             egui::ScrollArea::vertical()
                 .id_salt("image_edit_scroll")
+                .auto_shrink([false, false])
+                .max_height(ui.available_height())
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
@@ -1272,6 +1335,8 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             egui::ScrollArea::vertical()
                 .id_salt("auto_shapes_scroll")
+                .auto_shrink([false, false])
+                .max_height(ui.available_height())
                 .show(ui, |ui| {
                     let card_sz = ((ui.available_width() - 8.0) / 3.0).clamp(58.0, 82.0);
                     for row in AutoShapeKind::ALL.chunks(3) {
@@ -1440,11 +1505,28 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         );
         text_left = logo_r.right() + 10.0;
     }
+    // CS6's "Fw" mark is a simple serif wordmark with an inset feel: a dark lower
+    // shadow and a light upper edge rather than a flat silhouette.
+    let logo_pos = pos2(text_left, title_bar.top() + 27.0);
     painter.text(
-        pos2(text_left, title_bar.top() + 26.0),
+        logo_pos + Vec2::new(1.0, 1.0),
         Align2::LEFT_CENTER,
         "Fc",
-        FontId::proportional(32.0),
+        FontId::proportional(33.0),
+        Color32::from_black_alpha(140),
+    );
+    painter.text(
+        logo_pos - Vec2::new(1.0, 1.0),
+        Align2::LEFT_CENTER,
+        "Fc",
+        FontId::proportional(33.0),
+        Color32::from_white_alpha(55),
+    );
+    painter.text(
+        logo_pos,
+        Align2::LEFT_CENTER,
+        "Fc",
+        FontId::proportional(33.0),
         p.banner_text,
     );
     painter.text(

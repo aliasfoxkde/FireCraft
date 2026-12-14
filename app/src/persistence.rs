@@ -53,6 +53,20 @@ struct WorkspaceSnapshot {
     snap_to_grid: bool,
     snap_to_objects: bool,
     infinite_canvas: bool,
+    #[serde(default)]
+    ai_base_url: String,
+    #[serde(default)]
+    ai_model: String,
+    #[serde(default)]
+    ai_style_override: Option<crate::ai_models::AiApiStyle>,
+    #[serde(default)]
+    custom_canvas_presets: Vec<(String, f32, f32)>,
+    #[serde(default)]
+    recent_files: Vec<std::path::PathBuf>,
+    #[serde(default)]
+    api_config: Option<crate::api_server::ApiAccessConfig>,
+    #[serde(default)]
+    mcp_third_party_servers: Vec<(String, String, bool)>,
     documents: Vec<Document>,
     active_doc: usize,
 }
@@ -119,6 +133,15 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.snap_to_grid = snap.snap_to_grid;
     app.snap_to_objects = snap.snap_to_objects;
     app.infinite_canvas = snap.infinite_canvas;
+    app.ai_base_url = snap.ai_base_url.clone();
+    app.ai_model = snap.ai_model.clone();
+    app.ai_style_override = snap.ai_style_override;
+    app.custom_canvas_presets = snap.custom_canvas_presets.clone();
+    app.recent_files = snap.recent_files.clone();
+    if let Some(cfg) = &snap.api_config {
+        app.api_config = cfg.clone();
+    }
+    app.mcp_third_party_servers = snap.mcp_third_party_servers.clone();
     app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
@@ -168,6 +191,13 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        ai_base_url: app.ai_base_url.clone(),
+        ai_model: app.ai_model.clone(),
+        ai_style_override: app.ai_style_override,
+        custom_canvas_presets: app.custom_canvas_presets.clone(),
+        recent_files: app.recent_files.clone(),
+        api_config: Some(app.api_config.clone()),
+        mcp_third_party_servers: app.mcp_third_party_servers.clone(),
         documents: Vec::new(),
         active_doc: 0,
     })
@@ -194,6 +224,13 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        ai_base_url: app.ai_base_url.clone(),
+        ai_model: app.ai_model.clone(),
+        ai_style_override: app.ai_style_override,
+        custom_canvas_presets: app.custom_canvas_presets.clone(),
+        recent_files: app.recent_files.clone(),
+        api_config: Some(app.api_config.clone()),
+        mcp_third_party_servers: app.mcp_third_party_servers.clone(),
         documents,
         active_doc,
     })
@@ -228,6 +265,13 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        ai_base_url: app.ai_base_url.clone(),
+        ai_model: app.ai_model.clone(),
+        ai_style_override: app.ai_style_override,
+        custom_canvas_presets: app.custom_canvas_presets.clone(),
+        recent_files: app.recent_files.clone(),
+        api_config: Some(app.api_config.clone()),
+        mcp_third_party_servers: app.mcp_third_party_servers.clone(),
         documents: Vec::new(),
         active_doc: 0,
     })
@@ -551,6 +595,18 @@ mod tests {
         app.show_grid = true;
         app.panel_groups[0].tabs = vec![crate::app::PanelId::Layers, crate::app::PanelId::Pages];
         app.panel_groups[0].active_tab = 1;
+        app.ai_base_url = "https://api.anthropic.com".to_string();
+        app.ai_model = "claude-x".to_string();
+        app.ai_style_override = Some(crate::ai_models::AiApiStyle::AnthropicMessages);
+        app.recent_files = vec![std::path::PathBuf::from("C:/work/a.fw.png")];
+        app.mcp_third_party_servers = vec![(
+            "local-tools".to_string(),
+            "http://127.0.0.1:9876".to_string(),
+            true,
+        )];
+        app.api_config.bearer_token = "test-token-123".to_string();
+        app.api_config.port = 17421;
+        app.custom_canvas_presets = vec![("Hero".to_string(), 1200.0, 628.0)];
 
         let (json, skipped) = serialize_snapshot(&app);
         assert!(!skipped);
@@ -568,7 +624,40 @@ mod tests {
         assert_eq!(restored.panel_groups[0].tabs.len(), 2);
         assert_eq!(restored.panel_groups[0].active_tab, 1);
         assert_eq!(restored.sessions.len(), app.sessions.len());
+        assert_eq!(restored.ai_base_url, "https://api.anthropic.com");
+        assert_eq!(restored.ai_model, "claude-x");
+        assert_eq!(
+            restored.ai_style_override,
+            Some(crate::ai_models::AiApiStyle::AnthropicMessages)
+        );
+        assert_eq!(
+            restored.recent_files,
+            vec![std::path::PathBuf::from("C:/work/a.fw.png")]
+        );
+        assert_eq!(restored.mcp_third_party_servers.len(), 1);
+        assert_eq!(restored.mcp_third_party_servers[0].0, "local-tools");
+        assert_eq!(restored.api_config.bearer_token, "test-token-123");
+        assert_eq!(restored.api_config.port, 17421);
+        assert_eq!(
+            restored.custom_canvas_presets,
+            vec![("Hero".to_string(), 1200.0, 628.0)]
+        );
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn old_workspace_json_without_ai_fields_still_parses() {
+        let app = FireCraft::new(None);
+        let (json, _) = serialize_snapshot(&app);
+        let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let obj = value.as_object_mut().unwrap();
+        obj.remove("ai_base_url");
+        obj.remove("ai_model");
+        obj.remove("ai_style_override");
+        let snap: WorkspaceSnapshot =
+            serde_json::from_str(&value.to_string()).expect("older snapshots stay readable");
+        assert!(snap.ai_base_url.is_empty());
+        assert_eq!(snap.ai_style_override, None);
     }
 
     #[test]

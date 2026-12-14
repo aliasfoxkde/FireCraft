@@ -180,9 +180,27 @@ fn panel_impl(
                     palette.text,
                 );
             } else {
+                let font = FontId::proportional(10.5);
+                let measure = |text: &str| {
+                    ui.ctx().fonts_mut(|f| {
+                        f.layout_no_wrap(text.to_owned(), font.clone(), palette.text)
+                            .size()
+                            .x
+                    })
+                };
+                // Lay the labels out first so the tab widths are the real text
+                // widths, then paint/interact below without borrowing `ui` twice.
+                let labels: Vec<(String, f32)> = tabs
+                    .iter()
+                    .map(|t| {
+                        let label = elide(t, 118.0, measure);
+                        let width = measure(&label);
+                        (label, width)
+                    })
+                    .collect();
                 let mut x = tabs_x;
-                for (i, t) in tabs.iter().enumerate() {
-                    let w = (12.0 + t.len() as f32 * 5.6).min(132.0);
+                for (i, (label, text_w)) in labels.iter().enumerate() {
+                    let w = (text_w + 14.0).min(136.0);
                     let r = Rect::from_min_size(pos2(x, bar.top() + 1.0), Vec2::new(w, 19.0));
                     let response = ui.interact(
                         r,
@@ -222,8 +240,8 @@ fn panel_impl(
                     painter.text(
                         r.center(),
                         Align2::CENTER_CENTER,
-                        *t,
-                        FontId::proportional(10.5),
+                        label.clone(),
+                        font.clone(),
                         if is_active {
                             palette.text
                         } else {
@@ -336,7 +354,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::Path,
-        default_height: 220.0,
+        default_height: 300.0,
         render: paths_panel,
     },
     PanelDescriptor {
@@ -749,6 +767,7 @@ pub fn color_mixer_panel(ui: &mut Ui, app: &mut FireCraft) {
     egui::ScrollArea::vertical()
         .id_salt("color_mixer_scroll")
         .auto_shrink([false, false])
+        .max_height(ui.available_height())
         .show(ui, |ui| {
             color_mixer_panel_inner(ui, app, p);
         });
@@ -930,6 +949,8 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
     ];
     egui::ScrollArea::vertical()
         .id_salt("common_library_scroll")
+        .auto_shrink([false, false])
+        .max_height(ui.available_height())
         .show(ui, |ui| {
             for (heading, items) in sections {
                 ui.label(RichText::new(heading).small().strong().color(p.text_dim));
@@ -1385,35 +1406,15 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 g.collapsed = !g.collapsed;
             }
 
-            // Right-side header controls: Panel Options menu (`≡`) + Close (`×`).
-            let ctrl_w = 38.0;
-            let close_r = Rect::from_min_size(
+            // Right-side header control: Panel Options menu (`≡`) only.
+            // CS6 docked groups have no per-group close × (visibility is
+            // managed from the Window menu); the ≡ menu keeps Collapse,
+            // grouping, and tab-close actions one click away.
+            let ctrl_w = 20.0;
+            let menu_r = Rect::from_min_size(
                 pos2(header_rect.right() - 18.0, header_rect.top()),
                 Vec2::new(18.0, header_h),
             );
-            let menu_r = Rect::from_min_size(
-                pos2(header_rect.right() - 36.0, header_rect.top()),
-                Vec2::new(18.0, header_h),
-            );
-
-            ui.painter().text(
-                close_r.center(),
-                Align2::CENTER_CENTER,
-                "×",
-                FontId::proportional(12.0),
-                p.text_dim,
-            );
-            if ui
-                .interact(
-                    close_r,
-                    ui.make_persistent_id(("pg_close", group.id)),
-                    Sense::click(),
-                )
-                .on_hover_text("Close active tab")
-                .clicked()
-            {
-                app.close_panel(active_panel);
-            }
 
             // Panel Options menu button
             let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
@@ -1429,6 +1430,10 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     if let Some(g) = app.panel_groups.get_mut(group_idx) {
                         g.collapsed = !g.collapsed;
                     }
+                    ui.close();
+                }
+                if ui.button("Close Panel").clicked() {
+                    app.close_panel(active_panel);
                     ui.close();
                 }
                 if ui.button("Undock to Floating Window").clicked() {
@@ -1602,9 +1607,11 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     Vec2::new(ui.available_width(), 5.0),
                     Sense::click_and_drag(),
                 );
-                ui.painter()
-                    .rect_filled(split_r, 0.0, p.stroke.gamma_multiply(0.55));
+                // Invisible until hovered: CS6 groups separate by their tab
+                // bars alone, no colored splitter lines.
                 if split_resp.hovered() || split_resp.dragged() {
+                    ui.painter()
+                        .rect_filled(split_r, 0.0, p.stroke.gamma_multiply(0.55));
                     ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
                 }
                 if split_resp.double_clicked()
@@ -1635,9 +1642,35 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
     }
 }
 
+/// Shorten `text` with a trailing ellipsis until `measure` reports it fits
+/// within `max_width`. Falls back to a lone ellipsis when nothing else fits.
+fn elide(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
+    if measure(text) <= max_width {
+        return text.to_owned();
+    }
+    let mut chars: Vec<char> = text.chars().collect();
+    while !chars.is_empty() {
+        chars.pop();
+        let candidate = format!("{}…", chars.iter().collect::<String>());
+        if measure(&candidate) <= max_width {
+            return candidate;
+        }
+    }
+    "…".to_owned()
+}
+
 #[cfg(test)]
 mod registry_tests {
     use super::*;
+
+    #[test]
+    fn elide_keeps_text_that_fits_and_ellipsizes_the_rest() {
+        let measure = |s: &str| s.chars().count() as f32 * 7.0;
+        assert_eq!(elide("Layers", 100.0, measure), "Layers");
+        assert_eq!(elide("Behavior", 40.0, measure), "Beha…");
+        assert_eq!(elide("", 10.0, measure), "");
+        assert_eq!(elide("Long", 3.0, measure), "…");
+    }
 
     #[test]
     fn every_panel_id_has_one_registry_entry() {

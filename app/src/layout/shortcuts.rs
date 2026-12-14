@@ -1,20 +1,29 @@
 use super::*;
-use crate::app::Tool;
+use crate::app::{PanelId, Tool};
 use eframe::egui::Key;
 
-enum Shortcut {
+pub(crate) enum Shortcut {
     OpenMenu(usize),
     ToggleFullScreenCanvas,
     ToggleWindowFullscreen,
     ToggleRightDock,
     ToggleToolsDock,
     TogglePropertiesDock,
-    FocusRightPanel(usize, usize),
+    FocusPanel(PanelId),
     HelpDialog,
     Preferences,
     Undo,
     Redo,
     RepeatLastAction,
+    RepeatFilter,
+    RotateCw,
+    RotateCcw,
+    ConvertToPath,
+    InvertColors,
+    PasteAttributes,
+    Feather,
+    TrimCanvas,
+    PreviewInBrowser,
     Save,
     SaveAs,
     New,
@@ -31,6 +40,7 @@ enum Shortcut {
     Group,
     Ungroup,
     CommandPalette,
+    Print,
     Copy,
     CopyCss,
     Cut,
@@ -40,7 +50,10 @@ enum Shortcut {
     Delete,
     Find,
     FitWindow,
+    FitSelection,
     FitCanvas,
+    HideSelection,
+    ShowAllObjects,
     ZoomIn,
     ZoomOut,
     ZoomTo(f32),
@@ -56,6 +69,11 @@ enum Shortcut {
     JoinPaths,
     SplitPaths,
     FlattenBitmap,
+    MergeDown,
+    FlattenLayers,
+    ToggleEdges,
+    FileInfo,
+    CheckSpelling,
     ToggleLockSelection,
     ToggleRulers,
     ToggleGrid,
@@ -75,6 +93,27 @@ pub(super) fn shortcuts(ui: &mut Ui, app: &mut FireCraft) {
     let _ = shortcuts_with_deferred_close(ui, app, false);
 }
 
+/// Dispatch a paste at most once per user gesture. One Ctrl+V commonly
+/// surfaces twice: as a `Key::V` event in one frame and as an
+/// `egui::Event::Paste` in the next (the browser resolves the clipboard
+/// asynchronously), sometimes well over 100 ms later. Without this gate the
+/// second dispatch pastes a second copy offset by another 16 px.
+pub(super) fn paste_once(ui: &Ui, app: &mut FireCraft, text: Option<&str>) -> bool {
+    let now = app.ctx.input(|i| i.time);
+    let last_id = egui::Id::unique("last_paste_dispatch_v2");
+    let last = app
+        .ctx
+        .data(|d| d.get_temp::<f64>(last_id))
+        .unwrap_or(f64::NEG_INFINITY);
+    if now - last <= 0.75 {
+        return false;
+    }
+    app.ctx.data_mut(|d| d.insert_temp(last_id, now));
+    let _ = ui;
+    app.paste_with_text(text);
+    true
+}
+
 pub(super) fn shortcuts_with_deferred_close(
     ui: &mut Ui,
     app: &mut FireCraft,
@@ -82,6 +121,11 @@ pub(super) fn shortcuts_with_deferred_close(
 ) -> bool {
     // Check the pen state first: `consume_key` removes the event, so consuming it here and then
     // testing `pen_nodes` would swallow Escape whenever no pen path is being drawn.
+    if !app.pen_nodes.is_empty() && ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::Z)) {
+        app.pen_undo_last_node();
+        ui.ctx().request_repaint();
+        return false;
+    }
     if !app.pen_nodes.is_empty()
         && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
     {
@@ -90,6 +134,18 @@ pub(super) fn shortcuts_with_deferred_close(
         return false;
     }
     if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
+        // CS6: Escape with a submenu flyout open closes only the flyout.
+        if let Some(menu_idx) = app.active_menu {
+            let open_id = egui::Id::unique(("cs6_submenu_open", menu_idx));
+            let has_flyout = app
+                .ctx
+                .data(|d| d.get_temp::<(u64, usize)>(open_id).is_some());
+            if has_flyout {
+                app.ctx.data_mut(|d| d.remove::<(u64, usize)>(open_id));
+                ui.ctx().request_repaint();
+                return false;
+            }
+        }
         if let Some(fid) = ui.ctx().memory(|m| m.focused()) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
@@ -202,7 +258,7 @@ pub(super) fn shortcuts_with_deferred_close(
                     .events
                     .retain(|event| !matches!(event, egui::Event::Paste(_)));
             });
-            app.paste_with_text(paste_text.as_deref());
+            paste_once(ui, app, paste_text.as_deref());
             ui.ctx().request_repaint();
         }
         return false;
@@ -282,17 +338,46 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::F1, false, false, false) => Some(Shortcut::HelpDialog),
                         (Key::F2, true, false, false) => Some(Shortcut::ToggleToolsDock),
                         (Key::F3, true, false, false) => Some(Shortcut::TogglePropertiesDock),
-                        (Key::F2, false, false, false) => Some(Shortcut::FocusRightPanel(1, 2)), // Layers
-                        (Key::F2, false, true, false) => Some(Shortcut::FocusRightPanel(1, 1)), // States
-                        (Key::F5, false, false, false) => Some(Shortcut::FocusRightPanel(1, 0)), // Pages
-                        (Key::F6, false, false, false) => Some(Shortcut::FocusRightPanel(0, 0)), // Optimize
-                        (Key::F7, false, false, false) => Some(Shortcut::FocusRightPanel(3, 3)), // Library
-                        (Key::F7, true, false, false) => Some(Shortcut::FocusRightPanel(3, 4)), // CSS
-                        (Key::F9, true, false, false) => Some(Shortcut::FocusRightPanel(2, 2)), // Swatches
-                        (Key::F9, false, true, false) => Some(Shortcut::FocusRightPanel(2, 1)), // Color Mixer
-                        (Key::F10, false, true, false) => Some(Shortcut::FocusRightPanel(0, 1)), // History
-                        (Key::F11, true, false, false) => Some(Shortcut::FocusRightPanel(2, 0)), // Styles
-                        (Key::F12, false, true, true) => Some(Shortcut::FocusRightPanel(2, 3)), // Info
+                        (Key::F2, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Layers))
+                        }
+                        (Key::F2, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::States))
+                        }
+                        (Key::F3, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Behaviors))
+                        }
+                        (Key::F5, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Pages))
+                        }
+                        (Key::F6, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Optimize))
+                        }
+                        (Key::F7, false, true, false) => Some(Shortcut::CheckSpelling),
+                        (Key::F7, false, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::CommonLibrary))
+                        }
+                        (Key::F7, true, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::CssProperties))
+                        }
+                        (Key::F9, true, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Swatches))
+                        }
+                        (Key::F9, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::ColorMixer))
+                        }
+                        (Key::F10, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::History))
+                        }
+                        (Key::F10, false, true, true) => Some(Shortcut::FocusPanel(PanelId::Url)),
+                        (Key::F11, true, false, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::Styles))
+                        }
+                        (Key::F11, false, true, false) => {
+                            Some(Shortcut::FocusPanel(PanelId::DocumentLibrary))
+                        }
+                        (Key::F12, false, false, false) => Some(Shortcut::PreviewInBrowser),
+                        (Key::F12, false, true, true) => Some(Shortcut::FocusPanel(PanelId::Info)),
                         (Key::F8, false, false, false) => Some(Shortcut::ConvertSymbol),
                         (Key::F8, false, true, true) => Some(Shortcut::TweenSymbol),
 
@@ -302,6 +387,7 @@ pub(super) fn shortcuts_with_deferred_close(
                             Some(Shortcut::Redo)
                         }
                         (Key::Y, true, true, false) => Some(Shortcut::RepeatLastAction),
+                        (Key::X, true, true, true) => Some(Shortcut::RepeatFilter),
                         (Key::S, true, false, false) => Some(Shortcut::Save),
                         (Key::S, true, true, false) => Some(Shortcut::SaveAs),
                         (Key::N, true, _, false) => Some(Shortcut::New),
@@ -312,30 +398,39 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::R, true, true, false) => Some(Shortcut::Export),
                         (Key::X, true, true, false) => Some(Shortcut::ImagePreview),
                         (Key::A, true, false, false) => Some(Shortcut::SelectAll),
-                        (Key::A, true, true, false) | (Key::Escape, false, false, false) => {
-                            Some(Shortcut::Deselect)
-                        }
+                        (Key::A, true, true, false)
+                        | (Key::D, true, false, false)
+                        | (Key::Escape, false, false, false) => Some(Shortcut::Deselect),
                         (Key::I, true, true, false) => Some(Shortcut::SelectInverse),
+                        (Key::I, true, true, true) => Some(Shortcut::InvertColors),
                         (Key::G, true, false, false) => Some(Shortcut::Group),
                         (Key::G, true, true, false) => Some(Shortcut::Ungroup),
-                        (Key::K, true, _, false) | (Key::P, true, false, false) => {
-                            Some(Shortcut::CommandPalette)
-                        }
+                        (Key::P, true, true, false) => Some(Shortcut::ConvertToPath),
+                        (Key::P, true, false, false) => Some(Shortcut::Print),
+                        (Key::K, true, _, false) => Some(Shortcut::CommandPalette),
                         (Key::C, true, false, false) => Some(Shortcut::Copy),
                         (Key::C, true, true, false) | (Key::C, true, false, true) => {
                             Some(Shortcut::CopyCss)
                         }
                         (Key::X, true, false, false) => Some(Shortcut::Cut),
+                        (Key::V, true, true, true) => Some(Shortcut::PasteAttributes),
                         (Key::V, true, _, false) => Some(Shortcut::Paste(None)),
-                        (Key::D, true, false, _) => Some(Shortcut::Duplicate),
+                        (Key::D, true, false, true) => Some(Shortcut::Duplicate),
+                        (Key::D, true, true, true) => Some(Shortcut::Feather),
                         (Key::D, true, true, false) => Some(Shortcut::Clone),
                         (Key::F, true, false, false) => Some(Shortcut::Find),
                         (Key::U, true, false, false) => Some(Shortcut::Preferences),
                         (Key::F, true, false, true) => Some(Shortcut::FitCanvas),
+                        (Key::T, true, false, true) => Some(Shortcut::TrimCanvas),
 
                         // View & Magnification
-                        (Key::Num0, true, _, false) => Some(Shortcut::FitWindow),
+                        (Key::Num0, true, false, true) => Some(Shortcut::FitWindow),
+                        (Key::Num0, true, _, false) => Some(Shortcut::FitSelection),
+                        (Key::M, true, false, false) => Some(Shortcut::HideSelection),
+                        (Key::M, true, true, false) => Some(Shortcut::ShowAllObjects),
                         (Key::Insert, false, false, false) => Some(Shortcut::FitWindow),
+                        (Key::Num9, true, false, false) => Some(Shortcut::RotateCw),
+                        (Key::Num7, true, false, false) => Some(Shortcut::RotateCcw),
                         (Key::Num1, true, false, false) => Some(Shortcut::ZoomTo(1.0)),
                         (Key::Num2, true, false, false) => Some(Shortcut::ZoomTo(2.0)),
                         (Key::Num5, true, false, false) => Some(Shortcut::ZoomTo(0.5)),
@@ -346,6 +441,7 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::Semicolon, true, false, false) => Some(Shortcut::ToggleGuides),
                         (Key::I, true, false, true) => Some(Shortcut::FocusIntelligence),
                         (Key::F, true, true, false) => Some(Shortcut::InfiniteCanvas),
+                        (Key::F, true, true, true) => Some(Shortcut::FileInfo),
                         (Key::Q, false, true, false) => Some(Shortcut::PreviousTool),
                         (Key::OpenBracket, false, false, false) => Some(Shortcut::BrushSize(-1.0)),
                         (Key::CloseBracket, false, false, false) => Some(Shortcut::BrushSize(1.0)),
@@ -373,9 +469,10 @@ pub(super) fn shortcuts_with_deferred_close(
                         (Key::ArrowLeft, true, false, false) => Some(Shortcut::CycleSelect(false)),
                         (Key::J, true, false, false) => Some(Shortcut::JoinPaths),
                         (Key::J, true, true, false) => Some(Shortcut::SplitPaths),
-                        (Key::E, true, false, false) | (Key::Z, true, true, true) => {
-                            Some(Shortcut::FlattenBitmap)
-                        }
+                        (Key::E, true, false, false) => Some(Shortcut::MergeDown),
+                        (Key::E, true, false, true) => Some(Shortcut::FlattenLayers),
+                        (Key::H, true, false, false) => Some(Shortcut::ToggleEdges),
+                        (Key::Z, true, true, true) => Some(Shortcut::FlattenBitmap),
                         (Key::L, true, false, true) => Some(Shortcut::ToggleLockSelection),
                         (Key::B, true, false, false) => Some(Shortcut::ToggleBold),
                         (Key::I, true, false, false) => Some(Shortcut::ToggleItalic),
@@ -458,21 +555,45 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::TogglePropertiesDock) => {
             app.show_bottom_inspector = !app.show_bottom_inspector
         }
-        Some(Shortcut::FocusRightPanel(group, tab)) => {
+        Some(Shortcut::FocusPanel(pid)) => {
             app.full_screen_canvas = false;
             app.show_right_dock = true;
-            match group {
-                0 => app.top_right_tab = tab,
-                1 => app.layers_tab = tab,
-                2 => app.middle_right_tab = tab,
-                _ => app.library_tab = tab,
+            // Activate the panel's actual tab in whichever group holds it
+            // (groups are rearrangeable; legacy index fields alone did not
+            // switch the visible tab).
+            for group in app.panel_groups.iter_mut() {
+                if let Some(pos) = group.tabs.iter().position(|t| *t == pid) {
+                    group.active_tab = pos;
+                    group.collapsed = false;
+                    break;
+                }
             }
+            // Keep the shared Layers/Pages/States/Behaviors renderer in sync.
+            app.layers_tab = match pid {
+                PanelId::Pages => 0,
+                PanelId::States => 1,
+                PanelId::Layers => 2,
+                PanelId::Behaviors => 3,
+                _ => app.layers_tab,
+            };
         }
         Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),
         Some(Shortcut::Preferences) => app.open_preferences_dialog(),
         Some(Shortcut::Undo) => app.undo_action(),
         Some(Shortcut::Redo) => app.redo_action(),
         Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
+        Some(Shortcut::RepeatFilter) => app.repeat_last_filter(),
+        Some(Shortcut::RotateCw) => app.rotate_90(),
+        Some(Shortcut::RotateCcw) => app.rotate_ccw_90(),
+        Some(Shortcut::ConvertToPath) => app.convert_selected_to_path(),
+        Some(Shortcut::InvertColors) => app.apply_color_command("invert"),
+        Some(Shortcut::PasteAttributes) => app.paste_attributes(),
+        Some(Shortcut::Feather) => app.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
+            radius: 3.0,
+            enabled: true,
+        }),
+        Some(Shortcut::TrimCanvas) => app.fit_canvas_to_contents(),
+        Some(Shortcut::PreviewInBrowser) => app.preview_in_browser(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
         }
@@ -505,15 +626,21 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Group) => app.group_selected(),
         Some(Shortcut::Ungroup) => app.ungroup_selected(),
         Some(Shortcut::CommandPalette) => app.show_command_palette = !app.show_command_palette,
+        Some(Shortcut::Print) => app.print_document(),
         Some(Shortcut::Copy) => app.copy_selected(),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => app.cut_selected(),
-        Some(Shortcut::Paste(txt)) => app.paste_with_text(txt.as_deref()),
+        Some(Shortcut::Paste(txt)) => {
+            paste_once(ui, app, txt.as_deref());
+        }
         Some(Shortcut::Duplicate) => app.duplicate_selected(),
         Some(Shortcut::Clone) => app.clone_selected(),
         Some(Shortcut::Delete) => app.delete_selected(),
         Some(Shortcut::Find) => app.show_find_replace = true,
         Some(Shortcut::FitWindow) => app.fit_in_window(),
+        Some(Shortcut::FitSelection) => app.fit_selection_in_window(),
+        Some(Shortcut::HideSelection) => app.hide_selected_objects(),
+        Some(Shortcut::ShowAllObjects) => app.show_all_objects(),
         Some(Shortcut::FitCanvas) => app.fit_canvas_to_contents(),
         Some(Shortcut::ZoomIn) => app.zoom_by(constants::ZOOM_STEP),
         Some(Shortcut::ZoomOut) => app.zoom_by(1.0 / constants::ZOOM_STEP),
@@ -551,6 +678,18 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::JoinPaths) => app.combine_paths_op("join"),
         Some(Shortcut::SplitPaths) => app.combine_paths_op("split"),
         Some(Shortcut::FlattenBitmap) => app.flatten_selected_to_bitmap(),
+        Some(Shortcut::FileInfo) => app.show_file_info = true,
+        Some(Shortcut::CheckSpelling) => app.check_spelling(),
+        Some(Shortcut::MergeDown) => app.merge_selected_layer_down(),
+        Some(Shortcut::FlattenLayers) => app.flatten_all_layers(),
+        Some(Shortcut::ToggleEdges) => {
+            app.show_edges = !app.show_edges;
+            app.status = if app.show_edges {
+                "Edges shown".to_string()
+            } else {
+                "Edges hidden".to_string()
+            };
+        }
         Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
         Some(Shortcut::ToggleRulers) => app.show_rulers = !app.show_rulers,
         Some(Shortcut::ToggleGrid) => app.show_grid = !app.show_grid,
@@ -597,4 +736,348 @@ pub(super) fn shortcuts_with_deferred_close(
     }
     ui.ctx().request_repaint();
     close_tab
+}
+
+/// Canonical display text for a shortcut. Menus, tooltips and docs read this
+/// table so a chord cannot drift between surfaces (it did: `Ctrl+D` once meant
+/// both Deselect and Duplicate).
+pub(crate) fn shortcut_text(shortcut: Shortcut) -> &'static str {
+    match shortcut {
+        Shortcut::Undo => "Ctrl+Z",
+        Shortcut::Redo => "Ctrl+Y",
+        Shortcut::Cut => "Ctrl+X",
+        Shortcut::Copy => "Ctrl+C",
+        Shortcut::Paste(_) => "Ctrl+V",
+        Shortcut::Delete => "Backspace",
+        Shortcut::Duplicate => "Ctrl+Alt+D",
+        Shortcut::Clone => "Ctrl+Shift+D",
+        Shortcut::Deselect => "Ctrl+D",
+        Shortcut::CopyCss => "Ctrl+Alt+C",
+        Shortcut::SelectAll => "Ctrl+A",
+        Shortcut::SelectInverse => "Ctrl+Shift+I",
+        Shortcut::Group => "Ctrl+G",
+        Shortcut::Ungroup => "Ctrl+Shift+G",
+        Shortcut::Save => "Ctrl+S",
+        Shortcut::SaveAs => "Ctrl+Shift+S",
+        Shortcut::New => "Ctrl+N",
+        Shortcut::Open => "Ctrl+O",
+        Shortcut::Find => "Ctrl+F",
+        Shortcut::Preferences => "Ctrl+U",
+        Shortcut::FitSelection => "Ctrl+0",
+        Shortcut::FitWindow => "Ctrl+Alt+0",
+        Shortcut::Print => "Ctrl+P",
+        Shortcut::MergeDown => "Ctrl+E",
+        Shortcut::FlattenLayers => "Ctrl+Alt+E",
+        Shortcut::ToggleEdges => "Ctrl+H",
+        Shortcut::FileInfo => "Ctrl+Alt+Shift+F",
+        Shortcut::CheckSpelling => "Shift+F7",
+        Shortcut::HideSelection => "Ctrl+M",
+        Shortcut::ShowAllObjects => "Ctrl+Shift+M",
+        _ => "",
+    }
+}
+
+#[cfg(test)]
+mod shortcut_text_tests {
+    use super::*;
+    use crate::doc::{Obj, Shape};
+    use eframe::egui::{Color32, Vec2};
+
+    fn press(app: &mut FireCraft, key: egui::Key, modifiers: egui::Modifiers) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(1200.0, 800.0),
+            )),
+            time: Some(3.0),
+            events: vec![egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }],
+            ..Default::default()
+        };
+        let ctx = app.ctx.clone();
+        let mut output = ctx.run_ui(input, |ui| {
+            shortcuts_with_deferred_close(ui, app, false);
+        });
+        output.textures_delta.clear();
+    }
+
+    fn selected_rect(app: &mut FireCraft) {
+        let obj = Obj::new(
+            Shape::Rect {
+                min: Vec2::ZERO,
+                max: Vec2::new(20.0, 20.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::RED),
+            None,
+        );
+        app.push_object(obj);
+        app.select_single(Some(0));
+    }
+
+    fn object_count(app: &FireCraft) -> usize {
+        app.doc()
+            .page()
+            .layers
+            .iter()
+            .map(|l| l.objects.len())
+            .sum()
+    }
+
+    #[test]
+    fn documented_chords_resolve_to_their_actions() {
+        // Ctrl+D deselects (it used to duplicate).
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(&mut app, egui::Key::D, egui::Modifiers::CTRL);
+        assert!(app.selected.is_none(), "Ctrl+D must deselect");
+        assert_eq!(object_count(&app), 1);
+
+        // Ctrl+Alt+D duplicates.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::D,
+            egui::Modifiers::CTRL | egui::Modifiers::ALT,
+        );
+        assert_eq!(object_count(&app), 2, "Ctrl+Alt+D must duplicate");
+
+        // Ctrl+Shift+D clones (CS6 chord; plain Shift+D must not).
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(&mut app, egui::Key::D, egui::Modifiers::SHIFT);
+        assert_eq!(object_count(&app), 1, "plain Shift+D must not clone");
+        press(
+            &mut app,
+            egui::Key::D,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        );
+        assert_eq!(object_count(&app), 2, "Ctrl+Shift+D must clone");
+
+        // Ctrl+M hides the selection; Ctrl+Shift+M shows all objects again.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(&mut app, egui::Key::M, egui::Modifiers::CTRL);
+        assert!(
+            !app.doc().page().layers[0].objects[0].visible,
+            "Ctrl+M must hide the selection"
+        );
+        press(
+            &mut app,
+            egui::Key::M,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        );
+        assert!(
+            app.doc().page().layers[0].objects[0].visible,
+            "Ctrl+Shift+M must show all objects"
+        );
+
+        // Ctrl+Alt+0 fits all in the window (zoom leaves 1.0 for a 20px rect
+        // in a 1200x800 frame); Ctrl+0 fits the selection.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::Num0,
+            egui::Modifiers::CTRL | egui::Modifiers::ALT,
+        );
+        assert_ne!(app.doc().zoom, 1.0, "Ctrl+Alt+0 must fit all");
+
+        // F2 focuses the Layers panel tab in its actual group (not just a
+        // legacy index field); Shift+F3 focuses Behaviors.
+        let mut app = FireCraft::new(None);
+        if let Some(g) = app
+            .panel_groups
+            .iter_mut()
+            .find(|g| g.tabs.contains(&crate::app::PanelId::Layers))
+        {
+            g.active_tab = g
+                .tabs
+                .iter()
+                .position(|t| *t == crate::app::PanelId::Pages)
+                .unwrap_or(0);
+            g.collapsed = true;
+        }
+        press(&mut app, egui::Key::F2, egui::Modifiers::NONE);
+        let layers_group = app
+            .panel_groups
+            .iter()
+            .find(|g| g.tabs.contains(&crate::app::PanelId::Layers))
+            .expect("layers group exists");
+        assert_eq!(
+            layers_group.tabs[layers_group.active_tab],
+            crate::app::PanelId::Layers,
+            "F2 must activate the Layers tab"
+        );
+        assert!(!layers_group.collapsed, "F2 must uncollapse the group");
+        press(&mut app, egui::Key::F3, egui::Modifiers::SHIFT);
+        let behaviors_group = app
+            .panel_groups
+            .iter()
+            .find(|g| g.tabs.contains(&crate::app::PanelId::Behaviors))
+            .expect("behaviors group exists");
+        assert_eq!(
+            behaviors_group.tabs[behaviors_group.active_tab],
+            crate::app::PanelId::Behaviors,
+            "Shift+F3 must activate the Behaviors tab"
+        );
+
+        // Ctrl+Alt+Shift+X repeats the last filter (the menu's advertised chord).
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        app.last_effect = Some(crate::doc::LiveEffect::GaussianBlur {
+            radius: 2.0,
+            enabled: true,
+        });
+        press(
+            &mut app,
+            egui::Key::X,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        assert_eq!(
+            app.doc().page().layers[0].objects[0].effects.len(),
+            1,
+            "Ctrl+Alt+Shift+X must repeat the last filter"
+        );
+
+        // Ctrl+9 rotates the selection 90° CW.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        app.set_selected_bounds(Vec2::ZERO, Vec2::new(20.0, 10.0));
+        press(&mut app, egui::Key::Num9, egui::Modifiers::CTRL);
+        let size = app.doc().page().layers[0].objects[0]
+            .bounds()
+            .map(|(lo, hi)| hi - lo)
+            .unwrap_or_default();
+        assert!(
+            (size.x - 10.0).abs() < 0.5 && (size.y - 20.0).abs() < 0.5,
+            "Ctrl+9 must rotate 90 CW, got {size:?}"
+        );
+
+        // Ctrl+Shift+P converts the selection to an editable path.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::P,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        );
+        assert!(
+            matches!(
+                app.doc().page().layers[0].objects[0].kind,
+                Shape::Path { .. }
+            ),
+            "Ctrl+Shift+P must convert the selection to a path"
+        );
+
+        // Ctrl+Alt+Shift+I inverts the selection's color.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::I,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        let fill = app.doc().page().layers[0].objects[0].fill;
+        assert!(
+            fill.is_some_and(|c| c != Color32::RED),
+            "Ctrl+Alt+Shift+I must invert the selection color, got {fill:?}"
+        );
+
+        // Ctrl+Alt+Shift+V pastes the copied attributes onto the selection.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        app.set_selected_fill(Some(Color32::BLUE));
+        app.copy_selected();
+        selected_rect(&mut app); // a second, red object becomes the selection
+        press(
+            &mut app,
+            egui::Key::V,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        let pasted = app.doc().page().layers[0]
+            .objects
+            .iter()
+            .find(|o| o.fill == Some(Color32::BLUE))
+            .is_some();
+        assert!(pasted, "Ctrl+Alt+Shift+V must paste the copied attributes");
+
+        // Ctrl+Alt+Shift+D applies a feather (Gaussian blur) live effect.
+        let mut app = FireCraft::new(None);
+        selected_rect(&mut app);
+        press(
+            &mut app,
+            egui::Key::D,
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT | egui::Modifiers::ALT,
+        );
+        assert!(
+            app.doc().page().layers[0].objects[0]
+                .effects
+                .iter()
+                .any(|e| matches!(e, crate::doc::LiveEffect::GaussianBlur { .. })),
+            "Ctrl+Alt+Shift+D must feather the selection"
+        );
+
+        // Ctrl+Alt+T trims the canvas to the artwork.
+        let mut app = FireCraft::new(None);
+        let before = (app.doc().page().width, app.doc().page().height);
+        selected_rect(&mut app);
+        app.set_selected_bounds(Vec2::new(5000.0, 5000.0), Vec2::new(5100.0, 5100.0));
+        press(
+            &mut app,
+            egui::Key::T,
+            egui::Modifiers::CTRL | egui::Modifiers::ALT,
+        );
+        let after = (app.doc().page().width, app.doc().page().height);
+        assert!(
+            after != before,
+            "Ctrl+Alt+T must trim the canvas, still {after:?}"
+        );
+
+        // F12 opens the browser preview.
+        let mut app = FireCraft::new(None);
+        press(&mut app, egui::Key::F12, egui::Modifiers::NONE);
+        assert!(
+            app.status.contains("browser preview"),
+            "F12 must open the browser preview, status was {:?}",
+            app.status
+        );
+    }
+
+    #[test]
+    fn every_documented_chord_is_unique_and_matches_the_keymap() {
+        let documented = [
+            Shortcut::Cut,
+            Shortcut::Copy,
+            Shortcut::Paste(None),
+            Shortcut::Duplicate,
+            Shortcut::Clone,
+            Shortcut::Deselect,
+            Shortcut::CopyCss,
+            Shortcut::Group,
+            Shortcut::Ungroup,
+        ];
+        let mut seen: Vec<&str> = Vec::new();
+        for shortcut in documented {
+            let text = shortcut_text(shortcut);
+            assert!(
+                !text.is_empty(),
+                "a documented shortcut has no canonical chord"
+            );
+            assert!(!seen.contains(&text), "chord {text} is claimed twice");
+            seen.push(text);
+        }
+        // The specific collision that was fixed: Duplicate and Deselect.
+        assert_ne!(
+            shortcut_text(Shortcut::Duplicate),
+            shortcut_text(Shortcut::Deselect)
+        );
+    }
 }

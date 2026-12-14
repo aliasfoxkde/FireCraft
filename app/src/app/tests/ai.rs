@@ -124,15 +124,25 @@ fn ai_inflight_request_blocks_new_start() {
 }
 
 #[test]
-fn ai_extract_content_parses_provider_shapes() {
+fn ai_reply_parsing_handles_provider_shapes() {
+    use crate::ai_models::{AiApiStyle, extract_reply};
     assert_eq!(
-        ai_extract_content(r#"{"choices":[{"message":{"content":"Hello"}}]"#),
+        extract_reply(
+            AiApiStyle::OpenAiCompatible,
+            r#"{"choices":[{"message":{"content":"Hello"}}]}"#
+        ),
         Some("Hello".to_string())
     );
     assert_eq!(
-        ai_extract_content(r#"{"error":{"message":"bad key"}}"#),
+        extract_reply(
+            AiApiStyle::OpenAiCompatible,
+            r#"{"error":{"message":"bad key"}}"#
+        ),
         None,
         "no content field means no fabricated answer"
     );
-    assert_eq!(ai_extract_content("not json"), None);
+    assert_eq!(
+        extract_reply(AiApiStyle::AnthropicMessages, "not json"),
+        None
+    );
 }

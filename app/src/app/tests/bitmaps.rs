@@ -1,6 +1,117 @@
 use super::*;
 
 #[test]
+fn smudge_pulls_bitmap_colour_along_the_drag_and_undo_restores_it() {
+    let mut app = FireCraft::new(None);
+    let mut pixels = vec![0u8; 32 * 32 * 4];
+    for y in 0..32 {
+        for x in 0..16 {
+            let i = (y * 32 + x) * 4;
+            pixels[i] = 255;
+            pixels[i + 3] = 255;
+        }
+    }
+    app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::splat(32.0),
+            pixel_size: Vec2::splat(32.0),
+        },
+        None,
+        None,
+    ));
+    app.brush_size = 8.0;
+    app.set_tool(Tool::Smudge);
+    app.on_pointer_down(Vec2::new(12.0, 16.0), Vec2::ZERO, false, false, false);
+    app.smudge_segment(Vec2::new(12.0, 16.0), Vec2::new(24.0, 16.0));
+
+    let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[app.selected_layer].objects[0].kind
+    else {
+        panic!("bitmap object must remain editable");
+    };
+    let probe = (16 * 32 + 24) * 4;
+    assert!(
+        pixels[probe] > 100 && pixels[probe + 3] > 0,
+        "smudge must pull red into the empty area"
+    );
+
+    app.undo_action();
+    let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[app.selected_layer].objects[0].kind
+    else {
+        panic!("undo must restore the bitmap object");
+    };
+    assert_eq!(pixels[probe + 3], 0, "undo restores the untouched bitmap");
+}
+
+#[test]
+fn blur_brush_only_changes_pixels_under_the_cursor() {
+    let mut app = FireCraft::new(None);
+    let mut pixels = vec![0u8; 32 * 32 * 4];
+    for y in 0..32 {
+        for x in 0..32 {
+            let i = (y * 32 + x) * 4;
+            if x < 16 {
+                pixels[i] = 255;
+            } else {
+                pixels[i + 2] = 255;
+            }
+            pixels[i + 3] = 255;
+        }
+    }
+    let index = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::splat(32.0),
+            pixel_size: Vec2::splat(32.0),
+        },
+        None,
+        None,
+    ));
+    app.brush_size = 8.0;
+    app.eraser_feather = 0.0;
+    app.set_tool(Tool::Blur);
+    app.on_pointer_down(Vec2::new(16.0, 16.0), Vec2::ZERO, false, false, false);
+
+    let Shape::Bitmap { pixels, .. } =
+        &app.doc().page().layers[app.selected_layer].objects[index].kind
+    else {
+        panic!("bitmap must remain editable");
+    };
+    let far = (30 * 32 + 30) * 4;
+    assert_eq!(
+        &pixels[far..far + 3],
+        &[0, 0, 255],
+        "pixels outside the brush must be untouched"
+    );
+    let near = (16 * 32 + 15) * 4;
+    assert!(
+        pixels[near] > 0 && pixels[near] < 255 && pixels[near + 2] > 0,
+        "the boundary pixel must be blurred, got {:?}",
+        &pixels[near..near + 3]
+    );
+}
+
+#[test]
+fn stamp_first_click_sets_the_clone_source_without_alt() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: [255u8, 0, 0, 255].repeat(16 * 16).into(),
+            size: Vec2::splat(16.0),
+            pixel_size: Vec2::splat(16.0),
+        },
+        None,
+        None,
+    ));
+    app.set_tool(Tool::Stamp);
+    app.on_pointer_down(Vec2::splat(8.0), Vec2::ZERO, false, false, false);
+    assert_eq!(app.stamp_source, Some(Vec2::splat(8.0)));
+}
+
+#[test]
 fn eraser_reduces_bitmap_alpha_without_deleting_the_image_and_undo_restores_it() {
     let mut app = FireCraft::new(None);
     let index = app.push_object(Obj::new(

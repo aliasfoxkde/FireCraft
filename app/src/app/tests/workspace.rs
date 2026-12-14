@@ -48,6 +48,7 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
 
     app.toggle_full_screen_canvas();
     assert!(app.full_screen_canvas);
+    assert!(!app.window_fullscreen);
     assert!(!app.show_tools_dock);
     assert!(!app.show_right_dock);
     assert!(!app.show_bottom_inspector);
@@ -55,8 +56,24 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
 
     app.toggle_full_screen_canvas();
     assert!(!app.full_screen_canvas);
+    assert!(!app.window_fullscreen);
     assert!(app.show_tools_dock);
     assert!(app.show_right_dock);
     assert!(app.show_bottom_inspector);
     assert!(app.show_main_toolbar);
+
+    // Application Full Screen (F11 / top-right button) must NOT hide panels or
+    // toggle full_screen_canvas.
+    app.toggle_window_fullscreen();
+    assert!(app.window_fullscreen);
+    assert!(!app.full_screen_canvas);
+    assert!(app.show_tools_dock);
+    assert!(app.show_right_dock);
+    assert!(app.show_bottom_inspector);
+    assert!(app.show_main_toolbar);
+
+    app.toggle_window_fullscreen();
+    assert!(!app.window_fullscreen);
+    assert!(!app.full_screen_canvas);
+    assert!(app.show_tools_dock);
 }

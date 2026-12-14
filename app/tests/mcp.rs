@@ -127,7 +127,8 @@ fn export_tool_writes_a_real_png() {
     let path = dir.join("out.png");
     let request = format!(
         r#"{{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{{"name":"firecraft.export","arguments":{{"path":"{}"}}}}}}"#,
-        path.display()
+        // JSON-escape the Windows path (backslashes), or the request is not valid JSON.
+        path.display().to_string().replace('\\', "\\\\")
     );
     let replies = session(&[&request]);
     assert!(replies[0].contains("\"isError\":false"), "{}", replies[0]);

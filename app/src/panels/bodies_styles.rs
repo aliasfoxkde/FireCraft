@@ -62,20 +62,38 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         crate::doc::StylePreset::library_styles(app.style_library)
     };
 
+    // Only the first entries of `styles` are real document styles; the rest are
+    // session-derived previews, so renaming/selecting must be bounded by this.
+    let doc_style_count = if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
+        app.doc().styles.len()
+    } else {
+        0
+    };
+
+    let import_id = ui.make_persistent_id("styles_import_open");
+    let mut import_open = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(import_id).unwrap_or(false));
+    let footer_reserve = if import_open { 108.0 } else { 28.0 };
+    let well_max_h = (ui.available_height() - footer_reserve).clamp(58.0, 320.0);
+    let well_w = ui.available_width().max(120.0);
+
     egui::Frame::new()
         .fill(p.well)
         .stroke(Stroke::new(1.0, p.stroke))
-        .inner_margin(egui::Margin::same(4))
+        .inner_margin(egui::Margin::same(5))
         .show(ui, |ui| {
+            ui.set_min_width((well_w - 12.0).max(100.0));
             egui::ScrollArea::vertical()
                 .id_salt("styles_panel_scroll")
-                .max_height((ui.available_height() - 4.0).clamp(48.0, 180.0))
+                .max_height(well_max_h)
+                .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
                         for (idx, preset) in styles.iter().enumerate() {
                             let (rect, resp) =
-                                ui.allocate_exact_size(Vec2::new(42.0, 34.0), Sense::click());
+                                ui.allocate_exact_size(Vec2::splat(42.0), Sense::click());
                             let painter = ui.painter();
                             let is_sel = app.selected_style_idx == Some(idx);
 
@@ -296,37 +314,140 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 ),
                                 egui::StrokeKind::Middle,
                             );
-                            if resp.on_hover_text(&preset.name).clicked() {
+                            if resp.clone().on_hover_text(&preset.name).clicked() {
                                 app.selected_style_idx = Some(idx);
                                 app.apply_style_preset_value(preset);
                             }
+                            resp.context_menu(|ui| {
+                                if ui.button("Apply Style").clicked() {
+                                    app.selected_style_idx = Some(idx);
+                                    app.apply_style_preset_value(preset);
+                                    ui.close();
+                                }
+                                if idx < doc_style_count && ui.button("Delete Style").clicked() {
+                                    app.selected_style_idx = Some(idx);
+                                    app.delete_selected_style();
+                                    ui.close();
+                                }
+                                if ui.button("Copy Style JSON").clicked()
+                                    && let Ok(json) = serde_json::to_string_pretty(preset)
+                                {
+                                    app.ctx.copy_text(json);
+                                    app.status = format!("Copied style: {}", preset.name);
+                                    ui.close();
+                                }
+                            });
                         }
                     });
                 });
         });
 
-    ui.add_space(2.0);
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             let can_del = app.style_library == crate::doc::StyleLibrary::CurrentDocument
                 && app.selected_style_idx.is_some();
-            if ui
-                .add_enabled(can_del, egui::Button::new("🗑").small())
-                .on_hover_text("Delete selected custom style from Current Document")
-                .clicked()
-            {
+            let trash = super::small_icon_cell(
+                ui,
+                p,
+                icons::Icon::Trash,
+                can_del,
+                "Delete selected custom style from Current Document",
+            );
+            if trash.clicked() && can_del {
                 app.delete_selected_style();
             }
             if ui
                 .add_enabled(
                     app.selected.is_some(),
-                    egui::Button::new("+ New Style").small(),
+                    egui::Button::new(RichText::new("+ New").small()).small(),
                 )
                 .on_hover_text("Capture selected object's appearance as a Style Preset")
                 .clicked()
             {
                 app.save_selection_as_style();
             }
+            if ui
+                .small_button(RichText::new(if import_open { "Hide" } else { "Paste" }).small())
+                .on_hover_text("Import style presets from JSON")
+                .clicked()
+            {
+                import_open = !import_open;
+            }
+            if ui
+                .small_button(RichText::new("Copy").small())
+                .on_hover_text("Copy the visible style presets as JSON")
+                .clicked()
+                && let Ok(json) = serde_json::to_string_pretty(&styles)
+            {
+                app.ctx.copy_text(json);
+                app.status = format!("Copied {} style(s) as JSON", styles.len());
+            }
+            if let Some(idx) = app.selected_style_idx.filter(|&idx| idx < doc_style_count) {
+                let mut name = app.doc().styles[idx].name.clone();
+                let undo_id = ui.make_persistent_id(("style_rename_undo", idx));
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut name)
+                        .desired_width(ui.available_width().clamp(60.0, 120.0))
+                        .font(egui::TextStyle::Small),
+                );
+                if resp.changed() {
+                    let armed = ui
+                        .ctx()
+                        .data(|d| d.get_temp::<bool>(undo_id).unwrap_or(false));
+                    if !armed {
+                        app.push_undo("Rename Style");
+                        ui.ctx().data_mut(|d| d.insert_temp(undo_id, true));
+                    }
+                    if let Some(style) = app.doc_mut().styles.get_mut(idx) {
+                        style.name = name;
+                    }
+                    app.doc_mut().dirty = true;
+                }
+                if resp.lost_focus() {
+                    ui.ctx().data_mut(|d| d.remove::<bool>(undo_id));
+                }
+            } else if let Some(idx) = app.selected_style_idx.filter(|&idx| idx < styles.len()) {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(styles[idx].name.clone())
+                            .small()
+                            .color(p.text_dim),
+                    )
+                    .truncate(),
+                );
+            }
         });
     });
+    if import_open {
+        let draft_id = ui.make_persistent_id("styles_import_draft");
+        let mut draft = ui
+            .ctx()
+            .data(|d| d.get_temp::<String>(draft_id).unwrap_or_default());
+        ui.add(
+            egui::TextEdit::multiline(&mut draft)
+                .desired_rows(3)
+                .desired_width(f32::INFINITY)
+                .hint_text("Paste a JSON array of style presets…"),
+        );
+        ui.horizontal(|ui| {
+            if ui.small_button("Import").clicked() {
+                match app.import_styles_json(&draft) {
+                    Ok(_) => {
+                        draft.clear();
+                        import_open = false;
+                    }
+                    Err(error) => app.status = error,
+                }
+            }
+            if ui.small_button("Cancel").clicked() {
+                draft.clear();
+                import_open = false;
+            }
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(draft_id, draft));
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(import_id, import_open));
 }

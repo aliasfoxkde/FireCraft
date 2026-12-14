@@ -400,17 +400,121 @@ impl FireCraft {
     }
 
     pub fn rotate_ccw_90(&mut self) {
-        let Some(obj) = self.selected_object() else {
+        let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
             return;
         };
-        let Some((lo, hi)) = obj.bounds() else {
-            return;
-        };
+        let centre = (lo + hi) * 0.5;
         self.push_undo("Rotate 90° CCW");
-        let center = (lo + hi) * 0.5;
-        let half = Vec2::new((hi.y - lo.y) * 0.5, (hi.x - lo.x) * 0.5);
-        self.set_selected_bounds(center - half, center + half);
+        self.with_selected_mut(|obj| Self::rotate_obj_quarter(obj, centre, false));
+        self.textures.clear();
         self.status = "Rotated selection 90° counter-clockwise".to_string();
+    }
+
+    /// Shears the selection by `degrees` around its centre. Non-path shapes are
+    /// converted to editable paths first so the parallelogram is representable.
+    pub fn skew_selected(&mut self, horizontal: bool, degrees: f32) {
+        if matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Bitmap { .. })
+        ) {
+            // Raster objects shear by resampling their pixels, not by moving an
+            // anchor: the transform is baked into the bitmap.
+            let shear = degrees.to_radians().tan();
+            self.push_undo("Skew Bitmap");
+            self.with_selected_mut(|obj| {
+                if let Shape::Bitmap {
+                    at,
+                    pixels,
+                    size,
+                    pixel_size,
+                } = &mut obj.kind
+                {
+                    let w = pixel_size.x.max(1.0) as usize;
+                    let h = pixel_size.y.max(1.0) as usize;
+                    let matrix = if horizontal {
+                        [1.0, shear, 0.0, 0.0, 1.0, 0.0]
+                    } else {
+                        [1.0, 0.0, 0.0, shear, 1.0, 0.0]
+                    };
+                    if let Some((new_pixels, nw, nh, min_x, min_y)) =
+                        crate::doc::transform_bitmap_pixels(pixels, w, h, matrix)
+                    {
+                        let scale = Vec2::new(size.x / w as f32, size.y / h as f32);
+                        *at += Vec2::new(min_x * scale.x, min_y * scale.y);
+                        *pixels = new_pixels.into();
+                        *pixel_size = Vec2::new(nw as f32, nh as f32);
+                        *size = Vec2::new(nw as f32 * scale.x, nh as f32 * scale.y);
+                    }
+                }
+            });
+            self.textures.clear();
+            self.status = format!("Skewed bitmap {degrees:.0}°");
+            return;
+        }
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            self.status = "Select an object to skew".to_string();
+            return;
+        }
+        let was_path = matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        );
+        if !self.ensure_editable_path() {
+            return;
+        }
+        let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
+            return;
+        };
+        if was_path {
+            self.push_undo("Skew");
+        }
+        self.shear_around((lo + hi) * 0.5, horizontal, degrees.to_radians().tan());
+        self.status = format!("Skewed selection {degrees:.0}°");
+    }
+
+    /// Converts the selection to an editable path if needed, restoring the active
+    /// tool afterwards. Returns true when a path is available.
+    pub fn ensure_editable_path(&mut self) -> bool {
+        if matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        ) {
+            return true;
+        }
+        let tool = self.tool;
+        self.convert_selected_to_path();
+        self.set_tool(tool);
+        matches!(
+            self.selected_object().map(|o| o.kind),
+            Some(Shape::Path { .. })
+        )
+    }
+
+    /// Shears the selection around `centre` by `shear` without recording undo;
+    /// callers own the undo entry (the Skew tool records one per gesture).
+    pub fn shear_around(&mut self, centre: Vec2, horizontal: bool, shear: f32) {
+        self.with_selected_mut(|obj| {
+            if let Shape::Path {
+                points, handles, ..
+            } = &mut obj.kind
+            {
+                let transform = |v: Vec2| {
+                    if horizontal {
+                        Vec2::new(v.x + shear * v.y, v.y)
+                    } else {
+                        Vec2::new(v.x, v.y + shear * v.x)
+                    }
+                };
+                for point in points.iter_mut() {
+                    *point = centre + transform(*point - centre);
+                }
+                for handle in handles.iter_mut() {
+                    handle.incoming = transform(handle.incoming);
+                    handle.outgoing = transform(handle.outgoing);
+                }
+            }
+        });
+        self.textures.clear();
     }
 
     pub fn scale_selected(&mut self, factor: f32) {
@@ -614,7 +718,9 @@ impl FireCraft {
         self.push_undo("Rotate 90°");
         let rotate = |p: &mut Vec2| {
             let d = *p - centre;
-            *p = centre + Vec2::new(d.y, -d.x);
+            // Screen space is Y-down: a visually clockwise quarter turn maps
+            // (x, y) to (-y, x).
+            *p = centre + Vec2::new(-d.y, d.x);
         };
         self.with_selected_mut(|obj| match &mut obj.kind {
             Shape::Rect { min, max, .. }
@@ -641,8 +747,8 @@ impl FireCraft {
                     rotate(p);
                 }
                 for handle in handles {
-                    handle.incoming = Vec2::new(handle.incoming.y, -handle.incoming.x);
-                    handle.outgoing = Vec2::new(handle.outgoing.y, -handle.outgoing.x);
+                    handle.incoming = Vec2::new(-handle.incoming.y, handle.incoming.x);
+                    handle.outgoing = Vec2::new(-handle.outgoing.y, handle.outgoing.x);
                 }
             }
             Shape::Text { at, .. }
@@ -662,6 +768,79 @@ impl FireCraft {
         });
         self.textures.clear();
         self.status = "Rotated 90°".to_string();
+    }
+
+    /// Rotates one object's geometry a quarter turn around `centre` in screen
+    /// space (Y down). Shared by whole-canvas rotation so every shape kind -
+    /// including polygons, text, bitmaps and group children - keeps its geometry.
+    pub(crate) fn rotate_obj_quarter(obj: &mut Obj, centre: Vec2, clockwise: bool) {
+        let rotate = |p: &mut Vec2| {
+            let d = *p - centre;
+            *p = centre
+                + if clockwise {
+                    Vec2::new(-d.y, d.x)
+                } else {
+                    Vec2::new(d.y, -d.x)
+                };
+        };
+        let rotate_vec = |v: Vec2| {
+            if clockwise {
+                Vec2::new(-v.y, v.x)
+            } else {
+                Vec2::new(v.y, -v.x)
+            }
+        };
+        match &mut obj.kind {
+            Shape::Rect { min, max, .. }
+            | Shape::Gradient { min, max, .. }
+            | Shape::Slice { min, max, .. } => {
+                rotate(min);
+                rotate(max);
+            }
+            Shape::Ellipse { center, radius, .. } => {
+                rotate(center);
+                std::mem::swap(&mut radius.x, &mut radius.y);
+            }
+            Shape::Polygon {
+                center, angle_rad, ..
+            } => {
+                rotate(center);
+                *angle_rad += if clockwise {
+                    std::f32::consts::FRAC_PI_2
+                } else {
+                    -std::f32::consts::FRAC_PI_2
+                };
+            }
+            Shape::Line { a, b } => {
+                rotate(a);
+                rotate(b);
+            }
+            Shape::Path {
+                points, handles, ..
+            } => {
+                for p in points.iter_mut() {
+                    rotate(p);
+                }
+                for handle in handles {
+                    handle.incoming = rotate_vec(handle.incoming);
+                    handle.outgoing = rotate_vec(handle.outgoing);
+                }
+            }
+            Shape::Text { at, .. }
+            | Shape::Bitmap { at, .. }
+            | Shape::SymbolInstance { at, .. } => rotate(at),
+            Shape::Group { children } => {
+                for ch in children.iter_mut() {
+                    if let Some((clo, chi)) = ch.bounds() {
+                        let mut a = clo;
+                        let mut b = chi;
+                        rotate(&mut a);
+                        rotate(&mut b);
+                        ch.set_bounds(a.min(b), a.max(b));
+                    }
+                }
+            }
+        }
     }
 
     pub fn reorder_selected(&mut self, to_front: bool) {

@@ -33,6 +33,7 @@ pub enum Icon {
     Save,
     Import,
     Export,
+    Print,
     Cut,
     Copy,
     Paste,
@@ -44,6 +45,7 @@ pub enum Icon {
     Scale,
     Marquee,
     Lasso,
+    PolygonLasso,
     Wand,
     Crop,
     Hand,
@@ -74,7 +76,6 @@ pub enum Icon {
     ZoomOut,
     Fit,
     Group,
-    Ungroup,
     BringFront,
     BringForward,
     SendBackward,
@@ -95,10 +96,14 @@ pub enum Icon {
     StatePause,
     StateNext,
     StateLast,
+    StateStop,
     Swap,
     SquareHalf,
     DropSlash,
     CornersOut,
+    AiChat,
+    AiMemory,
+    AiImage,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -185,17 +190,18 @@ fn arc_points(center: Pos2, radius: f32, start: f32, end: f32, steps: usize) -> 
         .collect()
 }
 
-/// Draws `icon` inside `rect` (a square button face).
+/// Draws `icon` inside `rect` (a square button face), using the bundled
+/// Phosphor Regular icon font for uniform stroke weight, sizing, and alignment.
 pub fn draw(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
     if let Some(glyph) = phosphor::glyph(icon) {
-        let icon_rect = rect.shrink(3.0);
+        let icon_rect = rect.shrink(2.5);
         let size = icon_rect.width().min(icon_rect.height());
         painter.text(
             icon_rect.center(),
             egui::Align2::CENTER_CENTER,
             glyph,
             egui::FontId::new(
-                size * 1.18,
+                size * 1.08,
                 egui::FontFamily::Name(PHOSPHOR_FONT_FAMILY.into()),
             ),
             color,
@@ -213,11 +219,46 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
     let u = s * 0.5;
     let st = stroke_of(color, width.max(1.0));
     let dot = |p: Pos2| painter.circle_filled(p, 1.4, color);
-    let accent = Color32::from_rgb(232, 163, 61);
-    let accent_blue = Color32::from_rgb(78, 168, 240);
+    // Monochrome set: CS6 icons are grayscale line art. Accent variables
+    // kept (arms reference them) but derived from the caller's color so
+    // icons stay neutral in both light and dark themes.
+    let accent = color.gamma_multiply(0.45);
+    let accent_blue = color;
     match icon {
         Icon::Swap | Icon::SquareHalf | Icon::DropSlash | Icon::CornersOut => {
             extra::draw_legacy(painter, rect, icon, color, width);
+        }
+        Icon::AiChat => {
+            let bubble =
+                Rect::from_center_size(pos2(cx, cy - u * 0.1), Vec2::new(s * 0.82, s * 0.62));
+            painter.rect_stroke(bubble, 2.0, st, egui::StrokeKind::Inside);
+            painter.line_segment(
+                [
+                    pos2(bubble.left() + u * 0.35, bubble.bottom()),
+                    pos2(bubble.left() + u * 0.12, cy + u * 0.78),
+                ],
+                st,
+            );
+        }
+        Icon::AiMemory => {
+            let chip = Rect::from_center_size(r.center(), Vec2::splat(s * 0.56));
+            painter.rect_stroke(chip, 1.0, st, egui::StrokeKind::Inside);
+            painter.circle_filled(r.center(), 1.6, color);
+        }
+        Icon::AiImage => {
+            let frame = Rect::from_center_size(r.center(), Vec2::new(s * 0.82, s * 0.7));
+            painter.rect_stroke(frame, 1.0, st, egui::StrokeKind::Inside);
+            painter.line_segment(
+                [pos2(frame.left() + 2.0, frame.bottom() - 2.0), pos2(cx, cy)],
+                st,
+            );
+            painter.line_segment(
+                [
+                    pos2(cx, cy),
+                    pos2(frame.right() - 2.0, frame.bottom() - 2.0),
+                ],
+                st,
+            );
         }
         Icon::New => {
             // CS6 crisp page with folded dog-ear & amber '+' badge
@@ -285,6 +326,44 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
                 0.0,
                 color.gamma_multiply(0.45),
             );
+        }
+        Icon::Print => {
+            // Printer: input sheet on top, body, output sheet with text lines.
+            let sheet_top = Rect::from_min_size(
+                pos2(cx - u * 0.45, cy - u * 0.85),
+                Vec2::new(u * 0.9, u * 0.62),
+            );
+            painter.rect_filled(sheet_top, 0.0, color.gamma_multiply(0.18));
+            painter.rect_stroke(
+                sheet_top,
+                0.0,
+                Stroke::new(1.1, color),
+                egui::StrokeKind::Middle,
+            );
+            let body = Rect::from_min_size(
+                pos2(cx - u * 0.72, cy - u * 0.34),
+                Vec2::new(u * 1.44, u * 0.66),
+            );
+            painter.rect_filled(body, 0.0, color.gamma_multiply(0.32));
+            painter.rect_stroke(body, 0.0, Stroke::new(1.2, color), egui::StrokeKind::Middle);
+            let sheet_bot = Rect::from_min_size(
+                pos2(cx - u * 0.45, cy + u * 0.22),
+                Vec2::new(u * 0.9, u * 0.62),
+            );
+            painter.rect_filled(sheet_bot, 0.0, color.gamma_multiply(0.10));
+            painter.rect_stroke(
+                sheet_bot,
+                0.0,
+                Stroke::new(1.1, color),
+                egui::StrokeKind::Middle,
+            );
+            for i in 0..3 {
+                let y = cy + u * (0.38 + i as f32 * 0.16);
+                painter.line_segment(
+                    [pos2(cx - u * 0.3, y), pos2(cx + u * 0.3, y)],
+                    Stroke::new(1.0, accent.gamma_multiply(0.8)),
+                );
+            }
         }
         Icon::Import => {
             painter.line_segment(
@@ -552,38 +631,78 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             painter.rect_filled(mr.shrink(3.5), 0.0, accent_blue.gamma_multiply(0.18));
         }
         Icon::Lasso => {
-            painter.add(egui::Shape::ellipse_filled(
-                pos2(cx, cy - u * 0.16),
-                Vec2::new(u * 0.72, u * 0.50),
-                accent_blue.gamma_multiply(0.14),
-            ));
-            painter.add(egui::Shape::ellipse_stroke(
-                pos2(cx, cy - u * 0.16),
-                Vec2::new(u * 0.72, u * 0.50),
-                st,
-            ));
-            // Knot + rope tail
-            painter.circle_filled(pos2(cx - u * 0.15, cy + u * 0.34), 2.0, accent);
-            painter.line_segment(
-                [
-                    pos2(cx - u * 0.15, cy + u * 0.34),
-                    pos2(cx - u * 0.45, cy + u * 0.85),
+            // Fireworks-style tilted oval lasso loop + knot + dangling rope tail.
+            let loop_pts: Vec<Pos2> = (0..24)
+                .map(|i| {
+                    let a = i as f32 / 24.0 * std::f32::consts::TAU;
+                    let lx = a.cos() * u * 0.72;
+                    let ly = a.sin() * u * 0.44;
+                    // Slight -20 deg tilt
+                    let rx = lx * 0.94 + ly * 0.34;
+                    let ry = -lx * 0.34 + ly * 0.94;
+                    pos2(cx + rx + u * 0.06, cy + ry - u * 0.14)
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(loop_pts, st));
+            let knot = pos2(cx - u * 0.36, cy + u * 0.28);
+            painter.circle_stroke(knot, 1.8, st);
+            painter.add(egui::Shape::line(
+                vec![
+                    knot,
+                    pos2(cx - u * 0.24, cy + u * 0.62),
+                    pos2(cx - u * 0.46, cy + u * 0.88),
                 ],
                 st,
-            );
+            ));
+        }
+        Icon::PolygonLasso => {
+            // Fireworks-style angular polygon lasso + knot + dangling rope tail.
+            let poly = vec![
+                pos2(cx - u * 0.68, cy - u * 0.56),
+                pos2(cx + u * 0.08, cy - u * 0.16),
+                pos2(cx + u * 0.72, cy - u * 0.62),
+                pos2(cx + u * 0.64, cy + u * 0.28),
+                pos2(cx - u * 0.36, cy + u * 0.32),
+            ];
+            painter.add(egui::Shape::closed_line(poly, st));
+            let knot = pos2(cx - u * 0.36, cy + u * 0.32);
+            painter.circle_stroke(knot, 1.8, st);
+            painter.add(egui::Shape::line(
+                vec![
+                    knot,
+                    pos2(cx - u * 0.24, cy + u * 0.64),
+                    pos2(cx - u * 0.46, cy + u * 0.88),
+                ],
+                st,
+            ));
         }
         Icon::Wand => {
+            // Diagonal wand with a 4-point sparkle star at the tip.
             painter.line_segment(
                 [
-                    pos2(cx - u * 0.65, cy + u * 0.75),
-                    pos2(cx + u * 0.28, cy - u * 0.18),
+                    pos2(cx - u * 0.7, cy + u * 0.8),
+                    pos2(cx + u * 0.25, cy - u * 0.15),
                 ],
                 stroke_of(color, 1.8),
             );
-            painter.circle_filled(pos2(cx + u * 0.42, cy - u * 0.32), 2.4, accent);
-            painter.circle_filled(pos2(cx + u * 0.70, cy - u * 0.60), 1.4, accent);
-            painter.circle_filled(pos2(cx + u * 0.15, cy - u * 0.75), 1.3, accent);
-            painter.circle_filled(pos2(cx + u * 0.78, cy + u * 0.05), 1.3, accent);
+            let star = |painter: &Painter, c: Pos2, r: f32| {
+                for (a, b) in [
+                    (pos2(c.x, c.y - r), pos2(c.x, c.y + r)),
+                    (pos2(c.x - r, c.y), pos2(c.x + r, c.y)),
+                    (
+                        pos2(c.x - r * 0.7, c.y - r * 0.7),
+                        pos2(c.x + r * 0.7, c.y + r * 0.7),
+                    ),
+                    (
+                        pos2(c.x + r * 0.7, c.y - r * 0.7),
+                        pos2(c.x - r * 0.7, c.y + r * 0.7),
+                    ),
+                ] {
+                    painter.line_segment([a, b], stroke_of(color, 1.3));
+                }
+            };
+            star(painter, pos2(cx + u * 0.45, cy - u * 0.45), u * 0.34);
+            star(painter, pos2(cx + u * 0.72, cy - u * 0.05), u * 0.2);
         }
         Icon::Crop => {
             let crop_st = stroke_of(color, (width * 1.2).max(1.4));
@@ -781,13 +900,25 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             ));
         }
         Icon::Stamp => {
-            painter.rect_filled(
-                Rect::from_center_size(pos2(cx, cy + u * 0.55), Vec2::new(u * 1.4, u * 0.35)),
-                1.0,
-                color,
+            // Rubber stamp: knob handle, stem, wide ink pad base.
+            painter.circle_stroke(pos2(cx, cy - u * 0.52), u * 0.3, st);
+            painter.line_segment([pos2(cx, cy - u * 0.22), pos2(cx, cy + u * 0.3)], st);
+            painter.line_segment(
+                [
+                    pos2(cx - u * 0.45, cy + u * 0.3),
+                    pos2(cx + u * 0.45, cy + u * 0.3),
+                ],
+                st,
             );
-            painter.circle_stroke(pos2(cx, cy - u * 0.35), u * 0.35, st);
-            painter.line_segment([pos2(cx, cy), pos2(cx, cy + u * 0.4)], st);
+            painter.rect_stroke(
+                Rect::from_min_size(
+                    pos2(cx - u * 0.75, cy + u * 0.42),
+                    Vec2::new(u * 1.5, u * 0.34),
+                ),
+                0.0,
+                st,
+                egui::StrokeKind::Middle,
+            );
         }
         Icon::Line => {
             painter.line_segment(
@@ -827,35 +958,23 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             painter.add(egui::Shape::closed_line(pts, st));
         }
         Icon::Pen => {
-            // Classic fountain pen nib
+            // Upright fountain-pen nib: shoulders, tapered tip, slit + vent.
             painter.add(egui::Shape::convex_polygon(
                 vec![
-                    pos2(cx - u * 0.74, cy + u * 0.74),
-                    pos2(cx - u * 0.22, cy - u * 0.56),
-                    pos2(cx + u * 0.14, cy - u * 0.50),
-                    pos2(cx + u * 0.50, cy - u * 0.14),
-                    pos2(cx + u * 0.56, cy + u * 0.22),
+                    pos2(cx - u * 0.55, cy - u * 0.62),
+                    pos2(cx + u * 0.55, cy - u * 0.62),
+                    pos2(cx + u * 0.3, cy + u * 0.25),
+                    pos2(cx, cy + u * 0.82),
+                    pos2(cx - u * 0.3, cy + u * 0.25),
                 ],
-                accent_blue.gamma_multiply(0.22),
+                color.gamma_multiply(0.18),
                 st,
             ));
-            // Slit + breather hole
             painter.line_segment(
-                [
-                    pos2(cx - u * 0.72, cy + u * 0.72),
-                    pos2(cx - u * 0.08, cy + u * 0.08),
-                ],
-                st,
+                [pos2(cx, cy + u * 0.72), pos2(cx, cy - u * 0.05)],
+                stroke_of(color, 1.3),
             );
-            painter.circle_filled(pos2(cx - u * 0.04, cy + u * 0.04), 2.0, accent);
-            // Ferrule base
-            painter.line_segment(
-                [
-                    pos2(cx + u * 0.14, cy - u * 0.50),
-                    pos2(cx + u * 0.50, cy - u * 0.14),
-                ],
-                stroke_of(accent, 2.0),
-            );
+            painter.circle_stroke(pos2(cx, cy - u * 0.28), u * 0.13, st);
         }
         Icon::Knife => {
             // Craft knife handle (accent)
@@ -934,35 +1053,33 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             painter.circle_filled(pos2(cx - u * 0.72, cy + u * 0.72), 1.8, accent_blue);
         }
         Icon::Fill => {
-            // Tilted paint bucket
+            // Upright paint bucket with a falling drop.
             painter.add(egui::Shape::convex_polygon(
                 vec![
-                    pos2(cx - u * 0.16, cy - u * 0.68),
-                    pos2(cx + u * 0.62, cy + u * 0.10),
-                    pos2(cx + u * 0.06, cy + u * 0.68),
-                    pos2(cx - u * 0.72, cy - u * 0.10),
+                    pos2(cx - u * 0.62, cy - u * 0.55),
+                    pos2(cx + u * 0.62, cy - u * 0.55),
+                    pos2(cx + u * 0.42, cy + u * 0.35),
+                    pos2(cx - u * 0.42, cy + u * 0.35),
                 ],
-                color.gamma_multiply(0.22),
+                color.gamma_multiply(0.18),
                 st,
             ));
-            // Pouring paint drop (accent_blue)
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    pos2(cx - u * 0.68, cy - u * 0.04),
-                    pos2(cx - u * 0.82, cy + u * 0.48),
-                    pos2(cx - u * 0.52, cy + u * 0.48),
-                ],
-                accent_blue,
-                egui::Stroke::NONE,
-            ));
-            // Handle arc
             painter.line_segment(
                 [
-                    pos2(cx - u * 0.16, cy - u * 0.68),
-                    pos2(cx + u * 0.24, cy - u * 0.78),
+                    pos2(cx - u * 0.62, cy - u * 0.55),
+                    pos2(cx + u * 0.62, cy - u * 0.55),
                 ],
-                stroke_of(accent, 1.4),
+                st,
             );
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    pos2(cx + u * 0.62, cy + u * 0.1),
+                    pos2(cx + u * 0.48, cy + u * 0.55),
+                    pos2(cx + u * 0.78, cy + u * 0.55),
+                ],
+                color,
+                Stroke::NONE,
+            ));
         }
         Icon::Gradient => {
             for i in 0..6 {
@@ -1028,7 +1145,7 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             painter.circle_stroke(pos2(cx, cy), u * 0.74, st);
         }
         Icon::Slice => {
-            let slice_green = Color32::from_rgb(76, 188, 108);
+            let slice_green = color;
             painter.rect_filled(r.shrink(1.0), 0.0, slice_green.gamma_multiply(0.24));
             painter.rect_stroke(
                 r.shrink(1.0),
@@ -1046,7 +1163,7 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             );
         }
         Icon::Hotspot => {
-            let hs_blue = Color32::from_rgb(72, 168, 240);
+            let hs_blue = color;
             painter.rect_filled(r.shrink(2.0), 0.0, hs_blue.gamma_multiply(0.22));
             painter.circle_stroke(pos2(cx, cy), u * 0.68, stroke_of(hs_blue, 1.3));
             painter.circle_filled(pos2(cx, cy), u * 0.26, hs_blue);
@@ -1091,25 +1208,6 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             ] {
                 painter.rect_filled(Rect::from_center_size(pt, Vec2::splat(2.4)), 0.0, color);
             }
-        }
-        Icon::Ungroup => {
-            let b1 = Rect::from_min_size(
-                pos2(cx - u * 0.85, cy - u * 0.85),
-                Vec2::new(u * 0.72, u * 0.72),
-            );
-            let b2 = Rect::from_min_size(
-                pos2(cx + u * 0.12, cy + u * 0.12),
-                Vec2::new(u * 0.72, u * 0.72),
-            );
-            painter.rect_stroke(b1, 0.0, st, egui::StrokeKind::Middle);
-            painter.rect_stroke(b2, 0.0, st, egui::StrokeKind::Middle);
-            painter.line_segment(
-                [
-                    pos2(cx - u * 0.25, cy + u * 0.25),
-                    pos2(cx + u * 0.25, cy - u * 0.25),
-                ],
-                st,
-            );
         }
         Icon::BringFront => {
             let back = Rect::from_min_size(
@@ -1365,6 +1463,13 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
                     color,
                 );
             }
+        }
+        Icon::StateStop => {
+            painter.rect_filled(
+                Rect::from_center_size(pos2(cx, cy), Vec2::splat(u * 1.1)),
+                0.0,
+                color,
+            );
         }
     }
 }

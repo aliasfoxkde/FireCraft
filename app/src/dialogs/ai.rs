@@ -1,4 +1,5 @@
 use super::{dialog_footer_rule, dialog_header, primary_button};
+use crate::ai_models::ModelDiscoveryCache;
 use crate::app::FireCraft;
 use eframe::egui::{self, Color32, RichText, Vec2};
 
@@ -273,15 +274,26 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
     let mut open = app.show_ai_settings;
     let p = app.palette;
     let mut close_now = false;
+    #[cfg(target_arch = "wasm32")]
+    let page_https = web_sys::window()
+        .and_then(|w| w.location().protocol().ok())
+        .is_some_and(|protocol| protocol == "https:");
+    #[cfg(not(target_arch = "wasm32"))]
+    let page_https = false;
+    let models_cache_id = egui::Id::unique("ai_models_cache");
+    let models_error_id = egui::Id::unique("ai_models_error");
     let draft_id = egui::Id::unique("ai_settings_draft");
-    let (mut url_draft, mut model_draft, mut key_draft) = app
+    let (mut url_draft, mut model_draft, mut key_draft, mut style_draft) = app
         .ctx
-        .data(|d| d.get_temp::<(String, String, String)>(draft_id))
+        .data(|d| {
+            d.get_temp::<(String, String, String, Option<crate::ai_models::AiApiStyle>)>(draft_id)
+        })
         .unwrap_or_else(|| {
             (
                 app.ai_base_url.clone(),
                 app.ai_model.clone(),
                 app.ai_key.clone(),
+                app.ai_style_override,
             )
         });
     egui::Window::new("AI Assistant — Endpoint & Key")
@@ -298,15 +310,63 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                 "AI Assistant — Endpoint & Key",
                 "OpenAI-compatible /chat/completions endpoint. Key can also come from FIRECRAFT_AI_API_KEY.",
             );
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Provider:").small().color(p.text_dim));
+                for (label, endpoint, style) in [
+                    (
+                        "Anthropic",
+                        "https://api.anthropic.com",
+                        crate::ai_models::AiApiStyle::AnthropicMessages,
+                    ),
+                    (
+                        "OpenAI",
+                        "https://api.openai.com/v1",
+                        crate::ai_models::AiApiStyle::OpenAiCompatible,
+                    ),
+                ] {
+                    if ui.button(label).clicked() {
+                        url_draft = endpoint.to_string();
+                        style_draft = Some(style);
+                    }
+                }
+                if ui.button("Custom").clicked() {
+                    style_draft = None;
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("API style:").small().color(p.text_dim));
+                let style_label = match style_draft {
+                    None => "Auto-detect",
+                    Some(crate::ai_models::AiApiStyle::OpenAiCompatible) => "OpenAI-compatible",
+                    Some(crate::ai_models::AiApiStyle::AnthropicMessages) => "Anthropic Messages",
+                };
+                egui::ComboBox::from_id_salt("ai_style_override_combo")
+                    .width(170.0)
+                    .selected_text(style_label)
+                    .show_ui(ui, |ui| {
+                        for (text, value) in [
+                            ("Auto-detect", None),
+                            (
+                                "OpenAI-compatible",
+                                Some(crate::ai_models::AiApiStyle::OpenAiCompatible),
+                            ),
+                            (
+                                "Anthropic Messages",
+                                Some(crate::ai_models::AiApiStyle::AnthropicMessages),
+                            ),
+                        ] {
+                            if ui.selectable_label(style_draft == value, text).clicked() {
+                                style_draft = value;
+                            }
+                        }
+                    });
+            });
             egui::Grid::new("ai_settings_grid")
                 .num_columns(2)
                 .spacing([6.0, 4.0])
                 .show(ui, |ui| {
                     ui.label(RichText::new("Endpoint:").small().color(p.text_dim));
                     ui.add(egui::TextEdit::singleline(&mut url_draft).desired_width(f32::INFINITY));
-                    ui.end_row();
-                    ui.label(RichText::new("Model:").small().color(p.text_dim));
-                    ui.add(egui::TextEdit::singleline(&mut model_draft).desired_width(f32::INFINITY));
                     ui.end_row();
                     ui.label(RichText::new("Key:").small().color(p.text_dim));
                     let key_response = ui.add(
@@ -321,7 +381,122 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                         app.ai_status = "Using FIRECRAFT_AI_API_KEY from environment.".to_string();
                     }
                     ui.end_row();
+                    ui.label(RichText::new("Model:").small().color(p.text_dim));
+                    ui.add(egui::TextEdit::singleline(&mut model_draft).desired_width(f32::INFINITY));
+                    ui.end_row();
+                    ui.label("");
+                    ui.horizontal(|ui| {
+                        let lookup_key = if !key_draft.trim().is_empty() {
+                            key_draft.trim().to_string()
+                        } else {
+                            std::env::var("FIRECRAFT_AI_API_KEY").unwrap_or_default()
+                        };
+                        let models = app
+                            .ctx
+                            .data(|d| d.get_temp::<ModelDiscoveryCache>(models_cache_id))
+                            .unwrap_or_default()
+                            .get(&url_draft, &lookup_key)
+                            .map(<[crate::ai_models::AiModelInfo]>::to_vec)
+                            .unwrap_or_default();
+                        let can_fetch = cfg!(not(target_arch = "wasm32"))
+                            && !url_draft.trim().is_empty()
+                            && !lookup_key.is_empty();
+                        let get_models = ui
+                            .add_enabled(can_fetch, egui::Button::new("Get models"))
+                            .on_hover_text(if cfg!(target_arch = "wasm32") {
+                                "Model discovery needs the desktop build"
+                            } else {
+                                "Query the endpoint for its model list"
+                            });
+                        if get_models.clicked() {
+                            let ctx = app.ctx.clone();
+                            let endpoint = url_draft.trim().to_string();
+                            let key = lookup_key.clone();
+                            // Anthropic bases carry no /v1 and use x-api-key auth.
+                            let anthropic = endpoint.contains("anthropic");
+                            ctx.data_mut(|d| d.remove::<String>(models_error_id));
+                            std::thread::spawn(move || {
+                                let url = crate::ai_models::models_url(&endpoint, anthropic);
+                                let mut cmd = std::process::Command::new("curl");
+                                cmd.args(["-sS", "--max-time", "10", &url]);
+                                if anthropic {
+                                    cmd.args([
+                                        "-H",
+                                        &format!("x-api-key: {key}"),
+                                        "-H",
+                                        "anthropic-version: 2023-06-01",
+                                    ]);
+                                } else {
+                                    cmd.args(["-H", &format!("Authorization: Bearer {key}")]);
+                                }
+                                #[cfg(target_os = "windows")]
+                                {
+                                    use std::os::windows::process::CommandExt;
+                                    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                                    cmd.creation_flags(CREATE_NO_WINDOW);
+                                }
+                                let result = match cmd.output() {
+                                    Ok(out) => {
+                                        let body =
+                                            String::from_utf8_lossy(&out.stdout).to_string();
+                                        crate::ai_models::parse_models_response(&body)
+                                    }
+                                    Err(e) => Err(format!("Could not run curl: {e}")),
+                                };
+                                ctx.data_mut(|d| {
+                                    match result {
+                                        Ok(list) => {
+                                            let mut cache = d
+                                                .get_temp::<ModelDiscoveryCache>(models_cache_id)
+                                                .unwrap_or_default();
+                                            cache.insert(&endpoint, &key, list);
+                                            d.insert_temp(models_cache_id, cache);
+                                        }
+                                        Err(e) => {
+                                            d.insert_temp(models_error_id, e);
+                                        }
+                                    }
+                                });
+                                ctx.request_repaint();
+                            });
+                        }
+                        egui::ComboBox::from_id_salt("ai_model_discovery_combo")
+                            .width(160.0)
+                            .selected_text(if models.is_empty() {
+                                "(no discovered models)"
+                            } else {
+                                "Discovered models"
+                            })
+                            .show_ui(ui, |ui| {
+                                for model in &models {
+                                    let label = model
+                                        .display_name
+                                        .clone()
+                                        .unwrap_or_else(|| model.id.clone());
+                                    if ui.selectable_label(model_draft == model.id, label).clicked() {
+                                        model_draft = model.id.clone();
+                                    }
+                                }
+                            });
+                    });
+                    if let Some(err) =
+                        app.ctx.data(|d| d.get_temp::<String>(models_error_id))
+                    {
+                        ui.label(
+                            RichText::new(err)
+                                .small()
+                                .color(Color32::from_rgb(230, 120, 120)),
+                        );
+                    }
+                    ui.end_row();
                 });
+            if let Some(warning) = crate::ai_models::endpoint_warning(&url_draft, page_https) {
+                ui.label(
+                    RichText::new(warning)
+                        .small()
+                        .color(Color32::from_rgb(230, 180, 100)),
+                );
+            }
             ui.separator();
             ui.label(
                 RichText::new("The endpoint is used for /chat/completions requests. The key is stored in memory only and is never written to disk.")
@@ -344,6 +519,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                         app.ai_base_url = url_draft.clone();
                         app.ai_model = model_draft.clone();
                         app.ai_key = key_draft.clone();
+                        app.ai_style_override = style_draft;
                         close_now = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -353,11 +529,13 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
             });
         });
     if !open || close_now {
-        app.ctx
-            .data_mut(|d| d.remove::<(String, String, String)>(draft_id));
+        app.ctx.data_mut(|d| {
+            d.remove::<(String, String, String, Option<crate::ai_models::AiApiStyle>)>(draft_id)
+        });
     } else {
-        app.ctx
-            .data_mut(|d| d.insert_temp(draft_id, (url_draft, model_draft, key_draft)));
+        app.ctx.data_mut(|d| {
+            d.insert_temp(draft_id, (url_draft, model_draft, key_draft, style_draft))
+        });
     }
     app.show_ai_settings = open && !close_now;
 }

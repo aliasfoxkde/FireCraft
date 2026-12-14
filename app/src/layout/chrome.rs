@@ -430,15 +430,33 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 if let Some(fi) = float_idx
                     && !app.floating_doc_tabs.contains(&fi)
                 {
-                    app.floating_doc_tabs.push(fi);
-                    app.status = if ui.ctx().embed_viewports() {
-                        format!("Opened {} in a movable workspace window", app.sessions[fi].doc.name)
+                    #[cfg(target_arch = "wasm32")]
+                    let opened_browser_window = if ui.ctx().content_rect().width() < 860.0 {
+                        crate::open_browser_canvas_popout(&app.sessions[fi].doc.name)
                     } else {
-                        format!(
-                            "Floated {} to a movable OS window (drag to any monitor)",
-                            app.sessions[fi].doc.name
-                        )
+                        false
                     };
+                    #[cfg(not(target_arch = "wasm32"))]
+                    let opened_browser_window = false;
+                    if opened_browser_window {
+                        app.status = format!(
+                            "Opened {} in a separate browser window for split-screen",
+                            app.sessions[fi].doc.name
+                        );
+                    } else {
+                        app.floating_doc_tabs.push(fi);
+                        app.status = if ui.ctx().embed_viewports() {
+                            format!(
+                                "Opened {} in a movable workspace window",
+                                app.sessions[fi].doc.name
+                            )
+                        } else {
+                            format!(
+                                "Floated {} to a movable OS window (drag to any monitor)",
+                                app.sessions[fi].doc.name
+                            )
+                        };
+                    }
                 }
                 if let Some(target) = switch_to {
                     app.switch_document_tab(target);
@@ -532,9 +550,28 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
         });
 }
 
+/// Bottom-dock Extensions tab: placeholder for the plugin system.
+fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    ui.vertical_centered(|ui| {
+        ui.add_space(6.0);
+        ui.label(RichText::new("Extensions & Plugins").strong().color(p.text));
+        ui.label(
+            RichText::new("Coming soon: browse, install and manage FireCraft extensions here.")
+                .small()
+                .color(p.text_dim),
+        );
+    });
+}
+
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Fireworks CS6 bottom dock: context-sensitive Property Inspector, Symbol Properties & Intelligence.
-    const TABS: &[&str] = &["◊ Properties", "Symbol Properties", "✦ Intelligence"];
+    const TABS: &[&str] = &[
+        "Properties",
+        "Symbol Properties",
+        "Extensions",
+        "Intelligence",
+    ];
     let mut tab = app.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;
     let palette = app.palette;
@@ -554,11 +591,11 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 128.0;
+            app.bottom_height = 104.0;
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
-            app.bottom_height = (app.bottom_height - dy).clamp(118.0, 340.0);
+            app.bottom_height = (app.bottom_height - dy).clamp(92.0, 340.0);
             ui.ctx().request_repaint();
         }
         grip_resp.on_hover_text("Drag to resize · double-click to reset height");
@@ -578,7 +615,8 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         collapsed,
         |ui| match active_tab {
             1 => panels::symbol_properties_panel(ui, app),
-            2 => panels::intelligence_panel(ui, app),
+            2 => extensions_panel(ui, app),
+            3 => panels::intelligence_panel(ui, app),
             _ => panels::properties_panel(ui, app),
         },
     );
@@ -592,6 +630,75 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     app.bottom_tab = tab;
 }
 
+/// Global bottom status bar rendered below Properties (at the very bottom of
+/// the workspace). Uses fixed-width monospace coordinate slots so hovering over
+/// the canvas never shifts adjacent controls.
+pub(super) fn app_status_bar(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let compact = ui.available_width() < 760.0;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+        // Right side first (fixed-width slots so coordinates never shift other items)
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+            let page = app.doc().page();
+            let doc_dims = format!(
+                "{:.0}×{:.0} px @ {} ppi · {:.0}%",
+                page.width,
+                page.height,
+                app.doc().dpi,
+                app.doc().zoom * 100.0
+            );
+            ui.label(RichText::new(doc_dims).small().color(p.text_dim));
+            ui.separator();
+
+            // Fixed-width monospace coordinate readout so hover updates never cause jitter.
+            let coords = match app.cursor_doc_pos {
+                Some(pos) => format!("X:{:>5.0}  Y:{:>5.0}", pos.x, pos.y),
+                None => "X:    —  Y:    —".to_string(),
+            };
+            ui.add_sized(
+                [124.0, 16.0],
+                egui::Label::new(RichText::new(coords).monospace().small().color(p.text)),
+            );
+            ui.separator();
+
+            if !compact {
+                let sel_text = if app.selected_set.len() > 1 {
+                    format!("Selected: {} objects", app.selected_set.len())
+                } else if let Some(obj) = app.selected_object() {
+                    if let Some((lo, hi)) = obj.bounds() {
+                        format!("{} ({:.0}×{:.0})", obj.name, hi.x - lo.x, hi.y - lo.y)
+                    } else {
+                        obj.name.clone()
+                    }
+                } else {
+                    "Nothing selected".to_string()
+                };
+                ui.add(
+                    egui::Label::new(RichText::new(sel_text).small().color(p.text_dim)).truncate(),
+                );
+                ui.separator();
+                ui.label(
+                    RichText::new(format!("Tool: {}", app.tool.name()))
+                        .small()
+                        .color(p.text_dim),
+                );
+                ui.separator();
+            }
+
+            // Remaining left space: live status message (truncated so it never overflows).
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(
+                    egui::Label::new(RichText::new(app.status.clone()).small().color(p.text))
+                        .truncate(),
+                )
+                .on_hover_text(app.status.clone());
+            });
+        });
+    });
+}
+
 /// The stacked right-hand dock matching Fireworks CS6's Expanded Mode, with fixed body heights
 /// so switching tabs never causes adjacent dock groups to jump around:
 /// 1. Optimize | History | Align | Path (122 px)
@@ -603,6 +710,9 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
     let compact = canvas_footer_is_compact(ui.available_width());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        // Canvas footer holds steady document/view toggles only — live status
+        // and cursor coordinates live in the global bottom status bar below
+        // Properties so hovering never shifts Grid/Rulers/Snap.
         if compact {
             ui.label(
                 RichText::new(app.doc().optimize.format.as_str())
@@ -635,8 +745,9 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             let next = !snap_on;
             app.snap_to_guides = next;
             app.snap_to_objects = next;
+            app.snap_to_grid = next;
             app.status = if next {
-                "Smart snapping enabled (Guides + Objects)".to_string()
+                "Snapping enabled (Grid + Guides + Objects)".to_string()
             } else {
                 "Snapping disabled".to_string()
             };
@@ -696,27 +807,24 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 });
 
-            // Resolution Dropdown (e.g. 1920 × 1080 ▾)
+            // Canvas size button: opens the Canvas Size dialog (grouped
+            // presets + staged edits). Picking a size here used to resize
+            // the canvas instantly from a dropdown, which was far too easy
+            // to trigger by accident.
             let (pw, ph) = (
                 app.doc().page().width.round() as i32,
                 app.doc().page().height.round() as i32,
             );
-            egui::ComboBox::from_id_salt("canvas_footer_res")
-                .width(if compact { 92.0 } else { 122.0 })
-                .selected_text(format!("{pw} × {ph}"))
-                .show_ui(ui, |ui| {
-                    for &(label, w, h) in constants::RESOLUTION_PRESETS {
-                        let active = (app.doc().page().width - w).abs() < 0.5
-                            && (app.doc().page().height - h).abs() < 0.5;
-                        if ui.selectable_label(active, label).clicked() {
-                            app.resize_canvas(w, h);
-                        }
-                    }
-                    ui.separator();
-                    if ui.button("Custom Canvas Size…").clicked() {
-                        app.open_canvas_size_dialog();
-                    }
-                });
+            if ui
+                .add_sized(
+                    [if compact { 92.0 } else { 122.0 }, 20.0],
+                    egui::Button::new(format!("{pw} × {ph} ▾")).corner_radius(0.0),
+                )
+                .on_hover_text("Canvas Size & Resolution…")
+                .clicked()
+            {
+                app.open_canvas_size_dialog();
+            }
 
             // Zoom Scale Dropdown (e.g. 50% ▾)
             let zoom_pct = (app.doc().zoom * 100.0).round() as i32;
@@ -740,12 +848,12 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.separator();
 
-            // Single canonical state transport. A single-state document has no transport
-            // actions, so don't spend scarce footer width on disabled controls. Widgets are
-            // added right-to-left so the desktop visual order is First · Previous · Play/Pause
-            // · 1 / N · Next · Last.
+            // Single canonical state transport, always visible like CS6
+            // (greyed for single-state documents). Widgets are added
+            // right-to-left so the desktop visual order is First · Previous
+            // · Play/Pause · 1 / N · Next · Last.
             let state_count = app.doc().page().states.len().max(1);
-            if state_count > 1 {
+            {
                 let cur_state = app.doc().page().current_state.min(state_count - 1);
                 let can_prev = cur_state > 0;
                 let can_next = cur_state + 1 < state_count;
@@ -766,6 +874,17 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                         app.select_state_step(-1);
                     }
                 } else {
+                    if footer_icon_button(
+                        ui,
+                        icons::Icon::StateStop,
+                        state_count > 1,
+                        "Stop (return to first state)",
+                    ) {
+                        app.anim_playing = false;
+                        app.doc_mut().page_mut().select_state(0);
+                        app.selected = None;
+                        app.selected_set.clear();
+                    }
                     if footer_icon_button(ui, icons::Icon::StateLast, can_next, "Last State")
                         && can_next
                     {
@@ -791,7 +910,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                     if footer_icon_button(
                         ui,
                         play_icon,
-                        true,
+                        state_count > 1,
                         if app.anim_playing {
                             "Pause Animation States"
                         } else {

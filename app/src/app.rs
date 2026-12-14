@@ -25,6 +25,7 @@ mod edit;
 mod files;
 mod find_replace;
 mod object;
+pub use object::symbol_union_bounds;
 
 pub use files::FileIntent;
 #[cfg(test)]
@@ -124,9 +125,13 @@ pub enum Tool {
     Subselect,
     Scale,
     Mirror,
+    Skew,
+    Distort,
+    NineSlice,
     Marquee,
     OvalMarquee,
     Lasso,
+    PolygonLasso,
     Wand,
     Crop,
     Hand,
@@ -140,6 +145,7 @@ pub enum Tool {
     Dodge,
     Burn,
     Stamp,
+    Smudge,
     ReplaceColor,
     RedEye,
     Line,
@@ -150,6 +156,9 @@ pub enum Tool {
     Star,
     Path,
     Freeform,
+    ReshapeArea,
+    PathScrubberAdd,
+    PathScrubberSub,
     Knife,
     Text,
     Slice,
@@ -168,7 +177,8 @@ impl Tool {
             Tool::Mirror => "Mirror",
             Tool::Marquee => "Marquee Select",
             Tool::OvalMarquee => "Oval Marquee",
-            Tool::Lasso => "Lasso Select",
+            Tool::Lasso => "Lasso",
+            Tool::PolygonLasso => "Polygon Lasso",
             Tool::Wand => "Magic Wand",
             Tool::Crop => "Crop",
             Tool::Hand => "Hand",
@@ -182,6 +192,10 @@ impl Tool {
             Tool::Dodge => "Dodge",
             Tool::Burn => "Burn",
             Tool::Stamp => "Rubber Stamp",
+            Tool::Skew => "Skew",
+            Tool::Distort => "Distort",
+            Tool::NineSlice => "9-Slice Scaling",
+            Tool::Smudge => "Smudge",
             Tool::ReplaceColor => "Replace Color",
             Tool::RedEye => "Red Eye Removal",
             Tool::Line => "Line",
@@ -191,7 +205,10 @@ impl Tool {
             Tool::Polygon => "Polygon",
             Tool::Star => "Star",
             Tool::Path => "Pen",
-            Tool::Freeform => "Freeform Path",
+            Tool::Freeform => "Freeform",
+            Tool::ReshapeArea => "Reshape Area",
+            Tool::PathScrubberAdd => "Path Scrubber (Additive)",
+            Tool::PathScrubberSub => "Path Scrubber (Subtractive)",
             Tool::Knife => "Knife",
             Tool::Text => "Text",
             Tool::Slice => "Slice",
@@ -406,18 +423,37 @@ pub enum DragKind {
     Create,
     Move,
     MoveNode(usize),
+    /// Pointer pressed on a smart shape with Subselect: convert only on a real drag.
+    PendingSmartNode,
+    Skew,
+    Distort(usize),
+    NineSlice(usize),
     MovePathHandle(usize, bool),
     AdjustCornerRadius,
     AdjustStarInner,
     AdjustSmartParam,
     GradientStart,
     GradientEnd,
+    GradientBar,
     Resize(usize),
     Pan,
     Paint,
     Lasso,
     KnifeCut,
     Mirror,
+}
+
+/// Distance from `p` to the closed segment `a`-`b` (the Subselect
+/// outline-proximity gate for smart shapes).
+fn point_segment_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let ab = b - a;
+    let len_sq = ab.length_sq();
+    let t = if len_sq <= f32::EPSILON {
+        0.0
+    } else {
+        ((p - a).dot(ab) / len_sq).clamp(0.0, 1.0)
+    };
+    (p - (a + ab * t)).length()
 }
 
 pub struct Drag {
@@ -444,6 +480,17 @@ pub struct BitmapSelection {
     pub height: usize,
     pub mask: Vec<bool>,
     pub outline: BitmapSelectionOutline,
+}
+
+/// Snapshot of the full selection state for Select > Save/Restore Selection.
+#[derive(Clone, Debug, Default)]
+pub struct SavedSelection {
+    pub selected: Option<usize>,
+    pub selected_set: Vec<usize>,
+    pub selected_layer: usize,
+    pub selected_extra_layers: Vec<(usize, usize)>,
+    pub selected_path_nodes: Vec<usize>,
+    pub bitmap_selection: Option<BitmapSelection>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -552,9 +599,9 @@ pub struct FireCraft {
     pub mcp_output: String,
     pub drag: Option<Drag>,
     pub status: String,
-    pub top_right_tab: usize,
+
     pub layers_tab: usize,
-    pub middle_right_tab: usize,
+
     pub library_tab: usize,
     pub bottom_tab: usize,
     pub color_tab: usize,
@@ -577,8 +624,6 @@ pub struct FireCraft {
     pub bottom_height: f32,
     #[cfg(test)]
     pub properties_collapse_rect: Option<egui::Rect>,
-    #[cfg(test)]
-    pub panels_toggle_rect: Option<egui::Rect>,
     pub full_screen_canvas: bool,
     pub window_fullscreen: bool,
     pub panel_groups: Vec<PanelGroup>,
@@ -607,9 +652,13 @@ pub struct FireCraft {
     pub focus_canvas: bool,
     pub workspace_preset: &'static str,
     pub anim_playing: bool,
+    /// Ping-pong playback direction (true = forward).
+    pub anim_ping_forward: bool,
     pub anim_last_tick: f64,
     pub anim_fps: u32,
     pub anim_loop_mode: crate::doc::AnimationLoopMode,
+    /// Overrides the auto-detected AI request dialect; `None` = detect from URL.
+    pub ai_style_override: Option<crate::ai_models::AiApiStyle>,
     pub tween_frames: usize,
     pub tween_easing: crate::doc::EasingKind,
     pub tween_delta: Vec2,
@@ -635,8 +684,24 @@ pub struct FireCraft {
     pub snap_to_grid: bool,
     pub snap_to_guides: bool,
     pub snap_to_objects: bool,
+    /// Snap distance in screen pixels (scaled by zoom).
+    pub snap_tolerance: f32,
+    /// Whether canvas edges and centre are snap targets alongside guides.
+    pub snap_to_canvas_center: bool,
+    /// Subdivision of the raster Distort mesh (1 = four corners).
+    pub distort_grid: usize,
     pub show_guides: bool,
     pub show_slices: bool,
+    /// Colored slice/hotspot overlay fills (View > Slice Overlay).
+    pub show_slice_overlay: bool,
+    /// Selection edges overlay for every object (View > Edges, Ctrl+H).
+    pub show_edges: bool,
+    /// egui tooltips master switch (View > Tooltips).
+    pub show_tooltips: bool,
+    /// File > File Info dialog visibility.
+    pub show_file_info: bool,
+    /// Session templates saved via File > Save As Template (name, document).
+    pub user_templates: Vec<(String, crate::doc::Document)>,
     pub infinite_canvas: bool,
     pub onion_skin: bool,
     pub align_to_canvas: bool,
@@ -671,6 +736,11 @@ pub struct FireCraft {
     pub recent_files: Vec<PathBuf>,
     pub show_new_dialog: bool,
     pub show_canvas_size_dialog: bool,
+    /// "Save Current" workspace dialog: open flag, label being edited, and the
+    /// committed label shown in the presets menu.
+    pub show_save_workspace_dialog: bool,
+    pub workspace_label_draft: String,
+    pub workspace_label: String,
     pub show_image_size_dialog: bool,
     pub image_size_resample: bool,
     pub show_preferences_dialog: bool,
@@ -740,6 +810,14 @@ pub struct FireCraft {
     pub canvas_constrain: bool,
     pub canvas_size_original: (f32, f32),
     pub new_doc_dpi: u32,
+    /// Staged Resolution for the Canvas Size dialog; committed only on Apply so
+    /// Cancel really cancels.
+    pub canvas_dpi_draft: u32,
+    /// User-saved canvas size presets from the Canvas Size dialog
+    /// (name, width px, height px); persisted with the session snapshot.
+    pub custom_canvas_presets: Vec<(String, f32, f32)>,
+    /// Name field for saving the current draft as a custom canvas preset.
+    pub canvas_preset_name_draft: String,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
     pub show_file_dialog: bool,
@@ -765,6 +843,8 @@ pub struct FireCraft {
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
     /// Selected stop index in the Properties inspector gradient ramp editor.
+    /// Last selection saved with Select > Save Selection.
+    pub saved_selection: Option<SavedSelection>,
     pub selected_gradient_stop: usize,
     pub last_effect: Option<LiveEffect>,
     pub ai_base_url: String,
@@ -787,6 +867,10 @@ pub struct FireCraft {
 
 impl FireCraft {
     pub fn new(screenshot_path: Option<String>) -> Self {
+        // Fresh sessions follow the OS (System Theme): light where the system
+        // is light, CS6 Charcoal where it is dark. CS6 Classic Light, CS6
+        // Charcoal Dark and Custom stay one click away in the header/Window
+        // menu, and a persisted choice always wins over this default.
         let theme_mode = ThemeMode::System;
         let custom_palette = theme::DARK;
         let palette = theme::resolve(theme_mode, &custom_palette);
@@ -828,9 +912,9 @@ impl FireCraft {
             mcp_output: String::new(),
             drag: None,
             status: "Ready — FireCraft".to_string(),
-            top_right_tab: 0,
+
             layers_tab: 2,
-            middle_right_tab: 1,
+
             library_tab: 2,
             bottom_tab: 0,
             color_tab: 0,
@@ -850,11 +934,9 @@ impl FireCraft {
             floating_doc_tabs: Vec::new(),
             show_bottom_inspector: true,
             bottom_collapsed: false,
-            bottom_height: 142.0,
+            bottom_height: 104.0,
             #[cfg(test)]
             properties_collapse_rect: None,
-            #[cfg(test)]
-            panels_toggle_rect: None,
             full_screen_canvas: false,
             window_fullscreen: false,
             // Expanded Mode is the default workspace: one right dock with five
@@ -875,9 +957,11 @@ impl FireCraft {
             focus_canvas: false,
             workspace_preset: "Expanded Mode",
             anim_playing: false,
+            anim_ping_forward: true,
             anim_last_tick: 0.0,
             anim_fps: 12,
             anim_loop_mode: crate::doc::AnimationLoopMode::Loop,
+            ai_style_override: None,
             tween_frames: 6,
             tween_easing: crate::doc::EasingKind::EaseInOut,
             tween_delta: Vec2::new(120.0, 0.0),
@@ -900,8 +984,16 @@ impl FireCraft {
             snap_to_grid: false,
             snap_to_guides: true,
             snap_to_objects: true,
+            snap_tolerance: 6.0,
+            snap_to_canvas_center: true,
+            distort_grid: 1,
             show_guides: true,
             show_slices: true,
+            show_slice_overlay: true,
+            show_edges: false,
+            show_tooltips: true,
+            show_file_info: false,
+            user_templates: Vec::new(),
             pending_fit: true,
             viewport_preset_initialized: false,
             last_viewport_size: None,
@@ -932,6 +1024,9 @@ impl FireCraft {
             recent_files: Vec::new(),
             show_new_dialog: false,
             show_canvas_size_dialog: false,
+            show_save_workspace_dialog: false,
+            workspace_label_draft: String::new(),
+            workspace_label: "Expanded Mode".to_string(),
             show_image_size_dialog: false,
             image_size_resample: true,
             show_preferences_dialog: false,
@@ -976,7 +1071,10 @@ impl FireCraft {
             pending_quit_after_save: false,
             show_quit_confirm: false,
             allow_close: false,
-            update_status: format!("Current version: v{}", env!("CARGO_PKG_VERSION")),
+            update_status: format!(
+                "Current version: v{}",
+                crate::product_copy::display_version()
+            ),
             update_latest_version: None,
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
@@ -1002,6 +1100,9 @@ impl FireCraft {
             canvas_constrain: false,
             canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
+            canvas_dpi_draft: constants::EXPORT_DEFAULT_DPI,
+            custom_canvas_presets: Vec::new(),
+            canvas_preset_name_draft: String::new(),
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
             show_file_dialog: false,
@@ -1021,6 +1122,7 @@ impl FireCraft {
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
             bitmap_selection: None,
+            saved_selection: None,
             selected_gradient_stop: 0,
             last_effect: None,
             ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")
@@ -1049,12 +1151,7 @@ impl FireCraft {
         vec![
             PanelGroup {
                 id: 1,
-                tabs: vec![
-                    PanelId::Optimize,
-                    PanelId::Align,
-                    PanelId::Path,
-                    PanelId::History,
-                ],
+                tabs: vec![PanelId::Optimize, PanelId::History, PanelId::Align],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
@@ -1090,7 +1187,8 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 176.0,
+                // Tallest tab wins (Color Palette content) so no tab clips.
+                body_height: 208.0,
                 floating_pos: egui::pos2(740.0, 440.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1103,11 +1201,13 @@ impl FireCraft {
                     PanelId::ImageEditing,
                     PanelId::Info,
                     PanelId::SpecialChars,
+                    PanelId::Path,
                 ],
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 104.0,
+                // Tallest tab wins (Path panel rows) so no tab clips.
+                body_height: 260.0,
                 floating_pos: egui::pos2(740.0, 600.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1175,7 +1275,7 @@ impl FireCraft {
                 active_tab: 2,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 186.0,
+                body_height: 280.0,
                 floating_pos: egui::pos2(960.0, 62.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1197,7 +1297,7 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 98.0,
+                body_height: 118.0,
                 floating_pos: egui::pos2(960.0, 440.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1218,7 +1318,8 @@ impl FireCraft {
                 active_tab: 2,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 112.0,
+                // Tallest tab wins (Path panel rows) so no tab clips.
+                body_height: 260.0,
                 floating_pos: egui::pos2(960.0, 564.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1408,26 +1509,6 @@ impl FireCraft {
     }
 
     #[allow(dead_code)]
-    pub fn sync_legacy_tabs_to_groups(&mut self) {
-        // If legacy test/CLI fields mutated top_right_tab / layers_tab / middle_right_tab / library_tab,
-        // ensure the corresponding PanelGroup reflects that active tab.
-        let g1 = [
-            PanelId::Optimize,
-            PanelId::History,
-            PanelId::Align,
-            PanelId::Path,
-        ];
-        if let Some(&pid) = g1.get(self.top_right_tab) {
-            for g in &mut self.panel_groups {
-                if g.id == 1
-                    && let Some(pos) = g.tabs.iter().position(|&t| t == pid)
-                {
-                    g.active_tab = pos;
-                }
-            }
-        }
-    }
-
     #[allow(dead_code)]
     pub fn focus_or_open_panel(&mut self, id: PanelId) {
         self.full_screen_canvas = false;
@@ -1668,13 +1749,6 @@ impl FireCraft {
         } else {
             "Expanded all panel groups".to_string()
         };
-    }
-
-    /// Collapse every panel group when at least one is open; expand all when
-    /// the dock is fully collapsed. Used by the dock's single toggle control.
-    pub fn toggle_all_panels(&mut self) {
-        let collapse = self.panel_groups.iter().any(|group| !group.collapsed);
-        self.collapse_all_panels(collapse);
     }
 
     /// Magnetically snaps a floating panel window (`group_id`) within 12px of other floating windows
@@ -2479,6 +2553,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_font_family(&mut self, family: &str) {
+        self.push_undo("Text Font");
         self.font_catalog.activate_family(family);
         let fam = family.to_string();
         self.with_selected_mut(|obj| {
@@ -2506,6 +2581,7 @@ impl FireCraft {
     }
 
     pub fn toggle_selected_text_bold(&mut self) {
+        self.push_undo("Text Bold");
         self.with_selected_mut(|obj| {
             if let Shape::Text { bold, .. } = &mut obj.kind {
                 *bold = !*bold;
@@ -2514,6 +2590,7 @@ impl FireCraft {
     }
 
     pub fn toggle_selected_text_italic(&mut self) {
+        self.push_undo("Text Italic");
         self.with_selected_mut(|obj| {
             if let Shape::Text { italic, .. } = &mut obj.kind {
                 *italic = !*italic;
@@ -2522,6 +2599,7 @@ impl FireCraft {
     }
 
     pub fn toggle_selected_text_underline(&mut self) {
+        self.push_undo("Text Underline");
         self.with_selected_mut(|obj| {
             if matches!(obj.kind, Shape::Text { .. }) {
                 obj.text_style.underline = !obj.text_style.underline;
@@ -2530,6 +2608,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_text_align(&mut self, align: crate::doc::TextAlign) {
+        self.push_undo("Text Alignment");
         self.with_selected_mut(|obj| {
             if matches!(obj.kind, Shape::Text { .. }) {
                 obj.text_style.align = align;
@@ -2538,6 +2617,14 @@ impl FireCraft {
     }
 
     pub fn set_selected_slice_meta(&mut self, new_url: String, new_alt: String) {
+        let changed = match self.selected_object().map(|obj| obj.kind) {
+            Some(Shape::Slice { url, alt, .. }) => url != new_url || alt != new_alt,
+            _ => false,
+        };
+        if !changed {
+            return;
+        }
+        self.push_undo("Slice URL");
         self.with_selected_mut(|obj| {
             if let Shape::Slice { url, alt, .. } = &mut obj.kind {
                 *url = new_url;
@@ -2699,6 +2786,7 @@ impl FireCraft {
     }
 
     pub fn reset_application_data(&mut self) {
+        self.set_theme(ThemeMode::System);
         self.set_api_access_enabled(false);
         let clear_res = crate::persistence::clear_stored_data();
         let sid = self.allocate_session_id();
@@ -2735,6 +2823,12 @@ impl FireCraft {
         };
         self.update_status = format!("Application data reset to defaults ({suffix}).");
         self.status = "Application data reset to factory defaults".to_string();
+        // The browser keeps its in-memory state (and the cleared storage is
+        // only re-read at startup), so reload to make the reset take effect.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(window) = web_sys::window() {
+            let _ = window.location().reload();
+        }
     }
 
     pub fn set_api_access_enabled(&mut self, enable: bool) {
@@ -2796,6 +2890,25 @@ impl FireCraft {
         self.status = "Cleared live filters on selection".to_string();
     }
 
+    /// Removes only the feather (Gaussian blur) effects from the selection - the
+    /// Path panel's Hard Edge action must not discard shadows, glows or bevels.
+    pub fn remove_selected_feather(&mut self) {
+        let has_feather = self.selected_object().is_some_and(|obj| {
+            obj.effects
+                .iter()
+                .any(|effect| matches!(effect, LiveEffect::GaussianBlur { .. }))
+        });
+        if !has_feather {
+            return;
+        }
+        self.push_undo("Hard Edge");
+        self.with_selection_mut(|obj| {
+            obj.effects
+                .retain(|effect| !matches!(effect, LiveEffect::GaussianBlur { .. }));
+        });
+        self.status = "Removed path feather (hard edge)".to_string();
+    }
+
     pub fn repeat_last_filter(&mut self) {
         if let Some(eff) = self.last_effect.clone() {
             self.add_live_effect(eff);
@@ -2831,16 +2944,46 @@ impl FireCraft {
     }
 
     /// Add one Pen anchor. Clicking the first anchor closes a path with at least three nodes.
-    pub fn pen_add_node(&mut self, doc_pos: Vec2) {
-        // Canvas clicks reach this method directly; snap here as the single Pen placement seam
-        // so the normal pointer dispatcher and accessibility/test callers behave identically.
-        let doc_pos = self.snap_pos(doc_pos);
-        let tol = 8.0 / self.doc().zoom.max(0.1);
-        if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - doc_pos).length() <= tol {
+    pub fn pen_add_node(&mut self, raw_pos: Vec2) {
+        // Check close-to-first-node BEFORE general snapping so grid/guide snaps
+        // never pull the pointer away from the starting anchor.
+        let zoom = self.doc().zoom.max(0.1);
+        let close_tol = 14.0 / zoom;
+        if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - raw_pos).length() <= close_tol {
             self.finish_pen_path(true);
             return;
         }
-        let dup_tol = 2.0 / self.doc().zoom.max(0.1);
+        // Snap to existing pen anchors' X/Y axes for crisp orthogonal edges,
+        // then apply general grid/guide/object snapping.
+        let mut doc_pos = self.snap_pos(raw_pos);
+        let axis_tol = 8.0 / zoom;
+        let mut best_dx = axis_tol;
+        let mut best_dy = axis_tol;
+        let mut snap_x = None;
+        let mut snap_y = None;
+        for &node in &self.pen_nodes {
+            let dx = (node.x - raw_pos.x).abs();
+            if dx < best_dx {
+                best_dx = dx;
+                snap_x = Some(node.x);
+            }
+            let dy = (node.y - raw_pos.y).abs();
+            if dy < best_dy {
+                best_dy = dy;
+                snap_y = Some(node.y);
+            }
+        }
+        if let Some(x) = snap_x {
+            doc_pos.x = x;
+        }
+        if let Some(y) = snap_y {
+            doc_pos.y = y;
+        }
+        if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - doc_pos).length() <= close_tol {
+            self.finish_pen_path(true);
+            return;
+        }
+        let dup_tol = 2.0 / zoom;
         if self
             .pen_nodes
             .last()
@@ -2851,13 +2994,27 @@ impl FireCraft {
         self.pen_nodes.push(doc_pos);
         self.pen_handles.push(PathHandles::default());
         self.status = if self.pen_nodes.len() == 1 {
-            "Pen: click to place the next point · double-click or Enter to finish · click the first point to close".to_string()
+            "Pen: click to place the next point · Ctrl+Z undoes last point · click first point to close".to_string()
         } else {
             format!(
-                "Pen: {} points · double-click/Enter to finish",
+                "Pen: {} points · Ctrl+Z to undo point · click first point to close",
                 self.pen_nodes.len()
             )
         };
+    }
+
+    /// Undo only the most recently placed Pen anchor instead of undoing the
+    /// prior document commit (matching Fireworks CS6).
+    pub fn pen_undo_last_node(&mut self) {
+        if self.pen_nodes.pop().is_some() {
+            let _ = self.pen_handles.pop();
+            self.pen_drag_anchor = None;
+            self.status = if self.pen_nodes.is_empty() {
+                "Pen path cleared".to_string()
+            } else {
+                format!("Pen: undid last point ({} remaining)", self.pen_nodes.len())
+            };
+        }
     }
 
     /// Update the symmetric control handles for the anchor being created by a Pen drag.
@@ -2969,29 +3126,27 @@ impl FireCraft {
     // ---- Pointer handling --------------------------------------------------
 
     pub fn snap_pos(&self, mut p: Vec2) -> Vec2 {
-        let tol = 6.0 / self.doc().zoom.max(0.25);
+        let tol = self.snap_tolerance.max(0.5) / self.doc().zoom.max(0.25);
         if self.snap_to_guides {
             let page = self.doc().page();
             let mut best_dx = tol;
             let mut best_dy = tol;
             let mut snap_x = p.x;
             let mut snap_y = p.y;
-            for &vx in page
-                .guides_v
-                .iter()
-                .chain([0.0, page.width * 0.5, page.width].iter())
-            {
+            let mut x_targets: Vec<f32> = page.guides_v.clone();
+            let mut y_targets: Vec<f32> = page.guides_h.clone();
+            if self.snap_to_canvas_center {
+                x_targets.extend([0.0, page.width * 0.5, page.width]);
+                y_targets.extend([0.0, page.height * 0.5, page.height]);
+            }
+            for vx in x_targets {
                 let d = (p.x - vx).abs();
                 if d < best_dx {
                     best_dx = d;
                     snap_x = vx;
                 }
             }
-            for &hy in page
-                .guides_h
-                .iter()
-                .chain([0.0, page.height * 0.5, page.height].iter())
-            {
+            for hy in y_targets {
                 let d = (p.y - hy).abs();
                 if d < best_dy {
                     best_dy = d;
@@ -3001,10 +3156,25 @@ impl FireCraft {
             p = Vec2::new(snap_x, snap_y);
         }
         if self.snap_to_grid && self.grid_size >= 2.0 {
-            let g = self.grid_size;
+            let g = crate::geometry::effective_grid_step(self.grid_size, self.doc().zoom);
             Vec2::new((p.x / g).round() * g, (p.y / g).round() * g)
         } else {
             p
+        }
+    }
+
+    /// Selects the object under `pos` when nothing is selected, so transform
+    /// tools work on the first click like CS6.
+    fn ensure_selection_at(&mut self, pos: Vec2) -> bool {
+        if self.selected.is_some() || !self.selected_set.is_empty() {
+            return true;
+        }
+        if let Some((layer, index)) = canvas::hit_test(self, pos) {
+            self.selected_layer = layer;
+            self.select_single(Some(index));
+            true
+        } else {
+            false
         }
     }
 
@@ -3020,7 +3190,21 @@ impl FireCraft {
         // geometry and would make brush and eraser dabs jump to nearby guides.
         let doc_pos = if matches!(
             self.tool,
-            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
+            Tool::Brush
+                | Tool::Pencil
+                | Tool::Eraser
+                | Tool::Stamp
+                | Tool::Smudge
+                | Tool::Blur
+                | Tool::Sharpen
+                | Tool::Dodge
+                | Tool::Burn
+                | Tool::Freeform
+                | Tool::ReshapeArea
+                | Tool::PathScrubberAdd
+                | Tool::PathScrubberSub
+                | Tool::Lasso
+                | Tool::PolygonLasso
         ) {
             raw_doc_pos
         } else {
@@ -3048,13 +3232,18 @@ impl FireCraft {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
-                if self.tool == Tool::Select
+                if self.tool == Tool::Subselect {
+                    // Select the clicked object first so its nodes can be grabbed.
+                    let _ = self.ensure_selection_at(raw_doc_pos);
+                }
+                if matches!(self.tool, Tool::Select | Tool::Scale | Tool::Subselect)
                     && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
                 {
                     self.push_undo("Edit Gradient Direction");
                     let kind = match handle {
                         canvas::GradientHandle::Start => DragKind::GradientStart,
                         canvas::GradientHandle::End => DragKind::GradientEnd,
+                        canvas::GradientHandle::Bar => DragKind::GradientBar,
                     };
                     self.drag = Some(Drag {
                         kind,
@@ -3089,7 +3278,7 @@ impl FireCraft {
                         Shape::Line { a, b } => Some(vec![*a, *b]),
                         _ => None,
                     };
-                    let tol = 10.0 / self.doc().zoom.max(0.1);
+                    let tol = 14.0 / self.doc().zoom.max(0.1);
                     if let Some(points) = pts
                         && let Some((node_idx, _)) = points
                             .iter()
@@ -3127,6 +3316,40 @@ impl FireCraft {
                         });
                         return;
                     }
+                }
+                if self.tool == Tool::Subselect
+                    && let Some(obj) = self.selected_object()
+                    && matches!(
+                        &obj.kind,
+                        Shape::Rect { .. } | Shape::Ellipse { .. } | Shape::Polygon { .. }
+                    )
+                    && {
+                        // Only a press near the outline may convert the smart
+                        // shape: an interior press must fall through to plain
+                        // selection/move instead of converting the shape and
+                        // dragging whichever corner happens to be nearest.
+                        let outline = Self::obj_to_polygon_points(&obj);
+                        let tol = 14.0 / self.doc().zoom.max(0.1);
+                        outline
+                            .windows(2)
+                            .any(|seg| point_segment_distance(raw_doc_pos, seg[0], seg[1]) <= tol)
+                            || (outline.first().is_some_and(|first| {
+                                outline.last().is_some_and(|last| {
+                                    point_segment_distance(raw_doc_pos, *last, *first) <= tol
+                                })
+                            }))
+                    }
+                {
+                    // Do not destroy the smart shape on a click: hold the press as a
+                    // pending node edit and convert only once a real drag starts.
+                    self.drag = Some(Drag {
+                        kind: DragKind::PendingSmartNode,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: None,
+                        path: vec![],
+                    });
+                    return;
                 }
                 if let Some(auto_h) = canvas::hit_test_auto_handle(self, raw_doc_pos) {
                     let kind = match auto_h {
@@ -3249,7 +3472,7 @@ impl FireCraft {
                     path: vec![],
                 });
             }
-            Tool::Lasso => {
+            Tool::Lasso | Tool::PolygonLasso => {
                 self.drag = Some(Drag {
                     kind: DragKind::Lasso,
                     start: doc_pos,
@@ -3438,6 +3661,7 @@ impl FireCraft {
                     let kind = match handle {
                         canvas::GradientHandle::Start => DragKind::GradientStart,
                         canvas::GradientHandle::End => DragKind::GradientEnd,
+                        canvas::GradientHandle::Bar => DragKind::GradientBar,
                     };
                     self.drag = Some(Drag {
                         kind,
@@ -3469,6 +3693,18 @@ impl FireCraft {
                     path: vec![doc_pos],
                 });
             }
+            Tool::Smudge => {
+                if self.bitmap_target_at(doc_pos) {
+                    self.push_undo("Smudge");
+                    self.drag = Some(Drag {
+                        kind: DragKind::Paint,
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![doc_pos],
+                    });
+                }
+            }
             Tool::Freeform => {
                 self.push_undo("Paint");
                 self.drag = Some(Drag {
@@ -3477,6 +3713,41 @@ impl FireCraft {
                     current: doc_pos,
                     orig_bounds: None,
                     path: vec![doc_pos],
+                });
+            }
+            Tool::ReshapeArea => {
+                let _ = self.ensure_selection_at(raw_doc_pos);
+                self.push_undo("Reshape Area");
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
+                    orig_bounds: None,
+                    path: vec![raw_doc_pos],
+                });
+            }
+            Tool::PathScrubberAdd | Tool::PathScrubberSub => {
+                let _ = self.ensure_selection_at(raw_doc_pos);
+                let delta = if self.tool == Tool::PathScrubberAdd {
+                    0.5
+                } else {
+                    -0.5
+                };
+                self.push_undo("Path Scrubber");
+                self.with_selected_mut(|obj| {
+                    obj.width = (obj.width + delta).clamp(0.5, 48.0);
+                });
+                self.status = if delta > 0.0 {
+                    "Path Scrubber (+): stroke widened".to_string()
+                } else {
+                    "Path Scrubber (-): stroke narrowed".to_string()
+                };
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
+                    orig_bounds: None,
+                    path: vec![raw_doc_pos],
                 });
             }
             Tool::Eraser => {
@@ -3493,7 +3764,9 @@ impl FireCraft {
                 });
             }
             Tool::Stamp => {
-                if alt {
+                // First click (or Alt+click) picks the clone source; the tool then
+                // behaves as a brush that clones from that point.
+                if alt || self.stamp_source.is_none() {
                     self.stamp_source = Some(doc_pos);
                     self.stamp_offset = None;
                     self.status = format!(
@@ -3513,14 +3786,188 @@ impl FireCraft {
                         orig_bounds: None,
                         path: vec![doc_pos],
                     });
+                }
+            }
+            Tool::NineSlice => {
+                if !self.ensure_selection_at(raw_doc_pos) {
+                    return;
+                }
+                if let Some(obj) = self.selected_object()
+                    && let (Some((lo, hi)), Some(pixel_size)) =
+                        (obj.bounds(), obj.bitmap_pixel_size())
+                {
+                    let size = hi - lo;
+                    let scale = Vec2::new(
+                        size.x / pixel_size.x.max(1.0),
+                        size.y / pixel_size.y.max(1.0),
+                    );
+                    let insets = obj.nine_slice.unwrap_or([
+                        pixel_size.x / 3.0,
+                        pixel_size.y / 3.0,
+                        pixel_size.x / 3.0,
+                        pixel_size.y / 3.0,
+                    ]);
+                    let lines = [
+                        lo.x + insets[0] * scale.x,
+                        lo.y + insets[1] * scale.y,
+                        hi.x - insets[2] * scale.x,
+                        hi.y - insets[3] * scale.y,
+                    ];
+                    let candidates = [
+                        (0usize, (raw_doc_pos.x - lines[0]).abs()),
+                        (1, (raw_doc_pos.y - lines[1]).abs()),
+                        (2, (raw_doc_pos.x - lines[2]).abs()),
+                        (3, (raw_doc_pos.y - lines[3]).abs()),
+                    ];
+                    if let Some((edge, distance)) =
+                        candidates.iter().min_by(|a, b| a.1.total_cmp(&b.1))
+                        && *distance <= 12.0
+                    {
+                        self.push_undo("9-Slice Guides");
+                        self.drag = Some(Drag {
+                            kind: DragKind::NineSlice(*edge),
+                            start: raw_doc_pos,
+                            current: raw_doc_pos,
+                            orig_bounds: Some((lo, hi)),
+                            path: vec![],
+                        });
+                    }
+                }
+            }
+            Tool::Skew => {
+                if !self.ensure_selection_at(raw_doc_pos) {
+                    return;
+                }
+                if self.selected.is_none() && self.selected_set.is_empty() {
+                    self.status = "Select an object to skew".to_string();
                 } else {
-                    self.status =
-                        "Alt+Click on a bitmap to set the Rubber Stamp clone source first"
-                            .to_string();
+                    let was_path = matches!(
+                        self.selected_object().map(|o| o.kind),
+                        Some(Shape::Path { .. })
+                    );
+                    if self.ensure_editable_path() {
+                        if was_path {
+                            self.push_undo("Skew");
+                        }
+                        self.drag = Some(Drag {
+                            kind: DragKind::Skew,
+                            start: raw_doc_pos,
+                            current: raw_doc_pos,
+                            orig_bounds: None,
+                            path: vec![],
+                        });
+                    }
+                }
+            }
+            Tool::Distort => {
+                if !self.ensure_selection_at(raw_doc_pos) {
+                    return;
+                }
+                if self.selected.is_none() && self.selected_set.is_empty() {
+                    self.status = "Select an object to distort".to_string();
+                } else if matches!(
+                    self.selected_object().map(|o| o.kind),
+                    Some(Shape::Bitmap { .. })
+                ) {
+                    if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
+                        let n = self.distort_grid.clamp(1, 4);
+                        let size = hi - lo;
+                        let mut handles = Vec::with_capacity((n + 1) * (n + 1));
+                        for row in 0..=n {
+                            for col in 0..=n {
+                                handles.push(
+                                    lo + Vec2::new(
+                                        size.x * col as f32 / n as f32,
+                                        size.y * row as f32 / n as f32,
+                                    ),
+                                );
+                            }
+                        }
+                        let handle = handles
+                            .iter()
+                            .enumerate()
+                            .min_by(|(_, a), (_, b)| {
+                                (**a - raw_doc_pos)
+                                    .length_sq()
+                                    .total_cmp(&(**b - raw_doc_pos).length_sq())
+                            })
+                            .map(|(index, _)| index)
+                            .unwrap_or(0);
+                        self.push_undo("Distort Bitmap");
+                        self.drag = Some(Drag {
+                            kind: DragKind::Distort(handle),
+                            start: raw_doc_pos,
+                            current: raw_doc_pos,
+                            orig_bounds: Some((lo, hi)),
+                            path: handles,
+                        });
+                    }
+                } else {
+                    let was_path = matches!(
+                        self.selected_object().map(|o| o.kind),
+                        Some(Shape::Path { .. })
+                    );
+                    if self.ensure_editable_path() {
+                        if was_path {
+                            self.push_undo("Distort");
+                        }
+                        if let Some((lo, hi)) = self
+                            .selected_object()
+                            .and_then(|o| o.bounds())
+                            .filter(|(lo, hi)| (hi.x - lo.x) > 1.0 && (hi.y - lo.y) > 1.0)
+                        {
+                            let corners = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+                            let corner = corners
+                                .iter()
+                                .enumerate()
+                                .min_by(|(_, a), (_, b)| {
+                                    (**a - raw_doc_pos)
+                                        .length_sq()
+                                        .total_cmp(&(**b - raw_doc_pos).length_sq())
+                                })
+                                .map(|(index, _)| index)
+                                .unwrap_or(0);
+                            let original = match self.selected_object().map(|o| o.kind) {
+                                Some(Shape::Path {
+                                    points, handles, ..
+                                }) => {
+                                    let mut snapshot = points.clone();
+                                    snapshot.extend((0..points.len()).map(|i| {
+                                        handles.get(i).copied().unwrap_or_default().incoming
+                                    }));
+                                    snapshot.extend((0..points.len()).map(|i| {
+                                        handles.get(i).copied().unwrap_or_default().outgoing
+                                    }));
+                                    snapshot
+                                }
+                                _ => Vec::new(),
+                            };
+                            self.drag = Some(Drag {
+                                kind: DragKind::Distort(corner),
+                                start: raw_doc_pos,
+                                current: raw_doc_pos,
+                                orig_bounds: Some((lo, hi)),
+                                path: original,
+                            });
+                        }
+                    }
                 }
             }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
-                self.run_bitmap_filter(self.tool);
+                // Cursor-local retouch: hold the brush and dab along the drag.
+                if self.bitmap_target_at(doc_pos) {
+                    self.push_undo(self.tool.name());
+                    self.retouch_at(doc_pos);
+                    self.drag = Some(Drag {
+                        kind: DragKind::Paint,
+                        start: doc_pos,
+                        current: doc_pos,
+                        orig_bounds: None,
+                        path: vec![doc_pos],
+                    });
+                } else {
+                    self.status = "Click a bitmap to retouch it".to_string();
+                }
             }
         }
     }
@@ -3542,6 +3989,221 @@ impl FireCraft {
                             && obj.visible
                     })
             })
+    }
+
+    /// Weighted average colour of the bitmap under `doc_pos`, used by Smudge.
+    fn sample_bitmap_color(&self, doc_pos: Vec2) -> Option<Color32> {
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let layer = self.doc().page().layers.get(self.selected_layer)?;
+        let obj = layer.objects.iter().rev().find(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+                })
+                && !obj.locked
+                && obj.visible
+        })?;
+        let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
+        let Shape::Bitmap {
+            at, pixels, size, ..
+        } = &obj.kind
+        else {
+            return None;
+        };
+        let pixel_w = pixel_size.x as usize;
+        let pixel_h = pixel_size.y as usize;
+        if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
+            return None;
+        }
+        let px_per_doc_x = pixel_w as f32 / size.x;
+        let px_per_doc_y = pixel_h as f32 / size.y;
+        let center_x = (doc_pos.x - at.x) * px_per_doc_x;
+        let center_y = (doc_pos.y - at.y) * px_per_doc_y;
+        let radius_x = (radius * px_per_doc_x).ceil() as isize;
+        let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let mut sum = [0.0_f32; 3];
+        let mut weight_sum = 0.0_f32;
+        for y in (center_y.floor() as isize - radius_y).max(0)
+            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
+        {
+            for x in (center_x.floor() as isize - radius_x).max(0)
+                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
+            {
+                let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
+                let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let distance = dx.hypot(dy);
+                if distance > radius {
+                    continue;
+                }
+                let index = (y as usize * pixel_w + x as usize) * 4;
+                let alpha = pixels.get(index + 3).copied().unwrap_or(0) as f32 / 255.0;
+                let weight = (1.0 - distance / radius).max(0.0) * alpha;
+                if weight <= 0.0 {
+                    continue;
+                }
+                for (channel, slot) in sum.iter_mut().enumerate() {
+                    *slot += pixels.get(index + channel).copied().unwrap_or(0) as f32 * weight;
+                }
+                weight_sum += weight;
+            }
+        }
+        if weight_sum <= f32::EPSILON {
+            return None;
+        }
+        Some(Color32::from_rgb(
+            (sum[0] / weight_sum).round().clamp(0.0, 255.0) as u8,
+            (sum[1] / weight_sum).round().clamp(0.0, 255.0) as u8,
+            (sum[2] / weight_sum).round().clamp(0.0, 255.0) as u8,
+        ))
+    }
+
+    /// Smudge dab: pulls the colour under `from` to `to` using the brush's
+    /// feather and opacity.
+    fn smudge_at(&mut self, from: Vec2, to: Vec2) -> bool {
+        if !self.bitmap_target_at(to) {
+            return false;
+        }
+        let Some(color) = self.sample_bitmap_color(from) else {
+            return false;
+        };
+        let saved_fill = self.fill;
+        self.fill = color;
+        let painted = self.paint_brush_at_with_feather(to, None);
+        self.fill = saved_fill;
+        painted
+    }
+
+    fn smudge_segment(&mut self, from: Vec2, to: Vec2) {
+        let distance = (to - from).length();
+        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let steps = (distance / spacing).ceil().max(1.0) as usize;
+        for step in 0..steps {
+            let t0 = step as f32 / steps as f32;
+            let t1 = (step + 1) as f32 / steps as f32;
+            self.smudge_at(from + (to - from) * t0, from + (to - from) * t1);
+        }
+    }
+
+    /// Cursor-local retouch dab for Blur/Sharpen/Dodge/Burn: only pixels inside
+    /// the brush disc change, blended by feather strength.
+    fn retouch_at(&mut self, doc_pos: Vec2) -> bool {
+        let radius = (self.brush_size / 2.0).max(0.5);
+        let feather = self.eraser_feather.clamp(0.0, 1.0);
+        let shape = self.eraser_shape;
+        let tool = self.tool;
+        let layer = self.selected_layer;
+        let page = self.doc_mut().page_mut();
+        let Some(layer_ref) = page.layers.get_mut(layer) else {
+            return false;
+        };
+        if !layer_ref.visible || layer_ref.locked {
+            return false;
+        }
+        let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
+            matches!(obj.kind, Shape::Bitmap { .. })
+                && obj.bounds().is_some_and(|(lo, hi)| {
+                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+                })
+                && !obj.locked
+                && obj.visible
+        }) else {
+            return false;
+        };
+        let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
+        let Shape::Bitmap {
+            at, pixels, size, ..
+        } = &mut obj.kind
+        else {
+            return false;
+        };
+        let pixel_w = pixel_size.x as usize;
+        let pixel_h = pixel_size.y as usize;
+        if pixel_w == 0 || pixel_h == 0 || size.x <= 0.0 || size.y <= 0.0 {
+            return false;
+        }
+        let px_per_doc_x = pixel_w as f32 / size.x;
+        let px_per_doc_y = pixel_h as f32 / size.y;
+        let center_x = (doc_pos.x - at.x) * px_per_doc_x;
+        let center_y = (doc_pos.y - at.y) * px_per_doc_y;
+        let radius_x = (radius * px_per_doc_x).ceil() as isize;
+        let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let mut changed = false;
+        let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
+        for y in (center_y.floor() as isize - radius_y).max(0)
+            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
+        {
+            for x in (center_x.floor() as isize - radius_x).max(0)
+                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
+            {
+                let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
+                let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
+                let distance = match shape {
+                    BrushShape::Round => dx.hypot(dy),
+                    BrushShape::Square => dx.abs().max(dy.abs()),
+                };
+                if distance > radius {
+                    continue;
+                }
+                let strength = if feather <= f32::EPSILON {
+                    1.0
+                } else {
+                    let inner = radius * (1.0 - feather);
+                    let t =
+                        ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
+                    1.0 - t * t * (3.0 - 2.0 * t)
+                } * 0.5;
+                if strength <= 0.0 {
+                    continue;
+                }
+                let index = y as usize * pixel_w + x as usize;
+                let mut average = [0.0_f32; 3];
+                for (channel, slot) in average.iter_mut().enumerate() {
+                    let mut sum = 0.0_f32;
+                    let mut count = 0.0_f32;
+                    for ny in (y - 1)..=(y + 1) {
+                        for nx in (x - 1)..=(x + 1) {
+                            let cx = nx.clamp(0, pixel_w as isize - 1) as usize;
+                            let cy = ny.clamp(0, pixel_h as isize - 1) as usize;
+                            let ni = (cy * pixel_w + cx) * 4 + channel;
+                            sum += pixels.get(ni).copied().unwrap_or(0) as f32;
+                            count += 1.0;
+                        }
+                    }
+                    *slot = sum / count.max(1.0);
+                }
+                for (channel, average_value) in average.iter().enumerate() {
+                    let idx = index * 4 + channel;
+                    let base = pixels.get(idx).copied().unwrap_or(0) as f32;
+                    let target = match tool {
+                        Tool::Blur => *average_value,
+                        Tool::Sharpen => base + (base - *average_value) * 1.5,
+                        Tool::Dodge => base * 1.15,
+                        Tool::Burn => base * 0.85,
+                        _ => base,
+                    };
+                    let blended = base + (target - base) * strength;
+                    if let Some(slot) = pixels.get_mut(idx) {
+                        *slot = blended.clamp(0.0, 255.0) as u8;
+                    }
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            page.sync_state();
+            self.textures.remove(&old_key);
+        }
+        changed
+    }
+
+    fn retouch_segment(&mut self, from: Vec2, to: Vec2) {
+        let distance = (to - from).length();
+        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let steps = (distance / spacing).ceil().max(1.0) as usize;
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            self.retouch_at(from + (to - from) * t);
+        }
     }
 
     fn erase_at(&mut self, doc_pos: Vec2) -> bool {
@@ -4054,15 +4716,35 @@ impl FireCraft {
     pub fn on_pointer_drag(&mut self, raw_doc_pos: Vec2, shift: bool) {
         let doc_pos = if matches!(
             self.tool,
-            Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
+            Tool::Brush
+                | Tool::Pencil
+                | Tool::Eraser
+                | Tool::Stamp
+                | Tool::Smudge
+                | Tool::Blur
+                | Tool::Sharpen
+                | Tool::Dodge
+                | Tool::Burn
+                | Tool::Freeform
+                | Tool::ReshapeArea
+                | Tool::PathScrubberAdd
+                | Tool::PathScrubberSub
+                | Tool::Lasso
+                | Tool::PolygonLasso
         ) {
             raw_doc_pos
         } else {
             self.snap_pos(raw_doc_pos)
         };
-        if let Some(kind @ (DragKind::GradientStart | DragKind::GradientEnd)) =
-            self.drag.as_ref().map(|drag| drag.kind)
+        if let Some(
+            kind @ (DragKind::GradientStart | DragKind::GradientEnd | DragKind::GradientBar),
+        ) = self.drag.as_ref().map(|drag| drag.kind)
         {
+            let prev_pos = self
+                .drag
+                .as_ref()
+                .map(|drag| drag.current)
+                .unwrap_or(raw_doc_pos);
             if let Some(drag) = self.drag.as_mut() {
                 drag.current = raw_doc_pos;
             }
@@ -4077,13 +4759,34 @@ impl FireCraft {
                 ((raw_doc_pos.x - lo.x) / size.x).clamp(-4.0, 5.0),
                 ((raw_doc_pos.y - lo.y) / size.y).clamp(-4.0, 5.0),
             );
-            let is_start = kind == DragKind::GradientStart;
+            let norm_delta = Vec2::new(
+                (raw_doc_pos.x - prev_pos.x) / size.x,
+                (raw_doc_pos.y - prev_pos.y) / size.y,
+            );
             self.with_selected_mut(|obj| {
+                // Ensure tool-created Shape::Gradient objects also carry a live
+                // GradientFill so dragging handles rotates the gradient angle
+                // freely instead of distorting the shape bounds.
+                if obj.gradient.is_none()
+                    && let Shape::Gradient { from, to, .. } = obj.kind
+                {
+                    obj.gradient = Some(GradientFill::new(from, to));
+                }
                 if let Some(gradient) = &mut obj.gradient {
-                    if is_start {
-                        gradient.start_pos = normalized;
-                    } else {
-                        gradient.end_pos = normalized;
+                    match kind {
+                        DragKind::GradientStart => gradient.start_pos = normalized,
+                        DragKind::GradientEnd => gradient.end_pos = normalized,
+                        DragKind::GradientBar => {
+                            gradient.start_pos = Vec2::new(
+                                (gradient.start_pos.x + norm_delta.x).clamp(-4.0, 5.0),
+                                (gradient.start_pos.y + norm_delta.y).clamp(-4.0, 5.0),
+                            );
+                            gradient.end_pos = Vec2::new(
+                                (gradient.end_pos.x + norm_delta.x).clamp(-4.0, 5.0),
+                                (gradient.end_pos.y + norm_delta.y).clamp(-4.0, 5.0),
+                            );
+                        }
+                        _ => {}
                     }
                 }
             });
@@ -4150,17 +4853,178 @@ impl FireCraft {
                     self.status = status_msg;
                 }
             }
-            DragKind::MoveNode(node_idx) => {
+            DragKind::PendingSmartNode => {
+                let press = drag.start;
+                if (doc_pos - press).length() > 3.0 {
+                    // First real movement: convert once, then drag the nearest node.
+                    self.convert_selected_to_path();
+                    let points: Vec<Vec2> = match self.selected_object() {
+                        Some(o) => match o.kind {
+                            Shape::Path { points, .. } => points,
+                            _ => Vec::new(),
+                        },
+                        None => Vec::new(),
+                    };
+                    if let Some((node_idx, _)) =
+                        points.iter().enumerate().min_by(|(_, a), (_, b)| {
+                            (**a - press)
+                                .length_sq()
+                                .total_cmp(&(**b - press).length_sq())
+                        })
+                    {
+                        self.selected_path_nodes = vec![node_idx];
+                        if let Some(active) = self.drag.as_mut() {
+                            active.kind = DragKind::MoveNode(node_idx);
+                            active.current = doc_pos;
+                        }
+                        self.with_selected_mut(|obj| {
+                            if let Shape::Path { points, .. } = &mut obj.kind
+                                && let Some(point) = points.get_mut(node_idx)
+                            {
+                                *point = doc_pos;
+                            }
+                        });
+                    }
+                }
+            }
+            DragKind::NineSlice(edge) => {
                 drag.current = doc_pos;
+                let Some((lo, hi)) = drag.orig_bounds else {
+                    return;
+                };
+                let Some(obj) = self.selected_object() else {
+                    return;
+                };
+                let Some(pixel_size) = obj.bitmap_pixel_size() else {
+                    return;
+                };
+                let size = hi - lo;
+                let scale = Vec2::new(
+                    size.x / pixel_size.x.max(1.0),
+                    size.y / pixel_size.y.max(1.0),
+                );
+                let mut insets = obj.nine_slice.unwrap_or([0.0; 4]);
+                match edge {
+                    0 => {
+                        insets[0] =
+                            ((doc_pos.x - lo.x) / scale.x.max(0.01)).clamp(0.0, pixel_size.x)
+                    }
+                    1 => {
+                        insets[1] =
+                            ((doc_pos.y - lo.y) / scale.y.max(0.01)).clamp(0.0, pixel_size.y)
+                    }
+                    2 => {
+                        insets[2] =
+                            ((hi.x - doc_pos.x) / scale.x.max(0.01)).clamp(0.0, pixel_size.x)
+                    }
+                    _ => {
+                        insets[3] =
+                            ((hi.y - doc_pos.y) / scale.y.max(0.01)).clamp(0.0, pixel_size.y)
+                    }
+                }
+                self.set_selected_nine_slice(if insets.iter().all(|v| *v <= 0.0) {
+                    None
+                } else {
+                    Some(insets)
+                });
+                self.doc_mut().dirty = true;
+            }
+            DragKind::Distort(corner) => {
+                let Some((lo, hi)) = drag.orig_bounds else {
+                    return;
+                };
+                let original = drag.path.clone();
+                drag.current = doc_pos;
+                if matches!(
+                    self.selected_object().map(|o| o.kind),
+                    Some(Shape::Bitmap { .. })
+                ) {
+                    // Bitmaps are warped once on release, not per frame.
+                    return;
+                }
+                let (w, h) = ((hi.x - lo.x).max(1.0), (hi.y - lo.y).max(1.0));
+                let mut quad = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+                quad[corner.min(3)] = doc_pos;
+                self.with_selected_mut(|obj| {
+                    if let Shape::Path {
+                        points, handles, ..
+                    } = &mut obj.kind
+                    {
+                        let count = points.len();
+                        if original.len() >= count * 3 {
+                            let (source_points, rest) = original.split_at(count);
+                            let (source_in, source_out) = rest.split_at(count);
+                            for index in 0..count {
+                                let source = source_points[index];
+                                let u = ((source.x - lo.x) / w).clamp(0.0, 1.0);
+                                let v = ((source.y - lo.y) / h).clamp(0.0, 1.0);
+                                let top = quad[0] + (quad[1] - quad[0]) * u;
+                                let bottom = quad[3] + (quad[2] - quad[3]) * u;
+                                // Local Jacobian of the bilinear warp maps handle
+                                // offsets with the same distortion as their anchor.
+                                let du =
+                                    ((quad[1] - quad[0]) * (1.0 - v) + (quad[2] - quad[3]) * v) / w;
+                                let dv =
+                                    ((quad[3] - quad[0]) * (1.0 - u) + (quad[2] - quad[1]) * u) / h;
+                                if let Some(point) = points.get_mut(index) {
+                                    *point = top + (bottom - top) * v;
+                                }
+                                if let Some(handle) = handles.get_mut(index) {
+                                    let warp = |offset: Vec2| {
+                                        Vec2::new(
+                                            du.x * offset.x + dv.x * offset.y,
+                                            du.y * offset.x + dv.y * offset.y,
+                                        )
+                                    };
+                                    handle.incoming = warp(source_in[index]);
+                                    handle.outgoing = warp(source_out[index]);
+                                }
+                            }
+                        }
+                    }
+                });
+                self.textures.clear();
+            }
+            DragKind::Skew => {
+                let delta = doc_pos - drag.current;
+                drag.current = doc_pos;
+                let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) else {
+                    return;
+                };
+                let (w, h) = ((hi.x - lo.x).max(1.0), (hi.y - lo.y).max(1.0));
+                let centre = (lo + hi) * 0.5;
+                if delta.x.abs() > f32::EPSILON {
+                    self.shear_around(centre, true, delta.x / h);
+                }
+                if delta.y.abs() > f32::EPSILON {
+                    self.shear_around(centre, false, delta.y / w);
+                }
+            }
+            DragKind::MoveNode(node_idx) => {
+                // Move every shift-selected node by the same delta; moving only
+                // the grabbed node made multi-node selection useless.
+                let delta = doc_pos - drag.current;
+                drag.current = doc_pos;
+                let nodes = if self.selected_path_nodes.contains(&node_idx) {
+                    self.selected_path_nodes.clone()
+                } else {
+                    vec![node_idx]
+                };
                 self.with_selected_mut(|obj| match &mut obj.kind {
-                    Shape::Path { points, .. } if node_idx < points.len() => {
-                        points[node_idx] = doc_pos;
+                    Shape::Path { points, .. } => {
+                        for &idx in &nodes {
+                            if let Some(point) = points.get_mut(idx) {
+                                *point += delta;
+                            }
+                        }
                     }
                     Shape::Line { a, b } => {
-                        if node_idx == 0 {
-                            *a = doc_pos;
-                        } else if node_idx == 1 {
-                            *b = doc_pos;
+                        for &idx in &nodes {
+                            if idx == 0 {
+                                *a += delta;
+                            } else if idx == 1 {
+                                *b += delta;
+                            }
                         }
                     }
                     _ => {}
@@ -4246,6 +5110,19 @@ impl FireCraft {
                                     if let Some((oa, ob)) = other.bounds() {
                                         x_targets.extend([oa.x, (oa.x + ob.x) * 0.5, ob.x]);
                                         y_targets.extend([oa.y, (oa.y + ob.y) * 0.5, ob.y]);
+                                    }
+                                    // Real outline vertices and edge midpoints, so odd
+                                    // shapes snap at their actual corners and edges rather
+                                    // than only at the bounding box.
+                                    let outline = Self::obj_to_polygon_points(other);
+                                    for (index, point) in outline.iter().enumerate() {
+                                        x_targets.push(point.x);
+                                        y_targets.push(point.y);
+                                        if let Some(next) = outline.get((index + 1) % outline.len())
+                                        {
+                                            x_targets.push((point.x + next.x) * 0.5);
+                                            y_targets.push((point.y + next.y) * 0.5);
+                                        }
                                     }
                                 }
                             }
@@ -4343,6 +5220,36 @@ impl FireCraft {
                             doc_pos,
                             (self.tool == Tool::Pencil).then_some(0.0),
                         );
+                    } else if self.tool == Tool::Smudge {
+                        self.smudge_segment(previous, doc_pos);
+                    } else if self.tool == Tool::ReshapeArea {
+                        let delta = doc_pos - previous;
+                        let radius = (self.brush_size * 2.5).max(24.0);
+                        self.with_selected_mut(|obj| {
+                            if let Shape::Path { points, .. } = &mut obj.kind {
+                                for pt in points.iter_mut() {
+                                    let dist = (*pt - previous).length();
+                                    if dist < radius {
+                                        let falloff = 1.0 - (dist / radius);
+                                        *pt += delta * falloff;
+                                    }
+                                }
+                            }
+                        });
+                    } else if matches!(self.tool, Tool::PathScrubberAdd | Tool::PathScrubberSub) {
+                        let step = if self.tool == Tool::PathScrubberAdd {
+                            0.25
+                        } else {
+                            -0.25
+                        };
+                        self.with_selected_mut(|obj| {
+                            obj.width = (obj.width + step).clamp(0.5, 48.0);
+                        });
+                    } else if matches!(
+                        self.tool,
+                        Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn
+                    ) {
+                        self.retouch_segment(previous, doc_pos);
                     } else if self.tool == Tool::Stamp
                         && let Some(offset) = self.stamp_offset
                     {
@@ -4367,6 +5274,65 @@ impl FireCraft {
         let Some(drag) = self.drag.take() else {
             return;
         };
+        // Bitmap distortion is applied once on release: warp the original quad
+        // into the pixels instead of resampling every frame.
+        if let DragKind::Distort(corner) = drag.kind
+            && let Some((lo, _)) = drag.orig_bounds
+            && let Some(index) = self.selected
+            && let Some(obj) = self.selected_object()
+            && let Shape::Bitmap { pixels, size, .. } = &obj.kind
+        {
+            let pixel_size = obj.bitmap_pixel_size().unwrap_or(*size);
+            let w = pixel_size.x.max(1.0) as usize;
+            let h = pixel_size.y.max(1.0) as usize;
+            let scale = Vec2::new(w as f32 / size.x.max(0.01), h as f32 / size.y.max(0.01));
+            let edge = ((drag.path.len() as f32).sqrt().round() as usize).saturating_sub(1);
+            if edge == 0 || (edge + 1) * (edge + 1) != drag.path.len() {
+                return;
+            }
+            let mut handles: Vec<(f32, f32)> = drag
+                .path
+                .iter()
+                .map(|point| ((point.x - lo.x) * scale.x, (point.y - lo.y) * scale.y))
+                .collect();
+            let released = (
+                (raw_doc_pos.x - lo.x) * scale.x,
+                (raw_doc_pos.y - lo.y) * scale.y,
+            );
+            if let Some(slot) = handles.get_mut(corner) {
+                *slot = released;
+            }
+            let warped = if edge == 1 {
+                crate::doc::warp_bitmap_quad(
+                    pixels.as_slice(),
+                    w,
+                    h,
+                    [handles[0], handles[1], handles[3], handles[2]],
+                )
+            } else {
+                crate::doc::warp_bitmap_grid(pixels.as_slice(), w, h, &handles, edge, edge)
+            };
+            if let Some((new_pixels, nw, nh, min_x, min_y)) = warped {
+                let doc_per_px = Vec2::new(size.x / w as f32, size.y / h as f32);
+                let layer_index = self.selected_layer;
+                if let Some(target) = self
+                    .doc_mut()
+                    .page_mut()
+                    .layers
+                    .get_mut(layer_index)
+                    .and_then(|layer| layer.objects.get_mut(index))
+                {
+                    target.kind = Shape::Bitmap {
+                        at: lo + Vec2::new(min_x, min_y) * doc_per_px,
+                        pixels: new_pixels.into(),
+                        size: Vec2::new(nw as f32 * doc_per_px.x, nh as f32 * doc_per_px.y),
+                        pixel_size: Vec2::new(nw as f32, nh as f32),
+                    };
+                }
+                self.textures.clear();
+            }
+            return;
+        }
         let mut doc_pos = if matches!(drag.kind, DragKind::Paint | DragKind::Lasso) {
             raw_doc_pos
         } else {
@@ -4563,7 +5529,13 @@ impl FireCraft {
                 if drag.path.len() >= 2
                     && !matches!(
                         self.tool,
-                        Tool::Eraser | Tool::Brush | Tool::Pencil | Tool::Stamp
+                        Tool::Eraser
+                            | Tool::Brush
+                            | Tool::Pencil
+                            | Tool::Stamp
+                            | Tool::ReshapeArea
+                            | Tool::PathScrubberAdd
+                            | Tool::PathScrubberSub
                     ) =>
             {
                 let (stroke, width) = if self.tool == Tool::Freeform {
@@ -4626,6 +5598,7 @@ impl FireCraft {
             | DragKind::MovePathHandle(_, _)
             | DragKind::GradientStart
             | DragKind::GradientEnd
+            | DragKind::GradientBar
             // A gesture that never moved must not leave a phantom undo step
             // or a dirty document behind (ADR-0135 cancel semantics).
             if (doc_pos - drag.start).length() < 0.5 =>
@@ -4638,14 +5611,6 @@ impl FireCraft {
 
     /// Explicit gesture lifecycle phase (`CT-33`).
     #[allow(dead_code)]
-    pub fn gesture_phase(&self) -> &'static str {
-        if self.drag.is_some() {
-            "Preview"
-        } else {
-            "Idle"
-        }
-    }
-
     /// Cancels an active pointer gesture (on `Escape` or window focus loss),
     /// restoring any pre-drag snapshot so no partial mutation or stray undo remains.
     pub fn cancel_active_gesture(&mut self) -> bool {
@@ -4664,6 +5629,7 @@ impl FireCraft {
                 | DragKind::MovePathHandle(_, _)
                 | DragKind::GradientStart
                 | DragKind::GradientEnd
+                | DragKind::GradientBar
                 | DragKind::Paint
         );
         if pushed_snapshot {
@@ -4902,7 +5868,21 @@ impl FireCraft {
             self.doc().page().width.max(1.0),
             self.doc().page().height.max(1.0),
         );
+        self.canvas_dpi_draft = self.doc().dpi;
         self.show_canvas_size_dialog = true;
+    }
+
+    /// Commits the Canvas Size dialog: staged DPI plus the anchored resize, as
+    /// one action. Cancel simply closes the dialog without calling this.
+    pub fn apply_canvas_size_dialog(&mut self) {
+        self.doc_mut().dpi = self.canvas_dpi_draft;
+        self.resize_canvas_anchored(
+            self.new_doc_width.max(1.0),
+            self.new_doc_height.max(1.0),
+            self.canvas_anchor,
+        );
+        // Reframe the view to the resized canvas so the result is visible.
+        self.pending_fit = true;
     }
 
     pub fn open_image_size_dialog(&mut self) {
@@ -5003,13 +5983,9 @@ impl FireCraft {
         self.show_shortcuts_dialog = true;
     }
 
-    pub fn resize_canvas(&mut self, width: f32, height: f32) {
-        self.resize_canvas_anchored(width, height, constants::CanvasAnchor::TOP_LEFT);
-    }
-
     /// Resize the canvas keeping the chosen anchor point fixed (the
     /// Canvas Size anchor). Objects translate by the residual so the anchor
-    /// point stays exactly in place; `TOP_LEFT` preserves top-left placement.
+    /// point stays exactly in place; a zero anchor preserves top-left placement.
     pub fn resize_canvas_anchored(
         &mut self,
         width: f32,
@@ -5132,18 +6108,22 @@ impl FireCraft {
 
     pub fn save_all_documents(&mut self) {
         let mut saved = 0usize;
+        let mut failures: Vec<String> = Vec::new();
         let mut first_untitled: Option<usize> = None;
         for idx in 0..self.sessions.len() {
             if !self.sessions[idx].doc.dirty {
                 continue;
             }
             if let Some(path) = self.sessions[idx].doc.file_path.clone() {
-                if self.file_io.save(&self.sessions[idx].doc, &path).is_ok() {
-                    self.sessions[idx].doc.dirty = false;
-                    if idx == self.active_session {
-                        self.doc_mut().dirty = false;
+                match self.file_io.save(&self.sessions[idx].doc, &path) {
+                    Ok(()) => {
+                        self.sessions[idx].doc.dirty = false;
+                        if idx == self.active_session {
+                            self.doc_mut().dirty = false;
+                        }
+                        saved += 1;
                     }
-                    saved += 1;
+                    Err(error) => failures.push(format!("{}: {error}", path.display())),
                 }
             } else if first_untitled.is_none() {
                 first_untitled = Some(idx);
@@ -5154,10 +6134,19 @@ impl FireCraft {
             self.begin_file_dialog(FileMode::Save);
         }
         let clean_count = self.sessions.iter().filter(|s| !s.is_dirty()).count();
-        self.status = format!(
-            "Saved {saved} document(s) ({clean_count}/{} open tabs clean)",
-            self.sessions.len()
-        );
+        self.status = if failures.is_empty() {
+            format!(
+                "Saved {saved} document(s) ({clean_count}/{} open tabs clean)",
+                self.sessions.len()
+            )
+        } else {
+            format!(
+                "Saved {saved}; {} failed: {} ({clean_count}/{} open tabs clean)",
+                failures.len(),
+                failures.join("; "),
+                self.sessions.len()
+            )
+        };
     }
 
     pub fn fit_canvas_to_contents(&mut self) {
@@ -5221,23 +6210,52 @@ impl FireCraft {
     }
 
     pub fn rotate_canvas_90(&mut self) {
-        let (w, h) = (self.doc().page().width, self.doc().page().height);
-        self.resize_canvas(h, w);
-        self.status = "Rotated canvas 90° CW".to_string();
+        self.rotate_canvas_quarter(true);
     }
 
     pub fn rotate_canvas_ccw_90(&mut self) {
+        self.rotate_canvas_quarter(false);
+    }
+
+    /// Rotates every object on the page around the canvas centre and swaps the
+    /// page dimensions, as one undoable step.
+    fn rotate_canvas_quarter(&mut self, clockwise: bool) {
         let (w, h) = (self.doc().page().width, self.doc().page().height);
-        self.resize_canvas(h, w);
-        self.status = "Rotated canvas 90° CCW".to_string();
+        let centre = Vec2::new(w, h) * 0.5;
+        self.push_undo(if clockwise {
+            "Rotate Canvas 90° CW"
+        } else {
+            "Rotate Canvas 90° CCW"
+        });
+        for layer in self.doc_mut().page_mut().layers.iter_mut() {
+            for obj in layer.objects.iter_mut() {
+                Self::rotate_obj_quarter(obj, centre, clockwise);
+            }
+        }
+        self.doc_mut().page_mut().width = h;
+        self.doc_mut().page_mut().height = w;
+        self.doc_mut().width = h;
+        self.doc_mut().height = w;
+        self.textures.clear();
+        self.status = if clockwise {
+            "Rotated canvas 90° CW"
+        } else {
+            "Rotated canvas 90° CCW"
+        }
+        .to_string();
     }
 
     pub fn rotate_canvas_180(&mut self) {
+        let (w, h) = (self.doc().page().width, self.doc().page().height);
+        let centre = Vec2::new(w, h) * 0.5;
         self.push_undo("Rotate Canvas 180°");
-        self.select_all();
-        self.rotate_90();
-        self.rotate_90();
-        self.clear_selection();
+        for layer in self.doc_mut().page_mut().layers.iter_mut() {
+            for obj in layer.objects.iter_mut() {
+                Self::rotate_obj_quarter(obj, centre, true);
+                Self::rotate_obj_quarter(obj, centre, true);
+            }
+        }
+        self.textures.clear();
         self.status = "Rotated canvas 180°".to_string();
     }
 
@@ -5309,7 +6327,59 @@ impl FireCraft {
         self.status = format!("Added Layer {n}");
     }
 
+    pub fn add_sublayer(&mut self) {
+        let parent = self.selected_layer;
+        let parent_name = self
+            .doc()
+            .page()
+            .layers
+            .get(parent)
+            .map(|l| l.name.clone())
+            .unwrap_or_default();
+        self.push_undo("New Sublayer");
+        let n = self.doc().page().layers.len() + 1;
+        let mut layer = Layer::new(&format!("Sublayer {n}"));
+        layer.parent = Some(parent);
+        // Appended at the end so existing layer indices (and parent links) stay valid.
+        self.doc_mut().page_mut().layers.push(layer);
+        let idx = self.doc().page().layers.len() - 1;
+        self.doc_mut().page_mut().sync_state();
+        self.selected_layer = idx;
+        self.clear_selection();
+        self.doc_mut().dirty = true;
+        self.status = format!("Added sublayer under {parent_name}");
+    }
+
+    /// Duplicates a page and selects the copy.
+    pub fn duplicate_page(&mut self, index: usize) {
+        if index >= self.doc().pages.len() {
+            return;
+        }
+        self.push_undo_all_pages("Duplicate Page");
+        let page = self.doc().pages[index].clone();
+        let mut copy = page.clone();
+        copy.name = format!("{} copy", page.name);
+        self.doc_mut().pages.insert(index + 1, copy);
+        self.doc_mut().current_page = index + 1;
+        self.status = format!("Duplicated page {}", index + 1);
+    }
+
+    /// Deletes a page unless it is the last one, then selects the nearest.
+    pub fn delete_page(&mut self, index: usize) {
+        let count = self.doc().pages.len();
+        if count <= 1 || index >= count {
+            self.status = "Cannot delete the last page".to_string();
+            return;
+        }
+        self.push_undo_all_pages("Delete Page");
+        self.doc_mut().pages.remove(index);
+        let remaining = self.doc().pages.len();
+        self.doc_mut().current_page = index.min(remaining - 1);
+        self.status = format!("Deleted page {}", index + 1);
+    }
+
     pub fn add_page(&mut self) {
+        self.push_undo_all_pages("New Page");
         let (w, h) = (self.doc().page().width, self.doc().page().height);
         let n = self.doc().pages.len() + 1;
         self.doc_mut()
@@ -5322,6 +6392,7 @@ impl FireCraft {
     }
 
     pub fn add_state(&mut self) {
+        self.push_undo("New State");
         let page = self.doc_mut().page_mut();
         page.sync_state();
         let n = page.states.len() + 1;
@@ -5353,6 +6424,24 @@ impl FireCraft {
         self.status = format!("Created document from template: {title}");
     }
 
+    /// Load the showcase without replacing real work: reuse the active document
+    /// only when it is a single untouched blank tab, otherwise open a new tab.
+    pub fn load_demo_showcase_preserving_work(&mut self) {
+        if !(self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc())) {
+            let (w, h) = (self.doc().page().width, self.doc().page().height);
+            self.new_document_tab(w, h);
+        }
+        self.load_demo_showcase();
+    }
+
+    /// Start a blank 1080p canvas without replacing real work: reuse the active
+    /// document only when it is a single untouched blank tab.
+    pub fn start_blank_canvas_preserving_work(&mut self, width: f32, height: f32) {
+        if !(self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc())) {
+            self.new_document_tab(width, height);
+        }
+    }
+
     /// Populate the active page with a rich vector + live-effect + web slice showcase.
     pub fn load_demo_showcase(&mut self) {
         self.push_undo("Load Demo Showcase");
@@ -5373,6 +6462,25 @@ impl FireCraft {
         self.file_dialog_export_quality = self.doc().optimize.quality;
         self.file_dialog_export_transparent_bg = self.doc().page().transparent_bg;
         self.file_dialog_export_scale = 100;
+        // Windows File > Open uses the real shell dialog (network/UNC paths,
+        // places bar, recent folders). Other modes and platforms keep the
+        // in-app browser, which is the only option on the web. Never run a
+        // modal OS dialog under `cargo test`: it would block the suite.
+        #[cfg(all(windows, not(test)))]
+        if mode == FileMode::Open {
+            match crate::shell_windows::open_file_dialog("Open Document") {
+                Ok(Some(path)) => {
+                    if let Err(error) = self.open_path(&path) {
+                        self.status = error;
+                    }
+                    return;
+                }
+                Ok(None) => return,
+                Err(error) => {
+                    self.status = format!("{error} - using the built-in file browser");
+                }
+            }
+        }
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
             self.show_file_dialog = false;
@@ -6186,7 +7294,33 @@ impl FireCraft {
         let delay_sec = (self.doc().page().states[cur].delay_cs as f64 * 0.01).max(0.05);
         if now - self.anim_last_tick >= delay_sec {
             self.anim_last_tick = now;
-            let next = (cur + 1) % state_count;
+            let mode = self.anim_loop_mode;
+            let forward = self.anim_ping_forward;
+            let next = match mode {
+                crate::doc::AnimationLoopMode::Loop => (cur + 1) % state_count,
+                crate::doc::AnimationLoopMode::Once => {
+                    if cur + 1 >= state_count {
+                        self.anim_playing = false;
+                        return;
+                    }
+                    cur + 1
+                }
+                crate::doc::AnimationLoopMode::PingPong => {
+                    if forward {
+                        if cur + 1 >= state_count {
+                            self.anim_ping_forward = false;
+                            cur.saturating_sub(1)
+                        } else {
+                            cur + 1
+                        }
+                    } else if cur == 0 {
+                        self.anim_ping_forward = true;
+                        1.min(state_count - 1)
+                    } else {
+                        cur - 1
+                    }
+                }
+            };
             self.doc_mut().page_mut().select_state(next);
             self.selected = None;
             self.selected_set.clear();
@@ -6196,12 +7330,26 @@ impl FireCraft {
 
     pub fn toggle_window_fullscreen(&mut self) {
         self.window_fullscreen = !self.window_fullscreen;
+        #[cfg(not(target_arch = "wasm32"))]
         self.ctx
             .send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.window_fullscreen));
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::JsCast;
+            if let Some(w) = web_sys::window() {
+                if let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftToggleFullscreen"),
+                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
+                {
+                    let _ = func.call0(&w);
+                }
+            }
+        }
         self.status = if self.window_fullscreen {
-            "Window Fullscreen ON (F11 to exit)".to_string()
+            "Application Full Screen ON (F11 to exit)".to_string()
         } else {
-            "Window Fullscreen OFF".to_string()
+            "Application Full Screen OFF".to_string()
         };
     }
 
@@ -6289,8 +7437,7 @@ impl FireCraft {
         // The request path spawns a thread and shells out to curl; neither
         // exists in the wasm sandbox. Fail with a typed status instead of
         // panicking the frame (CORRECT-2).
-        #[cfg(target_arch = "wasm32")]
-        {
+        if cfg!(target_arch = "wasm32") {
             self.ai_status =
                 "AI chat needs the desktop build: the browser sandbox cannot run network requests."
                     .to_string();
@@ -6345,34 +7492,27 @@ impl FireCraft {
         } else {
             format!("{prompt}\n\nEditor context:\n{context}")
         };
-        let payload = format!(
-            "{{\"model\":{},\"messages\":[{{\"role\":\"system\",\"content\":{}}},{{\"role\":\"user\",\"content\":{}}}]}}",
-            json_escape(&model),
-            json_escape(
-                "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document."
-            ),
-            json_escape(&user_content)
+        let style = self
+            .ai_style_override
+            .unwrap_or_else(|| crate::ai_models::detect_api_style(&base));
+        let request = crate::ai_models::build_chat_request(
+            style,
+            &base,
+            &key,
+            &model,
+            "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.",
+            &user_content,
         );
-        let url = format!("{base}/chat/completions");
         let (tx, rx) = std::sync::mpsc::channel();
         self.ai_rx = Some(rx);
         self.ai_status = "Requesting response…".to_string();
         std::thread::spawn(move || {
             let mut cmd = std::process::Command::new("curl");
-            cmd.args([
-                "-sS",
-                "--max-time",
-                "90",
-                "-X",
-                "POST",
-                &url,
-                "-H",
-                "Content-Type: application/json",
-                "-H",
-                &format!("Authorization: Bearer {key}"),
-                "--data-raw",
-                &payload,
-            ]);
+            cmd.args(["-sS", "--max-time", "90", "-X", "POST", &request.url]);
+            for (name, value) in &request.headers {
+                cmd.args(["-H", &format!("{name}: {value}")]);
+            }
+            cmd.args(["--data-raw", &request.body]);
             #[cfg(target_os = "windows")]
             {
                 use std::os::windows::process::CommandExt;
@@ -6383,7 +7523,7 @@ impl FireCraft {
                 Ok(out) => {
                     let body = String::from_utf8_lossy(&out.stdout).to_string();
                     if out.status.success() {
-                        match ai_extract_content(&body) {
+                        match crate::ai_models::extract_reply(style, &body) {
                             Some(text) if !text.trim().is_empty() => Ok(text),
                             _ => Err(format!(
                                 "Provider returned no assistant message. Response: {}",
@@ -6544,23 +7684,6 @@ impl FireCraft {
         }
     }
 
-    pub fn toggle_fullscreen(&mut self) {
-        self.toggle_full_screen_canvas();
-        #[cfg(target_arch = "wasm32")]
-        {
-            use wasm_bindgen::JsCast;
-            if let Some(w) = web_sys::window() {
-                if let Ok(f) = js_sys::Reflect::get(
-                    &w,
-                    &wasm_bindgen::JsValue::from_str("__firecraftToggleFullscreen"),
-                ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
-                {
-                    let _ = func.call0(&w);
-                }
-            }
-        }
-    }
-
     pub fn trigger_pwa_install(&mut self) {
         #[cfg(target_arch = "wasm32")]
         {
@@ -6572,7 +7695,11 @@ impl FireCraft {
                 ) && let Some(func) = f.dyn_ref::<js_sys::Function>()
                 {
                     let _ = func.call0(&w);
-                    self.status = "Requested browser PWA install prompt".to_string();
+                    // The prompt only appears when the browser offers one; say
+                    // what to do when it does not, so the action never looks dead.
+                    self.status =
+                        "Requested the browser install prompt - if it did not appear, use the browser's Install App / Add to Home Screen menu"
+                            .to_string();
                     return;
                 }
             }
@@ -6599,6 +7726,22 @@ impl FireCraft {
             .as_deref()
             .unwrap_or("https://github.com/aliasfoxkde/FireCraft/releases/latest");
         self.open_external_url(url);
+    }
+
+    /// Keep System Theme tracking the OS while the app runs: egui
+    /// reports the OS light/dark mode live (including in the browser, where
+    /// the registry read cannot work), so re-resolve whenever it flips.
+    pub fn sync_system_theme(&mut self) {
+        if self.theme_mode != ThemeMode::System {
+            return;
+        }
+        let Some(system) = self.ctx.system_theme() else {
+            return;
+        };
+        let want_dark = system == egui::Theme::Dark;
+        if want_dark != self.palette.is_dark() {
+            self.palette = if want_dark { theme::DARK } else { theme::LIGHT };
+        }
     }
 
     pub fn set_theme(&mut self, mode: ThemeMode) {
@@ -6647,24 +7790,6 @@ impl eframe::App for FireCraft {
     }
 }
 
-fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
 fn resample_rgba_bilinear(
     src: &[u8],
     src_w: usize,
@@ -6700,86 +7825,13 @@ fn resample_rgba_bilinear(
     out
 }
 
-fn json_unescape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
-        }
-        match chars.next() {
-            Some('n') => out.push('\n'),
-            Some('r') => out.push('\r'),
-            Some('t') => out.push('\t'),
-            Some('b') => out.push('\u{8}'),
-            Some('f') => out.push('\u{c}'),
-            Some('"') => out.push('"'),
-            Some('\\') => out.push('\\'),
-            Some('/') => out.push('/'),
-            Some('u') => {
-                let hex: String = chars.by_ref().take(4).collect();
-                if let Ok(code) = u32::from_str_radix(&hex, 16)
-                    && let Some(ch) = char::from_u32(code)
-                {
-                    out.push(ch);
-                }
-            }
-            Some(other) => out.push(other),
-            None => break,
-        }
-    }
-    out
-}
-
-/// Pulls the first non-empty assistant `content` string out of an OpenAI-compatible response.
-fn ai_extract_content(json: &str) -> Option<String> {
-    let mut search_from = 0;
-    while let Some(rel) = json[search_from..].find("\"content\"") {
-        let mut i = search_from + rel + "\"content\"".len();
-        let bytes = json.as_bytes();
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() || bytes[i] != b':' {
-            search_from = i;
-            continue;
-        }
-        i += 1;
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() || bytes[i] != b'"' {
-            search_from = i;
-            continue;
-        }
-        i += 1;
-        let start = i;
-        let mut escaped = false;
-        while i < bytes.len() {
-            let b = bytes[i];
-            if b == b'"' && !escaped {
-                break;
-            }
-            escaped = b == b'\\' && !escaped;
-            if b != b'\\' {
-                escaped = false;
-            }
-            i += 1;
-        }
-        if i <= bytes.len() {
-            let text = json_unescape(&json[start..i]);
-            if !text.trim().is_empty() {
-                return Some(text);
-            }
-        }
-        search_from = i.saturating_add(1).min(json.len());
-    }
-    None
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn open_in_default_app(path: &std::path::Path) {
+    // Tests must never launch the user's browser: the menu harness triggers every
+    // row, including File > Preview in Browser.
+    if cfg!(test) {
+        return;
+    }
     #[cfg(target_os = "windows")]
     {
         let _ = std::process::Command::new("cmd")
