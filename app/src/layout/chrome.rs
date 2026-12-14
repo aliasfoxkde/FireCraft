@@ -754,45 +754,144 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             );
             ui.separator();
         }
-        let snap_on = app.snap_to_guides || app.snap_to_objects || app.snap_to_grid;
-        if ui
+        let snap_on = app.snap_to_guides
+            || app.snap_to_objects
+            || app.snap_to_grid
+            || app.snap_to_canvas_center;
+        let snap_resp = ui
             .selectable_label(
                 snap_on,
-                RichText::new(if snap_on {
-                    "Snap: On"
-                } else {
-                    "Snap: Off"
-                })
-                .small(),
+                RichText::new(if snap_on { "Snap: On" } else { "Snap: Off" }).small(),
             )
-            .on_hover_text("Toggle Smart Guides & Object Snapping (View > Snap)")
-            .clicked()
-        {
+            .on_hover_text("Left-click: toggle snapping · Right-click: configure Snap targets & Settings");
+        if snap_resp.clicked() {
             let next = !snap_on;
             app.snap_to_guides = next;
             app.snap_to_objects = next;
             app.snap_to_grid = next;
+            app.snap_to_canvas_center = next;
             app.status = if next {
-                "Snapping enabled (Grid + Guides + Objects)".to_string()
+                "Snapping enabled (Grid + Guides + Objects + Center)".to_string()
             } else {
                 "Snapping disabled".to_string()
             };
         }
+        snap_resp.context_menu(|ui| {
+            ui.set_min_width(210.0);
+            ui.label(RichText::new("SNAPPING TARGETS").small().strong().color(p.accent));
+            ui.separator();
+            ui.checkbox(&mut app.snap_to_grid, "Snap to Grid");
+            ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
+            ui.checkbox(&mut app.snap_to_objects, "Snap to Objects (Smart Guides)");
+            ui.checkbox(&mut app.snap_to_canvas_center, "Snap to Canvas Center & Edges");
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Tolerance:").small().color(p.text_dim));
+                for tol in [4.0_f32, 6.0, 10.0, 14.0] {
+                    if ui
+                        .selectable_label((app.snap_tolerance - tol).abs() < 0.5, format!("{tol:.0}px"))
+                        .clicked()
+                    {
+                        app.snap_tolerance = tol;
+                    }
+                }
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.small_button("Enable All").clicked() {
+                    app.snap_to_grid = true;
+                    app.snap_to_guides = true;
+                    app.snap_to_objects = true;
+                    app.snap_to_canvas_center = true;
+                    ui.close();
+                }
+                if ui.small_button("Disable All").clicked() {
+                    app.snap_to_grid = false;
+                    app.snap_to_guides = false;
+                    app.snap_to_objects = false;
+                    app.snap_to_canvas_center = false;
+                    ui.close();
+                }
+            });
+            ui.separator();
+            if ui.button("Snap Settings…").clicked() {
+                app.open_preferences_tab(1);
+                ui.close();
+            }
+        });
         ui.separator();
-        if ui
+        let rulers_resp = ui
             .selectable_label(app.show_rulers, RichText::new("Rulers").small())
-            .on_hover_text("Show or hide rulers (View > Rulers)")
-            .clicked()
-        {
+            .on_hover_text("Left-click: toggle rulers · Right-click: Rulers & Guides options");
+        if rulers_resp.clicked() {
             app.show_rulers = !app.show_rulers;
         }
-        if ui
+        rulers_resp.context_menu(|ui| {
+            ui.set_min_width(205.0);
+            ui.label(RichText::new("RULERS & GUIDES").small().strong().color(p.accent));
+            ui.separator();
+            ui.checkbox(&mut app.show_rulers, "Show Rulers");
+            ui.checkbox(&mut app.show_guides, "Show Guides");
+            ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
+            ui.separator();
+            if ui.button("Add Center Crosshair Guides").clicked() {
+                let page = app.doc_mut().page_mut();
+                let cx = page.width * 0.5;
+                let cy = page.height * 0.5;
+                if !page.guides_v.iter().any(|g| (*g - cx).abs() < 0.5) {
+                    page.guides_v.push(cx);
+                }
+                if !page.guides_h.iter().any(|g| (*g - cy).abs() < 0.5) {
+                    page.guides_h.push(cy);
+                }
+                app.show_guides = true;
+                app.status = "Added center crosshair guides".to_string();
+                ui.close();
+            }
+            if ui.button("Clear All Guides").clicked() {
+                let page = app.doc_mut().page_mut();
+                page.guides_v.clear();
+                page.guides_h.clear();
+                app.status = "Cleared all document guides".to_string();
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Ruler & Guide Settings…").clicked() {
+                app.open_preferences_tab(3);
+                ui.close();
+            }
+        });
+        let grid_resp = ui
             .selectable_label(app.show_grid, RichText::new("Grid").small())
-            .on_hover_text("Show or hide the document grid (View > Grid)")
-            .clicked()
-        {
+            .on_hover_text("Left-click: toggle grid · Right-click: Grid spacing & Settings");
+        if grid_resp.clicked() {
             app.show_grid = !app.show_grid;
         }
+        grid_resp.context_menu(|ui| {
+            ui.set_min_width(205.0);
+            ui.label(RichText::new("DOCUMENT GRID").small().strong().color(p.accent));
+            ui.separator();
+            ui.checkbox(&mut app.show_grid, "Show Grid");
+            ui.checkbox(&mut app.snap_to_grid, "Snap to Grid");
+            ui.separator();
+            ui.label(RichText::new("Grid Spacing:").small().color(p.text_dim));
+            ui.horizontal_wrapped(|ui| {
+                for sz in [8.0_f32, 10.0, 16.0, 20.0, 32.0, 64.0] {
+                    if ui
+                        .selectable_label((app.grid_size - sz).abs() < 0.5, format!("{sz:.0}px"))
+                        .clicked()
+                    {
+                        app.grid_size = sz;
+                        app.show_grid = true;
+                    }
+                }
+            });
+            ui.separator();
+            if ui.button("Grid Settings…").clicked() {
+                app.open_preferences_tab(2);
+                ui.close();
+            }
+        });
         ui.separator();
         if ui
             .selectable_label(app.infinite_canvas, RichText::new("Show All").small())

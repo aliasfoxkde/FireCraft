@@ -794,6 +794,8 @@ pub struct FireCraft {
     pub show_image_size_dialog: bool,
     pub image_size_resample: bool,
     pub show_preferences_dialog: bool,
+    pub prefs_tab: usize,
+    pub prefs_import_json: String,
     pub prefs_draft_theme: ThemeMode,
     pub prefs_draft_grid: f32,
     pub prefs_draft_snap_grid: bool,
@@ -1097,6 +1099,8 @@ impl FireCraft {
             show_image_size_dialog: false,
             image_size_resample: true,
             show_preferences_dialog: false,
+            prefs_tab: 0,
+            prefs_import_json: String::new(),
             prefs_draft_theme: ThemeMode::Dark,
             prefs_draft_grid: 20.0,
             prefs_draft_snap_grid: true,
@@ -6755,13 +6759,137 @@ impl FireCraft {
     }
 
     pub fn open_preferences_dialog(&mut self) {
+        self.open_preferences_tab(0);
+    }
+
+    pub fn open_preferences_tab(&mut self, tab: usize) {
+        self.prefs_tab = tab.min(4);
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
         self.prefs_draft_snap_grid = self.snap_to_grid;
         self.prefs_draft_snap_guides = self.snap_to_guides;
         self.prefs_draft_snap_objects = self.snap_to_objects;
         self.prefs_draft_align_canvas = self.align_to_canvas;
+        self.prefs_import_json = self.export_preferences_json();
         self.show_preferences_dialog = true;
+    }
+
+    /// Exports all global workspace, snapping, grid, and ruler/guide preferences as pretty JSON.
+    pub fn export_preferences_json(&self) -> String {
+        let payload = serde_json::json!({
+            "schema": "firecraft.preferences.v1",
+            "theme": match self.theme_mode {
+                ThemeMode::Dark => "dark",
+                ThemeMode::Light => "light",
+                ThemeMode::System => "system",
+                ThemeMode::Custom => "custom",
+            },
+            "show_rulers": self.show_rulers,
+            "show_grid": self.show_grid,
+            "grid_size": self.grid_size,
+            "show_guides": self.show_guides,
+            "snap_to_grid": self.snap_to_grid,
+            "snap_to_guides": self.snap_to_guides,
+            "snap_to_objects": self.snap_to_objects,
+            "snap_to_canvas_center": self.snap_to_canvas_center,
+            "snap_tolerance": self.snap_tolerance,
+            "align_to_canvas": self.align_to_canvas,
+            "infinite_canvas": self.infinite_canvas,
+            "show_edges": self.show_edges,
+            "show_tooltips": self.show_tooltips,
+        });
+        serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
+    }
+
+    /// Imports global preferences from a JSON payload exported by `export_preferences_json`.
+    pub fn import_preferences_json(&mut self, raw: &str) -> Result<(), String> {
+        let val: serde_json::Value =
+            serde_json::from_str(raw).map_err(|e| format!("Invalid JSON: {e}"))?;
+        let obj = val
+            .as_object()
+            .ok_or_else(|| "Preferences JSON must be an object".to_string())?;
+        if let Some(theme) = obj.get("theme").and_then(|v| v.as_str()) {
+            let mode = match theme.to_ascii_lowercase().as_str() {
+                "dark" => ThemeMode::Dark,
+                "light" => ThemeMode::Light,
+                "custom" => ThemeMode::Custom,
+                _ => ThemeMode::System,
+            };
+            self.set_theme(mode);
+            self.prefs_draft_theme = mode;
+        }
+        if let Some(v) = obj.get("show_rulers").and_then(|v| v.as_bool()) {
+            self.show_rulers = v;
+        }
+        if let Some(v) = obj.get("show_grid").and_then(|v| v.as_bool()) {
+            self.show_grid = v;
+        }
+        if let Some(v) = obj.get("grid_size").and_then(|v| v.as_f64()) {
+            let g = (v as f32).clamp(2.0, 256.0);
+            self.grid_size = g;
+            self.prefs_draft_grid = g;
+        }
+        if let Some(v) = obj.get("show_guides").and_then(|v| v.as_bool()) {
+            self.show_guides = v;
+        }
+        if let Some(v) = obj.get("snap_to_grid").and_then(|v| v.as_bool()) {
+            self.snap_to_grid = v;
+            self.prefs_draft_snap_grid = v;
+        }
+        if let Some(v) = obj.get("snap_to_guides").and_then(|v| v.as_bool()) {
+            self.snap_to_guides = v;
+            self.prefs_draft_snap_guides = v;
+        }
+        if let Some(v) = obj.get("snap_to_objects").and_then(|v| v.as_bool()) {
+            self.snap_to_objects = v;
+            self.prefs_draft_snap_objects = v;
+        }
+        if let Some(v) = obj.get("snap_to_canvas_center").and_then(|v| v.as_bool()) {
+            self.snap_to_canvas_center = v;
+        }
+        if let Some(v) = obj.get("snap_tolerance").and_then(|v| v.as_f64()) {
+            self.snap_tolerance = (v as f32).clamp(1.0, 32.0);
+        }
+        if let Some(v) = obj.get("align_to_canvas").and_then(|v| v.as_bool()) {
+            self.align_to_canvas = v;
+            self.prefs_draft_align_canvas = v;
+        }
+        if let Some(v) = obj.get("infinite_canvas").and_then(|v| v.as_bool()) {
+            self.infinite_canvas = v;
+        }
+        if let Some(v) = obj.get("show_edges").and_then(|v| v.as_bool()) {
+            self.show_edges = v;
+        }
+        if let Some(v) = obj.get("show_tooltips").and_then(|v| v.as_bool()) {
+            self.show_tooltips = v;
+        }
+        self.status = "Imported FireCraft preferences".to_string();
+        Ok(())
+    }
+
+    pub fn reset_preferences_defaults(&mut self) {
+        self.set_theme(ThemeMode::System);
+        self.show_rulers = true;
+        self.show_grid = false;
+        self.grid_size = 16.0;
+        self.show_guides = true;
+        self.snap_to_grid = false;
+        self.snap_to_guides = true;
+        self.snap_to_objects = true;
+        self.snap_to_canvas_center = true;
+        self.snap_tolerance = 6.0;
+        self.align_to_canvas = false;
+        self.infinite_canvas = false;
+        self.show_edges = true;
+        self.show_tooltips = true;
+        self.prefs_draft_theme = self.theme_mode;
+        self.prefs_draft_grid = self.grid_size;
+        self.prefs_draft_snap_grid = self.snap_to_grid;
+        self.prefs_draft_snap_guides = self.snap_to_guides;
+        self.prefs_draft_snap_objects = self.snap_to_objects;
+        self.prefs_draft_align_canvas = self.align_to_canvas;
+        self.prefs_import_json = self.export_preferences_json();
+        self.status = "Preferences reset to defaults".to_string();
     }
 
     pub fn open_image_preview_dialog(&mut self) {

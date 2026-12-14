@@ -85,3 +85,36 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     assert_eq!(app.doc().zoom, 4.0);
     assert!(app.show_tools_dock);
 }
+
+#[test]
+fn preferences_export_import_round_trip_and_tab_targeting() {
+    let mut app = FireCraft::new(None);
+    app.show_grid = true;
+    app.grid_size = 32.0;
+    app.snap_to_grid = true;
+    app.snap_to_guides = false;
+    app.snap_to_objects = true;
+    app.snap_to_canvas_center = false;
+    app.snap_tolerance = 12.0;
+    app.show_rulers = false;
+
+    let json = app.export_preferences_json();
+    assert!(json.contains("\"firecraft.preferences.v1\""));
+
+    let mut fresh = FireCraft::new(None);
+    fresh
+        .import_preferences_json(&json)
+        .expect("exported preferences JSON must import cleanly");
+    assert!(fresh.show_grid);
+    assert_eq!(fresh.grid_size, 32.0);
+    assert!(fresh.snap_to_grid);
+    assert!(!fresh.snap_to_guides);
+    assert!(fresh.snap_to_objects);
+    assert!(!fresh.snap_to_canvas_center);
+    assert_eq!(fresh.snap_tolerance, 12.0);
+    assert!(!fresh.show_rulers);
+
+    fresh.open_preferences_tab(2);
+    assert!(fresh.show_preferences_dialog);
+    assert_eq!(fresh.prefs_tab, 2);
+}

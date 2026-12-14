@@ -798,7 +798,8 @@ pub fn image_size_dialog(app: &mut FireCraft) {
     app.show_image_size_dialog = open && !close_now;
 }
 
-/// Application Preferences dialog (Edit > Preferences… / Ctrl+U).
+/// Application Preferences dialog (Edit > Preferences… / Ctrl+U) with tabbed
+/// General, Snapping, Grid, Rulers & Guides, and JSON Import / Export controls.
 pub fn preferences_dialog(app: &mut FireCraft) {
     if !app.show_preferences_dialog {
         return;
@@ -809,65 +810,233 @@ pub fn preferences_dialog(app: &mut FireCraft) {
     egui::Window::new("Preferences")
         .open(&mut open)
         .collapsible(false)
-        .resizable(false)
+        .resizable(true)
         .movable(true)
-        .default_width(500.0)
+        .default_width(540.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
                 "Preferences",
-                "Workspace appearance, snapping, and grid defaults.",
+                "Global workspace appearance, snapping, grid, rulers, and JSON config export/import.",
             );
-            egui::Grid::new("prefs_grid")
-                .num_columns(2)
-                .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label("UI Theme:");
-                    egui::ComboBox::from_id_salt("prefs_theme_combo")
-                        .width(180.0)
-                        .selected_text(app.prefs_draft_theme.label())
-                        .show_ui(ui, |ui| {
-                            for mode in [
-                                crate::theme::ThemeMode::Dark,
-                                crate::theme::ThemeMode::Light,
-                                crate::theme::ThemeMode::System,
-                                crate::theme::ThemeMode::Custom,
-                            ] {
-                                if ui
-                                    .selectable_label(app.prefs_draft_theme == mode, mode.label())
-                                    .clicked()
-                                {
-                                    app.prefs_draft_theme = mode;
+            // Category tabs
+            ui.horizontal(|ui| {
+                for (idx, lbl) in [
+                    (0, "General"),
+                    (1, "Snapping"),
+                    (2, "Grid"),
+                    (3, "Rulers & Guides"),
+                    (4, "Import / Export"),
+                ] {
+                    if ui.selectable_label(app.prefs_tab == idx, lbl).clicked() {
+                        app.prefs_tab = idx;
+                        if idx == 4 {
+                            app.prefs_import_json = app.export_preferences_json();
+                        }
+                    }
+                }
+            });
+            ui.separator();
+            ui.add_space(4.0);
+
+            match app.prefs_tab {
+                1 => {
+                    // Snapping tab
+                    ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
+                    ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
+                    ui.checkbox(
+                        &mut app.prefs_draft_snap_objects,
+                        "Smart Guides (Snap to Objects)",
+                    );
+                    ui.checkbox(
+                        &mut app.snap_to_canvas_center,
+                        "Snap to Canvas Center & Edges",
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label("Snap Tolerance:");
+                        ui.add(
+                            egui::Slider::new(&mut app.snap_tolerance, 1.0..=24.0)
+                                .suffix(" px"),
+                        );
+                    });
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Enable All Snapping").clicked() {
+                            app.prefs_draft_snap_grid = true;
+                            app.prefs_draft_snap_guides = true;
+                            app.prefs_draft_snap_objects = true;
+                            app.snap_to_canvas_center = true;
+                        }
+                        if ui.button("Disable All Snapping").clicked() {
+                            app.prefs_draft_snap_grid = false;
+                            app.prefs_draft_snap_guides = false;
+                            app.prefs_draft_snap_objects = false;
+                            app.snap_to_canvas_center = false;
+                        }
+                    });
+                }
+                2 => {
+                    // Grid tab
+                    ui.checkbox(&mut app.show_grid, "Show Document Grid");
+                    ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label("Grid Spacing:");
+                        ui.add(
+                            egui::DragValue::new(&mut app.prefs_draft_grid)
+                                .speed(1.0)
+                                .range(2.0..=256.0)
+                                .suffix(" px"),
+                        );
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new("Presets:").small().color(p.text_dim));
+                        for sz in [8.0_f32, 10.0, 16.0, 20.0, 32.0, 64.0] {
+                            if ui
+                                .selectable_label(
+                                    (app.prefs_draft_grid - sz).abs() < 0.5,
+                                    format!("{sz:.0}px"),
+                                )
+                                .clicked()
+                            {
+                                app.prefs_draft_grid = sz;
+                            }
+                        }
+                    });
+                }
+                3 => {
+                    // Rulers & Guides tab
+                    ui.checkbox(&mut app.show_rulers, "Show Rulers");
+                    ui.checkbox(&mut app.show_guides, "Show Guides");
+                    ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
+                    ui.add_space(6.0);
+                    let (vc, hc) = {
+                        let pg = app.doc().page();
+                        (pg.guides_v.len(), pg.guides_h.len())
+                    };
+                    ui.label(
+                        RichText::new(format!("Active page guides: {vc} vertical, {hc} horizontal"))
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Add Center Crosshair Guides").clicked() {
+                            let pg = app.doc_mut().page_mut();
+                            let cx = pg.width * 0.5;
+                            let cy = pg.height * 0.5;
+                            if !pg.guides_v.iter().any(|g| (*g - cx).abs() < 0.5) {
+                                pg.guides_v.push(cx);
+                            }
+                            if !pg.guides_h.iter().any(|g| (*g - cy).abs() < 0.5) {
+                                pg.guides_h.push(cy);
+                            }
+                            app.show_guides = true;
+                        }
+                        if ui.button("Clear All Guides").clicked() {
+                            let pg = app.doc_mut().page_mut();
+                            pg.guides_v.clear();
+                            pg.guides_h.clear();
+                        }
+                    });
+                }
+                4 => {
+                    // Import / Export JSON tab
+                    ui.label(
+                        RichText::new("Export your FireCraft preferences as JSON or paste a saved JSON config to apply it globally.")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.add_space(4.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt("prefs_json_scroll")
+                        .max_height(160.0)
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::TextEdit::multiline(&mut app.prefs_import_json)
+                                    .font(egui::FontId::monospace(11.0))
+                                    .desired_rows(9)
+                                    .desired_width(f32::INFINITY)
+                                    .code_editor(),
+                            );
+                        });
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Refresh Snapshot").clicked() {
+                            app.prefs_import_json = app.export_preferences_json();
+                        }
+                        if ui.button("Copy JSON").clicked() {
+                            let json = app.export_preferences_json();
+                            app.prefs_import_json = json.clone();
+                            app.ctx.copy_text(json);
+                            app.status = "Copied preferences JSON to clipboard".to_string();
+                        }
+                        if ui.button("Import / Apply JSON").clicked() {
+                            let raw = app.prefs_import_json.clone();
+                            match app.import_preferences_json(&raw) {
+                                Ok(()) => {
+                                    app.status = "Applied imported preferences JSON".to_string();
+                                }
+                                Err(err) => {
+                                    app.status = format!("Preferences import failed: {err}");
                                 }
                             }
+                        }
+                    });
+                }
+                _ => {
+                    // General tab
+                    egui::Grid::new("prefs_grid")
+                        .num_columns(2)
+                        .spacing([12.0, 8.0])
+                        .show(ui, |ui| {
+                            ui.label("UI Theme:");
+                            egui::ComboBox::from_id_salt("prefs_theme_combo")
+                                .width(180.0)
+                                .selected_text(app.prefs_draft_theme.label())
+                                .show_ui(ui, |ui| {
+                                    for mode in [
+                                        crate::theme::ThemeMode::Dark,
+                                        crate::theme::ThemeMode::Light,
+                                        crate::theme::ThemeMode::System,
+                                        crate::theme::ThemeMode::Custom,
+                                    ] {
+                                        if ui
+                                            .selectable_label(
+                                                app.prefs_draft_theme == mode,
+                                                mode.label(),
+                                            )
+                                            .clicked()
+                                        {
+                                            app.prefs_draft_theme = mode;
+                                        }
+                                    }
+                                });
+                            ui.end_row();
                         });
-                    ui.end_row();
-                    ui.label("Grid Spacing:");
-                    ui.add(
-                        egui::DragValue::new(&mut app.prefs_draft_grid)
-                            .speed(1.0)
-                            .range(4.0..=256.0)
-                            .suffix(" px"),
+                    ui.add_space(6.0);
+                    ui.checkbox(
+                        &mut app.prefs_draft_align_canvas,
+                        "Align Selection Relative to Canvas",
                     );
-                    ui.end_row();
-                });
-            ui.add_space(6.0);
-            ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
-            ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
-            ui.checkbox(
-                &mut app.prefs_draft_snap_objects,
-                "Smart Guides (Snap to Objects)",
-            );
-            ui.checkbox(
-                &mut app.prefs_draft_align_canvas,
-                "Align Selection Relative to Canvas",
-            );
-            ui.add_space(4.0);
-            if ui.button("Customize Theme Colors…").clicked() {
-                app.show_custom_theme_dialog = true;
+                    ui.checkbox(&mut app.infinite_canvas, "Infinite Canvas (Show All)");
+                    ui.checkbox(&mut app.show_edges, "Show Selection Edges (Ctrl+H)");
+                    ui.checkbox(&mut app.show_tooltips, "Show Hover Tooltips");
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Customize Theme Colors…").clicked() {
+                            app.show_custom_theme_dialog = true;
+                        }
+                        if ui.button("Reset All Defaults").clicked() {
+                            app.reset_preferences_defaults();
+                        }
+                    });
+                }
             }
+
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Cancel").clicked() {
@@ -876,7 +1045,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "OK") {
                         app.set_theme(app.prefs_draft_theme);
-                        app.grid_size = app.prefs_draft_grid.clamp(4.0, 256.0);
+                        app.grid_size = app.prefs_draft_grid.clamp(2.0, 256.0);
                         app.snap_to_grid = app.prefs_draft_snap_grid;
                         app.snap_to_guides = app.prefs_draft_snap_guides;
                         app.snap_to_objects = app.prefs_draft_snap_objects;
