@@ -1447,6 +1447,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- record the measured AT-10 harness limits (5aad8069)
+- regenerate the changelog at the head (f62c0f31)
 - regenerate the changelog after the shortcut editor (22cd5f04)
 - regenerate the changelog at the current head (d1086eab)
 - regenerate the changelog after the undo fixes (d9f0c817)
@@ -1500,6 +1502,10 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: pin marquee selection (56fe0088)
+- **app**: pin group move through a real drag (6a970402)
+- **app**: pin inline text editing (89cc3049)
+- **app**: pin tool palette layout (0879bcf8)
 - **app**: round-trip rebound shortcuts through the snapshot (4e2d8f2b)
 - **app**: pin catalog verb and default uniqueness (9248b0b4)
 - **app**: pin the tool shortcut letters (109a717a)
