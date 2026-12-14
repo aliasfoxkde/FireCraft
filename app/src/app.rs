@@ -4227,41 +4227,39 @@ impl FireCraft {
                 }
             }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
-                // Cursor-local retouch: hold the brush and dab along the drag.
-                if self.bitmap_target_at(doc_pos) {
+                // Cursor-local retouch: hold the brush and dab along the drag using raw_doc_pos.
+                if self.bitmap_target_at(raw_doc_pos) {
                     self.push_undo(self.tool.name());
-                    self.retouch_at(doc_pos);
+                    self.retouch_at(raw_doc_pos);
                     self.drag = Some(Drag {
                         kind: DragKind::Paint,
-                        start: doc_pos,
-                        current: doc_pos,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
                         orig_bounds: None,
-                        path: vec![doc_pos],
+                        path: vec![raw_doc_pos],
                     });
                 } else {
-                    self.status = "Click a bitmap to retouch it".to_string();
+                    self.status =
+                        "No bitmap under cursor — click a bitmap (or Flatten to Bitmap) to retouch"
+                            .to_string();
                 }
             }
         }
     }
 
     fn bitmap_target_at(&self, pos: Vec2) -> bool {
-        self.doc()
-            .page()
-            .layers
-            .get(self.selected_layer)
-            .is_some_and(|layer| {
-                layer.visible
-                    && !layer.locked
-                    && layer.objects.iter().rev().any(|obj| {
-                        matches!(obj.kind, Shape::Bitmap { .. })
-                            && obj.bounds().is_some_and(|(lo, hi)| {
-                                pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
-                            })
-                            && !obj.locked
-                            && obj.visible
-                    })
-            })
+        self.doc().page().layers.iter().rev().any(|layer| {
+            layer.visible
+                && !layer.locked
+                && layer.objects.iter().rev().any(|obj| {
+                    matches!(obj.kind, Shape::Bitmap { .. })
+                        && obj.bounds().is_some_and(|(lo, hi)| {
+                            pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
+                        })
+                        && !obj.locked
+                        && obj.visible
+                })
+        })
     }
 
     /// Weighted average colour of the bitmap under `doc_pos`, used by Smudge.
@@ -4364,22 +4362,26 @@ impl FireCraft {
         let feather = self.eraser_feather.clamp(0.0, 1.0);
         let shape = self.eraser_shape;
         let tool = self.tool;
-        let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
-        let Some(layer_ref) = page.layers.get_mut(layer) else {
-            return false;
-        };
-        if !layer_ref.visible || layer_ref.locked {
-            return false;
-        }
-        let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
-            matches!(obj.kind, Shape::Bitmap { .. })
-                && obj.bounds().is_some_and(|(lo, hi)| {
-                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+        let Some(obj) = page
+            .layers
+            .iter_mut()
+            .rev()
+            .filter(|layer| layer.visible && !layer.locked)
+            .find_map(|layer| {
+                layer.objects.iter_mut().rev().find(|obj| {
+                    matches!(obj.kind, Shape::Bitmap { .. })
+                        && obj.bounds().is_some_and(|(lo, hi)| {
+                            doc_pos.x >= lo.x
+                                && doc_pos.x <= hi.x
+                                && doc_pos.y >= lo.y
+                                && doc_pos.y <= hi.y
+                        })
+                        && !obj.locked
+                        && obj.visible
                 })
-                && !obj.locked
-                && obj.visible
-        }) else {
+            })
+        else {
             return false;
         };
         let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
@@ -4400,14 +4402,41 @@ impl FireCraft {
         let center_y = (doc_pos.y - at.y) * px_per_doc_y;
         let radius_x = (radius * px_per_doc_x).ceil() as isize;
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let y_min = (center_y.floor() as isize - radius_y).max(0);
+        let y_max = (center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1);
+        let x_min = (center_x.floor() as isize - radius_x).max(0);
+        let x_max = (center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1);
+        if y_min > y_max || x_min > x_max {
+            return false;
+        }
+        // Snapshot the source pixels in the padded neighborhood so Blur/Sharpen never read
+        // already-mutated neighbors (which caused diagonal smearing and sharpen ringing).
+        let k_rad: isize = if tool == Tool::Blur { 2 } else { 1 };
+        let snap_y0 = (y_min - k_rad).max(0) as usize;
+        let snap_y1 = (y_max + k_rad).min(pixel_h as isize - 1) as usize;
+        let snap_x0 = (x_min - k_rad).max(0) as usize;
+        let snap_x1 = (x_max + k_rad).min(pixel_w as isize - 1) as usize;
+        let snap_w = snap_x1 - snap_x0 + 1;
+        let snap_h = snap_y1 - snap_y0 + 1;
+        let mut src_patch = vec![0u8; snap_w * snap_h * 4];
+        for sy in 0..snap_h {
+            let row_src = ((snap_y0 + sy) * pixel_w + snap_x0) * 4;
+            let row_dst = sy * snap_w * 4;
+            let len = snap_w * 4;
+            if row_src + len <= pixels.len() {
+                src_patch[row_dst..row_dst + len].copy_from_slice(&pixels[row_src..row_src + len]);
+            }
+        }
+        let sample_snap = |nx: isize, ny: isize, channel: usize| -> f32 {
+            let cx = nx.clamp(snap_x0 as isize, snap_x1 as isize) as usize - snap_x0;
+            let cy = ny.clamp(snap_y0 as isize, snap_y1 as isize) as usize - snap_y0;
+            src_patch[(cy * snap_w + cx) * 4 + channel] as f32
+        };
+
         let mut changed = false;
         let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
-        for y in (center_y.floor() as isize - radius_y).max(0)
-            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
-        {
-            for x in (center_x.floor() as isize - radius_x).max(0)
-                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
-            {
+        for y in y_min..=y_max {
+            for x in x_min..=x_max {
                 let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
                 let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
                 let distance = match shape {
@@ -4424,41 +4453,49 @@ impl FireCraft {
                     let t =
                         ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
                     1.0 - t * t * (3.0 - 2.0 * t)
-                } * 0.5;
+                } * 0.6;
                 if strength <= 0.0 {
                     continue;
                 }
                 let index = y as usize * pixel_w + x as usize;
                 let mut average = [0.0_f32; 3];
-                for (channel, slot) in average.iter_mut().enumerate() {
-                    let mut sum = 0.0_f32;
-                    let mut count = 0.0_f32;
-                    for ny in (y - 1)..=(y + 1) {
-                        for nx in (x - 1)..=(x + 1) {
-                            let cx = nx.clamp(0, pixel_w as isize - 1) as usize;
-                            let cy = ny.clamp(0, pixel_h as isize - 1) as usize;
-                            let ni = (cy * pixel_w + cx) * 4 + channel;
-                            sum += pixels.get(ni).copied().unwrap_or(0) as f32;
-                            count += 1.0;
+                if matches!(tool, Tool::Blur | Tool::Sharpen) {
+                    for (channel, slot) in average.iter_mut().enumerate() {
+                        let mut sum = 0.0_f32;
+                        let mut wsum = 0.0_f32;
+                        for dy_k in -k_rad..=k_rad {
+                            for dx_k in -k_rad..=k_rad {
+                                let w = if k_rad == 2 {
+                                    // 5×5 Gaussian-like weight
+                                    let d2 = (dx_k * dx_k + dy_k * dy_k) as f32;
+                                    (-d2 / 4.5).exp()
+                                } else {
+                                    1.0
+                                };
+                                sum += sample_snap(x + dx_k, y + dy_k, channel) * w;
+                                wsum += w;
+                            }
                         }
+                        *slot = sum / wsum.max(1e-6);
                     }
-                    *slot = sum / count.max(1.0);
                 }
                 for (channel, average_value) in average.iter().enumerate() {
                     let idx = index * 4 + channel;
-                    let base = pixels.get(idx).copied().unwrap_or(0) as f32;
+                    let base = sample_snap(x, y, channel);
                     let target = match tool {
                         Tool::Blur => *average_value,
-                        Tool::Sharpen => base + (base - *average_value) * 1.5,
+                        Tool::Sharpen => base + (base - *average_value) * 1.4,
                         Tool::Dodge => base * 1.15,
                         Tool::Burn => base * 0.85,
                         _ => base,
                     };
-                    let blended = base + (target - base) * strength;
-                    if let Some(slot) = pixels.get_mut(idx) {
-                        *slot = blended.clamp(0.0, 255.0) as u8;
+                    let blended = (base + (target - base) * strength).clamp(0.0, 255.0) as u8;
+                    if let Some(slot) = pixels.get_mut(idx)
+                        && *slot != blended
+                    {
+                        *slot = blended;
+                        changed = true;
                     }
-                    changed = true;
                 }
             }
         }
@@ -5856,24 +5893,8 @@ impl FireCraft {
                 self.select_single(Some(index));
                 self.status = format!("{} created", self.tool.name());
             }
-            DragKind::Paint
-                if drag.path.len() >= 2
-                    && !matches!(
-                        self.tool,
-                        Tool::Eraser
-                            | Tool::Brush
-                            | Tool::Pencil
-                            | Tool::Stamp
-                            | Tool::ReshapeArea
-                            | Tool::PathScrubberAdd
-                            | Tool::PathScrubberSub
-                    ) =>
-            {
-                let (stroke, width) = if self.tool == Tool::Freeform {
-                    (self.stroke, 1.0)
-                } else {
-                    (self.fill, self.brush_size.max(1.0))
-                };
+            DragKind::Paint if drag.path.len() >= 2 && self.tool == Tool::Freeform => {
+                let (stroke, width) = (self.stroke, 1.0);
                 let handle_count = drag.path.len();
                 let mut obj = Obj::new(
                     Shape::Path {
@@ -5887,11 +5908,7 @@ impl FireCraft {
                 obj.width = width;
                 let index = self.push_object(obj);
                 self.selected = Some(index);
-                self.status = if self.tool == Tool::Freeform {
-                    "Freeform vector path created".to_string()
-                } else {
-                    "Brush stroke added".to_string()
-                };
+                self.status = "Freeform vector path created".to_string();
             }
             DragKind::KnifeCut => {
                 if (doc_pos - drag.start).length() >= 4.0 {

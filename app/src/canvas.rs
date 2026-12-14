@@ -793,49 +793,79 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 }
             }
-            DragKind::Paint if drag.path.len() > 1 => {
-                let pts: Vec<Pos2> = drag
-                    .path
-                    .iter()
-                    .map(|p| to_screen(origin, zoom, *p))
-                    .collect();
-                if app.tool == Tool::Eraser {
-                    let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
-                    painter.add(egui::Shape::line(
-                        pts,
-                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
-                    ));
+            DragKind::Paint if !drag.path.is_empty() => {
+                if matches!(
+                    app.tool,
+                    Tool::Blur
+                        | Tool::Sharpen
+                        | Tool::Dodge
+                        | Tool::Burn
+                        | Tool::Smudge
+                        | Tool::Stamp
+                        | Tool::ReshapeArea
+                        | Tool::PathScrubberAdd
+                        | Tool::PathScrubberSub
+                ) {
+                    // Retouch & path-sculpt tools mutate live under the cursor — draw only
+                    // the brush footprint ring, never a painted line overlay.
                     if let Some(cur) = drag.path.last() {
                         let c = to_screen(origin, zoom, *cur);
-                        let r = (app.brush_size * 0.5 * zoom).max(2.0);
-                        match app.eraser_shape {
-                            crate::app::BrushShape::Round => {
-                                painter.circle_stroke(
-                                    c,
-                                    r,
-                                    Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
-                                );
-                            }
-                            crate::app::BrushShape::Square => {
-                                painter.rect_stroke(
-                                    Rect::from_center_size(c, Vec2::splat(r * 2.0)),
-                                    0.0,
-                                    Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
-                                    egui::StrokeKind::Middle,
-                                );
+                        let r = (app.brush_size * 0.5 * zoom).max(3.0);
+                        painter.circle_stroke(
+                            c,
+                            r + 0.8,
+                            Stroke::new(1.5, Color32::from_rgba_unmultiplied(15, 23, 42, 210)),
+                        );
+                        painter.circle_stroke(c, r, Stroke::new(1.0, Color32::WHITE));
+                    }
+                } else if drag.path.len() > 1 {
+                    let pts: Vec<Pos2> = drag
+                        .path
+                        .iter()
+                        .map(|p| to_screen(origin, zoom, *p))
+                        .collect();
+                    if app.tool == Tool::Eraser {
+                        let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
+                        painter.add(egui::Shape::line(
+                            pts,
+                            Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
+                        ));
+                        if let Some(cur) = drag.path.last() {
+                            let c = to_screen(origin, zoom, *cur);
+                            let r = (app.brush_size * 0.5 * zoom).max(2.0);
+                            match app.eraser_shape {
+                                crate::app::BrushShape::Round => {
+                                    painter.circle_stroke(
+                                        c,
+                                        r,
+                                        Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
+                                    );
+                                }
+                                crate::app::BrushShape::Square => {
+                                    painter.rect_stroke(
+                                        Rect::from_center_size(c, Vec2::splat(r * 2.0)),
+                                        0.0,
+                                        Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
+                                        egui::StrokeKind::Middle,
+                                    );
+                                }
                             }
                         }
+                    } else if matches!(app.tool, Tool::Brush | Tool::Pencil | Tool::Freeform) {
+                        let preview_color = if app.tool == Tool::Brush {
+                            app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
+                        } else if app.tool == Tool::Freeform {
+                            app.stroke
+                        } else {
+                            app.fill
+                        };
+                        let stroke_w = if app.tool == Tool::Freeform {
+                            1.5
+                        } else {
+                            (app.brush_size * zoom).max(1.0)
+                        };
+                        painter.add(egui::Shape::line(pts, Stroke::new(stroke_w, preview_color)));
                     }
-                } else {
-                    let preview_color = if app.tool == Tool::Brush {
-                        app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
-                    } else {
-                        app.fill
-                    };
-                    painter.add(egui::Shape::line(
-                        pts,
-                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
-                    ));
                 }
             }
             DragKind::KnifeCut => {

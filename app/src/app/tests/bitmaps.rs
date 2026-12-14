@@ -647,3 +647,84 @@ fn run_bitmap_filter_pushes_undo_on_bitmap() {
     };
     assert_eq!(restored, pixels);
 }
+
+#[test]
+fn blur_and_sharpen_retouch_pixels_without_creating_vector_lines() {
+    let mut app = FireCraft::new(None);
+    // 20×20 bitmap: left half black (0), right half white (255).
+    let mut pixels = vec![0u8; 20 * 20 * 4];
+    for y in 0..20 {
+        for x in 0..20 {
+            let v = if x < 10 { 0 } else { 255 };
+            let i = (y * 20 + x) * 4;
+            pixels[i] = v;
+            pixels[i + 1] = v;
+            pixels[i + 2] = v;
+            pixels[i + 3] = 255;
+        }
+    }
+    let idx = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::new(20.0, 20.0),
+            pixel_size: Vec2::new(20.0, 20.0),
+        },
+        None,
+        None,
+    ));
+    let before_count = app.doc().total_objects_on_page();
+    app.brush_size = 8.0;
+
+    // Drag Blur across the black/white seam.
+    app.set_tool(Tool::Blur);
+    app.on_pointer_down(
+        Vec2::new(10.0, 6.0),
+        Vec2::new(10.0, 6.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(10.0, 14.0), false);
+    app.on_pointer_up(Vec2::new(10.0, 14.0), false);
+
+    assert_eq!(
+        app.doc().total_objects_on_page(),
+        before_count,
+        "Blur drag must NOT create a vector Path line on release"
+    );
+    let seam_left_after_blur = match &app.doc().page().layers[0].objects[idx].kind {
+        Shape::Bitmap { pixels, .. } => pixels[(10 * 20 + 9) * 4],
+        _ => panic!("expected bitmap"),
+    };
+    assert!(
+        seam_left_after_blur > 20,
+        "Blur should soften the black pixel at the seam (got {seam_left_after_blur})"
+    );
+
+    // Now drag Sharpen across the softened seam — contrast should increase without adding a line.
+    app.set_tool(Tool::Sharpen);
+    app.on_pointer_down(
+        Vec2::new(10.0, 6.0),
+        Vec2::new(10.0, 6.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(10.0, 14.0), false);
+    app.on_pointer_up(Vec2::new(10.0, 14.0), false);
+
+    assert_eq!(
+        app.doc().total_objects_on_page(),
+        before_count,
+        "Sharpen drag must NOT create a vector Path line on release"
+    );
+    let seam_left_after_sharpen = match &app.doc().page().layers[0].objects[idx].kind {
+        Shape::Bitmap { pixels, .. } => pixels[(10 * 20 + 9) * 4],
+        _ => panic!("expected bitmap"),
+    };
+    assert!(
+        seam_left_after_sharpen < seam_left_after_blur,
+        "Sharpen should darken the darker side of the softened edge ({seam_left_after_sharpen} < {seam_left_after_blur})"
+    );
+}
