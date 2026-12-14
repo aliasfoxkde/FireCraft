@@ -63,6 +63,79 @@ pub(super) fn draw_grid(
     draw_lines(major_step, major_line, None);
 }
 
+pub(super) fn smart_guide_intersections(lines: &[(Vec2, Vec2)]) -> Vec<Vec2> {
+    let mut xs: Vec<f32> = Vec::new();
+    let mut ys: Vec<f32> = Vec::new();
+    for &(a, b) in lines {
+        if (a.x - b.x).abs() < 0.01 {
+            if !xs.iter().any(|&x| (x - a.x).abs() < 0.01) {
+                xs.push(a.x);
+            }
+        } else if (a.y - b.y).abs() < 0.01 && !ys.iter().any(|&y| (y - a.y).abs() < 0.01) {
+            ys.push(a.y);
+        }
+    }
+    let mut pts = Vec::with_capacity(xs.len() * ys.len());
+    for &x in &xs {
+        for &y in &ys {
+            pts.push(Vec2::new(x, y));
+        }
+    }
+    pts
+}
+
+pub(super) fn draw_smart_guides(
+    painter: &Painter,
+    rect: Rect,
+    origin: Vec2,
+    zoom: f32,
+    app: &FireCraft,
+) {
+    if app.smart_guides_lines.is_empty() {
+        return;
+    }
+    let clip = painter.with_clip_rect(rect);
+    let guide_color = Color32::from_rgb(255, 56, 152);
+    let guide_stroke = Stroke::new(1.2, guide_color);
+    let halo_stroke = Stroke::new(2.4, Color32::from_rgba_unmultiplied(255, 255, 255, 140));
+    let page = app.doc().page();
+    let center = Vec2::new(page.width * 0.5, page.height * 0.5);
+
+    for &(a, b) in &app.smart_guides_lines {
+        let sa = to_screen(origin, zoom, a);
+        let sb = to_screen(origin, zoom, b);
+        clip.line_segment([sa, sb], guide_stroke);
+    }
+
+    let mut crosshairs = smart_guide_intersections(&app.smart_guides_lines);
+    // If only one axis snapped to the exact canvas midpoint, still show a
+    // subtle crosshair marker at the canvas center along that axis.
+    if crosshairs.is_empty() {
+        for &(a, b) in &app.smart_guides_lines {
+            if (a.x - b.x).abs() < 0.01 && (a.x - center.x).abs() < 0.5 {
+                crosshairs.push(center);
+                break;
+            }
+            if (a.y - b.y).abs() < 0.01 && (a.y - center.y).abs() < 0.5 {
+                crosshairs.push(center);
+                break;
+            }
+        }
+    }
+
+    for pt in crosshairs {
+        let c = to_screen(origin, zoom, pt);
+        let arm = 9.0;
+        let ring = 4.5;
+        clip.line_segment([pos2(c.x - arm, c.y), pos2(c.x + arm, c.y)], halo_stroke);
+        clip.line_segment([pos2(c.x, c.y - arm), pos2(c.x, c.y + arm)], halo_stroke);
+        clip.circle_stroke(c, ring, halo_stroke);
+        clip.line_segment([pos2(c.x - arm, c.y), pos2(c.x + arm, c.y)], guide_stroke);
+        clip.line_segment([pos2(c.x, c.y - arm), pos2(c.x, c.y + arm)], guide_stroke);
+        clip.circle_stroke(c, ring, guide_stroke);
+    }
+}
+
 pub(super) fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
     let stroke = Stroke::new(1.0, app.palette.guide);
     for &gy in &app.doc().page().guides_h {

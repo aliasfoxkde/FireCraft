@@ -169,6 +169,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     if app.show_guides && app.view_mode == CanvasViewMode::Original {
         draw_guides(&painter, content_rect, origin, zoom, app);
     }
+    if app.view_mode == CanvasViewMode::Original && !app.smart_guides_lines.is_empty() {
+        draw_smart_guides(&painter, content_rect, origin, zoom, app);
+    }
     for (vp_rect, badge_label) in &badges {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }

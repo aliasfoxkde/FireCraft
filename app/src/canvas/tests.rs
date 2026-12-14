@@ -918,3 +918,15 @@ fn grid_steps_adds_subdivisions_and_pixel_grid_when_zoomed_in() {
     // At 1600% zoom: major=20, subdivision=10 (draws 310 between 300 and 320), plus 1px pixel grid.
     assert_eq!(grid_steps(20.0, 16.0), (20.0, Some(10.0), true));
 }
+
+#[test]
+fn smart_guide_intersections_finds_center_crosshair() {
+    let lines = vec![
+        (Vec2::new(400.0, 0.0), Vec2::new(400.0, 600.0)),
+        (Vec2::new(0.0, 300.0), Vec2::new(800.0, 300.0)),
+    ];
+    assert_eq!(
+        smart_guide_intersections(&lines),
+        vec![Vec2::new(400.0, 300.0)]
+    );
+}
