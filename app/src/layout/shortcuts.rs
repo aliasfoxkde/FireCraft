@@ -169,6 +169,7 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_commands_dialog = false;
         app.show_mcp_dialog = false;
         app.show_about_dialog = false;
+        app.show_support_ticket_dialog = false;
         app.show_update_dialog = false;
         app.show_quit_confirm = false;
         app.pending_close_tab = None;

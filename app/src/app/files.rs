@@ -233,6 +233,10 @@ impl FireCraft {
             }
             Err(e) => {
                 self.status = format!("Could not open: {e}");
+                self.queue_detected_issue(
+                    "File open failed",
+                    format!("Could not open {}: {e}", path.display()),
+                );
                 Err(e)
             }
         }
@@ -263,6 +267,10 @@ impl FireCraft {
             }
             Err(e) => {
                 self.status = format!("Could not revert: {e}");
+                self.queue_detected_issue(
+                    "Document revert failed",
+                    format!("Could not revert {}: {e}", path.display()),
+                );
             }
         }
     }

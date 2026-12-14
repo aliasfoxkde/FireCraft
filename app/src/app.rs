@@ -560,6 +560,27 @@ pub enum BrushShape {
     Square,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SupportTicketDraft {
+    pub id: u64,
+    pub category: String,
+    pub summary: String,
+    pub steps: String,
+    pub expected: String,
+    pub actual: String,
+    pub auto_detected: bool,
+    pub selected_for_submit: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AppNotification {
+    pub id: u64,
+    pub title: String,
+    pub detail: String,
+    pub unread: bool,
+    pub ticket_id: Option<u64>,
+}
+
 pub struct FireCraft {
     pub ctx: Context,
     /// Document I/O boundary; defaults to `FormatFileService` (real disk I/O).
@@ -779,6 +800,11 @@ pub struct FireCraft {
     pub show_find_replace: bool,
     pub show_commands_dialog: bool,
     pub show_about_dialog: bool,
+    pub show_support_ticket_dialog: bool,
+    pub ticket_queue: Vec<SupportTicketDraft>,
+    pub editing_ticket_id: Option<u64>,
+    pub notifications: Vec<AppNotification>,
+    pub next_support_id: u64,
     pub show_update_dialog: bool,
     pub pending_close_tab: Option<usize>,
     /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
@@ -1066,6 +1092,11 @@ impl FireCraft {
             show_find_replace: false,
             show_commands_dialog: false,
             show_about_dialog: false,
+            show_support_ticket_dialog: false,
+            ticket_queue: Vec::new(),
+            editing_ticket_id: None,
+            notifications: Vec::new(),
+            next_support_id: 1,
             show_update_dialog: false,
             pending_close_tab: None,
             pending_close_tabs: Vec::new(),
@@ -7684,6 +7715,119 @@ impl FireCraft {
                 let _ = w.open_with_url_and_target(url, "_blank");
             }
         }
+    }
+
+    /// Queue an automatically detected application issue as a support-ticket draft
+    /// and add an unread notification linked to it. Deduplicates identical summaries
+    /// already waiting in the queue so repeated failures never spam the user.
+    pub fn queue_detected_issue(
+        &mut self,
+        summary: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> u64 {
+        let summary = summary.into();
+        let detail = detail.into();
+        if let Some(existing) = self
+            .ticket_queue
+            .iter()
+            .find(|t| t.auto_detected && t.summary == summary)
+        {
+            return existing.id;
+        }
+        let ticket_id = self.next_support_id;
+        self.next_support_id = self.next_support_id.saturating_add(1);
+        self.ticket_queue.push(SupportTicketDraft {
+            id: ticket_id,
+            category: "Auto-Detected Issue".to_string(),
+            summary: summary.clone(),
+            steps: "Detected automatically by FireCraft during runtime.".to_string(),
+            expected: "Operation should succeed without error.".to_string(),
+            actual: detail.clone(),
+            auto_detected: true,
+            selected_for_submit: true,
+        });
+        let notif_id = self.next_support_id;
+        self.next_support_id = self.next_support_id.saturating_add(1);
+        self.notifications.insert(
+            0,
+            AppNotification {
+                id: notif_id,
+                title: format!("Issue queued: {summary}"),
+                detail,
+                unread: true,
+                ticket_id: Some(ticket_id),
+            },
+        );
+        ticket_id
+    }
+
+    pub fn save_ticket_draft(
+        &mut self,
+        category: String,
+        summary: String,
+        steps: String,
+        expected: String,
+        actual: String,
+    ) -> u64 {
+        if let Some(edit_id) = self.editing_ticket_id
+            && let Some(existing) = self.ticket_queue.iter_mut().find(|t| t.id == edit_id)
+        {
+            existing.category = category;
+            existing.summary = summary;
+            existing.steps = steps;
+            existing.expected = expected;
+            existing.actual = actual;
+            self.editing_ticket_id = None;
+            return edit_id;
+        }
+        let id = self.next_support_id;
+        self.next_support_id = self.next_support_id.saturating_add(1);
+        self.ticket_queue.push(SupportTicketDraft {
+            id,
+            category,
+            summary,
+            steps,
+            expected,
+            actual,
+            auto_detected: false,
+            selected_for_submit: true,
+        });
+        id
+    }
+
+    pub fn unread_notification_count(&self) -> usize {
+        self.notifications.iter().filter(|n| n.unread).count()
+    }
+
+    pub fn mark_all_notifications_read(&mut self) {
+        for n in &mut self.notifications {
+            n.unread = false;
+        }
+    }
+
+    pub fn clear_notifications(&mut self) {
+        self.notifications.clear();
+    }
+
+    pub fn build_github_issue_url(title: &str, body: &str) -> String {
+        fn encode_component(s: &str) -> String {
+            let mut out = String::with_capacity(s.len());
+            for b in s.bytes() {
+                if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+                    out.push(b as char);
+                } else if b == b' ' {
+                    out.push_str("%20");
+                } else {
+                    out.push_str(&format!("%{b:02X}"));
+                }
+            }
+            out
+        }
+        format!(
+            "https://github.com/aliasfoxkde/FireCraft/issues/new?title={}&body={}",
+            encode_component(title),
+            encode_component(body),
+        )
     }
 
     pub fn trigger_pwa_install(&mut self) {

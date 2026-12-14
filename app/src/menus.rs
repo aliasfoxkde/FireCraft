@@ -732,66 +732,307 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         }
         app.show_file_info = open;
     }
-    let ticket_id = egui::Id::unique("support_ticket_popup");
-    let mut show_ticket = ui
-        .ctx()
-        .data(|d| d.get_temp::<bool>(ticket_id).unwrap_or(false));
+    let mut show_ticket = app.show_support_ticket_dialog;
     if show_ticket {
-        egui::Window::new("Support Ticket")
+        let os = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+        let build = crate::product_copy::display_version();
+        let window = format!(
+            "{:.0}x{:.0}",
+            ui.ctx().content_rect().width(),
+            ui.ctx().content_rect().height()
+        );
+        let cat_id = egui::Id::unique("ticket_category");
+        let mut category = ui
+            .ctx()
+            .data(|d| d.get_temp::<String>(cat_id))
+            .unwrap_or_else(|| "Bug".to_string());
+        let ctx_clone = app.ctx.clone();
+        egui::Window::new("Support Ticket Manager")
             .open(&mut show_ticket)
             .collapsible(false)
             .resizable(true)
-            .default_width(520.0)
+            .default_width(560.0)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .show(&app.ctx, |ui| {
-                ui.label(
-                    egui::RichText::new(
-                        "Describe the issue, then copy the ticket into a new issue.",
-                    )
-                    .small()
-                    .color(app.palette.text_dim),
-                );
-                ui.separator();
+            .show(&ctx_clone, |ui| {
+                let p = app.palette;
+                // Automated AI Triage & Review notice
+                egui::Frame::new()
+                    .fill(p.well)
+                    .stroke(Stroke::new(1.0, p.accent.gamma_multiply(0.55)))
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new("Automated AI Triage & Review")
+                                .small()
+                                .strong()
+                                .color(p.accent),
+                        );
+                        ui.label(
+                            egui::RichText::new(
+                                "Submitted tickets are automatically reviewed and triaged by AI. Qualifying fixes and enhancements are drafted into a pull request and deployed to a staging preview for human review and validation — lowering the barrier to improving FireCraft while maintaining strict quality standards.",
+                            )
+                            .small()
+                            .color(p.text_dim),
+                        );
+                    });
+                ui.add_space(6.0);
+
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(if app.editing_ticket_id.is_some() {
+                            "Editing Queued Draft"
+                        } else {
+                            "New Ticket"
+                        })
+                        .strong(),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        egui::ComboBox::from_id_salt("ticket_category_combo")
+                            .width(140.0)
+                            .selected_text(&category)
+                            .show_ui(ui, |ui| {
+                                for opt in ["Bug", "Feature", "Auto-Detected Issue"] {
+                                    ui.selectable_value(&mut category, opt.to_string(), opt);
+                                }
+                            });
+                        ui.label(egui::RichText::new("Type:").small().color(p.text_dim));
+                    });
+                });
+                ui.ctx().data_mut(|d| d.insert_temp(cat_id, category.clone()));
+
                 let summary = ticket_field(ui, "ticket_summary", "Summary", false);
                 let steps = ticket_field(ui, "ticket_steps", "Steps to reproduce", true);
                 let expected = ticket_field(ui, "ticket_expected", "Expected result", true);
                 let actual = ticket_field(ui, "ticket_actual", "Actual result", true);
-                ui.separator();
-                let os = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
-                let build = crate::product_copy::display_version();
-                let window = format!(
-                    "{:.0}x{:.0}",
-                    ui.ctx().content_rect().width(),
-                    ui.ctx().content_rect().height()
-                );
+
                 ui.label(
                     egui::RichText::new(format!(
-                        "Environment: {os} - build {build} - window {window}"
+                        "Environment: {os} · build {build} · window {window} · preset {}",
+                        app.workspace_preset
                     ))
                     .small()
-                    .color(app.palette.text_dim),
+                    .color(p.text_dim),
                 );
-                ui.add_space(6.0);
+                ui.add_space(4.0);
+
+                let clear_composer = |ctx: &egui::Context| {
+                    ctx.data_mut(|d| {
+                        for k in [
+                            "ticket_summary",
+                            "ticket_steps",
+                            "ticket_expected",
+                            "ticket_actual",
+                        ] {
+                            d.insert_temp(egui::Id::unique(k), String::new());
+                        }
+                    });
+                };
+
                 ui.horizontal(|ui| {
-                    if ui.button("Copy Ticket").clicked() {
+                    let has_summary = !summary.trim().is_empty();
+                    if ui
+                        .add_enabled(has_summary, egui::Button::new("Submit Now"))
+                        .on_hover_text("Open a pre-filled GitHub Issue immediately")
+                        .clicked()
+                    {
+                        let body = format_support_ticket(
+                            &summary, &steps, &expected, &actual, &build, &os, &window,
+                        );
+                        let title = format!("[{category}] {}", summary.trim());
+                        let url = FireCraft::build_github_issue_url(&title, &body);
+                        app.ctx.copy_text(body);
+                        app.open_external_url(&url);
+                        if let Some(edit_id) = app.editing_ticket_id.take() {
+                            app.ticket_queue.retain(|t| t.id != edit_id);
+                        }
+                        clear_composer(ui.ctx());
+                        app.status = "Opened pre-filled GitHub Issue (markdown copied)".to_string();
+                    }
+                    if ui
+                        .add_enabled(
+                            has_summary,
+                            egui::Button::new(if app.editing_ticket_id.is_some() {
+                                "Update Draft"
+                            } else {
+                                "Save to Drafts / Queue"
+                            }),
+                        )
+                        .on_hover_text("Save this ticket to the queue to refine or batch-submit later")
+                        .clicked()
+                    {
+                        app.save_ticket_draft(
+                            category.clone(),
+                            summary.trim().to_string(),
+                            steps.clone(),
+                            expected.clone(),
+                            actual.clone(),
+                        );
+                        clear_composer(ui.ctx());
+                        app.status = format!(
+                            "Saved ticket to queue ({} queued)",
+                            app.ticket_queue.len()
+                        );
+                    }
+                    if ui.button("Copy Markdown").clicked() {
                         let ticket = format_support_ticket(
                             &summary, &steps, &expected, &actual, &build, &os, &window,
                         );
                         app.ctx.copy_text(ticket);
-                        app.status = "Support ticket copied to the clipboard".to_string();
+                        app.status = "Support ticket copied to clipboard".to_string();
                     }
-                    ui.hyperlink_to(
-                        "Open the issue tracker",
-                        "https://github.com/aliasfoxkde/FireCraft/issues/new",
-                    );
+                    if app.editing_ticket_id.is_some() && ui.button("Cancel Edit").clicked() {
+                        app.editing_ticket_id = None;
+                        clear_composer(ui.ctx());
+                    }
                 });
-                ui.label(
-                    egui::RichText::new("Attach a screenshot of the issue when possible.")
+
+                ui.separator();
+                let selected_count = app
+                    .ticket_queue
+                    .iter()
+                    .filter(|t| t.selected_for_submit)
+                    .count();
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Queued Drafts & Auto-Detected Issues ({})",
+                            app.ticket_queue.len()
+                        ))
                         .small()
-                        .color(app.palette.text_dim),
-                );
+                        .strong(),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add_enabled(
+                                selected_count > 0,
+                                egui::Button::new(format!(
+                                    "Submit Selected ({selected_count})"
+                                ))
+                                .small(),
+                            )
+                            .on_hover_text(
+                                "Submits each selected ticket as its own separate GitHub Issue",
+                            )
+                            .clicked()
+                        {
+                            let to_submit: Vec<crate::app::SupportTicketDraft> = app
+                                .ticket_queue
+                                .iter()
+                                .filter(|t| t.selected_for_submit)
+                                .cloned()
+                                .collect();
+                            for item in &to_submit {
+                                let body = format_support_ticket(
+                                    &item.summary,
+                                    &item.steps,
+                                    &item.expected,
+                                    &item.actual,
+                                    &build,
+                                    &os,
+                                    &window,
+                                );
+                                let title = format!("[{}] {}", item.category, item.summary);
+                                let url = FireCraft::build_github_issue_url(&title, &body);
+                                app.open_external_url(&url);
+                            }
+                            let submitted_ids: Vec<u64> = to_submit.iter().map(|t| t.id).collect();
+                            app.ticket_queue
+                                .retain(|t| !submitted_ids.contains(&t.id));
+                            for n in &mut app.notifications {
+                                if n.ticket_id.is_some_and(|id| submitted_ids.contains(&id)) {
+                                    n.unread = false;
+                                }
+                            }
+                            app.status = format!(
+                                "Submitted {} separate support ticket(s)",
+                                submitted_ids.len()
+                            );
+                        }
+                    });
+                });
+
+                if app.ticket_queue.is_empty() {
+                    ui.label(
+                        egui::RichText::new(
+                            "No queued tickets yet. Save drafts here or submit immediately — auto-detected issues also appear in this queue.",
+                        )
+                        .small()
+                        .color(p.text_dim),
+                    );
+                } else {
+                    let mut load_draft: Option<crate::app::SupportTicketDraft> = None;
+                    let mut submit_single: Option<u64> = None;
+                    let mut remove_id: Option<u64> = None;
+                    egui::ScrollArea::vertical()
+                        .id_salt("support_ticket_queue_scroll")
+                        .max_height(145.0)
+                        .show(ui, |ui| {
+                            for item in &mut app.ticket_queue {
+                                ui.horizontal(|ui| {
+                                    ui.checkbox(&mut item.selected_for_submit, "");
+                                    if item.auto_detected {
+                                        ui.label(
+                                            egui::RichText::new("[Auto]")
+                                                .small()
+                                                .strong()
+                                                .color(p.accent),
+                                        );
+                                    }
+                                    ui.label(egui::RichText::new(&item.summary).small());
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if ui.small_button("×").on_hover_text("Delete draft").clicked() {
+                                                remove_id = Some(item.id);
+                                            }
+                                            if ui.small_button("Submit").clicked() {
+                                                submit_single = Some(item.id);
+                                            }
+                                            if ui.small_button("Edit").clicked() {
+                                                load_draft = Some(item.clone());
+                                            }
+                                        },
+                                    );
+                                });
+                            }
+                        });
+                    if let Some(d) = load_draft {
+                        app.editing_ticket_id = Some(d.id);
+                        ui.ctx().data_mut(|mem| {
+                            mem.insert_temp(cat_id, d.category);
+                            mem.insert_temp(egui::Id::unique("ticket_summary"), d.summary);
+                            mem.insert_temp(egui::Id::unique("ticket_steps"), d.steps);
+                            mem.insert_temp(egui::Id::unique("ticket_expected"), d.expected);
+                            mem.insert_temp(egui::Id::unique("ticket_actual"), d.actual);
+                        });
+                    }
+                    if let Some(sid) = submit_single
+                        && let Some(item) = app.ticket_queue.iter().find(|t| t.id == sid).cloned()
+                    {
+                        let body = format_support_ticket(
+                            &item.summary,
+                            &item.steps,
+                            &item.expected,
+                            &item.actual,
+                            &build,
+                            &os,
+                            &window,
+                        );
+                        let title = format!("[{}] {}", item.category, item.summary);
+                        let url = FireCraft::build_github_issue_url(&title, &body);
+                        app.open_external_url(&url);
+                        app.ticket_queue.retain(|t| t.id != sid);
+                        app.status = format!("Submitted ticket: {}", item.summary);
+                    }
+                    if let Some(rid) = remove_id {
+                        app.ticket_queue.retain(|t| t.id != rid);
+                        if app.editing_ticket_id == Some(rid) {
+                            app.editing_ticket_id = None;
+                        }
+                    }
+                }
             });
-        ui.ctx().data_mut(|d| d.insert_temp(ticket_id, show_ticket));
+        app.show_support_ticket_dialog = show_ticket;
     }
     if app.show_save_workspace_dialog {
         let mut open = app.show_save_workspace_dialog;
@@ -1016,14 +1257,6 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
         if !compact_header {
             ui.separator();
-            if ui
-                .add(egui::Button::new(egui::RichText::new("?").strong()).small())
-                .on_hover_text("Report an issue / create a support ticket")
-                .clicked()
-            {
-                ui.ctx()
-                    .data_mut(|d| d.insert_temp(egui::Id::unique("support_ticket_popup"), true));
-            }
             if crate::canvas::tool_button(
                 ui,
                 crate::icons::Icon::Swap,
@@ -1324,6 +1557,150 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .on_hover_text("FireCraft on GitHub (https://github.com/aliasfoxkde/FireCraft)");
             if gh.clicked() {
                 app.open_external_url("https://github.com/aliasfoxkde/FireCraft");
+            }
+
+            // Notifications dropdown with live unread count badge (grouped next to GitHub)
+            let unread = app.unread_notification_count();
+            let bell_label = if unread > 0 {
+                format!("🔔 {unread}")
+            } else {
+                "🔔".to_string()
+            };
+            ui.menu_button(
+                egui::RichText::new(bell_label)
+                    .small()
+                    .color(if unread > 0 { p.accent } else { p.text_dim }),
+                |ui| {
+                    ui.set_min_width(260.0);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "Notifications ({} unread)",
+                                app.unread_notification_count()
+                            ))
+                            .small()
+                            .strong(),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.small_button("Clear").clicked() {
+                                app.clear_notifications();
+                            }
+                            if ui.small_button("Mark read").clicked() {
+                                app.mark_all_notifications_read();
+                            }
+                        });
+                    });
+                    ui.separator();
+                    if app.notifications.is_empty() {
+                        ui.label(
+                            egui::RichText::new("No notifications — all clear.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    } else {
+                        let mut open_ticket_id: Option<u64> = None;
+                        egui::ScrollArea::vertical()
+                            .id_salt("header_notifications_scroll")
+                            .max_height(180.0)
+                            .show(ui, |ui| {
+                                for n in &mut app.notifications {
+                                    ui.horizontal(|ui| {
+                                        let dot = if n.unread { "●" } else { "○" };
+                                        if ui
+                                            .add(
+                                                egui::Button::new(
+                                                    egui::RichText::new(dot).small().color(
+                                                        if n.unread { p.accent } else { p.text_dim },
+                                                    ),
+                                                )
+                                                .frame(false),
+                                            )
+                                            .on_hover_text("Toggle read/unread")
+                                            .clicked()
+                                        {
+                                            n.unread = !n.unread;
+                                        }
+                                        let title = if n.unread {
+                                            egui::RichText::new(&n.title).small().strong()
+                                        } else {
+                                            egui::RichText::new(&n.title).small().color(p.text_dim)
+                                        };
+                                        if ui
+                                            .add(egui::Button::new(title).frame(false))
+                                            .on_hover_text(&n.detail)
+                                            .clicked()
+                                        {
+                                            n.unread = false;
+                                            if let Some(tid) = n.ticket_id {
+                                                open_ticket_id = Some(tid);
+                                            }
+                                        }
+                                    });
+                                }
+                            });
+                        if let Some(tid) = open_ticket_id {
+                            if let Some(d) = app.ticket_queue.iter().find(|t| t.id == tid).cloned() {
+                                app.editing_ticket_id = Some(d.id);
+                                ui.ctx().data_mut(|mem| {
+                                    mem.insert_temp(egui::Id::unique("ticket_category"), d.category);
+                                    mem.insert_temp(egui::Id::unique("ticket_summary"), d.summary);
+                                    mem.insert_temp(egui::Id::unique("ticket_steps"), d.steps);
+                                    mem.insert_temp(egui::Id::unique("ticket_expected"), d.expected);
+                                    mem.insert_temp(egui::Id::unique("ticket_actual"), d.actual);
+                                });
+                            }
+                            app.show_support_ticket_dialog = true;
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Open Support Ticket Manager…").clicked() {
+                        app.show_support_ticket_dialog = true;
+                        ui.close();
+                    }
+                },
+            )
+            .response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text("Notifications & auto-detected issue queue");
+
+            // Support Ticket Manager button (grouped next to Notifications & GitHub)
+            let queued = app.ticket_queue.len();
+            let ticket_lbl = if queued > 0 {
+                format!("? {queued}")
+            } else {
+                "?".to_string()
+            };
+            if ui
+                .add_sized(
+                    [if queued > 0 { 32.0 } else { 22.0 }, 20.0],
+                    egui::Button::new(
+                        egui::RichText::new(ticket_lbl)
+                            .small()
+                            .strong()
+                            .color(if queued > 0 { p.accent } else { p.text_dim }),
+                    )
+                    .corner_radius(0.0),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Support Ticket Manager — report bugs, request features, or submit queued drafts")
+                .clicked()
+            {
+                app.show_support_ticket_dialog = true;
+            }
+
+            // About / Info button (grouped with Support & GitHub)
+            if ui
+                .add_sized(
+                    [22.0, 20.0],
+                    egui::Button::new(egui::RichText::new("ⓘ").small().color(p.text_dim))
+                        .corner_radius(0.0),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("About FireCraft & Info")
+                .clicked()
+            {
+                app.show_about_dialog = true;
             }
         });
     });
@@ -2623,9 +3000,7 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.open_shortcuts_dialog();
     }
     if nav.row(ui, p, true, "FireCraft Support Center…", "") {
-        ui.ctx().data_mut(|d| {
-            d.insert_temp(egui::Id::unique("support_ticket_popup"), true);
-        });
+        app.show_support_ticket_dialog = true;
     }
     if nav.row(ui, p, true, "FireCraft Exchange (MCP / CLI)…", "") {
         app.show_mcp_dialog = true;

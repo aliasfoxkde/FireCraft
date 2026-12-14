@@ -616,6 +616,41 @@ fn support_ticket_template_includes_environment_metadata() {
 }
 
 #[test]
+fn support_ticket_manager_queues_deduplicates_and_manages_notifications() {
+    let mut app = FireCraft::new(None);
+    assert_eq!(app.unread_notification_count(), 0);
+    assert!(app.ticket_queue.is_empty());
+
+    let id1 = app.queue_detected_issue("PNG decode failed", "Truncated header");
+    let id_dup = app.queue_detected_issue("PNG decode failed", "Truncated header");
+    assert_eq!(id1, id_dup);
+    assert_eq!(app.ticket_queue.len(), 1);
+    assert_eq!(app.unread_notification_count(), 1);
+    assert!(app.ticket_queue[0].auto_detected);
+    assert!(app.ticket_queue[0].selected_for_submit);
+
+    let draft_id = app.save_ticket_draft(
+        "Feature".to_string(),
+        "Add wood grain texture".to_string(),
+        "Open Styles".to_string(),
+        "Wood grain preset".to_string(),
+        "Not present".to_string(),
+    );
+    assert_ne!(draft_id, id1);
+    assert_eq!(app.ticket_queue.len(), 2);
+
+    app.mark_all_notifications_read();
+    assert_eq!(app.unread_notification_count(), 0);
+    app.clear_notifications();
+    assert!(app.notifications.is_empty());
+
+    let url = FireCraft::build_github_issue_url("[Bug] Grid offset", "Line 1\nLine 2");
+    assert!(url.starts_with("https://github.com/aliasfoxkde/FireCraft/issues/new?title="));
+    assert!(url.contains("%5BBug%5D%20Grid%20offset"));
+    assert!(url.contains("Line%201%0ALine%202"));
+}
+
+#[test]
 fn play_once_stops_at_the_last_state_and_ping_pong_reverses() {
     let mut app = FireCraft::new(None);
     app.add_state();
