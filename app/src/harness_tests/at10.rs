@@ -2828,3 +2828,30 @@ fn at10_tool_palette_buttons_do_not_overlap() {
         }
     }
 }
+
+#[test]
+fn at10_typing_into_the_inline_text_editor_changes_the_object() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.set_tool(crate::app::Tool::Text);
+    harness.click(W, H, Pos2::new(560.0, 380.0));
+    harness.frame(W, H, vec![egui::Event::Text("Hi".to_string())]);
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Escape, true, Modifiers::NONE)],
+    );
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Escape, false, Modifiers::NONE)],
+    );
+    let obj = harness.app.selected_object().expect("the text object");
+    let Shape::Text { text, .. } = &obj.kind else {
+        panic!("expected text, got {:?}", obj.kind);
+    };
+    assert!(
+        text.contains("Hi"),
+        "typed text lands in the object: {text:?}"
+    );
+}
