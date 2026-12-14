@@ -145,7 +145,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let page = app.doc().page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
     let viewport_offset = app.doc().pan;
-    let origin: Vec2 = (rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
+    let origin: Vec2 = (content_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
 
     if app.show_grid && app.view_mode == CanvasViewMode::Original {
         let grid_clip = if app.infinite_canvas {
@@ -480,8 +480,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 } else {
                     let new_origin = pointer_pos - before * app.doc().zoom;
-                    app.doc_mut().pan =
-                        new_origin.to_vec2() - (rect.center() - new_page_size / 2.0).to_vec2();
+                    app.doc_mut().pan = new_origin.to_vec2()
+                        - (content_rect.center() - new_page_size / 2.0).to_vec2();
                 }
                 app.status = format!("Zoom: {:.0}% (Ctrl+Scroll)", app.doc().zoom * 100.0);
             } else if alt {

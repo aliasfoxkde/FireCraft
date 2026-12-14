@@ -907,3 +907,13 @@ fn mask_group_alpha_ignores_a_short_mask() {
     assert_eq!(content[3], 0);
     assert_eq!(content[7], 8);
 }
+
+#[test]
+fn grid_steps_adds_subdivisions_and_pixel_grid_when_zoomed_in() {
+    // At 100% zoom with a 20px grid: major=20, no subdivision, no pixel grid.
+    assert_eq!(grid_steps(20.0, 1.0), (20.0, None, false));
+    // At 400% zoom with a 20px grid (80 screen px): subdivision at 10px aligns with ruler ticks.
+    assert_eq!(grid_steps(20.0, 4.0), (20.0, Some(10.0), false));
+    // At 1600% zoom: major=20, subdivision=10 (draws 310 between 300 and 320), plus 1px pixel grid.
+    assert_eq!(grid_steps(20.0, 16.0), (20.0, Some(10.0), true));
+}

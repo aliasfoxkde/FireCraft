@@ -1,5 +1,20 @@
 use super::*;
 
+/// Returns `(major_step_px, optional_subdivision_step_px, show_1px_pixel_grid)`
+/// in canvas pixels for the given grid step and zoom factor.
+pub(super) fn grid_steps(step: f32, zoom: f32) -> (f32, Option<f32>, bool) {
+    let z = zoom.max(0.01);
+    let major = crate::geometry::effective_grid_step(step, z);
+    let major_screen = major * z;
+    let sub = if major_screen >= 64.0 && major >= 2.0 {
+        Some(major * 0.5)
+    } else {
+        None
+    };
+    let pixel_grid = z >= 6.0;
+    (major, sub, pixel_grid)
+}
+
 pub(super) fn draw_grid(
     painter: &Painter,
     rect: Rect,
@@ -8,20 +23,44 @@ pub(super) fn draw_grid(
     step: f32,
     _stroke: Color32,
 ) {
-    let screen_step = crate::geometry::effective_grid_step(step, zoom) * zoom.max(0.01);
-    let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
-    let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
-    let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
-    let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
-    let line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 68));
-    for i in first_x..=last_x {
-        let x = origin.x + i as f32 * screen_step;
-        painter.vline(x, rect.top()..=rect.bottom(), line);
+    let z = zoom.max(0.01);
+    let (major_step, sub_step, show_pixel_grid) = grid_steps(step, z);
+
+    let draw_lines = |canvas_step: f32, stroke: Stroke, skip_every: Option<i64>| {
+        let screen_step = canvas_step * z;
+        if screen_step < 4.0 {
+            return;
+        }
+        let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
+        let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
+        let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
+        let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
+        for i in first_x..=last_x {
+            if skip_every.is_some_and(|m| i.rem_euclid(m) == 0) {
+                continue;
+            }
+            let x = origin.x + i as f32 * screen_step;
+            painter.vline(x, rect.top()..=rect.bottom(), stroke);
+        }
+        for i in first_y..=last_y {
+            if skip_every.is_some_and(|m| i.rem_euclid(m) == 0) {
+                continue;
+            }
+            let y = origin.y + i as f32 * screen_step;
+            painter.hline(rect.left()..=rect.right(), y, stroke);
+        }
+    };
+
+    if show_pixel_grid {
+        let px_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 28));
+        draw_lines(1.0, px_line, None);
     }
-    for i in first_y..=last_y {
-        let y = origin.y + i as f32 * screen_step;
-        painter.hline(rect.left()..=rect.right(), y, line);
+    if let Some(sub) = sub_step {
+        let sub_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 48));
+        draw_lines(sub, sub_line, Some(2));
     }
+    let major_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 76));
+    draw_lines(major_step, major_line, None);
 }
 
 pub(super) fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
