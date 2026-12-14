@@ -523,7 +523,7 @@ pub(super) fn shortcuts_with_deferred_close(
 
                     action = match (key, ctrl, shift, alt) {
                         // Workspace & Panel toggles (Tab, Shift+Tab, F1..F12)
-                        (Key::Tab, false, false, false) | (Key::F4, false, false, false) => {
+                        (Key::Tab | Key::F4, false, false, false) => {
                             Some(Shortcut::ToggleFullScreenCanvas)
                         }
                         (Key::F11, false, false, false) => Some(Shortcut::ToggleWindowFullscreen),

@@ -489,10 +489,9 @@ fn restore_from(path: &std::path::Path, app: &mut FireCraft) -> bool {
     if is_legacy {
         if let Ok(ok) = backup_and_migrate_file(path, app) {
             return ok;
-        } else {
-            let _ = rollback_from_backup(path);
-            return false;
         }
+        let _ = rollback_from_backup(path);
+        return false;
     }
     restore_str_with_migration(&raw, app).unwrap_or(false)
 }

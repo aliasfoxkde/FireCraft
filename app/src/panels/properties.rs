@@ -744,7 +744,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         .color(p.text_dim),
                                 );
                             }
-                        };
+                        }
                     });
 
                     // Enhanced multi-stop gradient fill editor (Linear, Radial, Reflected, Diamond, presets, angle, stops).

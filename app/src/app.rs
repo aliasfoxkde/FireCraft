@@ -3127,9 +3127,8 @@ impl FireCraft {
                                 self.selected_path_nodes.remove(pos);
                                 self.status = format!("Deselected anchor {}", node_idx + 1);
                                 return;
-                            } else {
-                                self.selected_path_nodes.push(node_idx);
                             }
+                            self.selected_path_nodes.push(node_idx);
                         } else if !self.selected_path_nodes.contains(&node_idx) {
                             self.selected_path_nodes.clear();
                             self.selected_path_nodes.push(node_idx);
