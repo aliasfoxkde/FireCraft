@@ -436,6 +436,7 @@ pub enum DragKind {
     GradientEnd,
     GradientBar,
     Resize(usize),
+    Rotate,
     Pan,
     Paint,
     Lasso,
@@ -619,6 +620,9 @@ pub struct FireCraft {
     pub mcp_input: String,
     pub mcp_output: String,
     pub drag: Option<Drag>,
+    pub rotate_pivot: Vec2,
+    pub rotate_start_angle: f32,
+    pub rotate_last_angle: f32,
     pub status: String,
 
     pub layers_tab: usize,
@@ -938,6 +942,9 @@ impl FireCraft {
             mcp_input: r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_string(),
             mcp_output: String::new(),
             drag: None,
+            rotate_pivot: Vec2::ZERO,
+            rotate_start_angle: 0.0,
+            rotate_last_angle: 0.0,
             status: "Ready — FireCraft".to_string(),
 
             layers_tab: 2,
@@ -3408,6 +3415,24 @@ impl FireCraft {
                     });
                     return;
                 }
+                if canvas::hit_test_rotate_handle(self, raw_doc_pos)
+                    && let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds())
+                {
+                    let center = (lo + hi) * 0.5;
+                    let start_ang = (raw_doc_pos.y - center.y).atan2(raw_doc_pos.x - center.x);
+                    self.rotate_pivot = center;
+                    self.rotate_start_angle = start_ang;
+                    self.rotate_last_angle = start_ang;
+                    self.push_undo("Rotate");
+                    self.drag = Some(Drag {
+                        kind: DragKind::Rotate,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: Some((lo, hi)),
+                        path: vec![],
+                    });
+                    return;
+                }
                 if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
                     let orig = self.selected_object().and_then(|o| o.bounds());
                     self.push_undo("Resize");
@@ -5213,6 +5238,42 @@ impl FireCraft {
                     }
                 }
             }
+            DragKind::Rotate => {
+                drag.current = raw_doc_pos;
+                let pivot = self.rotate_pivot;
+                let raw_ang = (raw_doc_pos.y - pivot.y).atan2(raw_doc_pos.x - pivot.x);
+                let mut target_ang = raw_ang;
+                if shift {
+                    let step = 15.0_f32.to_radians();
+                    let rel = raw_ang - self.rotate_start_angle;
+                    target_ang = self.rotate_start_angle + (rel / step).round() * step;
+                }
+                let delta = target_ang - self.rotate_last_angle;
+                if delta.abs() > 1e-5 {
+                    self.rotate_last_angle = target_ang;
+                    let layer = self.selected_layer;
+                    let indices: Vec<usize> = if !self.selected_set.is_empty() {
+                        self.selected_set.clone()
+                    } else if let Some(s) = self.selected {
+                        vec![s]
+                    } else {
+                        vec![]
+                    };
+                    let page = self.doc_mut().page_mut();
+                    for &idx in &indices {
+                        if let Some(obj) = page
+                            .layers
+                            .get_mut(layer)
+                            .and_then(|l| l.objects.get_mut(idx))
+                        {
+                            Self::rotate_obj_by_angle(obj, pivot, delta);
+                        }
+                    }
+                    page.sync_state();
+                    let total_deg = (target_ang - self.rotate_start_angle).to_degrees();
+                    self.status = format!("Rotate: {total_deg:.1}° (hold Shift for 15° snap)");
+                }
+            }
             DragKind::Resize(handle_idx) => {
                 drag.current = doc_pos;
                 if let Some((mut lo, mut hi)) = drag.orig_bounds {
@@ -5624,6 +5685,7 @@ impl FireCraft {
             }
             DragKind::Move
             | DragKind::Resize(_)
+            | DragKind::Rotate
             | DragKind::AdjustCornerRadius
             | DragKind::AdjustStarInner
             | DragKind::AdjustSmartParam
@@ -5655,6 +5717,7 @@ impl FireCraft {
             drag.kind,
             DragKind::Move
                 | DragKind::Resize(_)
+                | DragKind::Rotate
                 | DragKind::AdjustCornerRadius
                 | DragKind::AdjustStarInner
                 | DragKind::AdjustSmartParam
@@ -7632,21 +7695,21 @@ impl FireCraft {
         }
     }
 
+    pub(crate) fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
+        let clean = v
+            .trim_start_matches('v')
+            .split(['-', '+'])
+            .next()
+            .unwrap_or("");
+        let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
+        (
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+        )
+    }
+
     pub fn check_for_updates(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
-            let clean = v
-                .trim_start_matches('v')
-                .split(['-', '+'])
-                .next()
-                .unwrap_or("");
-            let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
-            (
-                parts.next().unwrap_or(0),
-                parts.next().unwrap_or(0),
-                parts.next().unwrap_or(0),
-            )
-        }
         let cur = env!("CARGO_PKG_VERSION");
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -7676,7 +7739,7 @@ impl FireCraft {
                         let clean_tag = tag.trim_start_matches('v');
                         self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);
-                        if parse_semver_tuple(clean_tag) > parse_semver_tuple(cur) {
+                        if Self::parse_semver_tuple(clean_tag) > Self::parse_semver_tuple(cur) {
                             self.update_status =
                                 format!("Update available: {tag} (installed: v{cur})");
                         } else {
@@ -7695,9 +7758,79 @@ impl FireCraft {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            self.update_status = format!("Web build v{cur} — reload page for latest release.");
+            use wasm_bindgen::JsCast;
+            self.update_status =
+                format!("Checking GitHub Releases & PWA Service Worker (installed: v{cur})…");
+            if let Some(w) = web_sys::window()
+                && let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftCheckForUpdate"),
+                )
+                && let Some(func) = f.dyn_ref::<js_sys::Function>()
+            {
+                let _ = func.call1(&w, &wasm_bindgen::JsValue::from_str(cur));
+            }
         }
         self.status = self.update_status.clone();
+    }
+
+    pub fn poll_pwa_update_result(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(w) = web_sys::window()
+                && let Ok(val) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftUpdateResult"),
+                )
+                && let Some(json_str) = val.as_string()
+            {
+                let _ = js_sys::Reflect::set(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftUpdateResult"),
+                    &wasm_bindgen::JsValue::NULL,
+                );
+                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&json_str) {
+                    if let Some(st) = parsed.get("status").and_then(|v| v.as_str()) {
+                        self.update_status = st.to_string();
+                        self.status = st.to_string();
+                    }
+                    if let Some(tag) = parsed
+                        .get("latestTag")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                    {
+                        self.update_latest_version = Some(tag.to_string());
+                    }
+                    if let Some(url) = parsed
+                        .get("releaseUrl")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                    {
+                        self.update_release_url = Some(url.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn apply_pwa_update(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::JsCast;
+            self.update_status = "Clearing PWA cache and reloading latest build…".to_string();
+            self.status = self.update_status.clone();
+            if let Some(w) = web_sys::window()
+                && let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftApplyPwaUpdate"),
+                )
+                && let Some(func) = f.dyn_ref::<js_sys::Function>()
+            {
+                let _ = func.call0(&w);
+                return;
+            }
+        }
+        self.open_update_release_page();
     }
 
     pub fn open_external_url(&self, url: &str) {

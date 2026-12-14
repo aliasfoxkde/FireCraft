@@ -822,19 +822,34 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // DPI / PPI Dropdown (moved down from the Main Toolbar)
+            // DPI / PPI Dropdown — changes print/export pixel density (pHYs metadata
+            // and physical ruler units) without resampling pixel dimensions.
+            let (page_w, page_h) = (app.doc().page().width, app.doc().page().height);
             egui::ComboBox::from_id_salt("canvas_footer_dpi")
-                .width(if compact { 54.0 } else { 68.0 })
+                .width(if compact { 58.0 } else { 72.0 })
                 .selected_text(format!("{} ppi", app.doc().dpi))
                 .show_ui(ui, |ui| {
+                    ui.label(
+                        RichText::new("Print / Export Density (keeps pixel size)")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.separator();
                     for &dpi in constants::DPI_PRESETS {
-                        if ui
-                            .selectable_label(app.doc().dpi == dpi, format!("{dpi} ppi"))
-                            .clicked()
-                        {
+                        let w_in = page_w / dpi.max(1) as f32;
+                        let h_in = page_h / dpi.max(1) as f32;
+                        let label = format!("{dpi} ppi  ({w_in:.1}×{h_in:.1} in)");
+                        if ui.selectable_label(app.doc().dpi == dpi, label).clicked() {
                             app.doc_mut().dpi = dpi;
-                            app.status = format!("Document resolution set to {dpi} ppi");
+                            app.status = format!(
+                                "Print/export resolution set to {dpi} ppi ({w_in:.1}×{h_in:.1} in · pixels unchanged)"
+                            );
                         }
+                    }
+                    ui.separator();
+                    if ui.button("Resample via Image Size…").clicked() {
+                        app.open_image_size_dialog();
+                        ui.close();
                     }
                 });
 

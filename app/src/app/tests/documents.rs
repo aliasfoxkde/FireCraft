@@ -651,6 +651,13 @@ fn support_ticket_manager_queues_deduplicates_and_manages_notifications() {
 }
 
 #[test]
+fn parse_semver_tuple_compares_versions_and_strips_v_prefix() {
+    assert_eq!(FireCraft::parse_semver_tuple("v0.3.22"), (0, 3, 22));
+    assert_eq!(FireCraft::parse_semver_tuple("0.4.0-rc.1"), (0, 4, 0));
+    assert!(FireCraft::parse_semver_tuple("v0.3.23") > FireCraft::parse_semver_tuple("0.3.22"));
+}
+
+#[test]
 fn play_once_stops_at_the_last_state_and_ping_pong_reverses() {
     let mut app = FireCraft::new(None);
     app.add_state();

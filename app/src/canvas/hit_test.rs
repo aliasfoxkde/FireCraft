@@ -70,6 +70,29 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     }
 }
 
+/// Check if `doc_pos` hits the top-center rotation handle of the currently selected object.
+pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
+    let Some(idx) = app.selected else {
+        return false;
+    };
+    let Some(obj) = app
+        .doc()
+        .page()
+        .layers
+        .get(app.selected_layer)
+        .and_then(|l| l.objects.get(idx))
+    else {
+        return false;
+    };
+    let Some((lo, hi)) = obj.bounds() else {
+        return false;
+    };
+    let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+    let zoom = app.doc().zoom.max(0.1);
+    let knob = super::rotate_handle_pos(sel, zoom);
+    (knob.to_vec2() - doc_pos).length() <= 10.0 / zoom
+}
+
 /// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
 pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     let idx = app.selected?;

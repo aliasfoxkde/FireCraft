@@ -347,16 +347,34 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         } else if app.drag.as_ref().is_some_and(|d| {
             matches!(
                 d.kind,
-                DragKind::GradientStart | DragKind::GradientEnd | DragKind::GradientBar
+                DragKind::GradientStart
+                    | DragKind::GradientEnd
+                    | DragKind::GradientBar
+                    | DragKind::Rotate
             )
         }) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        } else if matches!(
+        } else if let Some(h) = app.drag.as_ref().and_then(|d| match d.kind {
+            DragKind::Resize(idx) => Some(idx),
+            _ => None,
+        }) {
+            ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+        } else if (matches!(
             app.tool,
             Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
-        ) && hit_test_gradient_handle(app, doc_pos).is_some()
+        ) && hit_test_gradient_handle(app, doc_pos).is_some())
+            || (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+                && hit_test_rotate_handle(app, doc_pos))
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && let Some(h) = hit_test_handle(app, doc_pos)
+        {
+            ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && hit_test_auto_handle(app, doc_pos).is_some()
+        {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         } else if app.tool == Tool::Path {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         } else if app.tool == Tool::Stamp {
@@ -3329,6 +3347,37 @@ fn draw_obj(
                     egui::StrokeKind::Middle,
                 );
             }
+            // Top-center rotation handle (lollipop stem + circular knob)
+            let top_mid = pos2(sel.center().x, sel.top());
+            let rot_knob = pos2(sel.center().x, sel.top() - 22.0);
+            let is_rotating = app
+                .drag
+                .as_ref()
+                .is_some_and(|d| d.kind == DragKind::Rotate);
+            let knob_stroke = if is_rotating {
+                app.palette.accent
+            } else {
+                app.palette.selection
+            };
+            painter.line_segment([top_mid, rot_knob], Stroke::new(1.1, knob_stroke));
+            painter.circle_filled(rot_knob, 5.0, Color32::WHITE);
+            painter.circle_stroke(rot_knob, 5.0, Stroke::new(1.4, knob_stroke));
+            painter.circle_filled(rot_knob, 1.6, knob_stroke);
+            if is_rotating {
+                let deg = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
+                let pill = Rect::from_min_size(
+                    pos2(rot_knob.x + 10.0, rot_knob.y - 9.0),
+                    Vec2::new(46.0, 18.0),
+                );
+                painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
+                painter.text(
+                    pill.center(),
+                    Align2::CENTER_CENTER,
+                    format!("{deg:.1}°"),
+                    FontId::proportional(10.0),
+                    Color32::WHITE,
+                );
+            }
         }
         if let Some((_, doc_h)) = auto_handle_for(obj) {
             let sh = to_screen(origin, zoom, doc_h);
@@ -3728,6 +3777,20 @@ pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
         sel.left_bottom(),
         pos2(sel.left(), sel.center().y),
     ]
+}
+
+pub fn rotate_handle_pos(sel: Rect, zoom: f32) -> Pos2 {
+    pos2(sel.center().x, sel.top() - 22.0 / zoom.max(0.1))
+}
+
+fn resize_handle_cursor(handle_idx: usize) -> egui::CursorIcon {
+    match handle_idx {
+        0 | 4 => egui::CursorIcon::ResizeNwSe,
+        2 | 6 => egui::CursorIcon::ResizeNeSw,
+        1 | 5 => egui::CursorIcon::ResizeVertical,
+        3 | 7 => egui::CursorIcon::ResizeHorizontal,
+        _ => egui::CursorIcon::Default,
+    }
 }
 
 pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
