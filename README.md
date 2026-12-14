@@ -146,6 +146,7 @@ See [`docs/USAGE.md`](docs/USAGE.md) for the complete CLI, shortcut, browser-bri
 | [WebOS Embedding](docs/WEBOS.md) | Browser `postMessage` bridge contract |
 | [Repository Rules](AGENTS.md) · [Claude Guide](CLAUDE.md) | Clean-room policy and contributor workflow |
 | [Attribution](docs/ATTRIBUTION.md) | Third-party assets and license ledger |
+| [Roadmap](docs/ROADMAP.md) | Version milestones, planned features, and future scope |
 
 </details>
 
@@ -155,3 +156,11 @@ See [`docs/USAGE.md`](docs/USAGE.md) for the complete CLI, shortcut, browser-bri
 FireCraft is an independent, clean-room open-source project licensed under the [Apache License 2.0](LICENSE). It is **not** affiliated with, sponsored by, or endorsed by Adobe Inc. "Adobe", "Fireworks", "Photoshop", "Illustrator", and "Macromedia" are trademarks of Adobe Inc. and are referenced solely to describe compatible workflows and file formats.
 
 </details>
+
+---
+
+## Roadmap & License
+
+**[View the FireCraft Roadmap](docs/ROADMAP.md)** — Version milestones from v0.1.0 through v1.0.0, planned features, open source collaboration, and future scope.
+
+FireCraft is licensed under the [Apache License 2.0](LICENSE). This is an independent, clean-room open-source project. It is **not** affiliated with, sponsored by, or endorsed by Adobe Inc. "Adobe", "Fireworks", "Photoshop", "Illustrator", and "Macromedia" are trademarks of Adobe Inc. and are referenced solely to describe compatible workflows and file formats.
