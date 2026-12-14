@@ -2855,3 +2855,37 @@ fn at10_typing_into_the_inline_text_editor_changes_the_object() {
         "typed text lands in the object: {text:?}"
     );
 }
+
+#[test]
+fn at10_dragging_a_group_moves_it() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(640.0, 340.0),
+        Pos2::new(720.0, 420.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    harness.app.selected_set = vec![0, 1];
+    harness.app.selected = Some(1);
+    harness.app.group_selected();
+    assert!(
+        harness.app.selected_object().is_some(),
+        "the group is selected after grouping"
+    );
+    let before = object_bounds(&harness);
+    // A point inside the first child, in document coordinates.
+    let inside = before.0 + Vec2::new(10.0, 10.0);
+    let start = screen_of(&mut harness, inside, Pos2::new(600.0, 400.0));
+    harness.drag(W, H, start, Pos2::new(start.x + 40.0, start.y + 30.0));
+    let after = object_bounds(&harness);
+    assert!(
+        (after.0.x - before.0.x).abs() > 10.0 || (after.0.y - before.0.y).abs() > 10.0,
+        "the group moved with the drag: {before:?} -> {after:?}"
+    );
+}
