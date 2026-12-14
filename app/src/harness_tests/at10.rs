@@ -2801,3 +2801,30 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
         "the editor captured Ctrl+Shift+U for Undo"
     );
 }
+
+#[test]
+fn at10_tool_palette_buttons_do_not_overlap() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let labels = harness.widget_labels();
+    let rects: Vec<Rect> = labels
+        .iter()
+        .filter(|label| label.contains(" · "))
+        .filter_map(|label| harness.widget_rect(label.strip_prefix("Unknown: ")?))
+        .filter(|rect| rect.center().x < 80.0)
+        .collect();
+    assert!(
+        rects.len() >= 8,
+        "the tool palette exposes its tools, got {}",
+        rects.len()
+    );
+    for (i, a) in rects.iter().enumerate() {
+        for b in &rects[i + 1..] {
+            if (a.center().x - b.center().x).abs() < 0.5 {
+                assert!(!a.intersects(*b), "tool buttons overlap: {a:?} and {b:?}");
+            }
+        }
+    }
+}
