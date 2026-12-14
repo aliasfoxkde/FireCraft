@@ -728,3 +728,65 @@ fn blur_and_sharpen_retouch_pixels_without_creating_vector_lines() {
         "Sharpen should darken the darker side of the softened edge ({seam_left_after_sharpen} < {seam_left_after_blur})"
     );
 }
+
+#[test]
+fn eyedropper_samples_bitmap_and_selects_and_paint_bucket_flood_fills() {
+    let mut app = FireCraft::new(None);
+    // 10×10 bitmap: left half green (20, 200, 60), right half blue (30, 80, 220).
+    let mut pixels = vec![0u8; 10 * 10 * 4];
+    for y in 0..10 {
+        for x in 0..10 {
+            let i = (y * 10 + x) * 4;
+            if x < 5 {
+                pixels[i..i + 4].copy_from_slice(&[20, 200, 60, 255]);
+            } else {
+                pixels[i..i + 4].copy_from_slice(&[30, 80, 220, 255]);
+            }
+        }
+    }
+    let idx = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::new(10.0, 10.0),
+            pixel_size: Vec2::new(10.0, 10.0),
+        },
+        None,
+        None,
+    ));
+    app.clear_selection();
+
+    // Eyedropper samples the green pixel into Fill and selects the bitmap.
+    app.set_tool(Tool::Picker);
+    app.on_pointer_down(
+        Vec2::new(2.5, 5.5),
+        Vec2::new(2.5, 5.5),
+        false,
+        false,
+        false,
+    );
+    assert_eq!(app.fill, Color32::from_rgb(20, 200, 60));
+    assert_eq!(app.selected, Some(idx));
+
+    // Shift+Eyedropper samples the blue pixel into Stroke.
+    app.on_pointer_down(Vec2::new(7.5, 5.5), Vec2::new(7.5, 5.5), false, false, true);
+    assert_eq!(app.stroke, Color32::from_rgb(30, 80, 220));
+
+    // Paint Bucket flood-fills the right blue half with Fill (green), leaving left half intact.
+    app.set_tool(Tool::Fill);
+    app.wand_tolerance = 8;
+    app.wand_contiguous = true;
+    app.on_pointer_down(
+        Vec2::new(7.5, 5.5),
+        Vec2::new(7.5, 5.5),
+        false,
+        false,
+        false,
+    );
+    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
+        assert_eq!(
+            &pixels[(5 * 10 + 7) * 4..(5 * 10 + 7) * 4 + 4],
+            &[20, 200, 60, 255]
+        );
+    }
+}

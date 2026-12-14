@@ -3911,35 +3911,49 @@ impl FireCraft {
                 self.run_red_eye_removal();
             }
             Tool::Picker => {
-                if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    let color = self.doc().page().layers[layer].objects[index].fill;
-                    if let Some(c) = color {
-                        self.fill = c;
-                        self.status = format!("Picked {}", colors::hex_of(c));
-                    }
+                let (picked, hit) = self.sample_color_at(raw_doc_pos);
+                if let Some((layer, index)) = hit {
+                    self.selected_layer = layer;
+                    self.select_single(Some(index));
+                }
+                if shift {
+                    self.stroke = picked;
+                    self.status = format!("Picked Stroke color {}", colors::hex_of(picked));
                 } else {
-                    self.fill = self.doc().page().bg_color;
-                    self.status = format!("Picked canvas {}", colors::hex_of(self.fill));
+                    self.fill = picked;
+                    self.status = format!("Picked Fill color {}", colors::hex_of(picked));
                 }
             }
             Tool::Fill => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    if self.selected.is_some() && !self.is_selected(index) {
-                        // When an object is already selected, only fill it if clicked; do not
-                        // unexpectedly switch and fill another object or the whole page.
-                        self.status =
-                            "Click inside the selected object to fill it (or deselect first)"
-                                .to_string();
-                        return;
-                    }
                     self.selected_layer = layer;
                     self.select_single(Some(index));
-                    self.push_undo("Fill Object");
-                    self.set_selected_fill(Some(self.fill));
-                    self.status = "Filled selected object".to_string();
+                    let is_bitmap = matches!(
+                        self.doc().page().layers[layer].objects[index].kind,
+                        Shape::Bitmap { .. }
+                    );
+                    if is_bitmap {
+                        let filled =
+                            self.flood_fill_bitmap_at(layer, index, raw_doc_pos, self.fill);
+                        self.status = if filled > 0 {
+                            format!(
+                                "Flood-filled {filled} pixel(s) with {}",
+                                colors::hex_of(self.fill)
+                            )
+                        } else {
+                            "Paint Bucket: clicked area already matches fill color".to_string()
+                        };
+                    } else {
+                        self.push_undo("Fill Object");
+                        self.set_selected_fill(Some(self.fill));
+                        self.status =
+                            format!("Filled selected object with {}", colors::hex_of(self.fill));
+                    }
                 } else if self.selected.is_some() || !self.selected_set.is_empty() {
-                    self.status = "Click inside the selected object to fill it (or deselect first)"
-                        .to_string();
+                    self.clear_selection();
+                    self.status =
+                        "Deselected — click an object to fill it, or click empty canvas again to fill background"
+                            .to_string();
                 } else {
                     self.push_undo("Fill Canvas Background");
                     let fill = self.fill;
@@ -8416,6 +8430,179 @@ impl FireCraft {
         } else {
             self.focus_or_open_panel(panel);
         }
+    }
+
+    /// Samples the visible color at `doc_pos` from bitmaps, gradients, vector fills/strokes,
+    /// or the page background, returning `(color, hit_layer_and_index)`.
+    pub fn sample_color_at(&self, doc_pos: Vec2) -> (Color32, Option<(usize, usize)>) {
+        if let Some((layer, index)) = canvas::hit_test(self, doc_pos) {
+            let obj = &self.doc().page().layers[layer].objects[index];
+            if let Shape::Bitmap {
+                at,
+                pixels,
+                size,
+                pixel_size,
+            } = &obj.kind
+            {
+                let pw = (pixel_size.x.round() as usize).max(1);
+                let ph = (pixel_size.y.round() as usize).max(1);
+                if size.x > 0.0 && size.y > 0.0 && pixels.len() >= pw * ph * 4 {
+                    let px = (((doc_pos.x - at.x) / size.x) * pw as f32)
+                        .floor()
+                        .clamp(0.0, (pw - 1) as f32) as usize;
+                    let py = (((doc_pos.y - at.y) / size.y) * ph as f32)
+                        .floor()
+                        .clamp(0.0, (ph - 1) as f32) as usize;
+                    let off = (py * pw + px) * 4;
+                    let a = pixels[off + 3];
+                    if a > 0 {
+                        return (
+                            Color32::from_rgba_unmultiplied(
+                                pixels[off],
+                                pixels[off + 1],
+                                pixels[off + 2],
+                                a,
+                            ),
+                            Some((layer, index)),
+                        );
+                    }
+                }
+            }
+            if let Some(g) = obj.gradient
+                && let Some((lo, hi)) = obj.bounds()
+            {
+                let span = (hi - lo).max(Vec2::splat(1.0));
+                let u = ((doc_pos.x - lo.x) / span.x).clamp(0.0, 1.0);
+                let v = ((doc_pos.y - lo.y) / span.y).clamp(0.0, 1.0);
+                let s = g.start_pos;
+                let e = g.end_pos;
+                let d = e - s;
+                let len2 = d.length_sq();
+                let t = if len2 > 1e-6 {
+                    ((Vec2::new(u, v) - s).dot(d) / len2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                return (g.sample_t(t), Some((layer, index)));
+            }
+            if let Some(c) = obj.fill.or(obj.stroke) {
+                return (c, Some((layer, index)));
+            }
+            return (self.doc().page().bg_color, Some((layer, index)));
+        }
+        (self.doc().page().bg_color, None)
+    }
+
+    /// Flood-fills matching pixels in a bitmap object at `raw_doc_pos` using `wand_tolerance`
+    /// and `wand_contiguous`, returning the number of pixels recolored.
+    pub fn flood_fill_bitmap_at(
+        &mut self,
+        layer: usize,
+        index: usize,
+        raw_doc_pos: Vec2,
+        fill_color: Color32,
+    ) -> usize {
+        let Some(obj) = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(index))
+        else {
+            return 0;
+        };
+        let Shape::Bitmap {
+            at,
+            pixels,
+            size,
+            pixel_size,
+        } = &obj.kind
+        else {
+            return 0;
+        };
+        let pw = (pixel_size.x.round() as usize).max(1);
+        let ph = (pixel_size.y.round() as usize).max(1);
+        if size.x <= 0.0 || size.y <= 0.0 || pixels.len() < pw * ph * 4 {
+            return 0;
+        }
+        let sx = (((raw_doc_pos.x - at.x) / size.x) * pw as f32)
+            .floor()
+            .clamp(0.0, (pw - 1) as f32) as usize;
+        let sy = (((raw_doc_pos.y - at.y) / size.y) * ph as f32)
+            .floor()
+            .clamp(0.0, (ph - 1) as f32) as usize;
+        let seed_off = (sy * pw + sx) * 4;
+        let seed = [
+            pixels[seed_off],
+            pixels[seed_off + 1],
+            pixels[seed_off + 2],
+            pixels[seed_off + 3],
+        ];
+        let target = [
+            fill_color.r(),
+            fill_color.g(),
+            fill_color.b(),
+            fill_color.a(),
+        ];
+        if seed == target {
+            return 0;
+        }
+        let tol = self.wand_tolerance as i32;
+        let matches_seed = |off: usize| -> bool {
+            (pixels[off] as i32 - seed[0] as i32).abs() <= tol
+                && (pixels[off + 1] as i32 - seed[1] as i32).abs() <= tol
+                && (pixels[off + 2] as i32 - seed[2] as i32).abs() <= tol
+                && (pixels[off + 3] as i32 - seed[3] as i32).abs() <= tol
+        };
+        let mut mask = vec![false; pw * ph];
+        if self.wand_contiguous {
+            let mut stack = vec![(sx, sy)];
+            mask[sy * pw + sx] = true;
+            while let Some((x, y)) = stack.pop() {
+                for (nx, ny) in [
+                    (x.wrapping_sub(1), y),
+                    (x + 1, y),
+                    (x, y.wrapping_sub(1)),
+                    (x, y + 1),
+                ] {
+                    if nx < pw && ny < ph {
+                        let ni = ny * pw + nx;
+                        if !mask[ni] && matches_seed(ni * 4) {
+                            mask[ni] = true;
+                            stack.push((nx, ny));
+                        }
+                    }
+                }
+            }
+        } else {
+            for (i, slot) in mask.iter_mut().enumerate() {
+                if matches_seed(i * 4) {
+                    *slot = true;
+                }
+            }
+        }
+        let count = mask.iter().filter(|&&m| m).count();
+        if count == 0 {
+            return 0;
+        }
+        self.push_undo("Paint Bucket Fill");
+        let page = self.doc_mut().page_mut();
+        if let Some(obj) = page
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(index))
+            && let Shape::Bitmap { pixels, .. } = &mut obj.kind
+        {
+            for (i, &hit) in mask.iter().enumerate() {
+                if hit {
+                    let off = i * 4;
+                    pixels[off..off + 4].copy_from_slice(&target);
+                }
+            }
+        }
+        page.sync_state();
+        self.textures.clear();
+        count
     }
 
     /// Magic Eraser: erases all pixels on the bitmap under `raw_doc_pos` whose

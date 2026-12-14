@@ -385,6 +385,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 | Tool::PolygonLasso
                 | Tool::Wand
                 | Tool::Crop
+                | Tool::Picker
+                | Tool::Fill
         ) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         } else if app.tool == Tool::Stamp {
@@ -890,6 +892,80 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 painter.circle_filled(b, 3.0, Color32::from_rgb(255, 90, 90));
             }
             _ => {}
+        }
+    }
+
+    // Live Eyedropper color loupe & Paint Bucket target indicator when hovering canvas.
+    if matches!(app.tool, Tool::Picker | Tool::Fill)
+        && let Some(dp) = app.cursor_doc_pos
+        && let Some(cp) = ui.ctx().pointer_hover_pos().filter(|p| rect.contains(*p))
+    {
+        if app.tool == Tool::Picker {
+            let (sampled, _) = app.sample_color_at(dp);
+            let hex = crate::colors::hex_of(sampled);
+            let badge_pos = pos2(cp.x + 14.0, cp.y + 12.0);
+            let galley = painter.layout_no_wrap(
+                format!("{hex}  (Shift = Stroke)"),
+                FontId::proportional(10.5),
+                Color32::WHITE,
+            );
+            let bg = Rect::from_min_size(
+                badge_pos - Vec2::new(4.0, 3.0),
+                Vec2::new(
+                    18.0 + galley.size().x + 8.0,
+                    galley.size().y.max(14.0) + 6.0,
+                ),
+            );
+            painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 225));
+            painter.rect_stroke(
+                bg,
+                3.0,
+                Stroke::new(1.0, app.palette.stroke),
+                egui::StrokeKind::Inside,
+            );
+            let sw_rect = Rect::from_min_size(
+                pos2(bg.left() + 4.0, bg.center().y - 6.0),
+                Vec2::splat(12.0),
+            );
+            painter.rect_filled(sw_rect, 1.5, sampled);
+            painter.rect_stroke(
+                sw_rect,
+                1.5,
+                Stroke::new(1.0, Color32::WHITE),
+                egui::StrokeKind::Middle,
+            );
+            painter.galley(
+                pos2(sw_rect.right() + 5.0, bg.center().y - galley.size().y * 0.5),
+                galley,
+                Color32::WHITE,
+            );
+        } else if app.tool == Tool::Fill {
+            if let Some((li, oi)) = hit_test(app, dp)
+                && let Some((lo, hi)) = app.doc().page().layers[li].objects[oi].bounds()
+            {
+                let r =
+                    Rect::from_min_max(to_screen(origin, zoom, lo), to_screen(origin, zoom, hi));
+                painter.add(egui::Shape::dashed_line(
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
+                    Stroke::new(1.3, app.palette.accent),
+                    5.0,
+                    3.0,
+                ));
+            }
+            let sw_rect = Rect::from_min_size(pos2(cp.x + 12.0, cp.y + 12.0), Vec2::splat(13.0));
+            painter.rect_filled(sw_rect, 2.0, app.fill);
+            painter.rect_stroke(
+                sw_rect,
+                2.0,
+                Stroke::new(1.2, Color32::WHITE),
+                egui::StrokeKind::Middle,
+            );
         }
     }
 

@@ -26,6 +26,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
             | Tool::Dodge
             | Tool::Burn
             | Tool::Smudge
+            | Tool::Picker
+            | Tool::Fill
     ) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
@@ -148,6 +150,59 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.brush_opacity = (int_pct / 100.0).clamp(0.05, 1.0);
                 }
+            } else if app.tool == Tool::Picker {
+                ui.label(
+                    RichText::new("Eyedropper:")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.label(RichText::new("Fill:").small().color(p.text_dim));
+                let mut fc = app.fill;
+                if cs6_color_button(ui, "prop_picker_fill", p, &mut fc, None) {
+                    app.fill = fc;
+                }
+                ui.label(
+                    RichText::new(crate::colors::hex_of(app.fill))
+                        .small()
+                        .monospace(),
+                );
+                ui.label(RichText::new("Stroke:").small().color(p.text_dim));
+                let mut sc = app.stroke;
+                if cs6_color_button(ui, "prop_picker_stroke", p, &mut sc, None) {
+                    app.stroke = sc;
+                }
+                ui.label(
+                    RichText::new("Click any pixel/shape to sample Fill · Shift+Click for Stroke")
+                        .small()
+                        .color(p.text_dim),
+                );
+            } else if app.tool == Tool::Fill {
+                ui.label(
+                    RichText::new("Paint Bucket:")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.label(RichText::new("Color:").small().color(p.text_dim));
+                let mut fc = app.fill;
+                if cs6_color_button(ui, "prop_bucket_fill", p, &mut fc, None) {
+                    app.fill = fc;
+                }
+                ui.label(RichText::new("Tolerance:").small().color(p.text_dim));
+                let mut tol = app.wand_tolerance as u32;
+                if ui.add(egui::Slider::new(&mut tol, 0..=255)).changed() {
+                    app.wand_tolerance = tol as u8;
+                }
+                ui.checkbox(
+                    &mut app.wand_contiguous,
+                    RichText::new("Contiguous").small(),
+                );
+                ui.label(
+                    RichText::new("Click any shape or bitmap region to fill")
+                        .small()
+                        .color(p.text_dim),
+                );
             } else {
                 ui.label(
                     RichText::new("Magic Wand:")
