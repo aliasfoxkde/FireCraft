@@ -17,6 +17,8 @@ pub struct TextStyle {
 }
 
 impl TextStyle {
+    // serde calls this with `&TextStyle` for skip_serializing_if.
+    #[allow(clippy::trivially_copy_pass_by_ref)]
     pub fn is_default(&self) -> bool {
         self.align == TextAlign::Left && !self.underline
     }

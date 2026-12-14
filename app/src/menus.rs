@@ -127,7 +127,7 @@ impl MenuNav {
 
     /// A non-interactive context row. Used for live summaries such as the selected
     /// font, effect values, and document-derived counts.
-    fn info_row(&self, ui: &mut Ui, palette: crate::theme::Palette, label: &str) {
+    fn info_row(ui: &mut Ui, palette: crate::theme::Palette, label: &str) {
         let needed_w = (label.chars().count() as f32 * 5.8) + 36.0;
         let width = ui.available_width().max(needed_w).max(248.0);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 18.0), Sense::hover());
@@ -1301,7 +1301,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let current = app.selected_text_style();
     let families = app.text_font_families();
     let sizes = app.text_sizes();
-    nav.info_row(
+    MenuNav::info_row(
         ui,
         p,
         &match &current {
@@ -1438,13 +1438,13 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.repeat_last_filter();
     }
     if !effects.is_empty() {
-        nav.info_row(
+        MenuNav::info_row(
             ui,
             p,
             &format!("Live effects on selection ({})", effects.len()),
         );
         for (idx, effect) in effects.iter().enumerate() {
-            nav.info_row(
+            MenuNav::info_row(
                 ui,
                 p,
                 &format!("  {} — {}", effect.label(), effect.summary()),
@@ -1466,7 +1466,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     }
     ui.separator();
-    nav.info_row(ui, p, "Add live filter (edit values in Properties):");
+    MenuNav::info_row(ui, p, "Add live filter (edit values in Properties):");
     ui.add_enabled_ui(has_sel, |ui| {
         ui.menu_button("Adjust Color", |ui| {
             ui.set_min_width(180.0);

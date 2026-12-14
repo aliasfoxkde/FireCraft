@@ -105,7 +105,7 @@ impl KeyCombo {
     }
 
     /// Human and settings form, e.g. `Ctrl+Shift+U`.
-    pub fn label(&self) -> String {
+    pub fn label(self) -> String {
         let mut label = String::new();
         if self.ctrl {
             label.push_str("Ctrl+");
