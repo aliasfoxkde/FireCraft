@@ -165,20 +165,14 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.end_row();
         });
 
-    ui.checkbox(&mut app.doc_mut().optimize.transparency, "Transparent");
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
+        ui.checkbox(&mut app.doc_mut().optimize.transparency, "Transparent");
+        ui.add_space(6.0);
         ui.label(RichText::new("Matte:").small().color(p.text_dim));
-        let mut matte = [
-            app.doc().optimize.matte.r() as f32 / 255.0,
-            app.doc().optimize.matte.g() as f32 / 255.0,
-            app.doc().optimize.matte.b() as f32 / 255.0,
-        ];
-        if ui.color_edit_button_rgb(&mut matte).changed() {
-            app.doc_mut().optimize.matte = Color32::from_rgb(
-                (matte[0] * 255.0) as u8,
-                (matte[1] * 255.0) as u8,
-                (matte[2] * 255.0) as u8,
-            );
+        let mut matte = app.doc().optimize.matte;
+        if cs6_color_button(ui, "opt_matte_swatch", p, &mut matte, None) {
+            app.doc_mut().optimize.matte = matte;
         }
     });
 

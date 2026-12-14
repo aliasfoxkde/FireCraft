@@ -49,7 +49,9 @@ fn layer_hidden_by_collapsed_group(ui: &Ui, layers: &[crate::doc::Layer], index:
 
 /// Shared layer/object name cell with CS6-style inline rename: double-click the
 /// name to edit, Enter or focus loss commits, Escape cancels. Returns
-/// `(clicked, committed_name)` so callers can keep their own selection logic.
+/// `(clicked, drag_started, committed_name)` so a single widget handles click,
+/// double-click, and drag-to-reorder without overlapping `ui.interact` calls
+/// stealing pointer clicks.
 fn name_cell(
     ui: &mut Ui,
     id_salt: impl std::hash::Hash + std::fmt::Debug,
@@ -57,12 +59,12 @@ fn name_cell(
     suffix: &str,
     selected: bool,
     strong: bool,
-) -> (bool, Option<String>, egui::Rect) {
+) -> (bool, bool, Option<String>) {
     let base = ui.make_persistent_id((id_salt, "rename"));
     let mut state: Option<(String, bool)> = ui.ctx().data(|d| d.get_temp(base));
     let mut clicked = false;
+    let mut drag_started = false;
     let mut committed = None;
-    let cell_rect;
     if let Some((text, fresh)) = state.as_mut() {
         let edit = ui.add(
             egui::TextEdit::singleline(text)
@@ -70,7 +72,6 @@ fn name_cell(
                 .desired_width(f32::INFINITY)
                 .font(egui::TextStyle::Small),
         );
-        cell_rect = edit.rect;
         if *fresh {
             edit.request_focus();
             *fresh = false;
@@ -87,11 +88,30 @@ fn name_cell(
             }
         }
     } else {
-        let resp = ui.selectable_label(selected, {
-            let label = RichText::new(format!("{name}{suffix}")).small();
-            if strong { label.strong() } else { label }
-        });
-        cell_rect = resp.rect;
+        let w = ui.available_width().max(48.0);
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 18.0), Sense::click_and_drag());
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let text = format!("{name}{suffix}");
+        let fg = if selected {
+            Color32::WHITE
+        } else {
+            ui.visuals().text_color()
+        };
+        let font = if strong {
+            egui::FontId::proportional(11.5)
+        } else {
+            egui::FontId::proportional(11.0)
+        };
+        let galley = ui.painter().layout_no_wrap(text, font, fg);
+        let clipped = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+        clipped.galley(
+            pos2(rect.left() + 2.0, rect.center().y - galley.size().y * 0.5),
+            galley,
+            fg,
+        );
+        if resp.drag_started() {
+            drag_started = true;
+        }
         if resp.double_clicked() {
             state = Some((name.to_string(), true));
         } else if resp.clicked() {
@@ -106,7 +126,7 @@ fn name_cell(
             d.remove::<(String, bool)>(base);
         }
     });
-    (clicked, committed, cell_rect)
+    (clicked, drag_started, committed)
 }
 
 /// Pages, States (Animation frames), and Hierarchical Layers + Objects panel (`screenshots/Fireworks-All_Window_Panels.jpg`).
@@ -441,36 +461,28 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             });
 
-            // CS6 column header: Eye / Lock / Name
+            // CS6 column header: Eye / Lock / Name (exact allocated slots prevent icon overlap)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
-                ui.allocate_ui_with_layout(
-                    Vec2::new(LAYERS_EYE_W, 14.0),
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        icons::draw(
-                            ui.painter(),
-                            ui.max_rect(),
-                            icons::Icon::Eye,
-                            p.text_dim,
-                            1.0,
-                        );
-                    },
+                let (eye_r, _) =
+                    ui.allocate_exact_size(Vec2::new(LAYERS_EYE_W, 14.0), Sense::hover());
+                icons::draw(
+                    ui.painter(),
+                    eye_r.shrink(1.0),
+                    icons::Icon::Eye,
+                    p.text_dim,
+                    1.0,
                 );
-                ui.allocate_ui_with_layout(
-                    Vec2::new(LAYERS_LOCK_W, 14.0),
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        icons::draw(
-                            ui.painter(),
-                            ui.max_rect(),
-                            icons::Icon::Lock,
-                            p.text_dim,
-                            1.0,
-                        );
-                    },
+                let (lock_r, _) =
+                    ui.allocate_exact_size(Vec2::new(LAYERS_LOCK_W, 14.0), Sense::hover());
+                icons::draw(
+                    ui.painter(),
+                    lock_r.shrink(1.0),
+                    icons::Icon::Lock,
+                    p.text_dim,
+                    1.0,
                 );
-                ui.add_space(2.0 * LAYERS_ICON_W);
+                ui.add_space(2.0 * LAYERS_ICON_W + 4.0);
                 ui.label(RichText::new("Name").small().color(p.text_dim));
             });
             let layers = app.doc().page().layers.clone();
@@ -485,171 +497,187 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             continue;
                         }
                         let group_open_id = ui.make_persistent_id(("layer_open", li));
-                        let mut name_rect = egui::Rect::NOTHING;
+                        let mut layer_drag_started = false;
                         let row_fill = if app.selected_layer == li {
-                            p.selection.gamma_multiply(0.22)
+                            p.selection.gamma_multiply(0.32)
                         } else if li % 2 == 0 {
                             p.well
                         } else {
                             Color32::TRANSPARENT
                         };
-                        let layer_row = egui::Frame::new().fill(row_fill).show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
-                                let inherited_hidden = layer.visible
-                                    && !crate::doc::layer_effective_visible(&layers, li);
-                                let eye_icon = if layer.visible && !inherited_hidden {
-                                    icons::Icon::Eye
-                                } else {
-                                    icons::Icon::EyeOff
-                                };
-                                if ui
-                                    .allocate_ui_with_layout(
-                                        Vec2::new(LAYERS_EYE_W, 16.0),
-                                        egui::Layout::left_to_right(egui::Align::Center),
-                                        |ui| {
-                                            small_icon_cell(
-                                                ui,
-                                                p,
-                                                eye_icon,
-                                                layer.visible && !inherited_hidden,
-                                                "Toggle Layer Visibility",
-                                            )
-                                        },
-                                    )
-                                    .inner
-                                    .clicked()
-                                {
-                                    app.push_undo("Toggle Layer Visibility");
-                                    if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
-                                        l.visible = !l.visible;
+                        let layer_row = egui::Frame::new()
+                            .fill(row_fill)
+                            .inner_margin(egui::Margin::symmetric(2, 1))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
+                                    let inherited_hidden = layer.visible
+                                        && !crate::doc::layer_effective_visible(&layers, li);
+                                    let eye_icon = if layer.visible && !inherited_hidden {
+                                        icons::Icon::Eye
+                                    } else {
+                                        icons::Icon::EyeOff
+                                    };
+                                    if ui
+                                        .allocate_ui_with_layout(
+                                            Vec2::new(LAYERS_EYE_W, 16.0),
+                                            egui::Layout::left_to_right(egui::Align::Center),
+                                            |ui| {
+                                                small_icon_cell(
+                                                    ui,
+                                                    p,
+                                                    eye_icon,
+                                                    layer.visible && !inherited_hidden,
+                                                    "Toggle Layer Visibility",
+                                                )
+                                            },
+                                        )
+                                        .inner
+                                        .clicked()
+                                    {
+                                        app.push_undo("Toggle Layer Visibility");
+                                        if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li)
+                                        {
+                                            l.visible = !l.visible;
+                                        }
+                                        app.doc_mut().page_mut().sync_state();
+                                        app.doc_mut().dirty = true;
                                     }
-                                    app.doc_mut().page_mut().sync_state();
-                                    app.doc_mut().dirty = true;
-                                }
-                                let lock_icon = if layer.locked {
-                                    icons::Icon::Lock
-                                } else {
-                                    icons::Icon::Unlock
-                                };
-                                if ui
-                                    .allocate_ui_with_layout(
-                                        Vec2::new(LAYERS_LOCK_W, 16.0),
-                                        egui::Layout::left_to_right(egui::Align::Center),
-                                        |ui| {
-                                            small_icon_cell(
-                                                ui,
-                                                p,
-                                                lock_icon,
-                                                layer.locked,
-                                                "Toggle Layer Lock",
-                                            )
-                                        },
-                                    )
-                                    .inner
-                                    .clicked()
-                                {
-                                    app.push_undo("Toggle Layer Lock");
-                                    if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
-                                        l.locked = !l.locked;
+                                    let lock_icon = if layer.locked {
+                                        icons::Icon::Lock
+                                    } else {
+                                        icons::Icon::Unlock
+                                    };
+                                    if ui
+                                        .allocate_ui_with_layout(
+                                            Vec2::new(LAYERS_LOCK_W, 16.0),
+                                            egui::Layout::left_to_right(egui::Align::Center),
+                                            |ui| {
+                                                small_icon_cell(
+                                                    ui,
+                                                    p,
+                                                    lock_icon,
+                                                    layer.locked,
+                                                    "Toggle Layer Lock",
+                                                )
+                                            },
+                                        )
+                                        .inner
+                                        .clicked()
+                                    {
+                                        app.push_undo("Toggle Layer Lock");
+                                        if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li)
+                                        {
+                                            l.locked = !l.locked;
+                                        }
+                                        app.doc_mut().page_mut().sync_state();
+                                        app.doc_mut().dirty = true;
                                     }
-                                    app.doc_mut().page_mut().sync_state();
-                                    app.doc_mut().dirty = true;
-                                }
-                                // CS6 disclosure triangle: collapse/expand this layer's objects
-                                // (and any sublayers, which share the same open state).
-                                let open_id = group_open_id;
-                                let mut open = ui
-                                    .ctx()
-                                    .data(|d| d.get_temp::<bool>(open_id).unwrap_or(true));
-                                ui.add_space(depth as f32 * 10.0);
-                                let (fold_r, fold_resp) = ui.allocate_exact_size(
-                                    Vec2::new(LAYERS_ICON_W, 14.0),
-                                    Sense::click(),
-                                );
-                                if fold_resp.clicked() {
-                                    open = !open;
-                                    ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
-                                }
-                                fold_resp.on_hover_text("Expand / collapse layer objects");
-                                let c = fold_r.center();
-                                let tri = if open {
-                                    vec![
-                                        pos2(c.x - 4.0, c.y - 2.0),
-                                        pos2(c.x + 4.0, c.y - 2.0),
-                                        pos2(c.x, c.y + 3.0),
-                                    ]
-                                } else {
-                                    vec![
-                                        pos2(c.x - 2.0, c.y - 4.0),
-                                        pos2(c.x + 3.0, c.y),
-                                        pos2(c.x - 2.0, c.y + 4.0),
-                                    ]
-                                };
-                                ui.painter().add(egui::Shape::convex_polygon(
-                                    tri,
-                                    p.text_dim,
-                                    Stroke::NONE,
-                                ));
-                                let (icon_r, _) = ui.allocate_exact_size(
-                                    Vec2::new(LAYERS_ICON_W, 14.0),
-                                    Sense::hover(),
-                                );
-                                if layer.is_web_layer {
-                                    icons::draw(
-                                        ui.painter(),
-                                        icon_r,
-                                        icons::Icon::Slice,
-                                        p.accent,
-                                        1.0,
+                                    // CS6 disclosure triangle: collapse/expand this layer's objects
+                                    // (and any sublayers, which share the same open state).
+                                    let open_id = group_open_id;
+                                    let mut open = ui
+                                        .ctx()
+                                        .data(|d| d.get_temp::<bool>(open_id).unwrap_or(true));
+                                    ui.add_space(depth as f32 * 10.0);
+                                    let (fold_r, fold_resp) = ui.allocate_exact_size(
+                                        Vec2::new(LAYERS_ICON_W, 14.0),
+                                        Sense::click(),
                                     );
-                                } else {
-                                    // CS6 shows a content thumbnail; use the topmost
-                                    // visible object's color as a cheap preview.
-                                    let thumb = icon_r.shrink(1.0);
-                                    let col = layer
-                                        .objects
-                                        .iter()
-                                        .rev()
-                                        .find(|o| o.visible)
-                                        .and_then(|o| o.fill.or(o.stroke))
-                                        .unwrap_or(p.panel_alt);
-                                    ui.painter().rect_filled(thumb, 0.0, col);
-                                    ui.painter().rect_stroke(
-                                        thumb,
-                                        0.0,
-                                        Stroke::new(0.8, p.stroke),
-                                        egui::StrokeKind::Middle,
+                                    if fold_resp.clicked() {
+                                        open = !open;
+                                        ui.ctx().data_mut(|d| d.insert_temp(open_id, open));
+                                    }
+                                    fold_resp.on_hover_text("Expand / collapse layer objects");
+                                    let c = fold_r.center();
+                                    let tri = if open {
+                                        vec![
+                                            pos2(c.x - 4.0, c.y - 2.0),
+                                            pos2(c.x + 4.0, c.y - 2.0),
+                                            pos2(c.x, c.y + 3.0),
+                                        ]
+                                    } else {
+                                        vec![
+                                            pos2(c.x - 2.0, c.y - 4.0),
+                                            pos2(c.x + 3.0, c.y),
+                                            pos2(c.x - 2.0, c.y + 4.0),
+                                        ]
+                                    };
+                                    ui.painter().add(egui::Shape::convex_polygon(
+                                        tri,
+                                        p.text_dim,
+                                        Stroke::NONE,
+                                    ));
+                                    let (icon_r, _) = ui.allocate_exact_size(
+                                        Vec2::new(LAYERS_ICON_W, 14.0),
+                                        Sense::hover(),
                                     );
-                                }
+                                    if layer.is_web_layer {
+                                        icons::draw(
+                                            ui.painter(),
+                                            icon_r,
+                                            icons::Icon::Slice,
+                                            p.accent,
+                                            1.0,
+                                        );
+                                    } else {
+                                        // CS6 shows a content thumbnail; use the topmost
+                                        // visible object's color as a cheap preview.
+                                        let thumb = icon_r.shrink(1.0);
+                                        let col = layer
+                                            .objects
+                                            .iter()
+                                            .rev()
+                                            .find(|o| o.visible)
+                                            .and_then(|o| o.fill.or(o.stroke))
+                                            .unwrap_or(p.panel_alt);
+                                        ui.painter().rect_filled(thumb, 0.0, col);
+                                        ui.painter().rect_stroke(
+                                            thumb,
+                                            0.0,
+                                            Stroke::new(0.8, p.stroke),
+                                            egui::StrokeKind::Middle,
+                                        );
+                                    }
 
-                                let suffix = format!(" ({})", layer.objects.len());
-                                let (clicked, renamed, cell_rect) = name_cell(
-                                    ui,
-                                    ("layer", li),
-                                    &layer.name,
-                                    &suffix,
-                                    app.selected_layer == li,
-                                    true,
-                                );
-                                name_rect = cell_rect;
-                                if let Some(new_name) = renamed {
-                                    app.push_undo("Rename Layer");
-                                    if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
-                                        l.name = new_name;
+                                    let suffix = format!(" ({})", layer.objects.len());
+                                    let (clicked, drag_started, renamed) = name_cell(
+                                        ui,
+                                        ("layer", li),
+                                        &layer.name,
+                                        &suffix,
+                                        app.selected_layer == li,
+                                        true,
+                                    );
+                                    layer_drag_started = drag_started;
+                                    if let Some(new_name) = renamed {
+                                        app.push_undo("Rename Layer");
+                                        if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li)
+                                        {
+                                            l.name = new_name;
+                                        }
+                                        app.doc_mut().dirty = true;
                                     }
-                                    app.doc_mut().dirty = true;
-                                }
-                                if clicked {
-                                    app.selected_layer = li;
-                                    app.clear_selection();
-                                }
+                                    if clicked {
+                                        app.selected_layer = li;
+                                        app.clear_selection();
+                                    }
+                                });
                             });
-                        });
                         // Pointer drag-to-reorder: dragging the name cell picks the row
                         // up, the row under the pointer shows a drop indicator, and the
                         // move is committed on release.
                         let row_rect = layer_row.response.rect;
+                        if app.selected_layer == li {
+                            ui.painter().rect_filled(
+                                egui::Rect::from_min_size(
+                                    row_rect.left_top(),
+                                    Vec2::new(2.5, row_rect.height()),
+                                ),
+                                0.0,
+                                p.selection,
+                            );
+                        }
                         layer_row.response.context_menu(|ui| {
                             if ui.button("New Layer").clicked() {
                                 app.add_layer();
@@ -672,12 +700,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         });
                         let drag_state = ui.make_persistent_id("layers_drag_state");
                         let mut dragging: Option<usize> = ui.ctx().data(|d| d.get_temp(drag_state));
-                        let drag_resp = ui.interact(
-                            name_rect,
-                            ui.make_persistent_id(("layer_drag", li)),
-                            Sense::click_and_drag(),
-                        );
-                        if drag_resp.drag_started() {
+                        if layer_drag_started {
                             dragging = Some(li);
                         }
                         if let Some(from) = dragging {
@@ -730,142 +753,153 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         });
                         if open {
                             for (oi, obj) in layer.objects.iter().enumerate().rev() {
-                                let mut obj_name_rect = egui::Rect::NOTHING;
-                                let obj_row = ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
-                                    ui.add_space(LAYERS_ICON_W);
-                                    let o_eye = if obj.visible {
-                                        icons::Icon::Eye
-                                    } else {
-                                        icons::Icon::EyeOff
-                                    };
-                                    if ui
-                                        .allocate_ui_with_layout(
-                                            Vec2::new(LAYERS_EYE_W, 16.0),
-                                            egui::Layout::left_to_right(egui::Align::Center),
-                                            |ui| {
-                                                small_icon_cell(
-                                                    ui,
-                                                    p,
-                                                    o_eye,
-                                                    obj.visible,
-                                                    "Toggle Object Visibility",
+                                let is_sel = app.selected_layer == li && app.is_selected(oi);
+                                let mut obj_drag_started = false;
+                                let obj_fill = if is_sel {
+                                    p.selection.gamma_multiply(0.26)
+                                } else {
+                                    Color32::TRANSPARENT
+                                };
+                                let obj_row = egui::Frame::new()
+                                    .fill(obj_fill)
+                                    .inner_margin(egui::Margin::symmetric(2, 1))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing = Vec2::new(3.0, 1.0);
+                                            ui.add_space(LAYERS_ICON_W);
+                                            let o_eye = if obj.visible {
+                                                icons::Icon::Eye
+                                            } else {
+                                                icons::Icon::EyeOff
+                                            };
+                                            if ui
+                                                .allocate_ui_with_layout(
+                                                    Vec2::new(LAYERS_EYE_W, 16.0),
+                                                    egui::Layout::left_to_right(
+                                                        egui::Align::Center,
+                                                    ),
+                                                    |ui| {
+                                                        small_icon_cell(
+                                                            ui,
+                                                            p,
+                                                            o_eye,
+                                                            obj.visible,
+                                                            "Toggle Object Visibility",
+                                                        )
+                                                    },
                                                 )
-                                            },
-                                        )
-                                        .inner
-                                        .clicked()
-                                    {
-                                        app.push_undo("Toggle Object Visibility");
-                                        if let Some(o) = app
-                                            .doc_mut()
-                                            .page_mut()
-                                            .layers
-                                            .get_mut(li)
-                                            .and_then(|l| l.objects.get_mut(oi))
-                                        {
-                                            o.visible = !o.visible;
-                                        }
-                                        app.doc_mut().page_mut().sync_state();
-                                        app.doc_mut().dirty = true;
-                                    }
-                                    let o_lock = if obj.locked {
-                                        icons::Icon::Lock
-                                    } else {
-                                        icons::Icon::Unlock
-                                    };
-                                    if ui
-                                        .allocate_ui_with_layout(
-                                            Vec2::new(LAYERS_LOCK_W, 16.0),
-                                            egui::Layout::left_to_right(egui::Align::Center),
-                                            |ui| {
-                                                small_icon_cell(
-                                                    ui,
-                                                    p,
-                                                    o_lock,
-                                                    obj.locked,
-                                                    "Toggle Object Lock",
+                                                .inner
+                                                .clicked()
+                                            {
+                                                app.push_undo("Toggle Object Visibility");
+                                                if let Some(o) = app
+                                                    .doc_mut()
+                                                    .page_mut()
+                                                    .layers
+                                                    .get_mut(li)
+                                                    .and_then(|l| l.objects.get_mut(oi))
+                                                {
+                                                    o.visible = !o.visible;
+                                                }
+                                                app.doc_mut().page_mut().sync_state();
+                                                app.doc_mut().dirty = true;
+                                            }
+                                            let o_lock = if obj.locked {
+                                                icons::Icon::Lock
+                                            } else {
+                                                icons::Icon::Unlock
+                                            };
+                                            if ui
+                                                .allocate_ui_with_layout(
+                                                    Vec2::new(LAYERS_LOCK_W, 16.0),
+                                                    egui::Layout::left_to_right(
+                                                        egui::Align::Center,
+                                                    ),
+                                                    |ui| {
+                                                        small_icon_cell(
+                                                            ui,
+                                                            p,
+                                                            o_lock,
+                                                            obj.locked,
+                                                            "Toggle Object Lock",
+                                                        )
+                                                    },
                                                 )
-                                            },
-                                        )
-                                        .inner
-                                        .clicked()
-                                    {
-                                        app.push_undo("Toggle Object Lock");
-                                        if let Some(o) = app
-                                            .doc_mut()
-                                            .page_mut()
-                                            .layers
-                                            .get_mut(li)
-                                            .and_then(|l| l.objects.get_mut(oi))
-                                        {
-                                            o.locked = !o.locked;
-                                        }
-                                        app.doc_mut().page_mut().sync_state();
-                                        app.doc_mut().dirty = true;
-                                    }
-                                    let (sw_r, _) = ui.allocate_exact_size(
-                                        Vec2::new(LAYERS_ICON_W, LAYERS_ICON_W),
-                                        Sense::hover(),
-                                    );
-                                    let sw_col = obj
-                                        .fill
-                                        .or(obj.stroke)
-                                        .unwrap_or(Color32::from_rgb(70, 185, 95));
-                                    ui.painter().rect_filled(sw_r, 0.0, sw_col);
-                                    ui.painter().rect_stroke(
-                                        sw_r,
-                                        0.0,
-                                        Stroke::new(0.8, p.stroke),
-                                        egui::StrokeKind::Middle,
-                                    );
+                                                .inner
+                                                .clicked()
+                                            {
+                                                app.push_undo("Toggle Object Lock");
+                                                if let Some(o) = app
+                                                    .doc_mut()
+                                                    .page_mut()
+                                                    .layers
+                                                    .get_mut(li)
+                                                    .and_then(|l| l.objects.get_mut(oi))
+                                                {
+                                                    o.locked = !o.locked;
+                                                }
+                                                app.doc_mut().page_mut().sync_state();
+                                                app.doc_mut().dirty = true;
+                                            }
+                                            let (sw_r, _) = ui.allocate_exact_size(
+                                                Vec2::new(LAYERS_ICON_W, LAYERS_ICON_W),
+                                                Sense::hover(),
+                                            );
+                                            let sw_col = obj
+                                                .fill
+                                                .or(obj.stroke)
+                                                .unwrap_or(Color32::from_rgb(70, 185, 95));
+                                            ui.painter().rect_filled(sw_r, 0.0, sw_col);
+                                            ui.painter().rect_stroke(
+                                                sw_r,
+                                                0.0,
+                                                Stroke::new(0.8, p.stroke),
+                                                egui::StrokeKind::Middle,
+                                            );
 
-                                    let is_sel = app.selected_layer == li && app.is_selected(oi);
-                                    let suffix = format!(" [{}]", obj.type_label());
-                                    let (clicked, renamed, cell_rect) = name_cell(
-                                        ui,
-                                        ("object", li, oi),
-                                        &obj.name,
-                                        &suffix,
-                                        is_sel,
-                                        false,
-                                    );
-                                    obj_name_rect = cell_rect;
-                                    if let Some(new_name) = renamed {
-                                        app.push_undo("Rename Object");
-                                        if let Some(o) = app
-                                            .doc_mut()
-                                            .page_mut()
-                                            .layers
-                                            .get_mut(li)
-                                            .and_then(|l| l.objects.get_mut(oi))
-                                        {
-                                            o.name = new_name;
-                                        }
-                                        app.doc_mut().dirty = true;
-                                    }
-                                    if clicked {
-                                        let shift_held =
-                                            ui.input(|i| i.modifiers.shift || i.modifiers.ctrl);
-                                        app.selected_layer = li;
-                                        if shift_held {
-                                            app.toggle_select(oi);
-                                        } else {
-                                            app.select_single(Some(oi));
-                                        }
-                                    }
-                                });
+                                            let is_sel =
+                                                app.selected_layer == li && app.is_selected(oi);
+                                            let (clicked, drag_started, renamed) = name_cell(
+                                                ui,
+                                                ("object", li, oi),
+                                                &obj.name,
+                                                "",
+                                                is_sel,
+                                                false,
+                                            );
+                                            obj_drag_started = drag_started;
+                                            if let Some(new_name) = renamed {
+                                                app.push_undo("Rename Object");
+                                                if let Some(o) = app
+                                                    .doc_mut()
+                                                    .page_mut()
+                                                    .layers
+                                                    .get_mut(li)
+                                                    .and_then(|l| l.objects.get_mut(oi))
+                                                {
+                                                    o.name = new_name;
+                                                }
+                                                app.doc_mut().dirty = true;
+                                            }
+                                            if clicked {
+                                                let shift_held = ui.input(|i| {
+                                                    i.modifiers.shift || i.modifiers.ctrl
+                                                });
+                                                app.selected_layer = li;
+                                                if shift_held {
+                                                    app.toggle_select(oi);
+                                                } else {
+                                                    app.select_single(Some(oi));
+                                                }
+                                            }
+                                        });
+                                    });
                                 // Drag-to-reorder inside the layer, mirroring the layer rows.
                                 let obj_row_rect = obj_row.response.rect;
                                 let drag_state = ui.make_persistent_id("objects_drag_state");
                                 let mut dragging: Option<(usize, usize)> =
                                     ui.ctx().data(|d| d.get_temp(drag_state));
-                                let drag_resp = ui.interact(
-                                    obj_name_rect,
-                                    ui.make_persistent_id(("object_drag", li, oi)),
-                                    Sense::click_and_drag(),
-                                );
-                                if drag_resp.drag_started() {
+                                if obj_drag_started {
                                     dragging = Some((li, oi));
                                 }
                                 if let Some((from_layer, from_oi)) = dragging {
@@ -909,14 +943,27 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
 
             ui.separator();
             ui.horizontal(|ui| {
-                if ui.small_button("+ Web Slice").clicked() {
-                    app.insert_slice(false);
-                }
-                if ui.small_button("+ Layer").clicked() {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+                if ui
+                    .small_button("+ Layer")
+                    .on_hover_text("Add new layer")
+                    .clicked()
+                {
                     app.add_layer();
                 }
-                if ui.small_button("+ Sublayer").clicked() {
+                if ui
+                    .small_button("+ Sub")
+                    .on_hover_text("Add new sublayer")
+                    .clicked()
+                {
                     app.add_sublayer();
+                }
+                if ui
+                    .small_button("+ Slice")
+                    .on_hover_text("Insert Web Slice")
+                    .clicked()
+                {
+                    app.insert_slice(false);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if small_icon_cell(
@@ -998,5 +1045,80 @@ mod tests {
         // Deeper rows push their name column to the right.
         assert!(!drop_nests(70.0, 0.0, 1));
         assert!(drop_nests(80.0, 0.0, 1));
+    }
+
+    #[test]
+    fn clicking_a_layer_row_selects_that_layer() {
+        let mut app = FireCraft::new(None);
+        app.add_layer();
+        app.layers_tab = 2; // Layers tab
+        let target_layer = 0usize;
+        assert_ne!(app.selected_layer, target_layer);
+
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+        let run = |ctx: &egui::Context, app: &mut FireCraft, events: Vec<egui::Event>| {
+            let mut input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(260.0, 420.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            input.time = Some(1.0);
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::Panel::left("test_layers_panel")
+                    .exact_size(260.0)
+                    .show(ui, |ui| {
+                        pages_panel(ui, app);
+                    });
+            });
+            out.textures_delta.clear();
+            out.shapes
+        };
+
+        let shapes = run(&ctx, &mut app, Vec::new());
+        // Find the rendered text rect for "Layer 1" and click it.
+        let mut click_pos = None;
+        for c in &shapes {
+            if let egui::Shape::Text(t) = &c.shape
+                && t.galley.text().starts_with("Layer 1")
+            {
+                click_pos = Some(t.pos + Vec2::new(12.0, 6.0));
+                break;
+            }
+        }
+        let pos = click_pos.expect("Layer 1 row text should render in Layers tab");
+        run(
+            &ctx,
+            &mut app,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        run(
+            &ctx,
+            &mut app,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        assert_eq!(
+            app.selected_layer, target_layer,
+            "clicking Layer 1 in the Layers panel must select Layer 1"
+        );
     }
 }
