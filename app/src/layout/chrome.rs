@@ -564,6 +564,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         "Intelligence",
         "Notebook",
         "Terminal",
+        "Debug",
     ];
     let mut tab = app.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;
@@ -614,6 +615,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             3 => panels::intelligence_panel(ui, app),
             4 => panels::notebook_bottom_panel(ui, app),
             5 => panels::terminal_panel(ui, app),
+            6 => panels::debug_terminal_panel(ui, app),
             _ => panels::properties_panel(ui, app),
         },
     );

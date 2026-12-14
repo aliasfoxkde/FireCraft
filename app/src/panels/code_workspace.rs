@@ -127,6 +127,8 @@ pub struct CodeWorkspaceState {
     pub extensions: Vec<ExtensionEntry>,
     pub ext_filter: ExtensionCategory,
     pub ext_search: String,
+    pub debug_input: String,
+    pub debug_lines: Vec<TerminalLine>,
 }
 
 impl Default for CodeWorkspaceState {
@@ -252,6 +254,20 @@ impl Default for CodeWorkspaceState {
             ],
             ext_filter: ExtensionCategory::All,
             ext_search: String::new(),
+            debug_input: String::new(),
+            debug_lines: vec![TerminalLine {
+                text: format!(
+                    "FireCraft Debug Terminal v{} ({}) — click Dump State, Inspect Selection, Validate Doc, or type `help`.",
+                    env!("CARGO_PKG_VERSION"),
+                    if cfg!(target_arch = "wasm32") {
+                        "wasm32"
+                    } else {
+                        "native"
+                    }
+                ),
+                is_command: false,
+                is_error: false,
+            }],
         }
     }
 }
@@ -1853,6 +1869,255 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
 
     if let Some(idx) = run_idx {
         run_extension(app, idx);
+    }
+}
+
+/// Runs a diagnostic command in the bottom Debug Terminal and returns formatted output.
+pub fn run_debug_command(app: &mut FireCraft, raw: &str) -> Result<String, String> {
+    let cmd = raw.trim().to_ascii_lowercase();
+    match cmd.as_str() {
+        "help" => Ok(
+            "Debug commands: state | sel | validate | layers | perf | report | clear | (any fc> command)"
+                .to_string(),
+        ),
+        "state" => {
+            let doc = app.doc();
+            let page = doc.page();
+            let snap = serde_json::json!({
+                "version": env!("CARGO_PKG_VERSION"),
+                "runtime": if cfg!(target_arch = "wasm32") { "wasm32" } else { "native" },
+                "frames": app.frames,
+                "tool": app.tool.name(),
+                "doc": doc.name,
+                "page": { "index": doc.current_page, "width": page.width, "height": page.height, "dpi": doc.dpi },
+                "viewport": { "zoom": doc.zoom, "offset": [doc.pan.x, doc.pan.y], "cursor": app.cursor_doc_pos.map(|p| [p.x, p.y]) },
+                "selection": { "layer": app.selected_layer, "primary": app.selected, "set": app.selected_set, "path_nodes": app.selected_path_nodes },
+                "snap": { "grid": app.snap_to_grid, "guides": app.snap_to_guides, "objects": app.snap_to_objects, "center": app.snap_to_canvas_center, "tol": app.snap_tolerance },
+                "grid": { "visible": app.show_grid, "size": app.grid_size, "rulers": app.show_rulers, "guides": app.show_guides },
+                "undo_depth": app.session().undo.len(),
+                "redo_depth": app.session().redo.len(),
+                "status": app.status,
+            });
+            Ok(serde_json::to_string_pretty(&snap).unwrap_or_else(|_| "{}".to_string()))
+        }
+        "sel" | "selection" => {
+            let Some(obj) = app.selected_object() else {
+                return Ok("(no object selected)".to_string());
+            };
+            let bounds = obj
+                .bounds()
+                .map(|(lo, hi)| {
+                    format!(
+                        "({:.1}, {:.1})..({:.1}, {:.1}) [{:.1}×{:.1}]",
+                        lo.x,
+                        lo.y,
+                        hi.x,
+                        hi.y,
+                        hi.x - lo.x,
+                        hi.y - lo.y
+                    )
+                })
+                .unwrap_or_else(|| "none".to_string());
+            Ok(format!(
+                "name=\"{}\" bounds={bounds} fill={:?} stroke={:?} width={:.2} opacity={:.2} effects={} smart={:?} kind={:?}",
+                obj.name,
+                obj.fill,
+                obj.stroke,
+                obj.width,
+                obj.opacity,
+                obj.effects.len(),
+                obj.smart_shape.map(|s| s.kind),
+                obj.kind
+            ))
+        }
+        "validate" => {
+            let mut findings = Vec::new();
+            let page = app.doc().page();
+            if !page.width.is_finite() || !page.height.is_finite() || page.width <= 0.0 || page.height <= 0.0 {
+                findings.push(format!("Invalid page dimensions: {}×{}", page.width, page.height));
+            }
+            if app.selected_layer >= page.layers.len() {
+                findings.push(format!(
+                    "selected_layer {} out of bounds (layers={})",
+                    app.selected_layer,
+                    page.layers.len()
+                ));
+            }
+            for (li, l) in page.layers.iter().enumerate() {
+                for (oi, o) in l.objects.iter().enumerate() {
+                    if let Some((lo, hi)) = o.bounds()
+                        && (!lo.x.is_finite()
+                            || !lo.y.is_finite()
+                            || !hi.x.is_finite()
+                            || !hi.y.is_finite())
+                    {
+                        findings.push(format!("Layer {li} Obj {oi} ({}) has NaN/Inf bounds", o.name));
+                    }
+                    if let Shape::Path { points, .. } = &o.kind
+                        && points.len() < 2
+                    {
+                        findings.push(format!("Layer {li} Obj {oi} ({}) has <2 path points", o.name));
+                    }
+                }
+            }
+            if findings.is_empty() {
+                Ok(format!(
+                    "PASS: {} layer(s), {} object(s) verified — 0 anomalies",
+                    page.layers.len(),
+                    app.doc().total_objects_on_page()
+                ))
+            } else {
+                Err(format!("Found {} issue(s):\n- {}", findings.len(), findings.join("\n- ")))
+            }
+        }
+        "perf" => Ok(format!(
+            "frames={} | textures_cached={} | undo_stack={} | redo_stack={} | sessions={}",
+            app.frames,
+            app.textures.len(),
+            app.session().undo.len(),
+            app.session().redo.len(),
+            app.sessions.len()
+        )),
+        "clear" => {
+            app.code_workspace.debug_lines.clear();
+            Ok(String::new())
+        }
+        _ => execute_command_line(app, raw),
+    }
+}
+
+/// Bottom Properties-group tab: Debug Terminal & Live State Diagnostics.
+pub fn debug_terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let mut submit_cmd: Option<String> = None;
+
+    // Live telemetry & quick diagnostic action bar
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
+        ui.label(
+            RichText::new("Debug Console")
+                .strong()
+                .small()
+                .color(Color32::from_rgb(245, 175, 55)),
+        );
+        let cur_pos = app
+            .cursor_doc_pos
+            .map(|pt| format!("{:.0},{:.0}", pt.x, pt.y))
+            .unwrap_or_else(|| "—".to_string());
+        ui.label(
+            RichText::new(format!(
+                "frame={} | tool={} | zoom={:.0}% | ptr=({cur_pos}) | layer={} | sel={:?} | undo={}",
+                app.frames,
+                app.tool.name(),
+                app.doc().zoom * 100.0,
+                app.selected_layer,
+                app.selected,
+                app.session().undo.len(),
+            ))
+            .monospace()
+            .small()
+            .color(p.text_dim),
+        );
+        ui.separator();
+        if ui.small_button("Dump State").clicked() {
+            submit_cmd = Some("state".to_string());
+        }
+        if ui.small_button("Inspect Sel").clicked() {
+            submit_cmd = Some("sel".to_string());
+        }
+        if ui.small_button("Validate Doc").clicked() {
+            submit_cmd = Some("validate".to_string());
+        }
+        if ui.small_button("Copy Report").clicked() {
+            let state = run_debug_command(app, "state").unwrap_or_default();
+            let report = format!(
+                "## FireCraft Debug Report (v{})\n```json\n{state}\n```",
+                env!("CARGO_PKG_VERSION")
+            );
+            app.ctx.copy_text(report);
+            app.status = "Copied debug diagnostic report to clipboard".to_string();
+        }
+        if ui.small_button("Clear").clicked() {
+            app.code_workspace.debug_lines.clear();
+        }
+    });
+
+    let log_h = (ui.available_height() - 26.0).max(32.0);
+    Frame::new()
+        .fill(p.well)
+        .inner_margin(egui::Margin::symmetric(6, 3))
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("bottom_debug_terminal_scroll")
+                .max_height(log_h)
+                .stick_to_bottom(true)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for entry in &app.code_workspace.debug_lines {
+                        let color = if entry.is_error {
+                            Color32::from_rgb(245, 110, 110)
+                        } else if entry.is_command {
+                            Color32::from_rgb(245, 175, 55)
+                        } else {
+                            p.text
+                        };
+                        ui.label(RichText::new(&entry.text).monospace().small().color(color));
+                    }
+                });
+        });
+
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("dbg>")
+                .monospace()
+                .strong()
+                .color(Color32::from_rgb(245, 175, 55)),
+        );
+        let resp = ui.add(
+            TextEdit::singleline(&mut app.code_workspace.debug_input)
+                .id_salt("firecraft_debug_terminal_input")
+                .font(FontId::monospace(11.5))
+                .hint_text("Debug command (state, sel, validate, perf, help, or any fc> command)…")
+                .desired_width((ui.available_width() - 56.0).max(120.0)),
+        );
+        if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            submit_cmd = Some(app.code_workspace.debug_input.clone());
+            app.code_workspace.debug_input.clear();
+            resp.request_focus();
+        }
+        if ui.small_button("Run").clicked() {
+            submit_cmd = Some(app.code_workspace.debug_input.clone());
+            app.code_workspace.debug_input.clear();
+        }
+    });
+
+    if let Some(cmd) = submit_cmd {
+        let trimmed = cmd.trim().to_string();
+        if !trimmed.is_empty() {
+            app.code_workspace.debug_lines.push(TerminalLine {
+                text: format!("dbg> {trimmed}"),
+                is_command: true,
+                is_error: false,
+            });
+            match run_debug_command(app, &trimmed) {
+                Ok(out) => {
+                    if !out.is_empty() {
+                        app.code_workspace.debug_lines.push(TerminalLine {
+                            text: out,
+                            is_command: false,
+                            is_error: false,
+                        });
+                    }
+                }
+                Err(err) => {
+                    app.code_workspace.debug_lines.push(TerminalLine {
+                        text: err,
+                        is_command: false,
+                        is_error: true,
+                    });
+                }
+            }
+        }
     }
 }
 

@@ -26,8 +26,8 @@ mod color;
 mod properties;
 mod tools;
 pub use code_workspace::{
-    CodeSplitPane, CodeWorkspaceState, code_split_pane, extensions_manager_panel,
-    notebook_bottom_panel, terminal_panel,
+    CodeSplitPane, CodeWorkspaceState, code_split_pane, debug_terminal_panel,
+    extensions_manager_panel, notebook_bottom_panel, terminal_panel,
 };
 pub use color::*;
 pub use properties::*;
