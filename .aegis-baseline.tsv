@@ -141,7 +141,7 @@ eval-usage	./xtask/src/aegis.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d5
 # source archive, and the adjudication tables that name the category in
 # order to record that it is absent; the repository holds no such data.
 gdpr-personal-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
-gdpr-personal-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	3
+gdpr-personal-data	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	3
 gdpr-personal-data	./xtask/src/aegis.rs	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 # Matches the lowercase abbreviation in this table's own rule-class
 # name, in the personal-data rule's name, in decision 0074's table of
@@ -150,7 +150,7 @@ gdpr-personal-data	./xtask/src/aegis.rs	d85533ba786e27667c68f55c37f3d5a70d6cd7a1
 # is a rule identifier, not a reference to anyone's data.
 gdpr-reference	./docs/decisions/0074-aegis-content-keyed-baseline.md	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	3
 gdpr-reference	./docs/release/EXECUTION-BOARD.md	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	3
-gdpr-reference	./docs/tasks/T27-12-adjudicate-aegis-findings.md	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	7
+gdpr-reference	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	7
 gdpr-reference	./xtask/src/aegis.rs	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	2
 # Fires on English prose where a bulk-operation word and a bound word
 # share one line: the automation wiki's sentence about the CLI's bulk
@@ -195,10 +195,12 @@ pci-cardholder-data	./.github/CHANGELOG.md	00e37ffae0562ab6818d8f4f97457ac5f9679
 pci-cardholder-data	./.github/CHANGELOG.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/app.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./app/src/app.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	3
-pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	24
-pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
+pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./app/src/canvas/gestures.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	23
+pci-cardholder-data	./app/src/canvas/gestures.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./app/src/harness_tests/at10.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./app/src/panels/tools.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
 pci-cardholder-data	./crates/app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
@@ -207,6 +209,7 @@ pci-cardholder-data	./crates/app/src/menus.rs	00e37ffae0562ab6818d8f4f97457ac5f9
 pci-cardholder-data	./crates/app/src/shell/canvas_ui.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./crates/app/src/shell/constants.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./crates/app/src/shell/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./docs/TASKS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/archive/climb/P7-modern-features.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./docs/archive/legacy-plans/NEXT.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/archive/legacy-plans/SESSIONS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	5
@@ -235,8 +238,8 @@ pci-cardholder-data	./docs/research/graphics-software-reference-catalog.md	00e37
 pci-cardholder-data	./docs/research/tooling-reference-audit/AGENT-HANDOFF.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/research/tooling-reference-audit/CROSS-PROJECT-RECOMMENDATIONS.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./docs/research/tooling-reference-audit/IMPLEMENTATION-PLAN.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
-pci-cardholder-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
-pci-cardholder-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	7c84e9e401dade7b4eb1539d1c1d3072ece79aa89418712b802340f871614197	2
+pci-cardholder-data	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	7c84e9e401dade7b4eb1539d1c1d3072ece79aa89418712b802340f871614197	2
 pci-cardholder-data	./docs/tutorials/keybindings.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./docs/tutorials/keybindings.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	2
 pci-cardholder-data	./xtask/src/aegis.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
@@ -361,9 +364,9 @@ ssrf-localhost	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	12ca17b49af22894
 ssrf-localhost	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	19e36255972107d42b8cecb77ef5622e842e8a50778a6ed8dd1ce94732daca9e	1
 ssrf-localhost	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/standards/firecraft-openapi-v1.yaml	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/tasks/T27-12-adjudicate-aegis-findings.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
-ssrf-localhost	./docs/tasks/T27-12-adjudicate-aegis-findings.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	7
 ssrf-localhost	./docs/tasks/T27-24-pr8-remaining-findings.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	5
+ssrf-localhost	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	7
 ssrf-localhost	./packaging/deb/control	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./scripts/install-aegis-selftest.sh	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./scripts/reconcile_deployment-selftest.py	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	5
@@ -875,8 +878,6 @@ zip-code	./docs/research/fw-ui-evidence.md	fc86a70159f9843695bc28d0ebb606aac2f62
 zip-code	./docs/research/fw-ui-evidence.md	fec32d6024e177ac05e94de175bfccd84ec3d389034f6f57067fb167302534b6	2
 zip-code	./docs/research/fw-ui-evidence.md	ffdfd59d08e67eeff2569e91641bb6adb12fc0bf42ef8f0f2c197ed14369f10d	3
 zip-code	./docs/standards/firecraft-openapi-v1.yaml	c1f232577c2cab8ace2e14a5aef910ba1b25cd801f5e7380d46abf0502450f50	1
-zip-code	./docs/tasks/T27-12-adjudicate-aegis-findings.md	6f21ec723dd82aa7bd36bc81cc4008e4f6359fe8ce68f793af23b7123bdbf3a6	1
-zip-code	./docs/tasks/T27-12-adjudicate-aegis-findings.md	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./docs/tasks/T27-24-pr8-remaining-findings.md	36b212ef149cc79e63eb109177f831812969fa8e86f9c09b405448276b0ec76f	1
 zip-code	./docs/tasks/T27-24-pr8-remaining-findings.md	6a0d62bf9572742690225db40eb2eb3b89fd0574bcadf54e48f4f71b1b090977	1
 zip-code	./docs/tasks/T27-24-pr8-remaining-findings.md	8f0287fed25004a3261c7953e4c8286dd2f639c21b55323b7c931781c6f6abcb	1
@@ -886,6 +887,8 @@ zip-code	./docs/tasks/T27-41-windows-arm64-assessment.md	36b212ef149cc79e63eb109
 zip-code	./docs/tasks/T27-41-windows-arm64-assessment.md	6a0d62bf9572742690225db40eb2eb3b89fd0574bcadf54e48f4f71b1b090977	2
 zip-code	./docs/tasks/T27-41-windows-arm64-assessment.md	8f0287fed25004a3261c7953e4c8286dd2f639c21b55323b7c931781c6f6abcb	1
 zip-code	./docs/tasks/T27-41-windows-arm64-assessment.md	b3cb7d030fce5d1824bae203e63a8455fbf0b817f8b5d9a2174c704179204471	1
+zip-code	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	6f21ec723dd82aa7bd36bc81cc4008e4f6359fe8ce68f793af23b7123bdbf3a6	1
+zip-code	./docs/tasks/archive/T27-12-adjudicate-aegis-findings.md	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./playwright.config.js	891937cb335016e9c7074c3781dcb1364e0c660733a8889bbeae83e6aa759be6	1
 zip-code	./scripts/capture_docs_media.py	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./scripts/ci_refresh_stale_crates-selftest.sh	b045dd9c18caa8be1e17a4b902152cc1fd292b242b7b9dd74ba8c40896239424	1
