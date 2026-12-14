@@ -745,33 +745,12 @@ fn ai_tools_section(
     narrow: bool,
     columns: usize,
 ) {
-    ui.add_space(if compact { 2.0 } else { 4.0 });
-    let (sep_r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
-    let y = sep_r.center().y.round() + 0.5;
-    ui.painter().line_segment(
-        [pos2(sep_r.left() + 2.0, y), pos2(sep_r.right() - 2.0, y)],
-        Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
-    );
-    ui.add_space(if compact { 2.0 } else { 3.0 });
-    let band_h = if compact { 14.0 } else { 15.0 };
-    let (band, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
-    response.on_hover_text("AI Assistant, Memory & Image Tools");
-    ui.painter().text(
-        pos2(band.center().x, band.center().y),
-        egui::Align2::CENTER_CENTER,
-        "AI",
-        egui::FontId::proportional(10.5),
-        p.text_dim,
-    );
-    ui.add_space(if compact { 1.0 } else { 2.0 });
-
     let side = if compact { 20.0 } else { 24.0 };
-    let draw_ai_btn = |ui: &mut Ui,
-                       icon: icons::Icon,
-                       active: bool,
-                       flyout: bool,
-                       tip: &str|
+    let draw_rail_btn = |ui: &mut Ui,
+                         icon: icons::Icon,
+                         active: bool,
+                         flyout: bool,
+                         tip: &str|
      -> (egui::Response, Rect) {
         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
         if ui.is_rect_visible(rect) {
@@ -810,6 +789,111 @@ fn ai_tools_section(
         }
         (resp.on_hover_text(tip), rect)
     };
+
+    // ── CODE section (placed directly above AI): Notebook & Markdown Edit ──
+    ui.add_space(if compact { 2.0 } else { 4.0 });
+    let (code_sep, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
+    let cy = code_sep.center().y.round() + 0.5;
+    ui.painter().line_segment(
+        [
+            pos2(code_sep.left() + 2.0, cy),
+            pos2(code_sep.right() - 2.0, cy),
+        ],
+        Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
+    );
+    ui.add_space(if compact { 2.0 } else { 3.0 });
+    let band_h = if compact { 14.0 } else { 15.0 };
+    let (code_band, code_band_resp) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
+    code_band_resp.on_hover_text("Code Workspace — Live Notebook & Markdown Editor");
+    ui.painter().text(
+        pos2(code_band.center().x, code_band.center().y),
+        egui::Align2::CENTER_CENTER,
+        if narrow { "CD" } else { "CODE" },
+        egui::FontId::proportional(10.5),
+        p.text_dim,
+    );
+    ui.add_space(if compact { 1.0 } else { 2.0 });
+
+    let nb_open = app.code_workspace.split_pane == crate::panels::CodeSplitPane::Notebook;
+    let md_open = app.code_workspace.split_pane == crate::panels::CodeSplitPane::Markdown;
+    let mut run_code_row = |ui: &mut Ui| {
+        let (nb_resp, _) = draw_rail_btn(
+            ui,
+            icons::Icon::CodeNotebook,
+            nb_open,
+            false,
+            "Notebook — Jupyter-style live canvas scripting editor (split-screen)",
+        );
+        if nb_resp.clicked() {
+            app.code_workspace.split_pane = if nb_open {
+                crate::panels::CodeSplitPane::None
+            } else {
+                crate::panels::CodeSplitPane::Notebook
+            };
+            app.status = if app.code_workspace.split_pane == crate::panels::CodeSplitPane::Notebook
+            {
+                "Opened split-screen Notebook editor".to_string()
+            } else {
+                "Closed Notebook editor".to_string()
+            };
+        }
+        let (md_resp, _) = draw_rail_btn(
+            ui,
+            icons::Icon::CodeEdit,
+            md_open,
+            false,
+            "Edit — Markdown editor with formatting toolbar, fonts & live preview",
+        );
+        if md_resp.clicked() {
+            app.code_workspace.split_pane = if md_open {
+                crate::panels::CodeSplitPane::None
+            } else {
+                crate::panels::CodeSplitPane::Markdown
+            };
+            app.status = if app.code_workspace.split_pane == crate::panels::CodeSplitPane::Markdown
+            {
+                "Opened split-screen Markdown editor".to_string()
+            } else {
+                "Closed Markdown editor".to_string()
+            };
+        }
+    };
+    if columns == 1 {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+            run_code_row(ui);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+            run_code_row(ui);
+        });
+    }
+
+    // ── AI section: Chat, Memory, AI Image Tools, Terminal (4th slot) ──
+    ui.add_space(if compact { 2.0 } else { 4.0 });
+    let (sep_r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
+    let y = sep_r.center().y.round() + 0.5;
+    ui.painter().line_segment(
+        [pos2(sep_r.left() + 2.0, y), pos2(sep_r.right() - 2.0, y)],
+        Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
+    );
+    ui.add_space(if compact { 2.0 } else { 3.0 });
+    let (band, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
+    response.on_hover_text("AI Assistant, Memory, Image Tools & Terminal");
+    ui.painter().text(
+        pos2(band.center().x, band.center().y),
+        egui::Align2::CENTER_CENTER,
+        "AI",
+        egui::FontId::proportional(10.5),
+        p.text_dim,
+    );
+    ui.add_space(if compact { 1.0 } else { 2.0 });
+
+    let draw_ai_btn = draw_rail_btn;
 
     let ai_flyout_id = egui::Id::unique("ai_image_tools_flyout_anchor");
     let mut opened_ai_flyout = false;
@@ -862,8 +946,8 @@ fn ai_tools_section(
         .ctx()
         .data(|d| d.get_temp::<egui::Pos2>(ai_flyout_id))
         .is_some();
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+    let term_open = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 5;
+    let mut run_row_2 = |ui: &mut Ui| {
         let (img_resp, img_rect) = draw_ai_btn(
             ui,
             icons::Icon::AiImage,
@@ -886,7 +970,38 @@ fn ai_tools_section(
                 opened_ai_flyout = true;
             }
         }
-    });
+        let (term_resp, _) = draw_ai_btn(
+            ui,
+            icons::Icon::Terminal,
+            term_open,
+            false,
+            "Terminal — interactive automation shell with Tab autocomplete",
+        );
+        if term_resp.clicked() {
+            if term_open {
+                app.bottom_collapsed = true;
+            } else {
+                app.show_bottom_inspector = true;
+                app.bottom_collapsed = false;
+                app.bottom_tab = 5;
+                if app.bottom_height < 160.0 {
+                    app.bottom_height = 176.0;
+                }
+                app.status = "Opened Automation Terminal".to_string();
+            }
+        }
+    };
+    if columns == 1 {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+            run_row_2(ui);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+            run_row_2(ui);
+        });
+    }
 
     if let Some(anchor) = ui.ctx().data(|d| d.get_temp::<egui::Pos2>(ai_flyout_id)) {
         let mut close = false;

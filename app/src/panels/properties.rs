@@ -279,45 +279,33 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 );
                 ui.horizontal(|ui| {
                     let mut fill = primary.as_ref().and_then(|o| o.fill).unwrap_or(app.fill);
-                    let mut fc = [
-                        fill.r() as f32 / 255.0,
-                        fill.g() as f32 / 255.0,
-                        fill.b() as f32 / 255.0,
-                    ];
-                    if ui
-                        .color_edit_button_rgb(&mut fc)
-                        .on_hover_text("Fill all selected objects")
-                        .changed()
-                    {
-                        fill = Color32::from_rgb(
-                            (fc[0] * 255.0) as u8,
-                            (fc[1] * 255.0) as u8,
-                            (fc[2] * 255.0) as u8,
-                        );
-                        app.fill = fill;
-                        app.set_selected_fill(Some(fill));
+                    let mut has_fill = primary.as_ref().is_some_and(|o| o.fill.is_some());
+                    if cs6_color_button(ui, "multi_sel_fill", p, &mut fill, Some(&mut has_fill)) {
+                        if has_fill {
+                            app.fill = fill;
+                            app.set_selected_fill(Some(fill));
+                        } else {
+                            app.set_selected_fill(None);
+                        }
                     }
                     let mut stroke = primary
                         .as_ref()
                         .and_then(|o| o.stroke)
                         .unwrap_or(app.stroke);
-                    let mut sc = [
-                        stroke.r() as f32 / 255.0,
-                        stroke.g() as f32 / 255.0,
-                        stroke.b() as f32 / 255.0,
-                    ];
-                    if ui
-                        .color_edit_button_rgb(&mut sc)
-                        .on_hover_text("Stroke all selected objects")
-                        .changed()
-                    {
-                        stroke = Color32::from_rgb(
-                            (sc[0] * 255.0) as u8,
-                            (sc[1] * 255.0) as u8,
-                            (sc[2] * 255.0) as u8,
-                        );
-                        app.stroke = stroke;
-                        app.set_selected_stroke(Some(stroke));
+                    let mut has_stroke = primary.as_ref().is_some_and(|o| o.stroke.is_some());
+                    if cs6_color_button(
+                        ui,
+                        "multi_sel_stroke",
+                        p,
+                        &mut stroke,
+                        Some(&mut has_stroke),
+                    ) {
+                        if has_stroke {
+                            app.stroke = stroke;
+                            app.set_selected_stroke(Some(stroke));
+                        } else {
+                            app.set_selected_stroke(None);
+                        }
                     }
                     let mut opacity = primary.as_ref().map(|o| o.opacity * 100.0).unwrap_or(100.0);
                     let opacity_resp = ui

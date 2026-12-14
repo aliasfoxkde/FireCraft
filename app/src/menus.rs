@@ -1309,7 +1309,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Right-to-left order so left-to-right reads:
-            // [Help | Ticket | Notifications | GitHub] [Palette] [Theme ▾] [Examples ▾] [Mode ▾] [Fullscreen ⛶]
+            // [Palette] [Theme ▾] [Examples ▾] [Mode ▾]  ( ?  ticket  bell  GitHub )  [Fullscreen ⛶]
             ui.spacing_mut().item_spacing = Vec2::new(if compact_header { 4.0 } else { 6.0 }, 2.0);
             let fs_btn = ui
                 .add_sized(
@@ -1322,6 +1322,381 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             if fs_btn.clicked() {
                 app.toggle_window_fullscreen();
             }
+
+            // Fitted rounded-corner utility pill floating cleanly on the right:
+            // ( Help/Docs · Support Ticket · Notifications · GitHub )
+            let queued = app.ticket_queue.len();
+            let unread = app.unread_notification_count();
+            let ticket_w = if queued > 0 { 32.0 } else { 20.0 };
+            let bell_w = if unread > 0 { 32.0 } else { 20.0 };
+            let pill_inner_w = 20.0 + ticket_w + bell_w + 20.0 + 3.0 * 4.0;
+            egui::Frame::new()
+                .fill(p.panel_alt)
+                .stroke(Stroke::new(1.0, p.stroke))
+                .corner_radius(6.0)
+                .inner_margin(egui::Margin::symmetric(5, 1))
+                .show(ui, |ui| {
+                    ui.set_width(pill_inner_w);
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+
+                        // 1. Help & Documentation dropdown
+                        let (help_rect, help_resp) =
+                            ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
+                        if ui.is_rect_visible(help_rect) {
+                            let painter = ui.painter();
+                            let c = help_rect.center();
+                            if help_resp.hovered() {
+                                painter.rect_filled(help_rect, 3.0, p.well);
+                            }
+                            let fg = if help_resp.hovered() { p.text } else { p.text_dim };
+                            painter.circle_stroke(c, 6.2, Stroke::new(1.2, fg));
+                            painter.text(
+                                pos2(c.x, c.y + 0.3),
+                                Align2::CENTER_CENTER,
+                                "?",
+                                FontId::proportional(10.0),
+                                fg,
+                            );
+                        }
+                        help_resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                "Help & Documentation",
+                            )
+                        });
+                        let help_resp = help_resp
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(
+                                "Help & Documentation — guides, shortcuts (F1), and About FireCraft",
+                            );
+                        egui::Popup::from_toggle_button_response(&help_resp).show(|ui| {
+                            ui.set_min_width(210.0);
+                            ui.label(
+                                egui::RichText::new("HELP & DOCUMENTATION")
+                                    .small()
+                                    .strong()
+                                    .color(p.accent),
+                            );
+                            ui.separator();
+                            if ui.button("Documentation & Tutorials ↗").clicked() {
+                                app.open_external_url(
+                                    "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
+                                );
+                                ui.close();
+                            }
+                            if ui.button("Getting Started Guide ↗").clicked() {
+                                app.open_external_url(
+                                    "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/getting-started.md",
+                                );
+                                ui.close();
+                            }
+                            if ui.button("Keyboard Shortcuts (F1)").clicked() {
+                                app.open_shortcuts_dialog();
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui.button("Welcome Screen…").clicked() {
+                                app.show_welcome = true;
+                                ui.close();
+                            }
+                            if ui.button("About FireCraft…").clicked() {
+                                app.show_about_dialog = true;
+                                ui.close();
+                            }
+                            if ui.button("Check for Updates…").clicked() {
+                                app.show_update_dialog = true;
+                                app.check_for_updates();
+                                ui.close();
+                            }
+                        });
+
+                        // 2. Support Ticket Manager
+                        let (ticket_rect, ticket_resp) =
+                            ui.allocate_exact_size(Vec2::new(ticket_w, 18.0), Sense::click());
+                        if ui.is_rect_visible(ticket_rect) {
+                            let painter = ui.painter();
+                            if ticket_resp.hovered() {
+                                painter.rect_filled(ticket_rect, 3.0, p.well);
+                            }
+                            let fg = if queued > 0 {
+                                p.accent
+                            } else if ticket_resp.hovered() {
+                                p.text
+                            } else {
+                                p.text_dim
+                            };
+                            let cx = if queued > 0 {
+                                ticket_rect.left() + 9.5
+                            } else {
+                                ticket_rect.center().x
+                            };
+                            let cy = ticket_rect.center().y;
+                            let body = Rect::from_center_size(pos2(cx, cy), Vec2::new(12.0, 8.5));
+                            painter.rect_stroke(
+                                body,
+                                1.5,
+                                Stroke::new(1.2, fg),
+                                egui::StrokeKind::Middle,
+                            );
+                            painter.line_segment(
+                                [pos2(cx - 2.0, cy - 3.0), pos2(cx - 2.0, cy + 3.0)],
+                                Stroke::new(1.0, fg),
+                            );
+                            painter.line_segment(
+                                [pos2(cx + 0.5, cy - 1.2), pos2(cx + 4.0, cy - 1.2)],
+                                Stroke::new(1.0, fg),
+                            );
+                            painter.line_segment(
+                                [pos2(cx + 0.5, cy + 1.4), pos2(cx + 3.2, cy + 1.4)],
+                                Stroke::new(1.0, fg),
+                            );
+                            if queued > 0 {
+                                painter.text(
+                                    pos2(ticket_rect.right() - 6.5, cy),
+                                    Align2::CENTER_CENTER,
+                                    format!("{queued}"),
+                                    FontId::proportional(9.5),
+                                    p.accent,
+                                );
+                            }
+                        }
+                        ticket_resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                "Support Ticket Manager",
+                            )
+                        });
+                        if ticket_resp
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(
+                                "Support Ticket Manager — report bugs, request features, or submit queued drafts",
+                            )
+                            .clicked()
+                        {
+                            app.show_support_ticket_dialog = true;
+                        }
+
+                        // 3. Notifications dropdown with live unread badge
+                        let (bell_rect, bell_resp) =
+                            ui.allocate_exact_size(Vec2::new(bell_w, 18.0), Sense::click());
+                        if ui.is_rect_visible(bell_rect) {
+                            let painter = ui.painter();
+                            if bell_resp.hovered() {
+                                painter.rect_filled(bell_rect, 3.0, p.well);
+                            }
+                            let fg = if unread > 0 {
+                                p.accent
+                            } else if bell_resp.hovered() {
+                                p.text
+                            } else {
+                                p.text_dim
+                            };
+                            let cx = if unread > 0 {
+                                bell_rect.left() + 9.5
+                            } else {
+                                bell_rect.center().x
+                            };
+                            let cy = bell_rect.center().y;
+                            let dome = vec![
+                                pos2(cx - 4.5, cy + 2.5),
+                                pos2(cx - 3.6, cy - 2.4),
+                                pos2(cx - 1.6, cy - 4.6),
+                                pos2(cx + 1.6, cy - 4.6),
+                                pos2(cx + 3.6, cy - 2.4),
+                                pos2(cx + 4.5, cy + 2.5),
+                            ];
+                            painter.add(egui::Shape::line(dome, Stroke::new(1.2, fg)));
+                            painter.line_segment(
+                                [pos2(cx - 5.4, cy + 2.5), pos2(cx + 5.4, cy + 2.5)],
+                                Stroke::new(1.2, fg),
+                            );
+                            painter.circle_filled(pos2(cx, cy + 4.4), 1.3, fg);
+                            if unread > 0 {
+                                painter.text(
+                                    pos2(bell_rect.right() - 6.5, cy),
+                                    Align2::CENTER_CENTER,
+                                    format!("{unread}"),
+                                    FontId::proportional(9.5),
+                                    p.accent,
+                                );
+                            }
+                        }
+                        bell_resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::Button, true, "Notifications")
+                        });
+                        let bell_resp = bell_resp
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text("Notifications & auto-detected issue queue");
+                        egui::Popup::from_toggle_button_response(&bell_resp).show(|ui| {
+                            ui.set_min_width(260.0);
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "Notifications ({} unread)",
+                                        app.unread_notification_count()
+                                    ))
+                                    .small()
+                                    .strong(),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui.small_button("Clear").clicked() {
+                                            app.clear_notifications();
+                                        }
+                                        if ui.small_button("Mark read").clicked() {
+                                            app.mark_all_notifications_read();
+                                        }
+                                    },
+                                );
+                            });
+                            ui.separator();
+                            if app.notifications.is_empty() {
+                                ui.label(
+                                    egui::RichText::new("No notifications — all clear.")
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                            } else {
+                                let mut open_ticket_id: Option<u64> = None;
+                                egui::ScrollArea::vertical()
+                                    .id_salt("header_notifications_scroll")
+                                    .scroll_bar_visibility(
+                                        egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
+                                    )
+                                    .max_height(180.0)
+                                    .show(ui, |ui| {
+                                        for n in &mut app.notifications {
+                                            ui.horizontal(|ui| {
+                                                let dot = if n.unread { "●" } else { "○" };
+                                                if ui
+                                                    .add(
+                                                        egui::Button::new(
+                                                            egui::RichText::new(dot)
+                                                                .small()
+                                                                .color(if n.unread {
+                                                                    p.accent
+                                                                } else {
+                                                                    p.text_dim
+                                                                }),
+                                                        )
+                                                        .frame(false),
+                                                    )
+                                                    .on_hover_text("Toggle read/unread")
+                                                    .clicked()
+                                                {
+                                                    n.unread = !n.unread;
+                                                }
+                                                let title = if n.unread {
+                                                    egui::RichText::new(&n.title).small().strong()
+                                                } else {
+                                                    egui::RichText::new(&n.title)
+                                                        .small()
+                                                        .color(p.text_dim)
+                                                };
+                                                if ui
+                                                    .add(egui::Button::new(title).frame(false))
+                                                    .on_hover_text(&n.detail)
+                                                    .clicked()
+                                                {
+                                                    n.unread = false;
+                                                    if let Some(tid) = n.ticket_id {
+                                                        open_ticket_id = Some(tid);
+                                                    }
+                                                }
+                                            });
+                                        }
+                                    });
+                                if let Some(tid) = open_ticket_id {
+                                    if let Some(d) =
+                                        app.ticket_queue.iter().find(|t| t.id == tid).cloned()
+                                    {
+                                        app.editing_ticket_id = Some(d.id);
+                                        ui.ctx().data_mut(|mem| {
+                                            mem.insert_temp(
+                                                egui::Id::unique("ticket_category"),
+                                                d.category,
+                                            );
+                                            mem.insert_temp(
+                                                egui::Id::unique("ticket_summary"),
+                                                d.summary,
+                                            );
+                                            mem.insert_temp(
+                                                egui::Id::unique("ticket_steps"),
+                                                d.steps,
+                                            );
+                                            mem.insert_temp(
+                                                egui::Id::unique("ticket_expected"),
+                                                d.expected,
+                                            );
+                                            mem.insert_temp(
+                                                egui::Id::unique("ticket_actual"),
+                                                d.actual,
+                                            );
+                                        });
+                                    }
+                                    app.show_support_ticket_dialog = true;
+                                    ui.close();
+                                }
+                            }
+                            ui.separator();
+                            if ui.button("Open Support Ticket Manager…").clicked() {
+                                app.show_support_ticket_dialog = true;
+                                ui.close();
+                            }
+                        });
+
+                        // 4. GitHub repository link
+                        let (gh_rect, gh) =
+                            ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
+                        if ui.is_rect_visible(gh_rect) {
+                            let painter = ui.painter();
+                            let c = gh_rect.center();
+                            if gh.hovered() {
+                                painter.rect_filled(gh_rect, 3.0, p.well);
+                            }
+                            let fg = if gh.hovered() { p.text } else { p.text_dim };
+                            painter.circle_stroke(c, 6.4, Stroke::new(1.2, fg));
+                            painter.circle_filled(pos2(c.x, c.y + 0.7), 3.0, fg);
+                            painter.add(egui::Shape::convex_polygon(
+                                vec![
+                                    pos2(c.x - 2.9, c.y - 1.2),
+                                    pos2(c.x - 3.2, c.y - 3.6),
+                                    pos2(c.x - 1.0, c.y - 2.3),
+                                ],
+                                fg,
+                                Stroke::NONE,
+                            ));
+                            painter.add(egui::Shape::convex_polygon(
+                                vec![
+                                    pos2(c.x + 2.9, c.y - 1.2),
+                                    pos2(c.x + 3.2, c.y - 3.6),
+                                    pos2(c.x + 1.0, c.y - 2.3),
+                                ],
+                                fg,
+                                Stroke::NONE,
+                            ));
+                        }
+                        gh.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                "FireCraft on GitHub",
+                            )
+                        });
+                        let gh = gh
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(
+                                "FireCraft on GitHub (https://github.com/aliasfoxkde/FireCraft)",
+                            );
+                        if gh.clicked() {
+                            app.open_external_url("https://github.com/aliasfoxkde/FireCraft");
+                        }
+                    });
+                });
 
             egui::ComboBox::from_id_salt("workspace_mode_combo")
                 .width(58.0)
@@ -1559,396 +1934,6 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     });
             }
 
-            // Grouped utility strip right next to Palette:
-            // [Help & Docs | Support Ticket | Notifications | GitHub]
-            egui::Frame::new()
-                .fill(p.well)
-                .stroke(Stroke::new(1.0, p.stroke))
-                .corner_radius(2.0)
-                .inner_margin(egui::Margin::symmetric(2, 0))
-                .show(ui, |ui| {
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(1.0, 0.0);
-                        let sep_col = p.stroke.gamma_multiply(0.6);
-                        let draw_divider = |ui: &mut Ui| {
-                            let (r, _) =
-                                ui.allocate_exact_size(Vec2::new(3.0, 14.0), Sense::hover());
-                            ui.painter().line_segment(
-                                [pos2(r.center().x, r.top() + 1.0), pos2(r.center().x, r.bottom() - 1.0)],
-                                Stroke::new(1.0, sep_col),
-                            );
-                        };
-
-                        // 1. Help & Documentation dropdown
-                        let (help_rect, help_resp) =
-                            ui.allocate_exact_size(Vec2::new(22.0, 18.0), Sense::click());
-                        if ui.is_rect_visible(help_rect) {
-                            let painter = ui.painter();
-                            let c = help_rect.center();
-                            if help_resp.hovered() {
-                                painter.rect_filled(help_rect.shrink(1.0), 1.5, p.panel_alt);
-                            }
-                            let fg = if help_resp.hovered() {
-                                p.text
-                            } else {
-                                p.text_dim
-                            };
-                            painter.circle_stroke(c, 6.2, Stroke::new(1.2, fg));
-                            painter.text(
-                                pos2(c.x, c.y + 0.3),
-                                Align2::CENTER_CENTER,
-                                "?",
-                                FontId::proportional(10.0),
-                                fg,
-                            );
-                        }
-                        help_resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Button,
-                                true,
-                                "Help & Documentation",
-                            )
-                        });
-                        let help_resp = help_resp
-                            .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text(
-                                "Help & Documentation — guides, shortcuts (F1), and About FireCraft",
-                            );
-                        egui::Popup::from_toggle_button_response(&help_resp).show(|ui| {
-                            ui.set_min_width(210.0);
-                            ui.label(
-                                egui::RichText::new("HELP & DOCUMENTATION")
-                                    .small()
-                                    .strong()
-                                    .color(p.accent),
-                            );
-                            ui.separator();
-                            if ui.button("Documentation & Tutorials ↗").clicked() {
-                                app.open_external_url(
-                                    "https://github.com/aliasfoxkde/FireCraft/tree/main/docs",
-                                );
-                                ui.close();
-                            }
-                            if ui.button("Getting Started Guide ↗").clicked() {
-                                app.open_external_url(
-                                    "https://github.com/aliasfoxkde/FireCraft/blob/main/docs/tutorials/getting-started.md",
-                                );
-                                ui.close();
-                            }
-                            if ui.button("Keyboard Shortcuts (F1)").clicked() {
-                                app.open_shortcuts_dialog();
-                                ui.close();
-                            }
-                            ui.separator();
-                            if ui.button("Welcome Screen…").clicked() {
-                                app.show_welcome = true;
-                                ui.close();
-                            }
-                            if ui.button("About FireCraft…").clicked() {
-                                app.show_about_dialog = true;
-                                ui.close();
-                            }
-                            if ui.button("Check for Updates…").clicked() {
-                                app.show_update_dialog = true;
-                                app.check_for_updates();
-                                ui.close();
-                            }
-                        });
-
-                        draw_divider(ui);
-
-                        // 2. Support Ticket Manager
-                        let queued = app.ticket_queue.len();
-                        let ticket_w = if queued > 0 { 34.0 } else { 22.0 };
-                        let (ticket_rect, ticket_resp) =
-                            ui.allocate_exact_size(Vec2::new(ticket_w, 18.0), Sense::click());
-                        if ui.is_rect_visible(ticket_rect) {
-                            let painter = ui.painter();
-                            if ticket_resp.hovered() {
-                                painter.rect_filled(ticket_rect.shrink(1.0), 1.5, p.panel_alt);
-                            }
-                            let fg = if queued > 0 {
-                                p.accent
-                            } else if ticket_resp.hovered() {
-                                p.text
-                            } else {
-                                p.text_dim
-                            };
-                            let cx = if queued > 0 {
-                                ticket_rect.left() + 10.5
-                            } else {
-                                ticket_rect.center().x
-                            };
-                            let cy = ticket_rect.center().y;
-                            // Clean notched ticket glyph
-                            let body = Rect::from_center_size(pos2(cx, cy), Vec2::new(12.0, 8.5));
-                            painter.rect_stroke(
-                                body,
-                                1.5,
-                                Stroke::new(1.2, fg),
-                                egui::StrokeKind::Middle,
-                            );
-                            painter.line_segment(
-                                [pos2(cx - 2.0, cy - 3.0), pos2(cx - 2.0, cy + 3.0)],
-                                Stroke::new(1.0, fg),
-                            );
-                            painter.line_segment(
-                                [pos2(cx + 0.5, cy - 1.2), pos2(cx + 4.0, cy - 1.2)],
-                                Stroke::new(1.0, fg),
-                            );
-                            painter.line_segment(
-                                [pos2(cx + 0.5, cy + 1.4), pos2(cx + 3.2, cy + 1.4)],
-                                Stroke::new(1.0, fg),
-                            );
-                            if queued > 0 {
-                                painter.text(
-                                    pos2(ticket_rect.right() - 7.5, cy),
-                                    Align2::CENTER_CENTER,
-                                    format!("{queued}"),
-                                    FontId::proportional(9.5),
-                                    p.accent,
-                                );
-                            }
-                        }
-                        ticket_resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Button,
-                                true,
-                                "Support Ticket Manager",
-                            )
-                        });
-                        if ticket_resp
-                            .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text(
-                                "Support Ticket Manager — report bugs, request features, or submit queued drafts",
-                            )
-                            .clicked()
-                        {
-                            app.show_support_ticket_dialog = true;
-                        }
-
-                        draw_divider(ui);
-
-                        // 3. Notifications dropdown with live unread count badge
-                        let unread = app.unread_notification_count();
-                        let bell_w = if unread > 0 { 34.0 } else { 22.0 };
-                        let (bell_rect, bell_resp) =
-                            ui.allocate_exact_size(Vec2::new(bell_w, 18.0), Sense::click());
-                        if ui.is_rect_visible(bell_rect) {
-                            let painter = ui.painter();
-                            if bell_resp.hovered() {
-                                painter.rect_filled(bell_rect.shrink(1.0), 1.5, p.panel_alt);
-                            }
-                            let fg = if unread > 0 {
-                                p.accent
-                            } else if bell_resp.hovered() {
-                                p.text
-                            } else {
-                                p.text_dim
-                            };
-                            let cx = if unread > 0 {
-                                bell_rect.left() + 10.5
-                            } else {
-                                bell_rect.center().x
-                            };
-                            let cy = bell_rect.center().y;
-                            // Crisp vector bell dome + rim + clapper
-                            let dome = vec![
-                                pos2(cx - 4.5, cy + 2.5),
-                                pos2(cx - 3.6, cy - 2.4),
-                                pos2(cx - 1.6, cy - 4.6),
-                                pos2(cx + 1.6, cy - 4.6),
-                                pos2(cx + 3.6, cy - 2.4),
-                                pos2(cx + 4.5, cy + 2.5),
-                            ];
-                            painter.add(egui::Shape::line(dome, Stroke::new(1.2, fg)));
-                            painter.line_segment(
-                                [pos2(cx - 5.4, cy + 2.5), pos2(cx + 5.4, cy + 2.5)],
-                                Stroke::new(1.2, fg),
-                            );
-                            painter.circle_filled(pos2(cx, cy + 4.4), 1.3, fg);
-                            if unread > 0 {
-                                painter.text(
-                                    pos2(bell_rect.right() - 7.5, cy),
-                                    Align2::CENTER_CENTER,
-                                    format!("{unread}"),
-                                    FontId::proportional(9.5),
-                                    p.accent,
-                                );
-                            }
-                        }
-                        bell_resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::Role::Button, true, "Notifications")
-                        });
-                        let bell_resp = bell_resp
-                            .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text("Notifications & auto-detected issue queue");
-                        egui::Popup::from_toggle_button_response(&bell_resp).show(|ui| {
-                            ui.set_min_width(260.0);
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new(format!(
-                                        "Notifications ({} unread)",
-                                        app.unread_notification_count()
-                                    ))
-                                    .small()
-                                    .strong(),
-                                );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if ui.small_button("Clear").clicked() {
-                                            app.clear_notifications();
-                                        }
-                                        if ui.small_button("Mark read").clicked() {
-                                            app.mark_all_notifications_read();
-                                        }
-                                    },
-                                );
-                            });
-                            ui.separator();
-                            if app.notifications.is_empty() {
-                                ui.label(
-                                    egui::RichText::new("No notifications — all clear.")
-                                        .small()
-                                        .color(p.text_dim),
-                                );
-                            } else {
-                                let mut open_ticket_id: Option<u64> = None;
-                                egui::ScrollArea::vertical()
-                                    .id_salt("header_notifications_scroll")
-                                    .max_height(180.0)
-                                    .show(ui, |ui| {
-                                        for n in &mut app.notifications {
-                                            ui.horizontal(|ui| {
-                                                let dot = if n.unread { "●" } else { "○" };
-                                                if ui
-                                                    .add(
-                                                        egui::Button::new(
-                                                            egui::RichText::new(dot)
-                                                                .small()
-                                                                .color(if n.unread {
-                                                                    p.accent
-                                                                } else {
-                                                                    p.text_dim
-                                                                }),
-                                                        )
-                                                        .frame(false),
-                                                    )
-                                                    .on_hover_text("Toggle read/unread")
-                                                    .clicked()
-                                                {
-                                                    n.unread = !n.unread;
-                                                }
-                                                let title = if n.unread {
-                                                    egui::RichText::new(&n.title).small().strong()
-                                                } else {
-                                                    egui::RichText::new(&n.title)
-                                                        .small()
-                                                        .color(p.text_dim)
-                                                };
-                                                if ui
-                                                    .add(egui::Button::new(title).frame(false))
-                                                    .on_hover_text(&n.detail)
-                                                    .clicked()
-                                                {
-                                                    n.unread = false;
-                                                    if let Some(tid) = n.ticket_id {
-                                                        open_ticket_id = Some(tid);
-                                                    }
-                                                }
-                                            });
-                                        }
-                                    });
-                                if let Some(tid) = open_ticket_id {
-                                    if let Some(d) =
-                                        app.ticket_queue.iter().find(|t| t.id == tid).cloned()
-                                    {
-                                        app.editing_ticket_id = Some(d.id);
-                                        ui.ctx().data_mut(|mem| {
-                                            mem.insert_temp(
-                                                egui::Id::unique("ticket_category"),
-                                                d.category,
-                                            );
-                                            mem.insert_temp(
-                                                egui::Id::unique("ticket_summary"),
-                                                d.summary,
-                                            );
-                                            mem.insert_temp(
-                                                egui::Id::unique("ticket_steps"),
-                                                d.steps,
-                                            );
-                                            mem.insert_temp(
-                                                egui::Id::unique("ticket_expected"),
-                                                d.expected,
-                                            );
-                                            mem.insert_temp(
-                                                egui::Id::unique("ticket_actual"),
-                                                d.actual,
-                                            );
-                                        });
-                                    }
-                                    app.show_support_ticket_dialog = true;
-                                    ui.close();
-                                }
-                            }
-                            ui.separator();
-                            if ui.button("Open Support Ticket Manager…").clicked() {
-                                app.show_support_ticket_dialog = true;
-                                ui.close();
-                            }
-                        });
-
-                        draw_divider(ui);
-
-                        // 4. GitHub repository link
-                        let (gh_rect, gh) =
-                            ui.allocate_exact_size(Vec2::new(22.0, 18.0), Sense::click());
-                        if ui.is_rect_visible(gh_rect) {
-                            let painter = ui.painter();
-                            let c = gh_rect.center();
-                            if gh.hovered() {
-                                painter.rect_filled(gh_rect.shrink(1.0), 1.5, p.panel_alt);
-                            }
-                            let fg = if gh.hovered() { p.text } else { p.text_dim };
-                            painter.circle_stroke(c, 6.4, Stroke::new(1.2, fg));
-                            painter.circle_filled(pos2(c.x, c.y + 0.7), 3.0, fg);
-                            painter.add(egui::Shape::convex_polygon(
-                                vec![
-                                    pos2(c.x - 2.9, c.y - 1.2),
-                                    pos2(c.x - 3.2, c.y - 3.6),
-                                    pos2(c.x - 1.0, c.y - 2.3),
-                                ],
-                                fg,
-                                Stroke::NONE,
-                            ));
-                            painter.add(egui::Shape::convex_polygon(
-                                vec![
-                                    pos2(c.x + 2.9, c.y - 1.2),
-                                    pos2(c.x + 3.2, c.y - 3.6),
-                                    pos2(c.x + 1.0, c.y - 2.3),
-                                ],
-                                fg,
-                                Stroke::NONE,
-                            ));
-                        }
-                        gh.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Button,
-                                true,
-                                "FireCraft on GitHub",
-                            )
-                        });
-                        let gh = gh
-                            .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text(
-                                "FireCraft on GitHub (https://github.com/aliasfoxkde/FireCraft)",
-                            );
-                        if gh.clicked() {
-                            app.open_external_url("https://github.com/aliasfoxkde/FireCraft");
-                        }
-                    });
-                });
         });
     });
 

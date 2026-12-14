@@ -104,6 +104,9 @@ pub enum Icon {
     AiChat,
     AiMemory,
     AiImage,
+    CodeNotebook,
+    CodeEdit,
+    Terminal,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -266,6 +269,85 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
                 pos2(cx + u * 0.62, cy + u * 0.36),
                 (u * 0.12).max(1.1),
                 color,
+            );
+        }
+        Icon::CodeNotebook => {
+            // Crisp notebook page with spine divider and `<>` code chevrons.
+            let page = Rect::from_min_max(
+                pos2(cx - u * 0.58, cy - u * 0.68),
+                pos2(cx + u * 0.66, cy + u * 0.68),
+            );
+            painter.rect_stroke(page, 1.5, st, egui::StrokeKind::Middle);
+            painter.line_segment(
+                [
+                    pos2(cx - u * 0.30, page.top()),
+                    pos2(cx - u * 0.30, page.bottom()),
+                ],
+                st,
+            );
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(cx + u * 0.02, cy - u * 0.24),
+                    pos2(cx - u * 0.14, cy),
+                    pos2(cx + u * 0.02, cy + u * 0.24),
+                ],
+                st,
+            ));
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(cx + u * 0.26, cy - u * 0.24),
+                    pos2(cx + u * 0.42, cy),
+                    pos2(cx + u * 0.26, cy + u * 0.24),
+                ],
+                st,
+            ));
+        }
+        Icon::CodeEdit => {
+            // Crisp Markdown document sheet with M mark & baseline.
+            let doc_r = Rect::from_min_max(
+                pos2(cx - u * 0.62, cy - u * 0.68),
+                pos2(cx + u * 0.56, cy + u * 0.68),
+            );
+            painter.rect_stroke(doc_r, 1.5, st, egui::StrokeKind::Middle);
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(cx - u * 0.36, cy + u * 0.22),
+                    pos2(cx - u * 0.36, cy - u * 0.26),
+                    pos2(cx - u * 0.04, cy + u * 0.04),
+                    pos2(cx + u * 0.28, cy - u * 0.26),
+                    pos2(cx + u * 0.28, cy + u * 0.22),
+                ],
+                st,
+            ));
+            painter.line_segment(
+                [
+                    pos2(cx - u * 0.36, cy + u * 0.44),
+                    pos2(cx + u * 0.28, cy + u * 0.44),
+                ],
+                st,
+            );
+        }
+        Icon::Terminal => {
+            // Crisp terminal frame with `>_` prompt.
+            let box_r = Rect::from_min_max(
+                pos2(cx - u * 0.70, cy - u * 0.54),
+                pos2(cx + u * 0.70, cy + u * 0.56),
+            );
+            painter.rect_stroke(box_r, 1.8, st, egui::StrokeKind::Middle);
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(cx - u * 0.40, cy - u * 0.22),
+                    pos2(cx - u * 0.12, cy + u * 0.02),
+                    pos2(cx - u * 0.40, cy + u * 0.26),
+                ],
+                st,
+            ));
+            painter.line_segment(
+                [
+                    pos2(cx + u * 0.04, cy + u * 0.26),
+                    pos2(cx + u * 0.44, cy + u * 0.26),
+                ],
+                st,
             );
         }
         Icon::New => {

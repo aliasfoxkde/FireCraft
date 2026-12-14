@@ -1237,21 +1237,133 @@ fn pen_preview_points(
     crate::geometry::flatten_path(&preview_nodes, &preview_handles, false, tolerance)
 }
 
+/// Lightweight built-in spell-check & duplicate-word scanner for the floating Text toolbar.
+fn find_text_spelling_issues(text: &str) -> Vec<(String, String)> {
+    const COMMON_TYPOS: &[(&str, &str)] = &[
+        ("teh", "the"),
+        ("recieve", "receive"),
+        ("seperate", "separate"),
+        ("occured", "occurred"),
+        ("untill", "until"),
+        ("wich", "which"),
+        ("thier", "their"),
+        ("definately", "definitely"),
+        ("accomodate", "accommodate"),
+        ("wierd", "weird"),
+        ("alot", "a lot"),
+        ("dont", "don't"),
+        ("cant", "can't"),
+        ("wont", "won't"),
+        ("didnt", "didn't"),
+        ("doesnt", "doesn't"),
+        ("isnt", "isn't"),
+        ("arent", "aren't"),
+        ("wasnt", "wasn't"),
+        ("werent", "werent"),
+        ("shouldnt", "shouldn't"),
+        ("wouldnt", "wouldn't"),
+        ("couldnt", "couldn't"),
+        ("havent", "haven't"),
+        ("hasnt", "hasn't"),
+        ("youre", "you're"),
+        ("theyre", "they're"),
+        ("adress", "address"),
+        ("becuase", "because"),
+        ("beleive", "believe"),
+        ("calender", "calendar"),
+        ("commited", "committed"),
+        ("concious", "conscious"),
+        ("enviroment", "environment"),
+        ("goverment", "government"),
+        ("independant", "independent"),
+        ("neccessary", "necessary"),
+        ("occurence", "occurrence"),
+        ("persistant", "persistent"),
+        ("publically", "publicly"),
+        ("recomend", "recommend"),
+        ("refered", "referred"),
+        ("sucessful", "successful"),
+        ("tommorow", "tomorrow"),
+        ("truely", "truly"),
+    ];
+    let mut issues = Vec::new();
+    let mut prev_lower = String::new();
+    for raw in text.split_whitespace() {
+        let word = raw.trim_matches(|c: char| !c.is_alphabetic() && c != '\'');
+        if word.is_empty() {
+            continue;
+        }
+        let lower = word.to_ascii_lowercase();
+        if !prev_lower.is_empty() && lower == prev_lower {
+            let dup = format!("{word} {word}");
+            if !issues.iter().any(|(w, _)| w == &dup) {
+                issues.push((dup, word.to_string()));
+            }
+        }
+        for &(typo, fix) in COMMON_TYPOS {
+            if lower == typo && fix != typo && !issues.iter().any(|(w, _)| w == word) {
+                issues.push((word.to_string(), fix.to_string()));
+            }
+        }
+        prev_lower = lower;
+    }
+    issues
+}
+
 fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom: f32) {
-    let Some(obj_idx) = app.inline_text_edit_obj else {
+    let inline_active = app.inline_text_edit_obj.is_some();
+    let obj_idx = if let Some(i) = app.inline_text_edit_obj {
+        i
+    } else if app.tool == Tool::Text
+        && let Some(sel) = app.selected
+        && app
+            .doc()
+            .page()
+            .layers
+            .get(app.selected_layer)
+            .and_then(|l| l.objects.get(sel))
+            .is_some_and(|o| matches!(o.kind, Shape::Text { .. }))
+    {
+        sel
+    } else {
         return;
     };
     let layer = app.selected_layer;
-    let Some((at, mut text, size, fill)) = app
+    let Some((
+        at,
+        mut text,
+        mut size,
+        mut font,
+        mut bold,
+        mut italic,
+        mut underline,
+        mut align,
+        mut fill,
+    )) = app
         .doc()
         .page()
         .layers
         .get(layer)
         .and_then(|l| l.objects.get(obj_idx))
         .and_then(|o| match &o.kind {
-            Shape::Text { at, text, size, .. } => {
-                Some((*at, text.clone(), *size, o.fill.unwrap_or(app.fill)))
-            }
+            Shape::Text {
+                at,
+                text,
+                size,
+                font_family,
+                bold,
+                italic,
+            } => Some((
+                *at,
+                text.clone(),
+                *size,
+                font_family.clone(),
+                *bold,
+                *italic,
+                o.text_style.underline,
+                o.text_style.align,
+                o.fill.unwrap_or(app.fill),
+            )),
             _ => None,
         })
     else {
@@ -1259,37 +1371,200 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         return;
     };
 
+    let p = app.palette;
     let text_h = (size * zoom).clamp(11.0, 72.0);
     let line_count = text.split('\n').count().max(1);
     let screen_pos = to_screen(origin, zoom, at);
     let area_pos = pos2(screen_pos.x, screen_pos.y - text_h * line_count as f32);
-    let mut finish = ui.input(|i| {
-        i.key_pressed(egui::Key::Escape) || (i.modifiers.ctrl && i.key_pressed(egui::Key::Enter))
-    });
-    let area_resp = egui::Area::new(ui.make_persistent_id(("inline_text_edit", obj_idx)))
-        .fixed_pos(area_pos)
+    let mut finish = inline_active
+        && ui.input(|i| {
+            i.key_pressed(egui::Key::Escape)
+                || (i.modifiers.ctrl && i.key_pressed(egui::Key::Enter))
+        });
+
+    // Floating Text Formatting & Spell-Check Toolbar anchored above the text field.
+    let screen = ui.ctx().content_rect();
+    let bar_pos = pos2(
+        area_pos.x.clamp(
+            screen.left() + 8.0,
+            (screen.right() - 420.0).max(screen.left() + 8.0),
+        ),
+        (area_pos.y - 34.0).clamp(
+            screen.top() + 28.0,
+            (screen.bottom() - 42.0).max(screen.top() + 28.0),
+        ),
+    );
+    let issues = find_text_spelling_issues(&text);
+    let mut fix_single: Option<(String, String)> = None;
+    let mut fix_all = false;
+    let toolbar_resp = egui::Area::new(ui.make_persistent_id(("floating_text_toolbar", obj_idx)))
+        .fixed_pos(bar_pos)
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, app.palette.accent.gamma_multiply(0.8)))
-                .inner_margin(egui::Margin::same(0))
-                .show(ui, |ui| {
-                    let te = egui::TextEdit::multiline(&mut text)
-                        .font(FontId::proportional(text_h))
-                        .text_color(fill)
-                        .hint_text("Type text…")
-                        .frame(egui::Frame::NONE)
-                        .desired_width(260.0)
-                        .desired_rows(1);
-                    let resp = ui.add(te);
-                    if !resp.has_focus() {
-                        resp.request_focus();
-                    }
-                    resp
+                .fill(p.panel)
+                .stroke(Stroke::new(1.0, p.accent.gamma_multiply(0.85)))
+                .shadow(egui::Shadow {
+                    offset: [1, 3],
+                    blur: 8,
+                    spread: 0,
+                    color: Color32::from_black_alpha(100),
                 })
-                .inner
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(6, 3))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                        egui::ComboBox::from_id_salt(("flt_text_font", obj_idx))
+                            .width(86.0)
+                            .selected_text(font.clone())
+                            .show_ui(ui, |ui| {
+                                for fam in ["Proportional", "Monospace", "Sans", "Serif"] {
+                                    if ui.selectable_label(font == fam, fam).clicked() {
+                                        font = fam.to_string();
+                                    }
+                                }
+                            });
+                        ui.add(
+                            egui::DragValue::new(&mut size)
+                                .range(8.0..=240.0)
+                                .speed(0.5)
+                                .suffix("px"),
+                        );
+                        if ui
+                            .selectable_label(bold, egui::RichText::new("B").strong())
+                            .on_hover_text("Bold")
+                            .clicked()
+                        {
+                            bold = !bold;
+                        }
+                        if ui
+                            .selectable_label(italic, egui::RichText::new("I").italics())
+                            .on_hover_text("Italic")
+                            .clicked()
+                        {
+                            italic = !italic;
+                        }
+                        if ui
+                            .selectable_label(underline, egui::RichText::new("U").underline())
+                            .on_hover_text("Underline")
+                            .clicked()
+                        {
+                            underline = !underline;
+                        }
+                        ui.separator();
+                        for (a, lbl, tip) in [
+                            (crate::doc::TextAlign::Left, "L", "Align Left"),
+                            (crate::doc::TextAlign::Center, "C", "Align Center"),
+                            (crate::doc::TextAlign::Right, "R", "Align Right"),
+                        ] {
+                            if ui
+                                .selectable_label(align == a, lbl)
+                                .on_hover_text(tip)
+                                .clicked()
+                            {
+                                align = a;
+                            }
+                        }
+                        ui.separator();
+                        let mut rgb = [fill.r(), fill.g(), fill.b()];
+                        if ui.color_edit_button_srgb(&mut rgb).changed() {
+                            fill = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+                        }
+                        ui.separator();
+                        // Spell-check dropdown button
+                        let spell_lbl = if issues.is_empty() {
+                            egui::RichText::new("ABC✓")
+                                .small()
+                                .color(Color32::from_rgb(90, 200, 120))
+                        } else {
+                            egui::RichText::new(format!("ABC {}", issues.len()))
+                                .small()
+                                .strong()
+                                .color(Color32::from_rgb(245, 175, 55))
+                        };
+                        ui.menu_button(spell_lbl, |ui| {
+                            ui.set_min_width(190.0);
+                            if issues.is_empty() {
+                                ui.label(
+                                    egui::RichText::new("No spelling issues detected.")
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                            } else {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "{} spelling suggestion(s)",
+                                        issues.len()
+                                    ))
+                                    .small()
+                                    .strong()
+                                    .color(p.accent),
+                                );
+                                ui.separator();
+                                for (bad, good) in &issues {
+                                    if ui.button(format!("Fix \"{bad}\" → \"{good}\"")).clicked()
+                                    {
+                                        fix_single = Some((bad.clone(), good.clone()));
+                                        ui.close();
+                                    }
+                                }
+                                ui.separator();
+                                if ui.button("Fix All").clicked() {
+                                    fix_all = true;
+                                    ui.close();
+                                }
+                            }
+                        });
+                        if inline_active && ui.small_button("Done").clicked() {
+                            finish = true;
+                        }
+                    });
+                });
         });
+
+    if let Some((bad, good)) = fix_single {
+        text = text.replacen(&bad, &good, 1);
+    } else if fix_all {
+        for (bad, good) in &issues {
+            text = text.replace(bad, good);
+        }
+    }
+
+    let editor_rect = if inline_active {
+        let area_resp = egui::Area::new(ui.make_persistent_id(("inline_text_edit", obj_idx)))
+            .fixed_pos(area_pos)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::new()
+                    .fill(Color32::TRANSPARENT)
+                    .stroke(Stroke::new(1.0, app.palette.accent.gamma_multiply(0.8)))
+                    .inner_margin(egui::Margin::same(0))
+                    .show(ui, |ui| {
+                        let font_id = if font.eq_ignore_ascii_case("Monospace") {
+                            FontId::monospace(text_h)
+                        } else {
+                            FontId::proportional(text_h)
+                        };
+                        let te = egui::TextEdit::multiline(&mut text)
+                            .font(font_id)
+                            .text_color(fill)
+                            .hint_text("Type text…")
+                            .frame(egui::Frame::NONE)
+                            .desired_width(260.0)
+                            .desired_rows(1);
+                        let resp = ui.add(te);
+                        if !resp.has_focus() && !ui.ctx().is_pointer_over_egui() {
+                            resp.request_focus();
+                        }
+                        resp
+                    })
+                    .inner
+            });
+        Some(area_resp.response.rect)
+    } else {
+        None
+    };
 
     if let Some(obj) = app
         .doc_mut()
@@ -1298,35 +1573,60 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         .get_mut(layer)
         .and_then(|l| l.objects.get_mut(obj_idx))
     {
-        if let Shape::Text { text: t, .. } = &mut obj.kind {
+        if let Shape::Text {
+            text: t,
+            size: s,
+            font_family: f,
+            bold: b,
+            italic: it,
+            ..
+        } = &mut obj.kind
+        {
             *t = text.clone();
+            *s = size;
+            *f = font;
+            *b = bold;
+            *it = italic;
         }
+        obj.text_style.underline = underline;
+        obj.text_style.align = align;
+        obj.fill = Some(fill);
         if !text.trim().is_empty() {
             obj.name = text.clone();
         }
     }
 
-    let clicked_outside = ui.input(|i| {
-        i.pointer.primary_pressed()
-            && i.pointer
+    if inline_active {
+        let in_toolbar = ui.input(|i| {
+            i.pointer
                 .interact_pos()
-                .is_some_and(|p| !area_resp.response.rect.expand(6.0).contains(p))
-    });
-    if clicked_outside {
-        finish = true;
-    }
-
-    if finish {
-        if text.trim().is_empty()
-            && let Some(l) = app.doc_mut().page_mut().layers.get_mut(layer)
-            && obj_idx < l.objects.len()
-        {
-            l.objects.remove(obj_idx);
-            app.clear_selection();
+                .is_some_and(|pt| toolbar_resp.response.rect.expand(10.0).contains(pt))
+        });
+        let popup_open = ui.ctx().egui_is_using_pointer() || egui::Popup::is_any_open(ui.ctx());
+        let clicked_outside = !in_toolbar
+            && !popup_open
+            && ui.input(|i| {
+                i.pointer.primary_pressed()
+                    && i.pointer
+                        .interact_pos()
+                        .is_some_and(|pt| editor_rect.is_none_or(|r| !r.expand(6.0).contains(pt)))
+            });
+        if clicked_outside {
+            finish = true;
         }
-        app.doc_mut().page_mut().sync_state();
-        app.inline_text_edit_obj = None;
-        app.set_tool(Tool::Select);
+
+        if finish {
+            if text.trim().is_empty()
+                && let Some(l) = app.doc_mut().page_mut().layers.get_mut(layer)
+                && obj_idx < l.objects.len()
+            {
+                l.objects.remove(obj_idx);
+                app.clear_selection();
+            }
+            app.doc_mut().page_mut().sync_state();
+            app.inline_text_edit_obj = None;
+            app.set_tool(Tool::Select);
+        }
     }
 }
 
@@ -1512,6 +1812,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         egui::ScrollArea::vertical()
             .id_salt("cs6_canvas_ctx_scroll")
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
             .max_height((screen.height() - 16.0).max(180.0))
             .auto_shrink([false, true])
             .show(ui, |ui| {

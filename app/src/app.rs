@@ -910,6 +910,7 @@ pub struct FireCraft {
     pub ai_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     pub show_ai_settings: bool,
     pub ai_chat_open: bool,
+    pub code_workspace: crate::panels::CodeWorkspaceState,
     pub ai_chat_messages: Vec<AiChatTurn>,
     pub ai_context_scope: AiContextScope,
     pub ai_include_context: bool,
@@ -1206,6 +1207,7 @@ impl FireCraft {
             ai_rx: None,
             show_ai_settings: false,
             ai_chat_open: false,
+            code_workspace: crate::panels::CodeWorkspaceState::default(),
             ai_chat_messages: Vec::new(),
             ai_context_scope: AiContextScope::Selection,
             ai_include_context: true,
@@ -2521,7 +2523,7 @@ impl FireCraft {
 
     // ---- Property mutators -------------------------------------------------
 
-    fn with_selected_mut(&mut self, f: impl FnOnce(&mut Obj)) {
+    pub(crate) fn with_selected_mut(&mut self, f: impl FnOnce(&mut Obj)) {
         if let Some(index) = self.selected {
             let layer = self.selected_layer;
             let page = self.doc_mut().page_mut();

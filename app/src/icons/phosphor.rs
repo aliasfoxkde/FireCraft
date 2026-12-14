@@ -74,7 +74,7 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::CornersOut => "\u{E1D0}",
         Icon::AiChat => "\u{E176}",
         Icon::AiMemory => "\u{E610}",
-        // Custom crisp AI 4-point sparkle-star cluster in draw_legacy (replaces House glyph).
-        Icon::AiImage => return None,
+        // Custom crisp vector icons in draw_legacy:
+        Icon::AiImage | Icon::CodeNotebook | Icon::CodeEdit | Icon::Terminal => return None,
     })
 }

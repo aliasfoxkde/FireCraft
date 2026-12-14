@@ -442,6 +442,27 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                             .inner_margin(egui::Margin::symmetric(8, 2)),
                     )
                     .show(ui, |ui| chrome::canvas_footer_bar(ui, app));
+                // Split-screen Code pane (Notebook or Markdown Editor) on the right side of the canvas.
+                if app.code_workspace.split_pane != crate::panels::CodeSplitPane::None {
+                    let split_w = app
+                        .code_workspace
+                        .split_width
+                        .clamp(280.0, (ui.available_width() * 0.55).max(280.0));
+                    egui::Panel::right("code_workspace_split_pane")
+                        .resizable(true)
+                        .default_size(split_w)
+                        .min_size(260.0)
+                        .frame(
+                            egui::Frame::new()
+                                .fill(app.palette.panel)
+                                .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                                .inner_margin(egui::Margin::symmetric(8, 6)),
+                        )
+                        .show(ui, |ui| {
+                            app.code_workspace.split_width = ui.available_width().max(260.0);
+                            panels::code_split_pane(ui, app);
+                        });
+                }
                 // In embedded mode the active canvas is already drawn in its floating Area;
                 // rendering it again here would duplicate it behind the window.
                 if !(ctx.embed_viewports() && active_floating) {
