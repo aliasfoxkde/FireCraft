@@ -24,6 +24,8 @@
 # points, and the GitHub release, asset, run and check identifiers
 # quoted in the release receipts; this repository holds no tax
 # identifiers.
+australian-tfn	./app/src/doc/effects.rs	078472ea34449303c6f4eac86a0b82ceaa25d52f2d9894cd61075860f01976d3	1
+australian-tfn	./app/src/doc/effects.rs	bb2ddd08668d68e472f40976389722f3dab7583e5ea6f9bbfca3821adfeb604b	1
 australian-tfn	./docs/release/ARTIFACT-MATRIX.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	9
 australian-tfn	./docs/release/CERTIFICATION.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
 australian-tfn	./docs/release/EXECUTION-BOARD.md	35b904df2c6f31c493260dde331b4104ae508d471dc06ce7595bf3ad5a681134	3
@@ -43,6 +45,8 @@ australian-tfn	./xtask/src/aegis.rs	1004a585bc60d363038c5889d022bd6f58278338fe66
 # Matches the same 9-digit observed value range in the PNG node
 # dictionary and the GitHub release, asset, run and check identifiers
 # quoted in the release receipts; this repository holds no banking data.
+bank-routing-number	./app/src/doc/effects.rs	078472ea34449303c6f4eac86a0b82ceaa25d52f2d9894cd61075860f01976d3	1
+bank-routing-number	./app/src/doc/effects.rs	bb2ddd08668d68e472f40976389722f3dab7583e5ea6f9bbfca3821adfeb604b	1
 bank-routing-number	./docs/release/ARTIFACT-MATRIX.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	9
 bank-routing-number	./docs/release/CERTIFICATION.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
 bank-routing-number	./docs/release/EXECUTION-BOARD.md	35b904df2c6f31c493260dde331b4104ae508d471dc06ce7595bf3ad5a681134	3
@@ -61,11 +65,15 @@ bank-routing-number	./docs/tasks/T27-19-draft-release-test-tag.md	f56a84c068b5f3
 bank-routing-number	./xtask/src/aegis.rs	1004a585bc60d363038c5889d022bd6f58278338fe66f97483316133e316f41a	1
 # The GitForge API row names the credential file that holds the bearer
 # token; the row contains no token.
+bearer-token-url	./app/src/ai_models.rs	c3e9a1c985d603e4bc23fa721dbcf4cd1de662e3d637ebb3cec39b67977fe334	1
 bearer-token-url	./app/src/api_server.rs	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	1
 bearer-token-url	./app/src/api_server.rs	105f8fe557fe2389fe0dff2d3560edba872bcc95044ca7d3f1f8900dbbc2bdd6	1
 bearer-token-url	./app/src/api_server.rs	b22ac30e61f624d5d9ecfaec62edc932976e15d2f1599809297f5422ed3b396b	2
 bearer-token-url	./app/src/panels/bodies_intelligence.rs	b22ac30e61f624d5d9ecfaec62edc932976e15d2f1599809297f5422ed3b396b	2
 bearer-token-url	./docs/archive/legacy-plans/NEXT.md	e2c69d19c5b81831c31fa61fe8fd0b18ce2c7ae21cf1062aadcb8e67b49daf34	1
+bearer-token-url	./docs/audits/hill-climb-2026-12-12/00-CONSOLIDATED-AUDIT.md	eeff72104c0172f8834927867afa4f2cf0ce615f85c53cbc5e9001c2593cfeb8	1
+bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	2
+bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	eeff72104c0172f8834927867afa4f2cf0ce615f85c53cbc5e9001c2593cfeb8	1
 bearer-token-url	./docs/features/API-MCP-SDK-REFERENCE.md	8de3ff358965183739e2f6f45251ccf7599bb8ffae512ef150472c8ad1d13197	1
 bearer-token-url	./docs/features/API-MCP-SDK-REFERENCE.md	95c851ecf3309911750fc10cfd949b121ec1d1b4b3694b8ecfc8cf7aa2f3afec	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	4518c16b2fb06da9850cffd7293dd59a4606c6467cf9392a08bbe01cc240d8fa	1
@@ -199,7 +207,6 @@ pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723
 pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
-pci-cardholder-data	./app/src/panels/tools.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
 pci-cardholder-data	./crates/app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./crates/app/src/editor.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
@@ -247,6 +254,7 @@ pci-cardholder-data	./xtask/src/status.rs	00e37ffae0562ab6818d8f4f97457ac5f96797
 # Matches any 10-digit run: u32::MAX, the i32::MAX wrap constant the
 # retouch filter documents (2147484160), CRC and chunk values, observed
 # PNG value ranges.
+phone-number	./app/src/doc/effects.rs	a6ac3400f05aa076c7e2e56c83f627a5a6b3adacfacbcfabcc4118ce21e0228c	1
 phone-number	./crates/doc/src/model.rs	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./crates/engine/src/catalog/retouch.rs	748fed306ccd4b6085713b6163c116c0efe758606b9d6cca947d0b782975fd6f	2
 phone-number	./crates/io/src/bmp.rs	972dcafa6fb4c2c88bce752fca4ab18c6bd88599330a4ad9813915b05bfbe76d	1
@@ -290,6 +298,8 @@ sql-query	./docs/research/fw-ui-evidence.md	fbfaf459bf28ef75433705459453e22c20a8
 # dictionary and the GitHub release, asset, run and check identifiers
 # quoted in the release receipts; this repository holds no
 # social-security numbers.
+ssn-no-dashes	./app/src/doc/effects.rs	078472ea34449303c6f4eac86a0b82ceaa25d52f2d9894cd61075860f01976d3	1
+ssn-no-dashes	./app/src/doc/effects.rs	bb2ddd08668d68e472f40976389722f3dab7583e5ea6f9bbfca3821adfeb604b	1
 ssn-no-dashes	./docs/release/ARTIFACT-MATRIX.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	9
 ssn-no-dashes	./docs/release/CERTIFICATION.md	90854b2dc477585b494af511ebe7e260c09e9e6d1582f8d75c35733426d6d710	2
 ssn-no-dashes	./docs/release/EXECUTION-BOARD.md	35b904df2c6f31c493260dde331b4104ae508d471dc06ce7595bf3ad5a681134	3
@@ -312,6 +322,8 @@ ssn-no-dashes	./xtask/src/aegis.rs	1004a585bc60d363038c5889d022bd6f58278338fe66f
 # this repository fetches is the pinned scanner release, whose SHA-256
 # the installer checks before it runs; no URL is user-controlled and
 # nothing here serves a request on anyone's behalf.
+ssrf	./docs/audits/hill-climb-2026-12-12/05-ai-endpoint-settings-design.md	017b06cab9cd3af14153c043e6049067612d01f39a91754f5337b0d7fb5895d4	1
+ssrf	./docs/audits/hill-climb-2026-12-12/05-ai-endpoint-settings-design.md	342e6cd13a0321838eba60d894fc7be97e9396fbc6f5f185e18f1f4afdc45b5c	1
 ssrf	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	fd120f0eb67622c8e916f52a1600854cf0a37bd77f8e867fc7ea240869cc021a	1
 ssrf	./docs/site/site.js	1d12f546b478ab0a7ee807a3061601cf4c3d84abd760ca90b628bbc44007718e	1
 ssrf	./docs/tasks/T27-24-pr8-remaining-findings.md	02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5ab207dd5d52	1
@@ -328,9 +340,12 @@ ssrf	./xtask/src/aegis.rs	02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5a
 # loopback bind adjudication tickets; the workspace has no HTTP client
 # dependency.
 ssrf-localhost	./.agents/skills/app-integration-architecture/SKILL.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
+ssrf-localhost	./app/src/ai_models.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
+ssrf-localhost	./app/src/ai_models.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	7
 ssrf-localhost	./app/src/api_server.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	4
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
+ssrf-localhost	./app/src/persistence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./docs/SITE-DEPLOYMENT.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/archive/integration/2026-11-26-phase0-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/archive/legacy-plans/NEXT.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
@@ -350,6 +365,12 @@ ssrf-localhost	./docs/archive/reports/browser-tab-canvas-mode-2026-11-28.md	12ca
 ssrf-localhost	./docs/archive/reports/browser-tool-hit-area-2026-11-28.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./docs/archive/tasks/T22-screenshot-ui.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/audits/AUDIT-2026-11-27.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
+ssrf-localhost	./docs/audits/hill-climb-2026-12-12/00-CONSOLIDATED-AUDIT.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/audits/hill-climb-2026-12-12/05-ai-endpoint-settings-design.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	3
+ssrf-localhost	./docs/audits/hill-climb-2026-12-12/12-HANDOFF-TASKS.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	3
+ssrf-localhost	./docs/audits/hill-climb-2026-12-12/13-AUTONOMOUS-GOAL.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./docs/audits/hill-climb-2026-12-12/14-SESSION-HANDOFF.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./docs/decisions/0074-aegis-content-keyed-baseline.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/decisions/0083-aegis-rebless-parity-matrix.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./docs/features/API-MCP-SDK-REFERENCE.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	4
@@ -405,6 +426,7 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # arm64 assessment and by the decision and ticket that record the Aegis
 # scan defect (19041, 22621, 26100, 37710) are build identifiers, not
 # postal data. This repository holds no postal data.
+zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
 zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	2
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
 zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
@@ -414,6 +436,7 @@ zip-code	./app/src/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc55
 zip-code	./app/src/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1
 zip-code	./app/src/panels/bodies_intelligence.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
 zip-code	./app/src/panels/properties.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
+zip-code	./app/src/persistence.rs	d05e8ff14e2462fd192884d8815661cdc07e355459a8480d3bc1e4f421d1154e	2
 zip-code	./app/tests/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
 zip-code	./app/tests/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./app/tests/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1
@@ -781,6 +804,8 @@ zip-code	./docs/archive/planning/firecraft/M9-scripting.md	0e5c81ceee464db1c0cb9
 zip-code	./docs/archive/planning/firecraft/M9-scripting.md	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./docs/archive/planning/firecraft/M9-scripting.md	9766638817ec53c323baa6aaa5f8d10a6105299553621601c5e71d0c47b10e5b	1
 zip-code	./docs/archive/planning/firecraft/M9-scripting.md	e27c72fe629f258a871404eed323c0cf57a7a26c19dc8d5a6ac90770241af8f5	1
+zip-code	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	1
+zip-code	./docs/audits/hill-climb-2026-12-12/05-ai-endpoint-settings-design.md	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
 zip-code	./docs/decisions/0006-psd-fidelity.md	842917bbca0f5e25ebdc9ff1ea19153c112db38d0e3b4183ad829f8794c2fd2d	1
 zip-code	./docs/decisions/0006-psd-fidelity.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
 zip-code	./docs/decisions/0009-animated-gif.md	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
