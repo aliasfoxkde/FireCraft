@@ -2889,3 +2889,28 @@ fn at10_dragging_a_group_moves_it() {
         "the group moved with the drag: {before:?} -> {after:?}"
     );
 }
+
+#[test]
+fn at10_marquee_selects_objects_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    draw_rect(
+        &mut harness,
+        Pos2::new(640.0, 340.0),
+        Pos2::new(720.0, 420.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Select);
+    harness.app.selected = None;
+    harness.app.selected_set.clear();
+    harness.drag(W, H, Pos2::new(500.0, 300.0), Pos2::new(740.0, 460.0));
+    assert_eq!(
+        harness.app.selected_set.len(),
+        2,
+        "the marquee selects both rects"
+    );
+}
