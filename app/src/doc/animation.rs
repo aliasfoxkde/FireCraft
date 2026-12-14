@@ -67,7 +67,7 @@ impl EasingKind {
                     n1 * u * u + 0.9375
                 } else {
                     let u = t - 2.625 / d1;
-                    n1 * u * u + 0.984375
+                    n1 * u * u + 0.984_375
                 }
             }
         }
