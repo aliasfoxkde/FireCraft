@@ -2911,7 +2911,7 @@ impl FireCraft {
         self.selected_effect_idx = None;
         self.show_rulers = true;
         self.show_grid = false;
-        self.snap_to_grid = true;
+        self.snap_to_grid = false;
         self.snap_to_guides = true;
         self.snap_to_objects = true;
         self.show_guides = true;
@@ -3410,8 +3410,21 @@ impl FireCraft {
             p = Vec2::new(snap_x, snap_y);
         }
         if self.snap_to_grid && self.grid_size >= 2.0 {
-            let g = crate::geometry::effective_grid_step(self.grid_size, self.doc().zoom);
-            Vec2::new((p.x / g).round() * g, (p.y / g).round() * g)
+            let g = self.grid_size;
+            let grid_tol = tol.min(g * 0.35);
+            let gx = (p.x / g).round() * g;
+            let gy = (p.y / g).round() * g;
+            let sx = if (p.x - gx).abs() <= grid_tol {
+                gx
+            } else {
+                p.x
+            };
+            let sy = if (p.y - gy).abs() <= grid_tol {
+                gy
+            } else {
+                p.y
+            };
+            Vec2::new(sx, sy)
         } else {
             p
         }
@@ -5721,8 +5734,17 @@ impl FireCraft {
         };
         if shift && matches!(drag.kind, DragKind::Create) {
             let d = doc_pos - drag.start;
-            let side = d.x.abs().max(d.y.abs());
-            doc_pos = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+            if self.tool == Tool::Line {
+                let len = d.length();
+                if len > 0.01 {
+                    let step = std::f32::consts::FRAC_PI_4;
+                    let ang = (d.y.atan2(d.x) / step).round() * step;
+                    doc_pos = drag.start + Vec2::new(ang.cos() * len, ang.sin() * len);
+                }
+            } else {
+                let side = d.x.abs().max(d.y.abs());
+                doc_pos = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+            }
         }
         match drag.kind {
             DragKind::Lasso => {

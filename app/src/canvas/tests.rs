@@ -1065,3 +1065,56 @@ fn pointer_selection_draws_contour_hugging_outline_for_rotated_path() {
         "Pointer tool must not draw a square axis-aligned bounding box around a rotated Path"
     );
 }
+
+#[test]
+fn snap_pos_only_snaps_within_tolerance_and_never_yanks_mid_cell() {
+    let mut app = FireCraft::new(None);
+    app.snap_to_guides = false;
+    app.snap_to_grid = false;
+    app.grid_size = 20.0;
+    app.snap_tolerance = 5.0;
+
+    // Snap off: must NOT yank coordinates.
+    assert_eq!(
+        app.snap_pos(Vec2::new(102.0, 109.0)),
+        Vec2::new(102.0, 109.0)
+    );
+
+    // Snap on: within tolerance of 100 snaps to 100, while mid-cell 109 stays at 109!
+    app.snap_to_grid = true;
+    assert_eq!(
+        app.snap_pos(Vec2::new(103.0, 109.0)),
+        Vec2::new(100.0, 109.0)
+    );
+}
+
+#[test]
+fn slice_center_plus_handle_hit_test_detects_center_only() {
+    let hotspot = Obj::new(
+        Shape::Slice {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(200.0, 160.0),
+            url: String::new(),
+            alt: "Hotspot".to_string(),
+            target: "_self".to_string(),
+            format: "PNG32".to_string(),
+            is_hotspot: true,
+            hotspot_shape: crate::doc::HotspotShape::Rectangle,
+            behaviors: Vec::new(),
+        },
+        None,
+        None,
+    );
+    let mut app = app_with_objects(vec![hotspot]);
+    app.show_slices = true;
+    app.show_slice_overlay = true;
+    app.select_single(Some(0));
+    assert!(hit_test_slice_behavior_handle(
+        &app,
+        Vec2::new(150.0, 130.0)
+    ));
+    assert!(!hit_test_slice_behavior_handle(
+        &app,
+        Vec2::new(105.0, 105.0)
+    ));
+}

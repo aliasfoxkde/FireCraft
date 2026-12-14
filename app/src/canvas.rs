@@ -371,8 +371,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             && let Some(h) = hit_test_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
-        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-            && hit_test_auto_handle(app, doc_pos).is_some()
+        } else if (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && hit_test_auto_handle(app, doc_pos).is_some())
+            || hit_test_slice_behavior_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         } else if matches!(
@@ -423,6 +424,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                             None
                         };
                     }
+                } else if hit_test_slice_behavior_handle(app, doc_pos) {
+                    // Fireworks CS6: clicking the center (+) behavior handle on a selected
+                    // Hotspot or Web Slice opens its interactive Behavior / Link menu.
+                    app.context_menu_pos = Some(pointer_pos);
                 } else if app.tool == Tool::PolygonLasso {
                     if canvas_resp.double_clicked() {
                         app.finish_polygon_lasso(shift);
@@ -1406,6 +1411,50 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
                 ui.separator();
+                if let Some(Shape::Slice {
+                    url,
+                    alt,
+                    target,
+                    format,
+                    ..
+                }) = sel_obj.as_ref().map(|o| &o.kind)
+                {
+                    let mut u_edit = url.clone();
+                    let mut a_edit = alt.clone();
+                    let t_edit = target.clone();
+                    let f_edit = format.clone();
+                    let mut link_changed = false;
+                    ui.horizontal(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Link:").small().color(p.text_dim));
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut u_edit)
+                                .hint_text("https://…")
+                                .desired_width(184.0),
+                        );
+                        if r.gained_focus() {
+                            app.push_undo("Edit Hotspot/Slice Link");
+                        }
+                        link_changed |= r.changed();
+                    });
+                    ui.horizontal(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Alt:  ").small().color(p.text_dim));
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut a_edit)
+                                .hint_text("Alt / tooltip")
+                                .desired_width(184.0),
+                        );
+                        if r.gained_focus() {
+                            app.push_undo("Edit Hotspot/Slice Alt");
+                        }
+                        link_changed |= r.changed();
+                    });
+                    if link_changed {
+                        app.set_selected_slice_details(u_edit, a_edit, t_edit, f_edit);
+                    }
+                    ui.separator();
+                }
                 if is_hotspot {
                     ui.menu_button("  Hotspot Shape", |ui| {
                         for hs in crate::doc::HotspotShape::ALL {
@@ -3425,15 +3474,27 @@ fn draw_obj(
                 }
                 if app.selected_layer == layer_index && app.is_selected(obj_index) {
                     let c = r.center();
-                    painter.circle_filled(c, 5.5, Color32::WHITE);
-                    painter.circle_stroke(c, 5.5, Stroke::new(1.0, Color32::from_rgb(24, 28, 32)));
+                    let hovered = app
+                        .cursor_doc_pos
+                        .is_some_and(|dp| (to_screen(origin, zoom, dp) - c).length() <= 8.0);
+                    let ring_col = if hovered {
+                        app.palette.accent
+                    } else {
+                        Color32::from_rgb(24, 28, 32)
+                    };
+                    painter.circle_filled(c, if hovered { 6.5 } else { 5.5 }, Color32::WHITE);
+                    painter.circle_stroke(
+                        c,
+                        if hovered { 6.5 } else { 5.5 },
+                        Stroke::new(if hovered { 1.6 } else { 1.0 }, ring_col),
+                    );
                     painter.line_segment(
                         [pos2(c.x - 3.5, c.y), pos2(c.x + 3.5, c.y)],
-                        Stroke::new(1.0, Color32::from_rgb(24, 28, 32)),
+                        Stroke::new(1.2, ring_col),
                     );
                     painter.line_segment(
                         [pos2(c.x, c.y - 3.5), pos2(c.x, c.y + 3.5)],
-                        Stroke::new(1.0, Color32::from_rgb(24, 28, 32)),
+                        Stroke::new(1.2, ring_col),
                     );
                 }
             }
@@ -4609,6 +4670,22 @@ fn paint_styled_polyline(
     } else {
         painter.add(egui::Shape::line(pts.to_vec(), draw_stroke));
     }
+}
+
+/// True when `doc_pos` is over the center `(+)` behavior handle of a selected Hotspot or Slice.
+pub fn hit_test_slice_behavior_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
+    if !app.show_slices || !app.show_slice_overlay {
+        return false;
+    }
+    let Some(obj) = app.selected_object() else {
+        return false;
+    };
+    let Shape::Slice { min, max, .. } = obj.kind else {
+        return false;
+    };
+    let center = (min + max) * 0.5;
+    let tol = 8.0 / app.doc().zoom.max(0.1);
+    (doc_pos - center).length() <= tol
 }
 
 #[path = "canvas/hit_test.rs"]
