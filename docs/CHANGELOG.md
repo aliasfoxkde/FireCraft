@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **app**: widen the rebindable shortcut catalog (7632364d)
 - **app**: persist rebound shortcuts (9cfbfea5)
 - **app**: add per-verb shortcut rebinding (0993cab1)
 - **app**: label the compact version switcher for accessibility (9aca13dc)
@@ -1446,6 +1447,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the shortcut editor (22cd5f04)
 - regenerate the changelog at the current head (d1086eab)
 - regenerate the changelog after the undo fixes (d9f0c817)
 - regenerate the changelog after the text-scaling fix (bca9a31f)
@@ -1498,6 +1500,8 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: round-trip rebound shortcuts through the snapshot (4e2d8f2b)
+- **app**: pin catalog verb and default uniqueness (9248b0b4)
 - **app**: pin the tool shortcut letters (109a717a)
 - **app**: pin copy and paste through the shortcut pipeline (30994233)
 - **app**: pin duplicate and deselect shortcuts (8603e933)
