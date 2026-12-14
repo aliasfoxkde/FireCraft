@@ -3630,7 +3630,11 @@ fn draw_obj(
         }
     }
 
-    // Selection handles (8-point resize box for every selected object in `selected_set`)
+    // Selection highlight:
+    // - In Pointer (`Tool::Select`): CS6 contour-hugging blue outline along the actual shape
+    //   geometry with crisp blue vertex squares (matching Fireworks CS6).
+    // - In Scale / Mirror (`Tool::Scale | Tool::Mirror`): 8-handle transform box + top-center
+    //   rotation handle.
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
@@ -3638,14 +3642,125 @@ fn draw_obj(
                 .selected_extra_layers
                 .contains(&(layer_index, obj_index)))
     {
-        if let Some((lo, hi)) = obj.bounds() {
+        let sel_col = app.palette.selection;
+        let sel_stroke = Stroke::new(1.2, sel_col);
+        let draw_vertex_dot = |painter: &egui::Painter, pt: Pos2| {
+            let dot = Rect::from_center_size(pt, Vec2::splat(5.0));
+            painter.rect_filled(dot, 0.0, sel_col);
+        };
+        if app.tool == Tool::Select {
+            match &obj.kind {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
+                    let flat = crate::geometry::flatten_path(
+                        points,
+                        handles,
+                        *closed,
+                        0.5 / zoom.max(0.1),
+                    );
+                    let spts: Vec<Pos2> =
+                        flat.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                    if spts.len() >= 2 {
+                        if *closed {
+                            painter.add(egui::Shape::closed_line(spts, sel_stroke));
+                        } else {
+                            painter.add(egui::Shape::line(spts, sel_stroke));
+                        }
+                    }
+                    for &pt in points {
+                        draw_vertex_dot(painter, to_screen(origin, zoom, pt));
+                    }
+                }
+                Shape::Polygon {
+                    center,
+                    radius,
+                    sides,
+                    star_inner,
+                    angle_rad,
+                } => {
+                    let verts =
+                        Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                    let spts: Vec<Pos2> =
+                        verts.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                    if spts.len() >= 2 {
+                        painter.add(egui::Shape::closed_line(spts.clone(), sel_stroke));
+                    }
+                    for sp in spts {
+                        draw_vertex_dot(painter, sp);
+                    }
+                }
+                Shape::Ellipse { center, radius, .. } => {
+                    let c = to_screen(origin, zoom, *center);
+                    let rr = Vec2::new(radius.x.abs() * zoom, radius.y.abs() * zoom);
+                    painter.add(egui::Shape::ellipse_stroke(c, rr, sel_stroke));
+                    for pt in [
+                        pos2(c.x, c.y - rr.y),
+                        pos2(c.x + rr.x, c.y),
+                        pos2(c.x, c.y + rr.y),
+                        pos2(c.x - rr.x, c.y),
+                    ] {
+                        draw_vertex_dot(painter, pt);
+                    }
+                }
+                Shape::Line { a, b } => {
+                    let sa = to_screen(origin, zoom, *a);
+                    let sb = to_screen(origin, zoom, *b);
+                    painter.line_segment([sa, sb], sel_stroke);
+                    draw_vertex_dot(painter, sa);
+                    draw_vertex_dot(painter, sb);
+                }
+                Shape::Rect {
+                    min,
+                    max,
+                    corner_radius,
+                    ..
+                } => {
+                    let a = to_screen(origin, zoom, *min);
+                    let b = to_screen(origin, zoom, *max);
+                    let r = Rect::from_min_max(a.min(b), a.max(b));
+                    painter.rect_stroke(
+                        r,
+                        *corner_radius * zoom,
+                        sel_stroke,
+                        egui::StrokeKind::Middle,
+                    );
+                    for corner in [
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                    ] {
+                        draw_vertex_dot(painter, corner);
+                    }
+                }
+                _ => {
+                    if let Some((lo, hi)) = obj.bounds() {
+                        let a = to_screen(origin, zoom, lo);
+                        let b = to_screen(origin, zoom, hi);
+                        let sel = Rect::from_min_max(a.min(b), a.max(b));
+                        painter.rect_stroke(sel, 0.0, sel_stroke, egui::StrokeKind::Middle);
+                        for corner in [
+                            sel.left_top(),
+                            sel.right_top(),
+                            sel.right_bottom(),
+                            sel.left_bottom(),
+                        ] {
+                            draw_vertex_dot(painter, corner);
+                        }
+                    }
+                }
+            }
+        } else if let Some((lo, hi)) = obj.bounds() {
             let a = to_screen(origin, zoom, lo);
             let b = to_screen(origin, zoom, hi);
             let sel = Rect::from_min_max(a.min(b), a.max(b));
             painter.rect_stroke(
                 sel,
                 0.0,
-                Stroke::new(1.0, app.palette.selection),
+                Stroke::new(1.0, sel_col),
                 egui::StrokeKind::Middle,
             );
             for handle in selection_handles(sel) {
@@ -3654,7 +3769,7 @@ fn draw_obj(
                 painter.rect_stroke(
                     h_rect,
                     0.0,
-                    Stroke::new(1.2, app.palette.selection),
+                    Stroke::new(1.2, sel_col),
                     egui::StrokeKind::Middle,
                 );
             }
@@ -3668,7 +3783,7 @@ fn draw_obj(
             let knob_stroke = if is_rotating {
                 app.palette.accent
             } else {
-                app.palette.selection
+                sel_col
             };
             painter.line_segment([top_mid, rot_knob], Stroke::new(1.1, knob_stroke));
             painter.circle_filled(rot_knob, 5.0, Color32::WHITE);

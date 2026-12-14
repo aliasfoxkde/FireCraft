@@ -1006,3 +1006,62 @@ fn subselect_marquee_selects_path_anchor_points_without_clearing_path() {
     assert_eq!(app.selected, Some(0));
     assert_eq!(app.selected_path_nodes, vec![0, 1]);
 }
+
+#[test]
+fn pointer_selection_draws_contour_hugging_outline_for_rotated_path() {
+    let quad = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(40.0, 10.0),
+                Vec2::new(140.0, 40.0),
+                Vec2::new(110.0, 140.0),
+                Vec2::new(10.0, 110.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        Some(Color32::LIGHT_GRAY),
+        None,
+    );
+    let mut app = app_with_objects(vec![quad.clone()]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Select);
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        draw_obj(
+            ui.painter(),
+            &mut app,
+            &quad,
+            Vec2::ZERO,
+            1.0,
+            1.0,
+            (0, 0),
+            false,
+        );
+    });
+    output.textures_delta.clear();
+    // Pointer selection must draw a closed contour Path in the selection color,
+    // not an axis-aligned 130×130 Rect bounding box.
+    let has_contour_path = output.shapes.iter().any(|c| {
+        matches!(
+            &c.shape,
+            egui::Shape::Path(p)
+                if p.closed
+                    && p.stroke.color == eframe::epaint::ColorMode::Solid(app.palette.selection)
+        )
+    });
+    assert!(
+        has_contour_path,
+        "Pointer tool must draw a contour-hugging selection path on rotated vector objects"
+    );
+    let has_square_bbox = output.shapes.iter().any(|c| {
+        matches!(
+            &c.shape,
+            egui::Shape::Rect(r) if r.rect.width() > 50.0 && r.stroke.color == app.palette.selection
+        )
+    });
+    assert!(
+        !has_square_bbox,
+        "Pointer tool must not draw a square axis-aligned bounding box around a rotated Path"
+    );
+}
