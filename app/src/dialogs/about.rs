@@ -1,6 +1,5 @@
 use super::{dialog_footer_rule, dialog_header, primary_button};
 use crate::app::FireCraft;
-use crate::layout::shortcuts::{KeyCombo, Shortcut};
 use eframe::egui::{self, Color32, RichText, Vec2};
 
 pub fn update_dialog(app: &mut FireCraft) {
@@ -335,14 +334,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 });
             ui.separator();
             ui.label(RichText::new("Edit bindings").small().color(p.text_dim));
-            let rebindable = [
-                ("Undo", Shortcut::Undo, KeyCombo::new(egui::Key::Z, true, false, false)),
-                ("Redo", Shortcut::Redo, KeyCombo::new(egui::Key::Y, true, false, false)),
-                ("Deselect", Shortcut::Deselect, KeyCombo::new(egui::Key::D, true, false, false)),
-                ("Duplicate", Shortcut::Duplicate, KeyCombo::new(egui::Key::D, true, false, true)),
-                ("Group", Shortcut::Group, KeyCombo::new(egui::Key::G, true, false, false)),
-                ("Ungroup", Shortcut::Ungroup, KeyCombo::new(egui::Key::G, true, true, false)),
-            ];
+            let rebindable = crate::layout::shortcuts::rebindable_shortcuts();
             egui::Grid::new("shortcut_rebind_grid")
                 .num_columns(3)
                 .spacing([14.0, 4.0])
@@ -352,7 +344,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                         let current =
                             app.shortcut_overrides.combo_for(verb).unwrap_or(*default);
                         ui.label(
-                            RichText::new(combo_label(current))
+                            RichText::new(current.label())
                                 .monospace()
                                 .color(p.selection),
                         );
@@ -379,19 +371,4 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
             });
         });
     app.show_shortcuts_dialog = open && !close_now;
-}
-
-fn combo_label(combo: KeyCombo) -> String {
-    let mut label = String::new();
-    if combo.ctrl {
-        label.push_str("Ctrl+");
-    }
-    if combo.shift {
-        label.push_str("Shift+");
-    }
-    if combo.alt {
-        label.push_str("Alt+");
-    }
-    label.push_str(&format!("{:?}", combo.key));
-    label
 }

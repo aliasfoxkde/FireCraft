@@ -103,6 +103,39 @@ impl KeyCombo {
             alt,
         }
     }
+
+    /// Human and settings form, e.g. `Ctrl+Shift+U`.
+    pub fn label(&self) -> String {
+        let mut label = String::new();
+        if self.ctrl {
+            label.push_str("Ctrl+");
+        }
+        if self.shift {
+            label.push_str("Shift+");
+        }
+        if self.alt {
+            label.push_str("Alt+");
+        }
+        label.push_str(&format!("{:?}", self.key));
+        label
+    }
+
+    /// Parse [`Self::label`]; unknown keys or modifiers give `None`.
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut combo = Self::new(Key::Space, false, false, false);
+        let mut parts = text.split('+');
+        let key = parts.next_back()?;
+        combo.key = Key::ALL.iter().copied().find(|k| format!("{k:?}") == key)?;
+        for part in parts {
+            match part {
+                "Ctrl" => combo.ctrl = true,
+                "Shift" => combo.shift = true,
+                "Alt" => combo.alt = true,
+                _ => return None,
+            }
+        }
+        Some(combo)
+    }
 }
 
 /// Per-verb shortcut rebinding: a combo either triggers a verb or is
@@ -112,6 +145,43 @@ pub struct ShortcutOverrides {
     entries: Vec<(KeyCombo, Option<Shortcut>)>,
     /// A verb waiting for its next key combination.
     pub awaiting: Option<(Shortcut, KeyCombo)>,
+}
+
+/// The verbs the shortcut editor exposes, with a stable name and the
+/// combo the default table binds them to.
+pub fn rebindable_shortcuts() -> Vec<(&'static str, Shortcut, KeyCombo)> {
+    vec![
+        (
+            "Undo",
+            Shortcut::Undo,
+            KeyCombo::new(Key::Z, true, false, false),
+        ),
+        (
+            "Redo",
+            Shortcut::Redo,
+            KeyCombo::new(Key::Y, true, false, false),
+        ),
+        (
+            "Deselect",
+            Shortcut::Deselect,
+            KeyCombo::new(Key::D, true, false, false),
+        ),
+        (
+            "Duplicate",
+            Shortcut::Duplicate,
+            KeyCombo::new(Key::D, true, false, true),
+        ),
+        (
+            "Group",
+            Shortcut::Group,
+            KeyCombo::new(Key::G, true, false, false),
+        ),
+        (
+            "Ungroup",
+            Shortcut::Ungroup,
+            KeyCombo::new(Key::G, true, true, false),
+        ),
+    ]
 }
 
 impl ShortcutOverrides {
@@ -130,6 +200,33 @@ impl ShortcutOverrides {
             .retain(|(c, v)| *c != old && *c != new && v.as_ref() != Some(&verb));
         self.entries.push((old, None));
         self.entries.push((new, Some(verb)));
+    }
+
+    /// `(verb debug name, combo label)` pairs for the settings file.
+    pub fn export(&self) -> Vec<(String, String)> {
+        self.entries
+            .iter()
+            .filter_map(|(combo, verb)| {
+                let verb = verb.as_ref()?;
+                Some((format!("{verb:?}"), combo.label()))
+            })
+            .collect()
+    }
+
+    /// Reapply saved pairs; unknown verbs or combos are ignored.
+    pub fn import(&mut self, saved: &[(String, String)]) {
+        for (verb_name, combo_label) in saved {
+            let Some((_, verb, default)) = rebindable_shortcuts()
+                .into_iter()
+                .find(|(_, verb, _)| format!("{verb:?}") == *verb_name)
+            else {
+                continue;
+            };
+            let Some(combo) = KeyCombo::parse(combo_label) else {
+                continue;
+            };
+            self.rebind(verb, default, combo);
+        }
     }
 
     /// The combo `verb` is currently bound to, if it was rebound.
@@ -739,4 +836,30 @@ pub(super) fn shortcuts_with_deferred_close(
     }
     ui.ctx().request_repaint();
     close_tab
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn key_combo_round_trips_through_label() {
+        let combo = KeyCombo::new(Key::U, true, true, true);
+        assert_eq!(combo.label(), "Ctrl+Shift+Alt+U");
+        assert_eq!(KeyCombo::parse(&combo.label()), Some(combo));
+        assert_eq!(KeyCombo::parse("Ctrl+NotAKey"), None);
+    }
+
+    #[test]
+    fn overrides_round_trip_through_export_and_import() {
+        let mut overrides = ShortcutOverrides::default();
+        let (_, verb, default) = rebindable_shortcuts()[0].clone();
+        let new = KeyCombo::new(Key::U, true, true, false);
+        overrides.rebind(verb.clone(), default, new);
+        let saved = overrides.export();
+        let mut back = ShortcutOverrides::default();
+        back.import(&saved);
+        assert_eq!(back.claim(new), Some(Some(verb)));
+        assert_eq!(back.claim(default), Some(None));
+    }
 }

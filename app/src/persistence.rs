@@ -53,6 +53,9 @@ struct WorkspaceSnapshot {
     snap_to_grid: bool,
     snap_to_objects: bool,
     infinite_canvas: bool,
+    /// Rebound shortcuts as `(verb debug name, combo label)` pairs.
+    #[serde(default)]
+    shortcuts: Vec<(String, String)>,
     documents: Vec<Document>,
     active_doc: usize,
 }
@@ -104,6 +107,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.theme_mode = snap.theme_mode;
     app.custom_palette = snap.custom_palette;
     app.palette = crate::theme::resolve(snap.theme_mode, &snap.custom_palette);
+    app.shortcut_overrides.import(&snap.shortcuts);
     app.panel_groups = snap.panels.clone();
     app.next_panel_group_id = snap.next_panel_group_id;
     app.tools_zone = snap.tools_zone;
@@ -168,6 +172,7 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        shortcuts: app.shortcut_overrides.export(),
         documents: Vec::new(),
         active_doc: 0,
     })
@@ -194,6 +199,7 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        shortcuts: app.shortcut_overrides.export(),
         documents,
         active_doc,
     })
@@ -228,6 +234,7 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         snap_to_grid: app.snap_to_grid,
         snap_to_objects: app.snap_to_objects,
         infinite_canvas: app.infinite_canvas,
+        shortcuts: app.shortcut_overrides.export(),
         documents: Vec::new(),
         active_doc: 0,
     })
