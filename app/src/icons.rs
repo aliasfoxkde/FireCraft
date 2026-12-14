@@ -246,18 +246,26 @@ fn draw_legacy(painter: &Painter, rect: Rect, icon: Icon, color: Color32, width:
             painter.circle_filled(r.center(), 1.6, color);
         }
         Icon::AiImage => {
-            let frame = Rect::from_center_size(r.center(), Vec2::new(s * 0.82, s * 0.7));
-            painter.rect_stroke(frame, 1.0, st, egui::StrokeKind::Inside);
-            painter.line_segment(
-                [pos2(frame.left() + 2.0, frame.bottom() - 2.0), pos2(cx, cy)],
-                st,
-            );
-            painter.line_segment(
-                [
-                    pos2(cx, cy),
-                    pos2(frame.right() - 2.0, frame.bottom() - 2.0),
-                ],
-                st,
+            // Crisp AI 4-point sparkle-star cluster (primary 4-point star + 2 companion sparkles).
+            let draw_sparkle = |center: Pos2, outer: f32, inner: f32| {
+                let pts = vec![
+                    pos2(center.x, center.y - outer),
+                    pos2(center.x + inner, center.y - inner),
+                    pos2(center.x + outer, center.y),
+                    pos2(center.x + inner, center.y + inner),
+                    pos2(center.x, center.y + outer),
+                    pos2(center.x - inner, center.y + inner),
+                    pos2(center.x - outer, center.y),
+                    pos2(center.x - inner, center.y - inner),
+                ];
+                painter.add(egui::Shape::closed_line(pts, st));
+            };
+            draw_sparkle(pos2(cx - u * 0.14, cy + u * 0.10), u * 0.64, u * 0.19);
+            draw_sparkle(pos2(cx + u * 0.56, cy - u * 0.48), u * 0.30, u * 0.09);
+            painter.circle_filled(
+                pos2(cx + u * 0.62, cy + u * 0.36),
+                (u * 0.12).max(1.1),
+                color,
             );
         }
         Icon::New => {
