@@ -304,7 +304,7 @@ fn palette_tool_button(
         } else {
             p.text_color()
         };
-        icons::draw(ui.painter(), rect, spec.icon, color, 1.35);
+        icons::draw(ui.painter(), rect, spec.icon, color);
         // CS6's small corner triangle marks a group leader. It is also the click target
         // that opens the flyout, so the grouping is visible rather than a hidden gesture.
         if flyout {
@@ -519,7 +519,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         } else {
                             app.palette.text_dim
                         };
-                        icons::draw(painter, rect.shrink(3.0), icon, col, 1.0);
+                        icons::draw(painter, rect.shrink(3.0), icon, col);
                     }
                     if resp.on_hover_text(tip).clicked() {
                         app.show_slices = show_val;
@@ -628,7 +628,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                         ui.horizontal(|ui| {
                             let (icon_rect, _) =
                                 ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
-                            icons::draw(ui.painter(), icon_rect, spec.icon, p.text, 1.25);
+                            icons::draw(ui.painter(), icon_rect, spec.icon, p.text);
                             let response = ui
                                 .selectable_label(selected, spec.tool.name())
                                 .on_hover_text(spec.tip);
@@ -702,7 +702,7 @@ pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
                 if response.hovered() {
                     ui.painter().rect_filled(rect, 2.0, p.panel_alt);
                 }
-                icons::draw(ui.painter(), rect.shrink(1.0), icon, p.text, 1.1);
+                icons::draw(ui.painter(), rect.shrink(1.0), icon, p.text);
                 if response.on_hover_text(tip).clicked() {
                     apply_color_view_action(app, action);
                 }

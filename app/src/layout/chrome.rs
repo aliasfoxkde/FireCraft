@@ -487,9 +487,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                                 painter,
                                 ic_r,
                                 icon,
-                                if active { p.accent } else { p.text_dim },
-                                1.0,
-                            );
+                                if active { p.accent } else { p.text_dim });
                             painter.text(
                                 egui::pos2(ic_r.right() + 3.0, r.center().y),
                                 egui::Align2::LEFT_CENTER,
@@ -837,7 +835,7 @@ pub(super) fn footer_icon_button(ui: &mut Ui, icon: icons::Icon, enabled: bool, 
     } else {
         egui::Color32::from_gray(96)
     };
-    icons::draw(ui.painter(), rect.shrink(2.0), icon, color, 1.15);
+    icons::draw(ui.painter(), rect.shrink(2.0), icon, color);
     let clicked = resp.clicked() && enabled;
     if enabled {
         if resp.hovered() {

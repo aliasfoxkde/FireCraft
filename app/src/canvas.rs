@@ -3270,7 +3270,7 @@ pub fn tool_button(
         } else {
             ui.visuals().text_color()
         };
-        icons::draw(painter, rect, icon, color, 1.25);
+        icons::draw(painter, rect, icon, color);
     }
     response.on_hover_text(tip)
 }

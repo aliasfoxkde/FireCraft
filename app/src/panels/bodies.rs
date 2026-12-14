@@ -1138,7 +1138,7 @@ pub(super) fn small_icon_cell(
     } else {
         palette.text_dim
     };
-    icons::draw(ui.painter(), rect, icon, fg, 1.0);
+    icons::draw(ui.painter(), rect, icon, fg);
     resp.on_hover_text(tooltip)
 }
 
@@ -1550,9 +1550,9 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         let ic_r = Rect::from_min_size(pos2(r.left() + 2.0, r.top() + 3.0), Vec2::splat(14.0));
         if *is_folder {
-            icons::draw(painter, ic_r, icons::Icon::Folder, p.banner_text, 1.1);
+            icons::draw(painter, ic_r, icons::Icon::Folder, p.banner_text);
         } else {
-            icons::draw(painter, ic_r, icons::Icon::New, p.text_dim, 1.0);
+            icons::draw(painter, ic_r, icons::Icon::New, p.text_dim);
         }
         painter.text(
             pos2(ic_r.right() + 6.0, r.center().y),
@@ -1640,7 +1640,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             painter.rect_filled(r, 0.0, p.accent.gamma_multiply(0.22));
         }
         let ic_r = Rect::from_min_size(pos2(r.left() + 2.0, r.top() + 2.5), Vec2::splat(14.0));
-        icons::draw(painter, ic_r, icons::Icon::Group, p.accent, 1.0);
+        icons::draw(painter, ic_r, icons::Icon::Group, p.accent);
         painter.text(
             pos2(r.left() + 22.0, r.center().y),
             Align2::LEFT_CENTER,

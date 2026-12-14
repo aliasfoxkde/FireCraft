@@ -48,7 +48,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
     ui.horizontal(|ui| {
         // Stroke box
         let (pen_r, _) = ui.allocate_exact_size(Vec2::new(14.0, 14.0), Sense::hover());
-        icons::draw(ui.painter(), pen_r, icons::Icon::Pencil, p.text_dim, 1.0);
+        icons::draw(ui.painter(), pen_r, icons::Icon::Pencil, p.text_dim);
         let (st_rect, st_resp) = ui.allocate_exact_size(Vec2::new(18.0, 14.0), Sense::click());
         ui.painter().rect_filled(st_rect, 0.0, app.stroke);
         ui.painter().rect_stroke(
@@ -82,7 +82,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
 
         // Fill box
         let (fill_ic_r, _) = ui.allocate_exact_size(Vec2::new(14.0, 14.0), Sense::hover());
-        icons::draw(ui.painter(), fill_ic_r, icons::Icon::Fill, p.text_dim, 1.0);
+        icons::draw(ui.painter(), fill_ic_r, icons::Icon::Fill, p.text_dim);
         let (fl_rect, _) = ui.allocate_exact_size(Vec2::new(18.0, 14.0), Sense::click());
         ui.painter().rect_filled(fl_rect, 0.0, app.fill);
         ui.painter().rect_stroke(

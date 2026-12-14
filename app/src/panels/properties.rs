@@ -159,7 +159,6 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     thumb_r.shrink(3.0),
                     thumb_ic,
                     obj.fill.unwrap_or(p.accent),
-                    1.2,
                 );
 
                 ui.vertical(|ui| {

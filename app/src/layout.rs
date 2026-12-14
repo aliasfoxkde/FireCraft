@@ -1723,7 +1723,6 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                                 } else {
                                     p.text
                                 },
-                                1.25,
                             );
                             if btn_resp.clicked() {
                                 app.iconic_flyout_panel = if is_open { None } else { Some(pid) };
@@ -1752,7 +1751,6 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                                 icon_r,
                                 panel_mini_icon(pid),
                                 if row_resp.hovered() { p.accent } else { p.text },
-                                1.1,
                             );
                             let mut title = pid.title().to_string();
                             if title.len() > 10 {

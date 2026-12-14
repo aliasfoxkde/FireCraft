@@ -6,13 +6,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
         let icon_r = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover()).0;
-        icons::draw(
-            ui.painter(),
-            icon_r,
-            icons::Icon::Duplicate,
-            p.text_dim,
-            1.1,
-        );
+        icons::draw(ui.painter(), icon_r, icons::Icon::Duplicate, p.text_dim);
         egui::ComboBox::from_id_salt("styles_library_combo")
             .width((ui.available_width() - 8.0).max(140.0))
             .selected_text(app.style_library.label())

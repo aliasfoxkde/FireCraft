@@ -44,8 +44,6 @@ const ICONS: &[Icon] = &[
     Icon::Burn,
     Icon::Slice,
     Icon::Hotspot,
-    Icon::ZoomIn,
-    Icon::ZoomOut,
     Icon::Fit,
     Icon::Group,
     Icon::Ungroup,
@@ -167,23 +165,10 @@ fn every_toolbar_icon_paints_with_the_bundled_phosphor_font() {
             Rect::from_min_size(Pos2::new(4.0, 4.0), Vec2::splat(32.0)),
             icon,
             Color32::WHITE,
-            1.25,
         );
     });
 }
 
-#[test]
-fn every_toolbar_icon_has_a_paintable_legacy_fallback() {
-    paint_each(ICONS, |painter, icon| {
-        super::draw_legacy(
-            painter,
-            Rect::from_min_size(Pos2::new(4.0, 4.0), Vec2::splat(32.0)),
-            icon,
-            Color32::from_rgb(220, 180, 120),
-            0.0,
-        );
-    });
-}
 
 #[test]
 fn every_alignment_icon_paints() {

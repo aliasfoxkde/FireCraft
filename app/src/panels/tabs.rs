@@ -298,7 +298,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             } else {
                                 icons::Icon::Folder
                             };
-                            icons::draw(ui.painter(), fold_r, folder_ic, p.accent, 1.0);
+                            icons::draw(ui.painter(), fold_r, folder_ic, p.accent);
 
                             let label = format!("{} ({})", layer.name, layer.objects.len());
                             if ui

@@ -1,7 +1,7 @@
 use super::Icon;
 
-pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
-    Some(match icon {
+pub(super) fn glyph(icon: Icon) -> &'static str {
+    match icon {
         Icon::New => "\u{E236}",
         Icon::Open | Icon::Folder => "\u{E256}",
         Icon::Save => "\u{E248}",
@@ -23,8 +23,6 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::Crop | Icon::Slice => "\u{E1D4}",
         Icon::Hand => "\u{E298}",
         Icon::Zoom => "\u{E30C}",
-        Icon::ZoomIn => "\u{E310}",
-        Icon::ZoomOut => "\u{E30E}",
         Icon::Fit => "\u{E09A}",
         Icon::Brush => "\u{E6F0}",
         Icon::Pencil => "\u{E3B4}",
@@ -65,5 +63,5 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::SquareHalf => "\u{E462}",
         Icon::DropSlash => "\u{E954}",
         Icon::CornersOut => "\u{E1D0}",
-    })
+    }
 }

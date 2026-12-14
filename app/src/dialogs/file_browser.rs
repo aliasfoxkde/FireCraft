@@ -420,9 +420,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                                         ui.painter(),
                                         icon_rect,
                                         crate::icons::Icon::Folder,
-                                        p.accent,
-                                        1.25,
-                                    );
+                                        p.accent);
                                 } else {
                                     ui.painter().text(
                                         icon_rect.center(),
