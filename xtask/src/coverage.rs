@@ -42,7 +42,7 @@ use std::process::Command;
 /// Minimum line coverage (percentage).  Drops below this are gate failures.
 /// Raised to the measured 2026-10-30 baseline (81.2%) so the gate becomes
 /// a rising-only ratchet; further gains re-bless upward.
-const LINE_THRESHOLD: f64 = 80.2;
+const LINE_THRESHOLD: f64 = 80.5;
 
 /// Minimum function coverage (percentage).  Measured baseline 78.8%
 /// (2026-10-30, unchanged from 2026-10-26).
