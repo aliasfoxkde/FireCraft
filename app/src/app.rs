@@ -5507,7 +5507,8 @@ impl FireCraft {
         self.show_file_dialog = true;
     }
 
-    pub fn set_file_dialog_dir(&mut self, dir: PathBuf) {
+    pub fn set_file_dialog_dir(&mut self, dir: impl Into<PathBuf>) {
+        let dir = dir.into();
         self.file_dialog_dir = dir.clone();
         self.file_dialog_address = dir.display().to_string();
         let mut entries: Vec<PathBuf> = std::fs::read_dir(&dir)
