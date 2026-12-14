@@ -1333,6 +1333,8 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **app**: persist rebound shortcuts (9cfbfea5)
+- **app**: add per-verb shortcut rebinding (0993cab1)
 - **app**: label the compact version switcher for accessibility (9aca13dc)
 - **app**: label the blender ramp cells for accessibility (7f64674e)
 - **app**: label the auto-shape gallery tiles for accessibility (99927f21)
@@ -1386,6 +1388,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **app**: correct the in-app shortcut reference (f87f2ff6)
 - **app**: make width edits undoable (eecea065)
 - **app**: make state delay edits undoable (6b374dee)
 - **app**: make opacity edits undoable (044b731e)
@@ -1443,6 +1446,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog at the current head (d1086eab)
 - regenerate the changelog after the undo fixes (d9f0c817)
 - regenerate the changelog after the text-scaling fix (bca9a31f)
 - regenerate the changelog after the interaction fixes (0c112e51)
