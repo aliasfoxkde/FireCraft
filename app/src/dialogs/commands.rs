@@ -268,7 +268,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
 
             // 6. Live Canvas Objects (when searching)
             if !q.is_empty() {
-                let search_term = q.strip_prefix("find:").map(str::trim).unwrap_or(&q);
+                let search_term = q.strip_prefix("find:").map_or(q.as_str(), str::trim);
                 if !search_term.is_empty() {
                     for (li, layer) in app.doc().page().layers.iter().enumerate() {
                         for (oi, obj) in layer.objects.iter().enumerate() {

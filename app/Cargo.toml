@@ -9,10 +9,22 @@ description = "FireCraft - Open Source Raster and Vector Graphics Editor"
 unsafe_code = "deny"
 
 [lints.clippy]
-correctness = "deny"
-suspicious = "warn"
-perf = "warn"
-style = "warn"
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
+# Pedantic lints the tree is already clean of; each stays enforced so it
+# cannot regress. The cast/architecture groups are still being paid down.
+map_unwrap_or = "deny"
+uninlined_format_args = "deny"
+semicolon_if_nothing_returned = "deny"
+doc_markdown = "deny"
+manual_midpoint = "deny"
+redundant_closure_for_method_calls = "deny"
+if_not_else = "deny"
+single_match_else = "deny"
+elidable_lifetime_names = "deny"
+ignored_unit_patterns = "deny"
 
 [dependencies]
 doc = { path = "../crates/doc", features = ["serde"] }

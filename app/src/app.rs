@@ -4809,10 +4809,6 @@ impl FireCraft {
                 return Some((img.width as f32, img.height as f32));
             }
         }
-        #[cfg(any(target_arch = "wasm32", test))]
-        {
-            let _ = ();
-        }
         // Internal FireCraft copy: size of the bounding box of copied objects.
         if !self.clipboard_set.is_empty() {
             let mut lo = Vec2::splat(f32::MAX);
