@@ -2914,3 +2914,23 @@ fn at10_marquee_selects_objects_through_the_ui() {
         "the marquee selects both rects"
     );
 }
+
+#[test]
+fn at10_scale_tool_resizes_through_the_ui() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(660.0, 440.0),
+    );
+    harness.app.set_tool(crate::app::Tool::Scale);
+    let before = object_bounds(&harness);
+    let corner = screen_of(&mut harness, before.1, Pos2::new(600.0, 400.0));
+    harness.drag(W, H, corner, Pos2::new(corner.x + 30.0, corner.y + 20.0));
+    let after = object_bounds(&harness);
+    assert!(
+        after.1.x > before.1.x + 10.0,
+        "the Scale tool's corner handle grows the object: {before:?} -> {after:?}"
+    );
+}
