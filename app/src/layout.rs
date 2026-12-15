@@ -1744,7 +1744,10 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                         "» Panels"
                     };
                     if ui
-                        .add(egui::Button::new(RichText::new(label).small().strong()).frame(false))
+                        .add(
+                            egui::Button::new(RichText::new(label).small().strong().color(p.text))
+                                .frame(false),
+                        )
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .on_hover_text(if app.right_dock_collapsed {
                             "Expand Panels dock"

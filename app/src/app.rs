@@ -6705,7 +6705,26 @@ impl FireCraft {
         self.show_image_size_dialog = true;
     }
 
+    #[cfg(test)]
     pub fn apply_image_size(&mut self, new_w: f32, new_h: f32, new_dpi: u32, resample: bool) {
+        self.apply_image_size_advanced(new_w, new_h, new_dpi, resample, 0, false, true, 0.0);
+    }
+
+    /// Advanced Image Size operation supporting explicit interpolation filters
+    /// (`0=Bicubic`, `1=Bicubic Smoother`, `2=Bicubic Sharper`, `3=Bilinear`, `4=Nearest`),
+    /// proportional scaling of strokes/corner radii/live effects, and optional post-downscale sharpen.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_image_size_advanced(
+        &mut self,
+        new_w: f32,
+        new_h: f32,
+        new_dpi: u32,
+        resample: bool,
+        resample_mode: u8,
+        scale_styles: bool,
+        scale_text: bool,
+        sharpen_pct: f32,
+    ) {
         let new_w = new_w.max(1.0);
         let new_h = new_h.max(1.0);
         let new_dpi = new_dpi.clamp(36, 1200);
@@ -6713,13 +6732,54 @@ impl FireCraft {
         let page = self.doc_mut().page_mut();
         let sx = new_w / page.width.max(1.0);
         let sy = new_h / page.height.max(1.0);
+        let uniform_scale = (sx * sy).sqrt().max(0.01);
+        let filter = match resample_mode {
+            1 => image::imageops::FilterType::Gaussian,
+            2 => image::imageops::FilterType::Lanczos3,
+            3 => image::imageops::FilterType::Triangle,
+            4 => image::imageops::FilterType::Nearest,
+            _ => image::imageops::FilterType::CatmullRom,
+        };
         for layer in &mut page.layers {
             for obj in &mut layer.objects {
+                let saved_text_size = match &obj.kind {
+                    Shape::Text { size, .. } => Some(*size),
+                    _ => None,
+                };
                 if let Some((lo, hi)) = obj.bounds() {
                     obj.set_bounds(
                         Vec2::new(lo.x * sx, lo.y * sy),
                         Vec2::new(hi.x * sx, hi.y * sy),
                     );
+                }
+                if !scale_text
+                    && let (Some(orig_sz), Shape::Text { size, .. }) =
+                        (saved_text_size, &mut obj.kind)
+                {
+                    *size = orig_sz;
+                }
+                if scale_styles {
+                    obj.width = (obj.width * uniform_scale).clamp(0.25, 256.0);
+                    if let Shape::Rect { corner_radius, .. } = &mut obj.kind {
+                        *corner_radius = (*corner_radius * uniform_scale).max(0.0);
+                    }
+                    for effect in &mut obj.effects {
+                        match effect {
+                            crate::doc::LiveEffect::DropShadow { distance, blur, .. }
+                            | crate::doc::LiveEffect::InnerShadow { distance, blur, .. } => {
+                                *distance *= uniform_scale;
+                                *blur *= uniform_scale;
+                            }
+                            crate::doc::LiveEffect::Glow { radius, .. }
+                            | crate::doc::LiveEffect::GaussianBlur { radius, .. } => {
+                                *radius *= uniform_scale;
+                            }
+                            crate::doc::LiveEffect::Bevel { width, .. } => {
+                                *width *= uniform_scale;
+                            }
+                            _ => {}
+                        }
+                    }
                 }
                 if resample
                     && let Shape::Bitmap {
@@ -6735,23 +6795,33 @@ impl FireCraft {
                         size.x
                     }
                     .max(1.0)
-                    .round() as usize;
+                    .round() as u32;
                     let src_h = if pixel_size.y >= 1.0 {
                         pixel_size.y
                     } else {
                         size.y
                     }
                     .max(1.0)
-                    .round() as usize;
-                    let dst_w = ((src_w as f32 * sx).round() as usize).clamp(1, 8192);
-                    let dst_h = ((src_h as f32 * sy).round() as usize).clamp(1, 8192);
+                    .round() as u32;
+                    let dst_w = ((src_w as f32 * sx).round() as u32).clamp(1, 8192);
+                    let dst_h = ((src_h as f32 * sy).round() as u32).clamp(1, 8192);
                     if src_w > 0
                         && src_h > 0
-                        && pixels.len() == src_w.saturating_mul(src_h).saturating_mul(4)
+                        && pixels.len()
+                            == (src_w as usize)
+                                .saturating_mul(src_h as usize)
+                                .saturating_mul(4)
                         && (dst_w != src_w || dst_h != src_h)
+                        && let Some(src_img) =
+                            image::RgbaImage::from_raw(src_w, src_h, pixels.as_slice().to_vec())
                     {
-                        let resampled = resample_rgba_bilinear(pixels, src_w, src_h, dst_w, dst_h);
-                        *pixels = resampled.into();
+                        let mut resized = image::imageops::resize(&src_img, dst_w, dst_h, filter);
+                        if sharpen_pct > 0.5 && uniform_scale < 0.99 {
+                            let sigma = 0.6 + (sharpen_pct / 100.0) * 1.2;
+                            let threshold = ((100.0 - sharpen_pct) * 0.08).round() as i32;
+                            resized = image::imageops::unsharpen(&resized, sigma, threshold);
+                        }
+                        *pixels = resized.into_raw().into();
                         *pixel_size = Vec2::new(dst_w as f32, dst_h as f32);
                     }
                 }
@@ -9376,41 +9446,6 @@ impl eframe::App for FireCraft {
             1.0,
         ]
     }
-}
-
-fn resample_rgba_bilinear(
-    src: &[u8],
-    src_w: usize,
-    src_h: usize,
-    dst_w: usize,
-    dst_h: usize,
-) -> Vec<u8> {
-    let mut out = vec![0u8; dst_w * dst_h * 4];
-    for dy in 0..dst_h {
-        let sy = ((dy as f32 + 0.5) * src_h as f32 / dst_h as f32 - 0.5)
-            .clamp(0.0, (src_h.saturating_sub(1)) as f32);
-        let y0 = sy.floor() as usize;
-        let y1 = (y0 + 1).min(src_h - 1);
-        let fy = sy - y0 as f32;
-        for dx in 0..dst_w {
-            let sx = ((dx as f32 + 0.5) * src_w as f32 / dst_w as f32 - 0.5)
-                .clamp(0.0, (src_w.saturating_sub(1)) as f32);
-            let x0 = sx.floor() as usize;
-            let x1 = (x0 + 1).min(src_w - 1);
-            let fx = sx - x0 as f32;
-            let i00 = (y0 * src_w + x0) * 4;
-            let i10 = (y0 * src_w + x1) * 4;
-            let i01 = (y1 * src_w + x0) * 4;
-            let i11 = (y1 * src_w + x1) * 4;
-            let dst = (dy * dst_w + dx) * 4;
-            for c in 0..4 {
-                let top = src[i00 + c] as f32 * (1.0 - fx) + src[i10 + c] as f32 * fx;
-                let bot = src[i01 + c] as f32 * (1.0 - fx) + src[i11 + c] as f32 * fx;
-                out[dst + c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
-            }
-        }
-    }
-    out
 }
 
 #[cfg(not(target_arch = "wasm32"))]
