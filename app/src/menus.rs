@@ -873,7 +873,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.dialogs.show_page_setup_dialog = true;
     }
     if nav.row(ui, p, true, "Print…", "") {
-        app.print_document();
+        dispatch(app, "document.print");
     }
     ui.separator();
     if nav.row(ui, p, true, "Batch Process / MCP Console…", "") {
@@ -1396,7 +1396,7 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         "Repeat Last Command / Replay Steps",
         "Ctrl+Shift+Y",
     ) {
-        app.replay_last_action();
+        dispatch(app, "commands.repeatLast");
     }
     ui.separator();
     if nav.row(ui, p, true, "Creative ▸ Add Picture Frame", "") {
@@ -1651,7 +1651,7 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.dialogs.show_mcp_dialog = true;
     }
     if nav.row(ui, p, true, "Load FireCraft Demo", "") {
-        app.load_demo_showcase();
+        dispatch(app, "document.demoShowcase");
     }
     ui.separator();
     if nav.row(ui, p, true, "Check for Updates…", "") {
