@@ -631,6 +631,8 @@ pub struct FireCraft {
     pub show_command_palette: bool,
     pub palette_filter: String,
     pub show_mcp_dialog: bool,
+    /// Opt-in gate for interactive MCP JSON-RPC dispatch inside the GUI console (disabled by default).
+    pub mcp_enabled: bool,
     pub mcp_input: String,
     pub mcp_output: String,
     pub drag: Option<Drag>,
@@ -966,6 +968,7 @@ impl FireCraft {
             show_command_palette: false,
             palette_filter: String::new(),
             show_mcp_dialog: false,
+            mcp_enabled: false,
             mcp_input: r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_string(),
             mcp_output: String::new(),
             drag: None,
