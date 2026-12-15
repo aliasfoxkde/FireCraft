@@ -277,7 +277,7 @@ jobs:
         timeout-minutes: 15
         run: |
           if [ ! -f ~/.cargo/bin/trunk ]; then
-            cargo install trunk --locked --no-default-features
+            cargo install trunk --locked
           fi
       - name: Cache cargo-audit
         id: cache-audit
