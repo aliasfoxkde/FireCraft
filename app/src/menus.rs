@@ -1494,25 +1494,22 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 .on_hover_text("Ctrl+Alt+Shift+I")
                 .clicked()
             {
-                app.apply_color_command("invert");
+                dispatch(app, "filter.invert");
                 ui.close();
             }
             if ui.button("Grayscale").clicked() {
-                app.apply_color_command("grayscale");
+                dispatch(app, "filter.grayscale");
                 ui.close();
             }
             if ui.button("Sepia Tone").clicked() {
-                app.apply_color_command("sepia");
+                dispatch(app, "filter.sepia");
                 ui.close();
             }
         });
         ui.menu_button("Blur", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Gaussian Blur…").clicked() {
-                app.add_live_effect(LiveEffect::GaussianBlur {
-                    radius: 4.0,
-                    enabled: true,
-                });
+                dispatch(app, "filter.gaussianBlur");
                 ui.close();
             }
             if ui.button("Box Blur (Bitmap)").clicked() {
@@ -1530,22 +1527,11 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ui.menu_button("Shadow and Glow", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Drop Shadow").clicked() {
-                app.add_live_effect(LiveEffect::DropShadow {
-                    distance: 5.0,
-                    angle_deg: 45.0,
-                    blur: 5.0,
-                    color: Color32::from_black_alpha(150),
-                    enabled: true,
-                });
+                dispatch(app, "filter.dropShadow");
                 ui.close();
             }
             if ui.button("Inner Shadow").clicked() {
-                app.add_live_effect(LiveEffect::InnerShadow {
-                    distance: 3.0,
-                    blur: 4.0,
-                    color: Color32::from_black_alpha(140),
-                    enabled: true,
-                });
+                dispatch(app, "filter.innerShadow");
                 ui.close();
             }
             if ui.button("Outer Glow").clicked() {
