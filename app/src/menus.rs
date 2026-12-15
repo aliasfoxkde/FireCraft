@@ -30,6 +30,13 @@ pub const MENU_TITLES: [(&str, usize); 10] = [
     ("Help", 0),     // Alt+H (underline 'H')
 ];
 
+/// Runs a registered command and reports a failure in the status line.
+fn dispatch(app: &mut FireCraft, id: &str) {
+    if let Err(error) = crate::commands::CommandRegistry::execute(app, id) {
+        app.status = error.to_string();
+    }
+}
+
 fn is_compact_header(available_width: f32) -> bool {
     available_width < 1220.0
 }
@@ -1002,7 +1009,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.set_zoom(2.0);
     }
     if nav.row(ui, p, true, "Fit All in Window", "Ctrl+0") {
-        app.fit_in_window();
+        dispatch(app, "view.fitInWindow");
     }
     if nav.row(ui, p, true, "Full Screen / Hide Panels", "Tab / F4") {
         app.toggle_full_screen_canvas();
@@ -1022,7 +1029,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ui.separator();
     let mut rulers = app.canvas.show_rulers;
     if nav.check_row(ui, p, &mut rulers, "Rulers", "Ctrl+Alt+R") {
-        app.canvas.show_rulers = rulers;
+        dispatch(app, "view.toggleRulers");
     }
     for ru in crate::app::RulerUnit::ALL {
         if nav.radio_row(
@@ -1039,30 +1046,30 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     let mut grid = app.canvas.show_grid;
     if nav.check_row(ui, p, &mut grid, "Grid", "Ctrl+Alt+G") {
-        app.canvas.show_grid = grid;
+        dispatch(app, "view.toggleGrid");
     }
     let mut snap = app.canvas.snap_to_grid;
     if nav.check_row(ui, p, &mut snap, "Snap to Grid", "Ctrl+Alt+Shift+G") {
-        app.canvas.snap_to_grid = snap;
+        dispatch(app, "view.toggleSnapGrid");
     }
     let mut snap_guides = app.canvas.snap_to_guides;
     if nav.check_row(ui, p, &mut snap_guides, "Snap to Guides & Canvas", "") {
-        app.canvas.snap_to_guides = snap_guides;
+        dispatch(app, "view.toggleSnapGuides");
     }
     let mut snap_objs = app.canvas.snap_to_objects;
     if nav.check_row(ui, p, &mut snap_objs, "Snap to Objects (Smart Guides)", "") {
-        app.canvas.snap_to_objects = snap_objs;
+        dispatch(app, "view.toggleSnapObjects");
     }
     let mut guides = app.canvas.show_guides;
     if nav.check_row(ui, p, &mut guides, "Guides", "Ctrl+;") {
-        app.canvas.show_guides = guides;
+        dispatch(app, "view.toggleGuides");
     }
     if nav.row(ui, p, true, "Clear Guides", "") {
-        app.clear_guides();
+        dispatch(app, "document.clearGuides");
     }
     let mut slices = app.canvas.show_slices;
     if nav.check_row(ui, p, &mut slices, "Slice Guides & Overlay", "") {
-        app.canvas.show_slices = slices;
+        dispatch(app, "web.toggleSlices");
     }
     let mut onion = app.canvas.onion_skin;
     if nav.check_row(ui, p, &mut onion, "Onion Skinning", "") {
@@ -1682,5 +1689,20 @@ mod tests {
         assert!(!is_compact_header(1360.0));
         assert_eq!(MENU_TITLES.len(), 10);
         assert_eq!(MENU_TITLES.last().map(|menu| menu.0), Some("Help"));
+    }
+
+    #[test]
+    fn dispatch_runs_the_registered_command() {
+        let mut app = FireCraft::new(None);
+        let before = app.canvas.show_grid;
+        dispatch(&mut app, "view.toggleGrid");
+        assert_eq!(app.canvas.show_grid, !before);
+    }
+
+    #[test]
+    fn dispatch_reports_an_unknown_command_in_the_status_line() {
+        let mut app = FireCraft::new(None);
+        dispatch(&mut app, "not.aCommand");
+        assert!(app.status.contains("Unknown command"));
     }
 }
