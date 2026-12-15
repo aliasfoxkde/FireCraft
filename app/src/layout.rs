@@ -1299,7 +1299,10 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
             ui.ctx().data_mut(|d| {
                 d.insert_temp(tb_float_id, !is_floating);
                 if !is_floating {
-                    d.insert_temp(tb_pos_id, egui::pos2(grip_r.left() + 24.0, grip_r.bottom() + 8.0));
+                    d.insert_temp(
+                        tb_pos_id,
+                        egui::pos2(grip_r.left() + 24.0, grip_r.bottom() + 8.0),
+                    );
                 }
             });
         } else if !is_floating
@@ -1455,7 +1458,8 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
         if ui
             .add_enabled(
                 has_sel,
-                egui::Button::new(egui::RichText::new("T↷").small()).min_size(Vec2::new(26.0, 22.0)),
+                egui::Button::new(egui::RichText::new("T↷").small())
+                    .min_size(Vec2::new(26.0, 22.0)),
             )
             .on_hover_text("Attach Text to Path")
             .clicked()

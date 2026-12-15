@@ -32,7 +32,10 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                     }
                 }
                 ui.separator();
-                if ui.selectable_label(false, "Other Library… (Import / Export)").clicked() {
+                if ui
+                    .selectable_label(false, "Other Library… (Import / Export)")
+                    .clicked()
+                {
                     ui.ctx().data_mut(|d| d.insert_temp(import_id, true));
                 }
             });

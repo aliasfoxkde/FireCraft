@@ -127,7 +127,11 @@ fn blend_mode_groups_cover_all_thirty_fireworks_modes_uniquely() {
     assert_eq!(grouped.as_slice(), &BlendMode::ALL);
     let mut labels = std::collections::HashSet::new();
     for bm in BlendMode::ALL {
-        assert!(labels.insert(bm.label()), "duplicate blend label {}", bm.label());
+        assert!(
+            labels.insert(bm.label()),
+            "duplicate blend label {}",
+            bm.label()
+        );
     }
 }
 

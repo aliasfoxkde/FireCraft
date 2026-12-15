@@ -3053,7 +3053,9 @@ fn show_gradient_editor_popover(
     let pop_w = 276.0_f32;
     let pop_h = 204.0_f32;
     let screen = ctx.content_rect();
-    let pos_x = anchor.x.clamp(screen.left() + 8.0, (screen.right() - pop_w - 8.0).max(8.0));
+    let pos_x = anchor
+        .x
+        .clamp(screen.left() + 8.0, (screen.right() - pop_w - 8.0).max(8.0));
     let pos_y = (anchor.y - pop_h - 10.0)
         .clamp(screen.top() + 8.0, (screen.bottom() - pop_h - 8.0).max(8.0));
 
@@ -3080,10 +3082,7 @@ fn show_gradient_editor_popover(
                             .selected_text(g.kind.label())
                             .show_ui(ui, |ui| {
                                 for kind in crate::doc::GradientKind::all() {
-                                    if ui
-                                        .selectable_label(g.kind == kind, kind.label())
-                                        .clicked()
-                                    {
+                                    if ui.selectable_label(g.kind == kind, kind.label()).clicked() {
                                         g.kind = kind;
                                         changed = true;
                                     }
@@ -3120,8 +3119,7 @@ fn show_gradient_editor_popover(
                     // ── Track 1: Opacity Stops (▼ pins above gradient bar) ──
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
-                        let (chk_r, _) =
-                            ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        let (chk_r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                         paint_checkerboard(ui.painter(), chk_r.shrink(1.0), 4.0);
                         ui.painter().rect_stroke(
                             chk_r,
@@ -3130,27 +3128,22 @@ fn show_gradient_editor_popover(
                             egui::StrokeKind::Inside,
                         );
 
-                        let (op_track, op_resp) = ui.allocate_exact_size(
-                            Vec2::new(track_w, 18.0),
-                            Sense::click_and_drag(),
-                        );
+                        let (op_track, op_resp) = ui
+                            .allocate_exact_size(Vec2::new(track_w, 18.0), Sense::click_and_drag());
                         let op_painter = ui.painter();
                         let op_n = g.active_opacity_stop_count();
                         for oi in 0..op_n {
                             let st = g.opacity_stop_at(oi);
                             let px = op_track.left() + op_track.width() * st.offset;
-                            let is_sel =
-                                active_track == ActiveGradientTrack::Opacity && oi == selected_op_stop;
+                            let is_sel = active_track == ActiveGradientTrack::Opacity
+                                && oi == selected_op_stop;
                             let box_r = egui::Rect::from_min_max(
                                 egui::pos2(px - 5.5, op_track.top() + 1.0),
                                 egui::pos2(px + 5.5, op_track.top() + 11.0),
                             );
-                            let shade = ((1.0 - st.opacity) * 235.0).round().clamp(0.0, 235.0) as u8;
-                            op_painter.rect_filled(
-                                box_r,
-                                1.0,
-                                Color32::from_gray(shade),
-                            );
+                            let shade =
+                                ((1.0 - st.opacity) * 235.0).round().clamp(0.0, 235.0) as u8;
+                            op_painter.rect_filled(box_r, 1.0, Color32::from_gray(shade));
                             let outline = if is_sel { cyan_active } else { p.stroke };
                             op_painter.rect_stroke(
                                 box_r,
@@ -3225,12 +3218,12 @@ fn show_gradient_editor_popover(
                                     g.opacity_stops[d_idx].offset = t;
                                     g.normalize_opacity_stops();
                                     let new_n = g.active_opacity_stop_count();
-                                    if let Some(new_idx) = g.opacity_stops[..new_n].iter().position(
-                                        |s| {
+                                    if let Some(new_idx) =
+                                        g.opacity_stops[..new_n].iter().position(|s| {
                                             (s.offset - t).abs() < 1e-4
                                                 && (s.opacity - cur_op).abs() < 1e-4
-                                        },
-                                    ) {
+                                        })
+                                    {
                                         selected_op_stop = new_idx;
                                         dragging_op = Some(new_idx);
                                     }
@@ -3250,10 +3243,8 @@ fn show_gradient_editor_popover(
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
                         ui.add_space(16.0);
-                        let (bar_rect, bar_resp) = ui.allocate_exact_size(
-                            Vec2::new(track_w, 24.0),
-                            Sense::click(),
-                        );
+                        let (bar_rect, bar_resp) =
+                            ui.allocate_exact_size(Vec2::new(track_w, 24.0), Sense::click());
                         let bp = ui.painter();
                         let inner = bar_rect.shrink(1.0);
                         paint_checkerboard(bp, inner, 5.0);
@@ -3293,14 +3284,11 @@ fn show_gradient_editor_popover(
                     // ── Track 2: Color Stops (▲ pins below gradient bar) ──
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
-                        let (cw_r, _) =
-                            ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        let (cw_r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                         paint_color_wheel_icon(ui.painter(), cw_r, p.stroke);
 
-                        let (col_track, col_resp) = ui.allocate_exact_size(
-                            Vec2::new(track_w, 18.0),
-                            Sense::click_and_drag(),
-                        );
+                        let (col_track, col_resp) = ui
+                            .allocate_exact_size(Vec2::new(track_w, 18.0), Sense::click_and_drag());
                         let cp = ui.painter();
                         let col_n = g.active_stop_count();
                         for ci in 0..col_n {
@@ -3468,10 +3456,12 @@ fn show_gradient_editor_popover(
                                     g.opacity_stops[idx].offset = new_off;
                                     g.normalize_opacity_stops();
                                     let new_n = g.active_opacity_stop_count();
-                                    if let Some(ni) = g.opacity_stops[..new_n].iter().position(|s| {
-                                        (s.offset - new_off).abs() < 1e-4
-                                            && (s.opacity - cur_op).abs() < 1e-4
-                                    }) {
+                                    if let Some(ni) =
+                                        g.opacity_stops[..new_n].iter().position(|s| {
+                                            (s.offset - new_off).abs() < 1e-4
+                                                && (s.opacity - cur_op).abs() < 1e-4
+                                        })
+                                    {
                                         selected_op_stop = ni;
                                     }
                                     changed = true;
@@ -3599,8 +3589,8 @@ fn show_gradient_editor_popover(
                                     .clicked()
                                     && g.remove_opacity_stop(idx)
                                 {
-                                    selected_op_stop = selected_op_stop
-                                        .min(g.active_opacity_stop_count() - 1);
+                                    selected_op_stop =
+                                        selected_op_stop.min(g.active_opacity_stop_count() - 1);
                                     changed = true;
                                 }
                             }
