@@ -331,7 +331,7 @@ pub(super) fn shortcuts_with_deferred_close(
         app.pending_close_after_save = None;
         app.pending_close_tabs.clear();
         app.pending_quit_after_save = false;
-        app.show_file_dialog = false;
+        app.file_dialog.show = false;
         app.show_welcome = false;
         if !closed_popup {
             // Cancel any in-progress creation/drag/text edit, then return to the Pointer tool.

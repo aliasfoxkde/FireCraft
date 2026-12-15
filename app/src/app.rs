@@ -749,20 +749,8 @@ pub struct FireCraft {
     pub new_doc_dpi: u32,
     pub new_doc_bg: [f32; 3],
     pub new_doc_transparent: bool,
-    pub show_file_dialog: bool,
-    pub file_dialog_needs_position: bool,
-    pub file_dialog_last_viewport_size: Option<Vec2>,
-    pub file_mode: FileMode,
-    pub file_dialog_dir: PathBuf,
-    pub file_dialog_entries: Vec<PathBuf>,
-    pub file_dialog_name: String,
-    pub file_dialog_export_quality: u8,
-    pub file_dialog_export_transparent_bg: bool,
-    /// Export scale in percent (25-400); 100 = same size as the page.
-    pub file_dialog_export_scale: u16,
-    pub file_dialog_address: String,
-    pub file_dialog_filter: String,
-    pub file_dialog_type_filter: usize,
+    /// File open/save/import/export dialog state (see [`crate::state`]).
+    pub file_dialog: crate::state::FileDialogState,
     pub clipboard: Option<Obj>,
     pub clipboard_set: Vec<Obj>,
     /// Fingerprint `(width, height, fnv1a_hash)` of the last RGBA image written to the system
@@ -999,19 +987,7 @@ impl FireCraft {
             new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
             new_doc_bg: [1.0, 1.0, 1.0],
             new_doc_transparent: false,
-            show_file_dialog: false,
-            file_dialog_needs_position: true,
-            file_dialog_last_viewport_size: None,
-            file_mode: FileMode::Open,
-            file_dialog_dir: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
-            file_dialog_entries: Vec::new(),
-            file_dialog_name: String::new(),
-            file_dialog_export_quality: 90,
-            file_dialog_export_transparent_bg: false,
-            file_dialog_export_scale: 100,
-            file_dialog_address: String::new(),
-            file_dialog_filter: String::new(),
-            file_dialog_type_filter: 0,
+            file_dialog: crate::state::FileDialogState::new(),
             clipboard: None,
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
@@ -1857,7 +1833,7 @@ impl FireCraft {
             || self.show_update_dialog
             || self.show_quit_confirm
             || self.pending_close_tab.is_some()
-            || self.show_file_dialog
+            || self.file_dialog.show
             || self.show_welcome
     }
 
@@ -5315,7 +5291,7 @@ impl FireCraft {
 
     fn estimated_kb_for(&self, format_key: &str, quality: u8) -> usize {
         // Rough sizing heuristic; scale each page dimension by the export scale.
-        let scale = self.file_dialog_export_scale as f32 / 100.0;
+        let scale = self.file_dialog.export_scale as f32 / 100.0;
         let (w, h) = (
             self.doc().page().width * scale,
             self.doc().page().height * scale,
@@ -5435,13 +5411,13 @@ impl FireCraft {
     // ---- File Browser & I/O ------------------------------------------------
 
     pub fn begin_file_dialog(&mut self, mode: FileMode) {
-        self.file_mode = mode;
-        self.file_dialog_export_quality = self.doc().optimize.quality;
-        self.file_dialog_export_transparent_bg = self.doc().page().transparent_bg;
-        self.file_dialog_export_scale = 100;
+        self.file_dialog.mode = mode;
+        self.file_dialog.export_quality = self.doc().optimize.quality;
+        self.file_dialog.export_transparent_bg = self.doc().page().transparent_bg;
+        self.file_dialog.export_scale = 100;
         #[cfg(target_arch = "wasm32")]
         if matches!(mode, FileMode::Open | FileMode::Import) {
-            self.show_file_dialog = false;
+            self.file_dialog.show = false;
             let label = if mode == FileMode::Open {
                 "open"
             } else {
@@ -5453,7 +5429,7 @@ impl FireCraft {
             }
             return;
         }
-        self.file_dialog_name = match mode {
+        self.file_dialog.name = match mode {
             FileMode::Open | FileMode::Import => String::new(),
             FileMode::Save => self
                 .current_path
@@ -5489,18 +5465,18 @@ impl FireCraft {
             .as_ref()
             .and_then(|p| p.parent())
             .map_or_else(
-                || self.file_dialog_dir.clone(),
+                || self.file_dialog.dir.clone(),
                 std::path::Path::to_path_buf,
             );
         self.set_file_dialog_dir(dir);
-        self.file_dialog_needs_position = true;
-        self.show_file_dialog = true;
+        self.file_dialog.needs_position = true;
+        self.file_dialog.show = true;
     }
 
     pub fn set_file_dialog_dir(&mut self, dir: impl Into<PathBuf>) {
         let dir = dir.into();
-        self.file_dialog_dir = dir.clone();
-        self.file_dialog_address = dir.display().to_string();
+        self.file_dialog.dir = dir.clone();
+        self.file_dialog.address = dir.display().to_string();
         let mut entries: Vec<PathBuf> = std::fs::read_dir(&dir)
             .map(|rd| {
                 rd.filter_map(std::result::Result::ok)
@@ -5510,7 +5486,7 @@ impl FireCraft {
             })
             .unwrap_or_default();
         entries.sort_by_key(|p| (!p.is_dir(), p.to_string_lossy().to_lowercase()));
-        self.file_dialog_entries = entries;
+        self.file_dialog.entries = entries;
     }
 
     /// Handle one validated host-initiated request. Every request type replies with a
@@ -5694,15 +5670,15 @@ impl FireCraft {
     }
 
     pub fn commit_file_dialog(&mut self) {
-        if self.file_dialog_name.trim().is_empty() {
+        if self.file_dialog.name.trim().is_empty() {
             self.status = "No file name given".to_string();
             return;
         }
-        let path = self.file_dialog_dir.join(self.file_dialog_name.trim());
-        let export_quality = self.file_dialog_export_quality;
-        let export_transparent_bg = self.file_dialog_export_transparent_bg;
-        let export_scale = self.file_dialog_export_scale;
-        let result = match self.file_mode {
+        let path = self.file_dialog.dir.join(self.file_dialog.name.trim());
+        let export_quality = self.file_dialog.export_quality;
+        let export_transparent_bg = self.file_dialog.export_transparent_bg;
+        let export_scale = self.file_dialog.export_scale;
+        let result = match self.file_dialog.mode {
             #[cfg(target_arch = "wasm32")]
             FileMode::Open | FileMode::Import => {
                 Err("Choose a file from the browser file picker".to_string())
@@ -5735,7 +5711,7 @@ impl FireCraft {
             ),
         };
         if result.is_ok() {
-            self.show_file_dialog = false;
+            self.file_dialog.show = false;
             if let Some(idx) = self.pending_close_after_save.take() {
                 self.close_document_tab(idx);
                 self.continue_pending_tab_closes();

@@ -852,7 +852,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "Export HTML5 + CSS…", "") {
         app.begin_file_dialog(FileMode::Export);
-        app.file_dialog_name = format!("index{}", app.html_setup.extension);
+        app.file_dialog.name = format!("index{}", app.html_setup.extension);
     }
     if nav.row(ui, p, true, "HTML Setup…", "") {
         app.show_html_setup_dialog = true;

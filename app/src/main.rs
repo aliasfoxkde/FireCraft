@@ -204,8 +204,8 @@ fn main() {
                 }
                 Some("file-dialog") => {
                     fc.show_welcome = false;
-                    fc.show_file_dialog = true;
-                    fc.file_mode = crate::app::FileMode::Open;
+                    fc.file_dialog.show = true;
+                    fc.file_dialog.mode = crate::app::FileMode::Open;
                 }
                 Some("preferences") => {
                     fc.show_welcome = false;

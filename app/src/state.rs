@@ -58,3 +58,47 @@ impl Default for InspectorState {
         }
     }
 }
+
+/// File open/save/import/export dialog state.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FileDialogState {
+    pub show: bool,
+    pub needs_position: bool,
+    pub last_viewport_size: Option<Vec2>,
+    pub mode: crate::app::FileMode,
+    pub dir: std::path::PathBuf,
+    pub entries: Vec<std::path::PathBuf>,
+    pub name: String,
+    pub export_quality: u8,
+    pub export_transparent_bg: bool,
+    pub export_scale: u16,
+    pub address: String,
+    pub filter: String,
+    pub type_filter: usize,
+}
+
+impl FileDialogState {
+    pub fn new() -> Self {
+        Self {
+            show: false,
+            needs_position: true,
+            last_viewport_size: None,
+            mode: crate::app::FileMode::Open,
+            dir: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
+            entries: Vec::new(),
+            name: String::new(),
+            export_quality: 90,
+            export_transparent_bg: false,
+            export_scale: 100,
+            address: String::new(),
+            filter: String::new(),
+            type_filter: 0,
+        }
+    }
+}
+
+impl Default for FileDialogState {
+    fn default() -> Self {
+        Self::new()
+    }
+}

@@ -21,22 +21,22 @@ that the groups cover all 225.
 | Editing state | 21 | `EditingState` |
 | Tools & drawing | 20 | `ToolState` |
 | Selection & interaction | 15 | `InteractionState` |
-| File dialog & I/O | 14 | `FileDialogState` |
+| File dialog | 13 | `FileDialogState` |
 | Sessions & tabs | 13 | `TabState` (around the existing `sessions`) |
 | Animation | 9 | `AnimationState` |
 | Dialogs & menus | 40 | `DialogState` |
 | Inspector & library | 7 | `InspectorState` |
-| Host & theme | 5 | `HostContext` |
+| Host & theme | 6 | `HostContext` |
 
 ## Members
 
-### Host & theme (5) → `HostContext`
+### Host & theme (6) → `HostContext`
 
-ctx theme_mode custom_palette palette font_catalog
+ctx file_io theme_mode custom_palette palette font_catalog
 
-### File dialog & I/O (14) → `FileDialogState`
+### File dialog (13) → `FileDialogState`
 
-file_io show_file_dialog file_dialog_needs_position file_dialog_last_viewport_size file_mode file_dialog_dir file_dialog_entries file_dialog_name file_dialog_export_quality file_dialog_export_transparent_bg file_dialog_export_scale file_dialog_address file_dialog_filter file_dialog_type_filter
+show_file_dialog file_dialog_needs_position file_dialog_last_viewport_size file_mode file_dialog_dir file_dialog_entries file_dialog_name file_dialog_export_quality file_dialog_export_transparent_bg file_dialog_export_scale file_dialog_address file_dialog_filter file_dialog_type_filter
 
 ### Sessions & tabs (13) → `TabState`
 
@@ -84,6 +84,9 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   `FireCraft.animation` is the facade field. 216 fields remain.
 - 2026-12-15: `InspectorState` (7 fields) extracted; `FireCraft.inspector` is the
   facade field. 209 fields remain.
+- 2026-12-15: `FileDialogState` (13 fields) extracted; `FireCraft.file_dialog` is
+  the facade field. `file_io` reclassified into `HostContext` because it is the I/O
+  boundary, not dialog state. 196 fields remain.
 
 ## Extraction order
 
