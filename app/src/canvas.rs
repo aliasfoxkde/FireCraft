@@ -3058,6 +3058,41 @@ fn paint_gradient(
     }
 }
 
+fn subdivide_gradient_mesh(
+    points: &[Pos2],
+    triangles: &[[usize; 3]],
+    levels: u8,
+) -> (Vec<Pos2>, Vec<[usize; 3]>) {
+    let mut pts = points.to_vec();
+    let mut tris = triangles.to_vec();
+    for _ in 0..levels {
+        let mut next_tris = Vec::with_capacity(tris.len() * 4);
+        let mut edge_mid = std::collections::HashMap::<(usize, usize), usize>::new();
+        let mut midpoint = |a: usize, b: usize, pts: &mut Vec<Pos2>| -> usize {
+            let key = if a < b { (a, b) } else { (b, a) };
+            if let Some(&idx) = edge_mid.get(&key) {
+                return idx;
+            }
+            let p = pts[a].lerp(pts[b], 0.5);
+            let idx = pts.len();
+            pts.push(p);
+            edge_mid.insert(key, idx);
+            idx
+        };
+        for [a, b, c] in tris {
+            let ab = midpoint(a, b, &mut pts);
+            let bc = midpoint(b, c, &mut pts);
+            let ca = midpoint(c, a, &mut pts);
+            next_tris.push([a, ab, ca]);
+            next_tris.push([ab, b, bc]);
+            next_tris.push([ca, bc, c]);
+            next_tris.push([ab, bc, ca]);
+        }
+        tris = next_tris;
+    }
+    (pts, tris)
+}
+
 fn paint_gradient_mesh(
     painter: &Painter,
     bounds: Rect,
@@ -3069,10 +3104,31 @@ fn paint_gradient_mesh(
     if points.is_empty() || triangles.is_empty() {
         return;
     }
+    let needs_subdivision = gradient.active_stop_count() > 2
+        || gradient.kind != crate::doc::GradientKind::Linear
+        || gradient.has_opacity_variation();
+    let levels = if !needs_subdivision {
+        0
+    } else if triangles.len() <= 8 {
+        3
+    } else if triangles.len() <= 32 {
+        2
+    } else if triangles.len() <= 96 {
+        1
+    } else {
+        0
+    };
+    let subdivided;
+    let (sample_points, sample_tris): (&[Pos2], &[[usize; 3]]) = if levels > 0 {
+        subdivided = subdivide_gradient_mesh(points, triangles, levels);
+        (&subdivided.0, &subdivided.1)
+    } else {
+        (points, triangles)
+    };
     let width = bounds.width().max(f32::EPSILON);
     let height = bounds.height().max(f32::EPSILON);
     let mut mesh = egui::Mesh::default();
-    for point in points {
+    for point in sample_points {
         let normalized = Vec2::new(
             (point.x - bounds.left()) / width,
             (point.y - bounds.top()) / height,
@@ -3080,7 +3136,7 @@ fn paint_gradient_mesh(
         let color = gradient.sample(normalized).gamma_multiply(alpha);
         mesh.colored_vertex(*point, color);
     }
-    for [a, b, c] in triangles {
+    for [a, b, c] in sample_tris {
         mesh.add_triangle(*a as u32, *b as u32, *c as u32);
     }
     painter.add(egui::Shape::mesh(mesh));

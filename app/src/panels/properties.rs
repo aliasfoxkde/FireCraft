@@ -577,28 +577,91 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 p.text_dim,
                                 1.1,
                             );
-                            let mut fc = obj.fill.unwrap_or(app.fill);
-                            let mut has_fill = obj.fill.is_some();
-                            if cs6_color_button(
-                                ui,
-                                "prop_obj_fill_swatch",
-                                p,
-                                &mut fc,
-                                Some(&mut has_fill),
-                            ) {
-                                if has_fill {
-                                    app.fill = fc;
-                                    app.set_selected_fill(Some(fc));
-                                } else {
-                                    app.set_selected_fill(None);
-                                }
-                            }
+                            let grad_pop_id = egui::Id::unique("prop_gradient_editor_open");
+                            let grad_anchor_id = egui::Id::unique("prop_gradient_editor_anchor");
+                            let mut grad_pop_open =
+                                ui.ctx().data(|d| d.get_temp::<bool>(grad_pop_id).unwrap_or(false));
                             let is_none = obj.fill.is_none() && obj.gradient.is_none();
                             let is_grad = obj.gradient.is_some();
                             let is_tex = !is_none
                                 && !is_grad
                                 && obj.fill_texture != crate::doc::FillTexture::None;
                             let is_solid = !is_none && !is_grad && !is_tex;
+
+                            if let Some(g) = obj.gradient {
+                                // Fireworks CS6 gradient swatch button — opens the floating Gradient Editor
+                                let (sw_rect, sw_resp) = ui.allocate_exact_size(
+                                    Vec2::new(26.0, 18.0),
+                                    Sense::click(),
+                                );
+                                let sw_painter = ui.painter();
+                                paint_checkerboard(sw_painter, sw_rect.shrink(1.0), 4.0);
+                                let segs = 12usize;
+                                let inner = sw_rect.shrink(1.0);
+                                for s in 0..segs {
+                                    let t0 = s as f32 / segs as f32;
+                                    let t1 = (s + 1) as f32 / segs as f32;
+                                    let seg_r = egui::Rect::from_min_max(
+                                        egui::pos2(inner.left() + inner.width() * t0, inner.top()),
+                                        egui::pos2(inner.left() + inner.width() * t1, inner.bottom()),
+                                    );
+                                    sw_painter.rect_filled(seg_r, 0.0, g.sample_t((t0 + t1) * 0.5));
+                                }
+                                sw_painter.rect_stroke(
+                                    sw_rect,
+                                    2.0,
+                                    Stroke::new(
+                                        1.0,
+                                        if grad_pop_open || sw_resp.hovered() {
+                                            p.accent
+                                        } else {
+                                            p.stroke
+                                        },
+                                    ),
+                                    egui::StrokeKind::Inside,
+                                );
+                                // Corner dropdown indicator
+                                let tri = vec![
+                                    egui::pos2(sw_rect.right() - 6.0, sw_rect.bottom() - 2.0),
+                                    egui::pos2(sw_rect.right() - 2.0, sw_rect.bottom() - 2.0),
+                                    egui::pos2(sw_rect.right() - 2.0, sw_rect.bottom() - 6.0),
+                                ];
+                                sw_painter.add(egui::Shape::convex_polygon(
+                                    tri,
+                                    p.text,
+                                    Stroke::NONE,
+                                ));
+                                if sw_resp
+                                    .on_hover_text("Click to open Gradient Editor")
+                                    .clicked()
+                                {
+                                    grad_pop_open = !grad_pop_open;
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(grad_pop_id, grad_pop_open);
+                                        d.insert_temp(
+                                            grad_anchor_id,
+                                            egui::pos2(sw_rect.left(), sw_rect.top()),
+                                        );
+                                    });
+                                }
+                            } else {
+                                let mut fc = obj.fill.unwrap_or(app.fill);
+                                let mut has_fill = obj.fill.is_some();
+                                if cs6_color_button(
+                                    ui,
+                                    "prop_obj_fill_swatch",
+                                    p,
+                                    &mut fc,
+                                    Some(&mut has_fill),
+                                ) {
+                                    if has_fill {
+                                        app.fill = fc;
+                                        app.set_selected_fill(Some(fc));
+                                    } else {
+                                        app.set_selected_fill(None);
+                                    }
+                                }
+                            }
 
                             if ui
                                 .add(
@@ -611,6 +674,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             {
                                 app.set_selected_fill(None);
                                 app.set_selected_gradient(None);
+                                ui.ctx().data_mut(|d| d.insert_temp(grad_pop_id, false));
                             }
                             if ui
                                 .add(
@@ -622,6 +686,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 .clicked()
                             {
                                 app.set_selected_gradient(None);
+                                ui.ctx().data_mut(|d| d.insert_temp(grad_pop_id, false));
                                 if obj.fill.is_none() {
                                     app.set_selected_fill(Some(app.fill));
                                 }
@@ -633,20 +698,32 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     );
                                 }
                             }
-                            if ui
+                            let grad_btn = ui
                                 .add(
                                     egui::Button::new(RichText::new("▤").small())
                                         .selected(is_grad)
                                         .min_size(Vec2::new(20.0, 18.0)),
                                 )
-                                .on_hover_text("Gradient Fill")
-                                .clicked()
-                                && obj.gradient.is_none()
-                            {
-                                let start = obj.fill.unwrap_or(app.fill);
-                                let end = obj.stroke.unwrap_or(app.stroke);
-                                app.selected_gradient_stop = 0;
-                                app.set_selected_gradient(Some(GradientFill::new(start, end)));
+                                .on_hover_text("Gradient Fill (click again or use swatch to edit)");
+                            if grad_btn.clicked() {
+                                if obj.gradient.is_none() {
+                                    let start = obj.fill.unwrap_or(app.fill);
+                                    let end = obj.stroke.unwrap_or(app.stroke);
+                                    app.selected_gradient_stop = 0;
+                                    app.set_selected_gradient(Some(GradientFill::new(start, end)));
+                                } else {
+                                    grad_pop_open = !grad_pop_open;
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(grad_pop_id, grad_pop_open);
+                                        d.insert_temp(
+                                            grad_anchor_id,
+                                            egui::pos2(
+                                                grad_btn.rect.left() - 40.0,
+                                                grad_btn.rect.top(),
+                                            ),
+                                        );
+                                    });
+                                }
                             }
                             if ui
                                 .add(
@@ -786,17 +863,23 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
 
-                        // Row 4: Compact Gradient editor when active (or quick + Gradient trigger)
+                        // Row 4: Compact Gradient summary bar + Floating Fireworks Gradient Editor trigger
                         if let Some(mut g) = obj.gradient {
                             g.normalize_stops();
+                            g.normalize_opacity_stops();
                             let stop_count = g.active_stop_count();
                             app.selected_gradient_stop =
                                 app.selected_gradient_stop.min(stop_count.saturating_sub(1));
                             let mut grad_changed = false;
-                            ui.horizontal(|ui| {
+                            let grad_pop_id = egui::Id::unique("prop_gradient_editor_open");
+                            let grad_anchor_id = egui::Id::unique("prop_gradient_editor_anchor");
+                            let mut grad_pop_open =
+                                ui.ctx().data(|d| d.get_temp::<bool>(grad_pop_id).unwrap_or(false));
+
+                            let bar_row = ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
                                 egui::ComboBox::from_id_salt("prop_grad_kind")
-                                    .width(68.0)
+                                    .width(74.0)
                                     .selected_text(g.kind.label())
                                     .show_ui(ui, |ui| {
                                         for kind in crate::doc::GradientKind::all() {
@@ -809,20 +892,75 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             }
                                         }
                                     });
-                                ui.menu_button("Presets", |ui| {
-                                    for (name, preset) in GradientFill::presets() {
-                                        if ui.button(name).clicked() {
-                                            let prev_start = g.start_pos;
-                                            let prev_end = g.end_pos;
-                                            g = preset;
-                                            g.start_pos = prev_start;
-                                            g.end_pos = prev_end;
-                                            app.selected_gradient_stop = 0;
-                                            grad_changed = true;
-                                            ui.close();
-                                        }
-                                    }
-                                });
+                                // Clickable checkerboard-backed live gradient bar
+                                let (ramp_rect, ramp_resp) = ui.allocate_exact_size(
+                                    Vec2::new(88.0, 16.0),
+                                    egui::Sense::click(),
+                                );
+                                let painter = ui.painter();
+                                paint_checkerboard(painter, ramp_rect.shrink(1.0), 4.0);
+                                let segs = 28usize;
+                                let inner = ramp_rect.shrink(1.0);
+                                for s in 0..segs {
+                                    let t0 = s as f32 / segs as f32;
+                                    let t1 = (s + 1) as f32 / segs as f32;
+                                    let col = g.sample_t((t0 + t1) * 0.5);
+                                    let seg_r = egui::Rect::from_min_max(
+                                        egui::pos2(
+                                            inner.left() + inner.width() * t0,
+                                            inner.top(),
+                                        ),
+                                        egui::pos2(
+                                            inner.left() + inner.width() * t1,
+                                            inner.bottom(),
+                                        ),
+                                    );
+                                    painter.rect_filled(seg_r, 0.0, col);
+                                }
+                                painter.rect_stroke(
+                                    ramp_rect,
+                                    2.0,
+                                    egui::Stroke::new(
+                                        1.0,
+                                        if grad_pop_open || ramp_resp.hovered() {
+                                            p.accent
+                                        } else {
+                                            p.stroke
+                                        },
+                                    ),
+                                    egui::StrokeKind::Middle,
+                                );
+                                if ramp_resp
+                                    .on_hover_text("Click to open multi-stop Gradient Editor")
+                                    .clicked()
+                                {
+                                    grad_pop_open = !grad_pop_open;
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(grad_pop_id, grad_pop_open);
+                                        d.insert_temp(
+                                            grad_anchor_id,
+                                            egui::pos2(ramp_rect.left() - 60.0, ramp_rect.top()),
+                                        );
+                                    });
+                                }
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("Edit").small())
+                                            .selected(grad_pop_open)
+                                            .min_size(Vec2::new(30.0, 16.0)),
+                                    )
+                                    .on_hover_text("Open floating Gradient Editor (color & opacity stops)")
+                                    .clicked()
+                                {
+                                    grad_pop_open = !grad_pop_open;
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(grad_pop_id, grad_pop_open);
+                                        d.insert_temp(
+                                            grad_anchor_id,
+                                            egui::pos2(ramp_rect.left() - 60.0, ramp_rect.top()),
+                                        );
+                                    });
+                                }
                                 if ui
                                     .small_button("⇄")
                                     .on_hover_text("Reverse gradient stops")
@@ -831,127 +969,33 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     g.reverse();
                                     grad_changed = true;
                                 }
-                                let sel_idx =
-                                    app.selected_gradient_stop.min(g.active_stop_count() - 1);
-                                let mut stop_col = g.stops[sel_idx].color;
-                                let mut angle = g.angle_deg();
-                                if cs6_color_button(
-                                    ui,
-                                    "prop_grad_stop_col",
+                            });
+
+                            if grad_pop_open {
+                                let anchor = ui
+                                    .ctx()
+                                    .data(|d| d.get_temp::<egui::Pos2>(grad_anchor_id))
+                                    .unwrap_or_else(|| {
+                                        egui::pos2(
+                                            bar_row.response.rect.left(),
+                                            bar_row.response.rect.top(),
+                                        )
+                                    });
+                                let (pop_changed, keep_open) = show_gradient_editor_popover(
+                                    ui.ctx(),
                                     p,
-                                    &mut stop_col,
-                                    None,
-                                ) {
-                                    g.stops[sel_idx].color = stop_col;
-                                    g.normalize_stops();
-                                    grad_changed = true;
-                                }
-                                if ui
-                                    .add(
-                                        egui::DragValue::new(&mut angle)
-                                            .range(0.0..=360.0)
-                                            .speed(1.0)
-                                            .suffix("°"),
-                                    )
-                                    .on_hover_text("Gradient angle")
-                                    .changed()
-                                {
-                                    g.set_angle_deg(angle);
-                                    grad_changed = true;
-                                }
-                            });
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                                let (ramp_rect, ramp_resp) = ui.allocate_exact_size(
-                                    Vec2::new(140.0, 14.0),
-                                    egui::Sense::click(),
+                                    anchor,
+                                    &mut g,
+                                    &mut app.selected_gradient_stop,
                                 );
-                                let painter = ui.painter();
-                                let segs = 28usize;
-                                for s in 0..segs {
-                                    let t0 = s as f32 / segs as f32;
-                                    let t1 = (s + 1) as f32 / segs as f32;
-                                    let col = g.sample_t((t0 + t1) * 0.5);
-                                    let seg_r = egui::Rect::from_min_max(
-                                        egui::pos2(
-                                            ramp_rect.left() + ramp_rect.width() * t0,
-                                            ramp_rect.top(),
-                                        ),
-                                        egui::pos2(
-                                            ramp_rect.left() + ramp_rect.width() * t1,
-                                            ramp_rect.bottom(),
-                                        ),
-                                    );
-                                    painter.rect_filled(seg_r, 0.0, col);
-                                }
-                                painter.rect_stroke(
-                                    ramp_rect,
-                                    2.0,
-                                    egui::Stroke::new(1.0, p.stroke),
-                                    egui::StrokeKind::Middle,
-                                );
-                                for si in 0..stop_count {
-                                    let st = g.stop_at(si);
-                                    let tx = ramp_rect.left() + ramp_rect.width() * st.offset;
-                                    let thumb = egui::Rect::from_center_size(
-                                        egui::pos2(tx, ramp_rect.bottom()),
-                                        Vec2::new(7.0, 7.0),
-                                    );
-                                    let selected = si == app.selected_gradient_stop;
-                                    painter.rect_filled(thumb, 1.5, st.color);
-                                    painter.rect_stroke(
-                                        thumb,
-                                        1.5,
-                                        egui::Stroke::new(
-                                            if selected { 2.0 } else { 1.0 },
-                                            if selected { p.accent } else { Color32::WHITE },
-                                        ),
-                                        egui::StrokeKind::Middle,
-                                    );
-                                }
-                                if ramp_resp.clicked()
-                                    && let Some(pos) = ramp_resp.interact_pointer_pos()
-                                {
-                                    let t = ((pos.x - ramp_rect.left())
-                                        / ramp_rect.width().max(1.0))
-                                    .clamp(0.0, 1.0);
-                                    let mut best = 0usize;
-                                    let mut best_d = f32::INFINITY;
-                                    for si in 0..stop_count {
-                                        let d = (g.stop_at(si).offset - t).abs();
-                                        if d < best_d {
-                                            best_d = d;
-                                            best = si;
-                                        }
-                                    }
-                                    app.selected_gradient_stop = best;
-                                }
-                                if stop_count < 6
-                                    && ui.small_button("+").on_hover_text("Add stop").clicked()
-                                {
-                                    let cur = g.stop_at(app.selected_gradient_stop);
-                                    let next_off = if app.selected_gradient_stop + 1 < stop_count {
-                                        (cur.offset
-                                            + g.stop_at(app.selected_gradient_stop + 1).offset)
-                                            * 0.5
-                                    } else {
-                                        (cur.offset * 0.5).clamp(0.05, 0.95)
-                                    };
-                                    let mid_col = g.sample_t(next_off);
-                                    if let Some(new_idx) = g.add_stop(next_off, mid_col) {
-                                        app.selected_gradient_stop = new_idx;
-                                        grad_changed = true;
-                                    }
-                                }
-                                if stop_count > 2
-                                    && ui.small_button("−").on_hover_text("Remove stop").clicked()
-                                    && g.remove_stop(app.selected_gradient_stop)
-                                {
-                                    app.selected_gradient_stop =
-                                        app.selected_gradient_stop.min(g.active_stop_count() - 1);
+                                if pop_changed {
                                     grad_changed = true;
                                 }
-                            });
+                                if !keep_open {
+                                    ui.ctx().data_mut(|d| d.insert_temp(grad_pop_id, false));
+                                }
+                            }
+
                             if grad_changed {
                                 app.set_selected_gradient(Some(g));
                             }
@@ -1828,13 +1872,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                     egui::Frame::new()
                         .fill(p.well)
                         .stroke(Stroke::new(1.0, p.stroke))
-                        .inner_margin(egui::Margin::symmetric(6, 4))
+                        .corner_radius(3.0)
+                        .inner_margin(egui::Margin::symmetric(4, 3))
                         .show(ui, |ui| {
-                            ui.set_width(184.0);
+                            const FILTER_BOX_W: f32 = 228.0;
+                            ui.set_min_width(FILTER_BOX_W);
+                            ui.set_max_width(FILTER_BOX_W);
                             egui::ScrollArea::vertical()
                                 .id_salt("prop_filters_list_scroll")
-                                .max_height(64.0)
+                                .max_width(FILTER_BOX_W)
+                                .max_height(66.0)
+                                .auto_shrink([false, false])
                                 .show(ui, |ui| {
+                                    ui.set_min_width(FILTER_BOX_W - 6.0);
+                                    ui.set_max_width(FILTER_BOX_W - 6.0);
                                     if obj.effects.is_empty() {
                                         ui.label(
                                             RichText::new("No live filters applied")
@@ -1847,29 +1898,75 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         let drag_id = ui.make_persistent_id("prop_filter_drag_idx");
                                         let mut dragging_from: Option<usize> =
                                             ui.ctx().data(|d| d.get_temp(drag_id));
+                                        let pointer_pos = ui.ctx().pointer_interact_pos();
+                                        let pointer_down = ui.input(|i| i.pointer.any_down());
+                                        let pointer_released =
+                                            ui.input(|i| i.pointer.any_released());
                                         let eff_count = obj.effects.len();
+                                        let mut row_rects: Vec<egui::Rect> =
+                                            Vec::with_capacity(eff_count);
                                         for (ei, eff) in obj.effects.iter().enumerate() {
                                             let is_sel_eff = app.selected_effect_idx == Some(ei);
+                                            let is_dragging_this = dragging_from == Some(ei);
+                                            let row_fill = if is_dragging_this {
+                                                p.accent.gamma_multiply(0.18)
+                                            } else if is_sel_eff {
+                                                p.selection.gamma_multiply(0.24)
+                                            } else {
+                                                Color32::TRANSPARENT
+                                            };
+                                            let row_stroke = if is_dragging_this {
+                                                Stroke::new(1.0, p.accent.gamma_multiply(0.75))
+                                            } else {
+                                                Stroke::NONE
+                                            };
                                             let row_frame = egui::Frame::new()
-                                                .fill(if is_sel_eff {
-                                                    p.selection.gamma_multiply(0.24)
-                                                } else {
-                                                    Color32::TRANSPARENT
-                                                })
+                                                .fill(row_fill)
+                                                .stroke(row_stroke)
                                                 .corner_radius(2.0)
-                                                .inner_margin(egui::Margin::symmetric(3, 1));
+                                                .inner_margin(egui::Margin::symmetric(2, 1));
                                             let row_resp = row_frame.show(ui, |ui| {
+                                                ui.set_min_width(FILTER_BOX_W - 12.0);
+                                                ui.set_max_width(FILTER_BOX_W - 12.0);
                                                 ui.horizontal(|ui| {
-                                                    let grip = ui
-                                                        .add(
-                                                            egui::Label::new(
-                                                                RichText::new("⋮⋮")
-                                                                    .small()
-                                                                    .color(p.text_dim),
-                                                            )
-                                                            .sense(Sense::drag()),
-                                                        )
-                                                        .on_hover_text("Drag to reorder filter");
+                                                    ui.spacing_mut().item_spacing =
+                                                        Vec2::new(3.0, 0.0);
+                                                    // Crisp 3-bar drag grip handle on the left
+                                                    let (grip_rect, grip) = ui.allocate_exact_size(
+                                                        Vec2::new(14.0, 18.0),
+                                                        Sense::click_and_drag(),
+                                                    );
+                                                    let grip_col = if is_dragging_this
+                                                        || grip.hovered()
+                                                    {
+                                                        p.accent
+                                                    } else {
+                                                        p.text_dim
+                                                    };
+                                                    let gp = ui.painter();
+                                                    let cx = grip_rect.center().x;
+                                                    let cy = grip_rect.center().y;
+                                                    for dy in [-3.5_f32, 0.0, 3.5] {
+                                                        gp.line_segment(
+                                                            [
+                                                                egui::pos2(cx - 4.0, cy + dy),
+                                                                egui::pos2(cx + 4.0, cy + dy),
+                                                            ],
+                                                            Stroke::new(1.25, grip_col),
+                                                        );
+                                                    }
+                                                    if grip.dragged() || is_dragging_this {
+                                                        ui.ctx().set_cursor_icon(
+                                                            egui::CursorIcon::Grabbing,
+                                                        );
+                                                    } else if grip.hovered() {
+                                                        ui.ctx().set_cursor_icon(
+                                                            egui::CursorIcon::Grab,
+                                                        );
+                                                    }
+                                                    let grip = grip.on_hover_text(
+                                                        "Drag to reorder live filter",
+                                                    );
                                                     if grip.drag_started() {
                                                         dragging_from = Some(ei);
                                                         app.selected_effect_idx = Some(ei);
@@ -1878,62 +1975,37 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         });
                                                     }
                                                     let mut enabled = eff.is_enabled();
-                                                    if ui
-                                                        .checkbox(&mut enabled, eff.label())
-                                                        .changed()
-                                                    {
+                                                    let label_color =
+                                                        if enabled { p.text } else { p.text_dim };
+                                                    let chk_resp = ui
+                                                        .checkbox(
+                                                            &mut enabled,
+                                                            RichText::new(eff.label())
+                                                                .small()
+                                                                .color(label_color),
+                                                        )
+                                                        .on_hover_text(format!(
+                                                            "{} — {}",
+                                                            eff.label(),
+                                                            eff.summary()
+                                                        ));
+                                                    if chk_resp.changed() {
                                                         app.selected_effect_idx = Some(ei);
                                                         app.toggle_live_effect(ei, enabled);
-                                                    }
-                                                    if ui
-                                                        .add(
-                                                            egui::Label::new(
-                                                                RichText::new(eff.summary())
-                                                                    .small()
-                                                                    .color(if is_sel_eff {
-                                                                        p.text
-                                                                    } else {
-                                                                        p.text_dim
-                                                                    }),
-                                                            )
-                                                            .sense(Sense::click()),
-                                                        )
-                                                        .on_hover_text("Click to select filter")
-                                                        .clicked()
-                                                    {
-                                                        app.selected_effect_idx = Some(ei);
                                                     }
                                                     ui.with_layout(
                                                         egui::Layout::right_to_left(
                                                             egui::Align::Center,
                                                         ),
                                                         |ui| {
+                                                            ui.spacing_mut().item_spacing =
+                                                                Vec2::new(2.0, 0.0);
                                                             if ui
                                                                 .small_button("×")
                                                                 .on_hover_text("Remove filter")
                                                                 .clicked()
                                                             {
                                                                 remove_idx = Some(ei);
-                                                            }
-                                                            if ui
-                                                                .add_enabled(
-                                                                    ei + 1 < eff_count,
-                                                                    egui::Button::new("↓").small(),
-                                                                )
-                                                                .on_hover_text("Move filter down")
-                                                                .clicked()
-                                                            {
-                                                                move_op = Some((ei, ei + 1));
-                                                            }
-                                                            if ui
-                                                                .add_enabled(
-                                                                    ei > 0,
-                                                                    egui::Button::new("↑").small(),
-                                                                )
-                                                                .on_hover_text("Move filter up")
-                                                                .clicked()
-                                                            {
-                                                                move_op = Some((ei, ei - 1));
                                                             }
                                                             ui.menu_button("⚙", |ui| {
                                                                 let mut edited = eff.clone();
@@ -2292,24 +2364,57 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                     );
                                                 });
                                             });
-                                            if let Some(from) = dragging_from
-                                                && from != ei
-                                                && row_resp.response.hovered()
-                                                && ui.input(|i| i.pointer.any_released())
-                                            {
-                                                move_op = Some((from, ei));
+                                            row_rects.push(row_resp.response.rect);
+                                        }
+                                        // Visual drop-target indicator & pointer-release reorder
+                                        if let Some(from) = dragging_from
+                                            && let Some(ptr) = pointer_pos
+                                            && !row_rects.is_empty()
+                                        {
+                                            let mut target = eff_count.saturating_sub(1);
+                                            let mut line_y = row_rects[target].bottom();
+                                            for (ri, r) in row_rects.iter().enumerate() {
+                                                if ptr.y <= r.center().y {
+                                                    target = ri;
+                                                    line_y = r.top();
+                                                    break;
+                                                }
+                                            }
+                                            if target != from {
+                                                let x0 = row_rects[0].left() + 2.0;
+                                                let x1 = row_rects[0].right() - 2.0;
+                                                let painter = ui.painter();
+                                                painter.line_segment(
+                                                    [egui::pos2(x0, line_y), egui::pos2(x1, line_y)],
+                                                    Stroke::new(2.0, p.accent),
+                                                );
+                                                painter.circle_filled(
+                                                    egui::pos2(x0, line_y),
+                                                    2.5,
+                                                    p.accent,
+                                                );
+                                                painter.circle_filled(
+                                                    egui::pos2(x1, line_y),
+                                                    2.5,
+                                                    p.accent,
+                                                );
+                                            }
+                                            if pointer_released || !pointer_down {
+                                                if target != from {
+                                                    move_op = Some((from, target));
+                                                }
                                                 ui.ctx().data_mut(|d| {
                                                     d.remove::<usize>(drag_id);
                                                 });
                                             }
-                                        }
-                                        if ui.input(|i| !i.pointer.any_down()) {
+                                        } else if !pointer_down {
                                             ui.ctx().data_mut(|d| {
                                                 d.remove::<usize>(drag_id);
                                             });
                                         }
                                         if let Some((from, to)) = move_op {
                                             app.move_live_effect(from, to);
+                                            app.selected_effect_idx = Some(to);
                                         }
                                         if let Some(ri) = remove_idx {
                                             app.remove_live_effect(ri);
@@ -2762,6 +2867,673 @@ pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         });
     }
+}
+
+/// Paint a fine transparency checkerboard inside `rect`.
+fn paint_checkerboard(painter: &egui::Painter, rect: egui::Rect, tile: f32) {
+    let tile = tile.max(3.0);
+    let light = Color32::from_rgb(205, 205, 205);
+    let dark = Color32::from_rgb(148, 148, 148);
+    let cols = ((rect.width() / tile).ceil() as usize).min(128);
+    let rows = ((rect.height() / tile).ceil() as usize).min(32);
+    for r in 0..rows {
+        let y0 = rect.top() + r as f32 * tile;
+        let y1 = (y0 + tile).min(rect.bottom());
+        for c in 0..cols {
+            let x0 = rect.left() + c as f32 * tile;
+            let x1 = (x0 + tile).min(rect.right());
+            let col = if (r + c) % 2 == 0 { light } else { dark };
+            painter.rect_filled(
+                egui::Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1)),
+                0.0,
+                col,
+            );
+        }
+    }
+}
+
+/// Paint a compact Fireworks-style color-wheel icon inside `rect`.
+fn paint_color_wheel_icon(painter: &egui::Painter, rect: egui::Rect, border: Color32) {
+    let center = rect.center();
+    let radius = (rect.width().min(rect.height()) * 0.45).max(3.0);
+    let slices = [
+        Color32::from_rgb(239, 68, 68),
+        Color32::from_rgb(245, 158, 11),
+        Color32::from_rgb(234, 179, 8),
+        Color32::from_rgb(34, 197, 94),
+        Color32::from_rgb(59, 130, 246),
+        Color32::from_rgb(168, 85, 247),
+    ];
+    let step = std::f32::consts::TAU / slices.len() as f32;
+    for (i, &col) in slices.iter().enumerate() {
+        let a0 = i as f32 * step;
+        let a1 = a0 + step;
+        let tri = vec![
+            center,
+            egui::pos2(center.x + radius * a0.cos(), center.y + radius * a0.sin()),
+            egui::pos2(center.x + radius * a1.cos(), center.y + radius * a1.sin()),
+        ];
+        painter.add(egui::Shape::convex_polygon(tri, col, Stroke::NONE));
+    }
+    painter.circle_stroke(center, radius, Stroke::new(1.0, border));
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ActiveGradientTrack {
+    Color,
+    Opacity,
+}
+
+/// Adobe Fireworks CS6-style floating Gradient Editor popover with:
+/// - Full 14-type gradient selector + Presets
+/// - Top Opacity stops track (checkerboard icon, draggable ▼ pins, click-to-add, drag-off-to-delete)
+/// - Wide checkerboard-backed live gradient preview bar
+/// - Bottom Color stops track (color-wheel icon, draggable ▲ pins, click-to-add, drag-off-to-delete)
+/// - Reverse, Stop Position %, Angle °, and Selected Stop Color / Opacity controls.
+fn show_gradient_editor_popover(
+    ctx: &egui::Context,
+    p: crate::theme::Palette,
+    anchor: egui::Pos2,
+    g: &mut GradientFill,
+    selected_color_stop: &mut usize,
+) -> (bool, bool) {
+    let mut changed = false;
+    let mut keep_open = !ctx.input(|i| i.key_pressed(egui::Key::Escape));
+
+    let track_id = egui::Id::unique("prop_grad_active_track");
+    let op_sel_id = egui::Id::unique("prop_grad_selected_opacity_stop");
+    let color_drag_id = egui::Id::unique("prop_grad_dragging_color_stop");
+    let op_drag_id = egui::Id::unique("prop_grad_dragging_opacity_stop");
+
+    let mut active_track = ctx
+        .data(|d| d.get_temp::<ActiveGradientTrack>(track_id))
+        .unwrap_or(ActiveGradientTrack::Color);
+    let mut selected_op_stop = ctx.data(|d| d.get_temp::<usize>(op_sel_id).unwrap_or(0));
+    let mut dragging_color: Option<usize> = ctx.data(|d| d.get_temp(color_drag_id));
+    let mut dragging_op: Option<usize> = ctx.data(|d| d.get_temp(op_drag_id));
+
+    g.normalize_stops();
+    g.normalize_opacity_stops();
+    let color_count = g.active_stop_count();
+    let op_count = g.active_opacity_stop_count();
+    *selected_color_stop = (*selected_color_stop).min(color_count.saturating_sub(1));
+    selected_op_stop = selected_op_stop.min(op_count.saturating_sub(1));
+
+    let pop_w = 276.0_f32;
+    let pop_h = 204.0_f32;
+    let screen = ctx.content_rect();
+    let pos_x = anchor.x.clamp(screen.left() + 8.0, (screen.right() - pop_w - 8.0).max(8.0));
+    let pos_y = (anchor.y - pop_h - 10.0)
+        .clamp(screen.top() + 8.0, (screen.bottom() - pop_h - 8.0).max(8.0));
+
+    let cyan_active = Color32::from_rgb(34, 211, 238);
+
+    egui::Area::new(egui::Id::unique("prop_gradient_editor_popover"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(egui::pos2(pos_x, pos_y))
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style())
+                .fill(p.panel)
+                .stroke(Stroke::new(1.0, p.stroke))
+                .corner_radius(5.0)
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    ui.set_width(pop_w - 20.0);
+                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+
+                    // Header: Gradient type dropdown + Presets + Close
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Gradient:").small().strong().color(p.text));
+                        egui::ComboBox::from_id_salt("pop_grad_kind")
+                            .width(108.0)
+                            .selected_text(g.kind.label())
+                            .show_ui(ui, |ui| {
+                                for kind in crate::doc::GradientKind::all() {
+                                    if ui
+                                        .selectable_label(g.kind == kind, kind.label())
+                                        .clicked()
+                                    {
+                                        g.kind = kind;
+                                        changed = true;
+                                    }
+                                }
+                            });
+                        ui.menu_button("Presets", |ui| {
+                            for (name, preset) in GradientFill::presets() {
+                                if ui.button(name).clicked() {
+                                    let prev_start = g.start_pos;
+                                    let prev_end = g.end_pos;
+                                    *g = preset;
+                                    g.start_pos = prev_start;
+                                    g.end_pos = prev_end;
+                                    *selected_color_stop = 0;
+                                    selected_op_stop = 0;
+                                    changed = true;
+                                    ui.close();
+                                }
+                            }
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .small_button("×")
+                                .on_hover_text("Close Gradient Editor (Esc)")
+                                .clicked()
+                            {
+                                keep_open = false;
+                            }
+                        });
+                    });
+
+                    let track_w = 228.0_f32;
+
+                    // ── Track 1: Opacity Stops (▼ pins above gradient bar) ──
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                        let (chk_r, _) =
+                            ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        paint_checkerboard(ui.painter(), chk_r.shrink(1.0), 4.0);
+                        ui.painter().rect_stroke(
+                            chk_r,
+                            1.5,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+
+                        let (op_track, op_resp) = ui.allocate_exact_size(
+                            Vec2::new(track_w, 18.0),
+                            Sense::click_and_drag(),
+                        );
+                        let op_painter = ui.painter();
+                        let op_n = g.active_opacity_stop_count();
+                        for oi in 0..op_n {
+                            let st = g.opacity_stop_at(oi);
+                            let px = op_track.left() + op_track.width() * st.offset;
+                            let is_sel =
+                                active_track == ActiveGradientTrack::Opacity && oi == selected_op_stop;
+                            let box_r = egui::Rect::from_min_max(
+                                egui::pos2(px - 5.5, op_track.top() + 1.0),
+                                egui::pos2(px + 5.5, op_track.top() + 11.0),
+                            );
+                            let shade = ((1.0 - st.opacity) * 235.0).round().clamp(0.0, 235.0) as u8;
+                            op_painter.rect_filled(
+                                box_r,
+                                1.0,
+                                Color32::from_gray(shade),
+                            );
+                            let outline = if is_sel { cyan_active } else { p.stroke };
+                            op_painter.rect_stroke(
+                                box_r,
+                                1.0,
+                                Stroke::new(if is_sel { 1.8 } else { 1.0 }, outline),
+                                egui::StrokeKind::Outside,
+                            );
+                            // Downward pointer tip ▼
+                            let tip = vec![
+                                egui::pos2(px - 4.0, box_r.bottom()),
+                                egui::pos2(px + 4.0, box_r.bottom()),
+                                egui::pos2(px, op_track.bottom() - 1.0),
+                            ];
+                            op_painter.add(egui::Shape::convex_polygon(
+                                tip,
+                                if is_sel { cyan_active } else { p.text_dim },
+                                Stroke::NONE,
+                            ));
+                        }
+
+                        if op_resp.drag_started()
+                            && let Some(pos) = op_resp.interact_pointer_pos()
+                        {
+                            let t = ((pos.x - op_track.left()) / op_track.width().max(1.0))
+                                .clamp(0.0, 1.0);
+                            if let Some((idx, dist)) = (0..op_n)
+                                .map(|i| (i, (g.opacity_stop_at(i).offset - t).abs()))
+                                .min_by(|a, b| a.1.total_cmp(&b.1))
+                                && dist <= 0.06
+                            {
+                                active_track = ActiveGradientTrack::Opacity;
+                                selected_op_stop = idx;
+                                dragging_op = Some(idx);
+                            }
+                        } else if op_resp.clicked()
+                            && let Some(pos) = op_resp.interact_pointer_pos()
+                        {
+                            let t = ((pos.x - op_track.left()) / op_track.width().max(1.0))
+                                .clamp(0.0, 1.0);
+                            if let Some((idx, dist)) = (0..op_n)
+                                .map(|i| (i, (g.opacity_stop_at(i).offset - t).abs()))
+                                .min_by(|a, b| a.1.total_cmp(&b.1))
+                                && dist <= 0.055
+                            {
+                                active_track = ActiveGradientTrack::Opacity;
+                                selected_op_stop = idx;
+                            } else if op_n < crate::doc::MAX_OPACITY_STOPS {
+                                let sampled = g.sample_opacity_t(t);
+                                if let Some(new_i) = g.add_opacity_stop(t, sampled) {
+                                    active_track = ActiveGradientTrack::Opacity;
+                                    selected_op_stop = new_i;
+                                    changed = true;
+                                }
+                            }
+                        }
+
+                        if let Some(d_idx) = dragging_op {
+                            if let Some(pos) = ctx.pointer_interact_pos() {
+                                if (pos.y - op_track.center().y).abs() > 30.0
+                                    && g.active_opacity_stop_count() > 2
+                                {
+                                    if g.remove_opacity_stop(d_idx) {
+                                        selected_op_stop = selected_op_stop
+                                            .min(g.active_opacity_stop_count().saturating_sub(1));
+                                        dragging_op = None;
+                                        changed = true;
+                                    }
+                                } else {
+                                    let t = ((pos.x - op_track.left()) / op_track.width().max(1.0))
+                                        .clamp(0.0, 1.0);
+                                    let cur_op = g.opacity_stops[d_idx].opacity;
+                                    g.opacity_stops[d_idx].offset = t;
+                                    g.normalize_opacity_stops();
+                                    let new_n = g.active_opacity_stop_count();
+                                    if let Some(new_idx) = g.opacity_stops[..new_n].iter().position(
+                                        |s| {
+                                            (s.offset - t).abs() < 1e-4
+                                                && (s.opacity - cur_op).abs() < 1e-4
+                                        },
+                                    ) {
+                                        selected_op_stop = new_idx;
+                                        dragging_op = Some(new_idx);
+                                    }
+                                    changed = true;
+                                }
+                            }
+                            if ctx.input(|i| !i.pointer.any_down()) {
+                                dragging_op = None;
+                            }
+                        }
+                        op_resp.on_hover_text(
+                            "Opacity stops — click to add, drag pin to move, drag away to delete",
+                        );
+                    });
+
+                    // ── Center: Wide Live Gradient Preview Bar (over checkerboard) ──
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                        ui.add_space(16.0);
+                        let (bar_rect, bar_resp) = ui.allocate_exact_size(
+                            Vec2::new(track_w, 24.0),
+                            Sense::click(),
+                        );
+                        let bp = ui.painter();
+                        let inner = bar_rect.shrink(1.0);
+                        paint_checkerboard(bp, inner, 5.0);
+                        let segs = 64usize;
+                        for s in 0..segs {
+                            let t0 = s as f32 / segs as f32;
+                            let t1 = (s + 1) as f32 / segs as f32;
+                            let seg_r = egui::Rect::from_min_max(
+                                egui::pos2(inner.left() + inner.width() * t0, inner.top()),
+                                egui::pos2(inner.left() + inner.width() * t1, inner.bottom()),
+                            );
+                            bp.rect_filled(seg_r, 0.0, g.sample_t((t0 + t1) * 0.5));
+                        }
+                        bp.rect_stroke(
+                            bar_rect,
+                            2.0,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
+                        );
+                        let bar_resp =
+                            bar_resp.on_hover_text("Click preview bar to add a color stop");
+                        if bar_resp.clicked()
+                            && let Some(pos) = bar_resp.interact_pointer_pos()
+                            && g.active_stop_count() < crate::doc::MAX_GRADIENT_STOPS
+                        {
+                            let t = ((pos.x - bar_rect.left()) / bar_rect.width().max(1.0))
+                                .clamp(0.0, 1.0);
+                            let col = g.sample_color_t(t);
+                            if let Some(new_i) = g.add_stop(t, col) {
+                                active_track = ActiveGradientTrack::Color;
+                                *selected_color_stop = new_i;
+                                changed = true;
+                            }
+                        }
+                    });
+
+                    // ── Track 2: Color Stops (▲ pins below gradient bar) ──
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                        let (cw_r, _) =
+                            ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        paint_color_wheel_icon(ui.painter(), cw_r, p.stroke);
+
+                        let (col_track, col_resp) = ui.allocate_exact_size(
+                            Vec2::new(track_w, 18.0),
+                            Sense::click_and_drag(),
+                        );
+                        let cp = ui.painter();
+                        let col_n = g.active_stop_count();
+                        for ci in 0..col_n {
+                            let st = g.stop_at(ci);
+                            let px = col_track.left() + col_track.width() * st.offset;
+                            let is_sel = active_track == ActiveGradientTrack::Color
+                                && ci == *selected_color_stop;
+                            // Upward pointer tip ▲
+                            let tip = vec![
+                                egui::pos2(px, col_track.top() + 1.0),
+                                egui::pos2(px - 4.5, col_track.top() + 7.0),
+                                egui::pos2(px + 4.5, col_track.top() + 7.0),
+                            ];
+                            let outline = if is_sel { cyan_active } else { p.stroke };
+                            cp.add(egui::Shape::convex_polygon(
+                                tip,
+                                if is_sel { cyan_active } else { p.text_dim },
+                                Stroke::NONE,
+                            ));
+                            let box_r = egui::Rect::from_min_max(
+                                egui::pos2(px - 5.5, col_track.top() + 7.0),
+                                egui::pos2(px + 5.5, col_track.bottom() - 1.0),
+                            );
+                            cp.rect_filled(box_r, 1.0, st.color);
+                            cp.rect_stroke(
+                                box_r,
+                                1.0,
+                                Stroke::new(if is_sel { 1.8 } else { 1.0 }, outline),
+                                egui::StrokeKind::Outside,
+                            );
+                        }
+
+                        if col_resp.drag_started()
+                            && let Some(pos) = col_resp.interact_pointer_pos()
+                        {
+                            let t = ((pos.x - col_track.left()) / col_track.width().max(1.0))
+                                .clamp(0.0, 1.0);
+                            if let Some((idx, dist)) = (0..col_n)
+                                .map(|i| (i, (g.stop_at(i).offset - t).abs()))
+                                .min_by(|a, b| a.1.total_cmp(&b.1))
+                                && dist <= 0.06
+                            {
+                                active_track = ActiveGradientTrack::Color;
+                                *selected_color_stop = idx;
+                                dragging_color = Some(idx);
+                            }
+                        } else if col_resp.clicked()
+                            && let Some(pos) = col_resp.interact_pointer_pos()
+                        {
+                            let t = ((pos.x - col_track.left()) / col_track.width().max(1.0))
+                                .clamp(0.0, 1.0);
+                            if let Some((idx, dist)) = (0..col_n)
+                                .map(|i| (i, (g.stop_at(i).offset - t).abs()))
+                                .min_by(|a, b| a.1.total_cmp(&b.1))
+                                && dist <= 0.055
+                            {
+                                active_track = ActiveGradientTrack::Color;
+                                *selected_color_stop = idx;
+                            } else if col_n < crate::doc::MAX_GRADIENT_STOPS {
+                                let sampled = g.sample_color_t(t);
+                                if let Some(new_i) = g.add_stop(t, sampled) {
+                                    active_track = ActiveGradientTrack::Color;
+                                    *selected_color_stop = new_i;
+                                    changed = true;
+                                }
+                            }
+                        }
+
+                        if let Some(d_idx) = dragging_color {
+                            if let Some(pos) = ctx.pointer_interact_pos() {
+                                if (pos.y - col_track.center().y).abs() > 30.0
+                                    && g.active_stop_count() > 2
+                                {
+                                    if g.remove_stop(d_idx) {
+                                        *selected_color_stop = (*selected_color_stop)
+                                            .min(g.active_stop_count().saturating_sub(1));
+                                        dragging_color = None;
+                                        changed = true;
+                                    }
+                                } else {
+                                    let t = ((pos.x - col_track.left())
+                                        / col_track.width().max(1.0))
+                                    .clamp(0.0, 1.0);
+                                    let cur_col = g.stops[d_idx].color;
+                                    g.stops[d_idx].offset = t;
+                                    g.normalize_stops();
+                                    let new_n = g.active_stop_count();
+                                    if let Some(new_idx) = g.stops[..new_n].iter().position(|s| {
+                                        (s.offset - t).abs() < 1e-4 && s.color == cur_col
+                                    }) {
+                                        *selected_color_stop = new_idx;
+                                        dragging_color = Some(new_idx);
+                                    }
+                                    changed = true;
+                                }
+                            }
+                            if ctx.input(|i| !i.pointer.any_down()) {
+                                dragging_color = None;
+                            }
+                        }
+                        col_resp.on_hover_text(
+                            "Color stops — click to add, drag pin to move, drag away to delete",
+                        );
+                    });
+
+                    ui.separator();
+
+                    // ── Row 3: Reverse | Position % | Angle ° (Fireworks CS6 bottom bar) ──
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                        if ui
+                            .button(RichText::new("⇄").small())
+                            .on_hover_text("Reverse gradient color & opacity stops")
+                            .clicked()
+                        {
+                            g.reverse();
+                            changed = true;
+                        }
+
+                        ui.label(RichText::new("↔").small().color(p.text_dim));
+                        match active_track {
+                            ActiveGradientTrack::Color => {
+                                let idx = (*selected_color_stop)
+                                    .min(g.active_stop_count().saturating_sub(1));
+                                let mut pct = (g.stops[idx].offset * 100.0).round();
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut pct)
+                                            .range(0.0..=100.0)
+                                            .speed(1.0)
+                                            .suffix("%"),
+                                    )
+                                    .on_hover_text("Selected color stop position")
+                                    .changed()
+                                {
+                                    let cur_col = g.stops[idx].color;
+                                    let new_off = (pct / 100.0).clamp(0.0, 1.0);
+                                    g.stops[idx].offset = new_off;
+                                    g.normalize_stops();
+                                    let new_n = g.active_stop_count();
+                                    if let Some(ni) = g.stops[..new_n].iter().position(|s| {
+                                        (s.offset - new_off).abs() < 1e-4 && s.color == cur_col
+                                    }) {
+                                        *selected_color_stop = ni;
+                                    }
+                                    changed = true;
+                                }
+                            }
+                            ActiveGradientTrack::Opacity => {
+                                let idx = selected_op_stop
+                                    .min(g.active_opacity_stop_count().saturating_sub(1));
+                                let mut pct = (g.opacity_stops[idx].offset * 100.0).round();
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut pct)
+                                            .range(0.0..=100.0)
+                                            .speed(1.0)
+                                            .suffix("%"),
+                                    )
+                                    .on_hover_text("Selected opacity stop position")
+                                    .changed()
+                                {
+                                    let cur_op = g.opacity_stops[idx].opacity;
+                                    let new_off = (pct / 100.0).clamp(0.0, 1.0);
+                                    g.opacity_stops[idx].offset = new_off;
+                                    g.normalize_opacity_stops();
+                                    let new_n = g.active_opacity_stop_count();
+                                    if let Some(ni) = g.opacity_stops[..new_n].iter().position(|s| {
+                                        (s.offset - new_off).abs() < 1e-4
+                                            && (s.opacity - cur_op).abs() < 1e-4
+                                    }) {
+                                        selected_op_stop = ni;
+                                    }
+                                    changed = true;
+                                }
+                            }
+                        }
+
+                        ui.label(RichText::new("∠").small().color(p.text_dim));
+                        let mut angle = g.angle_deg().round();
+                        if ui
+                            .add(
+                                egui::DragValue::new(&mut angle)
+                                    .range(0.0..=360.0)
+                                    .speed(1.0)
+                                    .suffix("°"),
+                            )
+                            .on_hover_text("Gradient direction angle")
+                            .changed()
+                        {
+                            g.set_angle_deg(angle);
+                            changed = true;
+                        }
+                    });
+
+                    // ── Row 4: Selected Stop Editor (Color swatch or Opacity slider + Add/Delete) ──
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(5.0, 0.0);
+                        match active_track {
+                            ActiveGradientTrack::Color => {
+                                let n = g.active_stop_count();
+                                let idx = (*selected_color_stop).min(n.saturating_sub(1));
+                                ui.label(
+                                    RichText::new(format!("Stop {}/{}:", idx + 1, n))
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                                let mut col = g.stops[idx].color;
+                                if cs6_color_button(ui, "pop_grad_stop_col", p, &mut col, None) {
+                                    g.stops[idx].color = col;
+                                    g.normalize_stops();
+                                    changed = true;
+                                }
+                                if ui
+                                    .add_enabled(
+                                        n < crate::doc::MAX_GRADIENT_STOPS,
+                                        egui::Button::new(RichText::new("+").small()),
+                                    )
+                                    .on_hover_text("Add color stop")
+                                    .clicked()
+                                {
+                                    let cur = g.stop_at(idx);
+                                    let next_off = if idx + 1 < n {
+                                        (cur.offset + g.stop_at(idx + 1).offset) * 0.5
+                                    } else {
+                                        (cur.offset * 0.5).clamp(0.05, 0.95)
+                                    };
+                                    let sampled = g.sample_color_t(next_off);
+                                    if let Some(ni) = g.add_stop(next_off, sampled) {
+                                        *selected_color_stop = ni;
+                                        changed = true;
+                                    }
+                                }
+                                if ui
+                                    .add_enabled(
+                                        n > 2,
+                                        egui::Button::new(RichText::new("−").small()),
+                                    )
+                                    .on_hover_text("Remove selected color stop")
+                                    .clicked()
+                                    && g.remove_stop(idx)
+                                {
+                                    *selected_color_stop =
+                                        (*selected_color_stop).min(g.active_stop_count() - 1);
+                                    changed = true;
+                                }
+                            }
+                            ActiveGradientTrack::Opacity => {
+                                let n = g.active_opacity_stop_count();
+                                let idx = selected_op_stop.min(n.saturating_sub(1));
+                                ui.label(
+                                    RichText::new(format!("Opacity {}/{}:", idx + 1, n))
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                                let mut op_pct = (g.opacity_stops[idx].opacity * 100.0).round();
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut op_pct)
+                                            .range(0.0..=100.0)
+                                            .speed(1.0)
+                                            .suffix("%"),
+                                    )
+                                    .on_hover_text("Selected stop opacity")
+                                    .changed()
+                                {
+                                    g.opacity_stops[idx].opacity = (op_pct / 100.0).clamp(0.0, 1.0);
+                                    changed = true;
+                                }
+                                if ui
+                                    .add_enabled(
+                                        n < crate::doc::MAX_OPACITY_STOPS,
+                                        egui::Button::new(RichText::new("+").small()),
+                                    )
+                                    .on_hover_text("Add opacity stop")
+                                    .clicked()
+                                {
+                                    let cur = g.opacity_stop_at(idx);
+                                    let next_off = if idx + 1 < n {
+                                        (cur.offset + g.opacity_stop_at(idx + 1).offset) * 0.5
+                                    } else {
+                                        (cur.offset * 0.5).clamp(0.05, 0.95)
+                                    };
+                                    let sampled = g.sample_opacity_t(next_off);
+                                    if let Some(ni) = g.add_opacity_stop(next_off, sampled) {
+                                        selected_op_stop = ni;
+                                        changed = true;
+                                    }
+                                }
+                                if ui
+                                    .add_enabled(
+                                        n > 2,
+                                        egui::Button::new(RichText::new("−").small()),
+                                    )
+                                    .on_hover_text("Remove selected opacity stop")
+                                    .clicked()
+                                    && g.remove_opacity_stop(idx)
+                                {
+                                    selected_op_stop = selected_op_stop
+                                        .min(g.active_opacity_stop_count() - 1);
+                                    changed = true;
+                                }
+                            }
+                        }
+                    });
+                });
+        });
+
+    ctx.data_mut(|d| {
+        d.insert_temp(track_id, active_track);
+        d.insert_temp(op_sel_id, selected_op_stop);
+        if let Some(c) = dragging_color {
+            d.insert_temp(color_drag_id, c);
+        } else {
+            d.remove::<usize>(color_drag_id);
+        }
+        if let Some(o) = dragging_op {
+            d.insert_temp(op_drag_id, o);
+        } else {
+            d.remove::<usize>(op_drag_id);
+        }
+    });
+
+    (changed, keep_open)
 }
 
 #[cfg(test)]
