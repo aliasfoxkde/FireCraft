@@ -528,13 +528,8 @@ pub struct FireCraft {
     pub ctx: Context,
     /// Document I/O boundary; defaults to `FormatFileService` (real disk I/O).
     pub file_io: Box<dyn files::FileService>,
-    /// Canonical per-document sessions (each owns its `Document`, undo/redo history, and revision).
-    pub sessions: Vec<crate::session::DocumentSession>,
-    pub active_session: usize,
-    pub next_session_id: u64,
-    /// Most-recently-used document indices, newest first. The tab strip uses this to keep the
-    /// newest documents visible and fold the rest into the overflow menu.
-    pub doc_tab_history: Vec<usize>,
+    /// Sessions, tabs and the close/quit flow (see [`crate::state`]).
+    pub tabs: crate::state::TabState,
     pub theme_mode: ThemeMode,
     /// User-tweaked palette used when `theme_mode == ThemeMode::Custom`.
     pub custom_palette: Palette,
@@ -577,7 +572,6 @@ pub struct FireCraft {
     pub right_dock_zone: ToolsDockMode,
     pub right_dock_floating_pos: egui::Pos2,
     pub iconic_flyout_panel: Option<PanelId>,
-    pub floating_doc_tabs: Vec<usize>,
     pub show_bottom_inspector: bool,
     pub bottom_collapsed: bool,
     pub bottom_height: f32,
@@ -649,8 +643,6 @@ pub struct FireCraft {
     /// Brush and eraser settings (see [`crate::state`]).
     pub brush: crate::state::BrushState,
     pub grid_size: f32,
-    pub current_path: Option<PathBuf>,
-    pub recent_files: Vec<PathBuf>,
     pub show_new_dialog: bool,
     pub show_canvas_size_dialog: bool,
     pub show_image_size_dialog: bool,
@@ -680,19 +672,6 @@ pub struct FireCraft {
     pub show_commands_dialog: bool,
     pub show_about_dialog: bool,
     pub show_update_dialog: bool,
-    pub pending_close_tab: Option<usize>,
-    /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
-    /// close cannot invalidate the next target.
-    pub pending_close_tabs: Vec<usize>,
-    /// A tab close waiting on the Save As browser. Cleared if the browser is cancelled so an
-    /// unsaved document is never discarded by accident.
-    pub pending_close_after_save: Option<usize>,
-    /// The quit flow is waiting for one or more Save As choices before it can close the app.
-    pub pending_quit_after_save: bool,
-    pub show_quit_confirm: bool,
-    /// The user explicitly discarded unsaved work. The next OS close request must be honored
-    /// instead of being cancelled by the unsaved-work interceptor.
-    pub allow_close: bool,
     pub update_status: String,
     pub update_latest_version: Option<String>,
     pub update_release_url: Option<String>,
@@ -731,13 +710,7 @@ impl FireCraft {
         let mut app = Self {
             ctx: Context::default(),
             file_io: Box::new(files::FormatFileService),
-            sessions: vec![crate::session::DocumentSession::new(
-                crate::session::SessionId(1),
-                initial_doc,
-            )],
-            active_session: 0,
-            next_session_id: 2,
-            doc_tab_history: vec![0],
+            tabs: crate::state::TabState::with_document(initial_doc),
             theme_mode,
             custom_palette,
             palette,
@@ -775,7 +748,6 @@ impl FireCraft {
             right_dock_zone: ToolsDockMode::Right,
             right_dock_floating_pos: egui::pos2(860.0, 96.0),
             iconic_flyout_panel: None,
-            floating_doc_tabs: Vec::new(),
             show_bottom_inspector: true,
             bottom_collapsed: false,
             bottom_height: 142.0,
@@ -836,8 +808,6 @@ impl FireCraft {
             cursor_doc_pos: None,
             brush: crate::state::BrushState::default(),
             grid_size: 20.0,
-            current_path: None,
-            recent_files: Vec::new(),
             show_new_dialog: false,
             show_canvas_size_dialog: false,
             show_image_size_dialog: false,
@@ -865,12 +835,6 @@ impl FireCraft {
             show_commands_dialog: false,
             show_about_dialog: false,
             show_update_dialog: false,
-            pending_close_tab: None,
-            pending_close_tabs: Vec::new(),
-            pending_close_after_save: None,
-            pending_quit_after_save: false,
-            show_quit_confirm: false,
-            allow_close: false,
             update_status: format!("Current version: v{}", env!("CARGO_PKG_VERSION")),
             update_latest_version: None,
             update_release_url: Some(
@@ -1710,8 +1674,8 @@ impl FireCraft {
             || self.show_mcp_dialog
             || self.show_about_dialog
             || self.show_update_dialog
-            || self.show_quit_confirm
-            || self.pending_close_tab.is_some()
+            || self.tabs.show_quit_confirm
+            || self.tabs.pending_close_tab.is_some()
             || self.file_dialog.show
             || self.show_welcome
     }
@@ -2564,11 +2528,11 @@ impl FireCraft {
         self.set_api_access_enabled(false);
         let clear_res = crate::persistence::clear_stored_data();
         let sid = self.allocate_session_id();
-        self.sessions = vec![crate::session::DocumentSession::new(
+        self.tabs.sessions = vec![crate::session::DocumentSession::new(
             sid,
             crate::doc::Document::new(1920.0, 1080.0),
         )];
-        self.active_session = 0;
+        self.tabs.active_session = 0;
         self.selection.layer = 0;
         self.clear_selection();
         self.inspector.selected_style_idx = None;
@@ -4071,7 +4035,7 @@ impl FireCraft {
                     indices.push(s);
                 }
                 let layer = self.selection.layer;
-                let page = self.sessions[self.active_session].doc.page_mut();
+                let page = self.tabs.sessions[self.tabs.active_session].doc.page_mut();
                 for &idx in &indices {
                     if let Some(obj) = page
                         .layers
@@ -4086,7 +4050,7 @@ impl FireCraft {
                 if self.snap_to_guides || self.snap_to_objects {
                     let mut lo = Vec2::splat(f32::INFINITY);
                     let mut hi = Vec2::splat(f32::NEG_INFINITY);
-                    if let Some(l) = self.sessions[self.active_session]
+                    if let Some(l) = self.tabs.sessions[self.tabs.active_session]
                         .doc
                         .page()
                         .layers
@@ -4102,9 +4066,13 @@ impl FireCraft {
                         }
                     }
                     if lo.x.is_finite() && hi.x.is_finite() {
-                        let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
-                            .clamp(5.0, 16.0);
-                        let page_ref = self.sessions[self.active_session].doc.page();
+                        let tol = (8.0
+                            / self.tabs.sessions[self.tabs.active_session]
+                                .doc
+                                .zoom
+                                .max(0.25))
+                        .clamp(5.0, 16.0);
+                        let page_ref = self.tabs.sessions[self.tabs.active_session].doc.page();
                         let pw = page_ref.width;
                         let ph = page_ref.height;
                         let mut x_targets: Vec<f32> = vec![0.0, pw * 0.5, pw];
@@ -4543,17 +4511,19 @@ impl FireCraft {
     #[inline]
     pub fn session(&self) -> &crate::session::DocumentSession {
         let idx = self
+            .tabs
             .active_session
-            .min(self.sessions.len().saturating_sub(1));
-        &self.sessions[idx]
+            .min(self.tabs.sessions.len().saturating_sub(1));
+        &self.tabs.sessions[idx]
     }
 
     #[inline]
     pub fn session_mut(&mut self) -> &mut crate::session::DocumentSession {
         let idx = self
+            .tabs
             .active_session
-            .min(self.sessions.len().saturating_sub(1));
-        &mut self.sessions[idx]
+            .min(self.tabs.sessions.len().saturating_sub(1));
+        &mut self.tabs.sessions[idx]
     }
 
     #[inline]
@@ -4567,29 +4537,29 @@ impl FireCraft {
     }
 
     pub fn allocate_session_id(&mut self) -> crate::session::SessionId {
-        let id = crate::session::SessionId(self.next_session_id);
-        self.next_session_id = self.next_session_id.saturating_add(1);
+        let id = crate::session::SessionId(self.tabs.next_session_id);
+        self.tabs.next_session_id = self.tabs.next_session_id.saturating_add(1);
         id
     }
 
     pub fn swap_document_tabs(&mut self, a: usize, b: usize) {
-        if a == b || a >= self.sessions.len() || b >= self.sessions.len() {
+        if a == b || a >= self.tabs.sessions.len() || b >= self.tabs.sessions.len() {
             return;
         }
-        self.sessions.swap(a, b);
-        if self.active_session == a {
-            self.active_session = b;
-        } else if self.active_session == b {
-            self.active_session = a;
+        self.tabs.sessions.swap(a, b);
+        if self.tabs.active_session == a {
+            self.tabs.active_session = b;
+        } else if self.tabs.active_session == b {
+            self.tabs.active_session = a;
         }
-        for fi in &mut self.floating_doc_tabs {
+        for fi in &mut self.tabs.floating_doc_tabs {
             if *fi == a {
                 *fi = b;
             } else if *fi == b {
                 *fi = a;
             }
         }
-        for recent in &mut self.doc_tab_history {
+        for recent in &mut self.tabs.doc_tab_history {
             if *recent == a {
                 *recent = b;
             } else if *recent == b {
@@ -4601,22 +4571,24 @@ impl FireCraft {
     /// Move a document to the front of the tab MRU list. Missing or stale indices are ignored;
     /// `active_session` is always reinserted so an overflow strip can never hide every tab.
     pub fn touch_document_tab(&mut self, idx: usize) {
-        if idx >= self.sessions.len() {
+        if idx >= self.tabs.sessions.len() {
             return;
         }
-        self.doc_tab_history
-            .retain(|&i| i != idx && i < self.sessions.len());
-        self.doc_tab_history.insert(0, idx);
+        self.tabs
+            .doc_tab_history
+            .retain(|&i| i != idx && i < self.tabs.sessions.len());
+        self.tabs.doc_tab_history.insert(0, idx);
     }
 
     pub fn new_document_tab(&mut self, width: f32, height: f32) {
         let mut d = Document::new(width, height);
-        d.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        d.name = format!("Untitled-{}.fw.png", self.tabs.sessions.len() + 1);
         let id = self.allocate_session_id();
-        self.sessions
+        self.tabs
+            .sessions
             .push(crate::session::DocumentSession::new(id, d));
-        self.active_session = self.sessions.len() - 1;
-        self.touch_document_tab(self.active_session);
+        self.tabs.active_session = self.tabs.sessions.len() - 1;
+        self.touch_document_tab(self.tabs.active_session);
         self.selection.selected = None;
         self.selection.layer = 0;
         self.textures.clear();
@@ -4624,10 +4596,10 @@ impl FireCraft {
     }
 
     pub fn switch_document_tab(&mut self, idx: usize) {
-        if idx < self.sessions.len() {
-            self.active_session = idx;
+        if idx < self.tabs.sessions.len() {
+            self.tabs.active_session = idx;
             self.touch_document_tab(idx);
-            self.current_path = self.doc().file_path.clone();
+            self.tabs.current_path = self.doc().file_path.clone();
             self.selection.selected = None;
             self.selection.layer = 0;
             self.textures.clear();
@@ -4639,7 +4611,8 @@ impl FireCraft {
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        self.sessions
+        self.tabs
+            .sessions
             .iter()
             .any(super::session::DocumentSession::is_dirty)
     }
@@ -4715,19 +4688,20 @@ impl FireCraft {
         transparent: bool,
     ) {
         let mut doc = Document::new(width, height);
-        doc.name = format!("Untitled-{}.fw.png", self.sessions.len() + 1);
+        doc.name = format!("Untitled-{}.fw.png", self.tabs.sessions.len() + 1);
         doc.dpi = dpi;
         doc.page_mut().bg_color = bg_color;
         doc.page_mut().transparent_bg = transparent;
         let id = self.allocate_session_id();
-        self.sessions
+        self.tabs
+            .sessions
             .push(crate::session::DocumentSession::new(id, doc));
-        self.active_session = self.sessions.len() - 1;
-        self.touch_document_tab(self.active_session);
+        self.tabs.active_session = self.tabs.sessions.len() - 1;
+        self.touch_document_tab(self.tabs.active_session);
         self.selection.selected = None;
         self.selection.layer = 0;
         self.textures.clear();
-        self.current_path = None;
+        self.tabs.current_path = None;
         // Frame the new canvas to the window so a resized document is visible immediately.
         self.pending_fit = true;
         self.status = format!("New document: {width:.0} × {height:.0} px @ {dpi} dpi");
@@ -4736,10 +4710,10 @@ impl FireCraft {
     pub fn close_document(&mut self) {
         let id = self.allocate_session_id();
         let doc = Document::new(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
-        self.sessions = vec![crate::session::DocumentSession::new(id, doc)];
-        self.floating_doc_tabs.clear();
-        self.active_session = 0;
-        self.doc_tab_history = vec![0];
+        self.tabs.sessions = vec![crate::session::DocumentSession::new(id, doc)];
+        self.tabs.floating_doc_tabs.clear();
+        self.tabs.active_session = 0;
+        self.tabs.doc_tab_history = vec![0];
         self.selection.selected = None;
         self.selection.layer = 0;
         self.textures.clear();
@@ -4981,14 +4955,18 @@ impl FireCraft {
     pub fn save_all_documents(&mut self) {
         let mut saved = 0usize;
         let mut first_untitled: Option<usize> = None;
-        for idx in 0..self.sessions.len() {
-            if !self.sessions[idx].doc.dirty {
+        for idx in 0..self.tabs.sessions.len() {
+            if !self.tabs.sessions[idx].doc.dirty {
                 continue;
             }
-            if let Some(path) = self.sessions[idx].doc.file_path.clone() {
-                if self.file_io.save(&self.sessions[idx].doc, &path).is_ok() {
-                    self.sessions[idx].doc.dirty = false;
-                    if idx == self.active_session {
+            if let Some(path) = self.tabs.sessions[idx].doc.file_path.clone() {
+                if self
+                    .file_io
+                    .save(&self.tabs.sessions[idx].doc, &path)
+                    .is_ok()
+                {
+                    self.tabs.sessions[idx].doc.dirty = false;
+                    if idx == self.tabs.active_session {
                         self.doc_mut().dirty = false;
                     }
                     saved += 1;
@@ -5001,10 +4979,10 @@ impl FireCraft {
             self.switch_document_tab(idx);
             self.begin_file_dialog(FileMode::Save);
         }
-        let clean_count = self.sessions.iter().filter(|s| !s.is_dirty()).count();
+        let clean_count = self.tabs.sessions.iter().filter(|s| !s.is_dirty()).count();
         self.status = format!(
             "Saved {saved} document(s) ({clean_count}/{} open tabs clean)",
-            self.sessions.len()
+            self.tabs.sessions.len()
         );
     }
 
@@ -5262,10 +5240,10 @@ impl FireCraft {
     }
 
     pub fn create_template_document(&mut self, title: &str, w: f32, h: f32) {
-        if self.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc()) {
+        if self.tabs.sessions.len() == 1 && crate::persistence::is_untouched_blank_doc(self.doc()) {
             // Replace the single untouched blank tab in place so template
             // load does not leave a stray blank tab behind.
-            let session = &mut self.sessions[self.active_session];
+            let session = &mut self.tabs.sessions[self.tabs.active_session];
             session.doc = Document::new(w, h);
             session.undo.clear();
             session.redo.clear();
@@ -5318,6 +5296,7 @@ impl FireCraft {
         self.file_dialog.name = match mode {
             FileMode::Open | FileMode::Import => String::new(),
             FileMode::Save => self
+                .tabs
                 .current_path
                 .as_ref()
                 .and_then(|p| p.file_name())
@@ -5338,6 +5317,7 @@ impl FireCraft {
                     },
                 ),
             FileMode::Export => self
+                .tabs
                 .current_path
                 .as_ref()
                 .and_then(|p| p.file_name())
@@ -5347,6 +5327,7 @@ impl FireCraft {
                 ),
         };
         let dir = self
+            .tabs
             .current_path
             .as_ref()
             .and_then(|p| p.parent())
@@ -5598,12 +5579,12 @@ impl FireCraft {
         };
         if result.is_ok() {
             self.file_dialog.show = false;
-            if let Some(idx) = self.pending_close_after_save.take() {
+            if let Some(idx) = self.tabs.pending_close_after_save.take() {
                 self.close_document_tab(idx);
                 self.continue_pending_tab_closes();
             }
-            if self.pending_quit_after_save {
-                self.pending_quit_after_save = false;
+            if self.tabs.pending_quit_after_save {
+                self.tabs.pending_quit_after_save = false;
                 match self.save_all_and_quit_step() {
                     Ok(true) => {}
                     Ok(false) => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),

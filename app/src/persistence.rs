@@ -129,7 +129,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         return;
     }
     let (normalized, active) = normalized_documents(&snap.documents, snap.active_doc);
-    app.sessions = normalized
+    app.tabs.sessions = normalized
         .iter()
         .cloned()
         .map(|doc| {
@@ -137,10 +137,10 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
             crate::session::DocumentSession::new(id, doc)
         })
         .collect();
-    app.active_session = active;
-    app.floating_doc_tabs.clear();
-    app.doc_tab_history = std::iter::once(active)
-        .chain((0..app.sessions.len()).filter(|&i| i != active))
+    app.tabs.active_session = active;
+    app.tabs.floating_doc_tabs.clear();
+    app.tabs.doc_tab_history = std::iter::once(active)
+        .chain((0..app.tabs.sessions.len()).filter(|&i| i != active))
         .collect();
     app.pending_fit = true;
     app.selection.selected = None;
@@ -178,8 +178,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
     })
     .unwrap_or_default();
 
-    let docs: Vec<Document> = app.sessions.iter().map(|s| s.doc.clone()).collect();
-    let (documents, active_doc) = normalized_documents(&docs, app.active_session);
+    let docs: Vec<Document> = app.tabs.sessions.iter().map(|s| s.doc.clone()).collect();
+    let (documents, active_doc) = normalized_documents(&docs, app.tabs.active_session);
     let full_json = serde_json::to_string(&WorkspaceSnapshot {
         version: SNAPSHOT_VERSION,
         theme_mode: app.theme_mode,
@@ -245,7 +245,8 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
 }
 
 fn any_docs_dirty(app: &FireCraft) -> bool {
-    app.sessions
+    app.tabs
+        .sessions
         .iter()
         .any(super::session::DocumentSession::is_dirty)
 }
@@ -581,7 +582,7 @@ mod tests {
         assert!(restored.show_grid);
         assert_eq!(restored.panel_groups[0].tabs.len(), 2);
         assert_eq!(restored.panel_groups[0].active_tab, 1);
-        assert_eq!(restored.sessions.len(), app.sessions.len());
+        assert_eq!(restored.tabs.sessions.len(), app.tabs.sessions.len());
         assert_eq!(
             restored.shortcut_overrides.claim(rebound),
             Some(Some(verb)),
@@ -603,7 +604,7 @@ mod tests {
     fn oversized_documents_degrade_to_workspace_only() {
         let mut app = FireCraft::new(None);
         for _ in 0..300 {
-            app.sessions[0].doc.pages[0].layers[0]
+            app.tabs.sessions[0].doc.pages[0].layers[0]
                 .objects
                 .push(crate::doc::Obj::new(
                     crate::doc::Shape::Text {
@@ -688,8 +689,8 @@ mod tests {
         assert!(!app.show_grid);
         assert!(app.services.memory_entries.is_empty());
         assert!(!app.services.api_config.enabled);
-        assert_eq!(app.sessions.len(), 1);
-        assert_eq!(app.active_session, 0);
+        assert_eq!(app.tabs.sessions.len(), 1);
+        assert_eq!(app.tabs.active_session, 0);
     }
 
     #[test]
@@ -697,7 +698,7 @@ mod tests {
         let mut app = FireCraft::new(None);
         app.new_document_tab(1920.0, 1080.0);
         app.new_document_tab(1920.0, 1080.0);
-        assert_eq!(app.sessions.len(), 3);
+        assert_eq!(app.tabs.sessions.len(), 3);
 
         let (json, skipped) = serialize_snapshot(&app);
         assert!(!skipped);
@@ -717,8 +718,8 @@ mod tests {
 
         let mut restored = FireCraft::new(None);
         apply(&mut restored, &legacy_snap);
-        assert_eq!(restored.sessions.len(), 1);
-        assert_eq!(restored.active_session, 0);
+        assert_eq!(restored.tabs.sessions.len(), 1);
+        assert_eq!(restored.tabs.active_session, 0);
         assert_eq!(restored.doc().name, "Untitled-1.fw.png");
     }
 
@@ -727,17 +728,17 @@ mod tests {
         let mut app = FireCraft::new(None);
         app.create_template_document("Full_HD_1080p_Showcase", 1920.0, 1080.0);
         // Template replaces the single untouched blank tab instead of leaving 2 tabs.
-        assert_eq!(app.sessions.len(), 1);
+        assert_eq!(app.tabs.sessions.len(), 1);
         assert_eq!(app.doc().name, "Full_HD_1080p_Showcase.fw.png");
 
         // Adding a stray blank tab alongside real work prunes only the stray blank tab on restore.
         app.new_document_tab(1920.0, 1080.0);
-        assert_eq!(app.sessions.len(), 2);
+        assert_eq!(app.tabs.sessions.len(), 2);
         let (json, _) = serialize_snapshot(&app);
         let snap: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
         let mut restored = FireCraft::new(None);
         apply(&mut restored, &snap);
-        assert_eq!(restored.sessions.len(), 1);
+        assert_eq!(restored.tabs.sessions.len(), 1);
         assert_eq!(restored.doc().name, "Full_HD_1080p_Showcase.fw.png");
     }
 }

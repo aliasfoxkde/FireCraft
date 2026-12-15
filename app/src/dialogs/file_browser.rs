@@ -90,9 +90,9 @@ pub fn file_dialog(app: &mut FireCraft) {
         app.file_dialog.show = false;
         app.file_dialog.needs_position = true;
         // A cancelled Save As must not leave a tab close or quit waiting forever.
-        app.pending_close_after_save = None;
-        app.pending_close_tabs.clear();
-        app.pending_quit_after_save = false;
+        app.tabs.pending_close_after_save = None;
+        app.tabs.pending_close_tabs.clear();
+        app.tabs.pending_quit_after_save = false;
     }
 }
 
@@ -1270,9 +1270,9 @@ mod tests {
     fn escape_closes_file_dialog_and_clears_pending_close_state() {
         let mut app = app();
         app.file_dialog.show = true;
-        app.pending_close_after_save = Some(0);
-        app.pending_close_tabs.push(1);
-        app.pending_quit_after_save = true;
+        app.tabs.pending_close_after_save = Some(0);
+        app.tabs.pending_close_tabs.push(1);
+        app.tabs.pending_quit_after_save = true;
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -1291,9 +1291,9 @@ mod tests {
         let mut output = ctx.run_ui(input, |_| file_dialog(&mut app));
         output.textures_delta.clear();
         assert!(!app.file_dialog.show);
-        assert_eq!(app.pending_close_after_save, None);
-        assert!(app.pending_close_tabs.is_empty());
-        assert!(!app.pending_quit_after_save);
+        assert_eq!(app.tabs.pending_close_after_save, None);
+        assert!(app.tabs.pending_close_tabs.is_empty());
+        assert!(!app.tabs.pending_quit_after_save);
     }
 
     #[test]

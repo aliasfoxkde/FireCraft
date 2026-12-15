@@ -8,7 +8,7 @@ fn file_intent_saves_and_clears_dirty_state() {
     let outcome = app.run_file_intent(FileIntent::SaveAs(path.clone()));
     assert_eq!(outcome, FileOutcome::Saved(path.clone()));
     assert!(!app.doc().dirty);
-    assert_eq!(app.current_path, Some(path.clone()));
+    assert_eq!(app.tabs.current_path, Some(path.clone()));
     let _ = std::fs::remove_file(path);
 }
 

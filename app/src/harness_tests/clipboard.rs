@@ -258,17 +258,17 @@ fn floating_canvas_dispatches_child_viewport_keyboard_paste_to_its_document() {
     let docked_doc = floating_doc.clone();
     let id1 = harness.app.allocate_session_id();
     let id2 = harness.app.allocate_session_id();
-    harness.app.sessions = vec![
+    harness.app.tabs.sessions = vec![
         crate::session::DocumentSession::new(id1, floating_doc),
         crate::session::DocumentSession::new(id2, docked_doc),
     ];
-    harness.app.active_session = 1;
-    harness.app.floating_doc_tabs = vec![0];
+    harness.app.tabs.active_session = 1;
+    harness.app.tabs.floating_doc_tabs = vec![0];
     harness.app.select_all();
     harness.app.copy_selected();
     let copied = harness.app.clipboard_set.len();
-    let before = harness.app.sessions[0].doc.total_objects_on_page();
-    let docked_before = harness.app.sessions[1].doc.total_objects_on_page();
+    let before = harness.app.tabs.sessions[0].doc.total_objects_on_page();
+    let docked_before = harness.app.tabs.sessions[1].doc.total_objects_on_page();
 
     harness.frame_with_floating_viewport_events(
         0,
@@ -285,12 +285,12 @@ fn floating_canvas_dispatches_child_viewport_keyboard_paste_to_its_document() {
     );
 
     assert_eq!(
-        harness.app.sessions[0].doc.total_objects_on_page(),
+        harness.app.tabs.sessions[0].doc.total_objects_on_page(),
         before + copied,
         "Ctrl+V delivered to the detached viewport should paste into its document"
     );
     assert_eq!(
-        harness.app.sessions[1].doc.total_objects_on_page(),
+        harness.app.tabs.sessions[1].doc.total_objects_on_page(),
         docked_before,
         "detached viewport shortcuts must not edit the docked document"
     );
@@ -304,11 +304,11 @@ fn floating_canvas_pointer_edit_updates_its_document() {
     let mut harness = Harness::new();
     let floating_doc = harness.app.doc().clone();
     let id1 = harness.app.allocate_session_id();
-    harness.app.sessions = vec![crate::session::DocumentSession::new(id1, floating_doc)];
-    harness.app.active_session = 0;
-    harness.app.floating_doc_tabs = vec![0];
+    harness.app.tabs.sessions = vec![crate::session::DocumentSession::new(id1, floating_doc)];
+    harness.app.tabs.active_session = 0;
+    harness.app.tabs.floating_doc_tabs = vec![0];
     harness.app.tool = crate::app::Tool::Rectangle;
-    let before = harness.app.sessions[0].doc.total_objects_on_page();
+    let before = harness.app.tabs.sessions[0].doc.total_objects_on_page();
     let start = Pos2::new(320.0, 220.0);
     let end = Pos2::new(480.0, 340.0);
 
@@ -339,20 +339,20 @@ fn floating_canvas_pointer_edit_updates_its_document() {
     harness.frame_with_floating_viewport_events(0, Vec::new());
 
     assert_eq!(
-        harness.app.sessions[0].doc.total_objects_on_page(),
+        harness.app.tabs.sessions[0].doc.total_objects_on_page(),
         before + 1,
         "a shape created in the native floating canvas should update that document; status={:?}, active={}, app-doc={}, floating-doc={}",
         harness.app.status,
-        harness.app.active_session,
+        harness.app.tabs.active_session,
         harness.app.doc().total_objects_on_page(),
-        harness.app.sessions[0].doc.total_objects_on_page()
+        harness.app.tabs.sessions[0].doc.total_objects_on_page()
     );
 }
 
 #[test]
 fn embedded_floating_canvas_keeps_an_editable_canvas_in_the_workspace() {
     let mut floated = Harness::new();
-    floated.app.floating_doc_tabs.push(0);
+    floated.app.tabs.floating_doc_tabs.push(0);
     assert!(floated.ctx.embed_viewports());
     floated.frame(1360.0, 860.0, Vec::new());
     let window_id = egui::Id::NULL.with(("firecraft_embedded_canvas", 0));
@@ -360,7 +360,7 @@ fn embedded_floating_canvas_keeps_an_editable_canvas_in_the_workspace() {
         .expect("floating canvas should be represented by a visible in-app window")
         .rect();
 
-    let before = floated.app.sessions[0].doc.total_objects_on_page();
+    let before = floated.app.tabs.sessions[0].doc.total_objects_on_page();
     floated.app.tool = crate::app::Tool::Rectangle;
     let start = window_rect.center() - Vec2::new(60.0, 30.0);
     let end = window_rect.center() + Vec2::new(60.0, 30.0);
@@ -391,7 +391,7 @@ fn embedded_floating_canvas_keeps_an_editable_canvas_in_the_workspace() {
         ],
     );
     assert!(
-        floated.app.sessions[0].doc.total_objects_on_page() > before,
+        floated.app.tabs.sessions[0].doc.total_objects_on_page() > before,
         "dragging a shape in the embedded floating canvas should edit its document"
     );
     floated.frame(
@@ -409,7 +409,7 @@ fn embedded_floating_canvas_keeps_an_editable_canvas_in_the_workspace() {
         ],
     );
     assert_eq!(
-        floated.app.sessions[0].doc.total_objects_on_page(),
+        floated.app.tabs.sessions[0].doc.total_objects_on_page(),
         before,
         "undo in the embedded floating canvas should undo its edit"
     );
@@ -428,7 +428,7 @@ fn embedded_floating_canvas_keeps_an_editable_canvas_in_the_workspace() {
         ],
     );
     assert!(
-        floated.app.sessions[0].doc.total_objects_on_page() > before,
+        floated.app.tabs.sessions[0].doc.total_objects_on_page() > before,
         "redo in the embedded floating canvas should restore its edit"
     );
 }
@@ -440,12 +440,12 @@ fn embedded_floating_canvas_under_pointer_becomes_the_active_document() {
     let second = first.clone();
     let id1 = harness.app.allocate_session_id();
     let id2 = harness.app.allocate_session_id();
-    harness.app.sessions = vec![
+    harness.app.tabs.sessions = vec![
         crate::session::DocumentSession::new(id1, first),
         crate::session::DocumentSession::new(id2, second),
     ];
-    harness.app.active_session = 0;
-    harness.app.floating_doc_tabs = vec![0, 1];
+    harness.app.tabs.active_session = 0;
+    harness.app.tabs.floating_doc_tabs = vec![0, 1];
     harness.frame(1360.0, 860.0, Vec::new());
 
     let second_window = egui::Id::NULL.with(("firecraft_embedded_canvas", 1));
@@ -456,7 +456,7 @@ fn embedded_floating_canvas_under_pointer_becomes_the_active_document() {
     harness.frame(1360.0, 860.0, vec![egui::Event::PointerMoved(pointer)]);
 
     assert_eq!(
-        harness.app.active_session, 1,
+        harness.app.tabs.active_session, 1,
         "keyboard shortcuts should target the floating canvas under the pointer"
     );
 }
@@ -475,12 +475,12 @@ fn closing_floated_document_does_not_overwrite_the_next_document() {
     docked_doc.name = "Docked.fw.png".to_string();
     let id1 = harness.app.allocate_session_id();
     let id2 = harness.app.allocate_session_id();
-    harness.app.sessions = vec![
+    harness.app.tabs.sessions = vec![
         crate::session::DocumentSession::new(id1, floating_doc),
         crate::session::DocumentSession::new(id2, docked_doc),
     ];
-    harness.app.active_session = 1;
-    harness.app.floating_doc_tabs = vec![0];
+    harness.app.tabs.active_session = 1;
+    harness.app.tabs.floating_doc_tabs = vec![0];
 
     harness.frame_with_floating_viewport_events(
         0,
@@ -497,12 +497,12 @@ fn closing_floated_document_does_not_overwrite_the_next_document() {
     );
 
     assert_eq!(
-        harness.app.sessions.len(),
+        harness.app.tabs.sessions.len(),
         1,
         "Ctrl+W should close a clean floated document; status: {}",
         harness.app.status
     );
-    assert_eq!(harness.app.sessions[0].doc.name, "Docked.fw.png");
-    assert_eq!(harness.app.active_session, 0);
-    assert!(harness.app.floating_doc_tabs.is_empty());
+    assert_eq!(harness.app.tabs.sessions[0].doc.name, "Docked.fw.png");
+    assert_eq!(harness.app.tabs.active_session, 0);
+    assert!(harness.app.tabs.floating_doc_tabs.is_empty());
 }

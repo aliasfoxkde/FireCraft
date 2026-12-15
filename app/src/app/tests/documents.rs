@@ -14,10 +14,10 @@ fn switching_tabs_preserves_view_and_returns_canvas_focus() {
 fn discard_and_quit_arms_the_close_gate() {
     let mut app = DocumentFixture::new().rect().selected().build();
     app.doc_mut().dirty = true;
-    app.show_quit_confirm = true;
+    app.tabs.show_quit_confirm = true;
     assert!(app.should_intercept_close());
     app.confirm_discard_and_quit();
-    assert!(!app.show_quit_confirm);
+    assert!(!app.tabs.show_quit_confirm);
     assert!(!app.should_intercept_close());
 }
 
@@ -30,10 +30,10 @@ fn closing_an_earlier_tab_keeps_the_active_document() {
     app.doc_mut().name = "Second".to_string();
     app.doc_mut().dirty = true;
     app.request_close_document_tab(0);
-    assert_eq!(app.pending_close_tab, Some(0));
+    assert_eq!(app.tabs.pending_close_tab, Some(0));
     app.close_document_tab(0);
-    assert_eq!(app.sessions.len(), 1);
-    assert_eq!(app.active_session, 0);
+    assert_eq!(app.tabs.sessions.len(), 1);
+    assert_eq!(app.tabs.active_session, 0);
     assert_eq!(app.doc().name, "Second");
 }
 
@@ -44,9 +44,9 @@ fn tab_history_tracks_recent_switches_and_close_remaps() {
     app.new_document_tab(800.0, 600.0);
     app.switch_document_tab(0);
     app.switch_document_tab(1);
-    assert_eq!(&app.doc_tab_history[..3], &[1, 0, 2]);
+    assert_eq!(&app.tabs.doc_tab_history[..3], &[1, 0, 2]);
     app.close_document_tab(0);
-    assert_eq!(&app.doc_tab_history[..2], &[0, 1]);
+    assert_eq!(&app.tabs.doc_tab_history[..2], &[0, 1]);
 }
 
 #[test]
@@ -54,16 +54,16 @@ fn bulk_close_stops_for_dirty_tab_and_then_finishes() {
     let mut app = FireCraft::new(None);
     app.new_document_tab(800.0, 600.0);
     app.new_document_tab(800.0, 600.0);
-    app.sessions[1].doc.dirty = true;
+    app.tabs.sessions[1].doc.dirty = true;
     app.request_close_document_tabs(vec![0, 1, 2]);
-    assert_eq!(app.sessions.len(), 2);
-    assert_eq!(app.pending_close_tab, Some(1));
-    assert_eq!(app.pending_close_tabs, vec![0]);
+    assert_eq!(app.tabs.sessions.len(), 2);
+    assert_eq!(app.tabs.pending_close_tab, Some(1));
+    assert_eq!(app.tabs.pending_close_tabs, vec![0]);
     app.close_document_tab(1);
-    app.pending_close_tab = None;
+    app.tabs.pending_close_tab = None;
     app.continue_pending_tab_closes();
-    assert_eq!(app.sessions.len(), 1);
-    assert_eq!(app.active_session, 0);
+    assert_eq!(app.tabs.sessions.len(), 1);
+    assert_eq!(app.tabs.active_session, 0);
     assert!(!app.doc().dirty);
 }
 
@@ -74,12 +74,12 @@ fn multi_tab_and_demo_showcase() {
     assert!(app.doc().total_objects_on_page() >= 6);
 
     app.new_document_tab(1024.0, 768.0);
-    assert_eq!(app.sessions.len(), 2);
-    assert_eq!(app.active_session, 1);
+    assert_eq!(app.tabs.sessions.len(), 2);
+    assert_eq!(app.tabs.active_session, 1);
     assert_eq!(app.doc().page().width, 1024.0);
 
     app.switch_document_tab(0);
-    assert_eq!(app.active_session, 0);
+    assert_eq!(app.tabs.active_session, 0);
     assert!(app.doc().total_objects_on_page() >= 6);
 }
 
@@ -89,11 +89,11 @@ fn document_tabs_swap_keeps_active_doc() {
     app.doc_mut().name = "First".to_string();
     app.new_document_tab(800.0, 600.0);
     app.doc_mut().name = "Second".to_string();
-    assert_eq!(app.active_session, 1);
+    assert_eq!(app.tabs.active_session, 1);
     app.swap_document_tabs(0, 1);
-    assert_eq!(app.active_session, 0);
-    assert_eq!(app.sessions[0].doc.name, "Second");
-    assert_eq!(app.sessions[1].doc.name, "First");
+    assert_eq!(app.tabs.active_session, 0);
+    assert_eq!(app.tabs.sessions[0].doc.name, "Second");
+    assert_eq!(app.tabs.sessions[1].doc.name, "First");
 }
 
 #[test]

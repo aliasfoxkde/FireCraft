@@ -83,7 +83,7 @@ impl FireCraft {
                 Err(err) => FileOutcome::Failed(err),
             },
             FileIntent::SaveCurrent => {
-                if let Some(path) = self.current_path.clone() {
+                if let Some(path) = self.tabs.current_path.clone() {
                     match self.save_to(&path) {
                         Ok(()) => FileOutcome::Saved(path),
                         Err(err) => FileOutcome::Failed(err),
@@ -102,7 +102,7 @@ impl FireCraft {
                     self.request_close_active_tab();
                     FileOutcome::WaitingForCloseConfirmation
                 } else {
-                    self.close_document_tab(self.active_session);
+                    self.close_document_tab(self.tabs.active_session);
                     FileOutcome::Closed
                 }
             }
@@ -119,7 +119,7 @@ impl FireCraft {
     }
 
     pub fn save_current(&mut self) {
-        match self.current_path.clone() {
+        match self.tabs.current_path.clone() {
             Some(path) => {
                 if let Err(e) = self.save_to(&path) {
                     self.status = format!("Save failed: {e}");
@@ -132,16 +132,16 @@ impl FireCraft {
     pub fn save_to(&mut self, path: &Path) -> Result<(), String> {
         self.file_io.save(self.doc(), path)?;
         let pb = path.to_path_buf();
-        self.current_path = Some(pb.clone());
+        self.tabs.current_path = Some(pb.clone());
         self.doc_mut().file_path = Some(pb.clone());
         self.session_mut().mark_clean();
         if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
             self.doc_mut().name = name.to_string();
         }
-        if !self.recent_files.contains(&pb) {
-            self.recent_files.push(pb);
+        if !self.tabs.recent_files.contains(&pb) {
+            self.tabs.recent_files.push(pb);
             #[cfg(windows)]
-            crate::shell_windows::update_jump_list(&self.recent_files);
+            crate::shell_windows::update_jump_list(&self.tabs.recent_files);
         }
         self.status = format!("Saved {}", path.display());
         Ok(())
@@ -202,19 +202,20 @@ impl FireCraft {
             Ok(mut doc) => {
                 doc.file_path = Some(path.to_path_buf());
                 let id = self.allocate_session_id();
-                self.sessions
+                self.tabs
+                    .sessions
                     .push(crate::session::DocumentSession::new(id, doc));
-                self.active_session = self.sessions.len() - 1;
-                self.touch_document_tab(self.active_session);
+                self.tabs.active_session = self.tabs.sessions.len() - 1;
+                self.touch_document_tab(self.tabs.active_session);
                 self.selection.selected = None;
                 self.selection.layer = 0;
                 self.textures.clear();
                 let pb = path.to_path_buf();
-                self.current_path = Some(pb.clone());
-                if !self.recent_files.contains(&pb) {
-                    self.recent_files.push(pb);
+                self.tabs.current_path = Some(pb.clone());
+                if !self.tabs.recent_files.contains(&pb) {
+                    self.tabs.recent_files.push(pb);
                     #[cfg(windows)]
-                    crate::shell_windows::update_jump_list(&self.recent_files);
+                    crate::shell_windows::update_jump_list(&self.tabs.recent_files);
                 }
                 self.focus_canvas = true;
                 self.status = format!("Opened {}", path.display());
@@ -230,7 +231,7 @@ impl FireCraft {
     /// Reloads the active document from its saved `current_path` in-place without opening a
     /// duplicate tab.
     pub fn revert_active_document(&mut self) {
-        let Some(path) = self.current_path.clone() else {
+        let Some(path) = self.tabs.current_path.clone() else {
             self.status = "Document has not been saved yet".to_string();
             return;
         };
@@ -238,8 +239,8 @@ impl FireCraft {
             Ok(mut doc) => {
                 doc.file_path = Some(path.clone());
                 doc.dirty = false;
-                if self.active_session < self.sessions.len() {
-                    let s = &mut self.sessions[self.active_session];
+                if self.tabs.active_session < self.tabs.sessions.len() {
+                    let s = &mut self.tabs.sessions[self.tabs.active_session];
                     s.doc = doc;
                     s.undo.clear();
                     s.redo.clear();
@@ -284,14 +285,15 @@ impl FireCraft {
             FileMode::Open => {
                 imported.dirty = false;
                 let id = self.allocate_session_id();
-                self.sessions
+                self.tabs
+                    .sessions
                     .push(crate::session::DocumentSession::new(id, imported));
-                self.active_session = self.sessions.len() - 1;
-                self.touch_document_tab(self.active_session);
+                self.tabs.active_session = self.tabs.sessions.len() - 1;
+                self.touch_document_tab(self.tabs.active_session);
                 self.selection.selected = None;
                 self.selection.layer = 0;
                 self.textures.clear();
-                self.current_path = None;
+                self.tabs.current_path = None;
                 self.focus_canvas = true;
                 self.show_welcome = false;
                 self.status = format!("Opened {name}");
@@ -384,7 +386,7 @@ impl FireCraft {
             self.doc_mut().name = name.to_string();
             self.doc_mut().file_path = None;
             self.doc_mut().dirty = false;
-            self.current_path = None;
+            self.tabs.current_path = None;
             self.status = format!("Downloaded {name}");
         } else {
             self.status = format!("Exported {name}");
@@ -413,7 +415,7 @@ impl FireCraft {
     /// Saves every dirty document that already has a file path. Untitled documents cannot be
     /// saved without asking for a path, so they are reported rather than silently discarded.
     pub fn save_all_for_quit(&mut self) -> Result<(), String> {
-        for session in &mut self.sessions {
+        for session in &mut self.tabs.sessions {
             if !session.is_dirty() {
                 continue;
             }
@@ -426,16 +428,16 @@ impl FireCraft {
             self.file_io.save(&session.doc, &path)?;
             session.mark_clean();
         }
-        self.current_path = self.doc().file_path.clone();
+        self.tabs.current_path = self.doc().file_path.clone();
         Ok(())
     }
 
     pub fn request_quit(&mut self) {
         if self.has_unsaved_changes() {
-            self.show_quit_confirm = true;
-            self.allow_close = false;
+            self.tabs.show_quit_confirm = true;
+            self.tabs.allow_close = false;
         } else {
-            self.allow_close = true;
+            self.tabs.allow_close = true;
             self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
@@ -444,15 +446,15 @@ impl FireCraft {
     /// already answered by the user sets `allow_close`, so re-sending Close does not loop
     /// back into the same prompt just because the discarded documents are still marked dirty.
     pub fn should_intercept_close(&self) -> bool {
-        self.has_unsaved_changes() && !self.allow_close
+        self.has_unsaved_changes() && !self.tabs.allow_close
     }
 
     /// The user chose Discard & Quit. Keep the dirty flag only for diagnostics; arm the close
     /// gate so the viewport command is not cancelled on the next frame.
     pub fn confirm_discard_and_quit(&mut self) {
-        self.show_quit_confirm = false;
-        self.pending_quit_after_save = false;
-        self.allow_close = true;
+        self.tabs.show_quit_confirm = false;
+        self.tabs.pending_quit_after_save = false;
+        self.tabs.allow_close = true;
     }
 
     /// One step of the Save All & Quit flow. Returns `Ok(true)` when a Save As browser was opened
@@ -460,14 +462,15 @@ impl FireCraft {
     /// close. Untitled documents are never silently discarded.
     pub fn save_all_and_quit_step(&mut self) -> Result<bool, String> {
         let untitled = self
+            .tabs
             .sessions
             .iter()
             .position(|s| s.is_dirty() && s.doc.file_path.is_none());
         if let Some(idx) = untitled {
-            if idx != self.active_session {
+            if idx != self.tabs.active_session {
                 self.switch_document_tab(idx);
             }
-            self.pending_quit_after_save = true;
+            self.tabs.pending_quit_after_save = true;
             self.begin_file_dialog(FileMode::Save);
             return Ok(true);
         }
@@ -477,18 +480,19 @@ impl FireCraft {
 
     pub fn request_close_document_tab(&mut self, idx: usize) {
         let is_dirty = self
+            .tabs
             .sessions
             .get(idx)
             .is_some_and(super::super::session::DocumentSession::is_dirty);
         if is_dirty {
-            self.pending_close_tab = Some(idx);
+            self.tabs.pending_close_tab = Some(idx);
         } else {
             self.close_document_tab(idx);
         }
     }
 
     pub fn request_close_active_tab(&mut self) {
-        self.request_close_document_tab(self.active_session);
+        self.request_close_document_tab(self.tabs.active_session);
     }
 
     /// Close several tabs, one at a time. Clean tabs close immediately; dirty tabs stop the queue
@@ -496,31 +500,31 @@ impl FireCraft {
     /// Targets are de-duplicated and sorted descending so closing a later tab cannot shift an
     /// earlier target out from under the queue.
     pub fn request_close_document_tabs(&mut self, mut targets: Vec<usize>) {
-        targets.retain(|&i| i < self.sessions.len());
+        targets.retain(|&i| i < self.tabs.sessions.len());
         targets.sort_unstable_by(|a, b| b.cmp(a));
         targets.dedup();
-        self.pending_close_tabs = targets;
+        self.tabs.pending_close_tabs = targets;
         self.continue_pending_tab_closes();
     }
 
     /// Advance the bulk-close queue until it is empty or hits a dirty document. The dialog and the
     /// post-save trampoline call this again once the user resolves that document.
     pub fn continue_pending_tab_closes(&mut self) {
-        if self.pending_close_tab.is_some() {
+        if self.tabs.pending_close_tab.is_some() {
             return;
         }
-        while !self.pending_close_tabs.is_empty() {
-            let idx = self.pending_close_tabs.remove(0);
-            if idx >= self.sessions.len() {
+        while !self.tabs.pending_close_tabs.is_empty() {
+            let idx = self.tabs.pending_close_tabs.remove(0);
+            if idx >= self.tabs.sessions.len() {
                 continue;
             }
-            let dirty = if idx == self.active_session {
+            let dirty = if idx == self.tabs.active_session {
                 self.doc().dirty
             } else {
-                self.sessions[idx].doc.dirty
+                self.tabs.sessions[idx].doc.dirty
             };
             if dirty {
-                self.pending_close_tab = Some(idx);
+                self.tabs.pending_close_tab = Some(idx);
                 return;
             }
             self.close_document_tab(idx);
@@ -528,36 +532,36 @@ impl FireCraft {
     }
 
     pub fn close_document_tab(&mut self, idx: usize) {
-        if self.sessions.len() <= 1 {
+        if self.tabs.sessions.len() <= 1 {
             self.close_document();
             return;
         }
-        if idx >= self.sessions.len() {
+        if idx >= self.tabs.sessions.len() {
             return;
         }
-        let closing_active = idx == self.active_session;
-        let closing_before_active = idx < self.active_session;
-        self.sessions.remove(idx);
-        self.floating_doc_tabs.retain(|&i| i != idx);
-        for i in &mut self.floating_doc_tabs {
+        let closing_active = idx == self.tabs.active_session;
+        let closing_before_active = idx < self.tabs.active_session;
+        self.tabs.sessions.remove(idx);
+        self.tabs.floating_doc_tabs.retain(|&i| i != idx);
+        for i in &mut self.tabs.floating_doc_tabs {
             if *i > idx {
                 *i -= 1;
             }
         }
-        self.doc_tab_history.retain(|&i| i != idx);
-        for recent in &mut self.doc_tab_history {
+        self.tabs.doc_tab_history.retain(|&i| i != idx);
+        for recent in &mut self.tabs.doc_tab_history {
             if *recent > idx {
                 *recent -= 1;
             }
         }
         if closing_active {
-            self.active_session = self.active_session.min(self.sessions.len() - 1);
+            self.tabs.active_session = self.tabs.active_session.min(self.tabs.sessions.len() - 1);
         } else if closing_before_active {
-            self.active_session = self.active_session.saturating_sub(1);
+            self.tabs.active_session = self.tabs.active_session.saturating_sub(1);
         }
-        self.active_session = self.active_session.min(self.sessions.len() - 1);
-        self.touch_document_tab(self.active_session);
-        self.current_path = self.doc().file_path.clone();
+        self.tabs.active_session = self.tabs.active_session.min(self.tabs.sessions.len() - 1);
+        self.touch_document_tab(self.tabs.active_session);
+        self.tabs.current_path = self.doc().file_path.clone();
         self.selection.selected = None;
         self.selection.set.clear();
         self.selection.layer = 0;
@@ -645,7 +649,7 @@ mod tests {
             FileOutcome::Opened
         );
         assert_eq!(app.doc().width, 64.0);
-        assert_eq!(app.current_path.as_deref(), Some(path.as_path()));
+        assert_eq!(app.tabs.current_path.as_deref(), Some(path.as_path()));
 
         app.doc_mut().dirty = true;
         assert_eq!(
@@ -665,7 +669,7 @@ mod tests {
             .expect("browser Open should decode the chosen SVG");
         assert_eq!(app.doc().name, "browser-scene.svg");
         assert_eq!(app.doc().page().layers[0].objects.len(), 1);
-        assert!(app.current_path.is_none());
+        assert!(app.tabs.current_path.is_none());
         assert!(app.doc().file_path.is_none());
         assert!(!app.doc().dirty);
 
@@ -673,7 +677,7 @@ mod tests {
             .expect("browser Import should place the chosen SVG");
         assert_eq!(app.doc().page().layers[0].objects.len(), 2);
         assert!(app.selection.selected.is_some());
-        assert!(app.current_path.is_none());
+        assert!(app.tabs.current_path.is_none());
     }
 
     #[test]
@@ -706,8 +710,8 @@ mod tests {
         let outcome = app.run_file_intent(FileIntent::SaveAs(path.clone()));
         assert_eq!(outcome, FileOutcome::Saved(path.clone()));
         assert!(!app.doc().dirty);
-        assert_eq!(app.current_path.as_deref(), Some(path.as_path()));
-        assert!(app.recent_files.contains(&path));
+        assert_eq!(app.tabs.current_path.as_deref(), Some(path.as_path()));
+        assert!(app.tabs.recent_files.contains(&path));
         let bytes = std::fs::read(&path).unwrap();
         assert!(bytes.starts_with(b"\x89PNG"));
         std::fs::remove_file(&path).ok();
@@ -784,7 +788,7 @@ mod tests {
             other => panic!("expected failure, got {other:?}"),
         }
         assert!(app.doc().dirty);
-        assert!(app.current_path.is_none());
+        assert!(app.tabs.current_path.is_none());
     }
 
     #[test]
@@ -827,8 +831,8 @@ mod tests {
             app.run_file_intent(FileIntent::Quit),
             FileOutcome::WaitingForQuitConfirmation
         );
-        assert!(app.show_quit_confirm);
-        assert!(!app.allow_close);
+        assert!(app.tabs.show_quit_confirm);
+        assert!(!app.tabs.allow_close);
     }
 
     #[test]
@@ -858,19 +862,19 @@ mod tests {
 
         let id1 = app.allocate_session_id();
         let id2 = app.allocate_session_id();
-        app.sessions = vec![
+        app.tabs.sessions = vec![
             crate::session::DocumentSession::new(id1, named),
             crate::session::DocumentSession::new(id2, untitled.clone()),
         ];
-        app.active_session = 0;
-        app.current_path = Some(named_path.clone());
+        app.tabs.active_session = 0;
+        app.tabs.current_path = Some(named_path.clone());
 
         assert_eq!(app.save_all_and_quit_step(), Ok(true));
         assert_eq!(
-            app.active_session, 1,
+            app.tabs.active_session, 1,
             "Save As should target the untitled tab"
         );
-        assert!(app.pending_quit_after_save);
+        assert!(app.tabs.pending_quit_after_save);
         assert!(app.file_dialog.show);
         assert_eq!(app.file_dialog.mode, FileMode::Save);
 
@@ -880,13 +884,16 @@ mod tests {
 
         let untitled_path = PathBuf::from("/fake/untitled.fire");
         assert!(!app.file_dialog.show);
-        assert!(!app.pending_quit_after_save);
+        assert!(!app.tabs.pending_quit_after_save);
         assert!(
             !app.should_intercept_close(),
             "all dirty documents must be saved before quit"
         );
-        assert!(app.sessions.iter().all(|s| !s.is_dirty()));
-        assert_eq!(app.current_path.as_deref(), Some(untitled_path.as_path()));
+        assert!(app.tabs.sessions.iter().all(|s| !s.is_dirty()));
+        assert_eq!(
+            app.tabs.current_path.as_deref(),
+            Some(untitled_path.as_path())
+        );
         assert_eq!(
             fake.saved.borrow().as_slice(),
             &[untitled_path, named_path],

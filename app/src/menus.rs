@@ -786,14 +786,14 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.begin_file_dialog(FileMode::Open);
     }
     ui.menu_button("Open Recent", |ui| {
-        if app.recent_files.is_empty() {
+        if app.tabs.recent_files.is_empty() {
             ui.label(
                 egui::RichText::new("(No recent files)")
                     .small()
                     .color(p.text_dim),
             );
         } else {
-            let recents = app.recent_files.clone();
+            let recents = app.tabs.recent_files.clone();
             for path in recents.into_iter().take(8) {
                 let label = path.file_name().map_or_else(
                     || path.display().to_string(),
@@ -814,8 +814,8 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Close", "Ctrl+W") {
         app.request_close_active_tab();
     }
-    if nav.row(ui, p, app.sessions.len() > 1, "Close All", "") {
-        let all: Vec<usize> = (0..app.sessions.len()).collect();
+    if nav.row(ui, p, app.tabs.sessions.len() > 1, "Close All", "") {
+        let all: Vec<usize> = (0..app.tabs.sessions.len()).collect();
         app.request_close_document_tabs(all);
     }
     ui.separator();
@@ -826,14 +826,14 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.begin_file_dialog(FileMode::Save);
     }
     if nav.row(ui, p, true, "Save a Copy…", "") {
-        let prev_path = app.current_path.clone();
+        let prev_path = app.tabs.current_path.clone();
         app.begin_file_dialog(FileMode::Export);
-        app.current_path = prev_path;
+        app.tabs.current_path = prev_path;
     }
     if nav.row(ui, p, true, "Save All", "") {
         app.save_all_documents();
     }
-    if nav.row(ui, p, app.current_path.is_some(), "Revert", "") {
+    if nav.row(ui, p, app.tabs.current_path.is_some(), "Revert", "") {
         app.revert_active_document();
     }
     ui.separator();

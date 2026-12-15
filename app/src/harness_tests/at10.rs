@@ -1441,15 +1441,22 @@ fn at10_panel_visibility_toggles() {
 fn at10_document_tabs_open_switch_and_close() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    let before = harness.app.sessions.len();
+    let before = harness.app.tabs.sessions.len();
     harness.app.new_document_tab(320.0, 240.0);
-    assert_eq!(harness.app.sessions.len(), before + 1);
-    let added = harness.app.active_session;
+    assert_eq!(harness.app.tabs.sessions.len(), before + 1);
+    let added = harness.app.tabs.active_session;
     assert_eq!(harness.app.doc().page().width, 320.0);
     harness.app.switch_document_tab(0);
-    assert_eq!(harness.app.active_session, 0, "switching activates the tab");
+    assert_eq!(
+        harness.app.tabs.active_session, 0,
+        "switching activates the tab"
+    );
     harness.app.close_document_tab(added);
-    assert_eq!(harness.app.sessions.len(), before, "closing drops the tab");
+    assert_eq!(
+        harness.app.tabs.sessions.len(),
+        before,
+        "closing drops the tab"
+    );
 }
 
 #[test]
@@ -1630,14 +1637,14 @@ fn at10_closing_a_dirty_tab_prompts_before_discarding() {
         Pos2::new(620.0, 420.0),
     );
     assert!(harness.app.has_unsaved_changes());
-    let active = harness.app.active_session;
+    let active = harness.app.tabs.active_session;
     harness.app.request_close_active_tab();
     assert_eq!(
-        harness.app.pending_close_tab,
+        harness.app.tabs.pending_close_tab,
         Some(active),
         "a dirty tab waits for Save / Don't Save / Cancel"
     );
-    harness.app.pending_close_tab = None;
+    harness.app.tabs.pending_close_tab = None;
 }
 
 #[test]
@@ -1651,13 +1658,13 @@ fn at10_quit_confirm_guards_unsaved_changes() {
     );
     harness.app.request_quit();
     assert!(
-        harness.app.show_quit_confirm,
+        harness.app.tabs.show_quit_confirm,
         "unsaved work must prompt before quitting"
     );
-    assert!(!harness.app.allow_close);
+    assert!(!harness.app.tabs.allow_close);
     harness.app.confirm_discard_and_quit();
-    assert!(!harness.app.show_quit_confirm);
-    assert!(harness.app.allow_close, "discarding arms the close");
+    assert!(!harness.app.tabs.show_quit_confirm);
+    assert!(harness.app.tabs.allow_close, "discarding arms the close");
 }
 
 #[test]

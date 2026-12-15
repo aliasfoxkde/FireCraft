@@ -249,7 +249,7 @@ fn main() {
                 }
                 Some("quit-confirm") => {
                     fc.show_welcome = false;
-                    fc.show_quit_confirm = true;
+                    fc.tabs.show_quit_confirm = true;
                 }
                 Some("ai-settings") => {
                     fc.show_welcome = false;
@@ -277,7 +277,7 @@ fn main() {
                 Some("unsaved-changes") => {
                     fc.show_welcome = false;
                     fc.doc_mut().dirty = true;
-                    fc.pending_close_tab = Some(0);
+                    fc.tabs.pending_close_tab = Some(0);
                 }
                 other => {
                     if let Some(s) = other {

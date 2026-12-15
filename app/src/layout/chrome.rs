@@ -40,9 +40,9 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
             // Row 1: Unified sculpted CS6 Document Tabs (middle-click or embedded '×' closes the tab)
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-                let doc_count = app.sessions.len();
+                let doc_count = app.tabs.sessions.len();
                 let non_floating: Vec<usize> = (0..doc_count)
-                    .filter(|i| !app.floating_doc_tabs.contains(i))
+                    .filter(|i| !app.tabs.floating_doc_tabs.contains(i))
                     .collect();
                 let mut switch_to = None;
                 let mut close_idx = None;
@@ -81,7 +81,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 if wheel_delta.abs() > 0.5 {
                     let pos = non_floating
                         .iter()
-                        .position(|&i| i == app.active_session)
+                        .position(|&i| i == app.tabs.active_session)
                         .unwrap_or(0);
                     let step = if wheel_delta > 0.0 { -1 } else { 1 };
                     let next = (pos as isize + step).rem_euclid(non_floating.len() as isize) as usize;
@@ -92,7 +92,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 // the most recent others, shrink padding, and fold the remainder into the … menu.
                 let controls_reserve = 26.0
                     + 26.0
-                    + if app.floating_doc_tabs.is_empty() { 0.0 } else { 82.0 }
+                    + if app.tabs.floating_doc_tabs.is_empty() { 0.0 } else { 82.0 }
                     + 8.0;
                 let tab_area = (ui.available_width() - controls_reserve).max(64.0);
                 let full_capacity = ((tab_area + 2.0) / 60.0).floor().max(1.0) as usize;
@@ -102,17 +102,17 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     full_capacity
                 };
                 let mut visible_docs: Vec<usize> = Vec::new();
-                if !app.floating_doc_tabs.contains(&app.active_session)
-                    && app.active_session < doc_count
+                if !app.tabs.floating_doc_tabs.contains(&app.tabs.active_session)
+                    && app.tabs.active_session < doc_count
                 {
-                    visible_docs.push(app.active_session);
+                    visible_docs.push(app.tabs.active_session);
                 }
-                for &idx in &app.doc_tab_history {
+                for &idx in &app.tabs.doc_tab_history {
                     if visible_docs.len() >= max_tabs {
                         break;
                     }
                     if idx < doc_count
-                        && !app.floating_doc_tabs.contains(&idx)
+                        && !app.tabs.floating_doc_tabs.contains(&idx)
                         && !visible_docs.contains(&idx)
                     {
                         visible_docs.push(idx);
@@ -134,8 +134,8 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     .clamp(58.0, 210.0);
 
                 for i in visible_docs {
-                    let is_active = i == app.active_session;
-                    let session = &app.sessions[i];
+                    let is_active = i == app.tabs.active_session;
+                    let session = &app.tabs.sessions[i];
                     let _tab_id = ui.make_persistent_id(("doc_tab", session.id.0));
                     let name = if session.is_dirty() {
                         format!("*{}", session.doc.name)
@@ -358,7 +358,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             .max_height(320.0)
                             .show(ui, |ui| {
                                 for &idx in &non_floating {
-                                    let doc = &app.sessions[idx].doc;
+                                    let doc = &app.tabs.sessions[idx].doc;
                                     let label = format!(
                                         "{}{}",
                                         if doc.dirty { "*" } else { "" },
@@ -366,7 +366,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                                     );
                                     if ui
                                         .selectable_label(
-                                            idx == app.active_session,
+                                            idx == app.tabs.active_session,
                                             format!("{label}  [{}]", idx + 1),
                                         )
                                         .clicked()
@@ -392,8 +392,8 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.new_document_tab(constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT);
                 }
-                if !app.sessions.is_empty()
-                    && !app.floating_doc_tabs.contains(&app.active_session)
+                if !app.tabs.sessions.is_empty()
+                    && !app.tabs.floating_doc_tabs.contains(&app.tabs.active_session)
                     && ui
                         .small_button("⧉")
                         .on_hover_text(if ui.ctx().embed_viewports() {
@@ -403,15 +403,15 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                         })
                         .clicked()
                 {
-                    float_idx = Some(app.active_session);
+                    float_idx = Some(app.tabs.active_session);
                 }
-                if !app.floating_doc_tabs.is_empty()
+                if !app.tabs.floating_doc_tabs.is_empty()
                     && ui
-                        .small_button(format!("Dock All ({})", app.floating_doc_tabs.len()))
+                        .small_button(format!("Dock All ({})", app.tabs.floating_doc_tabs.len()))
                         .on_hover_text("Dock all floating canvas windows back into the workspace")
                         .clicked()
                 {
-                    app.floating_doc_tabs.clear();
+                    app.tabs.floating_doc_tabs.clear();
                 }
                 if let Some((drag_i, _drag_r, ptr)) = dragging_tab {
                     for &(other_i, other_r, _) in &tab_rects {
@@ -428,15 +428,15 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                     app.swap_document_tabs(a, b);
                 }
                 if let Some(fi) = float_idx
-                    && !app.floating_doc_tabs.contains(&fi)
+                    && !app.tabs.floating_doc_tabs.contains(&fi)
                 {
-                    app.floating_doc_tabs.push(fi);
+                    app.tabs.floating_doc_tabs.push(fi);
                     app.status = if ui.ctx().embed_viewports() {
-                        format!("Opened {} in a movable workspace window", app.sessions[fi].doc.name)
+                        format!("Opened {} in a movable workspace window", app.tabs.sessions[fi].doc.name)
                     } else {
                         format!(
                             "Floated {} to a movable OS window (drag to any monitor)",
-                            app.sessions[fi].doc.name
+                            app.tabs.sessions[fi].doc.name
                         )
                     };
                 }

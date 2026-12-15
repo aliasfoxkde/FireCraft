@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn app_workflow_auto_shapes_effects_and_undo() {
     let mut app = FireCraft::new(None);
-    assert_eq!(app.sessions.len(), 1);
+    assert_eq!(app.tabs.sessions.len(), 1);
     assert_eq!(app.doc().symbols.len(), 1);
 
     app.insert_auto_shape(AutoShapeKind::Star);

@@ -143,9 +143,9 @@ fn v1_audit_all_99_features_exercise_and_render_cleanly() {
     harness.frame(1280.0, 800.0, Vec::new());
     harness.app.show_update_dialog = false;
 
-    harness.app.show_quit_confirm = true;
+    harness.app.tabs.show_quit_confirm = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_quit_confirm = false;
+    harness.app.tabs.show_quit_confirm = false;
 
     // 5. Chrome & Compact Viewport (960x640)
     harness.frame(960.0, 640.0, Vec::new());

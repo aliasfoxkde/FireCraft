@@ -362,3 +362,41 @@ pub struct SelectionState {
     pub extra_layers: Vec<(usize, usize)>,
     pub layer: usize,
 }
+
+/// Open document sessions, tab history and the close/quit flow.
+#[derive(Default)]
+pub struct TabState {
+    pub sessions: Vec<crate::session::DocumentSession>,
+    pub active_session: usize,
+    pub next_session_id: u64,
+    /// Most-recently-used document indices, newest first.
+    pub doc_tab_history: Vec<usize>,
+    pub floating_doc_tabs: Vec<usize>,
+    pub current_path: Option<std::path::PathBuf>,
+    pub recent_files: Vec<std::path::PathBuf>,
+    pub pending_close_tab: Option<usize>,
+    /// Remaining tabs in a multi-tab close, already ordered highest index first.
+    pub pending_close_tabs: Vec<usize>,
+    /// A tab close waiting on the Save As browser.
+    pub pending_close_after_save: Option<usize>,
+    /// The quit flow is waiting for one or more Save As choices.
+    pub pending_quit_after_save: bool,
+    pub show_quit_confirm: bool,
+    /// The user explicitly discarded unsaved work; honor the next close request.
+    pub allow_close: bool,
+}
+
+impl TabState {
+    /// Starts the tab list with one session holding `document`.
+    pub fn with_document(document: crate::doc::Document) -> Self {
+        Self {
+            sessions: vec![crate::session::DocumentSession::new(
+                crate::session::SessionId(1),
+                document,
+            )],
+            next_session_id: 2,
+            doc_tab_history: vec![0],
+            ..Self::default()
+        }
+    }
+}

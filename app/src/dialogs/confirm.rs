@@ -5,14 +5,16 @@ use eframe::egui::{self, Key, RichText, Vec2};
 /// Per-tab close confirmation. The window is deliberately not fixed-height: the old 145 px
 /// fixed size clipped the entire action row, which made Save / Don't Save / Cancel appear dead.
 pub fn unsaved_changes_dialog(app: &mut FireCraft) {
-    let Some(idx) = app.pending_close_tab else {
+    let Some(idx) = app.tabs.pending_close_tab else {
         return;
     };
     let doc_name = app
+        .tabs
         .sessions
         .get(idx)
         .map_or_else(|| "Untitled".to_string(), |s| s.doc.name.clone());
     let has_path = app
+        .tabs
         .sessions
         .get(idx)
         .is_some_and(|s| s.doc.file_path.is_some());
@@ -59,33 +61,33 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
                 ],
             ) {
                 Some(0) => {
-                    if idx != app.active_session {
+                    if idx != app.tabs.active_session {
                         app.switch_document_tab(idx);
                     }
-                    if app.current_path.is_some() {
+                    if app.tabs.current_path.is_some() {
                         app.save_current();
                         if !app.doc().dirty {
                             app.close_document_tab(idx);
                         }
-                        app.pending_close_tab = None;
+                        app.tabs.pending_close_tab = None;
                         app.continue_pending_tab_closes();
                     } else {
                         // Keep the request alive while the Save As browser is open.
-                        app.pending_close_after_save = Some(idx);
-                        app.pending_close_tab = None;
+                        app.tabs.pending_close_after_save = Some(idx);
+                        app.tabs.pending_close_tab = None;
                         app.begin_file_dialog(FileMode::Save);
                     }
                     close_now = true;
                 }
                 Some(1) => {
                     app.close_document_tab(idx);
-                    app.pending_close_tab = None;
+                    app.tabs.pending_close_tab = None;
                     close_now = true;
                     app.continue_pending_tab_closes();
                 }
                 Some(2) => {
-                    app.pending_close_tab = None;
-                    app.pending_close_tabs.clear();
+                    app.tabs.pending_close_tab = None;
+                    app.tabs.pending_close_tabs.clear();
                     close_now = true;
                 }
                 _ => {}
@@ -94,21 +96,22 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
     if !open {
         // Dismissing the dialog with its window close button cancels the whole bulk-close queue,
         // not just the tab currently being asked about.
-        app.pending_close_tab = None;
-        app.pending_close_tabs.clear();
+        app.tabs.pending_close_tab = None;
+        app.tabs.pending_close_tabs.clear();
     } else if close_now {
-        app.pending_close_tab = None;
+        app.tabs.pending_close_tab = None;
     }
 }
 
 /// Session-close confirmation. Buttons are visible, clickable, and never discard an untitled
 /// document silently: Save All walks through Save As dialogs one document at a time.
 pub fn quit_confirm_dialog(app: &mut FireCraft) {
-    if !app.show_quit_confirm {
+    if !app.tabs.show_quit_confirm {
         return;
     }
     let p = app.palette;
     let dirty = app
+        .tabs
         .sessions
         .iter()
         .filter(|s| s.is_dirty())
@@ -171,7 +174,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                 ],
             ) {
                 Some(0) => {
-                    app.show_quit_confirm = false;
+                    app.tabs.show_quit_confirm = false;
                     match app.save_all_and_quit_step() {
                         Ok(true) => {}
                         Ok(false) => close = true,
@@ -183,8 +186,8 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
                     close = true;
                 }
                 Some(2) => {
-                    app.show_quit_confirm = false;
-                    app.pending_quit_after_save = false;
+                    app.tabs.show_quit_confirm = false;
+                    app.tabs.pending_quit_after_save = false;
                 }
                 _ => {}
             }
@@ -192,11 +195,11 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
     if close {
         // The user already made the close decision; do not let the unsaved-work interceptor
         // cancel the command on the next frame.
-        app.allow_close = true;
+        app.tabs.allow_close = true;
         app.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
     if !open {
-        app.show_quit_confirm = false;
-        app.pending_quit_after_save = false;
+        app.tabs.show_quit_confirm = false;
+        app.tabs.pending_quit_after_save = false;
     }
 }

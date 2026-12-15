@@ -864,8 +864,9 @@ mod tests {
         let (red_before, blue_before) = {
             let ctx = &app.ctx;
             let cache = &mut app.textures;
-            let objects =
-                &app.sessions[app.active_session].doc.page().layers[app.selection.layer].objects;
+            let objects = &app.tabs.sessions[app.tabs.active_session].doc.page().layers
+                [app.selection.layer]
+                .objects;
             let Shape::Bitmap {
                 pixels: red,
                 size: red_size,
@@ -896,8 +897,9 @@ mod tests {
         {
             let ctx = &app.ctx;
             let cache = &mut app.textures;
-            let objects =
-                &app.sessions[app.active_session].doc.page().layers[app.selection.layer].objects;
+            let objects = &app.tabs.sessions[app.tabs.active_session].doc.page().layers
+                [app.selection.layer]
+                .objects;
             let Shape::Bitmap {
                 pixels: blue,
                 size: blue_size,

@@ -326,11 +326,11 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_mcp_dialog = false;
         app.show_about_dialog = false;
         app.show_update_dialog = false;
-        app.show_quit_confirm = false;
-        app.pending_close_tab = None;
-        app.pending_close_after_save = None;
-        app.pending_close_tabs.clear();
-        app.pending_quit_after_save = false;
+        app.tabs.show_quit_confirm = false;
+        app.tabs.pending_close_tab = None;
+        app.tabs.pending_close_after_save = None;
+        app.tabs.pending_close_tabs.clear();
+        app.tabs.pending_quit_after_save = false;
         app.file_dialog.show = false;
         app.show_welcome = false;
         if !closed_popup {
