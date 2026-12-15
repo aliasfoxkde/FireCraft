@@ -6,7 +6,7 @@
 > for what exists; [decision 0075](../decisions/0075-release-scope-mvp.md)
 > is the release-scope authority.
 >
-> Authority: [RELEASE-ENGINEERING-PLAN.md](../RELEASE-ENGINEERING-PLAN.md).
+> Authority: [RELEASE-ENGINEERING-PLAN.md](../archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md).
 > Execution ledger: [EXECUTION-BOARD.md](EXECUTION-BOARD.md) — one atomic row
 > per unit of work, with the evidence and the blockers for each.
 >

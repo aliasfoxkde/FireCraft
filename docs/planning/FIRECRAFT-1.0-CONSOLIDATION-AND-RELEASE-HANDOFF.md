@@ -4,8 +4,8 @@
 > **Status:** proposed plan; no implementation status is implied by this document.
 > **Canonical repository:** https://github.com/aliasfoxkde/FireCraft
 > **Primary branch:** `main`
-> **Companion strategy:** [Post-MVP Product and Engineering Roadmap](../POST-MVP-ROADMAP.md)
-> **Existing authorities:** [AGENTS.md](../../AGENTS.md), [TASKS.md](../TASKS.md), [NEXT.md](../NEXT.md), [HANDOFF.md](../HANDOFF.md), [CS6-PARITY.md](../CS6-PARITY.md), [FEATURES.md](../FEATURES.md), [PROGRESS.md](../PROGRESS.md), [PRODUCTION-READINESS-PLAN.md](../PRODUCTION-READINESS-PLAN.md), [POST-MVP-AGENT-HANDOFF.md](../POST-MVP-AGENT-HANDOFF.md), and [MARKETING-SITE-ROADMAP.md](../MARKETING-SITE-ROADMAP.md).
+> **Companion strategy:** [Post-MVP Product and Engineering Roadmap](../archive/legacy-plans/POST-MVP-ROADMAP.md)
+> **Existing authorities:** [AGENTS.md](../../AGENTS.md), [TASKS.md](../TASKS.md), [NEXT.md](../archive/legacy-plans/NEXT.md), [HANDOFF.md](../archive/legacy-plans/HANDOFF.md), [CS6-PARITY.md](../CS6-PARITY.md), [FEATURES.md](../FEATURES.md), [PROGRESS.md](../archive/legacy-plans/PROGRESS.md), [PRODUCTION-READINESS-PLAN.md](../archive/legacy-plans/PRODUCTION-READINESS-PLAN.md), [POST-MVP-AGENT-HANDOFF.md](../archive/legacy-plans/POST-MVP-AGENT-HANDOFF.md), and [MARKETING-SITE-ROADMAP.md](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md).
 > **Prepared against remote snapshot:** `main` at `4ff8f786e365c8b7d7609e435424c9c746e61d6d`, 2026-11-26.
 > **Owner context:** the project owner reports that the CraftAnything experiment is currently the better-feeling UI baseline and that an agent is already working in a newer branch/worktree on icons, look-and-feel, polish, and consolidation. That in-flight work is not visible in this remote snapshot and MUST be discovered and preserved before integration.
 
@@ -595,7 +595,7 @@ Do not inflate 1.0 by counting engine commands, panel IDs, or source files. The 
 
 ## 10. Website, documentation, and community launch
 
-Use the existing `site/` and [MARKETING-SITE-ROADMAP.md](MARKETING-SITE-ROADMAP.md); do not create another marketing site or conflate the marketing Pages project with the WASM app.
+Use the existing `site/` and [MARKETING-SITE-ROADMAP.md](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md); do not create another marketing site or conflate the marketing Pages project with the WASM app.
 
 Before launch:
 - Refresh screenshots from the actual release candidate, not mockups.
@@ -688,7 +688,7 @@ That is the 1.0 promise: **a useful graphics editor and a trustworthy, continuou
 
 ## 15. Expanded launch scope — marketing website is a 1.0 deliverable
 
-The public site is part of the product launch, not optional later polish. The repository already contains `site/` and a dedicated [Marketing Site Roadmap](../MARKETING-SITE-ROADMAP.md); preserve and complete that implementation rather than starting a competing site.
+The public site is part of the product launch, not optional later polish. The repository already contains `site/` and a dedicated [Marketing Site Roadmap](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md); preserve and complete that implementation rather than starting a competing site.
 
 **1.0 acceptance:** audit, refine, make responsive/accessibile, complete content, test, and deploy the existing site to its dedicated Cloudflare Pages project. Do not share or overwrite the separate WASM editor deployment.
 
@@ -699,7 +699,7 @@ Required user journeys:
 - Understand feature availability, limitations, file compatibility, privacy, and platform support.
 - Find getting-started docs, releases/changelog, GitHub source, issue reporting, contribution instructions, and license.
 
-Implementation: inspect `site/`, `wrangler.toml`, workflows, Pages settings, domains, secrets, and live deployment commit; refine brand/typography/spacing/responsive behavior; use real screenshots; make downloads release-driven with checksums/fallbacks; add SEO/social metadata, sitemap/robots/404, privacy/security/accessibility/performance checks; configure preview/staging/protected production promotion and rollback; test deployed journeys. Historical Pages names are `firecraft-site` for marketing and `firecraft-web` for WASM; revalidate before deployment. See [Marketing Site Roadmap](../MARKETING-SITE-ROADMAP.md) for the complete acceptance specification.
+Implementation: inspect `site/`, `wrangler.toml`, workflows, Pages settings, domains, secrets, and live deployment commit; refine brand/typography/spacing/responsive behavior; use real screenshots; make downloads release-driven with checksums/fallbacks; add SEO/social metadata, sitemap/robots/404, privacy/security/accessibility/performance checks; configure preview/staging/protected production promotion and rollback; test deployed journeys. Historical Pages names are `firecraft-site` for marketing and `firecraft-web` for WASM; revalidate before deployment. See [Marketing Site Roadmap](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md) for the complete acceptance specification.
 
 ## 16. Strategic scope and overlooked workstreams
 

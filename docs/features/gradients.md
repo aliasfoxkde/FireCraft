@@ -18,7 +18,7 @@ has a radial toggle in Properties.
    direction updated**; Undo restores the prior axis.
 6. Choose **Remove** beside the gradient colors to return the shape to a flat fill.
 
-The 0.3.13 live browser pass exercised these steps on a Star at 800×600. The [receipt](../reports/browser-release-v0.3.13-hill-climb-2026-11-28.md)
+The 0.3.13 live browser pass exercised these steps on a Star at 800×600. The [receipt](../archive/reports/browser-release-v0.3.13-hill-climb-2026-11-28.md)
 contains captures of the two-color fill, handles, changed direction, and color editor. That run did
 not export the gradient artwork; code-level renderer/export tests are separate evidence.
 
@@ -41,5 +41,5 @@ to switch its shape between linear and radial rendering.
 - The live browser pass verified visible editing only. Save/reopen and every export format still
   need end-to-end visual comparison.
 
-See [Canvas Tools and Effects Plan](../planning/CANVAS-TOOLS-AND-EFFECTS-PLAN.md) and task [37.3](../tasks/phase-37-tool-navigation.md)
+See [Canvas Tools and Effects Plan](../planning/CANVAS-TOOLS-AND-EFFECTS-PLAN.md) and task [37.3](../archive/tasks/phase-37-tool-navigation.md)
 for the planned multi-stop model and acceptance criteria.

@@ -1,6 +1,6 @@
 # 0095 — The Optimize panel offers only what the export honors
 
-Date: 2026-11-11 · Ticket: [T7](../tasks/T7-optimize-panel.md) · Status: accepted
+Date: 2026-11-11 · Ticket: [T7](../archive/tasks/T7-optimize-panel.md) · Status: accepted
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 0081 — Onion skinning composites the neighbouring states as flat 50% ghosts
 
-Date: 2026-11-10 · Ticket: [T8](../tasks/T8-animation-timeline.md) · Status: accepted
+Date: 2026-11-10 · Ticket: [T8](../archive/tasks/T8-animation-timeline.md) · Status: accepted
 
 ## Context
 

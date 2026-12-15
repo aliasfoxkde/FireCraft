@@ -3,8 +3,8 @@
 > What "v1" means, where the tree stands today, and the ordered path
 > from `0.2.5` to a `1.0` that is honest about CS6 parity.
 >
-> Tier definitions are canonical in [`../PLANNING.md`](../PLANNING.md)
-> §8; milestone gates in [`firecraft/ROADMAP.md`](firecraft/ROADMAP.md);
+> Tier definitions are canonical in [`../PLANNING.md`](../archive/legacy-plans/PLANNING.md)
+> §8; milestone gates in [`firecraft/ROADMAP.md`](ROADMAP.md);
 > the *artifact* MVP lane (which builds and signs the bits) lives in the
 > release campaign docs — this file is the *feature* view and does not
 > restate either.
@@ -105,10 +105,10 @@ HiDPI, command palette.
 
 ## 6. Relationship to the other plans
 
-- [`../PLANNING.md`](../PLANNING.md) §8 — tier contents (canonical).
-- [`firecraft/ROADMAP.md`](firecraft/ROADMAP.md) — milestone gates;
+- [`../PLANNING.md`](../archive/legacy-plans/PLANNING.md) §8 — tier contents (canonical).
+- [`firecraft/ROADMAP.md`](ROADMAP.md) — milestone gates;
   M0–M15 closed, M16/M17 superseded by the NEXT phases.
-- [`../NEXT.md`](../NEXT.md) — the live backlog this roadmap draws
+- [`../NEXT.md`](../archive/legacy-plans/NEXT.md) — the live backlog this roadmap draws
   steps 1–3 from.
 - Release campaign docs — the *artifact* MVP lane and platform ladder;
   this roadmap's release gate is defined against them.

@@ -3,7 +3,7 @@
 > **Purpose:** identify product patterns worth independently implementing in FireCraft.
 > **Status:** research and product guidance, not a claim that any benchmarked capability exists in FireCraft.
 > **Reviewed:** 2026-11-26. Graphite is covered in the companion [Graphite product benchmark](graphite-product-benchmark.md); this note remains the cross-product synthesis.
-> **Related:** [Post-MVP Product and Engineering Roadmap](../POST-MVP-ROADMAP.md), [Marketing Site Roadmap](../MARKETING-SITE-ROADMAP.md).
+> **Related:** [Post-MVP Product and Engineering Roadmap](../archive/legacy-plans/POST-MVP-ROADMAP.md), [Marketing Site Roadmap](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md).
 
 ## 1. Executive assessment
 

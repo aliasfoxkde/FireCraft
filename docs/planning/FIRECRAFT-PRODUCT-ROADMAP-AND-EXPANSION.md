@@ -2,8 +2,8 @@
 
 > **Status:** strategic proposal for owner review. Planned features are not represented as implemented or committed to a release date.
 > **Canonical repository:** https://github.com/aliasfoxkde/FireCraft
-> **Execution authority:** [TASKS.md](../TASKS.md), [NEXT.md](../NEXT.md), and approved task tickets. This is strategy, not a second live task board.
-> **Related:** [1.0 Consolidation Handoff](FIRECRAFT-1.0-CONSOLIDATION-AND-RELEASE-HANDOFF.md), [Marketing Site Roadmap](../MARKETING-SITE-ROADMAP.md), [Post-MVP Roadmap](../POST-MVP-ROADMAP.md).
+> **Execution authority:** [TASKS.md](../TASKS.md), [NEXT.md](../archive/legacy-plans/NEXT.md), and approved task tickets. This is strategy, not a second live task board.
+> **Related:** [1.0 Consolidation Handoff](FIRECRAFT-1.0-CONSOLIDATION-AND-RELEASE-HANDOFF.md), [Marketing Site Roadmap](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md), [Post-MVP Roadmap](../archive/legacy-plans/POST-MVP-ROADMAP.md).
 
 ---
 
@@ -133,7 +133,7 @@ Document font fallback/substitution and font licensing; define ICC/profile behav
 
 ## 4. Website as a first-class product surface
 
-The marketing site is part of 1.0, not optional polish. See [MARKETING-SITE-ROADMAP.md](../MARKETING-SITE-ROADMAP.md). It must answer: what is FireCraft, what works now, what is different, can I try/download, how are files handled, and where can I get help/contribute?
+The marketing site is part of 1.0, not optional polish. See [MARKETING-SITE-ROADMAP.md](../archive/legacy-plans/MARKETING-SITE-ROADMAP.md). It must answer: what is FireCraft, what works now, what is different, can I try/download, how are files handled, and where can I get help/contribute?
 
 Required journeys: home → try/download; home → feature evidence/limitations; download → correct artifact/checksum/install notes; new user → quick start/sample; support → feedback/issues; contributor → source/license/contribution/roadmap.
 
