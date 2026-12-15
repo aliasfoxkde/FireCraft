@@ -785,7 +785,7 @@ impl FireCraft {
             }
             _ => return,
         };
-        self.inline_text_edit_obj = None;
+        self.inline_edit.text_edit_obj = None;
         self.push_undo("Convert to Path");
         self.with_selected_mut(|o| {
             o.kind = new_kind;

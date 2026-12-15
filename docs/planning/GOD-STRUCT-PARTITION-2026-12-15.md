@@ -93,6 +93,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   `FireCraft.find_replace` is the facade field. 169 fields remain.
 - 2026-12-15: `NewDocumentState` (9 fields) extracted; `FireCraft.new_document`
   is the facade field. 160 fields remain.
+- 2026-12-15: `InlineEditState` (4 fields) extracted; `FireCraft.inline_edit` is
+  the facade field. 156 fields remain.
 
 ## Extraction order
 

@@ -1146,7 +1146,7 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("URL:").small().color(p.text_dim));
         ui.add(
-            egui::TextEdit::singleline(&mut app.new_url_input)
+            egui::TextEdit::singleline(&mut app.inline_edit.url_input)
                 .desired_width(130.0)
                 .hint_text("https://..."),
         );
@@ -1155,7 +1155,7 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
             .on_hover_text("Assign URL to selection")
             .clicked()
         {
-            let url = app.new_url_input.trim().to_string();
+            let url = app.inline_edit.url_input.trim().to_string();
             if !url.is_empty() {
                 app.set_selected_slice_meta(url.clone(), "Linked Slice".to_string());
                 app.status = format!("Assigned URL: {url}");
@@ -1171,10 +1171,10 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
     ];
     for preset in presets {
         if ui
-            .selectable_label(app.new_url_input == preset, preset)
+            .selectable_label(app.inline_edit.url_input == preset, preset)
             .clicked()
         {
-            app.new_url_input = preset.to_string();
+            app.inline_edit.url_input = preset.to_string();
             app.set_selected_slice_meta(preset.to_string(), "Linked Slice".to_string());
         }
     }

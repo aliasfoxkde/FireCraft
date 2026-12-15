@@ -228,3 +228,26 @@ impl Default for NewDocumentState {
         }
     }
 }
+
+/// Inline text-entry targets: the URL field, page rename, and in-canvas text editing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InlineEditState {
+    pub url_input: String,
+    #[allow(dead_code)]
+    pub rename_page_idx: Option<usize>,
+    #[allow(dead_code)]
+    pub rename_page_buf: String,
+    #[allow(dead_code)]
+    pub text_edit_obj: Option<usize>,
+}
+
+impl Default for InlineEditState {
+    fn default() -> Self {
+        Self {
+            url_input: "https://github.com/aliasfoxkde/FireCraft".to_string(),
+            rename_page_idx: None,
+            rename_page_buf: String::new(),
+            text_edit_obj: None,
+        }
+    }
+}

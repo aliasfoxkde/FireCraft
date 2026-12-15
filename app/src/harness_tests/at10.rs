@@ -1576,7 +1576,7 @@ fn at10_text_style_shortcuts_toggle_bold_and_italic() {
     harness.click(W, H, Pos2::new(560.0, 380.0));
     // Leave the inline editor so the shortcut, not the text field, sees the key.
     harness.app.set_selected_text("Hi".to_string());
-    harness.app.inline_text_edit_obj = None;
+    harness.app.inline_edit.text_edit_obj = None;
     press(&mut harness, W, H, Key::B, Modifiers::CTRL);
     let Shape::Text { bold, .. } = harness.app.selected_object().expect("text selected").kind
     else {
@@ -2392,7 +2392,7 @@ fn at10_dragging_text_moves_it() {
     harness.app.set_tool(crate::app::Tool::Text);
     harness.click(W, H, Pos2::new(560.0, 380.0));
     // Creating text opens its inline editor; the first press only closes it.
-    harness.app.inline_text_edit_obj = None;
+    harness.app.inline_edit.text_edit_obj = None;
     harness.app.set_tool(crate::app::Tool::Select);
     let before = object_bounds(&harness);
     let center = (before.0 + before.1) * 0.5;
@@ -2527,7 +2527,7 @@ fn at10_dragging_the_side_handle_scales_text() {
     blank(&mut harness);
     harness.app.set_tool(crate::app::Tool::Text);
     harness.click(W, H, Pos2::new(560.0, 380.0));
-    harness.app.inline_text_edit_obj = None;
+    harness.app.inline_edit.text_edit_obj = None;
     harness.app.set_tool(crate::app::Tool::Select);
     let before = object_bounds(&harness);
     let size_of = |h: &Harness| match &h.app.selected_object().expect("text selected").kind {

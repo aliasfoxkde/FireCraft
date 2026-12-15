@@ -621,13 +621,8 @@ pub struct FireCraft {
     pub animation: crate::state::AnimationState,
     /// Inspector tabs, style library and the last effect (see [`crate::state`]).
     pub inspector: crate::state::InspectorState,
-    pub new_url_input: String,
-    #[allow(dead_code)]
-    pub rename_page_idx: Option<usize>,
-    #[allow(dead_code)]
-    pub rename_page_buf: String,
-    #[allow(dead_code)]
-    pub inline_text_edit_obj: Option<usize>,
+    /// Inline text-entry targets (see [`crate::state`]).
+    pub inline_edit: crate::state::InlineEditState,
     pub smart_guides_lines: Vec<(Vec2, Vec2)>,
     pub textures: TextureCache,
     pub logo_tex: Option<egui::TextureHandle>,
@@ -837,10 +832,7 @@ impl FireCraft {
             workspace_preset: "Expanded Mode",
             animation: crate::state::AnimationState::default(),
             inspector: crate::state::InspectorState::default(),
-            new_url_input: "https://github.com/aliasfoxkde/FireCraft".to_string(),
-            rename_page_idx: None,
-            rename_page_buf: String::new(),
-            inline_text_edit_obj: None,
+            inline_edit: crate::state::InlineEditState::default(),
             smart_guides_lines: Vec::new(),
             textures: TextureCache::new(),
             logo_tex: None,
@@ -3292,7 +3284,7 @@ impl FireCraft {
                 );
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
-                self.inline_text_edit_obj = Some(index);
+                self.inline_edit.text_edit_obj = Some(index);
                 self.textures.clear();
                 self.status =
                     "Type text directly on canvas (Esc or click outside to finish)".to_string();

@@ -391,8 +391,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         } else {
             if pressed {
                 app.context_menu_pos = None;
-                if app.inline_text_edit_obj.is_some() {
-                    app.inline_text_edit_obj = None;
+                if app.inline_edit.text_edit_obj.is_some() {
+                    app.inline_edit.text_edit_obj = None;
                 } else if app.tool == Tool::Path {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
                     // symmetric Bézier handle; a double-click commits the open contour.
@@ -420,7 +420,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             {
                 app.selected_layer = li;
                 app.select_single(Some(oi));
-                app.inline_text_edit_obj = Some(oi);
+                app.inline_edit.text_edit_obj = Some(oi);
             }
             if secondary_clicked || canvas_resp.secondary_clicked() {
                 if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
@@ -876,7 +876,7 @@ fn pen_preview_points(
 }
 
 fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom: f32) {
-    let Some(obj_idx) = app.inline_text_edit_obj else {
+    let Some(obj_idx) = app.inline_edit.text_edit_obj else {
         return;
     };
     let layer = app.selected_layer;
@@ -893,7 +893,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
             _ => None,
         })
     else {
-        app.inline_text_edit_obj = None;
+        app.inline_edit.text_edit_obj = None;
         return;
     };
 
@@ -963,7 +963,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
             app.clear_selection();
         }
         app.doc_mut().page_mut().sync_state();
-        app.inline_text_edit_obj = None;
+        app.inline_edit.text_edit_obj = None;
         app.set_tool(Tool::Select);
     }
 }
@@ -2227,7 +2227,7 @@ fn draw_page(
                 }
                 continue;
             }
-            if app.inline_text_edit_obj == Some(oi) && li == app.selected_layer {
+            if app.inline_edit.text_edit_obj == Some(oi) && li == app.selected_layer {
                 continue;
             }
             let obj_alpha = if obj.visible { 1.0 } else { 0.30 };

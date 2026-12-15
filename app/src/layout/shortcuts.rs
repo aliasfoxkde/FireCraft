@@ -337,7 +337,7 @@ pub(super) fn shortcuts_with_deferred_close(
             // Cancel any in-progress creation/drag/text edit, then return to the Pointer tool.
             // Selection is preserved so users can immediately continue editing.
             app.drag = None;
-            app.inline_text_edit_obj = None;
+            app.inline_edit.text_edit_obj = None;
             app.alt_hand_pan = false;
             if app.tool != Tool::Select {
                 app.status = "Pointer tool (Esc)".to_string();
@@ -412,7 +412,7 @@ pub(super) fn shortcuts_with_deferred_close(
         }
     }
     if ui.ctx().text_edit_focused() {
-        let canvas_paste_requested = app.inline_text_edit_obj.is_none()
+        let canvas_paste_requested = app.inline_edit.text_edit_obj.is_none()
             && app.cursor_doc_pos.is_some()
             && ui.input(|input| {
                 input.events.iter().any(|event| {
