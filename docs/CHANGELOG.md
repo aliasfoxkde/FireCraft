@@ -1450,6 +1450,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the state extraction batch (bb3751c5)
 - regenerate the changelog after the AnimationState extraction (4d0ccf2c)
 - classify every FireCraft field for the god-struct partition (503a0efa)
 - regenerate the changelog after the undo fixes (4d737eba)
@@ -1578,6 +1579,8 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **app**: extract NewDocumentState from the FireCraft god struct (08cf06e6)
+- **app**: extract FindReplaceState from the FireCraft god struct (ed18c4c8)
 - **app**: extract ServicesState from the FireCraft god struct (7797476e)
 - **app**: extract FileDialogState from the FireCraft god struct (fe6e327a)
 - **app**: extract InspectorState from the FireCraft god struct (946c3a82)
