@@ -1450,6 +1450,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- classify every FireCraft field for the god-struct partition (503a0efa)
+- regenerate the changelog after the undo fixes (4d737eba)
 - correct the capability scan after the manual audit (156b0e5c)
 - regenerate the changelog after the guide editing feature (e82abbad)
 - scan the two editor trees module by module (07e58e1c)
@@ -1575,6 +1577,7 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **app**: extract AnimationState from the FireCraft god struct (275e6645)
 - **app**: let the file dialog dir setter consume its path (b579d480)
 - **app**: delete the dead legacy icon painter (638e8fed)
 - **app**: group the animation literal digits (75ef1dc0)
