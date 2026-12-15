@@ -217,7 +217,7 @@ impl FireCraft {
                     #[cfg(windows)]
                     crate::shell_windows::update_jump_list(&self.tabs.recent_files);
                 }
-                self.focus_canvas = true;
+                self.interaction.focus_canvas = true;
                 self.status = format!("Opened {}", path.display());
                 Ok(())
             }
@@ -294,7 +294,7 @@ impl FireCraft {
                 self.selection.layer = 0;
                 self.canvas.textures.clear();
                 self.tabs.current_path = None;
-                self.focus_canvas = true;
+                self.interaction.focus_canvas = true;
                 self.show_welcome = false;
                 self.status = format!("Opened {name}");
             }
@@ -566,7 +566,7 @@ impl FireCraft {
         self.selection.set.clear();
         self.selection.layer = 0;
         self.canvas.textures.clear();
-        self.focus_canvas = true;
+        self.interaction.focus_canvas = true;
     }
 }
 

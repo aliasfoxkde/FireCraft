@@ -497,7 +497,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             );
                             if resp.clicked() {
                                 app.canvas.view_mode = mode;
-                                app.focus_canvas = true;
+                                app.interaction.focus_canvas = true;
                                 app.status = format!("{label} view active");
                             }
                         }

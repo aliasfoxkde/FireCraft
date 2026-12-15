@@ -39,7 +39,7 @@ fn gradient_tool_drag_changes_selected_fill_direction_and_undo_restores_it() {
         .app
         .on_pointer_down(start, Vec2::ZERO, false, false, false);
     assert!(matches!(
-        fixture.app.drag.as_ref().map(|drag| drag.kind),
+        fixture.app.interaction.drag.as_ref().map(|drag| drag.kind),
         Some(DragKind::GradientStart)
     ));
 

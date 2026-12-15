@@ -27,7 +27,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                 "New Document",
                 "Set up the canvas and color space. Presets are editable before creation.",
             );
-            if let Some((cw, ch)) = app.clipboard_prefill {
+            if let Some((cw, ch)) = app.clipboard.prefill {
                 ui.label(
                     RichText::new(format!(
                         "Pre-sized to clipboard image ({cw:.0}×{ch:.0} px) — the canvas will fit to it when created."
@@ -183,7 +183,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                         bg,
                         app.new_document.transparent,
                     );
-                    app.clipboard_prefill = None;
+                    app.clipboard.prefill = None;
                     close_now = true;
                 }
                 _ => {}

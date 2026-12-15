@@ -1539,7 +1539,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 {
                     g.active_tab = ti;
                     g.collapsed = false;
-                    app.focus_canvas = true;
+                    app.interaction.focus_canvas = true;
                 }
                 if tab_resp.drag_started() {
                     app.dragging_panel = Some(tab_id);

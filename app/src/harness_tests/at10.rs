@@ -1961,6 +1961,7 @@ fn at10_subselect_click_selects_a_path_node() {
     harness.frame(W, H, vec![egui::Event::PointerMoved(probe)]);
     let doc_at_probe = harness
         .app
+        .interaction
         .cursor_doc_pos
         .expect("the frame tracks the pointer over the canvas");
     let zoom = harness.app.doc().zoom;
@@ -2269,7 +2270,11 @@ fn object_bounds(h: &Harness) -> (Vec2, Vec2) {
 /// Screen position of a document point, by probing the app's own mapping.
 fn screen_of(h: &mut Harness, target: Vec2, probe: Pos2) -> Pos2 {
     h.frame(W, H, vec![egui::Event::PointerMoved(probe)]);
-    let doc_at_probe = h.app.cursor_doc_pos.expect("pointer over the canvas");
+    let doc_at_probe = h
+        .app
+        .interaction
+        .cursor_doc_pos
+        .expect("pointer over the canvas");
     let zoom = h.app.doc().zoom;
     let origin = probe.to_vec2() - doc_at_probe * zoom;
     Pos2::new(origin.x + target.x * zoom, origin.y + target.y * zoom)
@@ -2320,8 +2325,13 @@ fn at10_dragging_a_handle_resizes_an_object() {
             modifiers: Modifiers::NONE,
         }],
     );
-    let kind = harness.app.drag.as_ref().map(|d| d.kind);
-    let orig = harness.app.drag.as_ref().and_then(|d| d.orig_bounds);
+    let kind = harness.app.interaction.drag.as_ref().map(|d| d.kind);
+    let orig = harness
+        .app
+        .interaction
+        .drag
+        .as_ref()
+        .and_then(|d| d.orig_bounds);
     harness.frame(W, H, vec![egui::Event::PointerMoved(to)]);
     harness.frame(
         W,
@@ -2524,7 +2534,7 @@ fn at10_releasing_outside_the_canvas_ends_the_move() {
         }],
     );
     assert!(
-        harness.app.drag.is_none(),
+        harness.app.interaction.drag.is_none(),
         "releasing outside the canvas ends the drag"
     );
     let after = object_bounds(&harness);

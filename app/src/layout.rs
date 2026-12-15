@@ -1936,7 +1936,7 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
                     .color(app.palette.selection),
             );
         }
-        if let Some(pos) = app.cursor_doc_pos {
+        if let Some(pos) = app.interaction.cursor_doc_pos {
             ui.separator();
             ui.label(
                 RichText::new(format!("X: {:.0}, Y: {:.0}", pos.x, pos.y))

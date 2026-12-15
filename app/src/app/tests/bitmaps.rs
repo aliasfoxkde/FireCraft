@@ -213,7 +213,7 @@ fn eraser_drag_interpolates_pixels_and_undoes_as_one_gesture() {
     app.on_pointer_down(Vec2::new(2.0, 4.0), Vec2::ZERO, false, false, false);
     assert_eq!(app.tools.current, Tool::Eraser);
     assert!(matches!(
-        app.drag,
+        app.interaction.drag,
         Some(Drag {
             kind: DragKind::Paint,
             ..

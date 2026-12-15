@@ -111,6 +111,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   field. `status` stays on `FireCraft` as cross-cutting feedback. 95 fields remain.
 - 2026-12-15: `ToolState` (2 fields) extracted; `guide_drag` and `grid_size` moved
   into `CanvasView`, which finishes the Tools group. 93 fields remain.
+- 2026-12-15: `InteractionState` (5 fields) and `ClipboardState` (4 fields)
+  extracted. 84 fields remain.
 
 ## Extraction order
 

@@ -6,7 +6,7 @@ fn ctrl_v_shortcut_pastes_internal_clipboard_objects_through_the_real_frame() {
     let mut harness = Harness::new();
     harness.app.select_all();
     harness.app.copy_selected();
-    let copied = harness.app.clipboard_set.len();
+    let copied = harness.app.clipboard.set.len();
     let before = harness.app.doc().total_objects_on_page();
     assert!(
         copied > 0,
@@ -41,7 +41,7 @@ fn canvas_click_takes_focus_from_a_persistent_text_field_before_ctrl_v() {
     harness.frame(1360.0, 860.0, Vec::new());
     harness.app.select_all();
     harness.app.copy_selected();
-    let copied = harness.app.clipboard_set.len();
+    let copied = harness.app.clipboard.set.len();
     let before = harness.app.doc().total_objects_on_page();
     let mut text = String::from("still mounted");
 
@@ -111,7 +111,7 @@ fn ctrl_v_over_canvas_routes_paste_away_from_a_focused_text_field() {
     let mut harness = Harness::new();
     harness.app.select_all();
     harness.app.copy_selected();
-    let copied = harness.app.clipboard_set.len();
+    let copied = harness.app.clipboard.set.len();
     let before = harness.app.doc().total_objects_on_page();
     let mut text = String::from("persistent field");
 
@@ -127,7 +127,7 @@ fn ctrl_v_over_canvas_routes_paste_away_from_a_focused_text_field() {
         vec![egui::Event::PointerMoved(Pos2::new(700.0, 400.0))],
     );
     assert!(harness.ctx.text_edit_focused());
-    assert!(harness.app.cursor_doc_pos.is_some());
+    assert!(harness.app.interaction.cursor_doc_pos.is_some());
 
     harness.frame_with_focused_field(
         1360.0,
@@ -170,7 +170,7 @@ fn ctrl_v_over_canvas_sends_external_paste_to_canvas_not_focused_field() {
         vec![egui::Event::PointerMoved(Pos2::new(700.0, 400.0))],
     );
     assert!(harness.ctx.text_edit_focused());
-    assert!(harness.app.cursor_doc_pos.is_some());
+    assert!(harness.app.interaction.cursor_doc_pos.is_some());
 
     harness.frame_with_focused_field(
         1360.0,
@@ -220,7 +220,7 @@ fn ctrl_v_stays_in_focused_text_field_when_pointer_is_outside_canvas() {
         vec![egui::Event::PointerMoved(field_pos)],
     );
     assert!(harness.ctx.text_edit_focused());
-    assert!(harness.app.cursor_doc_pos.is_none());
+    assert!(harness.app.interaction.cursor_doc_pos.is_none());
 
     harness.frame_with_focused_field(
         1360.0,
@@ -266,7 +266,7 @@ fn floating_canvas_dispatches_child_viewport_keyboard_paste_to_its_document() {
     harness.app.tabs.floating_doc_tabs = vec![0];
     harness.app.select_all();
     harness.app.copy_selected();
-    let copied = harness.app.clipboard_set.len();
+    let copied = harness.app.clipboard.set.len();
     let before = harness.app.tabs.sessions[0].doc.total_objects_on_page();
     let docked_before = harness.app.tabs.sessions[1].doc.total_objects_on_page();
 

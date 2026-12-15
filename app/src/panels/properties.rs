@@ -490,7 +490,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     .clicked()
                                 {
                                     app.tools.current = Tool::Text;
-                                    app.focus_canvas = true;
+                                    app.interaction.focus_canvas = true;
                                     app.status = "Text tool active — click text on canvas to edit"
                                         .to_string();
                                 }

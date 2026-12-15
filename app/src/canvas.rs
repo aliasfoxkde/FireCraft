@@ -36,7 +36,7 @@ fn elide_to_width(painter: &egui::Painter, text: &str, font: &FontId, max_w: f32
 pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let rect = ui.available_rect_before_wrap();
     let canvas_resp = ui.allocate_rect(rect, Sense::click_and_drag());
-    if std::mem::take(&mut app.focus_canvas) {
+    if std::mem::take(&mut app.interaction.focus_canvas) {
         canvas_resp.request_focus();
     }
     let painter = ui.painter().clone();
@@ -249,7 +249,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     // A native child viewport may deliver a press inside this canvas before egui marks the
     // canvas response hovered. The event is already scoped to this viewport, so its local bounds
-    // are sufficient to begin the gesture; app.drag then keeps routing the active drag.
+    // are sufficient to begin the gesture; app.interaction.drag then keeps routing the active drag.
     // A press that originated on a floating window or any chrome over the canvas must not
     // select or move canvas objects underneath while the pointer travels over it.
     let press_origin = ui.input(|i| i.pointer.press_origin());
@@ -266,26 +266,27 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         .and_then(|o| ui.ctx().layer_id_at(o))
         .is_some_and(|id| id != canvas_layer);
     let egui_dragging_widget = ui.ctx().dragged_id().is_some_and(|id| id != canvas_resp.id)
-        && app.drag.is_none()
+        && app.interaction.drag.is_none()
         && app.tool_options.pen_drag_anchor.is_none();
     let press_origin_over_canvas = press_origin.is_some_and(|o| {
         rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)) && !press_above_canvas
     });
     let gesture_allowed = !pressed || press_origin_over_canvas;
-    let canvas_pointer_active =
-        canvas_resp.hovered() || app.drag.is_some() || (pressed && press_origin_over_canvas);
+    let canvas_pointer_active = canvas_resp.hovered()
+        || app.interaction.drag.is_some()
+        || (pressed && press_origin_over_canvas);
     let pen_handle_drag_active =
         app.tools.current == Tool::Path && app.tool_options.pen_drag_anchor.is_some();
     let over_floating_window = (floating_rects.iter().any(|r| r.contains(pointer_pos))
         || pointer_above_canvas)
-        && app.drag.is_none()
+        && app.interaction.drag.is_none()
         && !pen_handle_drag_active;
     // Guide editing: a press on a ruler drags a guide out, a press on a guide moves it,
     // and dropping it back on a ruler deletes it. While the gesture lasts it owns the
     // pointer, so the canvas does not also start a marquee or a selection.
     let guides_editable = app.canvas.view_mode == CanvasViewMode::Original
         && !app.show_welcome
-        && app.context_menu_pos.is_none()
+        && app.interaction.context_menu_pos.is_none()
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
@@ -315,7 +316,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && !guide_gesture
         && !over_floating_window
         && !egui_dragging_widget
-        && app.context_menu_pos.is_none()
+        && app.interaction.context_menu_pos.is_none()
         && !app.show_welcome
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
@@ -324,8 +325,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // window) must still end an active gesture. Otherwise the stale drag is
     // cancelled later, restoring the pre-drag snapshot as if the move or
     // resize never happened.
-    if released && app.drag.is_some() && !over_canvas {
-        let pos = app.drag.as_ref().map(|d| d.current).unwrap_or_default();
+    if released && app.interaction.drag.is_some() && !over_canvas {
+        let pos = app
+            .interaction
+            .drag
+            .as_ref()
+            .map(|d| d.current)
+            .unwrap_or_default();
         if app.tools.current == Tool::Path {
             app.pen_end_active_handle_drag();
         } else {
@@ -373,7 +379,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let pointer_origin: Vec2 =
             (pointer_pane_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
         let doc_pos: Vec2 = (pointer_pos - pointer_origin.to_pos2()) / zoom;
-        app.cursor_doc_pos = Some(doc_pos);
+        app.interaction.cursor_doc_pos = Some(doc_pos);
 
         let hand_mode_active =
             app.tools.current == Tool::Hand || middle_down || space_down || app.canvas.alt_hand_pan;
@@ -394,7 +400,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.ctx().request_repaint();
         } else {
             if pressed {
-                app.context_menu_pos = None;
+                app.interaction.context_menu_pos = None;
                 if app.inline_edit.text_edit_obj.is_some() {
                     app.inline_edit.text_edit_obj = None;
                 } else if app.tools.current == Tool::Path {
@@ -440,10 +446,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     } else {
                         app.clear_selection();
                     }
-                    app.context_menu_pos = Some(pointer_pos);
+                    app.interaction.context_menu_pos = Some(pointer_pos);
                 }
             }
-            if app.drag.is_some() && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape)) {
+            if app.interaction.drag.is_some()
+                && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape))
+            {
                 app.cancel_active_gesture();
             }
             if down && dragged {
@@ -573,10 +581,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.ctx().request_repaint();
         }
     } else {
-        app.cursor_doc_pos = None;
+        app.interaction.cursor_doc_pos = None;
     }
 
-    if let Some(drag) = &app.drag {
+    if let Some(drag) = &app.interaction.drag {
         match drag.kind {
             DragKind::Marquee => {
                 let a = (origin + drag.start * zoom).to_pos2();
@@ -753,7 +761,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         let preview_points = pen_preview_points(
             &app.tool_options.pen_nodes,
             &app.tool_options.pen_handles,
-            app.cursor_doc_pos,
+            app.interaction.cursor_doc_pos,
             0.5 / zoom.max(0.01),
         );
         if preview_points.len() > 1 {
@@ -1047,11 +1055,11 @@ fn ctx_menu_row_sized(
 }
 
 fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
-    let Some(menu_pos) = app.context_menu_pos else {
+    let Some(menu_pos) = app.interaction.context_menu_pos else {
         return;
     };
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        app.context_menu_pos = None;
+        app.interaction.context_menu_pos = None;
         return;
     }
     let sel_obj = app.selected_object();
@@ -1138,7 +1146,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.paste();
                     close_menu = true;
                 }
-                if app.clipboard.is_some()
+                if app.clipboard.object.is_some()
                     && ctx_menu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
                 {
                     app.paste_attributes();
@@ -1361,7 +1369,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .layers
                     .iter()
                     .any(|l| !l.objects.is_empty());
-                if ctx_menu_row(ui, p, app.clipboard.is_some(), "Paste", "Ctrl+V") {
+                if ctx_menu_row(ui, p, app.clipboard.object.is_some(), "Paste", "Ctrl+V") {
                     app.paste();
                     close_menu = true;
                 }
@@ -1619,7 +1627,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
     });
 
     if close_menu || !is_open {
-        app.context_menu_pos = None;
+        app.interaction.context_menu_pos = None;
     }
 }
 

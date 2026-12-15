@@ -450,22 +450,22 @@ impl FireCraft {
     }
 
     fn paste_internal_clipboard_objects(&mut self) {
-        if self.clipboard_set.is_empty()
-            && let Some(single) = self.clipboard.clone()
+        if self.clipboard.set.is_empty()
+            && let Some(single) = self.clipboard.object.clone()
         {
-            self.clipboard_set.push(single);
+            self.clipboard.set.push(single);
         }
         self.push_undo("Paste");
         let mut new_indices = Vec::new();
-        let mut updated_clip = Vec::with_capacity(self.clipboard_set.len());
-        for mut obj in self.clipboard_set.clone() {
+        let mut updated_clip = Vec::with_capacity(self.clipboard.set.len());
+        for mut obj in self.clipboard.set.clone() {
             obj.translate(Vec2::new(16.0, 16.0));
             updated_clip.push(obj.clone());
             let idx = self.push_object(obj);
             new_indices.push(idx);
         }
-        self.clipboard_set = updated_clip;
-        self.clipboard = self.clipboard_set.last().cloned();
+        self.clipboard.set = updated_clip;
+        self.clipboard.object = self.clipboard.set.last().cloned();
         self.selection.selected = new_indices.last().copied();
         self.selection.set = new_indices;
         self.bitmap_selection = None;
@@ -503,12 +503,12 @@ impl FireCraft {
             self.status = "Select one or more objects first to Copy (Ctrl+C)".to_string();
             return;
         }
-        self.clipboard = copied.last().cloned();
-        self.clipboard_set = copied;
-        self.clipboard_image_hash = None;
+        self.clipboard.object = copied.last().cloned();
+        self.clipboard.set = copied;
+        self.clipboard.image_hash = None;
 
-        if let Some((w, h, rgba)) = Self::copied_objects_to_rgba(&self.clipboard_set) {
-            self.clipboard_image_hash = Some((w, h, Self::fnv1a_rgba_hash(w, h, &rgba)));
+        if let Some((w, h, rgba)) = Self::copied_objects_to_rgba(&self.clipboard.set) {
+            self.clipboard.image_hash = Some((w, h, Self::fnv1a_rgba_hash(w, h, &rgba)));
             // Tests and headless CI must not open an OS clipboard connection (X11 clipboard
             // ownership can block indefinitely without a display server).
             #[cfg(all(not(target_arch = "wasm32"), not(test)))]
@@ -531,17 +531,17 @@ impl FireCraft {
                 }
             }
         }
-        self.status = format!("Copied {} object(s) to clipboard", self.clipboard_set.len());
+        self.status = format!("Copied {} object(s) to clipboard", self.clipboard.set.len());
     }
 
     pub fn cut_selected(&mut self) {
         self.copy_selected();
-        if !self.clipboard_set.is_empty() {
+        if !self.clipboard.set.is_empty() {
             if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Cut Pixels") {
                 self.status = "Cut selected pixels to clipboard".to_string();
             } else {
                 self.delete_selected();
-                self.status = format!("Cut {} object(s) to clipboard", self.clipboard_set.len());
+                self.status = format!("Cut {} object(s) to clipboard", self.clipboard.set.len());
             }
         }
     }
@@ -560,8 +560,8 @@ impl FireCraft {
         {
             if let Some((width, height, pixels)) = decode_browser_clipboard_image(event_text) {
                 let hash = Self::fnv1a_rgba_hash(width, height, &pixels);
-                if self.clipboard_image_hash == Some((width, height, hash))
-                    && (!self.clipboard_set.is_empty() || self.clipboard.is_some())
+                if self.clipboard.image_hash == Some((width, height, hash))
+                    && (!self.clipboard.set.is_empty() || self.clipboard.object.is_some())
                 {
                     self.paste_internal_clipboard_objects();
                 } else {
@@ -621,8 +621,8 @@ impl FireCraft {
             let w = width.round().max(1.0) as u32;
             let h = height.round().max(1.0) as u32;
             let hash = Self::fnv1a_rgba_hash(w, h, &pixels);
-            if self.clipboard_image_hash == Some((w, h, hash))
-                && (!self.clipboard_set.is_empty() || self.clipboard.is_some())
+            if self.clipboard.image_hash == Some((w, h, hash))
+                && (!self.clipboard.set.is_empty() || self.clipboard.object.is_some())
             {
                 self.paste_internal_clipboard_objects();
             } else {
@@ -639,7 +639,7 @@ impl FireCraft {
         // 3. If we have internal FireCraft objects in `clipboard_set` (or `clipboard`) and either
         // the marker matches or the resolved OS/event clipboard has no text, paste the internal objects.
         if (is_internal_marker || os_text.is_none())
-            && (!self.clipboard_set.is_empty() || self.clipboard.is_some())
+            && (!self.clipboard.set.is_empty() || self.clipboard.object.is_some())
         {
             self.paste_internal_clipboard_objects();
             return;
@@ -656,7 +656,7 @@ impl FireCraft {
                     return;
                 }
                 // Otherwise create a Text object at cursor or canvas center
-                let at = self.cursor_doc_pos.unwrap_or_else(|| {
+                let at = self.interaction.cursor_doc_pos.unwrap_or_else(|| {
                     Vec2::new(
                         self.doc().page().width * 0.5 - 80.0,
                         self.doc().page().height * 0.5,
@@ -684,15 +684,15 @@ impl FireCraft {
         }
 
         // 5. Fallback: if internal clipboard has objects even when external text was present, paste them
-        if !self.clipboard_set.is_empty() || self.clipboard.is_some() {
-            if self.clipboard_set.is_empty()
-                && let Some(single) = self.clipboard.clone()
+        if !self.clipboard.set.is_empty() || self.clipboard.object.is_some() {
+            if self.clipboard.set.is_empty()
+                && let Some(single) = self.clipboard.object.clone()
             {
-                self.clipboard_set.push(single);
+                self.clipboard.set.push(single);
             }
             self.push_undo("Paste");
             let mut new_indices = Vec::new();
-            for mut obj in self.clipboard_set.clone() {
+            for mut obj in self.clipboard.set.clone() {
                 obj.translate(Vec2::new(16.0, 16.0));
                 let idx = self.push_object(obj);
                 new_indices.push(idx);
@@ -948,7 +948,7 @@ impl FireCraft {
     // ---- Geometry transforms -----------------------------------------------
 
     pub fn paste_attributes(&mut self) {
-        let Some(src) = self.clipboard.clone() else {
+        let Some(src) = self.clipboard.object.clone() else {
             self.status = "Copy an object first to Paste Attributes".to_string();
             return;
         };
@@ -1096,7 +1096,7 @@ mod tests {
     #[test]
     fn paste_text_uses_cursor_and_empty_clipboard_reports_status() {
         let mut app = app_with_rects(0);
-        app.cursor_doc_pos = Some(Vec2::new(35.0, 45.0));
+        app.interaction.cursor_doc_pos = Some(Vec2::new(35.0, 45.0));
         app.paste_with_text(Some("  pasted words  "));
 
         let object = &app.doc().page().layers[0].objects[0];
@@ -1365,8 +1365,8 @@ mod tests {
             }
             _ => panic!("expected source bitmap to remain"),
         }
-        assert_eq!(app.clipboard_set.len(), 1);
-        match &app.clipboard_set[0].kind {
+        assert_eq!(app.clipboard.set.len(), 1);
+        match &app.clipboard.set[0].kind {
             Shape::Bitmap {
                 pixels, pixel_size, ..
             } => {
@@ -1409,10 +1409,10 @@ mod tests {
         ));
         app.select_single(Some(rect_idx));
         app.copy_selected();
-        assert!(app.clipboard_image_hash.is_some());
+        assert!(app.clipboard.image_hash.is_some());
 
         // Matching RGBA clipboard payload restores rich internal vector object instead of rasterizing.
-        let (w, h, rgba) = FireCraft::copied_objects_to_rgba(&app.clipboard_set).expect("rgba");
+        let (w, h, rgba) = FireCraft::copied_objects_to_rgba(&app.clipboard.set).expect("rgba");
         let matching = image::RgbaImage::from_raw(w, h, rgba).expect("rgba image");
         let mut png_bytes = Vec::new();
         matching

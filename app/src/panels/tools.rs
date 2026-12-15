@@ -548,7 +548,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
 
     let opened_now = open_flyout.is_some();
     if let Some(open) = open_flyout {
-        app.tool_flyout = Some(open);
+        app.interaction.tool_flyout = Some(open);
     }
     tool_group_flyout(ui, app, opened_now);
 }
@@ -598,15 +598,15 @@ fn section_hover_text(section: &str) -> &'static str {
 /// The open group flyout. It is anchored beside the tool strip and lists every member with
 /// its shortcut, including members hidden behind the leader button.
 fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
-    if app.tool_flyout.is_none() {
+    if app.interaction.tool_flyout.is_none() {
         return;
     }
     let groups = all_groups();
-    let Some(&(group_index, anchor)) = app.tool_flyout.as_ref() else {
+    let Some(&(group_index, anchor)) = app.interaction.tool_flyout.as_ref() else {
         return;
     };
     let Some(group) = groups.get(group_index).copied() else {
-        app.tool_flyout = None;
+        app.interaction.tool_flyout = None;
         return;
     };
     let p = app.palette;
@@ -653,7 +653,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
         close = true;
     }
     if close {
-        app.tool_flyout = None;
+        app.interaction.tool_flyout = None;
     }
 }
 

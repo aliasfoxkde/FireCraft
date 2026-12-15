@@ -54,10 +54,10 @@ fn gesture_lifecycle_commit_cancel_and_focus_loss_preserve_undo_invariants() {
         false,
         false,
     );
-    assert!(app.drag.is_some());
+    assert!(app.interaction.drag.is_some());
     app.on_pointer_drag(Vec2::new(90.0, 90.0), false);
     assert!(app.cancel_active_gesture());
-    assert!(app.drag.is_none());
+    assert!(app.interaction.drag.is_none());
     assert_eq!(app.session().undo.len(), undo_before);
     assert_eq!(
         app.doc().page().layers[0].objects[idx].bounds(),
@@ -74,7 +74,7 @@ fn gesture_lifecycle_commit_cancel_and_focus_loss_preserve_undo_invariants() {
     );
     app.on_pointer_drag(Vec2::new(80.0, 80.0), false);
     app.on_pointer_up(Vec2::new(80.0, 80.0), false);
-    assert!(app.drag.is_none());
+    assert!(app.interaction.drag.is_none());
     assert_eq!(app.session().undo.len(), undo_before + 1);
     assert_ne!(
         app.doc().page().layers[0].objects[idx].bounds(),

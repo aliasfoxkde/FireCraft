@@ -535,23 +535,23 @@ pub struct FireCraft {
     pub custom_palette: Palette,
     pub palette: Palette,
     pub show_custom_theme_dialog: bool,
-    /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
-    pub clipboard_prefill: Option<(f32, f32)>,
     /// The active tool and the last distinct one (see [`crate::state`]).
     pub tools: crate::state::ToolState,
     /// Active fill/stroke colors and swatches (see [`crate::state`]).
     pub paint: crate::state::PaintState,
+    /// Pointer and cursor interaction state (see [`crate::state`]).
+    pub interaction: crate::state::InteractionState,
+    /// The internal clipboard (see [`crate::state`]).
+    pub clipboard: crate::state::ClipboardState,
     /// The canvas viewport (see [`crate::state`]).
     pub canvas: crate::state::CanvasView,
     /// The current object selection (see [`crate::state`]).
     pub selection: crate::state::SelectionState,
-    pub context_menu_pos: Option<egui::Pos2>,
     pub show_command_palette: bool,
     pub palette_filter: String,
     pub show_mcp_dialog: bool,
     pub mcp_input: String,
     pub mcp_output: String,
-    pub drag: Option<Drag>,
     pub status: String,
     pub top_right_tab: usize,
     pub layers_tab: usize,
@@ -595,12 +595,8 @@ pub struct FireCraft {
     /// Screen rects of floating panel windows recorded by the previous frame;
     /// used by the canvas to ignore presses aimed at a floating window.
     pub floating_window_rects: Vec<egui::Rect>,
-    /// Open tool-group flyout: flattened group index and screen anchor.
-    pub tool_flyout: Option<(usize, egui::Pos2)>,
     /// Pen draft, stamp source and shape options (see [`crate::state`]).
     pub tool_options: crate::state::ToolOptionsState,
-    /// Ask the canvas to take keyboard focus after a tab/view activation.
-    pub focus_canvas: bool,
     pub workspace_preset: &'static str,
     /// Animation playback and the motion-tween drafts (see [`crate::state`]).
     pub animation: crate::state::AnimationState,
@@ -609,7 +605,6 @@ pub struct FireCraft {
     /// Inline text-entry targets (see [`crate::state`]).
     pub inline_edit: crate::state::InlineEditState,
     pub font_catalog: crate::fonts::FontCatalog,
-    pub cursor_doc_pos: Option<Vec2>,
     /// Brush and eraser settings (see [`crate::state`]).
     pub brush: crate::state::BrushState,
     pub show_new_dialog: bool,
@@ -652,12 +647,6 @@ pub struct FireCraft {
     pub new_document: crate::state::NewDocumentState,
     /// File open/save/import/export dialog state (see [`crate::state`]).
     pub file_dialog: crate::state::FileDialogState,
-    pub clipboard: Option<Obj>,
-    pub clipboard_set: Vec<Obj>,
-    /// Fingerprint `(width, height, fnv1a_hash)` of the last RGBA image written to the system
-    /// clipboard by `FireCraft`, so pasting back into `FireCraft` preserves internal objects while
-    /// external clipboard images still take precedence.
-    pub clipboard_image_hash: Option<(u32, u32, u64)>,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
     pub show_welcome: bool,
@@ -684,18 +673,17 @@ impl FireCraft {
             custom_palette,
             palette,
             show_custom_theme_dialog: false,
-            clipboard_prefill: None,
             tools: crate::state::ToolState::default(),
             paint: crate::state::PaintState::default(),
+            interaction: crate::state::InteractionState::default(),
+            clipboard: crate::state::ClipboardState::default(),
             canvas: crate::state::CanvasView::new(screenshot_path),
             selection: crate::state::SelectionState::default(),
-            context_menu_pos: None,
             show_command_palette: false,
             palette_filter: String::new(),
             show_mcp_dialog: false,
             mcp_input: r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_string(),
             mcp_output: String::new(),
-            drag: None,
             status: "Ready — FireCraft".to_string(),
             top_right_tab: 0,
             layers_tab: 2,
@@ -736,9 +724,7 @@ impl FireCraft {
             dragging_group: None,
             panel_title_rects: Vec::new(),
             floating_window_rects: Vec::new(),
-            tool_flyout: None,
             tool_options: crate::state::ToolOptionsState::default(),
-            focus_canvas: false,
             workspace_preset: "Expanded Mode",
             animation: crate::state::AnimationState::default(),
             inspector: crate::state::InspectorState::default(),
@@ -748,7 +734,6 @@ impl FireCraft {
                 fc.discover_system_fonts();
                 fc
             },
-            cursor_doc_pos: None,
             brush: crate::state::BrushState::default(),
             show_new_dialog: false,
             show_canvas_size_dialog: false,
@@ -786,9 +771,6 @@ impl FireCraft {
             commands: crate::state::CommandsState::with_defaults(),
             new_document: crate::state::NewDocumentState::default(),
             file_dialog: crate::state::FileDialogState::new(),
-            clipboard: None,
-            clipboard_set: Vec::new(),
-            clipboard_image_hash: None,
             bitmap_selection: None,
             show_welcome: false,
             dont_show_welcome_again: false,
@@ -2801,7 +2783,7 @@ impl FireCraft {
         };
         match self.tools.current {
             Tool::Hand => {
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Pan,
                     start: raw_doc_pos,
                     current: raw_doc_pos,
@@ -2829,7 +2811,7 @@ impl FireCraft {
                         canvas::GradientHandle::Start => DragKind::GradientStart,
                         canvas::GradientHandle::End => DragKind::GradientEnd,
                     };
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind,
                         start: raw_doc_pos,
                         current: raw_doc_pos,
@@ -2845,7 +2827,7 @@ impl FireCraft {
                     self.selection.path_nodes.clear();
                     self.selection.path_nodes.push(node_idx);
                     self.push_undo("Move Path Handle");
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind: DragKind::MovePathHandle(node_idx, incoming),
                         start: doc_pos,
                         current: doc_pos,
@@ -2891,7 +2873,7 @@ impl FireCraft {
                             self.selection.path_nodes.push(node_idx);
                         }
                         self.push_undo("Move Path Node");
-                        self.drag = Some(Drag {
+                        self.interaction.drag = Some(Drag {
                             kind: DragKind::MoveNode(node_idx),
                             start: doc_pos,
                             current: doc_pos,
@@ -2916,7 +2898,7 @@ impl FireCraft {
                             DragKind::AdjustStarInner
                         }
                     };
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind,
                         start: doc_pos,
                         current: doc_pos,
@@ -2940,7 +2922,7 @@ impl FireCraft {
                     self.selection.selected = Some(index);
                     let orig = self.selected_object().and_then(|o| o.bounds());
                     self.push_undo("Resize");
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind: DragKind::Resize(handle_idx),
                         start: doc_pos,
                         current: doc_pos,
@@ -3003,7 +2985,7 @@ impl FireCraft {
                     } else {
                         self.push_undo("Move");
                     }
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind: DragKind::Move,
                         start: doc_pos,
                         current: doc_pos,
@@ -3014,7 +2996,7 @@ impl FireCraft {
                     if !shift && !ctrl {
                         self.clear_selection();
                     }
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind: DragKind::Marquee,
                         start: doc_pos,
                         current: doc_pos,
@@ -3024,7 +3006,7 @@ impl FireCraft {
                 }
             }
             Tool::Marquee | Tool::OvalMarquee | Tool::Crop => {
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Marquee,
                     start: doc_pos,
                     current: doc_pos,
@@ -3033,7 +3015,7 @@ impl FireCraft {
                 });
             }
             Tool::Lasso => {
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Lasso,
                     start: doc_pos,
                     current: doc_pos,
@@ -3095,7 +3077,7 @@ impl FireCraft {
             | Tool::Star
             | Tool::Slice
             | Tool::Hotspot => {
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Create,
                     start: doc_pos,
                     current: doc_pos,
@@ -3112,7 +3094,7 @@ impl FireCraft {
                 }
             }
             Tool::Knife => {
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::KnifeCut,
                     start: doc_pos,
                     current: doc_pos,
@@ -3125,7 +3107,7 @@ impl FireCraft {
                     self.selection.layer = layer;
                     self.select_single(Some(index));
                 }
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Mirror,
                     start: doc_pos,
                     current: doc_pos,
@@ -3222,7 +3204,7 @@ impl FireCraft {
                         canvas::GradientHandle::Start => DragKind::GradientStart,
                         canvas::GradientHandle::End => DragKind::GradientEnd,
                     };
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind,
                         start: raw_doc_pos,
                         current: raw_doc_pos,
@@ -3230,7 +3212,7 @@ impl FireCraft {
                         path: vec![],
                     });
                 } else {
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind: DragKind::Create,
                         start: doc_pos,
                         current: doc_pos,
@@ -3244,7 +3226,7 @@ impl FireCraft {
                 self.push_undo(if is_pencil { "Pencil" } else { "Brush Stroke" });
                 self.ensure_bitmap_target_at(doc_pos);
                 self.paint_brush_at_with_feather(doc_pos, is_pencil.then_some(0.0));
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Paint,
                     start: doc_pos,
                     current: doc_pos,
@@ -3254,7 +3236,7 @@ impl FireCraft {
             }
             Tool::Freeform => {
                 self.push_undo("Paint");
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Paint,
                     start: doc_pos,
                     current: doc_pos,
@@ -3267,7 +3249,7 @@ impl FireCraft {
                     self.push_undo("Erase Pixels");
                     self.erase_at(doc_pos);
                 }
-                self.drag = Some(Drag {
+                self.interaction.drag = Some(Drag {
                     kind: DragKind::Paint,
                     start: doc_pos,
                     current: doc_pos,
@@ -3289,7 +3271,7 @@ impl FireCraft {
                     self.tool_options.stamp_offset = Some(offset);
                     self.ensure_bitmap_target_at(doc_pos);
                     self.stamp_at(doc_pos, offset);
-                    self.drag = Some(Drag {
+                    self.interaction.drag = Some(Drag {
                         kind: DragKind::Paint,
                         start: doc_pos,
                         current: doc_pos,
@@ -3844,9 +3826,9 @@ impl FireCraft {
             self.snap_pos(raw_doc_pos)
         };
         if let Some(kind @ (DragKind::GradientStart | DragKind::GradientEnd)) =
-            self.drag.as_ref().map(|drag| drag.kind)
+            self.interaction.drag.as_ref().map(|drag| drag.kind)
         {
-            if let Some(drag) = self.drag.as_mut() {
+            if let Some(drag) = self.interaction.drag.as_mut() {
                 drag.current = raw_doc_pos;
             }
             let Some((lo, hi)) = self.selected_object().and_then(|obj| obj.bounds()) else {
@@ -3873,7 +3855,7 @@ impl FireCraft {
             self.status = "Gradient direction updated".to_string();
             return;
         }
-        let Some(drag) = self.drag.as_mut() else {
+        let Some(drag) = self.interaction.drag.as_mut() else {
             return;
         };
         match drag.kind {
@@ -4155,7 +4137,7 @@ impl FireCraft {
 
     pub fn on_pointer_up(&mut self, raw_doc_pos: Vec2, shift: bool) {
         self.canvas.smart_guides_lines.clear();
-        let Some(drag) = self.drag.take() else {
+        let Some(drag) = self.interaction.drag.take() else {
             return;
         };
         let mut doc_pos = if matches!(drag.kind, DragKind::Paint | DragKind::Lasso) {
@@ -4418,7 +4400,7 @@ impl FireCraft {
     /// Explicit gesture lifecycle phase (`CT-33`).
     #[allow(dead_code)]
     pub fn gesture_phase(&self) -> &'static str {
-        if self.drag.is_some() {
+        if self.interaction.drag.is_some() {
             "Preview"
         } else {
             "Idle"
@@ -4428,7 +4410,7 @@ impl FireCraft {
     /// Cancels an active pointer gesture (on `Escape` or window focus loss),
     /// restoring any pre-drag snapshot so no partial mutation or stray undo remains.
     pub fn cancel_active_gesture(&mut self) -> bool {
-        let Some(drag) = self.drag.take() else {
+        let Some(drag) = self.interaction.drag.take() else {
             return false;
         };
         self.canvas.smart_guides_lines.clear();
@@ -4552,7 +4534,7 @@ impl FireCraft {
             self.canvas.textures.clear();
             // Return keyboard ownership to the canvas so the next shortcut or view toggle
             // is not swallowed by the tab strip that was just clicked.
-            self.focus_canvas = true;
+            self.interaction.focus_canvas = true;
             self.status = format!("Switched to {}", self.doc().name);
         }
     }
@@ -4581,10 +4563,10 @@ impl FireCraft {
             }
         }
         // Internal FireCraft copy: size of the bounding box of copied objects.
-        if !self.clipboard_set.is_empty() {
+        if !self.clipboard.set.is_empty() {
             let mut lo = Vec2::splat(f32::MAX);
             let mut hi = Vec2::splat(f32::MIN);
-            for obj in &self.clipboard_set {
+            for obj in &self.clipboard.set {
                 if let Some((o_lo, o_hi)) = obj.bounds() {
                     lo = lo.min(o_lo);
                     hi = hi.max(o_hi);
@@ -4608,10 +4590,10 @@ impl FireCraft {
         if let Some((w, h)) = clipboard_size {
             self.new_document.width = w.round().max(1.0);
             self.new_document.height = h.round().max(1.0);
-            self.clipboard_prefill = Some((w, h));
+            self.clipboard.prefill = Some((w, h));
             self.status = format!("New Document pre-sized to clipboard ({w:.0}×{h:.0} px)");
         } else {
-            self.clipboard_prefill = None;
+            self.clipboard.prefill = None;
         }
         self.show_new_dialog = true;
     }

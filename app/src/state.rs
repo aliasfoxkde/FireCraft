@@ -484,3 +484,28 @@ impl Default for ToolState {
         }
     }
 }
+
+/// Pointer and cursor interaction state.
+#[derive(Default)]
+pub struct InteractionState {
+    pub drag: Option<crate::app::Drag>,
+    pub context_menu_pos: Option<eframe::egui::Pos2>,
+    /// Open tool-group flyout: flattened group index and screen anchor.
+    pub tool_flyout: Option<(usize, eframe::egui::Pos2)>,
+    /// Ask the canvas to take keyboard focus after a tab/view activation.
+    pub focus_canvas: bool,
+    pub cursor_doc_pos: Option<Vec2>,
+}
+
+/// The internal clipboard and the last image written to the system clipboard.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClipboardState {
+    pub object: Option<crate::doc::Obj>,
+    pub set: Vec<crate::doc::Obj>,
+    /// Fingerprint `(width, height, fnv1a_hash)` of the last RGBA image written to the
+    /// system clipboard, so pasting back preserves internal objects while external
+    /// clipboard images still take precedence.
+    pub image_hash: Option<(u32, u32, u64)>,
+    /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
+    pub prefill: Option<(f32, f32)>,
+}

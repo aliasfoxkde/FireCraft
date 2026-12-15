@@ -1091,7 +1091,7 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
         .show(ui, |ui| {
             ui.label(RichText::new("R:").small().color(p.text_dim));
             ui.label(RichText::new(format!("{}", app.paint.fill.r())).small());
-            let (cx, cy) = app.cursor_doc_pos.map_or_else(
+            let (cx, cy) = app.interaction.cursor_doc_pos.map_or_else(
                 || ("—".to_string(), "—".to_string()),
                 |v| (format!("{:.0}", v.x), format!("{:.0}", v.y)),
             );

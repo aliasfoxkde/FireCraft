@@ -305,10 +305,11 @@ pub(super) fn shortcuts_with_deferred_close(
         if let Some(fid) = ui.ctx().memory(egui::Memory::focused) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
-        let closed_popup =
-            app.active_menu.is_some() || app.context_menu_pos.is_some() || app.has_open_modal();
+        let closed_popup = app.active_menu.is_some()
+            || app.interaction.context_menu_pos.is_some()
+            || app.has_open_modal();
         app.active_menu = None;
-        app.context_menu_pos = None;
+        app.interaction.context_menu_pos = None;
         app.show_command_palette = false;
         app.show_find_replace = false;
         app.show_new_dialog = false;
@@ -336,7 +337,7 @@ pub(super) fn shortcuts_with_deferred_close(
         if !closed_popup {
             // Cancel any in-progress creation/drag/text edit, then return to the Pointer tool.
             // Selection is preserved so users can immediately continue editing.
-            app.drag = None;
+            app.interaction.drag = None;
             app.inline_edit.text_edit_obj = None;
             app.canvas.alt_hand_pan = false;
             if app.tools.current != Tool::Select {
@@ -413,7 +414,7 @@ pub(super) fn shortcuts_with_deferred_close(
     }
     if ui.ctx().text_edit_focused() {
         let canvas_paste_requested = app.inline_edit.text_edit_obj.is_none()
-            && app.cursor_doc_pos.is_some()
+            && app.interaction.cursor_doc_pos.is_some()
             && ui.input(|input| {
                 input.events.iter().any(|event| {
                     matches!(
@@ -765,7 +766,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::SelectAll) => app.select_all(),
         Some(Shortcut::Deselect) => {
             app.show_welcome = false;
-            app.context_menu_pos = None;
+            app.interaction.context_menu_pos = None;
             app.clear_selection();
         }
         Some(Shortcut::SelectInverse) => app.select_inverse(),

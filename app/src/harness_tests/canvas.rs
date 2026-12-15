@@ -265,7 +265,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         }],
     );
     assert!(
-        harness.app.context_menu_pos.is_some(),
+        harness.app.interaction.context_menu_pos.is_some(),
         "right-click on canvas should open context menu"
     );
     assert!(
@@ -290,7 +290,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         harness.app.status
     );
     assert!(
-        harness.app.context_menu_pos.is_none(),
+        harness.app.interaction.context_menu_pos.is_none(),
         "clicking context menu item should close menu"
     );
 
@@ -318,7 +318,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
             modifiers: Modifiers::NONE,
         }],
     );
-    assert!(harness.app.context_menu_pos.is_some());
+    assert!(harness.app.interaction.context_menu_pos.is_some());
     let area_rect = egui::containers::AreaState::load(&harness.ctx, area_id)
         .expect("context menu area should exist")
         .rect();
@@ -328,7 +328,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
     harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(mag_pos)]);
     harness.frame(1280.0, 800.0, vec![egui::Event::PointerMoved(mag_pos)]);
     assert!(
-        harness.app.context_menu_pos.is_some(),
+        harness.app.interaction.context_menu_pos.is_some(),
         "hovering Magnification submenu button should keep context menu open (area_rect={area_rect:?}, mag_pos={mag_pos:?}, status={:?})",
         harness.app.status
     );
@@ -340,10 +340,10 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         (harness.app.doc().zoom - 1.0).abs() > 0.01,
         "clicking Fit All in Magnification submenu should change zoom (zoom={}, menu={:?})",
         harness.app.doc().zoom,
-        harness.app.context_menu_pos
+        harness.app.interaction.context_menu_pos
     );
     assert!(
-        harness.app.context_menu_pos.is_none(),
+        harness.app.interaction.context_menu_pos.is_none(),
         "clicking submenu item should close context menu"
     );
 }

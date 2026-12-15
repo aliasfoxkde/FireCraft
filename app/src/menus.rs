@@ -954,7 +954,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(
         ui,
         p,
-        has_sel && (app.clipboard.is_some() || !app.clipboard_set.is_empty()),
+        has_sel && (app.clipboard.object.is_some() || !app.clipboard.set.is_empty()),
         "Paste Attributes",
         "Ctrl+Alt+Shift+V",
     ) {

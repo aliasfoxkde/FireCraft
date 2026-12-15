@@ -35,7 +35,7 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     app.insert_auto_shape(AutoShapeKind::Star);
     app.select_all();
     app.copy_selected();
-    assert_eq!(app.clipboard_set.len(), 2);
+    assert_eq!(app.clipboard.set.len(), 2);
     app.paste_with_text(Some("FIRECRAFT_CLIPBOARD:2"));
     assert_eq!(app.doc().total_objects_on_page(), 4);
     assert_eq!(app.selection.set.len(), 2);
