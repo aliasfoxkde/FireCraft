@@ -361,9 +361,7 @@ impl SmartShapeParams {
             | AutoShapeKind::Wave
             | AutoShapeKind::Thinking
             | AutoShapeKind::Clock
-            | AutoShapeKind::Ruler => {
-                c + Vec2::new(hs.x * self.param1.clamp(0.15, 0.85), 0.0)
-            }
+            | AutoShapeKind::Ruler => c + Vec2::new(hs.x * self.param1.clamp(0.15, 0.85), 0.0),
         }
     }
 
@@ -736,11 +734,17 @@ impl SmartShapeParams {
                 let mut pts = Vec::with_capacity(steps * 2 + 4);
                 for i in 0..=steps {
                     let a = std::f32::consts::PI + (i as f32 / steps as f32) * std::f32::consts::PI;
-                    pts.push(Vec2::new(c.x + a.cos() * hs.x, c.y - hs.y + cap + a.sin() * cap));
+                    pts.push(Vec2::new(
+                        c.x + a.cos() * hs.x,
+                        c.y - hs.y + cap + a.sin() * cap,
+                    ));
                 }
                 for i in 0..=steps {
                     let a = (i as f32 / steps as f32) * std::f32::consts::PI;
-                    pts.push(Vec2::new(c.x + a.cos() * hs.x, c.y + hs.y - cap + a.sin() * cap));
+                    pts.push(Vec2::new(
+                        c.x + a.cos() * hs.x,
+                        c.y + hs.y - cap + a.sin() * cap,
+                    ));
                 }
                 Shape::Path {
                     points: pts,

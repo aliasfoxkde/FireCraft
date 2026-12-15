@@ -1073,9 +1073,14 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
                 .inner_margin(egui::Margin::symmetric(3, 2));
             stroke_frame.show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    let (ic_r, ic_resp) =
-                        ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-                    icons::draw(ui.painter(), ic_r.shrink(1.0), icons::Icon::Pencil, p.text_dim, 1.1);
+                    let (ic_r, ic_resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                    icons::draw(
+                        ui.painter(),
+                        ic_r.shrink(1.0),
+                        icons::Icon::Pencil,
+                        p.text_dim,
+                        1.1,
+                    );
                     if ic_resp.on_hover_text("Edit Stroke Color").clicked() {
                         target_fill = false;
                     }
@@ -1103,9 +1108,14 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
                 .inner_margin(egui::Margin::symmetric(3, 2));
             fill_frame.show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    let (ic_r, ic_resp) =
-                        ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-                    icons::draw(ui.painter(), ic_r.shrink(1.0), icons::Icon::Fill, p.text_dim, 1.1);
+                    let (ic_r, ic_resp) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                    icons::draw(
+                        ui.painter(),
+                        ic_r.shrink(1.0),
+                        icons::Icon::Fill,
+                        p.text_dim,
+                        1.1,
+                    );
                     if ic_resp.on_hover_text("Edit Fill Color").clicked() {
                         target_fill = true;
                     }
@@ -1183,7 +1193,11 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
                 });
             }
             ui.horizontal(|ui| {
-                ui.label(RichText::new(colors::hex_of(active_col)).monospace().small());
+                ui.label(
+                    RichText::new(colors::hex_of(active_col))
+                        .monospace()
+                        .small(),
+                );
                 if ui
                     .small_button(if hex_mode { "Hex" } else { "Dec" })
                     .on_hover_text("Toggle Hex / Decimal channel display")
@@ -1345,9 +1359,10 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let sel_id = ui.make_persistent_id("common_lib_selected_item");
     let filter_id = ui.make_persistent_id("common_lib_filter");
-    let mut selected_item: String = ui
-        .ctx()
-        .data(|d| d.get_temp::<String>(sel_id).unwrap_or_else(|| "Primary Button".to_string()));
+    let mut selected_item: String = ui.ctx().data(|d| {
+        d.get_temp::<String>(sel_id)
+            .unwrap_or_else(|| "Primary Button".to_string())
+    });
     let mut filter_text: String = ui
         .ctx()
         .data(|d| d.get_temp::<String>(filter_id).unwrap_or_default());
@@ -1355,7 +1370,10 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let folders: [(&str, &[&str]); 7] = [
         ("2D Objects", &["Badge Pill", "Modal Card", "Progress Bar"]),
         ("Animations", &["Progress Bar", "Toggle Switch"]),
-        ("Buttons", &["Primary Button", "Secondary Button", "Pill Button"]),
+        (
+            "Buttons",
+            &["Primary Button", "Secondary Button", "Pill Button"],
+        ),
         ("Cursors", &["Badge Pill", "Radio Button"]),
         (
             "Flex Components",
@@ -1371,7 +1389,10 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 "Toggle Switch",
             ],
         ),
-        ("Layout & UI", &["Modal Card", "Progress Bar", "Navigation Bar", "Badge Pill"]),
+        (
+            "Layout & UI",
+            &["Modal Card", "Progress Bar", "Navigation Bar", "Badge Pill"],
+        ),
     ];
 
     // 1. Fireworks CS6 top Preview pane
@@ -1453,7 +1474,9 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .collect();
                     if q.is_empty()
                         || "workspace files".contains(&q)
-                        || doc_titles.iter().any(|(_, t)| t.to_ascii_lowercase().contains(&q))
+                        || doc_titles
+                            .iter()
+                            .any(|(_, t)| t.to_ascii_lowercase().contains(&q))
                     {
                         ui.horizontal(|ui| {
                             let arrow = if doc_open { "▾" } else { "▸" };
@@ -1512,10 +1535,9 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
                             continue;
                         }
                         let fid = ui.make_persistent_id(("common_lib_folder", folder_name));
-                        let mut open = ui.ctx().data(|d| {
-                            d.get_temp::<bool>(fid)
-                                .unwrap_or(folder_name == "Buttons")
-                        });
+                        let mut open = ui
+                            .ctx()
+                            .data(|d| d.get_temp::<bool>(fid).unwrap_or(folder_name == "Buttons"));
                         ui.horizontal(|ui| {
                             let arrow = if open || !q.is_empty() { "▾" } else { "▸" };
                             if ui
@@ -1754,9 +1776,10 @@ fn draw_common_library_preview(
 pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let lib_id = ui.make_persistent_id("url_panel_library");
-    let mut active_lib: String = ui
-        .ctx()
-        .data(|d| d.get_temp::<String>(lib_id).unwrap_or_else(|| "URLs.htm".to_string()));
+    let mut active_lib: String = ui.ctx().data(|d| {
+        d.get_temp::<String>(lib_id)
+            .unwrap_or_else(|| "URLs.htm".to_string())
+    });
 
     // Row 1: Fireworks CS6 URL Library selector
     egui::ComboBox::from_id_salt("url_library_combo")
