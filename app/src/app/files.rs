@@ -190,7 +190,7 @@ impl FireCraft {
             &export_doc,
             path,
             scale_pct.clamp(1, 400),
-            Some(&self.html_setup),
+            Some(&self.dialogs.html_setup),
         )?;
         self.file_io.save_bytes_to_path(path, &bytes)?;
         self.status = format!("Exported {}", path.display());
@@ -295,7 +295,7 @@ impl FireCraft {
                 self.canvas.textures.clear();
                 self.tabs.current_path = None;
                 self.interaction.focus_canvas = true;
-                self.show_welcome = false;
+                self.dialogs.show_welcome = false;
                 self.status = format!("Opened {name}");
             }
             FileMode::Import => {
@@ -310,7 +310,7 @@ impl FireCraft {
                     }
                 }
                 self.canvas.textures.clear();
-                self.show_welcome = false;
+                self.dialogs.show_welcome = false;
                 self.status = format!("Imported {name}");
             }
             FileMode::Save | FileMode::Export => {
@@ -359,7 +359,7 @@ impl FireCraft {
             document,
             path,
             scale_pct.clamp(1, 400),
-            Some(&self.html_setup),
+            Some(&self.dialogs.html_setup),
         )?;
         let mime = match format {
             crate::formats::Format::Svg => "image/svg+xml",
@@ -407,7 +407,7 @@ impl FireCraft {
             }
         }
         self.canvas.textures.clear();
-        self.show_welcome = false;
+        self.dialogs.show_welcome = false;
         self.status = format!("Imported {}", path.display());
         Ok(())
     }

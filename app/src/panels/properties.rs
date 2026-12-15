@@ -1740,7 +1740,7 @@ mod tests {
         }
 
         click_text(&ctx, &mut app, "Canvas Size…");
-        assert!(app.show_canvas_size_dialog);
+        assert!(app.dialogs.show_canvas_size_dialog);
     }
 
     #[test]

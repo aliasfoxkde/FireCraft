@@ -509,3 +509,104 @@ pub struct ClipboardState {
     /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
     pub prefill: Option<(f32, f32)>,
 }
+
+/// Modal dialog visibility and the drafts those dialogs edit.
+pub struct DialogState {
+    pub show_custom_theme_dialog: bool,
+    pub show_command_palette: bool,
+    pub palette_filter: String,
+    pub show_mcp_dialog: bool,
+    pub mcp_input: String,
+    pub mcp_output: String,
+    pub active_menu: Option<usize>,
+    pub active_menu_item: usize,
+    pub show_new_dialog: bool,
+    pub show_canvas_size_dialog: bool,
+    pub show_image_size_dialog: bool,
+    pub image_size_resample: bool,
+    pub show_preferences_dialog: bool,
+    pub prefs_draft_theme: crate::theme::ThemeMode,
+    pub prefs_draft_grid: f32,
+    pub prefs_draft_snap_grid: bool,
+    pub prefs_draft_snap_guides: bool,
+    pub prefs_draft_snap_objects: bool,
+    pub prefs_draft_align_canvas: bool,
+    pub show_image_preview_dialog: bool,
+    pub preview_draft_format: String,
+    pub preview_draft_quality: u8,
+    pub preview_draft_scale: f32,
+    pub show_shortcuts_dialog: bool,
+    pub shortcuts_filter: String,
+    pub shortcut_overrides: crate::layout::shortcuts::ShortcutOverrides,
+    pub show_html_setup_dialog: bool,
+    pub show_page_setup_dialog: bool,
+    pub html_setup: crate::formats::HtmlExportOptions,
+    pub page_setup: crate::app::PageSetupConfig,
+    pub show_find_replace: bool,
+    pub show_commands_dialog: bool,
+    pub show_about_dialog: bool,
+    pub show_update_dialog: bool,
+    pub update_status: String,
+    pub update_latest_version: Option<String>,
+    pub update_release_url: Option<String>,
+    pub show_welcome: bool,
+    pub dont_show_welcome_again: bool,
+    #[cfg(target_arch = "wasm32")]
+    pub host_ready_sent: bool,
+}
+
+impl DialogState {
+    pub fn new() -> Self {
+        Self {
+            show_custom_theme_dialog: false,
+            show_command_palette: false,
+            palette_filter: String::new(),
+            show_mcp_dialog: false,
+            mcp_input: r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_string(),
+            mcp_output: String::new(),
+            active_menu: None,
+            active_menu_item: 0,
+            show_new_dialog: false,
+            show_canvas_size_dialog: false,
+            show_image_size_dialog: false,
+            image_size_resample: true,
+            show_preferences_dialog: false,
+            prefs_draft_theme: crate::theme::ThemeMode::Dark,
+            prefs_draft_grid: 20.0,
+            prefs_draft_snap_grid: true,
+            prefs_draft_snap_guides: true,
+            prefs_draft_snap_objects: true,
+            prefs_draft_align_canvas: false,
+            show_image_preview_dialog: false,
+            preview_draft_format: "PNG32".to_string(),
+            preview_draft_quality: 85,
+            preview_draft_scale: 100.0,
+            show_shortcuts_dialog: false,
+            shortcuts_filter: String::new(),
+            shortcut_overrides: Default::default(),
+            show_html_setup_dialog: false,
+            show_page_setup_dialog: false,
+            html_setup: crate::formats::HtmlExportOptions::default(),
+            page_setup: crate::app::PageSetupConfig::default(),
+            show_find_replace: false,
+            show_commands_dialog: false,
+            show_about_dialog: false,
+            show_update_dialog: false,
+            update_status: format!("Current version: v{}", env!("CARGO_PKG_VERSION")),
+            update_latest_version: None,
+            update_release_url: Some(
+                "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
+            ),
+            show_welcome: false,
+            dont_show_welcome_again: false,
+            #[cfg(target_arch = "wasm32")]
+            host_ready_sent: false,
+        }
+    }
+}
+
+impl Default for DialogState {
+    fn default() -> Self {
+        Self::new()
+    }
+}

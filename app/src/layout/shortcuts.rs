@@ -305,35 +305,35 @@ pub(super) fn shortcuts_with_deferred_close(
         if let Some(fid) = ui.ctx().memory(egui::Memory::focused) {
             ui.ctx().memory_mut(|m| m.surrender_focus(fid));
         }
-        let closed_popup = app.active_menu.is_some()
+        let closed_popup = app.dialogs.active_menu.is_some()
             || app.interaction.context_menu_pos.is_some()
             || app.has_open_modal();
-        app.active_menu = None;
+        app.dialogs.active_menu = None;
         app.interaction.context_menu_pos = None;
-        app.show_command_palette = false;
-        app.show_find_replace = false;
-        app.show_new_dialog = false;
-        app.show_canvas_size_dialog = false;
-        app.show_image_size_dialog = false;
-        app.show_preferences_dialog = false;
-        app.show_image_preview_dialog = false;
-        app.show_shortcuts_dialog = false;
-        app.show_html_setup_dialog = false;
-        app.show_page_setup_dialog = false;
-        app.show_custom_theme_dialog = false;
+        app.dialogs.show_command_palette = false;
+        app.dialogs.show_find_replace = false;
+        app.dialogs.show_new_dialog = false;
+        app.dialogs.show_canvas_size_dialog = false;
+        app.dialogs.show_image_size_dialog = false;
+        app.dialogs.show_preferences_dialog = false;
+        app.dialogs.show_image_preview_dialog = false;
+        app.dialogs.show_shortcuts_dialog = false;
+        app.dialogs.show_html_setup_dialog = false;
+        app.dialogs.show_page_setup_dialog = false;
+        app.dialogs.show_custom_theme_dialog = false;
         app.services.show_ai_settings = false;
         app.services.ai_chat_open = false;
-        app.show_commands_dialog = false;
-        app.show_mcp_dialog = false;
-        app.show_about_dialog = false;
-        app.show_update_dialog = false;
+        app.dialogs.show_commands_dialog = false;
+        app.dialogs.show_mcp_dialog = false;
+        app.dialogs.show_about_dialog = false;
+        app.dialogs.show_update_dialog = false;
         app.tabs.show_quit_confirm = false;
         app.tabs.pending_close_tab = None;
         app.tabs.pending_close_after_save = None;
         app.tabs.pending_close_tabs.clear();
         app.tabs.pending_quit_after_save = false;
         app.file_dialog.show = false;
-        app.show_welcome = false;
+        app.dialogs.show_welcome = false;
         if !closed_popup {
             // Cancel any in-progress creation/drag/text edit, then return to the Pointer tool.
             // Selection is preserved so users can immediately continue editing.
@@ -350,7 +350,7 @@ pub(super) fn shortcuts_with_deferred_close(
     }
     // A pending rebind captures the next key combination even while the
     // shortcuts dialog (a modal) is open.
-    if let Some((verb, old)) = app.shortcut_overrides.awaiting.clone() {
+    if let Some((verb, old)) = app.dialogs.shortcut_overrides.awaiting.clone() {
         let pressed = ui.input(|i| {
             i.events.iter().find_map(|event| match event {
                 egui::Event::Key {
@@ -364,11 +364,14 @@ pub(super) fn shortcuts_with_deferred_close(
         });
         if let Some((key, ctrl, shift, alt)) = pressed {
             if key == Key::Escape {
-                app.shortcut_overrides.awaiting = None;
+                app.dialogs.shortcut_overrides.awaiting = None;
             } else {
-                app.shortcut_overrides
-                    .rebind(verb, old, KeyCombo::new(key, ctrl, shift, alt));
-                app.shortcut_overrides.awaiting = None;
+                app.dialogs.shortcut_overrides.rebind(
+                    verb,
+                    old,
+                    KeyCombo::new(key, ctrl, shift, alt),
+                );
+                app.dialogs.shortcut_overrides.awaiting = None;
             }
             ui.ctx().request_repaint();
             return false;
@@ -446,7 +449,7 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         return false;
     }
-    let menu_open = app.active_menu.is_some();
+    let menu_open = app.dialogs.active_menu.is_some();
     let mut action = None;
     ui.input(|i| {
         for event in &i.events {
@@ -474,6 +477,7 @@ pub(super) fn shortcuts_with_deferred_close(
                     let alt = modifiers.alt;
                     let step = if shift { 10.0 } else { 1.0 };
                     match app
+                        .dialogs
                         .shortcut_overrides
                         .claim(KeyCombo::new(*key, ctrl, shift, alt))
                     {
@@ -710,11 +714,11 @@ pub(super) fn shortcuts_with_deferred_close(
     let mut close_tab = false;
     match action {
         Some(Shortcut::OpenMenu(idx)) => {
-            if app.active_menu == Some(idx) {
-                app.active_menu = None;
+            if app.dialogs.active_menu == Some(idx) {
+                app.dialogs.active_menu = None;
             } else {
-                app.active_menu = Some(idx);
-                app.active_menu_item = 0;
+                app.dialogs.active_menu = Some(idx);
+                app.dialogs.active_menu_item = 0;
             }
         }
         Some(Shortcut::ToggleFullScreenCanvas) => app.toggle_full_screen_canvas(),
@@ -765,7 +769,7 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         Some(Shortcut::SelectAll) => app.select_all(),
         Some(Shortcut::Deselect) => {
-            app.show_welcome = false;
+            app.dialogs.show_welcome = false;
             app.interaction.context_menu_pos = None;
             app.clear_selection();
         }
@@ -773,7 +777,9 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
         Some(Shortcut::Group) => app.group_selected(),
         Some(Shortcut::Ungroup) => app.ungroup_selected(),
-        Some(Shortcut::CommandPalette) => app.show_command_palette = !app.show_command_palette,
+        Some(Shortcut::CommandPalette) => {
+            app.dialogs.show_command_palette = !app.dialogs.show_command_palette;
+        }
         Some(Shortcut::Copy) => app.copy_selected(),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => app.cut_selected(),
@@ -782,7 +788,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Duplicate) => app.duplicate_selected(),
         Some(Shortcut::Clone) => app.clone_selected(),
         Some(Shortcut::Delete) => app.delete_selected(),
-        Some(Shortcut::Find) => app.show_find_replace = true,
+        Some(Shortcut::Find) => app.dialogs.show_find_replace = true,
         Some(Shortcut::CheckSpelling) => app.check_spelling(),
         Some(Shortcut::PreviewInBrowser) => app.preview_in_browser(),
         Some(Shortcut::FitWindow) => app.fit_in_window(),

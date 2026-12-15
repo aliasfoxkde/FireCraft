@@ -285,11 +285,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // and dropping it back on a ruler deletes it. While the gesture lasts it owns the
     // pointer, so the canvas does not also start a marquee or a selection.
     let guides_editable = app.canvas.view_mode == CanvasViewMode::Original
-        && !app.show_welcome
+        && !app.dialogs.show_welcome
         && app.interaction.context_menu_pos.is_none()
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
-        && app.active_menu.is_none();
+        && app.dialogs.active_menu.is_none();
     if guides_editable && pressed {
         guide_drag::begin(app, pointer_pos, rect, origin, zoom, app.canvas.show_rulers);
     }
@@ -317,10 +317,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && !over_floating_window
         && !egui_dragging_widget
         && app.interaction.context_menu_pos.is_none()
-        && !app.show_welcome
+        && !app.dialogs.show_welcome
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
-        && app.active_menu.is_none();
+        && app.dialogs.active_menu.is_none();
     // Releasing outside the canvas (over a dock, a dialog or another
     // window) must still end an active gesture. Otherwise the stale drag is
     // cancelled later, restoring the pre-drag snapshot as if the move or
@@ -1592,13 +1592,13 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             ui.close();
                         }
                     }
-                    let find_lbl = if app.show_find_replace {
+                    let find_lbl = if app.dialogs.show_find_replace {
                         "✓ Find and Replace"
                     } else {
                         "  Find and Replace"
                     };
                     if ctx_submenu_row(ui, p, true, find_lbl, "Ctrl+F") {
-                        app.show_find_replace = !app.show_find_replace;
+                        app.dialogs.show_find_replace = !app.dialogs.show_find_replace;
                         close_menu = true;
                         ui.close();
                     }

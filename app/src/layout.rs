@@ -38,8 +38,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         crate::post_host_reply(&reply);
     }
     #[cfg(target_arch = "wasm32")]
-    if !app.host_ready_sent {
-        app.host_ready_sent = true;
+    if !app.dialogs.host_ready_sent {
+        app.dialogs.host_ready_sent = true;
         crate::queue_host_notification(crate::host_client::HostNotification::ready());
     }
     #[cfg(target_arch = "wasm32")]

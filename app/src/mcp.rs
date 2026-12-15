@@ -755,27 +755,27 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(format!("Animation playing: {}", app.animation.playing))
         }
         "dialog.newDocument" => {
-            app.show_new_dialog = true;
+            app.dialogs.show_new_dialog = true;
             Ok("Opened New Document dialog".to_string())
         }
         "dialog.canvasSize" => {
-            app.show_canvas_size_dialog = true;
+            app.dialogs.show_canvas_size_dialog = true;
             Ok("Opened Canvas Size dialog".to_string())
         }
         "dialog.imageSize" => {
-            app.show_image_size_dialog = true;
+            app.dialogs.show_image_size_dialog = true;
             Ok("Opened Image Size dialog".to_string())
         }
         "dialog.htmlSetup" => {
-            app.show_html_setup_dialog = true;
+            app.dialogs.show_html_setup_dialog = true;
             Ok("Opened HTML Setup dialog".to_string())
         }
         "dialog.pageSetup" => {
-            app.show_page_setup_dialog = true;
+            app.dialogs.show_page_setup_dialog = true;
             Ok("Opened Page Setup dialog".to_string())
         }
         "dialog.preferences" => {
-            app.show_preferences_dialog = true;
+            app.dialogs.show_preferences_dialog = true;
             Ok("Opened Preferences dialog".to_string())
         }
         "dialog.aiSettings" => {
@@ -783,11 +783,11 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok("Opened AI Settings dialog".to_string())
         }
         "dialog.about" => {
-            app.show_about_dialog = true;
+            app.dialogs.show_about_dialog = true;
             Ok("Opened About dialog".to_string())
         }
         "dialog.update" => {
-            app.show_update_dialog = true;
+            app.dialogs.show_update_dialog = true;
             Ok("Opened Check for Updates dialog".to_string())
         }
         "web.previewInBrowser" => {

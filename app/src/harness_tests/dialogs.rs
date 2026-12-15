@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn find_replace_text_mode_counts_cycles_and_replaces_across_scope() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     harness.app.selection.layer = 0;
     for t in ["alpha box", "beta box", "alpha circle"] {
@@ -57,7 +57,7 @@ fn find_replace_text_mode_counts_cycles_and_replaces_across_scope() {
 #[test]
 fn find_replace_color_mode_reports_no_match_and_real_match() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     harness.app.selection.layer = 0;
     let blue = egui::Color32::from_rgb(40, 90, 200);
@@ -98,14 +98,14 @@ fn find_replace_color_mode_reports_no_match_and_real_match() {
 #[test]
 fn dialog_toggles_open_and_close_without_frames_panicking() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
 
     for dialog_on in [
-        |a: &mut FireCraft| a.show_find_replace = !a.show_find_replace,
-        |a: &mut FireCraft| a.show_new_dialog = !a.show_new_dialog,
-        |a: &mut FireCraft| a.show_command_palette = !a.show_command_palette,
-        |a: &mut FireCraft| a.show_about_dialog = !a.show_about_dialog,
+        |a: &mut FireCraft| a.dialogs.show_find_replace = !a.dialogs.show_find_replace,
+        |a: &mut FireCraft| a.dialogs.show_new_dialog = !a.dialogs.show_new_dialog,
+        |a: &mut FireCraft| a.dialogs.show_command_palette = !a.dialogs.show_command_palette,
+        |a: &mut FireCraft| a.dialogs.show_about_dialog = !a.dialogs.show_about_dialog,
     ] {
         dialog_on(&mut harness.app);
         let open_shapes = harness.frame(1360.0, 860.0, Vec::new());

@@ -9,7 +9,7 @@ const W: f32 = 1360.0;
 const H: f32 = 860.0;
 
 fn blank(harness: &mut Harness) {
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.app.new_document(800.0, 600.0);
     harness.app.canvas.snap_to_grid = false;
     harness.app.canvas.snap_to_guides = false;
@@ -824,7 +824,7 @@ fn at10_replace_color_tool_primes_find_replace() {
     );
     harness.app.set_tool(crate::app::Tool::ReplaceColor);
     harness.click(W, H, Pos2::new(560.0, 380.0));
-    assert!(harness.app.show_find_replace);
+    assert!(harness.app.dialogs.show_find_replace);
     assert_eq!(harness.app.find_replace.find_color, red);
     assert_eq!(
         harness.app.find_replace.mode,
@@ -1166,10 +1166,13 @@ fn at10_command_palette_opens_and_closes() {
     let mut harness = Harness::new();
     blank(&mut harness);
     press(&mut harness, W, H, Key::K, Modifiers::CTRL);
-    assert!(harness.app.show_command_palette, "Ctrl+K opens the palette");
+    assert!(
+        harness.app.dialogs.show_command_palette,
+        "Ctrl+K opens the palette"
+    );
     press(&mut harness, W, H, Key::Escape, Modifiers::NONE);
     assert!(
-        !harness.app.show_command_palette,
+        !harness.app.dialogs.show_command_palette,
         "Escape closes the palette"
     );
 }
@@ -1570,12 +1573,12 @@ fn at10_menu_bar_actions_are_wired() {
 
     // File: Ctrl+N opens the New Document dialog.
     press(&mut harness, W, H, Key::N, Modifiers::CTRL);
-    assert!(harness.app.show_new_dialog);
-    harness.app.show_new_dialog = false;
+    assert!(harness.app.dialogs.show_new_dialog);
+    harness.app.dialogs.show_new_dialog = false;
 
     // Help: F1 opens the shortcut reference.
     press(&mut harness, W, H, Key::F1, Modifiers::NONE);
-    assert!(harness.app.show_shortcuts_dialog);
+    assert!(harness.app.dialogs.show_shortcuts_dialog);
 }
 
 #[test]
@@ -1676,9 +1679,9 @@ fn at10_page_setup_orientation_reaches_the_print_sheet() {
         Pos2::new(520.0, 340.0),
         Pos2::new(620.0, 420.0),
     );
-    harness.app.page_setup.landscape = false;
+    harness.app.dialogs.page_setup.landscape = false;
     let portrait = harness.app.build_print_html();
-    harness.app.page_setup.landscape = true;
+    harness.app.dialogs.page_setup.landscape = true;
     let landscape = harness.app.build_print_html();
     assert!(portrait.contains("portrait"), "got {portrait}");
     assert!(landscape.contains("landscape"), "got {landscape}");
@@ -1786,7 +1789,7 @@ fn at10_preferences_checkbox_toggles_through_the_ui() {
     // the next one.
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
-    let before = harness.app.prefs_draft_snap_grid;
+    let before = harness.app.dialogs.prefs_draft_snap_grid;
     let rect = harness.widget_rect("Snap to Grid").unwrap_or_else(|| {
         panic!(
             "the preferences checkbox is in the accessibility tree; got {:?}",
@@ -1795,7 +1798,7 @@ fn at10_preferences_checkbox_toggles_through_the_ui() {
     });
     harness.click(W, H, rect.center());
     assert_ne!(
-        harness.app.prefs_draft_snap_grid, before,
+        harness.app.dialogs.prefs_draft_snap_grid, before,
         "clicking the checkbox flips the draft setting"
     );
 }
@@ -1803,7 +1806,7 @@ fn at10_preferences_checkbox_toggles_through_the_ui() {
 #[test]
 fn at10_new_document_dialog_creates_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.app.new_document.width = 640.0;
     harness.app.new_document.height = 480.0;
     harness.app.open_new_document_dialog();
@@ -1817,17 +1820,20 @@ fn at10_new_document_dialog_creates_through_the_ui() {
     assert_eq!(harness.app.doc().page().width, 640.0);
     assert_eq!(harness.app.doc().page().height, 480.0);
     assert_eq!(harness.app.doc().total_objects_on_page(), 0);
-    assert!(!harness.app.show_new_dialog, "Create closes the dialog");
+    assert!(
+        !harness.app.dialogs.show_new_dialog,
+        "Create closes the dialog"
+    );
 }
 
 #[test]
 fn at10_html_setup_checkbox_toggles_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
-    harness.app.show_html_setup_dialog = true;
+    harness.app.dialogs.show_welcome = false;
+    harness.app.dialogs.show_html_setup_dialog = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
-    let before = harness.app.html_setup.include_slices;
+    let before = harness.app.dialogs.html_setup.include_slices;
     let rect = harness
         .widget_rect("Include Slices & Hotspots")
         .unwrap_or_else(|| {
@@ -1838,7 +1844,7 @@ fn at10_html_setup_checkbox_toggles_through_the_ui() {
         });
     harness.click(W, H, rect.center());
     assert_ne!(
-        harness.app.html_setup.include_slices, before,
+        harness.app.dialogs.html_setup.include_slices, before,
         "clicking the checkbox flips the export option"
     );
 }
@@ -1859,7 +1865,7 @@ fn at10_canvas_size_cancel_leaves_the_canvas_unchanged() {
         .expect("the Cancel button is labelled");
     harness.click(W, H, rect.center());
     assert!(
-        !harness.app.show_canvas_size_dialog,
+        !harness.app.dialogs.show_canvas_size_dialog,
         "Cancel closes the dialog"
     );
     assert_eq!(
@@ -1875,7 +1881,7 @@ fn at10_canvas_size_cancel_leaves_the_canvas_unchanged() {
 #[test]
 fn at10_about_dialog_closes_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_about_dialog = true;
+    harness.app.dialogs.show_about_dialog = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let rect = harness
@@ -1883,7 +1889,7 @@ fn at10_about_dialog_closes_through_the_ui() {
         .expect("the window close button is labelled");
     harness.click(W, H, rect.center());
     assert!(
-        !harness.app.show_about_dialog,
+        !harness.app.dialogs.show_about_dialog,
         "the close button dismisses About"
     );
 }
@@ -1891,11 +1897,11 @@ fn at10_about_dialog_closes_through_the_ui() {
 #[test]
 fn at10_page_setup_checkbox_toggles_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
-    harness.app.show_page_setup_dialog = true;
+    harness.app.dialogs.show_welcome = false;
+    harness.app.dialogs.show_page_setup_dialog = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
-    let before = harness.app.page_setup.fit_to_page;
+    let before = harness.app.dialogs.page_setup.fit_to_page;
     let rect = harness
         .widget_rect("Fit Artwork to Page")
         .unwrap_or_else(|| {
@@ -1906,7 +1912,7 @@ fn at10_page_setup_checkbox_toggles_through_the_ui() {
         });
     harness.click(W, H, rect.center());
     assert_ne!(
-        harness.app.page_setup.fit_to_page, before,
+        harness.app.dialogs.page_setup.fit_to_page, before,
         "clicking the checkbox flips the page-setup option"
     );
 }
@@ -1914,7 +1920,7 @@ fn at10_page_setup_checkbox_toggles_through_the_ui() {
 #[test]
 fn at10_welcome_overlay_closes_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = true;
+    harness.app.dialogs.show_welcome = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let rect = harness
@@ -1926,13 +1932,16 @@ fn at10_welcome_overlay_closes_through_the_ui() {
             )
         });
     harness.click(W, H, rect.center());
-    assert!(!harness.app.show_welcome, "the welcome overlay closes");
+    assert!(
+        !harness.app.dialogs.show_welcome,
+        "the welcome overlay closes"
+    );
 }
 
 #[test]
 fn at10_update_dialog_closes_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_update_dialog = true;
+    harness.app.dialogs.show_update_dialog = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let rect = harness
@@ -1940,7 +1949,7 @@ fn at10_update_dialog_closes_through_the_ui() {
         .expect("the window close button is labelled");
     harness.click(W, H, rect.center());
     assert!(
-        !harness.app.show_update_dialog,
+        !harness.app.dialogs.show_update_dialog,
         "the close button dismisses the update dialog"
     );
 }
@@ -2017,7 +2026,7 @@ fn at10_ai_chat_actions_through_the_ui() {
 #[test]
 fn at10_badge_reopens_welcome_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let badge = harness
@@ -2025,7 +2034,7 @@ fn at10_badge_reopens_welcome_through_the_ui() {
         .expect("the version badge is labelled");
     harness.click(W, H, badge.center());
     assert!(
-        harness.app.show_welcome,
+        harness.app.dialogs.show_welcome,
         "clicking the badge reopens the welcome overlay"
     );
 }
@@ -2201,8 +2210,8 @@ fn at10_image_editing_panel_flattens_through_the_ui() {
 #[test]
 fn at10_startup_splash_checkbox_toggles_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = true;
-    harness.app.dont_show_welcome_again = false;
+    harness.app.dialogs.show_welcome = true;
+    harness.app.dialogs.dont_show_welcome_again = false;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let rect = harness.widget_rect("Don't show again").unwrap_or_else(|| {
@@ -2213,7 +2222,7 @@ fn at10_startup_splash_checkbox_toggles_through_the_ui() {
     });
     harness.click(W, H, rect.center());
     assert!(
-        harness.app.dont_show_welcome_again,
+        harness.app.dialogs.dont_show_welcome_again,
         "clicking the checkbox suppresses the splash next time"
     );
 }
@@ -2768,6 +2777,7 @@ fn at10_rebound_shortcut_replaces_the_default_combo() {
     let ctrl_shift_u = KeyCombo::new(egui::Key::U, true, true, false);
     harness
         .app
+        .dialogs
         .shortcut_overrides
         .rebind(Shortcut::Deselect, ctrl_d, ctrl_shift_u);
     harness.frame(W, H, vec![key_event(egui::Key::D, true, Modifiers::CTRL)]);
@@ -2794,7 +2804,7 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
     use crate::layout::shortcuts::{KeyCombo, Shortcut};
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.show_shortcuts_dialog = true;
+    harness.app.dialogs.show_shortcuts_dialog = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let button = harness.widget_rect("Rebind Undo").unwrap_or_else(|| {
@@ -2805,7 +2815,7 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
     });
     harness.click(W, H, button.center());
     assert!(
-        harness.app.shortcut_overrides.awaiting.is_some(),
+        harness.app.dialogs.shortcut_overrides.awaiting.is_some(),
         "the Rebind button arms the capture"
     );
     let mods = Modifiers {
@@ -2816,10 +2826,12 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
     harness.frame(W, H, vec![key_event(egui::Key::U, true, mods)]);
     harness.frame(W, H, vec![key_event(egui::Key::U, false, mods)]);
     assert_eq!(
-        harness
-            .app
-            .shortcut_overrides
-            .claim(KeyCombo::new(egui::Key::U, true, true, false)),
+        harness.app.dialogs.shortcut_overrides.claim(KeyCombo::new(
+            egui::Key::U,
+            true,
+            true,
+            false
+        )),
         Some(Some(Shortcut::Undo)),
         "the editor captured Ctrl+Shift+U for Undo"
     );

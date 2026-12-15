@@ -3,10 +3,10 @@ use crate::app::FireCraft;
 use eframe::egui::{self, Color32, RichText, Vec2};
 
 pub fn update_dialog(app: &mut FireCraft) {
-    if !app.show_update_dialog {
+    if !app.dialogs.show_update_dialog {
         return;
     }
-    let mut open = app.show_update_dialog;
+    let mut open = app.dialogs.show_update_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("Check for Updates")
@@ -29,8 +29,8 @@ pub fn update_dialog(app: &mut FireCraft) {
                     .color(p.accent),
             );
             ui.add_space(6.0);
-            ui.label(&app.update_status);
-            if let Some(tag) = &app.update_latest_version {
+            ui.label(&app.dialogs.update_status);
+            if let Some(tag) = &app.dialogs.update_latest_version {
                 ui.label(
                     RichText::new(format!("Latest GitHub Release: {tag}"))
                         .small()
@@ -97,14 +97,14 @@ pub fn update_dialog(app: &mut FireCraft) {
                 });
             });
         });
-    app.show_update_dialog = open && !close_now;
+    app.dialogs.show_update_dialog = open && !close_now;
 }
 
 pub fn about_dialog(app: &mut FireCraft) {
-    if !app.show_about_dialog {
+    if !app.dialogs.show_about_dialog {
         return;
     }
-    let mut open = app.show_about_dialog;
+    let mut open = app.dialogs.show_about_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("About FireCraft")
@@ -228,15 +228,15 @@ pub fn about_dialog(app: &mut FireCraft) {
                 });
             });
         });
-    app.show_about_dialog = open && !close_now;
+    app.dialogs.show_about_dialog = open && !close_now;
 }
 
 /// Searchable Keyboard Shortcuts reference modal (Help > Keyboard Shortcuts… / F1).
 pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
-    if !app.show_shortcuts_dialog {
+    if !app.dialogs.show_shortcuts_dialog {
         return;
     }
-    let mut open = app.show_shortcuts_dialog;
+    let mut open = app.dialogs.show_shortcuts_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("Keyboard Shortcuts")
@@ -257,13 +257,13 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 ui.label("Filter:");
                 ui.add(
-                    egui::TextEdit::singleline(&mut app.shortcuts_filter)
+                    egui::TextEdit::singleline(&mut app.dialogs.shortcuts_filter)
                         .desired_width(240.0)
                         .hint_text("Type key or command…"),
                 );
             });
             ui.add_space(6.0);
-            let q = app.shortcuts_filter.trim().to_ascii_lowercase();
+            let q = app.dialogs.shortcuts_filter.trim().to_ascii_lowercase();
             let entries = [
                 ("File", "Ctrl+N / Ctrl+O / Ctrl+S", "New / Open / Save"),
                 ("File", "Ctrl+Shift+S / Ctrl+R", "Save As / Import"),
@@ -342,19 +342,19 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                     for (name, verb, default) in &rebindable {
                         ui.label(*name);
                         let current =
-                            app.shortcut_overrides.combo_for(verb).unwrap_or(*default);
+                            app.dialogs.shortcut_overrides.combo_for(verb).unwrap_or(*default);
                         ui.label(
                             RichText::new(current.label())
                                 .monospace()
                                 .color(p.selection),
                         );
                         if ui.button(format!("Rebind {name}")).clicked() {
-                            app.shortcut_overrides.awaiting = Some((verb.clone(), current));
+                            app.dialogs.shortcut_overrides.awaiting = Some((verb.clone(), current));
                         }
                         ui.end_row();
                     }
                 });
-            if let Some((verb, _)) = &app.shortcut_overrides.awaiting {
+            if let Some((verb, _)) = &app.dialogs.shortcut_overrides.awaiting {
                 ui.label(
                     RichText::new(format!(
                         "Press a key combination for {verb:?} (Esc cancels)…"
@@ -370,5 +370,5 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 }
             });
         });
-    app.show_shortcuts_dialog = open && !close_now;
+    app.dialogs.show_shortcuts_dialog = open && !close_now;
 }

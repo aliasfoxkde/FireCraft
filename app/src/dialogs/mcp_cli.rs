@@ -5,10 +5,10 @@ use eframe::egui::{self, RichText, Vec2};
 
 /// Interactive Model Context Protocol (MCP) JSON-RPC 2.0 & Headless CLI Console.
 pub fn mcp_cli_dialog(app: &mut FireCraft) {
-    if !app.show_mcp_dialog {
+    if !app.dialogs.show_mcp_dialog {
         return;
     }
-    let mut open = app.show_mcp_dialog;
+    let mut open = app.dialogs.show_mcp_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("MCP & Headless CLI Console")
@@ -66,31 +66,31 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                     ),
                 ] {
                     if ui.small_button(label).clicked() {
-                        app.mcp_input = sample.to_string();
-                        app.mcp_output =
+                        app.dialogs.mcp_input = sample.to_string();
+                        app.dialogs.mcp_output =
                             mcp::handle_mcp_jsonrpc(app, sample).unwrap_or_default();
                     }
                 }
             });
             ui.add(
-                egui::TextEdit::singleline(&mut app.mcp_input)
+                egui::TextEdit::singleline(&mut app.dialogs.mcp_input)
                     .desired_width(f32::INFINITY)
                     .font(egui::TextStyle::Monospace),
             );
             ui.horizontal(|ui| {
                 if ui.button("Dispatch JSON-RPC Request").clicked() {
-                    let req = app.mcp_input.clone();
-                    app.mcp_output = mcp::handle_mcp_jsonrpc(app, &req)
+                    let req = app.dialogs.mcp_input.clone();
+                    app.dialogs.mcp_output = mcp::handle_mcp_jsonrpc(app, &req)
                         .unwrap_or_else(|| "(notification - no reply)".to_string());
                 }
                 if ui.button("Copy Reply").clicked() {
-                    app.ctx.copy_text(app.mcp_output.clone());
+                    app.ctx.copy_text(app.dialogs.mcp_output.clone());
                 }
             });
-            if !app.mcp_output.is_empty() {
+            if !app.dialogs.mcp_output.is_empty() {
                 ui.separator();
                 egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
-                    ui.code(&app.mcp_output);
+                    ui.code(&app.dialogs.mcp_output);
                 });
             }
             dialog_footer_rule(ui, p);
@@ -100,5 +100,5 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                 }
             });
         });
-    app.show_mcp_dialog = open && !close_now;
+    app.dialogs.show_mcp_dialog = open && !close_now;
 }

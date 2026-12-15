@@ -4,7 +4,7 @@ use super::*;
 fn v1_audit_all_99_features_exercise_and_render_cleanly() {
     use crate::app::{PanelId, Tool};
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.app.load_demo_showcase();
 
     // 1. All 36 Tools: select each, render, and stroke across canvas
@@ -92,59 +92,59 @@ fn v1_audit_all_99_features_exercise_and_render_cleanly() {
 
     // 3. All 10 Top-Level Menus: open and close each cleanly
     for idx in 0..10 {
-        harness.app.active_menu = Some(idx);
+        harness.app.dialogs.active_menu = Some(idx);
         harness.frame(1280.0, 800.0, Vec::new());
     }
-    harness.app.active_menu = None;
+    harness.app.dialogs.active_menu = None;
 
     // 4. All Dialogs / Overlays: open, render, and close without panic
-    harness.app.show_about_dialog = true;
+    harness.app.dialogs.show_about_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_about_dialog = false;
+    harness.app.dialogs.show_about_dialog = false;
 
-    harness.app.show_new_dialog = true;
+    harness.app.dialogs.show_new_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_new_dialog = false;
+    harness.app.dialogs.show_new_dialog = false;
 
-    harness.app.show_canvas_size_dialog = true;
+    harness.app.dialogs.show_canvas_size_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_canvas_size_dialog = false;
+    harness.app.dialogs.show_canvas_size_dialog = false;
 
-    harness.app.show_command_palette = true;
+    harness.app.dialogs.show_command_palette = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_command_palette = false;
+    harness.app.dialogs.show_command_palette = false;
 
-    harness.app.show_find_replace = true;
+    harness.app.dialogs.show_find_replace = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_find_replace = false;
+    harness.app.dialogs.show_find_replace = false;
 
-    harness.app.show_page_setup_dialog = true;
+    harness.app.dialogs.show_page_setup_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_page_setup_dialog = false;
+    harness.app.dialogs.show_page_setup_dialog = false;
 
-    harness.app.show_html_setup_dialog = true;
+    harness.app.dialogs.show_html_setup_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_html_setup_dialog = false;
+    harness.app.dialogs.show_html_setup_dialog = false;
 
-    harness.app.show_custom_theme_dialog = true;
+    harness.app.dialogs.show_custom_theme_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_custom_theme_dialog = false;
+    harness.app.dialogs.show_custom_theme_dialog = false;
 
     harness.app.services.show_ai_settings = true;
     harness.frame(1280.0, 800.0, Vec::new());
     harness.app.services.show_ai_settings = false;
 
-    harness.app.show_commands_dialog = true;
+    harness.app.dialogs.show_commands_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_commands_dialog = false;
+    harness.app.dialogs.show_commands_dialog = false;
 
-    harness.app.show_mcp_dialog = true;
+    harness.app.dialogs.show_mcp_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_mcp_dialog = false;
+    harness.app.dialogs.show_mcp_dialog = false;
 
-    harness.app.show_update_dialog = true;
+    harness.app.dialogs.show_update_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_update_dialog = false;
+    harness.app.dialogs.show_update_dialog = false;
 
     harness.app.tabs.show_quit_confirm = true;
     harness.frame(1280.0, 800.0, Vec::new());

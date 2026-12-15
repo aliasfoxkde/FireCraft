@@ -5,11 +5,11 @@ use super::*;
 /// Find and Replace dialog (Edit > Find and Replace), with Fireworks-style color replacement
 /// and color extraction from the active selection (fill, stroke, gradient stops, live effects).
 pub fn find_replace_dialog(app: &mut FireCraft) {
-    if !app.show_find_replace {
+    if !app.dialogs.show_find_replace {
         return;
     }
     let p = app.palette;
-    let mut open = app.show_find_replace;
+    let mut open = app.dialogs.show_find_replace;
     let mut close_now = false;
     let selected_colors = collect_selection_colors(app);
     modal_window("Find and Replace", 500.0)
@@ -196,7 +196,7 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
                 });
             });
         });
-    app.show_find_replace = open && !close_now;
+    app.dialogs.show_find_replace = open && !close_now;
 }
 
 fn collect_selection_colors(app: &FireCraft) -> Vec<(&'static str, egui::Color32)> {

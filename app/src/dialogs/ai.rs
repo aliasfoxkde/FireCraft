@@ -4,10 +4,10 @@ use eframe::egui::{self, Color32, RichText, Vec2};
 
 /// Custom Theme dialog: tweak the chrome colors and apply them live.
 pub fn custom_theme_dialog(app: &mut FireCraft) {
-    if !app.show_custom_theme_dialog {
+    if !app.dialogs.show_custom_theme_dialog {
         return;
     }
-    let mut open = app.show_custom_theme_dialog;
+    let mut open = app.dialogs.show_custom_theme_dialog;
     let mut close_now = false;
     let p = app.palette;
     let draft_id = egui::Id::unique("custom_theme_draft");
@@ -85,7 +85,7 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
     } else {
         app.ctx.data_mut(|d| d.insert_temp(draft_id, custom));
     }
-    app.show_custom_theme_dialog = open && !close_now;
+    app.dialogs.show_custom_theme_dialog = open && !close_now;
 }
 
 /// AI Chat widget (floating, movable, resizable window) — transcript, prompt,
@@ -259,7 +259,7 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
         app.services.show_ai_settings = true;
     }
     if open_mcp {
-        app.show_mcp_dialog = true;
+        app.dialogs.show_mcp_dialog = true;
     }
     app.services.ai_chat_open = open;
 }

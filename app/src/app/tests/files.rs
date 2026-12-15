@@ -15,17 +15,17 @@ fn file_intent_saves_and_clears_dirty_state() {
 #[test]
 fn file_menu_html_and_print_setup_generation() {
     let mut app = FireCraft::new(None);
-    app.html_setup.style = crate::formats::HtmlStyle::CssGrid;
-    app.html_setup.include_viewport_meta = true;
-    app.html_setup.center_in_browser = true;
-    let html = crate::formats::export_html_with_options(app.doc(), &app.html_setup);
+    app.dialogs.html_setup.style = crate::formats::HtmlStyle::CssGrid;
+    app.dialogs.html_setup.include_viewport_meta = true;
+    app.dialogs.html_setup.center_in_browser = true;
+    let html = crate::formats::export_html_with_options(app.doc(), &app.dialogs.html_setup);
     assert!(html.contains("<!DOCTYPE html>"));
     assert!(html.contains("display: grid"));
     assert!(html.contains("viewport"));
 
-    app.page_setup.paper = PaperSize::A4;
-    app.page_setup.landscape = true;
-    app.page_setup.margin_in = 0.25;
+    app.dialogs.page_setup.paper = PaperSize::A4;
+    app.dialogs.page_setup.landscape = true;
+    app.dialogs.page_setup.margin_in = 0.25;
     let print_html = app.build_print_html();
     assert!(print_html.contains("@page { size: A4 landscape; margin: 0.25in; }"));
     assert!(print_html.contains("window.print()"));

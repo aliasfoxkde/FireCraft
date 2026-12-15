@@ -30,7 +30,7 @@ fn hidden_fixture_can_be_selected_for_command_tests() {
 #[test]
 fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     let mut app = FireCraft::new(None);
-    assert!(!app.show_welcome);
+    assert!(!app.dialogs.show_welcome);
     app.insert_auto_shape(AutoShapeKind::RoundedRect);
     app.insert_auto_shape(AutoShapeKind::Star);
     app.select_all();

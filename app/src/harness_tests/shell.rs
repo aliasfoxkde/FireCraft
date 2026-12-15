@@ -81,7 +81,7 @@ fn workspace_shell_states_paint_at_the_minimum_size() {
     // Explicit Welcome experience must paint and be observable as state.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = true;
+        harness.app.dialogs.show_welcome = true;
         let shapes = harness.frame(960.0, 640.0, Vec::new());
         assert!(
             shapes > startup_shapes,
@@ -92,7 +92,7 @@ fn workspace_shell_states_paint_at_the_minimum_size() {
     // Menu open: Alt+F paints the File menu over the workspace.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.frame(960.0, 640.0, Vec::new());
         let before = harness.frame(960.0, 640.0, Vec::new());
         harness.frame(
@@ -109,7 +109,7 @@ fn workspace_shell_states_paint_at_the_minimum_size() {
                 },
             ],
         );
-        assert_eq!(harness.app.active_menu, Some(0));
+        assert_eq!(harness.app.dialogs.active_menu, Some(0));
         let open = harness.frame(960.0, 640.0, Vec::new());
         assert!(open > before, "open menu painted {open} vs {before}");
     }
@@ -117,7 +117,7 @@ fn workspace_shell_states_paint_at_the_minimum_size() {
     // Iconic flyout: an iconic panel button expands a flyout.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.frame(960.0, 640.0, Vec::new());
         let Some(&pid) = harness.app.panel_groups[0].tabs.first() else {
             panic!("no panels in the default workspace");
@@ -136,7 +136,7 @@ fn workspace_shell_states_paint_at_the_minimum_size() {
     // byte-identical to the startup message.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.frame(960.0, 640.0, Vec::new());
         assert!(!harness.app.status.is_empty());
     }
@@ -146,7 +146,7 @@ fn workspace_shell_states_paint_at_the_minimum_size() {
 fn startup_splash_is_a_transparent_overlay_over_the_live_workspace() {
     let mut harness = Harness::new();
     assert!(
-        !harness.app.show_welcome,
+        !harness.app.dialogs.show_welcome,
         "startup should open directly to the editor"
     );
     // Web eframe reports performance.now(), which can be far above zero before this first
@@ -196,7 +196,7 @@ fn tab_can_toggle_canvas_mode_repeatedly_while_startup_splash_is_visible() {
 #[test]
 fn shortcut_dispatch_uses_modifiers_from_the_key_event() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     harness.app.set_tool(crate::app::Tool::Subselect);
     harness.app.push_undo("Shortcut regression");

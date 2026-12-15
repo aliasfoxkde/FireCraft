@@ -736,7 +736,7 @@ impl FireCraft {
         let idx = self.push_object(obj);
         self.select_single(Some(idx));
         self.canvas.textures.clear();
-        self.show_welcome = false;
+        self.dialogs.show_welcome = false;
         self.status = format!("Pasted bitmap image ({width:.0}×{height:.0} px) from clipboard");
     }
 
@@ -1153,7 +1153,7 @@ mod tests {
     #[test]
     fn paste_bitmap_adds_and_selects_a_valid_image() {
         let mut app = app_with_rects(0);
-        app.show_welcome = true;
+        app.dialogs.show_welcome = true;
         let pixels = vec![255; 2 * 3 * 4];
 
         app.paste_bitmap(2.0, 3.0, pixels.clone());
@@ -1172,7 +1172,7 @@ mod tests {
         assert_eq!(pasted_pixels, &pixels);
         assert_eq!(app.selection.selected, Some(0));
         assert_eq!(app.selection.set, vec![0]);
-        assert!(!app.show_welcome);
+        assert!(!app.dialogs.show_welcome);
         assert_eq!(app.status, "Pasted bitmap image (2×3 px) from clipboard");
     }
 

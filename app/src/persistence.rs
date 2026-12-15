@@ -107,7 +107,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.theme_mode = snap.theme_mode;
     app.custom_palette = snap.custom_palette;
     app.palette = crate::theme::resolve(snap.theme_mode, &snap.custom_palette);
-    app.shortcut_overrides.import(&snap.shortcuts);
+    app.dialogs.shortcut_overrides.import(&snap.shortcuts);
     app.panel_groups = snap.panels.clone();
     app.next_panel_group_id = snap.next_panel_group_id;
     app.tools_zone = snap.tools_zone;
@@ -172,7 +172,7 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.canvas.snap_to_grid,
         snap_to_objects: app.canvas.snap_to_objects,
         infinite_canvas: app.canvas.infinite_canvas,
-        shortcuts: app.shortcut_overrides.export(),
+        shortcuts: app.dialogs.shortcut_overrides.export(),
         documents: Vec::new(),
         active_doc: 0,
     })
@@ -199,7 +199,7 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         snap_to_grid: app.canvas.snap_to_grid,
         snap_to_objects: app.canvas.snap_to_objects,
         infinite_canvas: app.canvas.infinite_canvas,
-        shortcuts: app.shortcut_overrides.export(),
+        shortcuts: app.dialogs.shortcut_overrides.export(),
         documents,
         active_doc,
     })
@@ -234,7 +234,7 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         snap_to_grid: app.canvas.snap_to_grid,
         snap_to_objects: app.canvas.snap_to_objects,
         infinite_canvas: app.canvas.infinite_canvas,
-        shortcuts: app.shortcut_overrides.export(),
+        shortcuts: app.dialogs.shortcut_overrides.export(),
         documents: Vec::new(),
         active_doc: 0,
     })
@@ -564,7 +564,8 @@ mod tests {
         app.panel_groups[0].active_tab = 1;
         let (_, verb, default) = crate::layout::shortcuts::rebindable_shortcuts()[0].clone();
         let rebound = crate::layout::shortcuts::KeyCombo::new(egui::Key::U, true, true, false);
-        app.shortcut_overrides
+        app.dialogs
+            .shortcut_overrides
             .rebind(verb.clone(), default, rebound);
 
         let (json, skipped) = serialize_snapshot(&app);
@@ -584,11 +585,14 @@ mod tests {
         assert_eq!(restored.panel_groups[0].active_tab, 1);
         assert_eq!(restored.tabs.sessions.len(), app.tabs.sessions.len());
         assert_eq!(
-            restored.shortcut_overrides.claim(rebound),
+            restored.dialogs.shortcut_overrides.claim(rebound),
             Some(Some(verb)),
             "the rebound shortcut survives a reload"
         );
-        assert_eq!(restored.shortcut_overrides.claim(default), Some(None));
+        assert_eq!(
+            restored.dialogs.shortcut_overrides.claim(default),
+            Some(None)
+        );
         std::fs::remove_file(&path).ok();
     }
 

@@ -216,7 +216,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     // Keyboard navigation when a top-level menu is open
     let mut activate_key = false;
     let mut nav_delta: isize = 0;
-    if let Some(open_idx) = app.active_menu {
+    if let Some(open_idx) = app.dialogs.active_menu {
         let mut next_menu = Some(open_idx);
         ui.input(|i| {
             for ev in &i.events {
@@ -230,12 +230,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                         Key::ArrowRight => {
                             next_menu = Some((open_idx + 1) % MENU_TITLES.len());
-                            app.active_menu_item = 0;
+                            app.dialogs.active_menu_item = 0;
                         }
                         Key::ArrowLeft => {
                             next_menu =
                                 Some((open_idx + MENU_TITLES.len() - 1) % MENU_TITLES.len());
-                            app.active_menu_item = 0;
+                            app.dialogs.active_menu_item = 0;
                         }
                         Key::ArrowDown => {
                             nav_delta = 1;
@@ -251,12 +251,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 }
             }
         });
-        app.active_menu = next_menu;
+        app.dialogs.active_menu = next_menu;
     }
 
     // Snapshot before hover-to-switch so clicking a *different* menu while one is open opens
     // that menu instead of immediately toggling it closed.
-    let initial_open = app.active_menu;
+    let initial_open = app.dialogs.active_menu;
     ui.horizontal(|ui| {
         // Greyscale beveled CS6-inspired "Fc" brand tile with sculpted geometric monogram.
         let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
@@ -353,14 +353,14 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             .on_hover_text(format!("FireCraft v{} — Welcome & Release Info", env!("CARGO_PKG_VERSION")))
             .clicked()
         {
-            app.show_welcome = true;
+            app.dialogs.show_welcome = true;
         }
         ui.add_space(2.0);
 
         // 10 Top-Level CS6 Menus with mnemonic underlines and keyboard/mouse focus
         ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
         for (i, (title, mnemonic_pos)) in MENU_TITLES.iter().enumerate() {
-            let is_open = app.active_menu == Some(i);
+            let is_open = app.dialogs.active_menu == Some(i);
             let w = 14.0 + title.len() as f32 * 6.4;
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 20.0), Sense::click());
             menu_anchors[i] = rect.left_bottom();
@@ -385,7 +385,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 p.text,
             );
             // Underline mnemonic letter when Alt is held or a menu is open
-            if alt_held || app.active_menu.is_some() {
+            if alt_held || app.dialogs.active_menu.is_some() {
                 let text_w = title.len() as f32 * 6.0;
                 let start_x = rect.center().x - text_w * 0.5 + (*mnemonic_pos as f32) * 6.0;
                 let y = rect.bottom() - 3.0;
@@ -396,14 +396,14 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
             if resp.clicked() {
                 if is_open && initial_open == Some(i) {
-                    app.active_menu = None;
+                    app.dialogs.active_menu = None;
                 } else {
-                    app.active_menu = Some(i);
-                    app.active_menu_item = 0;
+                    app.dialogs.active_menu = Some(i);
+                    app.dialogs.active_menu_item = 0;
                 }
-            } else if resp.hovered() && app.active_menu.is_some() && !is_open {
-                app.active_menu = Some(i);
-                app.active_menu_item = 0;
+            } else if resp.hovered() && app.dialogs.active_menu.is_some() && !is_open {
+                app.dialogs.active_menu = Some(i);
+                app.dialogs.active_menu_item = 0;
             }
         }
 
@@ -585,7 +585,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     ui.separator();
                     if ui.button("Customize Theme…").clicked() {
-                        app.show_custom_theme_dialog = true;
+                        app.dialogs.show_custom_theme_dialog = true;
                         ui.close();
                     }
                 });
@@ -633,7 +633,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .on_hover_text("Search commands, tools and panels (Ctrl+K / Ctrl+P)")
                 .clicked()
             {
-                app.show_command_palette = !app.show_command_palette;
+                app.dialogs.show_command_palette = !app.dialogs.show_command_palette;
             }
 
             // Icon-only GitHub repository link with accessible label and tooltip.
@@ -685,11 +685,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     });
 
     // Render the active dropdown menu popup with full keyboard + mouse support
-    if let Some(menu_idx) = app.active_menu {
+    if let Some(menu_idx) = app.dialogs.active_menu {
         let anchor = menu_anchors[menu_idx];
         let mut nav = MenuNav {
             cursor: 0,
-            active_idx: app.active_menu_item,
+            active_idx: app.dialogs.active_menu_item,
             activate_key,
             closed: false,
         };
@@ -722,21 +722,21 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
         let total = nav.cursor.max(1);
         if nav_delta != 0 {
-            app.active_menu_item =
+            app.dialogs.active_menu_item =
                 (nav.active_idx as isize + nav_delta).rem_euclid(total as isize) as usize;
         } else {
-            app.active_menu_item = nav.active_idx.min(total - 1);
+            app.dialogs.active_menu_item = nav.active_idx.min(total - 1);
         }
 
         if nav.closed {
-            app.active_menu = None;
+            app.dialogs.active_menu = None;
         } else if ui.input(|i| i.pointer.primary_pressed())
             && let Some(pos) = ui.input(|i| i.pointer.interact_pos())
         {
             let on_bar = menu_rects.iter().any(|r| r.contains(pos));
             let on_popup = area_resp.response.rect.contains(pos);
             if !on_bar && !on_popup {
-                app.active_menu = None;
+                app.dialogs.active_menu = None;
             }
         }
     }
@@ -852,30 +852,30 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "Export HTML5 + CSS…", "") {
         app.begin_file_dialog(FileMode::Export);
-        app.file_dialog.name = format!("index{}", app.html_setup.extension);
+        app.file_dialog.name = format!("index{}", app.dialogs.html_setup.extension);
     }
     if nav.row(ui, p, true, "HTML Setup…", "") {
-        app.show_html_setup_dialog = true;
+        app.dialogs.show_html_setup_dialog = true;
     }
     if nav.row(ui, p, true, "Preview in Browser", "F12") {
         app.preview_in_browser();
     }
     ui.separator();
     if nav.row(ui, p, true, "Page Setup…", "") {
-        app.show_page_setup_dialog = true;
+        app.dialogs.show_page_setup_dialog = true;
     }
     if nav.row(ui, p, true, "Print…", "") {
         app.print_document();
     }
     ui.separator();
     if nav.row(ui, p, true, "Batch Process / MCP Console…", "") {
-        app.show_mcp_dialog = true;
+        app.dialogs.show_mcp_dialog = true;
     }
     if nav.row(ui, p, true, "Canvas Size…", "") {
         app.open_canvas_size_dialog();
     }
     if nav.row(ui, p, true, "Welcome Screen…", "") {
-        app.show_welcome = true;
+        app.dialogs.show_welcome = true;
     }
     if nav.row(ui, p, true, "Install App (PWA)…", "") {
         app.trigger_pwa_install();
@@ -936,7 +936,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     if nav.row(ui, p, true, "Find and Replace…", "Ctrl+F") {
-        app.show_find_replace = true;
+        app.dialogs.show_find_replace = true;
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Cut", "Ctrl+X") {
@@ -1374,13 +1374,13 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
     if nav.row(ui, p, true, "Command Palette…", "Ctrl+K") {
-        app.show_command_palette = true;
+        app.dialogs.show_command_palette = true;
     }
     if nav.row(ui, p, true, "MCP & Headless CLI Console…", "") {
-        app.show_mcp_dialog = true;
+        app.dialogs.show_mcp_dialog = true;
     }
     if nav.row(ui, p, true, "Manage Saved Commands…", "") {
-        app.show_commands_dialog = true;
+        app.dialogs.show_commands_dialog = true;
     }
     if nav.row(
         ui,
@@ -1628,7 +1628,7 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     }
     if nav.row(ui, p, true, "Customize Theme…", "") {
-        app.show_custom_theme_dialog = true;
+        app.dialogs.show_custom_theme_dialog = true;
     }
     ui.separator();
     if nav.row(ui, p, true, "Reset Workspace Layout", "") {
@@ -1650,21 +1650,21 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.open_shortcuts_dialog();
     }
     if nav.row(ui, p, true, "Welcome Screen…", "") {
-        app.show_welcome = true;
+        app.dialogs.show_welcome = true;
     }
     if nav.row(ui, p, true, "FireCraft Exchange (MCP / CLI)…", "") {
-        app.show_mcp_dialog = true;
+        app.dialogs.show_mcp_dialog = true;
     }
     if nav.row(ui, p, true, "Load FireCraft Demo", "") {
         app.load_demo_showcase();
     }
     ui.separator();
     if nav.row(ui, p, true, "Check for Updates…", "") {
-        app.show_update_dialog = true;
+        app.dialogs.show_update_dialog = true;
         app.check_for_updates();
     }
     if nav.row(ui, p, true, "About FireCraft…", "") {
-        app.show_about_dialog = true;
+        app.dialogs.show_about_dialog = true;
     }
 }
 

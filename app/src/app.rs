@@ -534,11 +534,12 @@ pub struct FireCraft {
     /// User-tweaked palette used when `theme_mode == ThemeMode::Custom`.
     pub custom_palette: Palette,
     pub palette: Palette,
-    pub show_custom_theme_dialog: bool,
     /// The active tool and the last distinct one (see [`crate::state`]).
     pub tools: crate::state::ToolState,
     /// Active fill/stroke colors and swatches (see [`crate::state`]).
     pub paint: crate::state::PaintState,
+    /// Modal dialogs and their drafts (see [`crate::state`]).
+    pub dialogs: crate::state::DialogState,
     /// Pointer and cursor interaction state (see [`crate::state`]).
     pub interaction: crate::state::InteractionState,
     /// The internal clipboard (see [`crate::state`]).
@@ -547,11 +548,6 @@ pub struct FireCraft {
     pub canvas: crate::state::CanvasView,
     /// The current object selection (see [`crate::state`]).
     pub selection: crate::state::SelectionState,
-    pub show_command_palette: bool,
-    pub palette_filter: String,
-    pub show_mcp_dialog: bool,
-    pub mcp_input: String,
-    pub mcp_output: String,
     pub status: String,
     pub top_right_tab: usize,
     pub layers_tab: usize,
@@ -560,8 +556,6 @@ pub struct FireCraft {
     pub bottom_tab: usize,
     pub color_tab: usize,
     pub color_subtab: usize,
-    pub active_menu: Option<usize>,
-    pub active_menu_item: usize,
     pub show_main_toolbar: bool,
     pub show_tools_dock: bool,
     pub tools_collapsed: bool,
@@ -607,38 +601,8 @@ pub struct FireCraft {
     pub font_catalog: crate::fonts::FontCatalog,
     /// Brush and eraser settings (see [`crate::state`]).
     pub brush: crate::state::BrushState,
-    pub show_new_dialog: bool,
-    pub show_canvas_size_dialog: bool,
-    pub show_image_size_dialog: bool,
-    pub image_size_resample: bool,
-    pub show_preferences_dialog: bool,
-    pub prefs_draft_theme: ThemeMode,
-    pub prefs_draft_grid: f32,
-    pub prefs_draft_snap_grid: bool,
-    pub prefs_draft_snap_guides: bool,
-    pub prefs_draft_snap_objects: bool,
-    pub prefs_draft_align_canvas: bool,
-    pub show_image_preview_dialog: bool,
-    pub preview_draft_format: String,
-    pub preview_draft_quality: u8,
-    pub preview_draft_scale: f32,
-    pub show_shortcuts_dialog: bool,
-    pub shortcuts_filter: String,
-    /// Per-verb rebinding applied before the default shortcut table.
-    pub shortcut_overrides: crate::layout::shortcuts::ShortcutOverrides,
-    pub show_html_setup_dialog: bool,
-    pub show_page_setup_dialog: bool,
-    pub html_setup: crate::formats::HtmlExportOptions,
-    pub page_setup: PageSetupConfig,
     /// AI, memory, MCP servers and the HTTP API (see [`crate::state`]).
     pub services: crate::state::ServicesState,
-    pub show_find_replace: bool,
-    pub show_commands_dialog: bool,
-    pub show_about_dialog: bool,
-    pub show_update_dialog: bool,
-    pub update_status: String,
-    pub update_latest_version: Option<String>,
-    pub update_release_url: Option<String>,
     /// Find/replace queries, mode and colors (see [`crate::state`]).
     pub find_replace: crate::state::FindReplaceState,
     /// Saved command names and the new-command draft (see [`crate::state`]).
@@ -649,11 +613,6 @@ pub struct FireCraft {
     pub file_dialog: crate::state::FileDialogState,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
-    pub show_welcome: bool,
-    pub dont_show_welcome_again: bool,
-    /// Host protocol: the app has announced itself ready to the WebOS shell.
-    #[cfg(target_arch = "wasm32")]
-    pub host_ready_sent: bool,
 }
 
 impl FireCraft {
@@ -672,18 +631,13 @@ impl FireCraft {
             theme_mode,
             custom_palette,
             palette,
-            show_custom_theme_dialog: false,
             tools: crate::state::ToolState::default(),
             paint: crate::state::PaintState::default(),
+            dialogs: crate::state::DialogState::new(),
             interaction: crate::state::InteractionState::default(),
             clipboard: crate::state::ClipboardState::default(),
             canvas: crate::state::CanvasView::new(screenshot_path),
             selection: crate::state::SelectionState::default(),
-            show_command_palette: false,
-            palette_filter: String::new(),
-            show_mcp_dialog: false,
-            mcp_input: r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_string(),
-            mcp_output: String::new(),
             status: "Ready — FireCraft".to_string(),
             top_right_tab: 0,
             layers_tab: 2,
@@ -692,8 +646,6 @@ impl FireCraft {
             bottom_tab: 0,
             color_tab: 0,
             color_subtab: 0,
-            active_menu: None,
-            active_menu_item: 0,
             show_main_toolbar: true,
             show_tools_dock: true,
             tools_collapsed: false,
@@ -735,47 +687,12 @@ impl FireCraft {
                 fc
             },
             brush: crate::state::BrushState::default(),
-            show_new_dialog: false,
-            show_canvas_size_dialog: false,
-            show_image_size_dialog: false,
-            image_size_resample: true,
-            show_preferences_dialog: false,
-            prefs_draft_theme: ThemeMode::Dark,
-            prefs_draft_grid: 20.0,
-            prefs_draft_snap_grid: true,
-            prefs_draft_snap_guides: true,
-            prefs_draft_snap_objects: true,
-            prefs_draft_align_canvas: false,
-            show_image_preview_dialog: false,
-            preview_draft_format: "PNG32".to_string(),
-            preview_draft_quality: 85,
-            preview_draft_scale: 100.0,
-            show_shortcuts_dialog: false,
-            shortcuts_filter: String::new(),
-            shortcut_overrides: Default::default(),
-            show_html_setup_dialog: false,
-            show_page_setup_dialog: false,
-            html_setup: crate::formats::HtmlExportOptions::default(),
-            page_setup: PageSetupConfig::default(),
             services: crate::state::ServicesState::new(),
-            show_find_replace: false,
-            show_commands_dialog: false,
-            show_about_dialog: false,
-            show_update_dialog: false,
-            update_status: format!("Current version: v{}", env!("CARGO_PKG_VERSION")),
-            update_latest_version: None,
-            update_release_url: Some(
-                "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
-            ),
             find_replace: crate::state::FindReplaceState::new(),
             commands: crate::state::CommandsState::with_defaults(),
             new_document: crate::state::NewDocumentState::default(),
             file_dialog: crate::state::FileDialogState::new(),
             bitmap_selection: None,
-            show_welcome: false,
-            dont_show_welcome_again: false,
-            #[cfg(target_arch = "wasm32")]
-            host_ready_sent: false,
         };
         app.create_default_button_symbol();
         app
@@ -1039,7 +956,7 @@ impl FireCraft {
                 self.right_dock_collapsed = false;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
-                self.show_welcome = false;
+                self.dialogs.show_welcome = false;
                 self.panel_groups = Self::all_panels_floating_groups();
                 self.status =
                     "Opened all Window Panels (drag headers to snap, drag tabs to group, or click 📌 to dock)"
@@ -1581,27 +1498,27 @@ impl FireCraft {
 
     /// True when any modal/popup dialog is currently open and should own keyboard navigation.
     pub fn has_open_modal(&self) -> bool {
-        self.show_command_palette
-            || self.show_find_replace
-            || self.show_new_dialog
-            || self.show_canvas_size_dialog
-            || self.show_image_size_dialog
-            || self.show_preferences_dialog
-            || self.show_image_preview_dialog
-            || self.show_shortcuts_dialog
-            || self.show_html_setup_dialog
-            || self.show_page_setup_dialog
-            || self.show_custom_theme_dialog
+        self.dialogs.show_command_palette
+            || self.dialogs.show_find_replace
+            || self.dialogs.show_new_dialog
+            || self.dialogs.show_canvas_size_dialog
+            || self.dialogs.show_image_size_dialog
+            || self.dialogs.show_preferences_dialog
+            || self.dialogs.show_image_preview_dialog
+            || self.dialogs.show_shortcuts_dialog
+            || self.dialogs.show_html_setup_dialog
+            || self.dialogs.show_page_setup_dialog
+            || self.dialogs.show_custom_theme_dialog
             || self.services.show_ai_settings
             || self.services.ai_chat_open
-            || self.show_commands_dialog
-            || self.show_mcp_dialog
-            || self.show_about_dialog
-            || self.show_update_dialog
+            || self.dialogs.show_commands_dialog
+            || self.dialogs.show_mcp_dialog
+            || self.dialogs.show_about_dialog
+            || self.dialogs.show_update_dialog
             || self.tabs.show_quit_confirm
             || self.tabs.pending_close_tab.is_some()
             || self.file_dialog.show
-            || self.show_welcome
+            || self.dialogs.show_welcome
     }
 
     fn find_bitmap_target_in_bounds(&self, lo: Vec2, hi: Vec2) -> Option<(usize, usize)> {
@@ -2483,7 +2400,7 @@ impl FireCraft {
                 return self.status = format!("Reset session defaults (storage note: {e})");
             }
         };
-        self.update_status = format!("Application data reset to defaults ({suffix}).");
+        self.dialogs.update_status = format!("Application data reset to defaults ({suffix}).");
         self.status = "Application data reset to factory defaults".to_string();
     }
 
@@ -3143,7 +3060,7 @@ impl FireCraft {
                     if let Some(color) = self.doc().page().layers[layer].objects[index].fill {
                         self.find_replace.find_color = color;
                         self.find_replace.mode = FindReplaceMode::FillColor;
-                        self.show_find_replace = true;
+                        self.dialogs.show_find_replace = true;
                         self.status = format!(
                             "Replace Color: {} primed from {} — choose a replacement color",
                             colors::hex_of(color),
@@ -4595,7 +4512,7 @@ impl FireCraft {
         } else {
             self.clipboard.prefill = None;
         }
-        self.show_new_dialog = true;
+        self.dialogs.show_new_dialog = true;
     }
 
     pub fn new_document(&mut self, width: f32, height: f32) {
@@ -4656,7 +4573,7 @@ impl FireCraft {
             self.doc().page().width.max(1.0),
             self.doc().page().height.max(1.0),
         );
-        self.show_canvas_size_dialog = true;
+        self.dialogs.show_canvas_size_dialog = true;
     }
 
     pub fn open_image_size_dialog(&mut self) {
@@ -4667,8 +4584,8 @@ impl FireCraft {
             self.doc().page().height.max(1.0),
         );
         self.new_document.dpi = self.doc().dpi;
-        self.image_size_resample = true;
-        self.show_image_size_dialog = true;
+        self.dialogs.image_size_resample = true;
+        self.dialogs.show_image_size_dialog = true;
     }
 
     pub fn apply_image_size(&mut self, new_w: f32, new_h: f32, new_dpi: u32, resample: bool) {
@@ -4733,25 +4650,25 @@ impl FireCraft {
     }
 
     pub fn open_preferences_dialog(&mut self) {
-        self.prefs_draft_theme = self.theme_mode;
-        self.prefs_draft_grid = self.canvas.grid_size;
-        self.prefs_draft_snap_grid = self.canvas.snap_to_grid;
-        self.prefs_draft_snap_guides = self.canvas.snap_to_guides;
-        self.prefs_draft_snap_objects = self.canvas.snap_to_objects;
-        self.prefs_draft_align_canvas = self.canvas.align_to_canvas;
-        self.show_preferences_dialog = true;
+        self.dialogs.prefs_draft_theme = self.theme_mode;
+        self.dialogs.prefs_draft_grid = self.canvas.grid_size;
+        self.dialogs.prefs_draft_snap_grid = self.canvas.snap_to_grid;
+        self.dialogs.prefs_draft_snap_guides = self.canvas.snap_to_guides;
+        self.dialogs.prefs_draft_snap_objects = self.canvas.snap_to_objects;
+        self.dialogs.prefs_draft_align_canvas = self.canvas.align_to_canvas;
+        self.dialogs.show_preferences_dialog = true;
     }
 
     pub fn open_image_preview_dialog(&mut self) {
-        self.preview_draft_format = self.doc().optimize.format.clone();
-        self.preview_draft_quality = self.doc().optimize.quality;
-        self.preview_draft_scale = 100.0;
-        self.show_image_preview_dialog = true;
+        self.dialogs.preview_draft_format = self.doc().optimize.format.clone();
+        self.dialogs.preview_draft_quality = self.doc().optimize.quality;
+        self.dialogs.preview_draft_scale = 100.0;
+        self.dialogs.show_image_preview_dialog = true;
     }
 
     pub fn open_shortcuts_dialog(&mut self) {
-        self.shortcuts_filter.clear();
-        self.show_shortcuts_dialog = true;
+        self.dialogs.shortcuts_filter.clear();
+        self.dialogs.show_shortcuts_dialog = true;
     }
 
     pub fn resize_canvas(&mut self, width: f32, height: f32) {
@@ -4791,11 +4708,13 @@ impl FireCraft {
     }
 
     pub fn preview_in_browser(&mut self) {
-        let html = crate::formats::export_html_with_options(self.doc(), &self.html_setup);
+        let html = crate::formats::export_html_with_options(self.doc(), &self.dialogs.html_setup);
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let path = std::env::temp_dir()
-                .join(format!("firecraft_preview{}", self.html_setup.extension));
+            let path = std::env::temp_dir().join(format!(
+                "firecraft_preview{}",
+                self.dialogs.html_setup.extension
+            ));
             match std::fs::write(&path, html) {
                 Ok(()) => {
                     open_in_default_app(&path);
@@ -4808,7 +4727,7 @@ impl FireCraft {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let filename = format!("firecraft_preview{}", self.html_setup.extension);
+            let filename = format!("firecraft_preview{}", self.dialogs.html_setup.extension);
             match crate::open_browser_html_preview(&html, &filename) {
                 Ok(true) => {
                     self.status = "Opened HTML preview in a new browser tab".to_string();
@@ -4826,17 +4745,17 @@ impl FireCraft {
 
     pub fn build_print_html(&self) -> String {
         let svg = crate::formats::export_svg(self.doc());
-        let orient = if self.page_setup.landscape {
+        let orient = if self.dialogs.page_setup.landscape {
             "landscape"
         } else {
             "portrait"
         };
-        let paper = self.page_setup.paper.css_name();
-        let margin = self.page_setup.margin_in.clamp(0.0, 3.0);
-        let scale_css = if self.page_setup.fit_to_page {
+        let paper = self.dialogs.page_setup.paper.css_name();
+        let margin = self.dialogs.page_setup.margin_in.clamp(0.0, 3.0);
+        let scale_css = if self.dialogs.page_setup.fit_to_page {
             "max-width: 100%; max-height: 92vh; width: auto; height: auto;".to_string()
         } else {
-            let s = (self.page_setup.scale_pct / 100.0).clamp(0.1, 4.0);
+            let s = (self.dialogs.page_setup.scale_pct / 100.0).clamp(0.1, 4.0);
             format!("transform: scale({s:.3}); transform-origin: top left;")
         };
         format!(
@@ -4856,7 +4775,7 @@ impl FireCraft {
                     self.status = format!(
                         "Sent {} to print preview ({})",
                         self.doc().name,
-                        self.page_setup.paper.label()
+                        self.dialogs.page_setup.paper.label()
                     );
                 }
                 Err(e) => {
@@ -4871,7 +4790,7 @@ impl FireCraft {
                     self.status = format!(
                         "Opened print preview for {} ({})",
                         self.doc().name,
-                        self.page_setup.paper.label()
+                        self.dialogs.page_setup.paper.label()
                     );
                 }
                 Err(e) => {
@@ -5578,7 +5497,7 @@ impl FireCraft {
                         self.import_path(path)
                     };
                     if res.is_ok() {
-                        self.show_welcome = false;
+                        self.dialogs.show_welcome = false;
                     }
                 } else if let Ok(bytes) = file.bytes() {
                     let drop_name = file
@@ -5612,7 +5531,7 @@ impl FireCraft {
                             }
                         }
                         self.canvas.textures.clear();
-                        self.show_welcome = false;
+                        self.dialogs.show_welcome = false;
                         self.status = format!("Imported dropped SVG ({count} object(s))");
                     } else if let Ok(img) = image::load_from_memory(&bytes) {
                         let rgba = img.to_rgba8();
@@ -5632,7 +5551,7 @@ impl FireCraft {
                         let idx = self.push_object(obj);
                         self.select_single(Some(idx));
                         self.canvas.textures.clear();
-                        self.show_welcome = false;
+                        self.dialogs.show_welcome = false;
                         self.status = format!("Imported dropped image ({w}×{h})");
                     }
                 }
@@ -6347,30 +6266,31 @@ impl FireCraft {
                                     .to_string()
                             });
                         let clean_tag = tag.trim_start_matches('v');
-                        self.update_latest_version = Some(tag.clone());
-                        self.update_release_url = Some(url);
+                        self.dialogs.update_latest_version = Some(tag.clone());
+                        self.dialogs.update_release_url = Some(url);
                         if parse_semver_tuple(clean_tag) > parse_semver_tuple(cur) {
-                            self.update_status =
+                            self.dialogs.update_status =
                                 format!("Update available: {tag} (installed: v{cur})");
                         } else {
-                            self.update_status = format!("You are up to date (v{cur}).");
+                            self.dialogs.update_status = format!("You are up to date (v{cur}).");
                         }
                     } else {
-                        self.update_status =
+                        self.dialogs.update_status =
                             format!("Current: v{cur} — check GitHub Releases for latest builds.");
                     }
                 }
                 _ => {
-                    self.update_status =
+                    self.dialogs.update_status =
                         format!("Offline or API rate-limited (installed: v{cur}).");
                 }
             }
         }
         #[cfg(target_arch = "wasm32")]
         {
-            self.update_status = format!("Web build v{cur} — reload page for latest release.");
+            self.dialogs.update_status =
+                format!("Web build v{cur} — reload page for latest release.");
         }
-        self.status = self.update_status.clone();
+        self.status = self.dialogs.update_status.clone();
     }
 
     pub fn open_external_url(&self, url: &str) {
@@ -6430,6 +6350,7 @@ impl FireCraft {
 
     pub fn open_update_release_page(&self) {
         let url = self
+            .dialogs
             .update_release_url
             .as_deref()
             .unwrap_or("https://github.com/aliasfoxkde/FireCraft/releases/latest");

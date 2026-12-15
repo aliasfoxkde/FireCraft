@@ -7,10 +7,10 @@ use eframe::egui::{self, Color32, Key, RichText, Vec2};
 
 /// The Fireworks CS6 New Document dialog.
 pub fn new_document_dialog(app: &mut FireCraft) {
-    if !app.show_new_dialog {
+    if !app.dialogs.show_new_dialog {
         return;
     }
-    let mut open = app.show_new_dialog;
+    let mut open = app.dialogs.show_new_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("New Document")
@@ -189,15 +189,15 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                 _ => {}
             }
         });
-    app.show_new_dialog = open && !close_now;
+    app.dialogs.show_new_dialog = open && !close_now;
 }
 
 /// Canvas Size & Resolution dialog (Modify > Canvas > Canvas Size).
 pub fn canvas_size_dialog(app: &mut FireCraft) {
-    if !app.show_canvas_size_dialog {
+    if !app.dialogs.show_canvas_size_dialog {
         return;
     }
-    let mut open = app.show_canvas_size_dialog;
+    let mut open = app.dialogs.show_canvas_size_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("Canvas Size & Resolution")
@@ -388,15 +388,15 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 _ => {}
             }
         });
-    app.show_canvas_size_dialog = open && !close_now;
+    app.dialogs.show_canvas_size_dialog = open && !close_now;
 }
 
 /// HTML Setup dialog (File > HTML Setup…).
 pub fn html_setup_dialog(app: &mut FireCraft) {
-    if !app.show_html_setup_dialog {
+    if !app.dialogs.show_html_setup_dialog {
         return;
     }
-    let mut open = app.show_html_setup_dialog;
+    let mut open = app.dialogs.show_html_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
     let max_w = (app.ctx.content_rect().width() - 24.0).clamp(240.0, 440.0);
@@ -417,7 +417,7 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
             );
             ui.horizontal(|ui| {
                 ui.label("HTML Style:");
-                let style_label = match app.html_setup.style {
+                let style_label = match app.dialogs.html_setup.style {
                     crate::formats::HtmlStyle::Html5 => "HTML5 Semantic",
                     crate::formats::HtmlStyle::Xhtml1 => "XHTML 1.0 Transitional",
                     crate::formats::HtmlStyle::CssGrid => "HTML5 + CSS Grid",
@@ -432,10 +432,10 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
                             (crate::formats::HtmlStyle::CssGrid, "HTML5 + CSS Grid"),
                         ] {
                             if ui
-                                .selectable_label(app.html_setup.style == st, lbl)
+                                .selectable_label(app.dialogs.html_setup.style == st, lbl)
                                 .clicked()
                             {
-                                app.html_setup.style = st;
+                                app.dialogs.html_setup.style = st;
                             }
                         }
                     });
@@ -444,32 +444,32 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
                 ui.label("Extension:");
                 egui::ComboBox::from_id_salt("html_setup_ext_combo")
                     .width(90.0)
-                    .selected_text(app.html_setup.extension)
+                    .selected_text(app.dialogs.html_setup.extension)
                     .show_ui(ui, |ui| {
                         for ext in [".html", ".htm"] {
                             if ui
-                                .selectable_label(app.html_setup.extension == ext, ext)
+                                .selectable_label(app.dialogs.html_setup.extension == ext, ext)
                                 .clicked()
                             {
-                                app.html_setup.extension = ext;
+                                app.dialogs.html_setup.extension = ext;
                             }
                         }
                     });
             });
             ui.checkbox(
-                &mut app.html_setup.include_slices,
+                &mut app.dialogs.html_setup.include_slices,
                 "Include Slices & Hotspots",
             );
             ui.checkbox(
-                &mut app.html_setup.center_in_browser,
+                &mut app.dialogs.html_setup.center_in_browser,
                 "Center Stage in Browser",
             );
             ui.checkbox(
-                &mut app.html_setup.include_viewport_meta,
+                &mut app.dialogs.html_setup.include_viewport_meta,
                 "Include Responsive Viewport Meta",
             );
             ui.checkbox(
-                &mut app.html_setup.export_doc_bg,
+                &mut app.dialogs.html_setup.export_doc_bg,
                 "Export Document Background Color",
             );
             dialog_footer_rule(ui, p);
@@ -503,15 +503,15 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
                 _ => {}
             }
         });
-    app.show_html_setup_dialog = open && !close_now;
+    app.dialogs.show_html_setup_dialog = open && !close_now;
 }
 
 /// Page Setup dialog (File > Page Setup…).
 pub fn page_setup_dialog(app: &mut FireCraft) {
-    if !app.show_page_setup_dialog {
+    if !app.dialogs.show_page_setup_dialog {
         return;
     }
-    let mut open = app.show_page_setup_dialog;
+    let mut open = app.dialogs.show_page_setup_dialog;
     let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let p = app.palette;
     egui::Window::new("Page Setup")
@@ -532,7 +532,7 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                 ui.label("Paper Size:");
                 egui::ComboBox::from_id_salt("page_setup_paper_combo")
                     .width(195.0)
-                    .selected_text(app.page_setup.paper.label())
+                    .selected_text(app.dialogs.page_setup.paper.label())
                     .show_ui(ui, |ui| {
                         for paper in [
                             crate::app::PaperSize::Letter,
@@ -541,34 +541,40 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                             crate::app::PaperSize::Tabloid,
                         ] {
                             if ui
-                                .selectable_label(app.page_setup.paper == paper, paper.label())
+                                .selectable_label(
+                                    app.dialogs.page_setup.paper == paper,
+                                    paper.label(),
+                                )
                                 .clicked()
                             {
-                                app.page_setup.paper = paper;
+                                app.dialogs.page_setup.paper = paper;
                             }
                         }
                     });
             });
             ui.horizontal(|ui| {
                 ui.label("Orientation:");
-                ui.radio_value(&mut app.page_setup.landscape, false, "Portrait");
-                ui.radio_value(&mut app.page_setup.landscape, true, "Landscape");
+                ui.radio_value(&mut app.dialogs.page_setup.landscape, false, "Portrait");
+                ui.radio_value(&mut app.dialogs.page_setup.landscape, true, "Landscape");
             });
             ui.horizontal(|ui| {
                 ui.label("Margins:");
                 ui.add(
-                    egui::DragValue::new(&mut app.page_setup.margin_in)
+                    egui::DragValue::new(&mut app.dialogs.page_setup.margin_in)
                         .speed(0.05)
                         .range(0.0..=3.0)
                         .suffix(" in"),
                 );
             });
-            ui.checkbox(&mut app.page_setup.fit_to_page, "Fit Artwork to Page");
-            if !app.page_setup.fit_to_page {
+            ui.checkbox(
+                &mut app.dialogs.page_setup.fit_to_page,
+                "Fit Artwork to Page",
+            );
+            if !app.dialogs.page_setup.fit_to_page {
                 ui.horizontal(|ui| {
                     ui.label("Scale:");
                     ui.add(
-                        egui::DragValue::new(&mut app.page_setup.scale_pct)
+                        egui::DragValue::new(&mut app.dialogs.page_setup.scale_pct)
                             .speed(1.0)
                             .range(10.0..=400.0)
                             .suffix("%"),
@@ -576,7 +582,7 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                 });
             }
             ui.checkbox(
-                &mut app.page_setup.print_guides_slices,
+                &mut app.dialogs.page_setup.print_guides_slices,
                 "Print Guides & Slice Overlays",
             );
             dialog_footer_rule(ui, p);
@@ -598,22 +604,25 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
                     close_now = true;
                 }
                 Some(2) => {
-                    app.status = format!("Page Setup updated ({})", app.page_setup.paper.label());
+                    app.status = format!(
+                        "Page Setup updated ({})",
+                        app.dialogs.page_setup.paper.label()
+                    );
                     close_now = true;
                 }
                 _ => {}
             }
         });
-    app.show_page_setup_dialog = open && !close_now;
+    app.dialogs.show_page_setup_dialog = open && !close_now;
 }
 
 /// Image Size dialog (Modify > Canvas > Image Size…): scales objects proportionally and
 /// optionally resamples bitmaps.
 pub fn image_size_dialog(app: &mut FireCraft) {
-    if !app.show_image_size_dialog {
+    if !app.dialogs.show_image_size_dialog {
         return;
     }
-    let mut open = app.show_image_size_dialog;
+    let mut open = app.dialogs.show_image_size_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("Image Size")
@@ -680,7 +689,10 @@ pub fn image_size_dialog(app: &mut FireCraft) {
             app.new_document.height = h.max(1.0);
             ui.add_space(6.0);
             ui.checkbox(&mut app.new_document.constrain, "Constrain Proportions");
-            ui.checkbox(&mut app.image_size_resample, "Resample Bitmaps (Bilinear)");
+            ui.checkbox(
+                &mut app.dialogs.image_size_resample,
+                "Resample Bitmaps (Bilinear)",
+            );
             dialog_footer_rule(ui, p);
             match dialog_action_bar(
                 ui,
@@ -699,22 +711,22 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                         app.new_document.width,
                         app.new_document.height,
                         app.new_document.dpi,
-                        app.image_size_resample,
+                        app.dialogs.image_size_resample,
                     );
                     close_now = true;
                 }
                 _ => {}
             }
         });
-    app.show_image_size_dialog = open && !close_now;
+    app.dialogs.show_image_size_dialog = open && !close_now;
 }
 
 /// Application Preferences dialog (Edit > Preferences… / Ctrl+U).
 pub fn preferences_dialog(app: &mut FireCraft) {
-    if !app.show_preferences_dialog {
+    if !app.dialogs.show_preferences_dialog {
         return;
     }
-    let mut open = app.show_preferences_dialog;
+    let mut open = app.dialogs.show_preferences_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("Preferences")
@@ -738,7 +750,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     ui.label("UI Theme:");
                     egui::ComboBox::from_id_salt("prefs_theme_combo")
                         .width(180.0)
-                        .selected_text(app.prefs_draft_theme.label())
+                        .selected_text(app.dialogs.prefs_draft_theme.label())
                         .show_ui(ui, |ui| {
                             for mode in [
                                 crate::theme::ThemeMode::Dark,
@@ -747,17 +759,20 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                                 crate::theme::ThemeMode::Custom,
                             ] {
                                 if ui
-                                    .selectable_label(app.prefs_draft_theme == mode, mode.label())
+                                    .selectable_label(
+                                        app.dialogs.prefs_draft_theme == mode,
+                                        mode.label(),
+                                    )
                                     .clicked()
                                 {
-                                    app.prefs_draft_theme = mode;
+                                    app.dialogs.prefs_draft_theme = mode;
                                 }
                             }
                         });
                     ui.end_row();
                     ui.label("Grid Spacing:");
                     ui.add(
-                        egui::DragValue::new(&mut app.prefs_draft_grid)
+                        egui::DragValue::new(&mut app.dialogs.prefs_draft_grid)
                             .speed(1.0)
                             .range(4.0..=256.0)
                             .suffix(" px"),
@@ -765,19 +780,19 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     ui.end_row();
                 });
             ui.add_space(6.0);
-            ui.checkbox(&mut app.prefs_draft_snap_grid, "Snap to Grid");
-            ui.checkbox(&mut app.prefs_draft_snap_guides, "Snap to Guides");
+            ui.checkbox(&mut app.dialogs.prefs_draft_snap_grid, "Snap to Grid");
+            ui.checkbox(&mut app.dialogs.prefs_draft_snap_guides, "Snap to Guides");
             ui.checkbox(
-                &mut app.prefs_draft_snap_objects,
+                &mut app.dialogs.prefs_draft_snap_objects,
                 "Smart Guides (Snap to Objects)",
             );
             ui.checkbox(
-                &mut app.prefs_draft_align_canvas,
+                &mut app.dialogs.prefs_draft_align_canvas,
                 "Align Selection Relative to Canvas",
             );
             ui.add_space(4.0);
             if ui.button("Customize Theme Colors…").clicked() {
-                app.show_custom_theme_dialog = true;
+                app.dialogs.show_custom_theme_dialog = true;
             }
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
@@ -786,27 +801,27 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "OK") {
-                        app.set_theme(app.prefs_draft_theme);
-                        app.canvas.grid_size = app.prefs_draft_grid.clamp(4.0, 256.0);
-                        app.canvas.snap_to_grid = app.prefs_draft_snap_grid;
-                        app.canvas.snap_to_guides = app.prefs_draft_snap_guides;
-                        app.canvas.snap_to_objects = app.prefs_draft_snap_objects;
-                        app.canvas.align_to_canvas = app.prefs_draft_align_canvas;
+                        app.set_theme(app.dialogs.prefs_draft_theme);
+                        app.canvas.grid_size = app.dialogs.prefs_draft_grid.clamp(4.0, 256.0);
+                        app.canvas.snap_to_grid = app.dialogs.prefs_draft_snap_grid;
+                        app.canvas.snap_to_guides = app.dialogs.prefs_draft_snap_guides;
+                        app.canvas.snap_to_objects = app.dialogs.prefs_draft_snap_objects;
+                        app.canvas.align_to_canvas = app.dialogs.prefs_draft_align_canvas;
                         app.status = "Preferences saved".to_string();
                         close_now = true;
                     }
                 });
             });
         });
-    app.show_preferences_dialog = open && !close_now;
+    app.dialogs.show_preferences_dialog = open && !close_now;
 }
 
 /// Interactive Image Preview dialog (File > Image Preview… / Ctrl+Shift+X).
 pub fn image_preview_dialog(app: &mut FireCraft) {
-    if !app.show_image_preview_dialog {
+    if !app.dialogs.show_image_preview_dialog {
         return;
     }
-    let mut open = app.show_image_preview_dialog;
+    let mut open = app.dialogs.show_image_preview_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("Image Preview")
@@ -830,24 +845,27 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
                     ui.label("Format:");
                     egui::ComboBox::from_id_salt("img_preview_format_combo")
                         .width(150.0)
-                        .selected_text(&app.preview_draft_format)
+                        .selected_text(&app.dialogs.preview_draft_format)
                         .show_ui(ui, |ui| {
                             for fmt in ["PNG32", "PNG24", "PNG8", "JPEG", "GIF", "WebP", "SVG"] {
                                 if ui
-                                    .selectable_label(app.preview_draft_format == fmt, fmt)
+                                    .selectable_label(app.dialogs.preview_draft_format == fmt, fmt)
                                     .clicked()
                                 {
-                                    app.preview_draft_format = fmt.to_string();
+                                    app.dialogs.preview_draft_format = fmt.to_string();
                                 }
                             }
                         });
                     ui.end_row();
                     ui.label("Quality:");
-                    ui.add(egui::Slider::new(&mut app.preview_draft_quality, 1..=100).suffix("%"));
+                    ui.add(
+                        egui::Slider::new(&mut app.dialogs.preview_draft_quality, 1..=100)
+                            .suffix("%"),
+                    );
                     ui.end_row();
                     ui.label("Export Scale:");
                     ui.add(
-                        egui::DragValue::new(&mut app.preview_draft_scale)
+                        egui::DragValue::new(&mut app.dialogs.preview_draft_scale)
                             .speed(1.0)
                             .range(10.0..=400.0)
                             .suffix("%"),
@@ -859,7 +877,7 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
             ui.label(
                 RichText::new(format!(
                     "Estimated Size ({}, {}%): ~{} KB",
-                    app.preview_draft_format, app.preview_draft_quality, est_kb
+                    app.dialogs.preview_draft_format, app.dialogs.preview_draft_quality, est_kb
                 ))
                 .small()
                 .color(p.text_dim),
@@ -871,14 +889,14 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "Export…") {
-                        app.doc_mut().optimize.format = app.preview_draft_format.clone();
-                        app.doc_mut().optimize.quality = app.preview_draft_quality;
+                        app.doc_mut().optimize.format = app.dialogs.preview_draft_format.clone();
+                        app.doc_mut().optimize.quality = app.dialogs.preview_draft_quality;
                         app.begin_file_dialog(crate::app::FileMode::Export);
                         close_now = true;
                     }
                     if ui.button("Apply").clicked() {
-                        app.doc_mut().optimize.format = app.preview_draft_format.clone();
-                        app.doc_mut().optimize.quality = app.preview_draft_quality;
+                        app.doc_mut().optimize.format = app.dialogs.preview_draft_format.clone();
+                        app.doc_mut().optimize.quality = app.dialogs.preview_draft_quality;
                         app.canvas.view_mode = crate::app::CanvasViewMode::TwoUp;
                         app.status = format!(
                             "Image Preview updated ({} @ {}%)",
@@ -890,7 +908,7 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
                 });
             });
         });
-    app.show_image_preview_dialog = open && !close_now;
+    app.dialogs.show_image_preview_dialog = open && !close_now;
 }
 
 #[cfg(test)]
@@ -917,8 +935,8 @@ mod tests {
         };
         let ctx = app.ctx.clone();
         let mut output = ctx.run_ui(input, |_| match key {
-            egui::Key::Escape if app.show_html_setup_dialog => html_setup_dialog(app),
-            egui::Key::Escape if app.show_page_setup_dialog => page_setup_dialog(app),
+            egui::Key::Escape if app.dialogs.show_html_setup_dialog => html_setup_dialog(app),
+            egui::Key::Escape if app.dialogs.show_page_setup_dialog => page_setup_dialog(app),
             _ => html_setup_dialog(app),
         });
         output.textures_delta.clear();
@@ -927,39 +945,45 @@ mod tests {
     #[test]
     fn escape_closes_html_setup_without_changing_export_preferences() {
         let mut app = FireCraft::new(None);
-        let original = app.html_setup.clone();
-        app.show_html_setup_dialog = true;
+        let original = app.dialogs.html_setup.clone();
+        app.dialogs.show_html_setup_dialog = true;
 
         press_key(&mut app, egui::Key::Escape);
 
-        assert!(!app.show_html_setup_dialog);
-        assert_eq!(app.html_setup.style, original.style);
-        assert_eq!(app.html_setup.extension, original.extension);
-        assert_eq!(app.html_setup.include_slices, original.include_slices);
-        assert_eq!(app.html_setup.center_in_browser, original.center_in_browser);
+        assert!(!app.dialogs.show_html_setup_dialog);
+        assert_eq!(app.dialogs.html_setup.style, original.style);
+        assert_eq!(app.dialogs.html_setup.extension, original.extension);
         assert_eq!(
-            app.html_setup.include_viewport_meta,
+            app.dialogs.html_setup.include_slices,
+            original.include_slices
+        );
+        assert_eq!(
+            app.dialogs.html_setup.center_in_browser,
+            original.center_in_browser
+        );
+        assert_eq!(
+            app.dialogs.html_setup.include_viewport_meta,
             original.include_viewport_meta
         );
-        assert_eq!(app.html_setup.export_doc_bg, original.export_doc_bg);
+        assert_eq!(app.dialogs.html_setup.export_doc_bg, original.export_doc_bg);
     }
 
     #[test]
     fn escape_closes_page_setup_without_changing_print_preferences() {
         let mut app = FireCraft::new(None);
-        let original = app.page_setup.clone();
-        app.show_page_setup_dialog = true;
+        let original = app.dialogs.page_setup.clone();
+        app.dialogs.show_page_setup_dialog = true;
 
         press_key(&mut app, egui::Key::Escape);
 
-        assert!(!app.show_page_setup_dialog);
-        assert_eq!(app.page_setup.paper, original.paper);
-        assert_eq!(app.page_setup.landscape, original.landscape);
-        assert_eq!(app.page_setup.margin_in, original.margin_in);
-        assert_eq!(app.page_setup.fit_to_page, original.fit_to_page);
-        assert_eq!(app.page_setup.scale_pct, original.scale_pct);
+        assert!(!app.dialogs.show_page_setup_dialog);
+        assert_eq!(app.dialogs.page_setup.paper, original.paper);
+        assert_eq!(app.dialogs.page_setup.landscape, original.landscape);
+        assert_eq!(app.dialogs.page_setup.margin_in, original.margin_in);
+        assert_eq!(app.dialogs.page_setup.fit_to_page, original.fit_to_page);
+        assert_eq!(app.dialogs.page_setup.scale_pct, original.scale_pct);
         assert_eq!(
-            app.page_setup.print_guides_slices,
+            app.dialogs.page_setup.print_guides_slices,
             original.print_guides_slices
         );
     }
@@ -967,17 +991,17 @@ mod tests {
     #[test]
     fn dialog_action_bar_supports_arrow_navigation_and_mnemonic_hotkeys() {
         let mut app = FireCraft::new(None);
-        app.show_html_setup_dialog = true;
+        app.dialogs.show_html_setup_dialog = true;
         // ArrowRight moves focus from Preview (0) -> Cancel (1), then Enter closes without OK status.
         press_key(&mut app, egui::Key::ArrowRight);
-        assert!(app.show_html_setup_dialog);
+        assert!(app.dialogs.show_html_setup_dialog);
         press_key(&mut app, egui::Key::Enter);
-        assert!(!app.show_html_setup_dialog);
+        assert!(!app.dialogs.show_html_setup_dialog);
 
         // Plain mnemonic 'O' triggers OK.
-        app.show_html_setup_dialog = true;
+        app.dialogs.show_html_setup_dialog = true;
         press_key(&mut app, egui::Key::O);
-        assert!(!app.show_html_setup_dialog);
+        assert!(!app.dialogs.show_html_setup_dialog);
         assert_eq!(app.status, "Updated HTML Setup options");
     }
 }

@@ -77,7 +77,7 @@ fn startup_splash_image_bytes() -> &'static [u8] {
 }
 
 pub fn welcome_overlay(app: &mut FireCraft) {
-    if !app.show_welcome {
+    if !app.dialogs.show_welcome {
         return;
     }
     let ctx = app.ctx.clone();
@@ -99,19 +99,19 @@ pub fn welcome_overlay(app: &mut FireCraft) {
             ui.separator();
             ui.horizontal(|ui| {
                 if ui
-                    .checkbox(&mut app.dont_show_welcome_again, "Don't show again")
+                    .checkbox(&mut app.dialogs.dont_show_welcome_again, "Don't show again")
                     .changed()
-                    && app.dont_show_welcome_again
+                    && app.dialogs.dont_show_welcome_again
                 {
-                    app.show_welcome = false;
+                    app.dialogs.show_welcome = false;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Start Blank 1080p Canvas").clicked() {
-                        app.show_welcome = false;
+                        app.dialogs.show_welcome = false;
                     }
                     if ui.button("Load FireCraft Demo").clicked() {
                         app.load_demo_showcase();
-                        app.show_welcome = false;
+                        app.dialogs.show_welcome = false;
                     }
                 });
             });

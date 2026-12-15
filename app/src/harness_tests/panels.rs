@@ -23,7 +23,7 @@ fn panel_toggles_survive_a_frame_at_the_minimum_size() {
 #[test]
 fn panel_gestures_float_merge_stack_detach_snap_and_close() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     let app = &mut harness.app;
 
@@ -103,7 +103,7 @@ fn panel_gestures_float_merge_stack_detach_snap_and_close() {
 #[test]
 fn closing_every_tab_of_every_group_leaves_no_orphans_and_no_panic() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
 
     // Close every panel tab one by one; empty groups must be removed and
@@ -136,7 +136,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
     // Collapse every docked group, then expand again; both paint.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.frame(1360.0, 860.0, Vec::new());
         let open = harness.frame(1360.0, 860.0, Vec::new());
         harness.app.collapse_all_panels(true);
@@ -154,7 +154,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
     // frame — overflow arrows/scroll render without panic.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.frame(1360.0, 860.0, Vec::new());
         let last_tabs: Vec<_> = harness
             .app
@@ -174,7 +174,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
     // flyout paints more than the strip alone.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.app.apply_workspace_preset("Iconic Mode");
         let strip = harness.frame(960.0, 640.0, Vec::new());
         assert!(strip > 50, "iconic strip painted {strip}");
@@ -191,7 +191,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
     // height stays inside the clamp at the layout read.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.app.bottom_height = 5000.0;
         let shapes = harness.frame(1360.0, 860.0, Vec::new());
         assert!(shapes > 50, "clamped-inspector frame painted {shapes}");
@@ -203,7 +203,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
     // Collapsed bottom dock: hiding the inspector changes the paint.
     {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.frame(1360.0, 860.0, Vec::new());
         let open = harness.frame(1360.0, 860.0, Vec::new());
         harness.app.bottom_collapsed = true;
@@ -218,7 +218,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
 #[test]
 fn collapse_chevrons_work_with_a_single_click() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
 
     // Click the actual painted chevron bounds, so this guards input routing as well as state.

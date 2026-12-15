@@ -5,10 +5,10 @@ use eframe::egui::{self, Color32, RichText, Vec2};
 
 /// Manage Saved Commands dialog (Commands > Manage Saved Commands).
 pub fn saved_commands_dialog(app: &mut FireCraft) {
-    if !app.show_commands_dialog {
+    if !app.dialogs.show_commands_dialog {
         return;
     }
-    let mut open = app.show_commands_dialog;
+    let mut open = app.dialogs.show_commands_dialog;
     let mut close_now = false;
     let p = app.palette;
     egui::Window::new("Manage Saved Commands")
@@ -69,12 +69,12 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
                 });
             });
         });
-    app.show_commands_dialog = open && !close_now;
+    app.dialogs.show_commands_dialog = open && !close_now;
 }
 
 /// Searchable Command Palette (`Ctrl+K` / `Ctrl+P`, extracted from `C:\Repos\FireCraft\crates\app\src\shell\palette.rs`).
 pub fn command_palette_dialog(app: &mut FireCraft) {
-    if !app.show_command_palette {
+    if !app.dialogs.show_command_palette {
         return;
     }
     enum PaletteAction {
@@ -96,7 +96,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
         action: PaletteAction,
     }
 
-    let mut open = app.show_command_palette;
+    let mut open = app.dialogs.show_command_palette;
     let mut close_now = false;
     let screen = app.ctx.content_rect();
     egui::Window::new("Command Palette")
@@ -113,7 +113,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Search:").strong());
                 let resp = ui.add(
-                    egui::TextEdit::singleline(&mut app.palette_filter)
+                    egui::TextEdit::singleline(&mut app.dialogs.palette_filter)
                         .desired_width(410.0)
                         .hint_text(
                             "Panels, filters, objects, find/replace (replace:old->new), commands…",
@@ -121,12 +121,12 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                 );
                 resp.request_focus();
                 if ui.small_button("Clear").clicked() {
-                    app.palette_filter.clear();
+                    app.dialogs.palette_filter.clear();
                 }
             });
             ui.separator();
 
-            let raw_q = app.palette_filter.trim().to_string();
+            let raw_q = app.dialogs.palette_filter.trim().to_string();
             let q = raw_q.to_lowercase();
             let mut entries: Vec<PaletteEntry> = Vec::new();
 
@@ -394,7 +394,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                         app.show_bottom_inspector = true;
                         app.apply_workspace_preset("Expanded Mode");
                     }
-                    PaletteAction::FindDialog => app.show_find_replace = true,
+                    PaletteAction::FindDialog => app.dialogs.show_find_replace = true,
                     PaletteAction::SelectObject(li, oi) => {
                         app.selection.layer = li;
                         app.select_single(Some(oi));
@@ -478,7 +478,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
     if app.ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         close_now = true;
     }
-    app.show_command_palette = open && !close_now;
+    app.dialogs.show_command_palette = open && !close_now;
 }
 
 #[cfg(test)]
@@ -511,22 +511,22 @@ mod tests {
     #[test]
     fn command_palette_escape_closes_without_running_an_action() {
         let mut app = FireCraft::new(None);
-        app.show_command_palette = true;
+        app.dialogs.show_command_palette = true;
 
         press_key(&mut app, egui::Key::Escape);
 
-        assert!(!app.show_command_palette);
-        assert!(!app.show_find_replace);
+        assert!(!app.dialogs.show_command_palette);
+        assert!(!app.dialogs.show_find_replace);
     }
 
     #[test]
     fn command_palette_enter_runs_the_initial_find_action() {
         let mut app = FireCraft::new(None);
-        app.show_command_palette = true;
+        app.dialogs.show_command_palette = true;
 
         press_key(&mut app, egui::Key::Enter);
 
-        assert!(!app.show_command_palette);
-        assert!(app.show_find_replace);
+        assert!(!app.dialogs.show_command_palette);
+        assert!(app.dialogs.show_find_replace);
     }
 }

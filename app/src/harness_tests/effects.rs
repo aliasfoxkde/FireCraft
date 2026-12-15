@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn styles_and_live_filters_apply_to_single_and_multi_selection() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     let app = &mut harness.app;
 
@@ -61,7 +61,7 @@ fn styles_and_live_filters_apply_to_single_and_multi_selection() {
 #[test]
 fn every_live_filter_kind_adds_toggles_and_clears_on_selection() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     let app = &mut harness.app;
 

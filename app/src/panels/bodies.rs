@@ -1494,7 +1494,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         Color32::WHITE,
     );
     if close_resp.on_hover_text("Close Welcome Screen").clicked() {
-        app.show_welcome = false;
+        app.dialogs.show_welcome = false;
     }
 
     let draw_fc_mini_badge = |pt: egui::Pos2| {
@@ -1570,7 +1570,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             p.text,
         );
         if resp.clicked() {
-            app.show_welcome = false;
+            app.dialogs.show_welcome = false;
             if *is_folder {
                 app.begin_file_dialog(FileMode::Open);
             } else {
@@ -1611,7 +1611,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             p.text,
         );
         if resp.clicked() {
-            app.show_welcome = false;
+            app.dialogs.show_welcome = false;
             if idx == 0 {
                 app.open_new_document_dialog();
             } else {
@@ -1657,11 +1657,11 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             p.text,
         );
         if resp.clicked() {
-            app.show_welcome = false;
+            app.dialogs.show_welcome = false;
             if idx == 0 {
-                app.show_mcp_dialog = true;
+                app.dialogs.show_mcp_dialog = true;
             } else {
-                app.show_command_palette = true;
+                app.dialogs.show_command_palette = true;
             }
         }
     }
@@ -1707,11 +1707,11 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             p.text,
         );
         if resp.clicked() {
-            app.show_welcome = false;
+            app.dialogs.show_welcome = false;
             match idx {
                 0 => app.load_demo_showcase(),
-                1 => app.show_command_palette = true,
-                _ => app.show_about_dialog = true,
+                1 => app.dialogs.show_command_palette = true,
+                _ => app.dialogs.show_about_dialog = true,
             }
         }
     }

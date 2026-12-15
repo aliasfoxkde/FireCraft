@@ -32,7 +32,7 @@ fn every_alt_mnemonic_opens_its_menu_and_escape_closes_it() {
             ],
         );
         assert_eq!(
-            harness.app.active_menu,
+            harness.app.dialogs.active_menu,
             Some(index),
             "{key:?} should open menu {index}"
         );
@@ -50,7 +50,10 @@ fn every_alt_mnemonic_opens_its_menu_and_escape_closes_it() {
                 },
             ],
         );
-        assert_eq!(harness.app.active_menu, None, "Escape after {key:?}");
+        assert_eq!(
+            harness.app.dialogs.active_menu, None,
+            "Escape after {key:?}"
+        );
     }
 }
 
@@ -70,7 +73,11 @@ fn alt_f_opens_the_file_menu_and_escape_closes_it() {
         860.0,
         vec![egui::Event::ModifiersChanged(Modifiers::ALT), alt_f],
     );
-    assert_eq!(harness.app.active_menu, Some(0), "Alt+F should open File");
+    assert_eq!(
+        harness.app.dialogs.active_menu,
+        Some(0),
+        "Alt+F should open File"
+    );
 
     let esc = egui::Event::Key {
         key: Key::Escape,
@@ -85,7 +92,7 @@ fn alt_f_opens_the_file_menu_and_escape_closes_it() {
         vec![egui::Event::ModifiersChanged(Modifiers::NONE), esc],
     );
     assert_eq!(
-        harness.app.active_menu, None,
+        harness.app.dialogs.active_menu, None,
         "Escape should close the menu"
     );
 }
@@ -99,18 +106,18 @@ fn alt_f_opens_the_file_menu_and_escape_closes_it() {
 fn every_menu_row_triggers_and_closes_the_menu() {
     for menu_idx in 0..10usize {
         let mut harness = Harness::new();
-        harness.app.show_welcome = false;
+        harness.app.dialogs.show_welcome = false;
         harness.frame(1360.0, 860.0, Vec::new());
         // Many menu rows are gated on a selection (Filters, Modify,
         // Text commands); give the walk a real selection so those rows
         // are enabled and Enter triggers them.
         harness.app.selection.selected = Some(0);
-        harness.app.active_menu = Some(menu_idx);
-        harness.app.active_menu_item = 0;
+        harness.app.dialogs.active_menu = Some(menu_idx);
+        harness.app.dialogs.active_menu_item = 0;
         harness.frame(1360.0, 860.0, Vec::new());
 
         let mut walks = 0;
-        while harness.app.active_menu == Some(menu_idx) {
+        while harness.app.dialogs.active_menu == Some(menu_idx) {
             walks += 1;
             assert!(walks <= 60, "menu {menu_idx} walk did not terminate");
             press(&mut harness, 1360.0, 860.0, Key::ArrowDown, Modifiers::NONE);
@@ -118,12 +125,12 @@ fn every_menu_row_triggers_and_closes_the_menu() {
             // Rows that cannot trigger (info rows, disabled entries,
             // separators) keep the menu open; the highlight must still
             // advance so the walk cannot loop in place.
-            if harness.app.active_menu == Some(menu_idx) {
-                let before = harness.app.active_menu_item;
+            if harness.app.dialogs.active_menu == Some(menu_idx) {
+                let before = harness.app.dialogs.active_menu_item;
                 press(&mut harness, 1360.0, 860.0, Key::ArrowDown, Modifiers::NONE);
-                let after = harness.app.active_menu_item;
+                let after = harness.app.dialogs.active_menu_item;
                 assert!(
-                    after != before || harness.app.active_menu != Some(menu_idx),
+                    after != before || harness.app.dialogs.active_menu != Some(menu_idx),
                     "menu {menu_idx}: highlight stuck at row {before}"
                 );
             }
@@ -135,7 +142,7 @@ fn every_menu_row_triggers_and_closes_the_menu() {
 #[test]
 fn ctrl_alt_d_duplicates_and_ctrl_d_deselects() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     harness.app.select_single(Some(0));
     let count = |harness: &Harness| {
@@ -170,7 +177,7 @@ fn ctrl_alt_d_duplicates_and_ctrl_d_deselects() {
 #[test]
 fn ctrl_alt_t_trims_and_ctrl_alt_f_fits_canvas_through_the_shortcut_path() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
     let ctrl_alt = Modifiers {
         ctrl: true,
@@ -243,9 +250,9 @@ fn ctrl_alt_t_trims_and_ctrl_alt_f_fits_canvas_through_the_shortcut_path() {
 #[test]
 fn unavailable_bridge_menu_entry_does_not_open_the_file_browser() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
-    harness.app.active_menu = Some(0);
-    harness.app.active_menu_item = 0;
+    harness.app.dialogs.show_welcome = false;
+    harness.app.dialogs.active_menu = Some(0);
+    harness.app.dialogs.active_menu_item = 0;
     harness.frame(1360.0, 860.0, Vec::new());
 
     // File > Browse in Bridge sits below Open Recent. It is intentionally
@@ -254,36 +261,39 @@ fn unavailable_bridge_menu_entry_does_not_open_the_file_browser() {
     harness.click(1360.0, 860.0, Pos2::new(54.0, 126.0));
 
     assert!(!harness.app.file_dialog.show);
-    assert_eq!(harness.app.active_menu, Some(0));
+    assert_eq!(harness.app.dialogs.active_menu, Some(0));
 }
 
 /// 16.6 spot checks: individual named actions perform their effect.
 #[test]
 fn named_menu_actions_perform_their_effects() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = false;
+    harness.app.dialogs.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
 
     // File > New from Template creates a 1920x1080 page.
-    harness.app.active_menu = Some(0);
-    harness.app.active_menu_item = 1;
+    harness.app.dialogs.active_menu = Some(0);
+    harness.app.dialogs.active_menu_item = 1;
     press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
     let page = harness.app.doc().page();
     assert_eq!((page.width, page.height), (1920.0, 1080.0));
-    assert_eq!(harness.app.active_menu, None, "trigger closes the menu");
+    assert_eq!(
+        harness.app.dialogs.active_menu, None,
+        "trigger closes the menu"
+    );
 
     // View > Full Screen canvas toggle (Tab preview already covered);
     // Window menu toggles the right dock instead.
     let dock_before = harness.app.show_right_dock;
-    harness.app.active_menu = Some(8);
-    harness.app.active_menu_item = 0;
+    harness.app.dialogs.active_menu = Some(8);
+    harness.app.dialogs.active_menu_item = 0;
     press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
-    assert_eq!(harness.app.active_menu, None);
+    assert_eq!(harness.app.dialogs.active_menu, None);
 
     // Help > About opens the about dialog (last menu, last row region).
-    harness.app.active_menu = Some(9);
-    harness.app.active_menu_item = 0;
+    harness.app.dialogs.active_menu = Some(9);
+    harness.app.dialogs.active_menu_item = 0;
     press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);
-    assert_eq!(harness.app.active_menu, None);
+    assert_eq!(harness.app.dialogs.active_menu, None);
     let _ = dock_before;
 }

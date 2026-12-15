@@ -695,7 +695,7 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             });
         } else {
             // HTML: mirrors the File > HTML Setup choices.
-            let style_label = match app.html_setup.style {
+            let style_label = match app.dialogs.html_setup.style {
                 crate::formats::HtmlStyle::Html5 => "HTML5 Semantic",
                 crate::formats::HtmlStyle::Xhtml1 => "XHTML 1.0 Transitional",
                 crate::formats::HtmlStyle::CssGrid => "HTML5 + CSS Grid",
@@ -715,10 +715,10 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
                             (crate::formats::HtmlStyle::CssGrid, "HTML5 + CSS Grid"),
                         ] {
                             if ui
-                                .selectable_label(app.html_setup.style == st, lbl)
+                                .selectable_label(app.dialogs.html_setup.style == st, lbl)
                                 .clicked()
                             {
-                                app.html_setup.style = st;
+                                app.dialogs.html_setup.style = st;
                             }
                         }
                     });
@@ -726,10 +726,16 @@ fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool
             ui.horizontal(|ui| {
                 ui.add_space(101.0);
                 ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut app.html_setup.include_slices, "Include slices");
-                    ui.checkbox(&mut app.html_setup.include_viewport_meta, "Viewport meta");
-                    ui.checkbox(&mut app.html_setup.center_in_browser, "Center in browser");
-                    ui.checkbox(&mut app.html_setup.export_doc_bg, "Page background");
+                    ui.checkbox(&mut app.dialogs.html_setup.include_slices, "Include slices");
+                    ui.checkbox(
+                        &mut app.dialogs.html_setup.include_viewport_meta,
+                        "Viewport meta",
+                    );
+                    ui.checkbox(
+                        &mut app.dialogs.html_setup.center_in_browser,
+                        "Center in browser",
+                    );
+                    ui.checkbox(&mut app.dialogs.html_setup.export_doc_bg, "Page background");
                 });
             });
         }

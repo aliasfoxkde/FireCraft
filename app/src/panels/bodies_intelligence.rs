@@ -62,7 +62,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.label(RichText::new(model_display).small().color(p.text_dim));
                 ui.separator();
                 if ui.button("Open MCP console…").clicked() {
-                    app.show_mcp_dialog = true;
+                    app.dialogs.show_mcp_dialog = true;
                     ui.close();
                 }
                 if ui.button("Copy MCP client config").clicked() {

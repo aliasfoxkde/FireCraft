@@ -166,7 +166,7 @@ fn main() {
                 fc.load_demo_showcase();
             }
             if show_splash {
-                fc.show_welcome = true;
+                fc.dialogs.show_welcome = true;
             }
             if let Some(t) = initial_top_tab {
                 fc.top_right_tab = t.min(3);
@@ -177,105 +177,105 @@ fn main() {
                 fc.status = err;
             }
             if new_document {
-                fc.show_welcome = false;
+                fc.dialogs.show_welcome = false;
             }
-            fc.show_about_dialog = show_about;
+            fc.dialogs.show_about_dialog = show_about;
             match interactive_state.as_deref() {
                 // G-5 interactive states for scripted capture: an open menu,
                 // the iconic flyout, the find-and-replace dialog.
                 Some("menu") => {
-                    fc.show_welcome = false;
-                    fc.active_menu = Some(0);
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.active_menu = Some(0);
                 }
                 Some("flyout") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.apply_workspace_preset("Iconic Mode");
                     if let Some(&pid) = fc.panel_groups[0].tabs.first() {
                         fc.iconic_flyout_panel = Some(pid);
                     }
                 }
                 Some("find-replace") => {
-                    fc.show_welcome = false;
-                    fc.show_find_replace = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_find_replace = true;
                 }
                 Some("tools-floating") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.tools_zone = crate::app::ToolsDockMode::Floating;
                 }
                 Some("file-dialog") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.file_dialog.show = true;
                     fc.file_dialog.mode = crate::app::FileMode::Open;
                 }
                 Some("preferences") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.open_preferences_dialog();
                 }
                 Some("new-document") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.open_new_document_dialog();
                 }
                 Some("canvas-size") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.open_canvas_size_dialog();
                 }
                 Some("image-size") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.open_image_size_dialog();
                 }
                 Some("shortcuts") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.open_shortcuts_dialog();
                 }
                 Some("about") => {
-                    fc.show_welcome = false;
-                    fc.show_about_dialog = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_about_dialog = true;
                 }
                 Some("html-setup") => {
-                    fc.show_welcome = false;
-                    fc.show_html_setup_dialog = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_html_setup_dialog = true;
                 }
                 Some("page-setup") => {
-                    fc.show_welcome = false;
-                    fc.show_page_setup_dialog = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_page_setup_dialog = true;
                 }
                 Some("commands") => {
-                    fc.show_welcome = false;
-                    fc.show_commands_dialog = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_commands_dialog = true;
                 }
                 Some("update") => {
-                    fc.show_welcome = false;
-                    fc.show_update_dialog = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_update_dialog = true;
                 }
                 Some("quit-confirm") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.tabs.show_quit_confirm = true;
                 }
                 Some("ai-settings") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.services.show_ai_settings = true;
                 }
                 Some("welcome") => {
-                    fc.show_welcome = true;
+                    fc.dialogs.show_welcome = true;
                 }
                 Some("ai-chat") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.services.ai_chat_open = true;
                 }
                 Some("custom-theme") => {
-                    fc.show_welcome = false;
-                    fc.show_custom_theme_dialog = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_custom_theme_dialog = true;
                 }
                 Some("mcp") => {
-                    fc.show_welcome = false;
-                    fc.show_mcp_dialog = true;
+                    fc.dialogs.show_welcome = false;
+                    fc.dialogs.show_mcp_dialog = true;
                 }
                 Some("image-preview") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.open_image_preview_dialog();
                 }
                 Some("unsaved-changes") => {
-                    fc.show_welcome = false;
+                    fc.dialogs.show_welcome = false;
                     fc.doc_mut().dirty = true;
                     fc.tabs.pending_close_tab = Some(0);
                 }
@@ -292,7 +292,7 @@ fn main() {
             if !new_document && screenshot_path.is_none()
                 && crate::persistence::restore(&mut fc)
             {
-                fc.show_welcome = false;
+                fc.dialogs.show_welcome = false;
                 fc.status = "Restored previous session".to_string();
             }
             Ok(Box::new(fc))
@@ -757,7 +757,7 @@ fn main() {
                     install_host_listener();
                     let mut fc = app::FireCraft::new(None);
                     if crate::persistence::restore(&mut fc) {
-                        fc.show_welcome = false;
+                        fc.dialogs.show_welcome = false;
                         fc.status = "Restored previous session".to_string();
                     }
                     Ok(Box::new(fc))
