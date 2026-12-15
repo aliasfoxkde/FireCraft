@@ -182,20 +182,40 @@ static SECTIONS: &[ToolSection] = &[
             },
             ToolGroup {
                 name: "Pen",
-                members: &[spec(
-                    icons::Icon::Pen,
-                    Tool::Path,
-                    "Pen (P) — click points; double-click or Enter finishes",
-                )],
+                members: &[
+                    spec(
+                        icons::Icon::Pen,
+                        Tool::Path,
+                        "Pen tool (P) — click points; double-click or Enter finishes",
+                    ),
+                    spec(
+                        icons::Icon::Brush,
+                        Tool::VectorPath,
+                        "Vector Path tool (P) — freehand draw a vector path",
+                    ),
+                    spec(
+                        icons::Icon::Redo,
+                        Tool::RedrawPath,
+                        "Redraw Path tool (P) — drag across a selected path to redraw it",
+                    ),
+                ],
             },
             ToolGroup {
-                name: "Auto Shapes",
+                name: "Shapes",
                 members: &[
-                    spec(icons::Icon::Rectangle, Tool::Rectangle, "Rectangle (U)"),
-                    spec(icons::Icon::Rounded, Tool::RoundedRect, "Rounded Rectangle"),
-                    spec(icons::Icon::Ellipse, Tool::Ellipse, "Ellipse"),
-                    spec(icons::Icon::Polygon, Tool::Polygon, "Polygon Auto Shape"),
-                    spec(icons::Icon::Star, Tool::Star, "Star Auto Shape"),
+                    spec(
+                        icons::Icon::Rectangle,
+                        Tool::Rectangle,
+                        "Rectangle tool (U)",
+                    ),
+                    spec(icons::Icon::Ellipse, Tool::Ellipse, "Ellipse tool (U)"),
+                    spec(icons::Icon::Polygon, Tool::Polygon, "Polygon tool (U)"),
+                    spec(
+                        icons::Icon::Rounded,
+                        Tool::RoundedRect,
+                        "Rounded Rectangle (U)",
+                    ),
+                    spec(icons::Icon::Star, Tool::Star, "Star (U)"),
                 ],
             },
             ToolGroup {
@@ -580,7 +600,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     flat_index += 1;
                     let shown = group.displayed(app.tool);
                     let active = group.contains(app.tool);
-                    let flyout = group.members.len() > 1;
+                    let flyout = group.members.len() > 1 || group.name == "Hotspot";
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
                     let tip = if flyout {
@@ -725,33 +745,12 @@ fn ai_tools_section(
     narrow: bool,
     columns: usize,
 ) {
-    ui.add_space(if compact { 2.0 } else { 4.0 });
-    let (sep_r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
-    let y = sep_r.center().y.round() + 0.5;
-    ui.painter().line_segment(
-        [pos2(sep_r.left() + 2.0, y), pos2(sep_r.right() - 2.0, y)],
-        Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
-    );
-    ui.add_space(if compact { 2.0 } else { 3.0 });
-    let band_h = if compact { 14.0 } else { 15.0 };
-    let (band, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
-    response.on_hover_text("AI Assistant, Memory & Image Tools");
-    ui.painter().text(
-        pos2(band.center().x, band.center().y),
-        egui::Align2::CENTER_CENTER,
-        "AI",
-        egui::FontId::proportional(10.5),
-        p.text_dim,
-    );
-    ui.add_space(if compact { 1.0 } else { 2.0 });
-
     let side = if compact { 20.0 } else { 24.0 };
-    let draw_ai_btn = |ui: &mut Ui,
-                       icon: icons::Icon,
-                       active: bool,
-                       flyout: bool,
-                       tip: &str|
+    let draw_rail_btn = |ui: &mut Ui,
+                         icon: icons::Icon,
+                         active: bool,
+                         flyout: bool,
+                         tip: &str|
      -> (egui::Response, Rect) {
         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
         if ui.is_rect_visible(rect) {
@@ -790,6 +789,111 @@ fn ai_tools_section(
         }
         (resp.on_hover_text(tip), rect)
     };
+
+    // ── CODE section (placed directly above AI): Notebook & Markdown Edit ──
+    ui.add_space(if compact { 2.0 } else { 4.0 });
+    let (code_sep, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
+    let cy = code_sep.center().y.round() + 0.5;
+    ui.painter().line_segment(
+        [
+            pos2(code_sep.left() + 2.0, cy),
+            pos2(code_sep.right() - 2.0, cy),
+        ],
+        Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
+    );
+    ui.add_space(if compact { 2.0 } else { 3.0 });
+    let band_h = if compact { 14.0 } else { 15.0 };
+    let (code_band, code_band_resp) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
+    code_band_resp.on_hover_text("Code Workspace — Live Notebook & Markdown Editor");
+    ui.painter().text(
+        pos2(code_band.center().x, code_band.center().y),
+        egui::Align2::CENTER_CENTER,
+        if narrow { "CD" } else { "CODE" },
+        egui::FontId::proportional(10.5),
+        p.text_dim,
+    );
+    ui.add_space(if compact { 1.0 } else { 2.0 });
+
+    let nb_open = app.code_workspace.split_pane == crate::panels::CodeSplitPane::Notebook;
+    let md_open = app.code_workspace.split_pane == crate::panels::CodeSplitPane::Markdown;
+    let mut run_code_row = |ui: &mut Ui| {
+        let (nb_resp, _) = draw_rail_btn(
+            ui,
+            icons::Icon::CodeNotebook,
+            nb_open,
+            false,
+            "Notebook — Jupyter-style live canvas scripting editor (split-screen)",
+        );
+        if nb_resp.clicked() {
+            app.code_workspace.split_pane = if nb_open {
+                crate::panels::CodeSplitPane::None
+            } else {
+                crate::panels::CodeSplitPane::Notebook
+            };
+            app.status = if app.code_workspace.split_pane == crate::panels::CodeSplitPane::Notebook
+            {
+                "Opened split-screen Notebook editor".to_string()
+            } else {
+                "Closed Notebook editor".to_string()
+            };
+        }
+        let (md_resp, _) = draw_rail_btn(
+            ui,
+            icons::Icon::CodeEdit,
+            md_open,
+            false,
+            "Edit — Markdown editor with formatting toolbar, fonts & live preview",
+        );
+        if md_resp.clicked() {
+            app.code_workspace.split_pane = if md_open {
+                crate::panels::CodeSplitPane::None
+            } else {
+                crate::panels::CodeSplitPane::Markdown
+            };
+            app.status = if app.code_workspace.split_pane == crate::panels::CodeSplitPane::Markdown
+            {
+                "Opened split-screen Markdown editor".to_string()
+            } else {
+                "Closed Markdown editor".to_string()
+            };
+        }
+    };
+    if columns == 1 {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+            run_code_row(ui);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+            run_code_row(ui);
+        });
+    }
+
+    // ── AI section: Chat, Memory, AI Image Tools, Terminal (4th slot) ──
+    ui.add_space(if compact { 2.0 } else { 4.0 });
+    let (sep_r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 2.0), Sense::hover());
+    let y = sep_r.center().y.round() + 0.5;
+    ui.painter().line_segment(
+        [pos2(sep_r.left() + 2.0, y), pos2(sep_r.right() - 2.0, y)],
+        Stroke::new(1.0, p.stroke.gamma_multiply(0.65)),
+    );
+    ui.add_space(if compact { 2.0 } else { 3.0 });
+    let (band, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), band_h), Sense::hover());
+    response.on_hover_text("AI Assistant, Memory, Image Tools & Terminal");
+    ui.painter().text(
+        pos2(band.center().x, band.center().y),
+        egui::Align2::CENTER_CENTER,
+        "AI",
+        egui::FontId::proportional(10.5),
+        p.text_dim,
+    );
+    ui.add_space(if compact { 1.0 } else { 2.0 });
+
+    let draw_ai_btn = draw_rail_btn;
 
     let ai_flyout_id = egui::Id::unique("ai_image_tools_flyout_anchor");
     let mut opened_ai_flyout = false;
@@ -842,8 +946,8 @@ fn ai_tools_section(
         .ctx()
         .data(|d| d.get_temp::<egui::Pos2>(ai_flyout_id))
         .is_some();
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+    let term_open = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 5;
+    let mut run_row_2 = |ui: &mut Ui| {
         let (img_resp, img_rect) = draw_ai_btn(
             ui,
             icons::Icon::AiImage,
@@ -866,7 +970,38 @@ fn ai_tools_section(
                 opened_ai_flyout = true;
             }
         }
-    });
+        let (term_resp, _) = draw_ai_btn(
+            ui,
+            icons::Icon::Terminal,
+            term_open,
+            false,
+            "Terminal — interactive automation shell with Tab autocomplete",
+        );
+        if term_resp.clicked() {
+            if term_open {
+                app.bottom_collapsed = true;
+            } else {
+                app.show_bottom_inspector = true;
+                app.bottom_collapsed = false;
+                app.bottom_tab = 5;
+                if app.bottom_height < 160.0 {
+                    app.bottom_height = 176.0;
+                }
+                app.status = "Opened Automation Terminal".to_string();
+            }
+        }
+    };
+    if columns == 1 {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+            run_row_2(ui);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(if compact { 2.0 } else { 3.0 });
+            run_row_2(ui);
+        });
+    }
 
     if let Some(anchor) = ui.ctx().data(|d| d.get_temp::<egui::Pos2>(ai_flyout_id)) {
         let mut close = false;
@@ -1174,6 +1309,8 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
     };
     let p = app.palette;
     let mut chosen = None;
+    let mut chosen_smart_shape: Option<crate::doc::AutoShapeKind> = None;
+    let mut chosen_hotspot_shape: Option<crate::doc::HotspotShape> = None;
     let mut close = false;
     let area = egui::Area::new(ui.make_persistent_id("tool_group_flyout"))
         .order(egui::Order::Tooltip)
@@ -1207,53 +1344,172 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                         [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
                         Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
                     );
-                    for spec in group.members {
-                        let selected = app.tool == spec.tool;
-                        let (row_r, resp) =
-                            ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
-                        let painter = ui.painter();
-                        if selected || resp.hovered() {
-                            painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
-                            painter.rect_stroke(
-                                row_r,
-                                0.0,
-                                Stroke::new(1.0, p.selection),
-                                egui::StrokeKind::Inside,
+                    if group.name == "Hotspot" {
+                        for (hs, icon, label, tip) in [
+                            (
+                                crate::doc::HotspotShape::Rectangle,
+                                icons::Icon::Hotspot,
+                                "Rectangle Hotspot (J)",
+                                "Draw a rectangular clickable image-map hotspot",
+                            ),
+                            (
+                                crate::doc::HotspotShape::Circle,
+                                icons::Icon::Ellipse,
+                                "Circle Hotspot (J)",
+                                "Draw a circular clickable image-map hotspot",
+                            ),
+                            (
+                                crate::doc::HotspotShape::Polygon,
+                                icons::Icon::Polygon,
+                                "Polygon Hotspot (J)",
+                                "Draw a polygonal clickable image-map hotspot",
+                            ),
+                        ] {
+                            let selected = app.tool == Tool::Hotspot && app.hotspot_shape == hs;
+                            let (row_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                            let painter = ui.painter();
+                            if selected || resp.hovered() {
+                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                                painter.rect_stroke(
+                                    row_r,
+                                    0.0,
+                                    Stroke::new(1.0, p.selection),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let icon_rect = Rect::from_min_size(
+                                pos2(row_r.left() + 4.0, row_r.top() + 2.0),
+                                Vec2::splat(18.0),
                             );
+                            let fg = if selected || resp.hovered() {
+                                Color32::WHITE
+                            } else {
+                                p.text
+                            };
+                            icons::draw(painter, icon_rect, icon, fg, 1.25);
+                            painter.text(
+                                pos2(icon_rect.right() + 6.0, row_r.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                label,
+                                egui::FontId::proportional(11.0),
+                                fg,
+                            );
+                            if resp.on_hover_text(tip).clicked() {
+                                chosen_hotspot_shape = Some(hs);
+                            }
                         }
-                        let icon_rect = Rect::from_min_size(
-                            pos2(row_r.left() + 4.0, row_r.top() + 2.0),
-                            Vec2::splat(18.0),
-                        );
-                        icons::draw(
-                            painter,
-                            icon_rect,
-                            spec.icon,
+                    } else {
+                        for spec in group.members {
+                            let selected = app.tool == spec.tool;
+                            let (row_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                            let painter = ui.painter();
                             if selected || resp.hovered() {
+                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                                painter.rect_stroke(
+                                    row_r,
+                                    0.0,
+                                    Stroke::new(1.0, p.selection),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let icon_rect = Rect::from_min_size(
+                                pos2(row_r.left() + 4.0, row_r.top() + 2.0),
+                                Vec2::splat(18.0),
+                            );
+                            icons::draw(
+                                painter,
+                                icon_rect,
+                                spec.icon,
+                                if selected || resp.hovered() {
+                                    Color32::WHITE
+                                } else {
+                                    p.text
+                                },
+                                1.25,
+                            );
+                            painter.text(
+                                pos2(icon_rect.right() + 6.0, row_r.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                spec.tool.name(),
+                                egui::FontId::proportional(11.0),
+                                if selected || resp.hovered() {
+                                    Color32::WHITE
+                                } else {
+                                    p.text
+                                },
+                            );
+                            if resp.on_hover_text(spec.tip).clicked() {
+                                chosen = Some(spec.tool);
+                            }
+                        }
+                    }
+                    // In the CS6 "Shapes" flyout, list all 13 Fireworks CS6 smart shapes
+                    // below a clean divider so every shape in the reference menu is 1 click away.
+                    if group.name == "Shapes" {
+                        let (sep_r, _) =
+                            ui.allocate_exact_size(Vec2::new(fly_w, 6.0), Sense::hover());
+                        let sy = sep_r.center().y.round() + 0.5;
+                        ui.painter().line_segment(
+                            [pos2(sep_r.left() + 4.0, sy), pos2(sep_r.right() - 4.0, sy)],
+                            Stroke::new(1.0, p.stroke.gamma_multiply(0.75)),
+                        );
+                        for kind in crate::doc::AutoShapeKind::CS6_FLYOUT {
+                            let (row_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(fly_w, 22.0), Sense::click());
+                            let painter = ui.painter();
+                            if resp.hovered() {
+                                painter.rect_filled(row_r, 0.0, p.selection.gamma_multiply(0.38));
+                                painter.rect_stroke(
+                                    row_r,
+                                    0.0,
+                                    Stroke::new(1.0, p.selection),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let icon_rect = Rect::from_min_size(
+                                pos2(row_r.left() + 5.0, row_r.top() + 3.0),
+                                Vec2::splat(16.0),
+                            );
+                            let fg = if resp.hovered() {
                                 Color32::WHITE
                             } else {
                                 p.text
-                            },
-                            1.25,
-                        );
-                        painter.text(
-                            pos2(icon_rect.right() + 6.0, row_r.center().y),
-                            egui::Align2::LEFT_CENTER,
-                            spec.tool.name(),
-                            egui::FontId::proportional(11.0),
-                            if selected || resp.hovered() {
-                                Color32::WHITE
-                            } else {
-                                p.text
-                            },
-                        );
-                        if resp.on_hover_text(spec.tip).clicked() {
-                            chosen = Some(spec.tool);
+                            };
+                            super::bodies::draw_auto_shape_preview(
+                                painter,
+                                icon_rect,
+                                kind,
+                                fg.gamma_multiply(0.28),
+                                fg,
+                            );
+                            painter.text(
+                                pos2(icon_rect.right() + 7.0, row_r.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                kind.label(),
+                                egui::FontId::proportional(11.0),
+                                fg,
+                            );
+                            if resp
+                                .on_hover_text(format!("Insert {} parametric shape", kind.label()))
+                                .clicked()
+                            {
+                                chosen_smart_shape = Some(kind);
+                            }
                         }
                     }
                 });
         });
-    if let Some(tool) = chosen {
+    if let Some(hs) = chosen_hotspot_shape {
+        app.hotspot_shape = hs;
+        app.set_tool(Tool::Hotspot);
+        app.status = format!("{} Hotspot tool selected", hs.label());
+        close = true;
+    } else if let Some(kind) = chosen_smart_shape {
+        app.insert_auto_shape(kind);
+        close = true;
+    } else if let Some(tool) = chosen {
         app.set_tool(tool);
         app.status = format!("{} selected from {} group", tool.name(), group.name);
         close = true;
@@ -1995,8 +2251,8 @@ mod tests {
     fn auto_shapes_group_exposes_the_dynamic_shape_tools() {
         let group = all_groups()
             .into_iter()
-            .find(|group| group.name == "Auto Shapes")
-            .expect("Auto Shapes group");
+            .find(|group| group.name == "Shapes")
+            .expect("Shapes group");
         for tool in [
             Tool::Rectangle,
             Tool::RoundedRect,

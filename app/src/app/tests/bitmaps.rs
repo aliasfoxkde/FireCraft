@@ -435,6 +435,63 @@ fn eraser_square_shape_erases_corners_within_half_width() {
 }
 
 #[test]
+fn magic_eraser_clears_matching_color_and_respects_contiguous() {
+    let mut app = FireCraft::new(None);
+    // 10x10 bitmap: left 4 cols red, middle 2 cols blue, right 4 cols red
+    let mut pixels = vec![0u8; 10 * 10 * 4];
+    for y in 0..10 {
+        for x in 0..10 {
+            let i = (y * 10 + x) * 4;
+            if (4..6).contains(&x) {
+                pixels[i] = 20;
+                pixels[i + 1] = 40;
+                pixels[i + 2] = 220;
+                pixels[i + 3] = 255;
+            } else {
+                pixels[i] = 220;
+                pixels[i + 1] = 30;
+                pixels[i + 2] = 30;
+                pixels[i + 3] = 255;
+            }
+        }
+    }
+    let bmp = Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::new(10.0, 10.0),
+            pixel_size: Vec2::new(10.0, 10.0),
+        },
+        None,
+        None,
+    );
+    let idx = app.push_object(bmp);
+    app.select_single(Some(idx));
+    app.wand_tolerance = 16;
+    app.wand_contiguous = true;
+
+    // Contiguous erase on left red band clears 40 pixels, leaving right red band intact.
+    let erased = app.magic_erase_at(Vec2::new(1.5, 5.5));
+    assert_eq!(erased, 40);
+    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
+        assert_eq!(pixels[(5 * 10 + 1) * 4 + 3], 0);
+        assert_eq!(pixels[(5 * 10 + 5) * 4 + 3], 255);
+        assert_eq!(pixels[(5 * 10 + 8) * 4 + 3], 255);
+    }
+
+    // Undo and erase with contiguous = false clears both red bands (80 pixels).
+    app.undo_action();
+    app.wand_contiguous = false;
+    let erased_global = app.magic_erase_at(Vec2::new(1.5, 5.5));
+    assert_eq!(erased_global, 80);
+    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
+        assert_eq!(pixels[(5 * 10 + 1) * 4 + 3], 0);
+        assert_eq!(pixels[(5 * 10 + 5) * 4 + 3], 255);
+        assert_eq!(pixels[(5 * 10 + 8) * 4 + 3], 0);
+    }
+}
+
+#[test]
 fn rubber_stamp_clones_pixels_from_alt_click_source_without_duplicating_object() {
     let mut app = FireCraft::new(None);
     let mut pixels = vec![0u8; 40 * 40 * 4];
@@ -589,4 +646,147 @@ fn run_bitmap_filter_pushes_undo_on_bitmap() {
         _ => panic!("expected bitmap"),
     };
     assert_eq!(restored, pixels);
+}
+
+#[test]
+fn blur_and_sharpen_retouch_pixels_without_creating_vector_lines() {
+    let mut app = FireCraft::new(None);
+    // 20×20 bitmap: left half black (0), right half white (255).
+    let mut pixels = vec![0u8; 20 * 20 * 4];
+    for y in 0..20 {
+        for x in 0..20 {
+            let v = if x < 10 { 0 } else { 255 };
+            let i = (y * 20 + x) * 4;
+            pixels[i] = v;
+            pixels[i + 1] = v;
+            pixels[i + 2] = v;
+            pixels[i + 3] = 255;
+        }
+    }
+    let idx = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::new(20.0, 20.0),
+            pixel_size: Vec2::new(20.0, 20.0),
+        },
+        None,
+        None,
+    ));
+    let before_count = app.doc().total_objects_on_page();
+    app.brush_size = 8.0;
+
+    // Drag Blur across the black/white seam.
+    app.set_tool(Tool::Blur);
+    app.on_pointer_down(
+        Vec2::new(10.0, 6.0),
+        Vec2::new(10.0, 6.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(10.0, 14.0), false);
+    app.on_pointer_up(Vec2::new(10.0, 14.0), false);
+
+    assert_eq!(
+        app.doc().total_objects_on_page(),
+        before_count,
+        "Blur drag must NOT create a vector Path line on release"
+    );
+    let seam_left_after_blur = match &app.doc().page().layers[0].objects[idx].kind {
+        Shape::Bitmap { pixels, .. } => pixels[(10 * 20 + 9) * 4],
+        _ => panic!("expected bitmap"),
+    };
+    assert!(
+        seam_left_after_blur > 20,
+        "Blur should soften the black pixel at the seam (got {seam_left_after_blur})"
+    );
+
+    // Now drag Sharpen across the softened seam — contrast should increase without adding a line.
+    app.set_tool(Tool::Sharpen);
+    app.on_pointer_down(
+        Vec2::new(10.0, 6.0),
+        Vec2::new(10.0, 6.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(10.0, 14.0), false);
+    app.on_pointer_up(Vec2::new(10.0, 14.0), false);
+
+    assert_eq!(
+        app.doc().total_objects_on_page(),
+        before_count,
+        "Sharpen drag must NOT create a vector Path line on release"
+    );
+    let seam_left_after_sharpen = match &app.doc().page().layers[0].objects[idx].kind {
+        Shape::Bitmap { pixels, .. } => pixels[(10 * 20 + 9) * 4],
+        _ => panic!("expected bitmap"),
+    };
+    assert!(
+        seam_left_after_sharpen < seam_left_after_blur,
+        "Sharpen should darken the darker side of the softened edge ({seam_left_after_sharpen} < {seam_left_after_blur})"
+    );
+}
+
+#[test]
+fn eyedropper_samples_bitmap_and_selects_and_paint_bucket_flood_fills() {
+    let mut app = FireCraft::new(None);
+    // 10×10 bitmap: left half green (20, 200, 60), right half blue (30, 80, 220).
+    let mut pixels = vec![0u8; 10 * 10 * 4];
+    for y in 0..10 {
+        for x in 0..10 {
+            let i = (y * 10 + x) * 4;
+            if x < 5 {
+                pixels[i..i + 4].copy_from_slice(&[20, 200, 60, 255]);
+            } else {
+                pixels[i..i + 4].copy_from_slice(&[30, 80, 220, 255]);
+            }
+        }
+    }
+    let idx = app.push_object(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::ZERO,
+            pixels: pixels.into(),
+            size: Vec2::new(10.0, 10.0),
+            pixel_size: Vec2::new(10.0, 10.0),
+        },
+        None,
+        None,
+    ));
+    app.clear_selection();
+
+    // Eyedropper samples the green pixel into Fill and selects the bitmap.
+    app.set_tool(Tool::Picker);
+    app.on_pointer_down(
+        Vec2::new(2.5, 5.5),
+        Vec2::new(2.5, 5.5),
+        false,
+        false,
+        false,
+    );
+    assert_eq!(app.fill, Color32::from_rgb(20, 200, 60));
+    assert_eq!(app.selected, Some(idx));
+
+    // Shift+Eyedropper samples the blue pixel into Stroke.
+    app.on_pointer_down(Vec2::new(7.5, 5.5), Vec2::new(7.5, 5.5), false, false, true);
+    assert_eq!(app.stroke, Color32::from_rgb(30, 80, 220));
+
+    // Paint Bucket flood-fills the right blue half with Fill (green), leaving left half intact.
+    app.set_tool(Tool::Fill);
+    app.wand_tolerance = 8;
+    app.wand_contiguous = true;
+    app.on_pointer_down(
+        Vec2::new(7.5, 5.5),
+        Vec2::new(7.5, 5.5),
+        false,
+        false,
+        false,
+    );
+    if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
+        assert_eq!(
+            &pixels[(5 * 10 + 7) * 4..(5 * 10 + 7) * 4 + 4],
+            &[20, 200, 60, 255]
+        );
+    }
 }

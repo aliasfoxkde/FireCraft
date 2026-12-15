@@ -70,6 +70,29 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     }
 }
 
+/// Check if `doc_pos` hits the top-center rotation handle of the currently selected object.
+pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
+    let Some(idx) = app.selected else {
+        return false;
+    };
+    let Some(obj) = app
+        .doc()
+        .page()
+        .layers
+        .get(app.selected_layer)
+        .and_then(|l| l.objects.get(idx))
+    else {
+        return false;
+    };
+    let Some((lo, hi)) = obj.bounds() else {
+        return false;
+    };
+    let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+    let zoom = app.doc().zoom.max(0.1);
+    let knob = super::rotate_handle_pos(sel, zoom);
+    (knob.to_vec2() - doc_pos).length() <= 10.0 / zoom
+}
+
 /// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
 pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
     let idx = app.selected?;
@@ -181,29 +204,41 @@ fn hit_obj_with_zoom(obj: &Obj, p: Vec2, zoom: f32) -> bool {
             if *closed
                 && (obj.fill.is_some_and(|color| color.a() > 0) || obj.gradient.is_some())
                 && super::point_in_polygon(&path_points, p)
+                && !obj
+                    .path_holes
+                    .iter()
+                    .any(|hole| super::point_in_polygon(hole, p))
             {
                 return true;
             }
-            let segment_count = if *closed {
-                path_points.len()
-            } else {
-                path_points.len().saturating_sub(1)
+            let hit_ring_stroke = |ring: &[Vec2], is_closed: bool| -> bool {
+                let seg_count = if is_closed {
+                    ring.len()
+                } else {
+                    ring.len().saturating_sub(1)
+                };
+                for index in 0..seg_count {
+                    let a = ring[index];
+                    let b = ring[(index + 1) % ring.len()];
+                    let dir = b - a;
+                    let len2 = dir.length_sq();
+                    if len2 <= f32::EPSILON {
+                        continue;
+                    }
+                    let t = ((p - a).dot(dir) / len2).clamp(0.0, 1.0);
+                    let proj = a + dir * t;
+                    if (proj - p).length() <= stroke_tol {
+                        return true;
+                    }
+                }
+                false
             };
-            for index in 0..segment_count {
-                let a = path_points[index];
-                let b = path_points[(index + 1) % path_points.len()];
-                let dir = b - a;
-                let len2 = dir.length_sq();
-                if len2 <= f32::EPSILON {
-                    continue;
-                }
-                let t = ((p - a).dot(dir) / len2).clamp(0.0, 1.0);
-                let proj = a + dir * t;
-                if (proj - p).length() <= stroke_tol {
-                    return true;
-                }
+            if hit_ring_stroke(&path_points, *closed) {
+                return true;
             }
-            false
+            obj.path_holes
+                .iter()
+                .any(|hole| hit_ring_stroke(hole, true))
         }
         Shape::Text { at, text, size, .. } => {
             let w = crate::doc::text_width(text, *size);

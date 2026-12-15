@@ -21,9 +21,14 @@ use bodies::{
     special_chars_tab, states_tab, styles_panel, swatches_panel,
 };
 pub use bodies::{intelligence_panel, start_panel};
+pub mod code_workspace;
 mod color;
 mod properties;
 mod tools;
+pub use code_workspace::{
+    CodeSplitPane, CodeWorkspaceState, code_split_pane, debug_terminal_panel,
+    extensions_manager_panel, notebook_bottom_panel, terminal_panel,
+};
 pub use color::*;
 pub use properties::*;
 pub use tools::*;
@@ -354,7 +359,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::Path,
-        default_height: 300.0,
+        default_height: 316.0,
         render: paths_panel,
     },
     PanelDescriptor {
@@ -374,7 +379,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::Styles,
-        default_height: 118.0,
+        default_height: 210.0,
         render: styles_panel,
     },
     PanelDescriptor {
@@ -409,7 +414,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::AutoShapes,
-        default_height: 118.0,
+        default_height: 240.0,
         render: auto_shapes_tab,
     },
     PanelDescriptor {
@@ -424,7 +429,7 @@ static PANELS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: PanelId::CommonLibrary,
-        default_height: 118.0,
+        default_height: 290.0,
         render: common_library_panel,
     },
     PanelDescriptor {
@@ -505,28 +510,71 @@ fn cs6_color_button(
     } else {
         painter.rect_filled(well_r.shrink(1.0), 0.0, *color);
     }
-    painter.rect_stroke(
-        well_r,
-        0.0,
-        Stroke::new(
-            1.0,
-            if well_resp.hovered() {
-                p.accent
-            } else {
-                p.stroke
-            },
-        ),
-        egui::StrokeKind::Middle,
+    // Fireworks CS6 beveled swatch frame: subtle top-left inner recess + outer border
+    let inner = well_r.shrink(1.5);
+    let recess_col = Color32::from_rgba_unmultiplied(0, 0, 0, 75);
+    painter.line_segment(
+        [inner.left_top(), inner.right_top()],
+        Stroke::new(1.0, recess_col),
     );
-    // CS6 bottom-right dropdown triangle
+    painter.line_segment(
+        [inner.left_top(), inner.left_bottom()],
+        Stroke::new(1.0, recess_col),
+    );
+    let border_hi = if well_resp.hovered() {
+        p.accent
+    } else if p.is_dark() {
+        Color32::from_gray(95)
+    } else {
+        Color32::from_gray(245)
+    };
+    let border_lo = if well_resp.hovered() {
+        p.accent
+    } else if p.is_dark() {
+        Color32::from_gray(24)
+    } else {
+        Color32::from_gray(120)
+    };
+    painter.line_segment(
+        [well_r.left_top(), well_r.right_top()],
+        Stroke::new(1.0, border_hi),
+    );
+    painter.line_segment(
+        [well_r.left_top(), well_r.left_bottom()],
+        Stroke::new(1.0, border_hi),
+    );
+    painter.line_segment(
+        [well_r.left_bottom(), well_r.right_bottom()],
+        Stroke::new(1.0, border_lo),
+    );
+    painter.line_segment(
+        [well_r.right_top(), well_r.right_bottom()],
+        Stroke::new(1.0, border_lo),
+    );
+    // Fireworks CS6 bottom-right downward dropdown arrow (▾) on a subtle corner chip
     let br = well_r.right_bottom();
+    let chip = Rect::from_min_max(pos2(br.x - 8.5, br.y - 6.5), pos2(br.x - 1.0, br.y - 1.0));
+    painter.rect_filled(
+        chip,
+        0.0,
+        if p.is_dark() {
+            Color32::from_rgba_unmultiplied(28, 30, 34, 215)
+        } else {
+            Color32::from_rgba_unmultiplied(245, 245, 245, 230)
+        },
+    );
+    let ac = chip.center();
     painter.add(egui::Shape::convex_polygon(
         vec![
-            pos2(br.x - 1.5, br.y - 1.5),
-            pos2(br.x - 6.0, br.y - 1.5),
-            pos2(br.x - 1.5, br.y - 6.0),
+            pos2(ac.x - 2.6, ac.y - 1.1),
+            pos2(ac.x + 2.6, ac.y - 1.1),
+            pos2(ac.x, ac.y + 1.8),
         ],
-        p.text,
+        if p.is_dark() {
+            Color32::from_gray(230)
+        } else {
+            Color32::from_gray(25)
+        },
         Stroke::NONE,
     ));
 
@@ -551,12 +599,16 @@ fn cs6_color_button(
     if is_open {
         let mut show_wheel: bool = ui.ctx().data(|d| d.get_temp(wheel_id).unwrap_or(false));
         let screen = ui.ctx().content_rect();
-        let pop_w = 224.0;
-        let pop_h = if show_wheel { 390.0 } else { 254.0 };
+        let cols = 21usize;
+        let cell = 11.0f32;
+        let grid_w = cols as f32 * cell; // 231px exact
+        let pop_w = grid_w;
+        let pop_h = if show_wheel { 430.0 } else { 274.0 };
         let pop_pos = pos2(
-            well_r
-                .left()
-                .clamp(screen.left() + 4.0, (screen.right() - pop_w - 8.0).max(4.0)),
+            well_r.left().clamp(
+                screen.left() + 4.0,
+                (screen.right() - pop_w - 16.0).max(4.0),
+            ),
             if well_r.bottom() + pop_h + 6.0 <= screen.bottom() {
                 well_r.bottom() + 3.0
             } else {
@@ -575,53 +627,192 @@ fn cs6_color_button(
                     .inner_margin(egui::Margin::same(6))
                     .show(ui, |ui| {
                         ui.set_width(pop_w);
-                        // 1. CS6 18-column Swatch Cube Matrix
-                        let swatches = colors::swatch_grid();
-                        let cols = 18usize;
-                        let cell = 11.0;
-                        let rows = swatches.len().div_ceil(cols);
+                        let mut hover_color: Option<Color32> = None;
+
+                        // 1. Fireworks CS6 21×11 Hue × Lightness Spectrum Matrix
+                        let spec_rows = 11usize;
                         let (grid_r, grid_resp) = ui.allocate_exact_size(
-                            Vec2::new(cols as f32 * cell, rows as f32 * cell),
+                            Vec2::new(grid_w, spec_rows as f32 * cell),
                             Sense::click(),
                         );
                         let gp = ui.painter();
                         gp.rect_filled(grid_r, 0.0, Color32::BLACK);
-                        for (idx, &sc) in swatches.iter().enumerate() {
-                            let gx = idx % cols;
-                            let gy = idx / cols;
-                            let cr = Rect::from_min_size(
-                                pos2(
-                                    grid_r.left() + gx as f32 * cell + 0.5,
-                                    grid_r.top() + gy as f32 * cell + 0.5,
-                                ),
-                                Vec2::splat(cell - 1.0),
-                            );
-                            gp.rect_filled(cr, 0.0, sc);
-                        }
-                        if grid_resp.clicked()
-                            && let Some(pos) = grid_resp.interact_pointer_pos()
-                        {
-                            let gx = ((pos.x - grid_r.left()) / cell).floor() as usize;
-                            let gy = ((pos.y - grid_r.top()) / cell).floor() as usize;
-                            let idx = gy * cols + gx;
-                            if let Some(&picked) = swatches.get(idx) {
-                                *color = Color32::from_rgba_unmultiplied(
-                                    picked.r(),
-                                    picked.g(),
-                                    picked.b(),
-                                    color.a().max(if is_none { 255 } else { color.a() }),
+                        let spec_color = |gx: usize, gy: usize| -> Color32 {
+                            let h = (gx as f32 / cols as f32) * 360.0;
+                            // Top rows: pale tints (l = 0.88 down to 0.50); bottom rows: deep shades (0.43 down to 0.14)
+                            let l = 0.88 - (gy as f32 / (spec_rows - 1) as f32) * 0.74;
+                            let s = if gy <= 1 { 0.88 } else { 1.0 };
+                            colors::hls_to_rgb(colors::Hls { h, l, s })
+                        };
+                        let hovered_spec = grid_resp.hover_pos().and_then(|pos| {
+                            if grid_r.contains(pos) {
+                                let gx = ((pos.x - grid_r.left()) / cell).floor() as usize;
+                                let gy = ((pos.y - grid_r.top()) / cell).floor() as usize;
+                                if gx < cols && gy < spec_rows {
+                                    return Some((gx, gy));
+                                }
+                            }
+                            None
+                        });
+                        for gy in 0..spec_rows {
+                            for gx in 0..cols {
+                                let sc = spec_color(gx, gy);
+                                let cr = Rect::from_min_size(
+                                    pos2(
+                                        grid_r.left() + gx as f32 * cell + 0.5,
+                                        grid_r.top() + gy as f32 * cell + 0.5,
+                                    ),
+                                    Vec2::splat(cell - 1.0),
                                 );
-                                changed = true;
-                                close_pop = true;
+                                gp.rect_filled(cr, 0.0, sc);
                             }
                         }
+                        if let Some((gx, gy)) = hovered_spec {
+                            hover_color = Some(spec_color(gx, gy));
+                            let cr = Rect::from_min_size(
+                                pos2(
+                                    grid_r.left() + gx as f32 * cell,
+                                    grid_r.top() + gy as f32 * cell,
+                                ),
+                                Vec2::splat(cell),
+                            );
+                            gp.rect_stroke(
+                                cr,
+                                0.0,
+                                Stroke::new(1.2, Color32::WHITE),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        if grid_resp.clicked()
+                            && let Some((gx, gy)) = hovered_spec
+                        {
+                            let picked = spec_color(gx, gy);
+                            *color = Color32::from_rgba_unmultiplied(
+                                picked.r(),
+                                picked.g(),
+                                picked.b(),
+                                color.a().max(if is_none { 255 } else { color.a() }),
+                            );
+                            ui.ctx()
+                                .data_mut(|d| d.insert_temp(hex_id, colors::hex_of(*color)));
+                            changed = true;
+                            close_pop = true;
+                        }
 
-                        ui.add_space(5.0);
-                        // 2. Preview + HEX + RGB + Opacity %
+                        // 2. Neutral / Warm / Cool Grayscale Ramp (left) + 4×3 Quick Primaries (right)
+                        ui.add_space(4.0);
+                        let sub_rows = 3usize;
+                        let (sub_r, sub_resp) = ui.allocate_exact_size(
+                            Vec2::new(grid_w, sub_rows as f32 * cell),
+                            Sense::click(),
+                        );
+                        let sp = ui.painter();
+                        sp.rect_filled(sub_r, 0.0, Color32::BLACK);
+                        const PRIMARIES: [[Color32; 4]; 3] = [
+                            [
+                                Color32::from_rgb(255, 0, 0),
+                                Color32::from_rgb(255, 128, 0),
+                                Color32::from_rgb(255, 255, 0),
+                                Color32::from_rgb(128, 255, 0),
+                            ],
+                            [
+                                Color32::from_rgb(0, 176, 255),
+                                Color32::from_rgb(0, 255, 255),
+                                Color32::from_rgb(0, 255, 128),
+                                Color32::from_rgb(0, 255, 0),
+                            ],
+                            [
+                                Color32::from_rgb(0, 0, 255),
+                                Color32::from_rgb(128, 0, 255),
+                                Color32::from_rgb(255, 0, 255),
+                                Color32::from_rgb(255, 0, 128),
+                            ],
+                        ];
+                        let sub_color = |gx: usize, gy: usize| -> Option<Color32> {
+                            if gx < 15 {
+                                let t = 1.0 - gx as f32 / 14.0;
+                                let v = (t * 255.0).round() as u8;
+                                Some(match gy {
+                                    0 => Color32::from_rgb(v, v, v),
+                                    1 => Color32::from_rgb(
+                                        v,
+                                        (v as f32 * 0.98) as u8,
+                                        (v as f32 * 0.93) as u8,
+                                    ),
+                                    _ => Color32::from_rgb(
+                                        (v as f32 * 0.94) as u8,
+                                        (v as f32 * 0.96) as u8,
+                                        v,
+                                    ),
+                                })
+                            } else if (17..21).contains(&gx) {
+                                Some(PRIMARIES[gy][gx - 17])
+                            } else {
+                                None
+                            }
+                        };
+                        let hovered_sub = sub_resp.hover_pos().and_then(|pos| {
+                            if sub_r.contains(pos) {
+                                let gx = ((pos.x - sub_r.left()) / cell).floor() as usize;
+                                let gy = ((pos.y - sub_r.top()) / cell).floor() as usize;
+                                if gx < cols && gy < sub_rows {
+                                    return sub_color(gx, gy).map(|c| (gx, gy, c));
+                                }
+                            }
+                            None
+                        });
+                        for gy in 0..sub_rows {
+                            for gx in 0..cols {
+                                if let Some(sc) = sub_color(gx, gy) {
+                                    let cr = Rect::from_min_size(
+                                        pos2(
+                                            sub_r.left() + gx as f32 * cell + 0.5,
+                                            sub_r.top() + gy as f32 * cell + 0.5,
+                                        ),
+                                        Vec2::splat(cell - 1.0),
+                                    );
+                                    sp.rect_filled(cr, 0.0, sc);
+                                }
+                            }
+                        }
+                        if let Some((gx, gy, sc)) = hovered_sub {
+                            hover_color = Some(sc);
+                            let cr = Rect::from_min_size(
+                                pos2(
+                                    sub_r.left() + gx as f32 * cell,
+                                    sub_r.top() + gy as f32 * cell,
+                                ),
+                                Vec2::splat(cell),
+                            );
+                            sp.rect_stroke(
+                                cr,
+                                0.0,
+                                Stroke::new(1.2, Color32::WHITE),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        if sub_resp.clicked()
+                            && let Some((_, _, picked)) = hovered_sub
+                        {
+                            *color = Color32::from_rgba_unmultiplied(
+                                picked.r(),
+                                picked.g(),
+                                picked.b(),
+                                color.a().max(if is_none { 255 } else { color.a() }),
+                            );
+                            ui.ctx()
+                                .data_mut(|d| d.insert_temp(hex_id, colors::hex_of(*color)));
+                            changed = true;
+                            close_pop = true;
+                        }
+
+                        ui.add_space(6.0);
+                        // 3. Large Preview Swatch + HEX + RGB with Copy buttons
+                        let display_col = hover_color.unwrap_or(*color);
                         ui.horizontal(|ui| {
                             let (prev_r, _) =
-                                ui.allocate_exact_size(Vec2::new(28.0, 22.0), Sense::hover());
-                            ui.painter().rect_filled(prev_r, 0.0, *color);
+                                ui.allocate_exact_size(Vec2::new(38.0, 24.0), Sense::hover());
+                            ui.painter().rect_filled(prev_r, 0.0, display_col);
                             ui.painter().rect_stroke(
                                 prev_r,
                                 0.0,
@@ -652,7 +843,11 @@ fn cs6_color_button(
                                         changed = true;
                                     }
                                     ui.ctx().data_mut(|d| d.insert_temp(hex_id, hex_str));
-                                    if ui.small_button("📋").on_hover_text("Copy HEX").clicked() {
+                                    if ui
+                                        .small_button("Copy")
+                                        .on_hover_text("Copy HEX color")
+                                        .clicked()
+                                    {
                                         ui.ctx().copy_text(colors::hex_of(*color));
                                     }
                                 });
@@ -681,6 +876,18 @@ fn cs6_color_button(
                                         });
                                         changed = true;
                                     }
+                                    if ui
+                                        .small_button("Copy")
+                                        .on_hover_text("Copy rgb(r, g, b)")
+                                        .clicked()
+                                    {
+                                        ui.ctx().copy_text(format!(
+                                            "rgb({}, {}, {})",
+                                            color.r(),
+                                            color.g(),
+                                            color.b()
+                                        ));
+                                    }
                                 });
                             });
                         });
@@ -704,22 +911,81 @@ fn cs6_color_button(
                         });
 
                         ui.separator();
+                        // 4. CS6 Footer: Transparent slash box (left) + Inline HSV Wheel toggle (right)
                         ui.horizontal(|ui| {
-                            if has_color.is_some()
-                                && ui
-                                    .small_button("╱ Transparent")
-                                    .on_hover_text("Set to Transparent / No Fill")
+                            if has_color.is_some() {
+                                let (tr_r, tr_resp) =
+                                    ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                                let tp = ui.painter();
+                                tp.rect_filled(tr_r, 0.0, Color32::WHITE);
+                                tp.line_segment(
+                                    [
+                                        pos2(tr_r.left() + 2.0, tr_r.bottom() - 2.0),
+                                        pos2(tr_r.right() - 2.0, tr_r.top() + 2.0),
+                                    ],
+                                    Stroke::new(1.6, Color32::from_rgb(220, 38, 38)),
+                                );
+                                tp.rect_stroke(
+                                    tr_r,
+                                    0.0,
+                                    Stroke::new(
+                                        1.0,
+                                        if tr_resp.hovered() {
+                                            p.accent
+                                        } else {
+                                            p.stroke
+                                        },
+                                    ),
+                                    egui::StrokeKind::Middle,
+                                );
+                                if tr_resp
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .on_hover_text("Transparent / No Color")
                                     .clicked()
-                            {
-                                set_none = true;
-                                close_pop = true;
+                                {
+                                    set_none = true;
+                                    close_pop = true;
+                                }
                             }
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if ui
-                                        .selectable_label(show_wheel, "🌈 Wheel")
-                                        .on_hover_text("Toggle full HSV/RGBA Color Wheel")
+                                    let (wh_r, wh_resp) =
+                                        ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+                                    let wp = ui.painter();
+                                    let c = wh_r.center();
+                                    if show_wheel || wh_resp.hovered() {
+                                        wp.circle_filled(c, 8.5, p.well);
+                                    }
+                                    for seg in 0..12 {
+                                        let a0 = (seg as f32 / 12.0) * std::f32::consts::TAU;
+                                        let a1 = ((seg + 1) as f32 / 12.0) * std::f32::consts::TAU;
+                                        let col = colors::hsv_to_rgb(colors::Hsv {
+                                            h: (seg as f32 / 12.0) * 360.0,
+                                            s: 1.0,
+                                            v: 1.0,
+                                        });
+                                        wp.add(egui::Shape::convex_polygon(
+                                            vec![
+                                                c,
+                                                pos2(c.x + a0.cos() * 6.5, c.y + a0.sin() * 6.5),
+                                                pos2(c.x + a1.cos() * 6.5, c.y + a1.sin() * 6.5),
+                                            ],
+                                            col,
+                                            Stroke::NONE,
+                                        ));
+                                    }
+                                    wp.circle_stroke(
+                                        c,
+                                        6.5,
+                                        Stroke::new(
+                                            1.0,
+                                            if show_wheel { p.accent } else { Color32::BLACK },
+                                        ),
+                                    );
+                                    if wh_resp
+                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                        .on_hover_text("Toggle full inline HSV/RGBA Color Picker")
                                         .clicked()
                                     {
                                         show_wheel = !show_wheel;
@@ -729,7 +995,11 @@ fn cs6_color_button(
                         });
                         if show_wheel {
                             ui.add_space(4.0);
-                            if ui.color_edit_button_srgba(color).changed() {
+                            if egui::color_picker::color_picker_color32(
+                                ui,
+                                color,
+                                egui::color_picker::Alpha::OnlyBlend,
+                            ) {
                                 ui.ctx()
                                     .data_mut(|d| d.insert_temp(hex_id, colors::hex_of(*color)));
                                 changed = true;
@@ -774,76 +1044,228 @@ pub fn color_mixer_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
+    let target_id = ui.make_persistent_id("color_mixer_target_fill");
+    let hex_mode_id = ui.make_persistent_id("color_mixer_hex_mode");
+    let mut target_fill = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(target_id).unwrap_or(true));
+    let mut hex_mode = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(hex_mode_id).unwrap_or(false));
+
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Fill:").small().color(p.text_dim));
-        let mut fill_c = app.fill;
-        if cs6_color_button(ui, "mixer_fill_swatch", p, &mut fill_c, None) {
-            app.fill = fill_c;
-            app.set_selected_fill(Some(fill_c));
-        }
-        ui.add_space(6.0);
-        ui.label(RichText::new("Stroke:").small().color(p.text_dim));
-        let mut stroke_c = app.stroke;
-        if cs6_color_button(ui, "mixer_stroke_swatch", p, &mut stroke_c, None) {
-            app.stroke = stroke_c;
-            app.set_selected_stroke(Some(stroke_c));
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new(colors::hex_of(app.fill)).monospace().small());
+        ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
+        // Left column: Stroke swatch, Fill swatch, and CS6 Default / None / Swap controls
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(3.0, 4.0);
+            let stroke_frame = egui::Frame::new()
+                .fill(if !target_fill {
+                    p.selection.gamma_multiply(0.22)
+                } else {
+                    Color32::TRANSPARENT
+                })
+                .stroke(if !target_fill {
+                    Stroke::new(1.0, p.accent)
+                } else {
+                    Stroke::NONE
+                })
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(3, 2));
+            stroke_frame.show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let (ic_r, ic_resp) =
+                        ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                    icons::draw(ui.painter(), ic_r.shrink(1.0), icons::Icon::Pencil, p.text_dim, 1.1);
+                    if ic_resp.on_hover_text("Edit Stroke Color").clicked() {
+                        target_fill = false;
+                    }
+                    let mut stroke_c = app.stroke;
+                    if cs6_color_button(ui, "mixer_stroke_swatch", p, &mut stroke_c, None) {
+                        target_fill = false;
+                        app.stroke = stroke_c;
+                        app.set_selected_stroke(Some(stroke_c));
+                    }
+                });
+            });
+
+            let fill_frame = egui::Frame::new()
+                .fill(if target_fill {
+                    p.selection.gamma_multiply(0.22)
+                } else {
+                    Color32::TRANSPARENT
+                })
+                .stroke(if target_fill {
+                    Stroke::new(1.0, p.accent)
+                } else {
+                    Stroke::NONE
+                })
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(3, 2));
+            fill_frame.show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let (ic_r, ic_resp) =
+                        ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                    icons::draw(ui.painter(), ic_r.shrink(1.0), icons::Icon::Fill, p.text_dim, 1.1);
+                    if ic_resp.on_hover_text("Edit Fill Color").clicked() {
+                        target_fill = true;
+                    }
+                    let mut fill_c = app.fill;
+                    if cs6_color_button(ui, "mixer_fill_swatch", p, &mut fill_c, None) {
+                        target_fill = true;
+                        app.fill = fill_c;
+                        app.set_selected_fill(Some(fill_c));
+                    }
+                });
+            });
+
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                if ui
+                    .small_button("◧")
+                    .on_hover_text("Default Colors (Black Stroke / White Fill)")
+                    .clicked()
+                {
+                    app.stroke = Color32::BLACK;
+                    app.fill = Color32::WHITE;
+                    app.set_selected_fill(Some(app.fill));
+                    app.set_selected_stroke(Some(app.stroke));
+                }
+                if ui
+                    .small_button("⊘")
+                    .on_hover_text("Set Active Target to Transparent / None")
+                    .clicked()
+                {
+                    if target_fill {
+                        app.set_selected_fill(None);
+                    } else {
+                        app.set_selected_stroke(None);
+                    }
+                }
+                if ui
+                    .small_button("⇄")
+                    .on_hover_text("Swap Fill & Stroke Colors")
+                    .clicked()
+                {
+                    std::mem::swap(&mut app.fill, &mut app.stroke);
+                    app.set_selected_fill(Some(app.fill));
+                    app.set_selected_stroke(Some(app.stroke));
+                }
+            });
         });
-    });
-    ui.add_space(4.0);
-    let mut r = app.fill.r() as i32;
-    let mut g = app.fill.g() as i32;
-    let mut b = app.fill.b() as i32;
-    let mut changed = false;
-    for (label, val) in [("R:", &mut r), ("G:", &mut g), ("B:", &mut b)] {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(label).small().color(p.text_dim));
-            if ui
-                .add(egui::Slider::new(val, 0..=255).show_value(true))
-                .changed()
-            {
-                changed = true;
+
+        // Right column: R / G / B numeric/hex inputs + hex readout
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+            let active_col = if target_fill { app.fill } else { app.stroke };
+            let mut r = active_col.r() as i32;
+            let mut g = active_col.g() as i32;
+            let mut b = active_col.b() as i32;
+            let mut changed = false;
+            for (label, val) in [("R:", &mut r), ("G:", &mut g), ("B:", &mut b)] {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(label).small().color(p.text_dim));
+                    let resp = if hex_mode {
+                        ui.add_sized(
+                            Vec2::new(48.0, 18.0),
+                            egui::DragValue::new(val)
+                                .range(0..=255)
+                                .custom_formatter(|v, _| format!("{:02X}", v.round() as u8)),
+                        )
+                    } else {
+                        ui.add_sized(
+                            Vec2::new(48.0, 18.0),
+                            egui::DragValue::new(val).range(0..=255),
+                        )
+                    };
+                    if resp.changed() {
+                        changed = true;
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(colors::hex_of(active_col)).monospace().small());
+                if ui
+                    .small_button(if hex_mode { "Hex" } else { "Dec" })
+                    .on_hover_text("Toggle Hex / Decimal channel display")
+                    .clicked()
+                {
+                    hex_mode = !hex_mode;
+                }
+            });
+            if changed {
+                let c = Color32::from_rgb(r as u8, g as u8, b as u8);
+                if target_fill {
+                    app.fill = c;
+                    app.set_selected_fill(Some(c));
+                } else {
+                    app.stroke = c;
+                    app.set_selected_stroke(Some(c));
+                }
             }
         });
-    }
-    if changed {
-        let c = Color32::from_rgb(r as u8, g as u8, b as u8);
-        app.fill = c;
-        app.set_selected_fill(Some(c));
-    }
-    ui.add_space(4.0);
+    });
+
+    ui.add_space(5.0);
+    // Fireworks CS6 2D Color Spectrum Bar (Hue across X, Lightness top-to-bottom)
     let (bar_rect, bar_resp) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), 16.0),
+        Vec2::new(ui.available_width().max(120.0), 28.0),
         Sense::click_and_drag(),
     );
     let painter = ui.painter();
-    let steps = 24;
-    let step_w = bar_rect.width() / steps as f32;
-    for i in 0..steps {
-        let hue = i as f32 / steps as f32;
-        let c: Color32 = egui::ecolor::Hsva::new(hue, 0.9, 0.95, 1.0).into();
-        let r = Rect::from_min_size(
-            pos2(bar_rect.left() + i as f32 * step_w, bar_rect.top()),
-            Vec2::new(step_w + 0.5, bar_rect.height()),
-        );
-        painter.rect_filled(r, 0.0, c);
+    let cols = 36usize;
+    let rows = 5usize;
+    let cell_w = bar_rect.width() / cols as f32;
+    let cell_h = bar_rect.height() / rows as f32;
+    for ry in 0..rows {
+        let v_frac = ry as f32 / (rows - 1) as f32;
+        let (sat, val) = if v_frac < 0.5 {
+            (0.25 + v_frac * 1.5, 1.0)
+        } else {
+            (1.0, (1.0 - (v_frac - 0.5) * 1.75).max(0.12))
+        };
+        for cx in 0..cols {
+            let hue = cx as f32 / cols as f32;
+            let c: Color32 = egui::ecolor::Hsva::new(hue, sat.clamp(0.0, 1.0), val, 1.0).into();
+            let r = Rect::from_min_size(
+                pos2(
+                    bar_rect.left() + cx as f32 * cell_w,
+                    bar_rect.top() + ry as f32 * cell_h,
+                ),
+                Vec2::new(cell_w + 0.5, cell_h + 0.5),
+            );
+            painter.rect_filled(r, 0.0, c);
+        }
     }
     painter.rect_stroke(
         bar_rect,
-        0.0,
+        1.0,
         Stroke::new(1.0, p.stroke),
         egui::StrokeKind::Inside,
     );
     if (bar_resp.clicked() || bar_resp.dragged())
         && let Some(pos) = bar_resp.interact_pointer_pos()
     {
-        let t = ((pos.x - bar_rect.left()) / bar_rect.width()).clamp(0.0, 1.0);
-        let c: Color32 = egui::ecolor::Hsva::new(t, 0.9, 0.95, 1.0).into();
-        app.fill = c;
-        app.set_selected_fill(Some(c));
+        let tx = ((pos.x - bar_rect.left()) / bar_rect.width().max(1.0)).clamp(0.0, 1.0);
+        let ty = ((pos.y - bar_rect.top()) / bar_rect.height().max(1.0)).clamp(0.0, 1.0);
+        let (sat, val) = if ty < 0.5 {
+            (0.25 + ty * 1.5, 1.0)
+        } else {
+            (1.0, (1.0 - (ty - 0.5) * 1.75).max(0.12))
+        };
+        let c: Color32 = egui::ecolor::Hsva::new(tx, sat.clamp(0.0, 1.0), val, 1.0).into();
+        if target_fill {
+            app.fill = c;
+            app.set_selected_fill(Some(c));
+        } else {
+            app.stroke = c;
+            app.set_selected_stroke(Some(c));
+        }
     }
+
+    ui.ctx().data_mut(|d| {
+        d.insert_temp(target_id, target_fill);
+        d.insert_temp(hex_mode_id, hex_mode);
+    });
 }
 
 pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
@@ -921,16 +1343,23 @@ pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    ui.label(
-        RichText::new("Click a UI component to insert onto canvas:")
-            .small()
-            .color(p.text_dim),
-    );
-    ui.add_space(4.0);
-    let sections: [(&str, &[&str]); 3] = [
+    let sel_id = ui.make_persistent_id("common_lib_selected_item");
+    let filter_id = ui.make_persistent_id("common_lib_filter");
+    let mut selected_item: String = ui
+        .ctx()
+        .data(|d| d.get_temp::<String>(sel_id).unwrap_or_else(|| "Primary Button".to_string()));
+    let mut filter_text: String = ui
+        .ctx()
+        .data(|d| d.get_temp::<String>(filter_id).unwrap_or_default());
+
+    let folders: [(&str, &[&str]); 7] = [
+        ("2D Objects", &["Badge Pill", "Modal Card", "Progress Bar"]),
+        ("Animations", &["Progress Bar", "Toggle Switch"]),
+        ("Buttons", &["Primary Button", "Secondary Button", "Pill Button"]),
+        ("Cursors", &["Badge Pill", "Radio Button"]),
         (
-            "Buttons",
-            &["Primary Button", "Secondary Button", "Pill Button"],
+            "Flex Components",
+            &["Dropdown ComboBox", "Navigation Bar", "Modal Card"],
         ),
         (
             "Forms",
@@ -942,62 +1371,222 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 "Toggle Switch",
             ],
         ),
-        (
-            "Layout & UI",
-            &["Modal Card", "Progress Bar", "Navigation Bar", "Badge Pill"],
-        ),
+        ("Layout & UI", &["Modal Card", "Progress Bar", "Navigation Bar", "Badge Pill"]),
     ];
-    egui::ScrollArea::vertical()
-        .id_salt("common_library_scroll")
-        .auto_shrink([false, false])
-        .max_height(ui.available_height())
+
+    // 1. Fireworks CS6 top Preview pane
+    egui::Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin::symmetric(6, 4))
         .show(ui, |ui| {
-            for (heading, items) in sections {
-                ui.label(RichText::new(heading).small().strong().color(p.text_dim));
-                ui.add_space(2.0);
-                for pair in items.chunks(2) {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                        for item in pair {
-                            let (r, resp) =
-                                ui.allocate_exact_size(Vec2::new(132.0, 48.0), Sense::click());
-                            let painter = ui.painter();
-                            painter.rect_filled(
-                                r,
-                                2.0,
-                                if resp.hovered() { p.well } else { p.panel_alt },
-                            );
-                            painter.rect_stroke(
-                                r,
-                                2.0,
-                                Stroke::new(1.0, if resp.hovered() { p.accent } else { p.stroke }),
-                                egui::StrokeKind::Middle,
-                            );
-                            let pv = Rect::from_center_size(
-                                pos2(r.center().x, r.top() + 18.0),
-                                Vec2::new(56.0, 20.0),
-                            );
-                            draw_common_library_preview(painter, pv, item, p);
-                            painter.text(
-                                pos2(r.center().x, r.bottom() - 8.0),
-                                Align2::CENTER_CENTER,
-                                *item,
-                                FontId::proportional(9.0),
-                                p.text,
-                            );
-                            if resp
-                                .on_hover_text(format!("Insert {item} onto canvas"))
-                                .clicked()
-                            {
-                                app.insert_common_library_item(item);
-                            }
-                        }
-                    });
-                    ui.add_space(2.0);
-                }
-                ui.add_space(3.0);
+            let (pv_rect, pv_resp) = ui.allocate_exact_size(
+                Vec2::new(ui.available_width().max(120.0), 40.0),
+                Sense::click(),
+            );
+            let inner_pv = Rect::from_center_size(
+                pos2(pv_rect.center().x, pv_rect.center().y - 4.0),
+                Vec2::new(84.0, 22.0),
+            );
+            draw_common_library_preview(ui.painter(), inner_pv, &selected_item, p);
+            ui.painter().text(
+                pos2(pv_rect.center().x, pv_rect.bottom() - 5.0),
+                Align2::CENTER_CENTER,
+                &selected_item,
+                FontId::proportional(9.5),
+                p.text_dim,
+            );
+            if pv_resp
+                .on_hover_text("Click preview to insert onto canvas")
+                .clicked()
+            {
+                app.insert_common_library_item(&selected_item);
             }
         });
+
+    ui.add_space(3.0);
+    // Compact search / filter bar
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        ui.add(
+            egui::TextEdit::singleline(&mut filter_text)
+                .desired_width((ui.available_width() - 48.0).max(80.0))
+                .hint_text("Filter assets & files…"),
+        );
+        if ui
+            .small_button("Insert")
+            .on_hover_text("Insert selected library component onto canvas")
+            .clicked()
+        {
+            app.insert_common_library_item(&selected_item);
+        }
+    });
+    ui.add_space(3.0);
+
+    // 2. Recessed Fireworks CS6 Folder & File Tree
+    let q = filter_text.trim().to_ascii_lowercase();
+    let tree_h = (ui.available_height() - 28.0).clamp(64.0, 340.0);
+    egui::Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin::symmetric(4, 3))
+        .show(ui, |ui| {
+            ui.label(RichText::new("Name").small().strong().color(p.text_dim));
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .id_salt("common_library_scroll")
+                .auto_shrink([false, false])
+                .max_height((tree_h - 20.0).max(48.0))
+                .show(ui, |ui| {
+                    // Open Documents / Workspace Files folder
+                    let doc_open_id = ui.make_persistent_id("common_lib_folder_docs");
+                    let mut doc_open = ui
+                        .ctx()
+                        .data(|d| d.get_temp::<bool>(doc_open_id).unwrap_or(false));
+                    let doc_titles: Vec<(usize, String)> = app
+                        .sessions
+                        .iter()
+                        .enumerate()
+                        .map(|(i, s)| (i, s.doc.name.clone()))
+                        .collect();
+                    if q.is_empty()
+                        || "workspace files".contains(&q)
+                        || doc_titles.iter().any(|(_, t)| t.to_ascii_lowercase().contains(&q))
+                    {
+                        ui.horizontal(|ui| {
+                            let arrow = if doc_open { "▾" } else { "▸" };
+                            if ui
+                                .selectable_label(
+                                    false,
+                                    RichText::new(format!(
+                                        "{arrow} 📁 Workspace Files ({})",
+                                        doc_titles.len()
+                                    ))
+                                    .small()
+                                    .strong()
+                                    .color(p.text),
+                                )
+                                .clicked()
+                            {
+                                doc_open = !doc_open;
+                                ui.ctx().data_mut(|d| d.insert_temp(doc_open_id, doc_open));
+                            }
+                        });
+                        if doc_open || !q.is_empty() {
+                            for (si, title) in doc_titles {
+                                if !q.is_empty() && !title.to_ascii_lowercase().contains(&q) {
+                                    continue;
+                                }
+                                ui.horizontal(|ui| {
+                                    ui.add_space(14.0);
+                                    let active = si == app.active_session;
+                                    if ui
+                                        .selectable_label(
+                                            active,
+                                            RichText::new(format!("📄 {title}")).small(),
+                                        )
+                                        .on_hover_text("Switch to document tab")
+                                        .clicked()
+                                    {
+                                        app.switch_document_tab(si);
+                                    }
+                                });
+                            }
+                        }
+                    }
+
+                    // Fireworks CS6 Common Library asset folders
+                    for (folder_name, items) in folders {
+                        let matching: Vec<&str> = items
+                            .iter()
+                            .copied()
+                            .filter(|it| {
+                                q.is_empty()
+                                    || folder_name.to_ascii_lowercase().contains(&q)
+                                    || it.to_ascii_lowercase().contains(&q)
+                            })
+                            .collect();
+                        if matching.is_empty() {
+                            continue;
+                        }
+                        let fid = ui.make_persistent_id(("common_lib_folder", folder_name));
+                        let mut open = ui.ctx().data(|d| {
+                            d.get_temp::<bool>(fid)
+                                .unwrap_or(folder_name == "Buttons")
+                        });
+                        ui.horizontal(|ui| {
+                            let arrow = if open || !q.is_empty() { "▾" } else { "▸" };
+                            if ui
+                                .selectable_label(
+                                    false,
+                                    RichText::new(format!("{arrow} 📁 {folder_name}"))
+                                        .small()
+                                        .color(p.text),
+                                )
+                                .clicked()
+                            {
+                                open = !open;
+                                ui.ctx().data_mut(|d| d.insert_temp(fid, open));
+                            }
+                        });
+                        if open || !q.is_empty() {
+                            for item in matching {
+                                ui.horizontal(|ui| {
+                                    ui.add_space(16.0);
+                                    let is_sel = selected_item == item;
+                                    let resp = ui
+                                        .selectable_label(is_sel, RichText::new(item).small())
+                                        .on_hover_text(
+                                            "Click to preview · Double-click to insert onto canvas",
+                                        );
+                                    if resp.clicked() {
+                                        selected_item = item.to_string();
+                                    }
+                                    if resp.double_clicked() {
+                                        selected_item = item.to_string();
+                                        app.insert_common_library_item(item);
+                                    }
+                                });
+                            }
+                        }
+                    }
+                });
+        });
+
+    // 3. Fireworks CS6 bottom footer toolbar (Refresh / Open File / Import Asset)
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        ui.label(
+            RichText::new(format!("{} docs open", app.sessions.len()))
+                .small()
+                .color(p.text_dim),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("📁+")
+                .on_hover_text("Open / Import file into workspace")
+                .clicked()
+            {
+                app.begin_file_dialog(crate::app::FileMode::Open);
+            }
+            if ui
+                .small_button("↻")
+                .on_hover_text("Refresh library & workspace file list")
+                .clicked()
+            {
+                filter_text.clear();
+                app.status = "Library refreshed".to_string();
+            }
+        });
+    });
+
+    ui.ctx().data_mut(|d| {
+        d.insert_temp(sel_id, selected_item);
+        d.insert_temp(filter_id, filter_text);
+    });
 }
 
 fn draw_common_library_preview(
@@ -1164,16 +1753,36 @@ fn draw_common_library_preview(
 
 pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
+    let lib_id = ui.make_persistent_id("url_panel_library");
+    let mut active_lib: String = ui
+        .ctx()
+        .data(|d| d.get_temp::<String>(lib_id).unwrap_or_else(|| "URLs.htm".to_string()));
+
+    // Row 1: Fireworks CS6 URL Library selector
+    egui::ComboBox::from_id_salt("url_library_combo")
+        .width((ui.available_width() - 4.0).max(120.0))
+        .selected_text(&active_lib)
+        .show_ui(ui, |ui| {
+            for name in ["URLs.htm", "Current Document", "Navigation Links"] {
+                if ui.selectable_label(active_lib == name, name).clicked() {
+                    active_lib = name.to_string();
+                }
+            }
+        });
+    ui.add_space(3.0);
+
+    // Row 2: Link icon + URL input + Add (+)
     ui.horizontal(|ui| {
-        ui.label(RichText::new("URL:").small().color(p.text_dim));
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        ui.label(RichText::new("🔗").small().color(p.text_dim));
         ui.add(
             egui::TextEdit::singleline(&mut app.new_url_input)
-                .desired_width(130.0)
-                .hint_text("https://..."),
+                .desired_width((ui.available_width() - 28.0).max(90.0))
+                .hint_text("https://... or page.html"),
         );
         if ui
-            .button("+")
-            .on_hover_text("Assign URL to selection")
+            .small_button("+")
+            .on_hover_text("Assign URL to selected Slice / Hotspot")
             .clicked()
         {
             let url = app.new_url_input.trim().to_string();
@@ -1183,22 +1792,70 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
         }
     });
-    ui.add_space(4.0);
-    let presets = [
-        "https://github.com/aliasfoxkde/FireCraft",
-        "index.html",
-        "about.html",
-        "mailto:hello@firecraft.app",
-    ];
-    for preset in presets {
-        if ui
-            .selectable_label(app.new_url_input == preset, preset)
-            .clicked()
-        {
-            app.new_url_input = preset.to_string();
-            app.set_selected_slice_meta(preset.to_string(), "Linked Slice".to_string());
-        }
-    }
+    ui.add_space(3.0);
+
+    // Row 3: Recessed URL list box matching Fireworks CS6
+    let list_h = (ui.available_height() - 24.0).clamp(48.0, 220.0);
+    egui::Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin::symmetric(4, 3))
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("url_list_scroll")
+                .max_height(list_h)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let presets = [
+                        "https://github.com/aliasfoxkde/FireCraft",
+                        "index.html",
+                        "about.html",
+                        "mailto:hello@firecraft.app",
+                    ];
+                    for preset in presets {
+                        if ui
+                            .selectable_label(
+                                app.new_url_input == preset,
+                                RichText::new(preset).small(),
+                            )
+                            .clicked()
+                        {
+                            app.new_url_input = preset.to_string();
+                            app.set_selected_slice_meta(
+                                preset.to_string(),
+                                "Linked Slice".to_string(),
+                            );
+                        }
+                    }
+                });
+        });
+
+    // Row 4: Footer toolbar
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("🗑")
+                .on_hover_text("Clear URL input")
+                .clicked()
+            {
+                app.new_url_input.clear();
+            }
+            if ui
+                .small_button("+")
+                .on_hover_text("Assign current URL to selection")
+                .clicked()
+                && !app.new_url_input.trim().is_empty()
+            {
+                let url = app.new_url_input.trim().to_string();
+                app.set_selected_slice_meta(url.clone(), "Linked Slice".to_string());
+                app.status = format!("Assigned URL: {url}");
+            }
+        });
+    });
+
+    ui.ctx().data_mut(|d| d.insert_temp(lib_id, active_lib));
 }
 
 pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
@@ -1216,63 +1873,130 @@ pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
             crate::doc::Shape::Slice { behaviors, .. } => Some(behaviors.clone()),
             _ => None,
         });
-    let Some(behaviors) = selected_slice_behaviors else {
-        ui.label(
-            RichText::new("Select a Web Slice or Hotspot to attach behaviors.")
-                .small()
-                .color(p.text_dim),
-        );
-        return;
-    };
+    let has_slice = selected_slice_behaviors.is_some();
+    let behaviors = selected_slice_behaviors.unwrap_or_default();
+
+    // Row 1: Fireworks CS6 top + / - toolbar
     ui.horizontal(|ui| {
-        ui.menu_button("+ Add", |ui| {
-            for (ev, act, info) in [
-                ("onMouseOver", "Simple Rollover", "State 2"),
-                ("onMouseOver", "Swap Image", "image.png"),
-                ("onClick", "Pop-up Menu", "Nav Menu"),
-                ("onClick", "Set Nav Bar Image", "Down"),
-                ("onMouseOver", "Set Text of Status Bar", "Ready"),
-            ] {
-                if ui.button(act).clicked() {
-                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
-                        event: ev.to_string(),
-                        action: act.to_string(),
-                        info: info.to_string(),
-                    });
-                    ui.close();
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        ui.add_enabled_ui(has_slice, |ui| {
+            ui.menu_button(" + ", |ui| {
+                for (ev, act, info) in [
+                    ("onMouseOver", "Simple Rollover", "State 2"),
+                    ("onMouseOver", "Swap Image", "image.png"),
+                    ("onClick", "Pop-up Menu", "Nav Menu"),
+                    ("onClick", "Set Nav Bar Image", "Down"),
+                    ("onMouseOver", "Set Text of Status Bar", "Ready"),
+                ] {
+                    if ui.button(act).clicked() {
+                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                            event: ev.to_string(),
+                            action: act.to_string(),
+                            info: info.to_string(),
+                        });
+                        ui.close();
+                    }
                 }
-            }
+            });
         });
         if ui
-            .add_enabled(!behaviors.is_empty(), egui::Button::new("- Remove"))
+            .add_enabled(
+                has_slice && !behaviors.is_empty(),
+                egui::Button::new(" − ").small(),
+            )
+            .on_hover_text("Remove last behavior")
             .clicked()
         {
             app.remove_selected_slice_behavior(None);
         }
     });
-    ui.separator();
-    if behaviors.is_empty() {
-        ui.label(
-            RichText::new("No web behaviors attached.")
-                .small()
-                .color(p.text_dim),
-        );
-    } else {
-        for (idx, b) in behaviors.iter().enumerate() {
+    ui.add_space(3.0);
+
+    // Row 2: Recessed Fireworks CS6 3-column table (Events | Actions | Info)
+    let table_h = (ui.available_height() - 24.0).clamp(48.0, 220.0);
+    egui::Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1.0, p.stroke))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin::symmetric(4, 3))
+        .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&b.event).small().color(p.accent));
-                ui.label(RichText::new(&b.action).small());
-                ui.label(RichText::new(&b.info).small().color(p.text_dim));
-                if ui
-                    .small_button("×")
-                    .on_hover_text("Remove behavior")
-                    .clicked()
-                {
-                    app.remove_selected_slice_behavior(Some(idx));
-                }
+                let avail = ui.available_width().max(150.0);
+                ui.add_sized(
+                    Vec2::new(avail * 0.34, 16.0),
+                    egui::Label::new(RichText::new("Events").small().strong().color(p.text_dim)),
+                );
+                ui.separator();
+                ui.add_sized(
+                    Vec2::new(avail * 0.40, 16.0),
+                    egui::Label::new(RichText::new("Actions").small().strong().color(p.text_dim)),
+                );
+                ui.separator();
+                ui.label(RichText::new("Info").small().strong().color(p.text_dim));
             });
-        }
-    }
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .id_salt("behaviors_table_scroll")
+                .max_height((table_h - 20.0).max(32.0))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    if !has_slice {
+                        ui.label(
+                            RichText::new("Select a Web Slice or Hotspot to attach behaviors.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    } else if behaviors.is_empty() {
+                        ui.label(
+                            RichText::new("No web behaviors attached.")
+                                .small()
+                                .color(p.text_dim),
+                        );
+                    } else {
+                        for (idx, b) in behaviors.iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(&b.event).small().color(p.accent));
+                                ui.label(RichText::new(&b.action).small());
+                                ui.label(RichText::new(&b.info).small().color(p.text_dim));
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui
+                                            .small_button("×")
+                                            .on_hover_text("Remove behavior")
+                                            .clicked()
+                                        {
+                                            app.remove_selected_slice_behavior(Some(idx));
+                                        }
+                                    },
+                                );
+                            });
+                        }
+                    }
+                });
+        });
+
+    // Row 3: Footer icons
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .add_enabled(
+                    has_slice && !behaviors.is_empty(),
+                    egui::Button::new(RichText::new("🗑").small()),
+                )
+                .on_hover_text("Remove selected behavior")
+                .clicked()
+            {
+                app.remove_selected_slice_behavior(None);
+            }
+            ui.label(
+                RichText::new(format!("{} attached", behaviors.len()))
+                    .small()
+                    .color(p.text_dim),
+            );
+        });
+    });
 }
 
 fn tab_click_without_drag(resp: &egui::Response) -> bool {
@@ -1406,18 +2130,61 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 g.collapsed = !g.collapsed;
             }
 
-            // Right-side header control: Panel Options menu (`≡`) only.
-            // CS6 docked groups have no per-group close × (visibility is
-            // managed from the Window menu); the ≡ menu keeps Collapse,
-            // grouping, and tab-close actions one click away.
-            let ctrl_w = 20.0;
+            // Right-side header controls: Pop-out/Dock (`⧉` / `📌`) + Panel Options menu (`≡`).
+            let ctrl_w = 40.0;
+            let pop_r = Rect::from_min_size(
+                pos2(header_rect.right() - 38.0, header_rect.top()),
+                Vec2::new(18.0, header_h),
+            );
+            let pop_resp = ui
+                .interact(
+                    pop_r,
+                    ui.make_persistent_id(("pg_popout", group.id)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(if is_floating {
+                    "Dock panel back to Right Dock"
+                } else {
+                    "Pop out panel into a movable floating window"
+                });
+            ui.painter().text(
+                pop_r.center(),
+                Align2::CENTER_CENTER,
+                if is_floating { "📌" } else { "⧉" },
+                FontId::proportional(10.5),
+                if pop_resp.hovered() {
+                    p.accent
+                } else {
+                    p.text_dim
+                },
+            );
+            if pop_resp.clicked() {
+                if is_floating {
+                    app.move_group_to_zone(group.id, DockZone::RightOuter, None);
+                } else {
+                    let screen = ui.ctx().content_rect();
+                    let target = pos2(
+                        (header_rect.left() - 270.0)
+                            .clamp(48.0, (screen.right() - 280.0).max(48.0)),
+                        header_rect
+                            .top()
+                            .clamp(64.0, (screen.bottom() - 200.0).max(64.0)),
+                    );
+                    app.ungroup_panel_to_floating(active_panel, target);
+                }
+            }
             let menu_r = Rect::from_min_size(
                 pos2(header_rect.right() - 18.0, header_rect.top()),
                 Vec2::new(18.0, header_h),
             );
 
-            // Panel Options menu button
+            // Panel Options menu button (frameless so it integrates cleanly with header chrome)
             let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
+            menu_ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+            menu_ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
+            menu_ui.visuals_mut().widgets.hovered.weak_bg_fill = p.well.gamma_multiply(0.6);
+            menu_ui.visuals_mut().widgets.hovered.bg_stroke = Stroke::NONE;
             menu_ui.menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
                 if ui
                     .button(if group.collapsed {
@@ -1501,6 +2268,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 shown.push(active_idx);
                 shown.sort_unstable();
             }
+            let mut close_tab_id: Option<PanelId> = None;
+            let mut popout_tab_id: Option<PanelId> = None;
+            let mut add_panel_id: Option<PanelId> = None;
             for (slot, &ti) in shown.iter().enumerate() {
                 let tab_id = group.tabs[ti];
                 let tab_r = Rect::from_min_size(
@@ -1511,8 +2281,27 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     Vec2::new(tab_w - 1.0, header_h - 2.0),
                 );
                 let is_active = ti == active_idx;
+                let tab_resp = ui
+                    .interact(
+                        tab_r,
+                        ui.make_persistent_id(("pg_tab", group.id, ti)),
+                        Sense::click_and_drag(),
+                    )
+                    .on_hover_text(format!(
+                        "{} (middle-click or right-click to close)",
+                        tab_id.title()
+                    ));
                 if is_active {
                     ui.painter().rect_filled(tab_r, 0.0, p.panel);
+                    // Crisp 2px top accent stripe on active tab for instant hierarchy.
+                    ui.painter().rect_filled(
+                        Rect::from_min_size(tab_r.left_top(), Vec2::new(tab_r.width(), 2.0)),
+                        0.0,
+                        p.selection,
+                    );
+                } else if tab_resp.hovered() {
+                    ui.painter()
+                        .rect_filled(tab_r, 0.0, p.panel.gamma_multiply(0.55));
                 }
                 let label = if group.tabs.len() > 1 {
                     tab_id.short_tab()
@@ -1520,31 +2309,71 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     tab_id.title()
                 };
                 ui.painter()
-                    .with_clip_rect(tab_r.shrink2(Vec2::new(2.0, 0.0)))
+                    .with_clip_rect(tab_r.shrink2(Vec2::new(3.0, 0.0)))
                     .text(
                         tab_r.center(),
                         Align2::CENTER_CENTER,
                         label,
                         FontId::proportional(10.5),
-                        if is_active { p.text } else { p.text_dim },
+                        if is_active || tab_resp.hovered() {
+                            p.text
+                        } else {
+                            p.text_dim
+                        },
                     );
-                let tab_resp = ui
-                    .interact(
-                        tab_r,
-                        ui.make_persistent_id(("pg_tab", group.id, ti)),
-                        Sense::click_and_drag(),
-                    )
-                    .on_hover_text(tab_id.title());
-                if tab_click_without_drag(&tab_resp)
+                if tab_resp.middle_clicked() {
+                    close_tab_id = Some(tab_id);
+                } else if tab_click_without_drag(&tab_resp)
                     && let Some(g) = app.panel_groups.get_mut(group_idx)
                 {
                     g.active_tab = ti;
                     g.collapsed = false;
                     app.focus_canvas = true;
                 }
+                tab_resp.context_menu(|ui| {
+                    if ui.button(format!("Close \"{}\"", tab_id.title())).clicked() {
+                        close_tab_id = Some(tab_id);
+                        ui.close();
+                    }
+                    if ui
+                        .button(format!("Pop Out \"{}\"", tab_id.title()))
+                        .clicked()
+                    {
+                        popout_tab_id = Some(tab_id);
+                        ui.close();
+                    }
+                    ui.separator();
+                    ui.menu_button("Add Panel…", |ui| {
+                        for pid in PanelId::ALL {
+                            if !group.tabs.contains(&pid) && ui.button(pid.title()).clicked() {
+                                add_panel_id = Some(pid);
+                                ui.close();
+                            }
+                        }
+                    });
+                });
                 if tab_resp.drag_started() {
                     app.dragging_panel = Some(tab_id);
                 }
+            }
+            if let Some(cid) = close_tab_id {
+                app.close_panel(cid);
+                return;
+            }
+            if let Some(pid) = popout_tab_id {
+                let screen = ui.ctx().content_rect();
+                let target = pos2(
+                    (header_rect.left() - 270.0).clamp(48.0, (screen.right() - 280.0).max(48.0)),
+                    header_rect
+                        .top()
+                        .clamp(64.0, (screen.bottom() - 200.0).max(64.0)),
+                );
+                app.ungroup_panel_to_floating(pid, target);
+                return;
+            }
+            if let Some(aid) = add_panel_id {
+                app.add_panel_to_group(aid, group.id);
+                return;
             }
 
             if needs_overflow {
@@ -1627,6 +2456,46 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     && let Some(g) = app.panel_groups.get_mut(group_idx)
                 {
                     g.body_height = (g.body_height + split_resp.drag_delta().y).clamp(72.0, 520.0);
+                }
+                // Floating window bottom-right corner resize grip (adjusts width & height)
+                if is_floating {
+                    let corner_r = Rect::from_min_max(
+                        pos2(split_r.right() - 14.0, split_r.bottom() - 14.0),
+                        split_r.right_bottom(),
+                    );
+                    let corner_resp = ui
+                        .interact(
+                            corner_r,
+                            ui.make_persistent_id(("pg_corner_resize", group.id)),
+                            Sense::drag(),
+                        )
+                        .on_hover_text("Drag corner to resize panel width & height");
+                    if corner_resp.hovered() || corner_resp.dragged() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeNwSe);
+                    }
+                    let cp = ui.painter();
+                    let grip_c = if corner_resp.hovered() || corner_resp.dragged() {
+                        p.accent
+                    } else {
+                        p.text_dim
+                    };
+                    // 3 crisp diagonal resize lines in bottom-right corner
+                    for offset in [3.0_f32, 6.5, 10.0] {
+                        cp.line_segment(
+                            [
+                                pos2(corner_r.right() - offset, corner_r.bottom() - 2.0),
+                                pos2(corner_r.right() - 2.0, corner_r.bottom() - offset),
+                            ],
+                            Stroke::new(1.1, grip_c),
+                        );
+                    }
+                    if corner_resp.dragged()
+                        && let Some(g) = app.panel_groups.get_mut(group_idx)
+                    {
+                        let d = corner_resp.drag_delta();
+                        g.floating_width = (g.floating_width + d.x).clamp(200.0, 560.0);
+                        g.body_height = (g.body_height + d.y).clamp(72.0, 620.0);
+                    }
                 }
             }
         });

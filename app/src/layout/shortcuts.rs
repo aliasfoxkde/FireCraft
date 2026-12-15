@@ -93,25 +93,57 @@ pub(super) fn shortcuts(ui: &mut Ui, app: &mut FireCraft) {
     let _ = shortcuts_with_deferred_close(ui, app, false);
 }
 
-/// Dispatch a paste at most once per user gesture. One Ctrl+V commonly
-/// surfaces twice: as a `Key::V` event in one frame and as an
-/// `egui::Event::Paste` in the next (the browser resolves the clipboard
-/// asynchronously), sometimes well over 100 ms later. Without this gate the
-/// second dispatch pastes a second copy offset by another 16 px.
+/// Dispatch a paste cleanly without double-pasting on `Key::V` + async `Event::Paste`,
+/// while never dropping a real external browser image/text/SVG payload that arrives
+/// shortly after `Key::V`.
 pub(super) fn paste_once(ui: &Ui, app: &mut FireCraft, text: Option<&str>) -> bool {
     let now = app.ctx.input(|i| i.time);
-    let last_id = egui::Id::unique("last_paste_dispatch_v2");
-    let last = app
+    let last_id = egui::Id::unique("last_paste_dispatch_v3");
+    let (last_time, last_was_key_none, last_did_internal) = app
         .ctx
-        .data(|d| d.get_temp::<f64>(last_id))
-        .unwrap_or(f64::NEG_INFINITY);
-    if now - last <= 0.75 {
-        return false;
-    }
-    app.ctx.data_mut(|d| d.insert_temp(last_id, now));
+        .data(|d| d.get_temp::<(f64, bool, bool)>(last_id))
+        .unwrap_or((f64::NEG_INFINITY, false, false));
+
     let _ = ui;
-    app.paste_with_text(text);
-    true
+    match text {
+        None => {
+            // Explicit Key::V press (never block rapid consecutive Ctrl+V presses).
+            let before = app.doc().total_objects_on_page();
+            app.paste_with_text(None);
+            let did_internal = app.doc().total_objects_on_page() > before;
+            app.ctx
+                .data_mut(|d| d.insert_temp(last_id, (now, true, did_internal)));
+            true
+        }
+        Some(raw) => {
+            let trimmed = raw.trim();
+            let recent_key = now - last_time <= 0.75 && last_was_key_none;
+            if recent_key {
+                if trimmed.is_empty() {
+                    // Trailing empty Event::Paste("") from the same Ctrl+V.
+                    return false;
+                }
+                if trimmed.starts_with("FIRECRAFT_CLIPBOARD") && last_did_internal {
+                    return false;
+                }
+                if trimmed.starts_with("FIRECRAFT_IMAGE:")
+                    && last_did_internal
+                    && app.is_internal_clipboard_image(trimmed)
+                {
+                    return false;
+                }
+                // A genuine external image/SVG/text arrived right after a premature internal paste:
+                // undo the stale internal paste so only the real external clipboard payload lands.
+                if last_did_internal {
+                    app.undo_action();
+                }
+            }
+            app.ctx
+                .data_mut(|d| d.insert_temp(last_id, (now, false, false)));
+            app.paste_with_text(Some(raw));
+            true
+        }
+    }
 }
 
 pub(super) fn shortcuts_with_deferred_close(
@@ -121,7 +153,12 @@ pub(super) fn shortcuts_with_deferred_close(
 ) -> bool {
     // Check the pen state first: `consume_key` removes the event, so consuming it here and then
     // testing `pen_nodes` would swallow Escape whenever no pen path is being drawn.
-    if !app.pen_nodes.is_empty() && ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::Z)) {
+    if !app.pen_nodes.is_empty()
+        && ui.input_mut(|i| {
+            i.consume_key(egui::Modifiers::CTRL, Key::Z)
+                || i.consume_key(egui::Modifiers::NONE, Key::Backspace)
+        })
+    {
         app.pen_undo_last_node();
         ui.ctx().request_repaint();
         return false;
@@ -169,6 +206,7 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_commands_dialog = false;
         app.show_mcp_dialog = false;
         app.show_about_dialog = false;
+        app.show_support_ticket_dialog = false;
         app.show_update_dialog = false;
         app.show_quit_confirm = false;
         app.pending_close_tab = None;
@@ -656,6 +694,9 @@ pub(super) fn shortcuts_with_deferred_close(
                 (Tool::Brush, Tool::Pencil) => Tool::Brush,
                 (Tool::Marquee, Tool::Marquee) => Tool::Lasso,
                 (Tool::Marquee, Tool::Lasso) => Tool::Marquee,
+                (Tool::Path, Tool::Path) => Tool::VectorPath,
+                (Tool::Path, Tool::VectorPath) => Tool::RedrawPath,
+                (Tool::Path, Tool::RedrawPath) => Tool::Path,
                 (Tool::Gradient, Tool::Gradient) => Tool::Fill,
                 (Tool::Gradient, Tool::Fill) => Tool::Gradient,
                 _ => t,

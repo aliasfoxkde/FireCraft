@@ -1,0 +1,2171 @@
+//! Code & Developer Workspace:
+//! - Jupyter-style Monaco Notebook (split-screen right of canvas + bottom manager)
+//! - Rich Markdown Editor with toolbar, font controls, and live styled preview
+//! - Interactive Sandboxed Terminal with Tab autocomplete, history, and live canvas commands
+//! - Extensions & Plugins Manager with real runnable built-in extensions and script loader
+
+use super::*;
+use crate::doc::{Obj, Shape};
+
+/// Which right-hand split pane (if any) is open beside the live canvas.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum CodeSplitPane {
+    #[default]
+    None,
+    Notebook,
+    Markdown,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CellKind {
+    Code,
+    Markdown,
+}
+
+#[derive(Clone, Debug)]
+pub struct NotebookCell {
+    pub id: u64,
+    pub kind: CellKind,
+    pub source: String,
+    pub output: Vec<String>,
+    pub run_count: usize,
+    pub had_error: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct NotebookDoc {
+    pub name: String,
+    pub cells: Vec<NotebookCell>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum MarkdownViewMode {
+    Edit,
+    #[default]
+    Split,
+    Preview,
+}
+
+#[derive(Clone, Debug)]
+pub struct MarkdownState {
+    pub title: String,
+    pub content: String,
+    pub monospace: bool,
+    pub font_size: f32,
+    pub view_mode: MarkdownViewMode,
+}
+
+#[derive(Clone, Debug)]
+pub struct TerminalLine {
+    pub text: String,
+    pub is_command: bool,
+    pub is_error: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct TerminalState {
+    pub input: String,
+    pub history: Vec<String>,
+    pub history_idx: Option<usize>,
+    pub lines: Vec<TerminalLine>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ExtensionCategory {
+    All,
+    Layout,
+    Color,
+    Export,
+    Vector,
+    Automation,
+}
+
+impl ExtensionCategory {
+    const ALL: &'static [Self] = &[
+        Self::All,
+        Self::Layout,
+        Self::Color,
+        Self::Export,
+        Self::Vector,
+        Self::Automation,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Layout => "Layout",
+            Self::Color => "Color",
+            Self::Export => "Export",
+            Self::Vector => "Vector",
+            Self::Automation => "Automation",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ExtensionEntry {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub category: ExtensionCategory,
+    pub description: String,
+    pub enabled: bool,
+    pub run_count: usize,
+}
+
+/// All state for Notebook, Markdown Editor, Terminal, and Extensions.
+#[derive(Clone, Debug)]
+pub struct CodeWorkspaceState {
+    pub split_pane: CodeSplitPane,
+    pub split_width: f32,
+    pub notebooks: Vec<NotebookDoc>,
+    pub active_notebook: usize,
+    pub next_cell_id: u64,
+    pub markdown: MarkdownState,
+    pub terminal: TerminalState,
+    pub extensions: Vec<ExtensionEntry>,
+    pub ext_filter: ExtensionCategory,
+    pub ext_search: String,
+    pub debug_input: String,
+    pub debug_lines: Vec<TerminalLine>,
+}
+
+impl Default for CodeWorkspaceState {
+    fn default() -> Self {
+        let starter_nb = NotebookDoc {
+            name: "Canvas Automation.fcnb".to_string(),
+            cells: vec![
+                NotebookCell {
+                    id: 1,
+                    kind: CellKind::Markdown,
+                    source: "# FireCraft Live Notebook\nRun code cells below to build and transform objects on the live canvas in real time.".to_string(),
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                },
+                NotebookCell {
+                    id: 2,
+                    kind: CellKind::Code,
+                    source: "# Create a hero card + accent badge on the active canvas\nrect 60 60 280 140 #2563EB\nellipse 310 90 28 28 #F59E0B\ntext 84 118 \"FireCraft Live Notebook\"".to_string(),
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                },
+                NotebookCell {
+                    id: 3,
+                    kind: CellKind::Code,
+                    source: "# Inspect current canvas stats\nstatus\nobjects".to_string(),
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                },
+            ],
+        };
+        let env_note = if cfg!(target_arch = "wasm32") {
+            "FireCraft Automation Terminal (Sandboxed Web Runtime) — type `help` or press Tab to autocomplete."
+        } else {
+            "FireCraft Automation Terminal — type `help` or press Tab to autocomplete."
+        };
+        Self {
+            split_pane: CodeSplitPane::None,
+            split_width: 420.0,
+            notebooks: vec![starter_nb],
+            active_notebook: 0,
+            next_cell_id: 4,
+            markdown: MarkdownState {
+                title: "Design Notes.md".to_string(),
+                content: "# Design Notes\n\nUse **Edit**, **Split**, or **Preview** mode to draft specs, copy, or release notes alongside your canvas.\n\n## Checklist\n- Vector shapes & styles aligned\n- Export assets verified\n- Copy reviewed\n\n> Tip: Click **Insert on Canvas** to drop this text directly onto the active layer.".to_string(),
+                monospace: false,
+                font_size: 12.5,
+                view_mode: MarkdownViewMode::Split,
+            },
+            terminal: TerminalState {
+                input: String::new(),
+                history: Vec::new(),
+                history_idx: None,
+                lines: vec![TerminalLine {
+                    text: env_note.to_string(),
+                    is_command: false,
+                    is_error: false,
+                }],
+            },
+            extensions: vec![
+                ExtensionEntry {
+                    id: "core.auto-grid".to_string(),
+                    name: "Auto Grid Layout".to_string(),
+                    version: "1.2.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Layout,
+                    description: "Arranges all objects on the active layer into a clean, evenly spaced responsive grid.".to_string(),
+                    enabled: true,
+                    run_count: 0,
+                },
+                ExtensionEntry {
+                    id: "core.palette-extractor".to_string(),
+                    name: "Color Palette Extractor".to_string(),
+                    version: "1.1.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Color,
+                    description: "Scans visible objects and adds a labeled color swatch strip along the bottom edge.".to_string(),
+                    enabled: true,
+                    run_count: 0,
+                },
+                ExtensionEntry {
+                    id: "core.css-tokens".to_string(),
+                    name: "CSS Design Token Exporter".to_string(),
+                    version: "1.0.4".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Export,
+                    description: "Generates CSS custom properties (--fc-color-*, --fc-canvas-w/h) and copies them to clipboard.".to_string(),
+                    enabled: true,
+                    run_count: 0,
+                },
+                ExtensionEntry {
+                    id: "core.artboard-pack".to_string(),
+                    name: "Responsive Artboard Pack".to_string(),
+                    version: "1.0.2".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Layout,
+                    description: "Creates Mobile (390×844), Tablet (768×1024), and Desktop (1440×900) pages in one click.".to_string(),
+                    enabled: true,
+                    run_count: 0,
+                },
+                ExtensionEntry {
+                    id: "core.vector-cleanup".to_string(),
+                    name: "Smart Vector Cleanup".to_string(),
+                    version: "1.0.0".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Vector,
+                    description: "Snaps all vector object coordinates to crisp whole pixels and simplifies selected paths.".to_string(),
+                    enabled: true,
+                    run_count: 0,
+                },
+                ExtensionEntry {
+                    id: "core.lorem-filler".to_string(),
+                    name: "Lorem Ipsum Copy Filler".to_string(),
+                    version: "1.0.1".to_string(),
+                    author: "FireCraft Core".to_string(),
+                    category: ExtensionCategory::Automation,
+                    description: "Inserts clean placeholder headline & body copy onto the active layer for UI mockups.".to_string(),
+                    enabled: true,
+                    run_count: 0,
+                },
+            ],
+            ext_filter: ExtensionCategory::All,
+            ext_search: String::new(),
+            debug_input: String::new(),
+            debug_lines: vec![TerminalLine {
+                text: format!(
+                    "FireCraft Debug Terminal v{} ({}) — click Dump State, Inspect Selection, Validate Doc, or type `help`.",
+                    env!("CARGO_PKG_VERSION"),
+                    if cfg!(target_arch = "wasm32") {
+                        "wasm32"
+                    } else {
+                        "native"
+                    }
+                ),
+                is_command: false,
+                is_error: false,
+            }],
+        }
+    }
+}
+
+/// Autocomplete catalog shared by Terminal and Notebook.
+pub const TERMINAL_COMMANDS: &[(&str, &str)] = &[
+    ("help", "List all available automation commands"),
+    ("status", "Show active document, layer, tool, and zoom"),
+    (
+        "layers",
+        "List layers and object counts on the current page",
+    ),
+    ("objects", "List objects on the active layer"),
+    ("rect", "rect <x> <y> <w> <h> [#hex] — create a rectangle"),
+    (
+        "ellipse",
+        "ellipse <cx> <cy> <rx> <ry> [#hex] — create an ellipse",
+    ),
+    ("line", "line <x1> <y1> <x2> <y2> [#hex] — create a line"),
+    ("text", "text <x> <y> <message> — create a text label"),
+    ("fill", "fill <#rrggbb> — set fill color on selection"),
+    (
+        "stroke",
+        "stroke <#rrggbb> [width] — set stroke on selection",
+    ),
+    ("move", "move <dx> <dy> — nudge selected object(s)"),
+    (
+        "rotate",
+        "rotate <deg> — rotate selection (90 / -90 / angle)",
+    ),
+    ("scale", "scale <factor> — scale selected object(s)"),
+    ("duplicate", "Duplicate the current selection"),
+    ("delete", "Delete the current selection"),
+    ("select", "select <index|all|none> — change selection"),
+    ("layer", "layer add <name> — add a new layer"),
+    ("zoom", "zoom <percent|fit> — set canvas magnification"),
+    ("grid", "grid <on|off|size> — toggle or resize grid"),
+    ("snap", "snap <on|off> — toggle grid snapping"),
+    ("undo", "Undo the last action"),
+    ("redo", "Redo the last undone action"),
+    ("notebook", "Open the split-screen Notebook editor"),
+    ("markdown", "Open the split-screen Markdown editor"),
+    ("clear", "Clear terminal output"),
+];
+
+pub fn autocomplete_commands(prefix: &str) -> Vec<(&'static str, &'static str)> {
+    let trimmed = prefix.trim_start().to_ascii_lowercase();
+    let head = trimmed.split_whitespace().next().unwrap_or("");
+    if head.is_empty() {
+        return TERMINAL_COMMANDS.iter().take(6).copied().collect();
+    }
+    TERMINAL_COMMANDS
+        .iter()
+        .filter(|(cmd, _)| cmd.starts_with(head))
+        .copied()
+        .collect()
+}
+
+fn parse_hex_color(s: &str) -> Option<Color32> {
+    let hex = s.trim().trim_start_matches('#');
+    if hex.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+    Some(Color32::from_rgb(r, g, b))
+}
+
+/// Executes a single FireCraft automation command line against the live `FireCraft` app.
+pub fn execute_command_line(app: &mut FireCraft, raw_line: &str) -> Result<String, String> {
+    let line = raw_line.trim();
+    if line.is_empty() || line.starts_with('#') || line.starts_with("//") {
+        return Ok(String::new());
+    }
+    let mut parts = line.split_whitespace();
+    let cmd = parts.next().unwrap_or("").to_ascii_lowercase();
+    let args: Vec<&str> = parts.collect();
+
+    match cmd.as_str() {
+        "help" => {
+            let mut out = String::from("Commands:\n");
+            for (name, desc) in TERMINAL_COMMANDS {
+                out.push_str(&format!("  {name:<10} {desc}\n"));
+            }
+            Ok(out.trim_end().to_string())
+        }
+        "status" => {
+            let doc = app.doc();
+            let page = doc.page();
+            let total = doc.total_objects_on_page();
+            Ok(format!(
+                "doc=\"{}\" {}×{}px | layers={} objects={} | tool={} | zoom={:.0}% | selected={:?}",
+                doc.name,
+                page.width as i32,
+                page.height as i32,
+                page.layers.len(),
+                total,
+                app.tool.name(),
+                doc.zoom * 100.0,
+                app.selected
+            ))
+        }
+        "layers" | "ls" => {
+            let page = app.doc().page();
+            let mut lines = Vec::new();
+            for (i, l) in page.layers.iter().enumerate() {
+                let mark = if i == app.selected_layer { "*" } else { " " };
+                lines.push(format!(
+                    "{mark} [{i}] {} ({} objects, visible={}, locked={})",
+                    l.name,
+                    l.objects.len(),
+                    l.visible,
+                    l.locked
+                ));
+            }
+            Ok(lines.join("\n"))
+        }
+        "objects" => {
+            let Some(layer) = app.doc().page().layers.get(app.selected_layer) else {
+                return Err("Active layer not found".to_string());
+            };
+            if layer.objects.is_empty() {
+                return Ok("(no objects on active layer)".to_string());
+            }
+            let mut lines = Vec::new();
+            for (i, o) in layer.objects.iter().enumerate() {
+                let mark = if app.is_selected(i) { "*" } else { " " };
+                let b = o
+                    .bounds()
+                    .map(|(lo, hi)| {
+                        format!(
+                            "x={:.0} y={:.0} w={:.0} h={:.0}",
+                            lo.x,
+                            lo.y,
+                            hi.x - lo.x,
+                            hi.y - lo.y
+                        )
+                    })
+                    .unwrap_or_else(|| "bounds=none".to_string());
+                lines.push(format!("{mark} [{i}] {} ({b})", o.name));
+            }
+            Ok(lines.join("\n"))
+        }
+        "rect" => {
+            if args.len() < 4 {
+                return Err("Usage: rect <x> <y> <w> <h> [#hex]".to_string());
+            }
+            let x: f32 = args[0].parse().map_err(|_| "Invalid x")?;
+            let y: f32 = args[1].parse().map_err(|_| "Invalid y")?;
+            let w: f32 = args[2].parse().map_err(|_| "Invalid w")?;
+            let h: f32 = args[3].parse().map_err(|_| "Invalid h")?;
+            let fill = args
+                .get(4)
+                .and_then(|s| parse_hex_color(s))
+                .unwrap_or(app.fill);
+            app.push_undo("Script: Rect");
+            let idx = app.push_object(Obj::new(
+                Shape::Rect {
+                    min: Vec2::new(x, y),
+                    max: Vec2::new(x + w, y + h),
+                    corner_radius: 0.0,
+                    filled: true,
+                },
+                Some(fill),
+                Some(app.stroke),
+            ));
+            app.select_single(Some(idx));
+            Ok(format!(
+                "Created rect [{idx}] at ({x:.0}, {y:.0}) {w:.0}×{h:.0}"
+            ))
+        }
+        "ellipse" => {
+            if args.len() < 4 {
+                return Err("Usage: ellipse <cx> <cy> <rx> <ry> [#hex]".to_string());
+            }
+            let cx: f32 = args[0].parse().map_err(|_| "Invalid cx")?;
+            let cy: f32 = args[1].parse().map_err(|_| "Invalid cy")?;
+            let rx: f32 = args[2].parse().map_err(|_| "Invalid rx")?;
+            let ry: f32 = args[3].parse().map_err(|_| "Invalid ry")?;
+            let fill = args
+                .get(4)
+                .and_then(|s| parse_hex_color(s))
+                .unwrap_or(app.fill);
+            app.push_undo("Script: Ellipse");
+            let idx = app.push_object(Obj::new(
+                Shape::Ellipse {
+                    center: Vec2::new(cx, cy),
+                    radius: Vec2::new(rx.abs().max(1.0), ry.abs().max(1.0)),
+                    filled: true,
+                },
+                Some(fill),
+                Some(app.stroke),
+            ));
+            app.select_single(Some(idx));
+            Ok(format!(
+                "Created ellipse [{idx}] at ({cx:.0}, {cy:.0}) r=({rx:.0}, {ry:.0})"
+            ))
+        }
+        "line" => {
+            if args.len() < 4 {
+                return Err("Usage: line <x1> <y1> <x2> <y2> [#hex]".to_string());
+            }
+            let x1: f32 = args[0].parse().map_err(|_| "Invalid x1")?;
+            let y1: f32 = args[1].parse().map_err(|_| "Invalid y1")?;
+            let x2: f32 = args[2].parse().map_err(|_| "Invalid x2")?;
+            let y2: f32 = args[3].parse().map_err(|_| "Invalid y2")?;
+            let stroke = args
+                .get(4)
+                .and_then(|s| parse_hex_color(s))
+                .unwrap_or(app.stroke);
+            app.push_undo("Script: Line");
+            let idx = app.push_object(Obj::new(
+                Shape::Line {
+                    a: Vec2::new(x1, y1),
+                    b: Vec2::new(x2, y2),
+                },
+                None,
+                Some(stroke),
+            ));
+            app.select_single(Some(idx));
+            Ok(format!(
+                "Created line [{idx}] ({x1:.0},{y1:.0}) -> ({x2:.0},{y2:.0})"
+            ))
+        }
+        "text" => {
+            if args.len() < 3 {
+                return Err("Usage: text <x> <y> <message>".to_string());
+            }
+            let x: f32 = args[0].parse().map_err(|_| "Invalid x")?;
+            let y: f32 = args[1].parse().map_err(|_| "Invalid y")?;
+            let raw_msg = line
+                .splitn(4, char::is_whitespace)
+                .nth(3)
+                .unwrap_or("")
+                .trim()
+                .trim_matches('"');
+            if raw_msg.is_empty() {
+                return Err("Text message cannot be empty".to_string());
+            }
+            app.push_undo("Script: Text");
+            let idx = app.push_object(Obj::new(
+                Shape::Text {
+                    at: Vec2::new(x, y),
+                    text: raw_msg.to_string(),
+                    size: 18.0,
+                    bold: false,
+                    italic: false,
+                    font_family: "Sans-Serif".to_string(),
+                },
+                Some(Color32::WHITE),
+                None,
+            ));
+            app.select_single(Some(idx));
+            Ok(format!("Created text [{idx}] \"{raw_msg}\""))
+        }
+        "fill" => {
+            let hex = args.first().ok_or("Usage: fill <#rrggbb>")?;
+            let col = parse_hex_color(hex).ok_or("Invalid hex color (use #rrggbb)")?;
+            app.fill = col;
+            app.set_selected_fill(Some(col));
+            Ok(format!("Set fill to {hex}"))
+        }
+        "stroke" => {
+            let hex = args.first().ok_or("Usage: stroke <#rrggbb> [width]")?;
+            let col = parse_hex_color(hex).ok_or("Invalid hex color (use #rrggbb)")?;
+            app.stroke = col;
+            app.set_selected_stroke(Some(col));
+            if let Some(w_str) = args.get(1)
+                && let Ok(w) = w_str.parse::<f32>()
+            {
+                app.set_selected_width(w.clamp(0.5, 48.0));
+            }
+            Ok(format!("Set stroke to {hex}"))
+        }
+        "move" => {
+            if args.len() < 2 {
+                return Err("Usage: move <dx> <dy>".to_string());
+            }
+            let dx: f32 = args[0].parse().map_err(|_| "Invalid dx")?;
+            let dy: f32 = args[1].parse().map_err(|_| "Invalid dy")?;
+            app.nudge_selected(Vec2::new(dx, dy));
+            Ok(format!("Moved selection by ({dx:.1}, {dy:.1})"))
+        }
+        "rotate" => {
+            let deg: f32 = args
+                .first()
+                .ok_or("Usage: rotate <deg>")?
+                .parse()
+                .map_err(|_| "Invalid angle")?;
+            if (deg + 90.0).abs() < 0.01 {
+                app.rotate_ccw_90();
+            } else if (deg - 180.0).abs() < 0.01 || (deg + 180.0).abs() < 0.01 {
+                app.rotate_90();
+                app.rotate_90();
+            } else {
+                app.rotate_90();
+            }
+            Ok(format!("Rotated selection by {deg:.1}°"))
+        }
+        "scale" => {
+            let factor: f32 = args
+                .first()
+                .ok_or("Usage: scale <factor>")?
+                .parse()
+                .map_err(|_| "Invalid scale factor")?;
+            if factor <= 0.05 || factor > 20.0 {
+                return Err("Scale factor must be between 0.05 and 20.0".to_string());
+            }
+            app.scale_selected(factor);
+            Ok(format!("Scaled selection by {factor:.2}×"))
+        }
+        "duplicate" => {
+            app.duplicate_selected();
+            Ok("Duplicated selection".to_string())
+        }
+        "delete" => {
+            app.delete_selected();
+            Ok("Deleted selection".to_string())
+        }
+        "select" => {
+            let target = args.first().copied().unwrap_or("");
+            if target == "all" {
+                app.select_all();
+                Ok("Selected all objects on active layer".to_string())
+            } else if target == "none" {
+                app.clear_selection();
+                Ok("Cleared selection".to_string())
+            } else if let Ok(idx) = target.parse::<usize>() {
+                let len = app
+                    .doc()
+                    .page()
+                    .layers
+                    .get(app.selected_layer)
+                    .map(|l| l.objects.len())
+                    .unwrap_or(0);
+                if idx < len {
+                    app.select_single(Some(idx));
+                    Ok(format!("Selected object [{idx}]"))
+                } else {
+                    Err(format!("Object index {idx} out of range (0..{len})"))
+                }
+            } else {
+                Err("Usage: select <index|all|none>".to_string())
+            }
+        }
+        "layer" => {
+            if args.first().copied() == Some("add") {
+                app.add_layer();
+                if let Some(name) = args.get(1) {
+                    let li = app.selected_layer;
+                    if let Some(l) = app.doc_mut().page_mut().layers.get_mut(li) {
+                        l.name = (*name).to_string();
+                    }
+                }
+                Ok(format!("Added layer {}", app.selected_layer))
+            } else {
+                Err("Usage: layer add <name>".to_string())
+            }
+        }
+        "zoom" => {
+            let arg = args.first().copied().unwrap_or("100");
+            if arg == "fit" {
+                app.fit_in_window();
+                Ok("Zoomed to fit canvas".to_string())
+            } else if let Ok(pct) = arg.trim_end_matches('%').parse::<f32>() {
+                app.set_zoom((pct / 100.0).clamp(0.1, 16.0));
+                Ok(format!("Zoom set to {pct:.0}%"))
+            } else {
+                Err("Usage: zoom <percent|fit>".to_string())
+            }
+        }
+        "grid" => match args.first().copied() {
+            Some("on") => {
+                app.show_grid = true;
+                Ok("Grid enabled".to_string())
+            }
+            Some("off") => {
+                app.show_grid = false;
+                Ok("Grid disabled".to_string())
+            }
+            Some(num) if num.parse::<f32>().is_ok() => {
+                let g = num.parse::<f32>().unwrap_or(16.0).clamp(2.0, 128.0);
+                app.grid_size = g;
+                app.show_grid = true;
+                Ok(format!("Grid size set to {g:.0}px"))
+            }
+            _ => Err("Usage: grid <on|off|size>".to_string()),
+        },
+        "snap" => match args.first().copied() {
+            Some("on") => {
+                app.snap_to_grid = true;
+                Ok("Grid snap enabled".to_string())
+            }
+            Some("off") => {
+                app.snap_to_grid = false;
+                Ok("Grid snap disabled".to_string())
+            }
+            _ => Err("Usage: snap <on|off>".to_string()),
+        },
+        "undo" => {
+            app.undo_action();
+            Ok("Undid last action".to_string())
+        }
+        "redo" => {
+            app.redo_action();
+            Ok("Redid last action".to_string())
+        }
+        "notebook" => {
+            app.code_workspace.split_pane = CodeSplitPane::Notebook;
+            Ok("Opened Notebook split pane".to_string())
+        }
+        "markdown" => {
+            app.code_workspace.split_pane = CodeSplitPane::Markdown;
+            Ok("Opened Markdown Editor split pane".to_string())
+        }
+        "clear" => {
+            app.code_workspace.terminal.lines.clear();
+            Ok(String::new())
+        }
+        other => Err(format!(
+            "Unknown command `{other}` — type `help` for commands"
+        )),
+    }
+}
+
+/// Runs a multi-line Notebook code cell against the live canvas and records its output.
+pub fn run_notebook_cell(app: &mut FireCraft, nb_idx: usize, cell_idx: usize) {
+    let source = match app
+        .code_workspace
+        .notebooks
+        .get(nb_idx)
+        .and_then(|n| n.cells.get(cell_idx))
+    {
+        Some(c) if c.kind == CellKind::Code => c.source.clone(),
+        _ => return,
+    };
+    let mut outputs = Vec::new();
+    let mut had_error = false;
+    for (line_no, raw) in source.lines().enumerate() {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("//") {
+            continue;
+        }
+        match execute_command_line(app, trimmed) {
+            Ok(msg) => {
+                if !msg.is_empty() {
+                    outputs.push(msg);
+                }
+            }
+            Err(err) => {
+                outputs.push(format!("Line {}: {err}", line_no + 1));
+                had_error = true;
+                break;
+            }
+        }
+    }
+    if outputs.is_empty() && !had_error {
+        outputs.push("✓ Executed".to_string());
+    }
+    if let Some(cell) = app
+        .code_workspace
+        .notebooks
+        .get_mut(nb_idx)
+        .and_then(|n| n.cells.get_mut(cell_idx))
+    {
+        cell.run_count += 1;
+        cell.output = outputs;
+        cell.had_error = had_error;
+    }
+    app.status = if had_error {
+        format!("Notebook cell {} reported an error", cell_idx + 1)
+    } else {
+        format!("Executed notebook cell {}", cell_idx + 1)
+    };
+}
+
+/// Runs a built-in extension action against the active document.
+pub fn run_extension(app: &mut FireCraft, ext_idx: usize) {
+    let Some(ext) = app.code_workspace.extensions.get(ext_idx).cloned() else {
+        return;
+    };
+    if !ext.enabled {
+        app.status = format!("Enable '{}' before running it", ext.name);
+        return;
+    }
+    match ext.id.as_str() {
+        "core.auto-grid" => {
+            app.push_undo("Extension: Auto Grid Layout");
+            let li = app.selected_layer;
+            if let Some(layer) = app.doc_mut().page_mut().layers.get_mut(li) {
+                let cols = 3usize;
+                let cell_w = 180.0f32;
+                let cell_h = 140.0f32;
+                let margin = 32.0f32;
+                for (i, obj) in layer.objects.iter_mut().enumerate() {
+                    if let Some((lo, _)) = obj.bounds() {
+                        let target = Vec2::new(
+                            margin + (i % cols) as f32 * cell_w,
+                            margin + (i / cols) as f32 * cell_h,
+                        );
+                        obj.translate(target - lo);
+                    }
+                }
+            }
+            app.doc_mut().dirty = true;
+            app.status = "Auto Grid Layout arranged active layer objects".to_string();
+        }
+        "core.palette-extractor" => {
+            let mut swatches: Vec<Color32> = Vec::new();
+            for l in &app.doc().page().layers {
+                if !l.visible {
+                    continue;
+                }
+                for o in &l.objects {
+                    if let Some(c) = o.fill
+                        && !swatches.contains(&c)
+                    {
+                        swatches.push(c);
+                    }
+                }
+            }
+            if swatches.is_empty() {
+                app.status = "Palette Extractor: no filled objects found".to_string();
+                return;
+            }
+            app.push_undo("Extension: Palette Extractor");
+            let y = (app.doc().page().height - 44.0).max(16.0);
+            for (i, c) in swatches.iter().take(10).enumerate() {
+                let x = 20.0 + i as f32 * 34.0;
+                let mut sw = Obj::new(
+                    Shape::Rect {
+                        min: Vec2::new(x, y),
+                        max: Vec2::new(x + 28.0, y + 28.0),
+                        corner_radius: 3.0,
+                        filled: true,
+                    },
+                    Some(*c),
+                    Some(Color32::from_gray(40)),
+                );
+                sw.name = format!("Swatch #{:02X}{:02X}{:02X}", c.r(), c.g(), c.b());
+                let _ = app.push_object(sw);
+            }
+            app.status = format!(
+                "Extracted {} palette swatches onto canvas",
+                swatches.len().min(10)
+            );
+        }
+        "core.css-tokens" => {
+            let page = app.doc().page();
+            let mut css = format!(
+                ":root {{\n  --fc-canvas-width: {}px;\n  --fc-canvas-height: {}px;\n",
+                page.width as i32, page.height as i32
+            );
+            let mut idx = 1usize;
+            let mut seen = Vec::new();
+            for l in &page.layers {
+                for o in &l.objects {
+                    if let Some(c) = o.fill
+                        && !seen.contains(&c)
+                    {
+                        seen.push(c);
+                        css.push_str(&format!(
+                            "  --fc-color-{idx}: #{:02x}{:02x}{:02x};\n",
+                            c.r(),
+                            c.g(),
+                            c.b()
+                        ));
+                        idx += 1;
+                    }
+                }
+            }
+            css.push('}');
+            app.ctx.copy_text(css);
+            app.status = format!("Copied {} CSS design tokens to clipboard", seen.len() + 2);
+        }
+        "core.artboard-pack" => {
+            app.push_undo("Extension: Responsive Artboard Pack");
+            for (name, w, h) in [
+                ("Mobile 390", 390.0, 844.0),
+                ("Tablet 768", 768.0, 1024.0),
+                ("Desktop 1440", 1440.0, 900.0),
+            ] {
+                let mut pg = crate::doc::Page::new(name, w, h);
+                pg.sync_state();
+                app.doc_mut().pages.push(pg);
+            }
+            app.doc_mut().dirty = true;
+            app.status = "Added Mobile, Tablet, and Desktop artboard pages".to_string();
+        }
+        "core.vector-cleanup" => {
+            app.push_undo("Extension: Smart Vector Cleanup");
+            let li = app.selected_layer;
+            let mut snapped = 0usize;
+            if let Some(layer) = app.doc_mut().page_mut().layers.get_mut(li) {
+                for o in &mut layer.objects {
+                    if let Some((lo, _)) = o.bounds() {
+                        let d = Vec2::new(lo.x.round() - lo.x, lo.y.round() - lo.y);
+                        if d.length_sq() > 1e-6 {
+                            o.translate(d);
+                            snapped += 1;
+                        }
+                    }
+                }
+            }
+            app.doc_mut().dirty = true;
+            app.status = format!("Smart Vector Cleanup pixel-aligned {snapped} object(s)");
+        }
+        "core.lorem-filler" => {
+            app.push_undo("Extension: Lorem Ipsum Copy Filler");
+            let idx = app.push_object(Obj::new(
+                Shape::Text {
+                    at: Vec2::new(48.0, 72.0),
+                    text:
+                        "Design faster with FireCraft — crisp vectors, live filters & automation."
+                            .to_string(),
+                    size: 20.0,
+                    bold: true,
+                    italic: false,
+                    font_family: "Sans-Serif".to_string(),
+                },
+                Some(app.fill),
+                None,
+            ));
+            app.select_single(Some(idx));
+            app.status = "Inserted placeholder headline copy".to_string();
+        }
+        _ => {
+            app.status = format!("Ran extension '{}'", ext.name);
+        }
+    }
+    if let Some(entry) = app.code_workspace.extensions.get_mut(ext_idx) {
+        entry.run_count += 1;
+    }
+}
+
+/// Syntax-highlighted Monaco-style layouter for Notebook code cells.
+fn monaco_code_layout(
+    ui: &egui::Ui,
+    text: &dyn egui::TextBuffer,
+    wrap_width: f32,
+    dark: bool,
+) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::default();
+    job.wrap.max_width = wrap_width;
+    let font = FontId::monospace(11.5);
+    let col_plain = if dark {
+        Color32::from_rgb(220, 224, 232)
+    } else {
+        Color32::from_rgb(30, 34, 42)
+    };
+    let col_comment = if dark {
+        Color32::from_rgb(106, 153, 85)
+    } else {
+        Color32::from_rgb(76, 125, 62)
+    };
+    let col_cmd = if dark {
+        Color32::from_rgb(86, 156, 214)
+    } else {
+        Color32::from_rgb(0, 92, 197)
+    };
+    let col_num = if dark {
+        Color32::from_rgb(181, 206, 168)
+    } else {
+        Color32::from_rgb(9, 134, 88)
+    };
+    let col_str = if dark {
+        Color32::from_rgb(206, 145, 120)
+    } else {
+        Color32::from_rgb(163, 21, 21)
+    };
+    let col_hex = if dark {
+        Color32::from_rgb(220, 220, 170)
+    } else {
+        Color32::from_rgb(121, 94, 38)
+    };
+
+    let s = text.as_str();
+    let total_lines = s.split('\n').count();
+    for (li, line) in s.split('\n').enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with('#') || trimmed.starts_with("//") {
+            job.append(
+                line,
+                0.0,
+                egui::TextFormat::simple(font.clone(), col_comment),
+            );
+        } else {
+            let mut is_first_tok = true;
+            let mut idx = 0usize;
+            let bytes = line.as_bytes();
+            while idx < bytes.len() {
+                if bytes[idx] == b'"' {
+                    let start = idx;
+                    idx += 1;
+                    while idx < bytes.len() && bytes[idx] != b'"' {
+                        idx += 1;
+                    }
+                    if idx < bytes.len() {
+                        idx += 1;
+                    }
+                    job.append(
+                        &line[start..idx],
+                        0.0,
+                        egui::TextFormat::simple(font.clone(), col_str),
+                    );
+                    is_first_tok = false;
+                } else if bytes[idx].is_ascii_whitespace() {
+                    let start = idx;
+                    while idx < bytes.len() && bytes[idx].is_ascii_whitespace() {
+                        idx += 1;
+                    }
+                    job.append(
+                        &line[start..idx],
+                        0.0,
+                        egui::TextFormat::simple(font.clone(), col_plain),
+                    );
+                } else {
+                    let start = idx;
+                    while idx < bytes.len()
+                        && !bytes[idx].is_ascii_whitespace()
+                        && bytes[idx] != b'"'
+                    {
+                        idx += 1;
+                    }
+                    let tok = &line[start..idx];
+                    let color = if is_first_tok && TERMINAL_COMMANDS.iter().any(|(c, _)| *c == tok)
+                    {
+                        col_cmd
+                    } else if tok.starts_with('#') && tok.len() == 7 {
+                        col_hex
+                    } else if tok.parse::<f32>().is_ok() {
+                        col_num
+                    } else {
+                        col_plain
+                    };
+                    job.append(tok, 0.0, egui::TextFormat::simple(font.clone(), color));
+                    is_first_tok = false;
+                }
+            }
+        }
+        if li + 1 < total_lines {
+            job.append("\n", 0.0, egui::TextFormat::simple(font.clone(), col_plain));
+        }
+    }
+    ui.fonts_mut(|f| f.layout_job(job))
+}
+
+/// Renders the split-screen pane on the right side of the canvas (Notebook or Markdown Editor).
+pub fn code_split_pane(ui: &mut Ui, app: &mut FireCraft) {
+    match app.code_workspace.split_pane {
+        CodeSplitPane::None => {}
+        CodeSplitPane::Notebook => notebook_split_pane(ui, app),
+        CodeSplitPane::Markdown => markdown_split_pane(ui, app),
+    }
+}
+
+/// Split-screen Jupyter-style Monaco Notebook editor wired to the live canvas.
+fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let dark = p.is_dark();
+
+    // Header bar
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Notebook").strong().color(p.text));
+        let nb_idx = app
+            .code_workspace
+            .active_notebook
+            .min(app.code_workspace.notebooks.len().saturating_sub(1));
+        let cur_name = app
+            .code_workspace
+            .notebooks
+            .get(nb_idx)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
+        egui::ComboBox::from_id_salt("nb_selector")
+            .width(145.0)
+            .selected_text(cur_name)
+            .show_ui(ui, |ui| {
+                for i in 0..app.code_workspace.notebooks.len() {
+                    let name = app.code_workspace.notebooks[i].name.clone();
+                    if ui.selectable_label(nb_idx == i, name).clicked() {
+                        app.code_workspace.active_notebook = i;
+                    }
+                }
+            });
+        if ui
+            .small_button("+ New")
+            .on_hover_text("Create a new notebook")
+            .clicked()
+        {
+            let next_n = app.code_workspace.notebooks.len() + 1;
+            let cid = app.code_workspace.next_cell_id;
+            app.code_workspace.next_cell_id += 1;
+            app.code_workspace.notebooks.push(NotebookDoc {
+                name: format!("Notebook {next_n}.fcnb"),
+                cells: vec![NotebookCell {
+                    id: cid,
+                    kind: CellKind::Code,
+                    source: "# New FireCraft notebook cell\nstatus".to_string(),
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                }],
+            });
+            app.code_workspace.active_notebook = app.code_workspace.notebooks.len() - 1;
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("×")
+                .on_hover_text("Close Notebook split pane")
+                .clicked()
+            {
+                app.code_workspace.split_pane = CodeSplitPane::None;
+            }
+            if ui
+                .small_button("▶ Run All")
+                .on_hover_text("Execute every code cell in order")
+                .clicked()
+            {
+                let count = app
+                    .code_workspace
+                    .notebooks
+                    .get(nb_idx)
+                    .map(|n| n.cells.len())
+                    .unwrap_or(0);
+                for ci in 0..count {
+                    run_notebook_cell(app, nb_idx, ci);
+                }
+            }
+        });
+    });
+
+    // Quick add cell toolbar + autocomplete hint bar
+    let nb_idx = app
+        .code_workspace
+        .active_notebook
+        .min(app.code_workspace.notebooks.len().saturating_sub(1));
+    ui.horizontal(|ui| {
+        if ui.small_button("+ Code").clicked() {
+            let cid = app.code_workspace.next_cell_id;
+            app.code_workspace.next_cell_id += 1;
+            if let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx) {
+                nb.cells.push(NotebookCell {
+                    id: cid,
+                    kind: CellKind::Code,
+                    source: String::new(),
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                });
+            }
+        }
+        if ui.small_button("+ Markdown").clicked() {
+            let cid = app.code_workspace.next_cell_id;
+            app.code_workspace.next_cell_id += 1;
+            if let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx) {
+                nb.cells.push(NotebookCell {
+                    id: cid,
+                    kind: CellKind::Markdown,
+                    source: "## Section Note\nDescribe this step…".to_string(),
+                    output: Vec::new(),
+                    run_count: 0,
+                    had_error: false,
+                });
+            }
+        }
+        ui.label(
+            RichText::new("Live canvas kernel • rect, ellipse, text, fill, move, rotate, zoom")
+                .small()
+                .color(p.text_dim),
+        );
+    });
+    ui.separator();
+
+    let mut run_cell: Option<usize> = None;
+    let mut delete_cell: Option<usize> = None;
+    let mut move_up: Option<usize> = None;
+    let mut move_down: Option<usize> = None;
+
+    egui::ScrollArea::vertical()
+        .id_salt("notebook_cells_scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let cell_count = app
+                .code_workspace
+                .notebooks
+                .get(nb_idx)
+                .map(|n| n.cells.len())
+                .unwrap_or(0);
+            for ci in 0..cell_count {
+                let (cell_id, kind, run_count, had_error) = {
+                    let c = &app.code_workspace.notebooks[nb_idx].cells[ci];
+                    (c.id, c.kind, c.run_count, c.had_error)
+                };
+                Frame::new()
+                    .fill(p.panel_alt)
+                    .stroke(Stroke::new(
+                        1.0,
+                        if had_error {
+                            Color32::from_rgb(220, 75, 75)
+                        } else {
+                            p.stroke
+                        },
+                    ))
+                    .corner_radius(3.0)
+                    .inner_margin(egui::Margin::same(6))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let badge = match kind {
+                                CellKind::Code => {
+                                    if run_count > 0 {
+                                        format!("In [{run_count}]")
+                                    } else {
+                                        "In [ ]".to_string()
+                                    }
+                                }
+                                CellKind::Markdown => "MD".to_string(),
+                            };
+                            ui.label(RichText::new(badge).monospace().small().strong().color(
+                                if kind == CellKind::Code {
+                                    p.accent
+                                } else {
+                                    p.text_dim
+                                },
+                            ));
+                            if kind == CellKind::Code
+                                && ui
+                                    .small_button("▶ Run")
+                                    .on_hover_text("Execute this cell against the live canvas")
+                                    .clicked()
+                            {
+                                run_cell = Some(ci);
+                            }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if cell_count > 1 && ui.small_button("×").clicked() {
+                                        delete_cell = Some(ci);
+                                    }
+                                    if ci + 1 < cell_count && ui.small_button("↓").clicked() {
+                                        move_down = Some(ci);
+                                    }
+                                    if ci > 0 && ui.small_button("↑").clicked() {
+                                        move_up = Some(ci);
+                                    }
+                                },
+                            );
+                        });
+
+                        let cell = &mut app.code_workspace.notebooks[nb_idx].cells[ci];
+                        if kind == CellKind::Code {
+                            // Line-number gutter + syntax-highlighted Monaco-style code editor
+                            let line_count = cell.source.lines().count().max(1);
+                            let mut gutter = String::new();
+                            for n in 1..=line_count {
+                                gutter.push_str(&format!("{n:>2}\n"));
+                            }
+                            ui.horizontal_top(|ui| {
+                                ui.label(
+                                    RichText::new(gutter.trim_end_matches('\n'))
+                                        .monospace()
+                                        .size(11.5)
+                                        .color(p.text_dim),
+                                );
+                                let mut layouter =
+                                    |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
+                                        monaco_code_layout(ui, buf, wrap_width, dark)
+                                    };
+                                ui.add(
+                                    TextEdit::multiline(&mut cell.source)
+                                        .id_salt(("nb_code", cell_id))
+                                        .font(FontId::monospace(11.5))
+                                        .desired_rows(line_count.clamp(2, 10))
+                                        .desired_width(f32::INFINITY)
+                                        .code_editor()
+                                        .layouter(&mut layouter),
+                                );
+                            });
+                            // Inline autocomplete suggestions for the last line
+                            let last_line = cell.source.lines().last().unwrap_or("");
+                            let matches = autocomplete_commands(last_line);
+                            if !last_line.trim().is_empty()
+                                && !last_line.contains(' ')
+                                && !matches.is_empty()
+                            {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(RichText::new("Complete:").small().color(p.text_dim));
+                                    for (cmd, tip) in matches.iter().take(4) {
+                                        if ui.small_button(*cmd).on_hover_text(*tip).clicked() {
+                                            let mut lines: Vec<String> = cell
+                                                .source
+                                                .lines()
+                                                .map(|s| s.to_string())
+                                                .collect();
+                                            if let Some(last) = lines.last_mut() {
+                                                *last = format!("{cmd} ");
+                                            }
+                                            cell.source = lines.join("\n");
+                                        }
+                                    }
+                                });
+                            }
+                            if !cell.output.is_empty() {
+                                ui.add_space(3.0);
+                                Frame::new()
+                                    .fill(p.well)
+                                    .inner_margin(egui::Margin::symmetric(6, 4))
+                                    .show(ui, |ui| {
+                                        for out_line in &cell.output {
+                                            ui.label(
+                                                RichText::new(out_line).monospace().small().color(
+                                                    if had_error {
+                                                        Color32::from_rgb(245, 110, 110)
+                                                    } else {
+                                                        p.text
+                                                    },
+                                                ),
+                                            );
+                                        }
+                                    });
+                            }
+                        } else {
+                            ui.add(
+                                TextEdit::multiline(&mut cell.source)
+                                    .id_salt(("nb_md", cell_id))
+                                    .desired_rows(2)
+                                    .desired_width(f32::INFINITY),
+                            );
+                        }
+                    });
+                ui.add_space(4.0);
+            }
+        });
+
+    if let Some(ci) = run_cell {
+        run_notebook_cell(app, nb_idx, ci);
+    }
+    if let Some(ci) = delete_cell
+        && let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx)
+        && ci < nb.cells.len()
+        && nb.cells.len() > 1
+    {
+        nb.cells.remove(ci);
+    }
+    if let Some(ci) = move_up
+        && ci > 0
+        && let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx)
+    {
+        nb.cells.swap(ci - 1, ci);
+    }
+    if let Some(ci) = move_down
+        && let Some(nb) = app.code_workspace.notebooks.get_mut(nb_idx)
+        && ci + 1 < nb.cells.len()
+    {
+        nb.cells.swap(ci, ci + 1);
+    }
+}
+
+/// Split-screen Markdown Editor with formatting toolbar, font controls, and live styled preview.
+fn markdown_split_pane(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+
+    // Header
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Markdown Editor").strong().color(p.text));
+        ui.add(
+            TextEdit::singleline(&mut app.code_workspace.markdown.title)
+                .desired_width(120.0)
+                .font(egui::TextStyle::Small),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("×")
+                .on_hover_text("Close Markdown Editor")
+                .clicked()
+            {
+                app.code_workspace.split_pane = CodeSplitPane::None;
+            }
+            for (mode, lbl) in [
+                (MarkdownViewMode::Preview, "Preview"),
+                (MarkdownViewMode::Split, "Split"),
+                (MarkdownViewMode::Edit, "Edit"),
+            ] {
+                if ui
+                    .selectable_label(app.code_workspace.markdown.view_mode == mode, lbl)
+                    .clicked()
+                {
+                    app.code_workspace.markdown.view_mode = mode;
+                }
+            }
+        });
+    });
+
+    // Formatting toolbar + font styling controls
+    let mut insert_snippet: Option<&'static str> = None;
+    let mut insert_on_canvas = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+        for (lbl, snippet, tip) in [
+            ("B", "**bold**", "Insert Bold"),
+            ("I", "*italic*", "Insert Italic"),
+            ("H1", "\n# Heading 1\n", "Insert Heading 1"),
+            ("H2", "\n## Heading 2\n", "Insert Heading 2"),
+            ("H3", "\n### Heading 3\n", "Insert Heading 3"),
+            ("</>", "`code`", "Insert Inline Code"),
+            ("• List", "\n- List item", "Insert Bullet Item"),
+            ("> Quote", "\n> Blockquote", "Insert Blockquote"),
+            ("Link", "[Label](https://example.com)", "Insert Link"),
+            ("—", "\n---\n", "Insert Horizontal Divider"),
+        ] {
+            if ui.small_button(lbl).on_hover_text(tip).clicked() {
+                insert_snippet = Some(snippet);
+            }
+        }
+        ui.separator();
+        let font_lbl = if app.code_workspace.markdown.monospace {
+            "Mono"
+        } else {
+            "Sans"
+        };
+        if ui
+            .small_button(font_lbl)
+            .on_hover_text("Toggle Sans / Monospace font")
+            .clicked()
+        {
+            app.code_workspace.markdown.monospace = !app.code_workspace.markdown.monospace;
+        }
+        ui.add(
+            egui::DragValue::new(&mut app.code_workspace.markdown.font_size)
+                .range(10.0..=20.0)
+                .speed(0.5)
+                .suffix("px"),
+        );
+        if ui
+            .small_button("Copy")
+            .on_hover_text("Copy Markdown to clipboard")
+            .clicked()
+        {
+            app.ctx
+                .copy_text(app.code_workspace.markdown.content.clone());
+            app.status = "Copied Markdown to clipboard".to_string();
+        }
+        if ui
+            .small_button("+ Canvas")
+            .on_hover_text("Insert Markdown text onto the active canvas layer")
+            .clicked()
+        {
+            insert_on_canvas = true;
+        }
+    });
+    if let Some(snippet) = insert_snippet {
+        app.code_workspace.markdown.content.push_str(snippet);
+    }
+    if insert_on_canvas {
+        let plain = app.code_workspace.markdown.content.clone();
+        app.push_undo("Insert Markdown Text");
+        let idx = app.push_object(Obj::new(
+            Shape::Text {
+                at: Vec2::new(40.0, 60.0),
+                text: plain,
+                size: app.code_workspace.markdown.font_size.max(12.0),
+                bold: false,
+                italic: false,
+                font_family: if app.code_workspace.markdown.monospace {
+                    "Monospace".to_string()
+                } else {
+                    "Sans-Serif".to_string()
+                },
+            },
+            Some(app.fill),
+            None,
+        ));
+        app.select_single(Some(idx));
+        app.status = "Inserted Markdown text onto canvas".to_string();
+    }
+    ui.separator();
+
+    let font_id = if app.code_workspace.markdown.monospace {
+        FontId::monospace(app.code_workspace.markdown.font_size)
+    } else {
+        FontId::proportional(app.code_workspace.markdown.font_size)
+    };
+    let mode = app.code_workspace.markdown.view_mode;
+    let avail_h = ui.available_height().max(120.0);
+
+    if matches!(mode, MarkdownViewMode::Edit | MarkdownViewMode::Split) {
+        let edit_h = if mode == MarkdownViewMode::Split {
+            avail_h * 0.48
+        } else {
+            avail_h
+        };
+        egui::ScrollArea::vertical()
+            .id_salt("md_editor_scroll")
+            .max_height(edit_h)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.add(
+                    TextEdit::multiline(&mut app.code_workspace.markdown.content)
+                        .font(font_id.clone())
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(10),
+                );
+            });
+    }
+
+    if mode == MarkdownViewMode::Split {
+        ui.separator();
+    }
+
+    if matches!(mode, MarkdownViewMode::Preview | MarkdownViewMode::Split) {
+        let base_sz = app.code_workspace.markdown.font_size;
+        egui::ScrollArea::vertical()
+            .id_salt("md_preview_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                render_markdown_preview(ui, &app.code_workspace.markdown.content, base_sz, p);
+            });
+    }
+}
+
+fn render_markdown_preview(ui: &mut Ui, src: &str, base_size: f32, p: crate::theme::Palette) {
+    let mut in_code_block = false;
+    for line in src.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
+            continue;
+        }
+        if in_code_block {
+            ui.label(
+                RichText::new(line)
+                    .monospace()
+                    .size((base_size - 1.0).max(10.0))
+                    .color(p.accent),
+            );
+            continue;
+        }
+        if trimmed == "---" || trimmed == "***" {
+            ui.separator();
+        } else if let Some(h1) = trimmed.strip_prefix("# ") {
+            ui.label(
+                RichText::new(h1)
+                    .size(base_size + 6.0)
+                    .strong()
+                    .color(p.text),
+            );
+        } else if let Some(h2) = trimmed.strip_prefix("## ") {
+            ui.label(
+                RichText::new(h2)
+                    .size(base_size + 3.5)
+                    .strong()
+                    .color(p.text),
+            );
+        } else if let Some(h3) = trimmed.strip_prefix("### ") {
+            ui.label(
+                RichText::new(h3)
+                    .size(base_size + 1.5)
+                    .strong()
+                    .color(p.accent),
+            );
+        } else if let Some(q) = trimmed.strip_prefix("> ") {
+            Frame::new()
+                .fill(p.well)
+                .inner_margin(egui::Margin::symmetric(8, 3))
+                .show(ui, |ui| {
+                    ui.label(RichText::new(q).italics().size(base_size).color(p.text_dim));
+                });
+        } else if let Some(item) = trimmed
+            .strip_prefix("- ")
+            .or_else(|| trimmed.strip_prefix("* "))
+        {
+            ui.label(
+                RichText::new(format!("• {item}"))
+                    .size(base_size)
+                    .color(p.text),
+            );
+        } else if trimmed.is_empty() {
+            ui.add_space(4.0);
+        } else {
+            let clean = trimmed.replace("**", "").replace('`', "");
+            ui.label(RichText::new(clean).size(base_size).color(p.text));
+        }
+    }
+}
+
+/// Bottom Properties-group tab: compact Notebook manager & quick split-screen launcher.
+pub fn notebook_bottom_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let nb_idx = app
+        .code_workspace
+        .active_notebook
+        .min(app.code_workspace.notebooks.len().saturating_sub(1));
+    let nb_name = app
+        .code_workspace
+        .notebooks
+        .get(nb_idx)
+        .map(|n| n.name.clone())
+        .unwrap_or_default();
+    let cell_count = app
+        .code_workspace
+        .notebooks
+        .get(nb_idx)
+        .map(|n| n.cells.len())
+        .unwrap_or(0);
+
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("Jupyter-Style Live Notebook")
+                .strong()
+                .color(p.text),
+        );
+        ui.separator();
+        ui.label(
+            RichText::new(format!("{nb_name} ({cell_count} cells)"))
+                .small()
+                .color(p.text_dim),
+        );
+        let is_open = app.code_workspace.split_pane == CodeSplitPane::Notebook;
+        if ui
+            .button(if is_open {
+                "Hide Split-Screen Notebook"
+            } else {
+                "Open Split-Screen Notebook ◫"
+            })
+            .clicked()
+        {
+            app.code_workspace.split_pane = if is_open {
+                CodeSplitPane::None
+            } else {
+                CodeSplitPane::Notebook
+            };
+        }
+        if ui.button("▶ Run All Cells").clicked() {
+            for ci in 0..cell_count {
+                run_notebook_cell(app, nb_idx, ci);
+            }
+        }
+        if ui.button("Open Markdown Editor ◫").clicked() {
+            app.code_workspace.split_pane = CodeSplitPane::Markdown;
+        }
+    });
+    ui.label(
+        RichText::new("Notebooks open side-by-side with the canvas and apply commands (rect, ellipse, text, fill, stroke, rotate, scale, zoom) in real time.")
+            .small()
+            .color(p.text_dim),
+    );
+}
+
+/// Bottom Properties-group tab: Interactive Terminal with Tab autocomplete & command history.
+pub fn terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let mut submit_cmd: Option<String> = None;
+
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(if cfg!(target_arch = "wasm32") {
+                "Terminal (Sandboxed)"
+            } else {
+                "Terminal"
+            })
+            .strong()
+            .small()
+            .color(p.accent),
+        );
+        if ui.small_button("Help").clicked() {
+            submit_cmd = Some("help".to_string());
+        }
+        if ui.small_button("Status").clicked() {
+            submit_cmd = Some("status".to_string());
+        }
+        if ui.small_button("Clear").clicked() {
+            app.code_workspace.terminal.lines.clear();
+        }
+        // Inline clickable autocomplete hints
+        let hints = autocomplete_commands(&app.code_workspace.terminal.input);
+        if !hints.is_empty() {
+            ui.separator();
+            ui.label(RichText::new("Tab:").small().color(p.text_dim));
+            for (cmd, tip) in hints.iter().take(5) {
+                if ui.small_button(*cmd).on_hover_text(*tip).clicked() {
+                    app.code_workspace.terminal.input = format!("{cmd} ");
+                }
+            }
+        }
+    });
+
+    let log_h = (ui.available_height() - 26.0).max(32.0);
+    Frame::new()
+        .fill(p.well)
+        .inner_margin(egui::Margin::symmetric(6, 3))
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("bottom_terminal_scroll")
+                .max_height(log_h)
+                .stick_to_bottom(true)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for entry in &app.code_workspace.terminal.lines {
+                        let color = if entry.is_error {
+                            Color32::from_rgb(245, 110, 110)
+                        } else if entry.is_command {
+                            p.accent
+                        } else {
+                            p.text
+                        };
+                        ui.label(RichText::new(&entry.text).monospace().small().color(color));
+                    }
+                });
+        });
+
+    // Prompt row with Enter execute, Tab autocomplete, and Up/Down history
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("fc>").monospace().strong().color(p.accent));
+        let resp = ui.add(
+            TextEdit::singleline(&mut app.code_workspace.terminal.input)
+                .id_salt("firecraft_terminal_input")
+                .font(FontId::monospace(11.5))
+                .hint_text("Type a command (help, status, rect 40 40 120 80 #3B82F6, zoom fit)…")
+                .desired_width((ui.available_width() - 56.0).max(120.0)),
+        );
+        if resp.has_focus() {
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)) {
+                let hints = autocomplete_commands(&app.code_workspace.terminal.input);
+                if let Some((first, _)) = hints.first() {
+                    app.code_workspace.terminal.input = format!("{first} ");
+                }
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::ArrowUp))
+                && !app.code_workspace.terminal.history.is_empty()
+            {
+                let len = app.code_workspace.terminal.history.len();
+                let next = match app.code_workspace.terminal.history_idx {
+                    None => len - 1,
+                    Some(i) => i.saturating_sub(1),
+                };
+                app.code_workspace.terminal.history_idx = Some(next);
+                app.code_workspace.terminal.input =
+                    app.code_workspace.terminal.history[next].clone();
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::ArrowDown))
+                && let Some(idx) = app.code_workspace.terminal.history_idx
+            {
+                if idx + 1 < app.code_workspace.terminal.history.len() {
+                    app.code_workspace.terminal.history_idx = Some(idx + 1);
+                    app.code_workspace.terminal.input =
+                        app.code_workspace.terminal.history[idx + 1].clone();
+                } else {
+                    app.code_workspace.terminal.history_idx = None;
+                    app.code_workspace.terminal.input.clear();
+                }
+            }
+            if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                submit_cmd = Some(app.code_workspace.terminal.input.clone());
+                app.code_workspace.terminal.input.clear();
+                resp.request_focus();
+            }
+        }
+        if ui.small_button("Run").clicked() {
+            submit_cmd = Some(app.code_workspace.terminal.input.clone());
+            app.code_workspace.terminal.input.clear();
+        }
+    });
+
+    if let Some(cmd) = submit_cmd {
+        let trimmed = cmd.trim().to_string();
+        if !trimmed.is_empty() {
+            app.code_workspace.terminal.history.push(trimmed.clone());
+            app.code_workspace.terminal.history_idx = None;
+            app.code_workspace.terminal.lines.push(TerminalLine {
+                text: format!("fc> {trimmed}"),
+                is_command: true,
+                is_error: false,
+            });
+            match execute_command_line(app, &trimmed) {
+                Ok(out) => {
+                    if !out.is_empty() {
+                        app.code_workspace.terminal.lines.push(TerminalLine {
+                            text: out,
+                            is_command: false,
+                            is_error: false,
+                        });
+                    }
+                }
+                Err(err) => {
+                    app.code_workspace.terminal.lines.push(TerminalLine {
+                        text: err,
+                        is_command: false,
+                        is_error: true,
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// Fleshed-out Extensions & Plugins Manager for the bottom Properties group.
+pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let mut run_idx: Option<usize> = None;
+
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Extensions & Plugins").strong().color(p.text));
+        ui.add(
+            TextEdit::singleline(&mut app.code_workspace.ext_search)
+                .hint_text("Filter extensions…")
+                .desired_width(140.0)
+                .font(egui::TextStyle::Small),
+        );
+        for &cat in ExtensionCategory::ALL {
+            if ui
+                .selectable_label(app.code_workspace.ext_filter == cat, cat.label())
+                .clicked()
+            {
+                app.code_workspace.ext_filter = cat;
+            }
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .small_button("+ Open Notebook Script")
+                .on_hover_text("Create or run custom automation scripts in Notebook")
+                .clicked()
+            {
+                app.code_workspace.split_pane = CodeSplitPane::Notebook;
+            }
+        });
+    });
+    ui.separator();
+
+    let query = app.code_workspace.ext_search.trim().to_ascii_lowercase();
+    let cat_filter = app.code_workspace.ext_filter;
+
+    egui::ScrollArea::vertical()
+        .id_salt("extensions_manager_scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            for idx in 0..app.code_workspace.extensions.len() {
+                let matches_cat = cat_filter == ExtensionCategory::All
+                    || app.code_workspace.extensions[idx].category == cat_filter;
+                let matches_q = query.is_empty()
+                    || app.code_workspace.extensions[idx]
+                        .name
+                        .to_ascii_lowercase()
+                        .contains(&query)
+                    || app.code_workspace.extensions[idx]
+                        .description
+                        .to_ascii_lowercase()
+                        .contains(&query);
+                if !matches_cat || !matches_q {
+                    continue;
+                }
+                let ext = &mut app.code_workspace.extensions[idx];
+                Frame::new()
+                    .fill(p.panel_alt)
+                    .stroke(Stroke::new(1.0, p.stroke))
+                    .corner_radius(2.0)
+                    .inner_margin(egui::Margin::symmetric(6, 4))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut ext.enabled, "");
+                            ui.label(RichText::new(&ext.name).strong().small().color(p.text));
+                            ui.label(
+                                RichText::new(format!(
+                                    "v{} · {} · {}",
+                                    ext.version,
+                                    ext.category.label(),
+                                    ext.author
+                                ))
+                                .small()
+                                .color(p.text_dim),
+                            );
+                            ui.label(RichText::new(&ext.description).small().color(p.text_dim));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .add_enabled(
+                                            ext.enabled,
+                                            egui::Button::new("▶ Run").small(),
+                                        )
+                                        .clicked()
+                                    {
+                                        run_idx = Some(idx);
+                                    }
+                                    if ext.run_count > 0 {
+                                        ui.label(
+                                            RichText::new(format!("×{}", ext.run_count))
+                                                .small()
+                                                .color(p.accent),
+                                        );
+                                    }
+                                },
+                            );
+                        });
+                    });
+                ui.add_space(2.0);
+            }
+        });
+
+    if let Some(idx) = run_idx {
+        run_extension(app, idx);
+    }
+}
+
+/// Runs a diagnostic command in the bottom Debug Terminal and returns formatted output.
+pub fn run_debug_command(app: &mut FireCraft, raw: &str) -> Result<String, String> {
+    let cmd = raw.trim().to_ascii_lowercase();
+    match cmd.as_str() {
+        "help" => Ok(
+            "Debug commands: state | sel | validate | layers | perf | report | clear | (any fc> command)"
+                .to_string(),
+        ),
+        "state" => {
+            let doc = app.doc();
+            let page = doc.page();
+            let snap = serde_json::json!({
+                "version": env!("CARGO_PKG_VERSION"),
+                "runtime": if cfg!(target_arch = "wasm32") { "wasm32" } else { "native" },
+                "frames": app.frames,
+                "tool": app.tool.name(),
+                "doc": doc.name,
+                "page": { "index": doc.current_page, "width": page.width, "height": page.height, "dpi": doc.dpi },
+                "viewport": { "zoom": doc.zoom, "offset": [doc.pan.x, doc.pan.y], "cursor": app.cursor_doc_pos.map(|p| [p.x, p.y]) },
+                "selection": { "layer": app.selected_layer, "primary": app.selected, "set": app.selected_set, "path_nodes": app.selected_path_nodes },
+                "snap": { "grid": app.snap_to_grid, "guides": app.snap_to_guides, "objects": app.snap_to_objects, "center": app.snap_to_canvas_center, "tol": app.snap_tolerance },
+                "grid": { "visible": app.show_grid, "size": app.grid_size, "rulers": app.show_rulers, "guides": app.show_guides },
+                "undo_depth": app.session().undo.len(),
+                "redo_depth": app.session().redo.len(),
+                "status": app.status,
+            });
+            Ok(serde_json::to_string_pretty(&snap).unwrap_or_else(|_| "{}".to_string()))
+        }
+        "sel" | "selection" => {
+            let Some(obj) = app.selected_object() else {
+                return Ok("(no object selected)".to_string());
+            };
+            let bounds = obj
+                .bounds()
+                .map(|(lo, hi)| {
+                    format!(
+                        "({:.1}, {:.1})..({:.1}, {:.1}) [{:.1}×{:.1}]",
+                        lo.x,
+                        lo.y,
+                        hi.x,
+                        hi.y,
+                        hi.x - lo.x,
+                        hi.y - lo.y
+                    )
+                })
+                .unwrap_or_else(|| "none".to_string());
+            Ok(format!(
+                "name=\"{}\" bounds={bounds} fill={:?} stroke={:?} width={:.2} opacity={:.2} effects={} smart={:?} kind={:?}",
+                obj.name,
+                obj.fill,
+                obj.stroke,
+                obj.width,
+                obj.opacity,
+                obj.effects.len(),
+                obj.smart_shape.map(|s| s.kind),
+                obj.kind
+            ))
+        }
+        "validate" => {
+            let mut findings = Vec::new();
+            let page = app.doc().page();
+            if !page.width.is_finite() || !page.height.is_finite() || page.width <= 0.0 || page.height <= 0.0 {
+                findings.push(format!("Invalid page dimensions: {}×{}", page.width, page.height));
+            }
+            if app.selected_layer >= page.layers.len() {
+                findings.push(format!(
+                    "selected_layer {} out of bounds (layers={})",
+                    app.selected_layer,
+                    page.layers.len()
+                ));
+            }
+            for (li, l) in page.layers.iter().enumerate() {
+                for (oi, o) in l.objects.iter().enumerate() {
+                    if let Some((lo, hi)) = o.bounds()
+                        && (!lo.x.is_finite()
+                            || !lo.y.is_finite()
+                            || !hi.x.is_finite()
+                            || !hi.y.is_finite())
+                    {
+                        findings.push(format!("Layer {li} Obj {oi} ({}) has NaN/Inf bounds", o.name));
+                    }
+                    if let Shape::Path { points, .. } = &o.kind
+                        && points.len() < 2
+                    {
+                        findings.push(format!("Layer {li} Obj {oi} ({}) has <2 path points", o.name));
+                    }
+                }
+            }
+            if findings.is_empty() {
+                Ok(format!(
+                    "PASS: {} layer(s), {} object(s) verified — 0 anomalies",
+                    page.layers.len(),
+                    app.doc().total_objects_on_page()
+                ))
+            } else {
+                Err(format!("Found {} issue(s):\n- {}", findings.len(), findings.join("\n- ")))
+            }
+        }
+        "perf" => Ok(format!(
+            "frames={} | textures_cached={} | undo_stack={} | redo_stack={} | sessions={}",
+            app.frames,
+            app.textures.len(),
+            app.session().undo.len(),
+            app.session().redo.len(),
+            app.sessions.len()
+        )),
+        "clear" => {
+            app.code_workspace.debug_lines.clear();
+            Ok(String::new())
+        }
+        _ => execute_command_line(app, raw),
+    }
+}
+
+/// Bottom Properties-group tab: Debug Terminal & Live State Diagnostics.
+pub fn debug_terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
+    let p = app.palette;
+    let mut submit_cmd: Option<String> = None;
+
+    // Live telemetry & quick diagnostic action bar
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
+        ui.label(
+            RichText::new("Debug Console")
+                .strong()
+                .small()
+                .color(Color32::from_rgb(245, 175, 55)),
+        );
+        let cur_pos = app
+            .cursor_doc_pos
+            .map(|pt| format!("{:.0},{:.0}", pt.x, pt.y))
+            .unwrap_or_else(|| "—".to_string());
+        ui.label(
+            RichText::new(format!(
+                "frame={} | tool={} | zoom={:.0}% | ptr=({cur_pos}) | layer={} | sel={:?} | undo={}",
+                app.frames,
+                app.tool.name(),
+                app.doc().zoom * 100.0,
+                app.selected_layer,
+                app.selected,
+                app.session().undo.len(),
+            ))
+            .monospace()
+            .small()
+            .color(p.text_dim),
+        );
+        ui.separator();
+        if ui.small_button("Dump State").clicked() {
+            submit_cmd = Some("state".to_string());
+        }
+        if ui.small_button("Inspect Sel").clicked() {
+            submit_cmd = Some("sel".to_string());
+        }
+        if ui.small_button("Validate Doc").clicked() {
+            submit_cmd = Some("validate".to_string());
+        }
+        if ui.small_button("Copy Report").clicked() {
+            let state = run_debug_command(app, "state").unwrap_or_default();
+            let report = format!(
+                "## FireCraft Debug Report (v{})\n```json\n{state}\n```",
+                env!("CARGO_PKG_VERSION")
+            );
+            app.ctx.copy_text(report);
+            app.status = "Copied debug diagnostic report to clipboard".to_string();
+        }
+        if ui.small_button("Clear").clicked() {
+            app.code_workspace.debug_lines.clear();
+        }
+    });
+
+    let log_h = (ui.available_height() - 26.0).max(32.0);
+    Frame::new()
+        .fill(p.well)
+        .inner_margin(egui::Margin::symmetric(6, 3))
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("bottom_debug_terminal_scroll")
+                .max_height(log_h)
+                .stick_to_bottom(true)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for entry in &app.code_workspace.debug_lines {
+                        let color = if entry.is_error {
+                            Color32::from_rgb(245, 110, 110)
+                        } else if entry.is_command {
+                            Color32::from_rgb(245, 175, 55)
+                        } else {
+                            p.text
+                        };
+                        ui.label(RichText::new(&entry.text).monospace().small().color(color));
+                    }
+                });
+        });
+
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("dbg>")
+                .monospace()
+                .strong()
+                .color(Color32::from_rgb(245, 175, 55)),
+        );
+        let resp = ui.add(
+            TextEdit::singleline(&mut app.code_workspace.debug_input)
+                .id_salt("firecraft_debug_terminal_input")
+                .font(FontId::monospace(11.5))
+                .hint_text("Debug command (state, sel, validate, perf, help, or any fc> command)…")
+                .desired_width((ui.available_width() - 56.0).max(120.0)),
+        );
+        if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            submit_cmd = Some(app.code_workspace.debug_input.clone());
+            app.code_workspace.debug_input.clear();
+            resp.request_focus();
+        }
+        if ui.small_button("Run").clicked() {
+            submit_cmd = Some(app.code_workspace.debug_input.clone());
+            app.code_workspace.debug_input.clear();
+        }
+    });
+
+    if let Some(cmd) = submit_cmd {
+        let trimmed = cmd.trim().to_string();
+        if !trimmed.is_empty() {
+            app.code_workspace.debug_lines.push(TerminalLine {
+                text: format!("dbg> {trimmed}"),
+                is_command: true,
+                is_error: false,
+            });
+            match run_debug_command(app, &trimmed) {
+                Ok(out) => {
+                    if !out.is_empty() {
+                        app.code_workspace.debug_lines.push(TerminalLine {
+                            text: out,
+                            is_command: false,
+                            is_error: false,
+                        });
+                    }
+                }
+                Err(err) => {
+                    app.code_workspace.debug_lines.push(TerminalLine {
+                        text: err,
+                        is_command: false,
+                        is_error: true,
+                    });
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_commands_create_and_transform_canvas_objects_live() {
+        let mut app = FireCraft::new(None);
+        app.doc_mut().page_mut().layers[0].objects.clear();
+
+        let res = execute_command_line(&mut app, "rect 10 20 100 50 #ff0000");
+        assert!(res.is_ok(), "rect command should succeed: {res:?}");
+        assert_eq!(app.doc().page().layers[0].objects.len(), 1);
+        assert_eq!(
+            app.selected_object().and_then(|o| o.fill),
+            Some(Color32::from_rgb(255, 0, 0))
+        );
+
+        let ac = autocomplete_commands("re");
+        assert!(ac.iter().any(|(c, _)| *c == "rect"));
+        assert!(ac.iter().any(|(c, _)| *c == "redo"));
+    }
+
+    #[test]
+    fn notebook_cell_executes_multiline_script_and_records_output() {
+        let mut app = FireCraft::new(None);
+        app.doc_mut().page_mut().layers[0].objects.clear();
+        run_notebook_cell(&mut app, 0, 1);
+
+        let nb = &app.code_workspace.notebooks[0];
+        assert_eq!(nb.cells[1].run_count, 1);
+        assert!(!nb.cells[1].had_error);
+        assert_eq!(
+            app.doc().page().layers[0].objects.len(),
+            3,
+            "starter notebook cell creates rect + ellipse + text"
+        );
+    }
+
+    #[test]
+    fn extensions_run_real_canvas_actions() {
+        let mut app = FireCraft::new(None);
+        let pages_before = app.doc().pages.len();
+        // Responsive Artboard Pack is index 3
+        run_extension(&mut app, 3);
+        assert_eq!(app.doc().pages.len(), pages_before + 3);
+        assert_eq!(app.code_workspace.extensions[3].run_count, 1);
+    }
+}

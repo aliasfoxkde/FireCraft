@@ -542,3 +542,102 @@ fn closing_floated_document_does_not_overwrite_the_next_document() {
     assert_eq!(harness.app.active_session, 0);
     assert!(harness.app.floating_doc_tabs.is_empty());
 }
+
+#[test]
+fn key_v_then_delayed_external_text_replaces_premature_internal_paste() {
+    let mut harness = Harness::new();
+    harness.app.select_all();
+    harness.app.copy_selected();
+    let before = harness.app.doc().total_objects_on_page();
+
+    // Frame 1: Key::V fires immediately before the async browser clipboard resolves.
+    harness.frame_at(
+        1360.0,
+        860.0,
+        10.0,
+        vec![
+            egui::Event::ModifiersChanged(Modifiers::CTRL),
+            egui::Event::Key {
+                key: Key::V,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::CTRL,
+            },
+        ],
+    );
+    // Frame 2: 50ms later, external clipboard text arrives via Event::Paste.
+    harness.frame_at(
+        1360.0,
+        860.0,
+        10.05,
+        vec![egui::Event::Paste("External Clipboard Text".to_string())],
+    );
+
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        before + 1,
+        "external Event::Paste must replace the premature internal paste instead of being dropped"
+    );
+    let pasted = harness.app.selected_object().expect("pasted text selected");
+    assert!(matches!(
+        &pasted.kind,
+        Shape::Text { text, .. } if text == "External Clipboard Text"
+    ));
+}
+
+#[test]
+fn rapid_consecutive_ctrl_v_pastes_twice() {
+    let mut harness = Harness::new();
+    harness.app.select_all();
+    harness.app.copy_selected();
+    let copied = harness.app.clipboard_set.len();
+    let before = harness.app.doc().total_objects_on_page();
+    assert!(copied > 0);
+
+    for t in [10.0, 10.2] {
+        harness.frame_at(
+            1360.0,
+            860.0,
+            t,
+            vec![
+                egui::Event::ModifiersChanged(Modifiers::CTRL),
+                egui::Event::Key {
+                    key: Key::V,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: Modifiers::CTRL,
+                },
+            ],
+        );
+    }
+
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        before + copied * 2,
+        "two deliberate Ctrl+V presses within 0.2s must paste twice"
+    );
+}
+
+#[test]
+fn pasting_svg_markup_imports_vector_shapes_instead_of_text() {
+    let mut harness = Harness::new();
+    let before = harness.app.doc().total_objects_on_page();
+    let svg = r##"<svg width="80" height="60"><rect x="4" y="5" width="30" height="20" fill="#E8A33D"/></svg>"##;
+    harness.app.paste_with_text(Some(svg));
+
+    assert!(
+        harness.app.doc().total_objects_on_page() > before,
+        "SVG paste should add vector object(s)"
+    );
+    let has_raw_svg_text = harness.app.doc().page().layers.iter().any(|l| {
+        l.objects
+            .iter()
+            .any(|o| matches!(&o.kind, Shape::Text { text, .. } if text.contains("<svg")))
+    });
+    assert!(
+        !has_raw_svg_text,
+        "SVG paste must import real vector shapes, not a raw Text object"
+    );
+}

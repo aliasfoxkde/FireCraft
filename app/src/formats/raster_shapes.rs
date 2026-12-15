@@ -50,6 +50,57 @@ pub(super) fn fill_simple_polygon(
     }
 }
 
+/// Fill a closed polygon with zero or more interior hole contours using even-odd scanlines.
+pub(super) fn fill_polygon_with_holes(
+    img: &mut image::RgbaImage,
+    exterior: &[Vec2],
+    holes: &[Vec<Vec2>],
+    mut color_at: impl FnMut(i32, i32) -> image::Rgba<u8>,
+) {
+    if crate::geometry::triangulate_polygon_with_holes(exterior, holes).is_none() {
+        return;
+    }
+    let min_y = exterior
+        .iter()
+        .map(|point| point.y)
+        .fold(f32::INFINITY, f32::min);
+    let max_y = exterior
+        .iter()
+        .map(|point| point.y)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let first_y = ((min_y - 0.5).ceil() as i32).max(0);
+    let end_y = ((max_y - 0.5).ceil() as i32).min(img.height() as i32);
+    let mut intersections = Vec::with_capacity(exterior.len() + holes.len() * 8);
+
+    for y in first_y..end_y {
+        let scan_y = y as f32 + 0.5;
+        intersections.clear();
+        for ring in std::iter::once(exterior).chain(holes.iter().map(Vec::as_slice)) {
+            if ring.len() < 3 {
+                continue;
+            }
+            for index in 0..ring.len() {
+                let a = ring[index];
+                let b = ring[(index + 1) % ring.len()];
+                if (a.y <= scan_y && b.y > scan_y) || (b.y <= scan_y && a.y > scan_y) {
+                    intersections.push(a.x + (scan_y - a.y) * (b.x - a.x) / (b.y - a.y));
+                }
+            }
+        }
+        intersections.sort_by(f32::total_cmp);
+
+        for span in intersections.as_chunks::<2>().0 {
+            let first_x = ((span[0] - 0.5).ceil() as i32).max(0);
+            let end_x = ((span[1] - 0.5).ceil() as i32).min(img.width() as i32);
+            for x in first_x..end_x {
+                let source = color_at(x, y);
+                let old = img.get_pixel(x as u32, y as u32);
+                img.put_pixel(x as u32, y as u32, super::blend(*old, source));
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::rasterize;

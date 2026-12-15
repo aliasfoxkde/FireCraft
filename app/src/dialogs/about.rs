@@ -6,6 +6,11 @@ pub fn update_dialog(app: &mut FireCraft) {
     if !app.show_update_dialog {
         return;
     }
+    app.poll_pwa_update_result();
+    if app.update_status.starts_with("Checking ") {
+        app.ctx
+            .request_repaint_after(std::time::Duration::from_millis(250));
+    }
     let mut open = app.show_update_dialog;
     let mut close_now = false;
     let p = app.palette;
@@ -21,7 +26,7 @@ pub fn update_dialog(app: &mut FireCraft) {
                 ui,
                 p,
                 "Check for Updates",
-                "FireCraft can check GitHub Releases for a newer build.",
+                "FireCraft checks GitHub Releases and refreshes the PWA service worker.",
             );
             ui.label(
                 RichText::new(format!("FireCraft v{}", crate::product_copy::display_version()))
@@ -41,6 +46,13 @@ pub fn update_dialog(app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 if primary_button(ui, p, "Check Now") {
                     app.check_for_updates();
+                }
+                if ui
+                    .button("Update & Reload PWA")
+                    .on_hover_text("Clears cached PWA assets, refreshes service worker, and reloads the latest release")
+                    .clicked()
+                {
+                    app.apply_pwa_update();
                 }
                 if ui.button("Open Releases Page").clicked() {
                     app.open_update_release_page();

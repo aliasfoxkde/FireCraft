@@ -512,6 +512,11 @@ impl FireCraft {
                     handle.incoming = transform(handle.incoming);
                     handle.outgoing = transform(handle.outgoing);
                 }
+                for hole in &mut obj.path_holes {
+                    for point in hole.iter_mut() {
+                        *point = centre + transform(*point - centre);
+                    }
+                }
             }
         });
         self.textures.clear();
@@ -591,6 +596,11 @@ impl FireCraft {
                     } else {
                         handle.incoming.y = -handle.incoming.y;
                         handle.outgoing.y = -handle.outgoing.y;
+                    }
+                }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        reflect_pt(p);
                     }
                 }
             }
@@ -750,6 +760,11 @@ impl FireCraft {
                     handle.incoming = Vec2::new(-handle.incoming.y, handle.incoming.x);
                     handle.outgoing = Vec2::new(-handle.outgoing.y, handle.outgoing.x);
                 }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        rotate(p);
+                    }
+                }
             }
             Shape::Text { at, .. }
             | Shape::Bitmap { at, .. }
@@ -768,6 +783,81 @@ impl FireCraft {
         });
         self.textures.clear();
         self.status = "Rotated 90°".to_string();
+    }
+
+    /// Rotates one object by an arbitrary `delta_rad` around `centre` (Y down).
+    /// Converts axis-aligned primitives (`Rect`, `Ellipse`) to closed `Path`s so
+    /// arbitrary-angle rotation preserves their outline cleanly.
+    pub(crate) fn rotate_obj_by_angle(obj: &mut Obj, centre: Vec2, delta_rad: f32) {
+        if delta_rad.abs() <= 1e-6 {
+            return;
+        }
+        let (sin_a, cos_a) = delta_rad.sin_cos();
+        let rot_pt = |p: &mut Vec2| {
+            let d = *p - centre;
+            *p = centre + Vec2::new(d.x * cos_a - d.y * sin_a, d.x * sin_a + d.y * cos_a);
+        };
+        let rot_vec = |v: Vec2| Vec2::new(v.x * cos_a - v.y * sin_a, v.x * sin_a + v.y * cos_a);
+
+        // Convert axis-aligned primitives to closed paths before arbitrary-angle rotation.
+        if matches!(obj.kind, Shape::Rect { .. } | Shape::Ellipse { .. }) {
+            let pts = Self::obj_to_polygon_points(obj);
+            if pts.len() >= 3 {
+                let handles = vec![crate::doc::PathHandles::default(); pts.len()];
+                obj.kind = Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles,
+                };
+                obj.smart_shape = None;
+            }
+        }
+
+        match &mut obj.kind {
+            Shape::Polygon {
+                center, angle_rad, ..
+            } => {
+                rot_pt(center);
+                *angle_rad += delta_rad;
+            }
+            Shape::Line { a, b } => {
+                rot_pt(a);
+                rot_pt(b);
+            }
+            Shape::Path {
+                points, handles, ..
+            } => {
+                for p in points.iter_mut() {
+                    rot_pt(p);
+                }
+                for h in handles.iter_mut() {
+                    h.incoming = rot_vec(h.incoming);
+                    h.outgoing = rot_vec(h.outgoing);
+                }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        rot_pt(p);
+                    }
+                }
+            }
+            Shape::Rect { min, max, .. }
+            | Shape::Gradient { min, max, .. }
+            | Shape::Slice { min, max, .. } => {
+                rot_pt(min);
+                rot_pt(max);
+            }
+            Shape::Ellipse { center, .. }
+            | Shape::Text { at: center, .. }
+            | Shape::Bitmap { at: center, .. }
+            | Shape::SymbolInstance { at: center, .. } => {
+                rot_pt(center);
+            }
+            Shape::Group { children } => {
+                for ch in children.iter_mut() {
+                    Self::rotate_obj_by_angle(ch, centre, delta_rad);
+                }
+            }
+        }
     }
 
     /// Rotates one object's geometry a quarter turn around `centre` in screen
@@ -824,6 +914,11 @@ impl FireCraft {
                 for handle in handles {
                     handle.incoming = rotate_vec(handle.incoming);
                     handle.outgoing = rotate_vec(handle.outgoing);
+                }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        rotate(p);
+                    }
                 }
             }
             Shape::Text { at, .. }

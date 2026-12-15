@@ -290,9 +290,66 @@ export function fc_write_clipboard_png(bytes) {
     return false;
   }
 }
+
+export function fc_read_browser_clipboard(on_payload) {
+  try {
+    if (!navigator.clipboard) return false;
+    const finish = (payload) => {
+      try { on_payload(payload); } catch (_) {}
+    };
+    const fallbackText = () => {
+      if (typeof navigator.clipboard.readText === 'function') {
+        navigator.clipboard.readText()
+          .then((txt) => finish(txt && txt.length > 0 ? txt : 'FIRECRAFT_CLIPBOARD'))
+          .catch(() => finish('FIRECRAFT_CLIPBOARD'));
+      } else {
+        finish('FIRECRAFT_CLIPBOARD');
+      }
+    };
+    if (typeof navigator.clipboard.read === 'function') {
+      navigator.clipboard.read().then(async (items) => {
+        for (const item of items) {
+          const imgType = item.types.find((t) => t.startsWith('image/') && t !== 'image/svg+xml');
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            const buf = new Uint8Array(await blob.arrayBuffer());
+            let bin = '';
+            const chunk = 0x8000;
+            for (let i = 0; i < buf.length; i += chunk) {
+              bin += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
+            }
+            finish('FIRECRAFT_IMAGE:' + btoa(bin));
+            return;
+          }
+          if (item.types.includes('image/svg+xml')) {
+            const blob = await item.getType('image/svg+xml');
+            finish(await blob.text());
+            return;
+          }
+          if (item.types.includes('text/plain')) {
+            const blob = await item.getType('text/plain');
+            const txt = await blob.text();
+            finish(txt && txt.length > 0 ? txt : 'FIRECRAFT_CLIPBOARD');
+            return;
+          }
+        }
+        finish('FIRECRAFT_CLIPBOARD');
+      }).catch(() => fallbackText());
+      return true;
+    }
+    if (typeof navigator.clipboard.readText === 'function') {
+      fallbackText();
+      return true;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
 ")]
 extern "C" {
     fn fc_write_clipboard_png(bytes: &[u8]) -> bool;
+    fn fc_read_browser_clipboard(on_payload: &js_sys::Function) -> bool;
 }
 
 /// Write an encoded PNG image to the browser's system clipboard so external apps (e.g. Fireworks)
@@ -300,6 +357,25 @@ extern "C" {
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn copy_browser_png(png_bytes: &[u8]) -> bool {
     fc_write_clipboard_png(png_bytes)
+}
+
+/// Asynchronously read the browser clipboard (image, SVG, or text) when the user invokes
+/// `Edit -> Paste`, toolbar Paste, or context-menu Paste on Web.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn request_browser_clipboard_read() -> bool {
+    use wasm_bindgen::{JsCast as _, closure::Closure};
+    let on_payload = Closure::once_into_js(move |payload: String| {
+        queue_browser_paste(payload);
+        WEB_EGUI_CONTEXT.with(|slot| {
+            if let Some(ctx) = slot.borrow().as_ref() {
+                ctx.request_repaint();
+            }
+        });
+    });
+    let Some(func) = on_payload.dyn_ref::<js_sys::Function>() else {
+        return false;
+    };
+    fc_read_browser_clipboard(func)
 }
 
 /// Open generated HTML in a new browser tab (or download on mobile if popups are blocked),
@@ -792,48 +868,66 @@ fn install_browser_image_paste(ctx: eframe::egui::Context) {
     };
     let on_paste = Closure::<dyn FnMut(web_sys::ClipboardEvent)>::new(
         move |event: web_sys::ClipboardEvent| {
-            let Some(items) = event.clipboard_data().map(|data| data.items()) else {
+            let Some(data) = event.clipboard_data() else {
                 return;
             };
+            let mut image_file: Option<web_sys::File> = None;
+            let items = data.items();
             for index in 0..items.length() {
                 let Some(item) = items.get(index) else {
                     continue;
                 };
-                if !item.type_().starts_with("image/") {
-                    continue;
-                }
-                let Ok(Some(file)) = item.get_as_file() else {
-                    continue;
-                };
-                event.prevent_default();
-                let Ok(reader) = web_sys::FileReader::new() else {
-                    continue;
-                };
-                let callback_ctx = ctx.clone();
-                let on_load = Closure::once_into_js(move |load_event: web_sys::Event| {
-                    let Some(reader) = load_event
-                        .target()
-                        .and_then(|target| target.dyn_into::<web_sys::FileReader>().ok())
-                    else {
-                        return;
-                    };
-                    let Ok(result) = reader.result() else {
-                        return;
-                    };
-                    let bytes = js_sys::Uint8Array::new(&result).to_vec();
-                    if bytes.is_empty() {
-                        return;
-                    }
-                    let payload =
-                        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
-                    queue_browser_paste(format!("FIRECRAFT_IMAGE:{payload}"));
-                    callback_ctx.request_repaint();
-                });
-                reader.set_onload(Some(on_load.unchecked_ref()));
-                if reader.read_as_array_buffer(&file).is_ok() {
+                let mime = item.type_();
+                if mime.starts_with("image/")
+                    && mime != "image/svg+xml"
+                    && let Ok(Some(file)) = item.get_as_file()
+                {
+                    image_file = Some(file);
                     break;
                 }
             }
+            if image_file.is_none()
+                && let Some(files) = data.files()
+            {
+                for index in 0..files.length() {
+                    if let Some(file) = files.get(index)
+                        && file.type_().starts_with("image/")
+                        && file.type_() != "image/svg+xml"
+                    {
+                        image_file = Some(file);
+                        break;
+                    }
+                }
+            }
+            let Some(file) = image_file else {
+                return;
+            };
+            event.prevent_default();
+            let Ok(reader) = web_sys::FileReader::new() else {
+                return;
+            };
+            let callback_ctx = ctx.clone();
+            let on_load = Closure::once_into_js(move |load_event: web_sys::Event| {
+                let Some(reader) = load_event
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::FileReader>().ok())
+                else {
+                    return;
+                };
+                let Ok(result) = reader.result() else {
+                    return;
+                };
+                let bytes = js_sys::Uint8Array::new(&result).to_vec();
+                if bytes.is_empty() {
+                    return;
+                }
+                let payload =
+                    base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
+                queue_browser_paste(format!("FIRECRAFT_IMAGE:{payload}"));
+                callback_ctx.request_repaint();
+            });
+            reader.set_onload(Some(on_load.unchecked_ref()));
+            let _ = reader.read_as_array_buffer(&file);
         },
     );
     if document
@@ -875,4 +969,92 @@ fn install_beforeunload_guard() {
     {
         on_beforeunload.forget();
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm_http {
+    use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen(inline_js = r#"
+export async function firecraft_browser_fetch(url, method, headers_json, body) {
+    const opts = { method, mode: 'cors', headers: JSON.parse(headers_json || '{}') };
+    if (body !== null && body !== undefined) {
+        opts.body = body;
+    }
+    let resp;
+    try {
+        resp = await fetch(url, opts);
+    } catch (err) {
+        return JSON.stringify({
+            ok: false,
+            status: 0,
+            error: `Network/CORS error fetching ${url}: ${err && err.message ? err.message : String(err)} (ensure the server enables CORS)`,
+            body: ""
+        });
+    }
+    const text = await resp.text();
+    return JSON.stringify({
+        ok: resp.ok,
+        status: resp.status,
+        error: resp.ok ? "" : `HTTP ${resp.status} ${resp.statusText}`,
+        body: text
+    });
+}
+"#)]
+    extern "C" {
+        async fn firecraft_browser_fetch(
+            url: &str,
+            method: &str,
+            headers_json: &str,
+            body: Option<&str>,
+        ) -> JsValue;
+    }
+
+    pub(crate) async fn fetch_text(
+        url: &str,
+        method: &str,
+        headers: &[(String, String)],
+        body: Option<&str>,
+    ) -> Result<String, String> {
+        let mut map = serde_json::Map::new();
+        for (k, v) in headers {
+            map.insert(k.clone(), serde_json::Value::String(v.clone()));
+        }
+        let headers_json = serde_json::Value::Object(map).to_string();
+        let raw = firecraft_browser_fetch(url, method, &headers_json, body)
+            .await
+            .as_string()
+            .unwrap_or_default();
+        let val: serde_json::Value = serde_json::from_str(&raw)
+            .map_err(|e| format!("Invalid browser fetch response: {e}"))?;
+        if val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+            Ok(val
+                .get("body")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string())
+        } else {
+            let err = val
+                .get("error")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Request failed");
+            let body_txt = val.get("body").and_then(|v| v.as_str()).unwrap_or("");
+            if body_txt.trim().is_empty() {
+                Err(err.to_string())
+            } else {
+                Err(format!("{err}: {}", body_txt.trim()))
+            }
+        }
+    }
+}
+
+/// Async browser `fetch()` helper for AI model discovery and chat completions on Web/WASM.
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn browser_fetch_text(
+    url: &str,
+    method: &str,
+    headers: &[(String, String)],
+    body: Option<&str>,
+) -> Result<String, String> {
+    wasm_http::fetch_text(url, method, headers, body).await
 }

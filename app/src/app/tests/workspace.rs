@@ -62,11 +62,17 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     assert!(app.show_bottom_inspector);
     assert!(app.show_main_toolbar);
 
-    // Application Full Screen (F11 / top-right button) must NOT hide panels or
-    // toggle full_screen_canvas.
+    // Application Full Screen (F11 / top-right button) must NOT hide panels,
+    // toggle full_screen_canvas, or reset the user's zoom/pan via pending_fit.
+    app.pending_fit = false;
+    app.doc_mut().zoom = 4.0;
+    app.doc_mut().pan = egui::Vec2::new(42.0, -18.0);
     app.toggle_window_fullscreen();
     assert!(app.window_fullscreen);
     assert!(!app.full_screen_canvas);
+    assert!(!app.pending_fit);
+    assert_eq!(app.doc().zoom, 4.0);
+    assert_eq!(app.doc().pan, egui::Vec2::new(42.0, -18.0));
     assert!(app.show_tools_dock);
     assert!(app.show_right_dock);
     assert!(app.show_bottom_inspector);
@@ -75,5 +81,68 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     app.toggle_window_fullscreen();
     assert!(!app.window_fullscreen);
     assert!(!app.full_screen_canvas);
+    assert!(!app.pending_fit);
+    assert_eq!(app.doc().zoom, 4.0);
     assert!(app.show_tools_dock);
+}
+
+#[test]
+fn preferences_export_import_round_trip_and_tab_targeting() {
+    let mut app = FireCraft::new(None);
+    app.show_grid = true;
+    app.grid_size = 32.0;
+    app.snap_to_grid = true;
+    app.snap_to_guides = false;
+    app.snap_to_objects = true;
+    app.snap_to_canvas_center = false;
+    app.snap_tolerance = 12.0;
+    app.show_rulers = false;
+
+    let json = app.export_preferences_json();
+    assert!(json.contains("\"firecraft.preferences.v1\""));
+
+    let mut fresh = FireCraft::new(None);
+    fresh
+        .import_preferences_json(&json)
+        .expect("exported preferences JSON must import cleanly");
+    assert!(fresh.show_grid);
+    assert_eq!(fresh.grid_size, 32.0);
+    assert!(fresh.snap_to_grid);
+    assert!(!fresh.snap_to_guides);
+    assert!(fresh.snap_to_objects);
+    assert!(!fresh.snap_to_canvas_center);
+    assert_eq!(fresh.snap_tolerance, 12.0);
+    assert!(!fresh.show_rulers);
+
+    fresh.open_preferences_tab(2);
+    assert!(fresh.show_preferences_dialog);
+    assert_eq!(fresh.prefs_tab, 2);
+}
+
+#[test]
+fn portable_config_creates_on_first_launch_and_loads_on_subsequent_launch() {
+    let dir = std::env::temp_dir().join(format!("fc_cfg_test_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let cfg_path = dir.join("FireCraft.config");
+    let _ = std::fs::remove_file(&cfg_path);
+
+    let mut first = FireCraft::new(None);
+    first.grid_size = 40.0;
+    first.snap_to_grid = true;
+    let loaded = first
+        .bootstrap_portable_config_at(&cfg_path)
+        .expect("first launch creates FireCraft.config");
+    assert!(!loaded, "first launch should create a new config file");
+    assert!(cfg_path.exists(), "FireCraft.config must exist on disk");
+
+    let mut second = FireCraft::new(None);
+    let loaded2 = second
+        .bootstrap_portable_config_at(&cfg_path)
+        .expect("second launch reads FireCraft.config");
+    assert!(loaded2, "second launch should load existing config");
+    assert_eq!(second.grid_size, 40.0);
+    assert!(second.snap_to_grid);
+
+    let _ = std::fs::remove_file(&cfg_path);
+    let _ = std::fs::remove_dir(&dir);
 }

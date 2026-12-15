@@ -74,6 +74,7 @@ pub(super) fn glyph(icon: Icon) -> Option<&'static str> {
         Icon::CornersOut => "\u{E1D0}",
         Icon::AiChat => "\u{E176}",
         Icon::AiMemory => "\u{E610}",
-        Icon::AiImage => "\u{E2C2}",
+        // Custom crisp vector icons in draw_legacy:
+        Icon::AiImage | Icon::CodeNotebook | Icon::CodeEdit | Icon::Terminal => return None,
     })
 }

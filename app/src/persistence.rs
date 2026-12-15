@@ -33,6 +33,19 @@ const SNAPSHOT_KEY: &str = "firecraft:workspace";
 #[cfg(target_arch = "wasm32")]
 const DIRTY_KEY: &str = "firecraft:dirty";
 
+fn default_ai_temperature() -> f32 {
+    0.7
+}
+fn default_ai_max_tokens() -> u32 {
+    1024
+}
+fn default_ai_max_history_turns() -> usize {
+    16
+}
+fn default_ai_system_prompt() -> String {
+    "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string()
+}
+
 #[derive(Serialize, Deserialize)]
 struct WorkspaceSnapshot {
     version: u32,
@@ -59,6 +72,14 @@ struct WorkspaceSnapshot {
     ai_model: String,
     #[serde(default)]
     ai_style_override: Option<crate::ai_models::AiApiStyle>,
+    #[serde(default = "default_ai_temperature")]
+    ai_temperature: f32,
+    #[serde(default = "default_ai_max_tokens")]
+    ai_max_tokens: u32,
+    #[serde(default = "default_ai_max_history_turns")]
+    ai_max_history_turns: usize,
+    #[serde(default = "default_ai_system_prompt")]
+    ai_system_prompt: String,
     #[serde(default)]
     custom_canvas_presets: Vec<(String, f32, f32)>,
     #[serde(default)]
@@ -136,6 +157,12 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.ai_base_url = snap.ai_base_url.clone();
     app.ai_model = snap.ai_model.clone();
     app.ai_style_override = snap.ai_style_override;
+    app.ai_temperature = snap.ai_temperature.clamp(0.0, 2.0);
+    app.ai_max_tokens = snap.ai_max_tokens.clamp(64, 16_384);
+    app.ai_max_history_turns = snap.ai_max_history_turns.clamp(1, 40);
+    if !snap.ai_system_prompt.trim().is_empty() {
+        app.ai_system_prompt = snap.ai_system_prompt.clone();
+    }
     app.custom_canvas_presets = snap.custom_canvas_presets.clone();
     app.recent_files = snap.recent_files.clone();
     if let Some(cfg) = &snap.api_config {
@@ -168,11 +195,13 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.selected_extra_layers.clear();
 }
 
-/// Serialized workspace JSON (workspace + documents). Documents are dropped
-/// when they exceed [`MAX_DOC_BYTES`] so the snapshot stays inside
-/// localStorage's budget; that mode returns `documents_skipped = true`.
-fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
-    let workspace_json = serde_json::to_string(&WorkspaceSnapshot {
+/// Shared snapshot builder so workspace-only, full, and signature serialization stay in lockstep.
+fn build_workspace_snapshot(
+    app: &FireCraft,
+    documents: Vec<Document>,
+    active_doc: usize,
+) -> WorkspaceSnapshot {
+    WorkspaceSnapshot {
         version: SNAPSHOT_VERSION,
         theme_mode: app.theme_mode,
         custom_palette: app.custom_palette,
@@ -194,47 +223,30 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
         ai_style_override: app.ai_style_override,
-        custom_canvas_presets: app.custom_canvas_presets.clone(),
-        recent_files: app.recent_files.clone(),
-        api_config: Some(app.api_config.clone()),
-        mcp_third_party_servers: app.mcp_third_party_servers.clone(),
-        documents: Vec::new(),
-        active_doc: 0,
-    })
-    .unwrap_or_default();
-
-    let docs: Vec<Document> = app.sessions.iter().map(|s| s.doc.clone()).collect();
-    let (documents, active_doc) = normalized_documents(&docs, app.active_session);
-    let full_json = serde_json::to_string(&WorkspaceSnapshot {
-        version: SNAPSHOT_VERSION,
-        theme_mode: app.theme_mode,
-        custom_palette: app.custom_palette,
-        panels: app.panel_groups.clone(),
-        next_panel_group_id: app.next_panel_group_id,
-        tools_zone: app.tools_zone,
-        tools_collapsed: app.tools_collapsed,
-        tools_floating_pos: app.tools_floating_pos,
-        right_dock_collapsed: app.right_dock_collapsed,
-        bottom_tab: app.bottom_tab,
-        bottom_collapsed: app.bottom_collapsed,
-        bottom_height: app.bottom_height,
-        show_grid: app.show_grid,
-        show_rulers: app.show_rulers,
-        show_guides: app.show_guides,
-        snap_to_grid: app.snap_to_grid,
-        snap_to_objects: app.snap_to_objects,
-        infinite_canvas: app.infinite_canvas,
-        ai_base_url: app.ai_base_url.clone(),
-        ai_model: app.ai_model.clone(),
-        ai_style_override: app.ai_style_override,
+        ai_temperature: app.ai_temperature,
+        ai_max_tokens: app.ai_max_tokens,
+        ai_max_history_turns: app.ai_max_history_turns,
+        ai_system_prompt: app.ai_system_prompt.clone(),
         custom_canvas_presets: app.custom_canvas_presets.clone(),
         recent_files: app.recent_files.clone(),
         api_config: Some(app.api_config.clone()),
         mcp_third_party_servers: app.mcp_third_party_servers.clone(),
         documents,
         active_doc,
-    })
-    .unwrap_or_default();
+    }
+}
+
+/// Serialized workspace JSON (workspace + documents). Documents are dropped
+/// when they exceed [`MAX_DOC_BYTES`] so the snapshot stays inside
+/// localStorage's budget; that mode returns `documents_skipped = true`.
+fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
+    let workspace_json =
+        serde_json::to_string(&build_workspace_snapshot(app, Vec::new(), 0)).unwrap_or_default();
+
+    let docs: Vec<Document> = app.sessions.iter().map(|s| s.doc.clone()).collect();
+    let (documents, active_doc) = normalized_documents(&docs, app.active_session);
+    let full_json = serde_json::to_string(&build_workspace_snapshot(app, documents, active_doc))
+        .unwrap_or_default();
 
     if full_json.len() <= MAX_DOC_BYTES {
         return (full_json, false);
@@ -246,36 +258,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
 /// skip re-serializing / re-saving on frames where the layout did not change.
 pub fn workspace_sig(app: &FireCraft) -> u64 {
     use std::hash::{Hash, Hasher};
-    let workspace_json = serde_json::to_string(&WorkspaceSnapshot {
-        version: SNAPSHOT_VERSION,
-        theme_mode: app.theme_mode,
-        custom_palette: app.custom_palette,
-        panels: app.panel_groups.clone(),
-        next_panel_group_id: app.next_panel_group_id,
-        tools_zone: app.tools_zone,
-        tools_collapsed: app.tools_collapsed,
-        tools_floating_pos: app.tools_floating_pos,
-        right_dock_collapsed: app.right_dock_collapsed,
-        bottom_tab: app.bottom_tab,
-        bottom_collapsed: app.bottom_collapsed,
-        bottom_height: app.bottom_height,
-        show_grid: app.show_grid,
-        show_rulers: app.show_rulers,
-        show_guides: app.show_guides,
-        snap_to_grid: app.snap_to_grid,
-        snap_to_objects: app.snap_to_objects,
-        infinite_canvas: app.infinite_canvas,
-        ai_base_url: app.ai_base_url.clone(),
-        ai_model: app.ai_model.clone(),
-        ai_style_override: app.ai_style_override,
-        custom_canvas_presets: app.custom_canvas_presets.clone(),
-        recent_files: app.recent_files.clone(),
-        api_config: Some(app.api_config.clone()),
-        mcp_third_party_servers: app.mcp_third_party_servers.clone(),
-        documents: Vec::new(),
-        active_doc: 0,
-    })
-    .unwrap_or_default();
+    let workspace_json =
+        serde_json::to_string(&build_workspace_snapshot(app, Vec::new(), 0)).unwrap_or_default();
     let mut h = std::hash::DefaultHasher::new();
     workspace_json.hash(&mut h);
     h.finish()

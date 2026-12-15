@@ -13,11 +13,16 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
             p.text_dim,
             1.1,
         );
+        let import_id = ui.make_persistent_id("styles_import_open");
         egui::ComboBox::from_id_salt("styles_library_combo")
             .width((ui.available_width() - 8.0).max(140.0))
+            .height(340.0)
             .selected_text(app.style_library.label())
             .show_ui(ui, |ui| {
-                for lib in crate::doc::StyleLibrary::ALL {
+                for (idx, lib) in crate::doc::StyleLibrary::ALL.into_iter().enumerate() {
+                    if idx == 1 {
+                        ui.separator();
+                    }
                     if ui
                         .selectable_label(app.style_library == lib, lib.label())
                         .clicked()
@@ -25,6 +30,10 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                         app.style_library = lib;
                         app.selected_style_idx = None;
                     }
+                }
+                ui.separator();
+                if ui.selectable_label(false, "Other Library… (Import / Export)").clicked() {
+                    ui.ctx().data_mut(|d| d.insert_temp(import_id, true));
                 }
             });
     });
@@ -74,7 +83,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
     let mut import_open = ui
         .ctx()
         .data(|d| d.get_temp::<bool>(import_id).unwrap_or(false));
-    let footer_reserve = if import_open { 108.0 } else { 28.0 };
+    let footer_reserve = if import_open { 124.0 } else { 46.0 };
     let well_max_h = (ui.available_height() - footer_reserve).clamp(58.0, 320.0);
     let well_w = ui.available_width().max(120.0);
 

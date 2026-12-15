@@ -552,32 +552,26 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
 
 /// Bottom-dock Extensions tab: placeholder for the plugin system.
 fn extensions_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
-    ui.vertical_centered(|ui| {
-        ui.add_space(6.0);
-        ui.label(RichText::new("Extensions & Plugins").strong().color(p.text));
-        ui.label(
-            RichText::new("Coming soon: browse, install and manage FireCraft extensions here.")
-                .small()
-                .color(p.text_dim),
-        );
-    });
+    panels::extensions_manager_panel(ui, app);
 }
 
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
-    // Fireworks CS6 bottom dock: context-sensitive Property Inspector, Symbol Properties & Intelligence.
+    // Fireworks CS6 bottom dock: Properties, Symbol Properties, Extensions, Intelligence, Notebook & Terminal.
     const TABS: &[&str] = &[
         "Properties",
         "Symbol Properties",
         "Extensions",
         "Intelligence",
+        "Notebook",
+        "Terminal",
+        "Debug",
     ];
     let mut tab = app.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;
     let palette = app.palette;
     let collapsed = app.bottom_collapsed;
 
-    if !collapsed {
+    if !collapsed && !app.bottom_floating {
         // Slim resize grip owned by the app so the height survives content re-measurement.
         let (grip, grip_resp) = ui.allocate_exact_size(
             Vec2::new(ui.available_width(), 4.0),
@@ -601,7 +595,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         grip_resp.on_hover_text("Drag to resize · double-click to reset height");
     }
 
-    let (toggle, _collapse_rect) = panels::panel_collapsible(
+    let (toggle, collapse_rect) = panels::panel_collapsible(
         ui,
         "Properties",
         TABS,
@@ -609,6 +603,8 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         palette,
         if collapsed {
             None
+        } else if app.bottom_floating {
+            Some((ui.available_height() - 34.0).clamp(80.0, 480.0))
         } else {
             Some((app.bottom_height - 42.0).clamp(58.0, 300.0))
         },
@@ -617,12 +613,44 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             1 => panels::symbol_properties_panel(ui, app),
             2 => extensions_panel(ui, app),
             3 => panels::intelligence_panel(ui, app),
+            4 => panels::notebook_bottom_panel(ui, app),
+            5 => panels::terminal_panel(ui, app),
+            6 => panels::debug_terminal_panel(ui, app),
             _ => panels::properties_panel(ui, app),
         },
     );
+    // Pop-out / Dock button on the right edge of the Properties tab bar
+    if collapse_rect.is_positive() {
+        let btn_w = if app.bottom_floating { 38.0 } else { 20.0 };
+        let btn_r = egui::Rect::from_min_size(
+            egui::pos2(
+                (ui.max_rect().right() - btn_w - 6.0).max(collapse_rect.right() + 4.0),
+                collapse_rect.top() + 1.0,
+            ),
+            Vec2::new(btn_w, 18.0),
+        );
+        let mut pop_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_r));
+        let label = if app.bottom_floating { "Dock" } else { "⧉" };
+        let tip = if app.bottom_floating {
+            "Dock Properties back to bottom"
+        } else {
+            "Pop out Properties into a movable floating window"
+        };
+        if pop_ui
+            .add(egui::Button::new(RichText::new(label).small()).frame(false))
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(tip)
+            .clicked()
+        {
+            app.bottom_floating = !app.bottom_floating;
+            if app.bottom_floating {
+                app.bottom_collapsed = false;
+            }
+        }
+    }
     #[cfg(test)]
     {
-        app.properties_collapse_rect = Some(_collapse_rect);
+        app.properties_collapse_rect = Some(collapse_rect);
     }
     if toggle {
         app.bottom_collapsed = !app.bottom_collapsed;
@@ -728,45 +756,144 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             );
             ui.separator();
         }
-        let snap_on = app.snap_to_guides || app.snap_to_objects || app.snap_to_grid;
-        if ui
+        let snap_on = app.snap_to_guides
+            || app.snap_to_objects
+            || app.snap_to_grid
+            || app.snap_to_canvas_center;
+        let snap_resp = ui
             .selectable_label(
                 snap_on,
-                RichText::new(if snap_on {
-                    "Snap: On"
-                } else {
-                    "Snap: Off"
-                })
-                .small(),
+                RichText::new(if snap_on { "Snap: On" } else { "Snap: Off" }).small(),
             )
-            .on_hover_text("Toggle Smart Guides & Object Snapping (View > Snap)")
-            .clicked()
-        {
+            .on_hover_text("Left-click: toggle snapping · Right-click: configure Snap targets & Settings");
+        if snap_resp.clicked() {
             let next = !snap_on;
             app.snap_to_guides = next;
             app.snap_to_objects = next;
             app.snap_to_grid = next;
+            app.snap_to_canvas_center = next;
             app.status = if next {
-                "Snapping enabled (Grid + Guides + Objects)".to_string()
+                "Snapping enabled (Grid + Guides + Objects + Center)".to_string()
             } else {
                 "Snapping disabled".to_string()
             };
         }
+        snap_resp.context_menu(|ui| {
+            ui.set_min_width(210.0);
+            ui.label(RichText::new("SNAPPING TARGETS").small().strong().color(p.accent));
+            ui.separator();
+            ui.checkbox(&mut app.snap_to_grid, "Snap to Grid");
+            ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
+            ui.checkbox(&mut app.snap_to_objects, "Snap to Objects (Smart Guides)");
+            ui.checkbox(&mut app.snap_to_canvas_center, "Snap to Canvas Center & Edges");
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Tolerance:").small().color(p.text_dim));
+                for tol in [4.0_f32, 6.0, 10.0, 14.0] {
+                    if ui
+                        .selectable_label((app.snap_tolerance - tol).abs() < 0.5, format!("{tol:.0}px"))
+                        .clicked()
+                    {
+                        app.snap_tolerance = tol;
+                    }
+                }
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.small_button("Enable All").clicked() {
+                    app.snap_to_grid = true;
+                    app.snap_to_guides = true;
+                    app.snap_to_objects = true;
+                    app.snap_to_canvas_center = true;
+                    ui.close();
+                }
+                if ui.small_button("Disable All").clicked() {
+                    app.snap_to_grid = false;
+                    app.snap_to_guides = false;
+                    app.snap_to_objects = false;
+                    app.snap_to_canvas_center = false;
+                    ui.close();
+                }
+            });
+            ui.separator();
+            if ui.button("Snap Settings…").clicked() {
+                app.open_preferences_tab(1);
+                ui.close();
+            }
+        });
         ui.separator();
-        if ui
+        let rulers_resp = ui
             .selectable_label(app.show_rulers, RichText::new("Rulers").small())
-            .on_hover_text("Show or hide rulers (View > Rulers)")
-            .clicked()
-        {
+            .on_hover_text("Left-click: toggle rulers · Right-click: Rulers & Guides options");
+        if rulers_resp.clicked() {
             app.show_rulers = !app.show_rulers;
         }
-        if ui
+        rulers_resp.context_menu(|ui| {
+            ui.set_min_width(205.0);
+            ui.label(RichText::new("RULERS & GUIDES").small().strong().color(p.accent));
+            ui.separator();
+            ui.checkbox(&mut app.show_rulers, "Show Rulers");
+            ui.checkbox(&mut app.show_guides, "Show Guides");
+            ui.checkbox(&mut app.snap_to_guides, "Snap to Guides");
+            ui.separator();
+            if ui.button("Add Center Crosshair Guides").clicked() {
+                let page = app.doc_mut().page_mut();
+                let cx = page.width * 0.5;
+                let cy = page.height * 0.5;
+                if !page.guides_v.iter().any(|g| (*g - cx).abs() < 0.5) {
+                    page.guides_v.push(cx);
+                }
+                if !page.guides_h.iter().any(|g| (*g - cy).abs() < 0.5) {
+                    page.guides_h.push(cy);
+                }
+                app.show_guides = true;
+                app.status = "Added center crosshair guides".to_string();
+                ui.close();
+            }
+            if ui.button("Clear All Guides").clicked() {
+                let page = app.doc_mut().page_mut();
+                page.guides_v.clear();
+                page.guides_h.clear();
+                app.status = "Cleared all document guides".to_string();
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Ruler & Guide Settings…").clicked() {
+                app.open_preferences_tab(3);
+                ui.close();
+            }
+        });
+        let grid_resp = ui
             .selectable_label(app.show_grid, RichText::new("Grid").small())
-            .on_hover_text("Show or hide the document grid (View > Grid)")
-            .clicked()
-        {
+            .on_hover_text("Left-click: toggle grid · Right-click: Grid spacing & Settings");
+        if grid_resp.clicked() {
             app.show_grid = !app.show_grid;
         }
+        grid_resp.context_menu(|ui| {
+            ui.set_min_width(205.0);
+            ui.label(RichText::new("DOCUMENT GRID").small().strong().color(p.accent));
+            ui.separator();
+            ui.checkbox(&mut app.show_grid, "Show Grid");
+            ui.checkbox(&mut app.snap_to_grid, "Snap to Grid");
+            ui.separator();
+            ui.label(RichText::new("Grid Spacing:").small().color(p.text_dim));
+            ui.horizontal_wrapped(|ui| {
+                for sz in [8.0_f32, 10.0, 16.0, 20.0, 32.0, 64.0] {
+                    if ui
+                        .selectable_label((app.grid_size - sz).abs() < 0.5, format!("{sz:.0}px"))
+                        .clicked()
+                    {
+                        app.grid_size = sz;
+                        app.show_grid = true;
+                    }
+                }
+            });
+            ui.separator();
+            if ui.button("Grid Settings…").clicked() {
+                app.open_preferences_tab(2);
+                ui.close();
+            }
+        });
         ui.separator();
         if ui
             .selectable_label(app.infinite_canvas, RichText::new("Show All").small())
@@ -791,19 +918,34 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // DPI / PPI Dropdown (moved down from the Main Toolbar)
+            // DPI / PPI Dropdown — changes print/export pixel density (pHYs metadata
+            // and physical ruler units) without resampling pixel dimensions.
+            let (page_w, page_h) = (app.doc().page().width, app.doc().page().height);
             egui::ComboBox::from_id_salt("canvas_footer_dpi")
-                .width(if compact { 54.0 } else { 68.0 })
+                .width(if compact { 58.0 } else { 72.0 })
                 .selected_text(format!("{} ppi", app.doc().dpi))
                 .show_ui(ui, |ui| {
+                    ui.label(
+                        RichText::new("Print / Export Density (keeps pixel size)")
+                            .small()
+                            .color(p.text_dim),
+                    );
+                    ui.separator();
                     for &dpi in constants::DPI_PRESETS {
-                        if ui
-                            .selectable_label(app.doc().dpi == dpi, format!("{dpi} ppi"))
-                            .clicked()
-                        {
+                        let w_in = page_w / dpi.max(1) as f32;
+                        let h_in = page_h / dpi.max(1) as f32;
+                        let label = format!("{dpi} ppi  ({w_in:.1}×{h_in:.1} in)");
+                        if ui.selectable_label(app.doc().dpi == dpi, label).clicked() {
                             app.doc_mut().dpi = dpi;
-                            app.status = format!("Document resolution set to {dpi} ppi");
+                            app.status = format!(
+                                "Print/export resolution set to {dpi} ppi ({w_in:.1}×{h_in:.1} in · pixels unchanged)"
+                            );
                         }
+                    }
+                    ui.separator();
+                    if ui.button("Resample via Image Size…").clicked() {
+                        app.open_image_size_dialog();
+                        ui.close();
                     }
                 });
 

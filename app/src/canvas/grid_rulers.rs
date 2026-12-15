@@ -1,5 +1,20 @@
 use super::*;
 
+/// Returns `(major_step_px, optional_subdivision_step_px, show_1px_pixel_grid)`
+/// in canvas pixels for the given grid step and zoom factor.
+pub(super) fn grid_steps(step: f32, zoom: f32) -> (f32, Option<f32>, bool) {
+    let z = zoom.max(0.01);
+    let major = crate::geometry::effective_grid_step(step, z);
+    let major_screen = major * z;
+    let sub = if major_screen >= 64.0 && major >= 2.0 {
+        Some(major * 0.5)
+    } else {
+        None
+    };
+    let pixel_grid = z >= 6.0;
+    (major, sub, pixel_grid)
+}
+
 pub(super) fn draw_grid(
     painter: &Painter,
     rect: Rect,
@@ -8,19 +23,123 @@ pub(super) fn draw_grid(
     step: f32,
     _stroke: Color32,
 ) {
-    let screen_step = crate::geometry::effective_grid_step(step, zoom) * zoom.max(0.01);
-    let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
-    let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
-    let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
-    let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
-    let line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 68));
-    for i in first_x..=last_x {
-        let x = origin.x + i as f32 * screen_step;
-        painter.vline(x, rect.top()..=rect.bottom(), line);
+    let z = zoom.max(0.01);
+    let (major_step, sub_step, show_pixel_grid) = grid_steps(step, z);
+    let clip = painter.with_clip_rect(rect);
+
+    let draw_lines = |canvas_step: f32, stroke: Stroke, skip_every: Option<i64>| {
+        let screen_step = canvas_step * z;
+        if screen_step < 4.0 {
+            return;
+        }
+        let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
+        let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
+        let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
+        let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
+        for i in first_x..=last_x {
+            if skip_every.is_some_and(|m| i.rem_euclid(m) == 0) {
+                continue;
+            }
+            let x = origin.x + i as f32 * screen_step;
+            if x < rect.left() - 0.5 || x > rect.right() + 0.5 {
+                continue;
+            }
+            clip.vline(x, rect.top()..=rect.bottom(), stroke);
+        }
+        for i in first_y..=last_y {
+            if skip_every.is_some_and(|m| i.rem_euclid(m) == 0) {
+                continue;
+            }
+            let y = origin.y + i as f32 * screen_step;
+            if y < rect.top() - 0.5 || y > rect.bottom() + 0.5 {
+                continue;
+            }
+            clip.hline(rect.left()..=rect.right(), y, stroke);
+        }
+    };
+
+    if show_pixel_grid {
+        let px_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 28));
+        draw_lines(1.0, px_line, None);
     }
-    for i in first_y..=last_y {
-        let y = origin.y + i as f32 * screen_step;
-        painter.hline(rect.left()..=rect.right(), y, line);
+    if let Some(sub) = sub_step {
+        let sub_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 48));
+        draw_lines(sub, sub_line, Some(2));
+    }
+    let major_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 76));
+    draw_lines(major_step, major_line, None);
+}
+
+pub(super) fn smart_guide_intersections(lines: &[(Vec2, Vec2)]) -> Vec<Vec2> {
+    let mut xs: Vec<f32> = Vec::new();
+    let mut ys: Vec<f32> = Vec::new();
+    for &(a, b) in lines {
+        if (a.x - b.x).abs() < 0.01 {
+            if !xs.iter().any(|&x| (x - a.x).abs() < 0.01) {
+                xs.push(a.x);
+            }
+        } else if (a.y - b.y).abs() < 0.01 && !ys.iter().any(|&y| (y - a.y).abs() < 0.01) {
+            ys.push(a.y);
+        }
+    }
+    let mut pts = Vec::with_capacity(xs.len() * ys.len());
+    for &x in &xs {
+        for &y in &ys {
+            pts.push(Vec2::new(x, y));
+        }
+    }
+    pts
+}
+
+pub(super) fn draw_smart_guides(
+    painter: &Painter,
+    rect: Rect,
+    origin: Vec2,
+    zoom: f32,
+    app: &FireCraft,
+) {
+    if app.smart_guides_lines.is_empty() {
+        return;
+    }
+    let clip = painter.with_clip_rect(rect);
+    let guide_color = Color32::from_rgb(255, 56, 152);
+    let guide_stroke = Stroke::new(1.2, guide_color);
+    let halo_stroke = Stroke::new(2.4, Color32::from_rgba_unmultiplied(255, 255, 255, 140));
+    let page = app.doc().page();
+    let center = Vec2::new(page.width * 0.5, page.height * 0.5);
+
+    for &(a, b) in &app.smart_guides_lines {
+        let sa = to_screen(origin, zoom, a);
+        let sb = to_screen(origin, zoom, b);
+        clip.line_segment([sa, sb], guide_stroke);
+    }
+
+    let mut crosshairs = smart_guide_intersections(&app.smart_guides_lines);
+    // If only one axis snapped to the exact canvas midpoint, still show a
+    // subtle crosshair marker at the canvas center along that axis.
+    if crosshairs.is_empty() {
+        for &(a, b) in &app.smart_guides_lines {
+            if (a.x - b.x).abs() < 0.01 && (a.x - center.x).abs() < 0.5 {
+                crosshairs.push(center);
+                break;
+            }
+            if (a.y - b.y).abs() < 0.01 && (a.y - center.y).abs() < 0.5 {
+                crosshairs.push(center);
+                break;
+            }
+        }
+    }
+
+    for pt in crosshairs {
+        let c = to_screen(origin, zoom, pt);
+        let arm = 9.0;
+        let ring = 4.5;
+        clip.line_segment([pos2(c.x - arm, c.y), pos2(c.x + arm, c.y)], halo_stroke);
+        clip.line_segment([pos2(c.x, c.y - arm), pos2(c.x, c.y + arm)], halo_stroke);
+        clip.circle_stroke(c, ring, halo_stroke);
+        clip.line_segment([pos2(c.x - arm, c.y), pos2(c.x + arm, c.y)], guide_stroke);
+        clip.line_segment([pos2(c.x, c.y - arm), pos2(c.x, c.y + arm)], guide_stroke);
+        clip.circle_stroke(c, ring, guide_stroke);
     }
 }
 
@@ -40,6 +159,17 @@ pub(super) fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32
     }
 }
 
+/// Compact ruler thickness (14 px) in Mobile/Tablet modes or narrow viewports;
+/// classic 22 px CS6 ruler on desktop.
+pub(super) fn ruler_thickness(app: &FireCraft, viewport_w: f32) -> f32 {
+    if matches!(app.workspace_preset, "Mobile Mode" | "Tablet Mode") || viewport_w < 900.0 {
+        14.0
+    } else {
+        22.0
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_rulers(
     painter: &Painter,
     rect: Rect,
@@ -48,15 +178,15 @@ pub(super) fn draw_rulers(
     palette: crate::theme::Palette,
     unit: crate::app::RulerUnit,
     dpi: f32,
+    ruler: f32,
 ) {
-    const RULER: f32 = 22.0;
     let strip_h = Rect::from_min_max(
         pos2(rect.left(), rect.top()),
-        pos2(rect.right(), rect.top() + RULER),
+        pos2(rect.right(), rect.top() + ruler),
     );
     let strip_v = Rect::from_min_max(
         pos2(rect.left(), rect.top()),
-        pos2(rect.left() + RULER, rect.bottom()),
+        pos2(rect.left() + ruler, rect.bottom()),
     );
     painter.rect_filled(strip_h, 0.0, palette.panel);
     painter.rect_filled(strip_v, 0.0, palette.panel);
@@ -94,7 +224,7 @@ pub(super) fn draw_rulers(
     let end_x = ((rect.right() - origin.x) / (step_px * zoom)).ceil() as i64;
     for i in start_x..=end_x {
         let x = origin.x + i as f32 * step_px * zoom;
-        if x >= strip_h.left() + RULER && x <= strip_h.right() {
+        if x >= strip_h.left() + ruler && x <= strip_h.right() {
             h_painter.vline(x, strip_h.top()..=strip_h.bottom(), major_line);
             let label = fmt_val(i as f32 * unit_step);
             // Skip tick labels that would clip against the right edge of the ruler strip.
@@ -103,7 +233,7 @@ pub(super) fn draw_rulers(
                     pos2(x + 2.0, strip_h.top() + 1.0),
                     Align2::LEFT_TOP,
                     label,
-                    FontId::proportional(8.5),
+                    FontId::proportional(if ruler < 18.0 { 7.0 } else { 8.5 }),
                     palette.text_dim,
                 );
             }
@@ -112,13 +242,15 @@ pub(super) fn draw_rulers(
         if step_px * zoom >= 24.0 {
             for s in 1..subs {
                 let sx = origin.x + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sx < strip_h.left() + RULER || sx > strip_h.right() {
+                if sx < strip_h.left() + ruler || sx > strip_h.right() {
                     continue;
                 }
                 let tick_h = if s * 2 == subs {
-                    9.0
+                    if ruler < 18.0 { 5.5 } else { 9.0 }
                 } else if subs == 8 && s % 2 == 0 {
-                    6.5
+                    if ruler < 18.0 { 4.0 } else { 6.5 }
+                } else if ruler < 18.0 {
+                    2.5
                 } else {
                     4.0
                 };
@@ -136,14 +268,14 @@ pub(super) fn draw_rulers(
     let end_y = ((rect.bottom() - origin.y) / (step_px * zoom)).ceil() as i64;
     for i in start_y..=end_y {
         let y = origin.y + i as f32 * step_px * zoom;
-        if y >= strip_v.top() + RULER && y <= strip_v.bottom() {
+        if y >= strip_v.top() + ruler && y <= strip_v.bottom() {
             v_painter.hline(strip_v.left()..=strip_v.right(), y, major_line);
             if y + 10.0 <= strip_v.bottom() - 2.0 {
                 v_painter.text(
-                    pos2(strip_v.left() + 2.0, y + 1.0),
+                    pos2(strip_v.left() + 1.5, y + 1.0),
                     Align2::LEFT_TOP,
                     fmt_val(i as f32 * unit_step),
-                    FontId::proportional(8.0),
+                    FontId::proportional(if ruler < 18.0 { 6.5 } else { 8.0 }),
                     palette.text_dim,
                 );
             }
@@ -151,13 +283,15 @@ pub(super) fn draw_rulers(
         if step_px * zoom >= 24.0 {
             for s in 1..subs {
                 let sy = origin.y + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sy < strip_v.top() + RULER || sy > strip_v.bottom() {
+                if sy < strip_v.top() + ruler || sy > strip_v.bottom() {
                     continue;
                 }
                 let tick_w = if s * 2 == subs {
-                    9.0
+                    if ruler < 18.0 { 5.5 } else { 9.0 }
                 } else if subs == 8 && s % 2 == 0 {
-                    6.5
+                    if ruler < 18.0 { 4.0 } else { 6.5 }
+                } else if ruler < 18.0 {
+                    2.5
                 } else {
                     4.0
                 };
@@ -167,7 +301,7 @@ pub(super) fn draw_rulers(
     }
 
     // Top-left corner unit badge
-    let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER));
+    let corner = Rect::from_min_size(rect.min, Vec2::splat(ruler));
     painter.rect_filled(corner, 0.0, palette.panel_alt);
     painter.rect_stroke(
         corner,
@@ -179,7 +313,7 @@ pub(super) fn draw_rulers(
         corner.center(),
         Align2::CENTER_CENTER,
         unit.short_code(),
-        FontId::proportional(8.5),
+        FontId::proportional(if ruler < 18.0 { 7.0 } else { 8.5 }),
         palette.accent,
     );
 }

@@ -47,11 +47,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         app.apply_fit_from_canvas();
     }
 
+    let ruler_size = ruler_thickness(app, rect.width());
     let content_rect = if app.show_rulers {
         Rect::from_min_max(
             pos2(
-                (rect.left() + 22.0).min(rect.right()),
-                (rect.top() + 22.0).min(rect.bottom()),
+                (rect.left() + ruler_size).min(rect.right()),
+                (rect.top() + ruler_size).min(rect.bottom()),
             ),
             rect.max,
         )
@@ -145,7 +146,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let page = app.doc().page();
     let page_size = Vec2::new(page.width * zoom, page.height * zoom);
     let viewport_offset = app.doc().pan;
-    let origin: Vec2 = (rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
+    let origin: Vec2 = (content_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
 
     if app.show_grid && app.view_mode == CanvasViewMode::Original {
         let grid_clip = if app.infinite_canvas {
@@ -168,6 +169,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     if app.show_guides && app.view_mode == CanvasViewMode::Original {
         draw_guides(&painter, content_rect, origin, zoom, app);
     }
+    if app.view_mode == CanvasViewMode::Original && !app.smart_guides_lines.is_empty() {
+        draw_smart_guides(&painter, content_rect, origin, zoom, app);
+    }
     for (vp_rect, badge_label) in &badges {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
@@ -180,8 +184,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.palette,
             app.ruler_unit,
             app.doc().dpi as f32,
+            ruler_size,
         );
-        let corner = Rect::from_min_size(rect.min, Vec2::splat(22.0));
+        let corner = Rect::from_min_size(rect.min, Vec2::splat(ruler_size));
         if ui
             .interact(
                 corner,
@@ -342,17 +347,47 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         } else if app.drag.as_ref().is_some_and(|d| {
             matches!(
                 d.kind,
-                DragKind::GradientStart | DragKind::GradientEnd | DragKind::GradientBar
+                DragKind::GradientStart
+                    | DragKind::GradientEnd
+                    | DragKind::GradientBar
+                    | DragKind::Rotate
             )
         }) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        } else if matches!(
+        } else if let Some(h) = app.drag.as_ref().and_then(|d| match d.kind {
+            DragKind::Resize(idx) => Some(idx),
+            _ => None,
+        }) {
+            ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+        } else if (matches!(
             app.tool,
             Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
-        ) && hit_test_gradient_handle(app, doc_pos).is_some()
+        ) && hit_test_gradient_handle(app, doc_pos).is_some())
+            || (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+                && hit_test_rotate_handle(app, doc_pos))
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-        } else if app.tool == Tool::Path {
+        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && let Some(h) = hit_test_handle(app, doc_pos)
+        {
+            ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+        } else if (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && hit_test_auto_handle(app, doc_pos).is_some())
+            || hit_test_slice_behavior_handle(app, doc_pos)
+        {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        } else if matches!(
+            app.tool,
+            Tool::Path
+                | Tool::Marquee
+                | Tool::OvalMarquee
+                | Tool::Lasso
+                | Tool::PolygonLasso
+                | Tool::Wand
+                | Tool::Crop
+                | Tool::Picker
+                | Tool::Fill
+        ) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         } else if app.tool == Tool::Stamp {
             // Crosshair while picking the clone source, then a paint cursor.
@@ -379,36 +414,75 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.inline_text_edit_obj = None;
                 } else if app.tool == Tool::Path {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
-                    // symmetric Bézier handle; a double-click commits the open contour.
-                    if canvas_resp.double_clicked() {
-                        app.finish_pen_path(false);
+                    // symmetric Bézier handle; Shift constrains to 45°/90° from the last anchor.
+                    let target = if shift && let Some(prev) = app.pen_nodes.last().copied() {
+                        let d = doc_pos - prev;
+                        let angle = d.y.atan2(d.x);
+                        let snapped = (angle / std::f32::consts::FRAC_PI_4).round()
+                            * std::f32::consts::FRAC_PI_4;
+                        let len = d.length();
+                        prev + Vec2::new(snapped.cos() * len, snapped.sin() * len)
                     } else {
-                        let previous_count = app.pen_nodes.len();
-                        app.pen_add_node(doc_pos);
-                        app.pen_drag_anchor = if app.pen_nodes.len() > previous_count {
-                            Some(app.pen_nodes.len() - 1)
-                        } else {
-                            None
-                        };
+                        doc_pos
+                    };
+                    let previous_count = app.pen_nodes.len();
+                    app.pen_add_node(target);
+                    app.pen_drag_anchor = if app.pen_nodes.len() > previous_count {
+                        Some(app.pen_nodes.len() - 1)
+                    } else {
+                        None
+                    };
+                } else if hit_test_slice_behavior_handle(app, doc_pos) {
+                    // Fireworks CS6: clicking the center (+) behavior handle on a selected
+                    // Hotspot or Web Slice opens its interactive Behavior / Link menu.
+                    app.context_menu_pos = Some(pointer_pos);
+                } else if app.tool == Tool::PolygonLasso {
+                    if canvas_resp.double_clicked() {
+                        app.finish_polygon_lasso(shift);
+                    } else {
+                        app.polygon_lasso_add_node(doc_pos, shift);
                     }
                 } else {
                     app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
                 }
             }
-            if canvas_resp.double_clicked()
-                && let Some((li, oi)) = hit_test(app, doc_pos)
-                && matches!(
-                    app.doc().page().layers[li].objects[oi].kind,
-                    Shape::Text { .. }
-                )
-            {
-                app.selected_layer = li;
-                app.select_single(Some(oi));
-                app.inline_text_edit_obj = Some(oi);
+            if canvas_resp.double_clicked() {
+                if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
+                    // Double-click finishes the open Pen contour cleanly (egui fires
+                    // `double_clicked()` on mouse-up, not on the `pressed` frame).
+                    app.pen_drag_anchor = None;
+                    app.finish_pen_path(false);
+                } else if let Some((li, oi)) = hit_test(app, doc_pos)
+                    && matches!(
+                        app.doc().page().layers[li].objects[oi].kind,
+                        Shape::Text { .. }
+                    )
+                {
+                    app.selected_layer = li;
+                    app.select_single(Some(oi));
+                    app.inline_text_edit_obj = Some(oi);
+                }
             }
             if secondary_clicked || canvas_resp.secondary_clicked() {
                 if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
                     app.finish_pen_path(false);
+                } else if app.tool == Tool::PolygonLasso && !app.polygon_lasso_nodes.is_empty() {
+                    app.finish_polygon_lasso(shift);
+                } else if matches!(
+                    app.tool,
+                    Tool::Zoom | Tool::Hand | Tool::Stamp | Tool::Picker | Tool::Crop
+                ) || (matches!(
+                    app.tool,
+                    Tool::Marquee
+                        | Tool::OvalMarquee
+                        | Tool::Lasso
+                        | Tool::PolygonLasso
+                        | Tool::Wand
+                ) && app.bitmap_selection.is_some())
+                {
+                    // Tool-specific context menus preserve current selection (e.g. so Zoom's
+                    // "Fit Selection" and Marquee's pixel operations stay enabled).
+                    app.context_menu_pos = Some(pointer_pos);
                 } else {
                     // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
                     if let Some((li, oi)) = hit_test(app, doc_pos) {
@@ -420,6 +494,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.clear_selection();
                     }
                     app.context_menu_pos = Some(pointer_pos);
+                }
+            }
+            if app.tool == Tool::PolygonLasso && !app.polygon_lasso_nodes.is_empty() {
+                if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    app.finish_polygon_lasso(shift);
+                } else if ui.input(|i| i.key_pressed(egui::Key::Backspace)) {
+                    app.polygon_lasso_pop_node();
+                } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    app.cancel_active_gesture();
                 }
             }
             if app.drag.is_some() && ui.input(|i| !i.focused || i.key_pressed(egui::Key::Escape)) {
@@ -480,8 +563,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 } else {
                     let new_origin = pointer_pos - before * app.doc().zoom;
-                    app.doc_mut().pan =
-                        new_origin.to_vec2() - (rect.center() - new_page_size / 2.0).to_vec2();
+                    app.doc_mut().pan = new_origin.to_vec2()
+                        - (content_rect.center() - new_page_size / 2.0).to_vec2();
                 }
                 app.status = format!("Zoom: {:.0}% (Ctrl+Scroll)", app.doc().zoom * 100.0);
             } else if alt {
@@ -561,25 +644,53 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 let a = (origin + drag.start * zoom).to_pos2();
                 let b = (origin + drag.current * zoom).to_pos2();
                 let sel = Rect::from_min_max(a.min(b), a.max(b));
+                let dark = Stroke::new(2.0, Color32::from_rgba_unmultiplied(15, 23, 42, 210));
+                let light = Stroke::new(1.2, Color32::WHITE);
                 if app.tool == Tool::OvalMarquee {
                     painter.add(egui::Shape::ellipse_filled(
                         sel.center(),
                         sel.size() * 0.5,
-                        app.palette.selection.gamma_multiply(0.15),
+                        app.palette.selection.gamma_multiply(0.14),
                     ));
                     painter.add(egui::Shape::ellipse_stroke(
                         sel.center(),
                         sel.size() * 0.5,
-                        Stroke::new(1.0, app.palette.selection),
+                        dark,
+                    ));
+                    painter.add(egui::Shape::ellipse_stroke(
+                        sel.center(),
+                        sel.size() * 0.5,
+                        Stroke::new(1.1, Color32::from_rgb(125, 211, 252)),
                     ));
                 } else {
-                    painter.rect_filled(sel, 0.0, app.palette.selection.gamma_multiply(0.15));
-                    painter.rect_stroke(
-                        sel,
-                        0.0,
-                        Stroke::new(1.0, app.palette.selection),
-                        egui::StrokeKind::Middle,
+                    painter.rect_filled(sel, 0.0, app.palette.selection.gamma_multiply(0.14));
+                    painter.rect_stroke(sel, 0.0, dark, egui::StrokeKind::Middle);
+                    painter.add(egui::Shape::dashed_line(
+                        &[
+                            sel.left_top(),
+                            sel.right_top(),
+                            sel.right_bottom(),
+                            sel.left_bottom(),
+                            sel.left_top(),
+                        ],
+                        light,
+                        5.0,
+                        4.0,
+                    ));
+                }
+                let dw = (drag.current.x - drag.start.x).abs();
+                let dh = (drag.current.y - drag.start.y).abs();
+                if dw > 2.0 || dh > 2.0 {
+                    let badge_pos = pos2(sel.right() + 6.0, sel.bottom() + 4.0);
+                    let text = format!("{:.0} × {:.0} px", dw, dh);
+                    let galley =
+                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                    let bg = Rect::from_min_size(
+                        badge_pos - Vec2::new(4.0, 2.0),
+                        galley.size() + Vec2::new(8.0, 4.0),
                     );
+                    painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 220));
+                    painter.galley(badge_pos, galley, Color32::WHITE);
                 }
             }
             DragKind::Lasso if drag.path.len() > 1 => {
@@ -588,17 +699,31 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .iter()
                     .map(|p| to_screen(origin, zoom, *p))
                     .collect();
-                if pts.len() >= 3 {
-                    painter.add(egui::Shape::convex_polygon(
-                        pts.clone(),
-                        app.palette.selection.gamma_multiply(0.14),
-                        Stroke::NONE,
+                let dark = Stroke::new(2.2, Color32::from_rgba_unmultiplied(15, 23, 42, 210));
+                let light = Stroke::new(1.3, Color32::WHITE);
+                painter.add(egui::Shape::line(pts.clone(), dark));
+                painter.add(egui::Shape::dashed_line(&pts, light, 5.0, 4.0));
+                if let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
+                    painter.add(egui::Shape::dashed_line(
+                        &[last, first],
+                        Stroke::new(1.2, app.palette.selection),
+                        4.0,
+                        4.0,
                     ));
+                    painter.circle_filled(first, 4.0, Color32::WHITE);
+                    painter.circle_stroke(first, 4.5, Stroke::new(1.6, app.palette.selection));
+                    painter.circle_filled(last, 3.0, app.palette.selection);
+                    let badge_pos = pos2(last.x + 10.0, last.y + 8.0);
+                    let text = format!("Lasso · {} pts", pts.len());
+                    let galley =
+                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                    let bg = Rect::from_min_size(
+                        badge_pos - Vec2::new(4.0, 2.0),
+                        galley.size() + Vec2::new(8.0, 4.0),
+                    );
+                    painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 220));
+                    painter.galley(badge_pos, galley, Color32::WHITE);
                 }
-                painter.add(egui::Shape::closed_line(
-                    pts,
-                    Stroke::new(1.2, app.palette.selection),
-                ));
             }
             DragKind::Create => {
                 let a = (origin + drag.start * zoom).to_pos2();
@@ -702,49 +827,90 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 }
             }
-            DragKind::Paint if drag.path.len() > 1 => {
-                let pts: Vec<Pos2> = drag
-                    .path
-                    .iter()
-                    .map(|p| to_screen(origin, zoom, *p))
-                    .collect();
-                if app.tool == Tool::Eraser {
-                    let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
-                    painter.add(egui::Shape::line(
-                        pts,
-                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
-                    ));
+            DragKind::Paint if !drag.path.is_empty() => {
+                if matches!(
+                    app.tool,
+                    Tool::Blur
+                        | Tool::Sharpen
+                        | Tool::Dodge
+                        | Tool::Burn
+                        | Tool::Smudge
+                        | Tool::Stamp
+                        | Tool::Freeform
+                        | Tool::ReshapeArea
+                        | Tool::PathScrubberAdd
+                        | Tool::PathScrubberSub
+                ) {
+                    // Retouch & path-sculpt tools mutate live under the cursor — draw only
+                    // the brush footprint ring, never a painted line overlay.
                     if let Some(cur) = drag.path.last() {
                         let c = to_screen(origin, zoom, *cur);
-                        let r = (app.brush_size * 0.5 * zoom).max(2.0);
-                        match app.eraser_shape {
-                            crate::app::BrushShape::Round => {
-                                painter.circle_stroke(
-                                    c,
-                                    r,
-                                    Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
-                                );
-                            }
-                            crate::app::BrushShape::Square => {
-                                painter.rect_stroke(
-                                    Rect::from_center_size(c, Vec2::splat(r * 2.0)),
-                                    0.0,
-                                    Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
-                                    egui::StrokeKind::Middle,
-                                );
+                        let doc_r = match app.tool {
+                            Tool::Freeform => (app.brush_size * 1.6).max(16.0),
+                            Tool::ReshapeArea => (app.brush_size * 2.5).max(24.0),
+                            _ => app.brush_size * 0.5,
+                        };
+                        let r = (doc_r * zoom).max(3.0);
+                        painter.circle_stroke(
+                            c,
+                            r + 0.8,
+                            Stroke::new(1.5, Color32::from_rgba_unmultiplied(15, 23, 42, 210)),
+                        );
+                        painter.circle_stroke(c, r, Stroke::new(1.0, Color32::WHITE));
+                    }
+                } else if drag.path.len() > 1 {
+                    let pts: Vec<Pos2> = drag
+                        .path
+                        .iter()
+                        .map(|p| to_screen(origin, zoom, *p))
+                        .collect();
+                    if app.tool == Tool::Eraser {
+                        let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
+                        painter.add(egui::Shape::line(
+                            pts,
+                            Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
+                        ));
+                        if let Some(cur) = drag.path.last() {
+                            let c = to_screen(origin, zoom, *cur);
+                            let r = (app.brush_size * 0.5 * zoom).max(2.0);
+                            match app.eraser_shape {
+                                crate::app::BrushShape::Round => {
+                                    painter.circle_stroke(
+                                        c,
+                                        r,
+                                        Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
+                                    );
+                                }
+                                crate::app::BrushShape::Square => {
+                                    painter.rect_stroke(
+                                        Rect::from_center_size(c, Vec2::splat(r * 2.0)),
+                                        0.0,
+                                        Stroke::new(1.0, Color32::from_rgb(240, 240, 240)),
+                                        egui::StrokeKind::Middle,
+                                    );
+                                }
                             }
                         }
+                    } else if matches!(
+                        app.tool,
+                        Tool::Brush | Tool::Pencil | Tool::VectorPath | Tool::RedrawPath
+                    ) {
+                        let preview_color = if app.tool == Tool::Brush {
+                            app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
+                        } else if app.tool == Tool::RedrawPath {
+                            app.palette.selection
+                        } else if app.tool == Tool::VectorPath {
+                            app.stroke
+                        } else {
+                            app.fill
+                        };
+                        let stroke_w = if app.tool == Tool::RedrawPath {
+                            1.5
+                        } else {
+                            (app.brush_size * zoom).max(1.0)
+                        };
+                        painter.add(egui::Shape::line(pts, Stroke::new(stroke_w, preview_color)));
                     }
-                } else {
-                    let preview_color = if app.tool == Tool::Brush {
-                        app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
-                    } else {
-                        app.fill
-                    };
-                    painter.add(egui::Shape::line(
-                        pts,
-                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
-                    ));
                 }
             }
             DragKind::KnifeCut => {
@@ -755,6 +921,164 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 painter.circle_filled(b, 3.0, Color32::from_rgb(255, 90, 90));
             }
             _ => {}
+        }
+    }
+
+    // Live hover footprint ring for Freeform, Reshape Area, and Path Scrubber tools.
+    if app.drag.is_none()
+        && matches!(
+            app.tool,
+            Tool::Freeform | Tool::ReshapeArea | Tool::PathScrubberAdd | Tool::PathScrubberSub
+        )
+        && let Some(dp) = app.cursor_doc_pos
+    {
+        let c = to_screen(origin, zoom, dp);
+        let doc_r = match app.tool {
+            Tool::Freeform => (app.brush_size * 1.6).max(16.0),
+            Tool::ReshapeArea => (app.brush_size * 2.5).max(24.0),
+            _ => (app.brush_size * 0.5).max(8.0),
+        };
+        let r = (doc_r * zoom).max(4.0);
+        painter.circle_stroke(
+            c,
+            r + 0.8,
+            Stroke::new(1.4, Color32::from_rgba_unmultiplied(15, 23, 42, 180)),
+        );
+        painter.circle_stroke(c, r, Stroke::new(1.0, app.palette.selection));
+    }
+
+    // Live Eyedropper color loupe & Paint Bucket target indicator when hovering canvas.
+    if matches!(app.tool, Tool::Picker | Tool::Fill)
+        && let Some(dp) = app.cursor_doc_pos
+        && let Some(cp) = ui.ctx().pointer_hover_pos().filter(|p| rect.contains(*p))
+    {
+        if app.tool == Tool::Picker {
+            let (sampled, _) = app.sample_color_at(dp);
+            let hex = crate::colors::hex_of(sampled);
+            let badge_pos = pos2(cp.x + 14.0, cp.y + 12.0);
+            let galley = painter.layout_no_wrap(
+                format!("{hex}  (Shift = Stroke)"),
+                FontId::proportional(10.5),
+                Color32::WHITE,
+            );
+            let bg = Rect::from_min_size(
+                badge_pos - Vec2::new(4.0, 3.0),
+                Vec2::new(
+                    18.0 + galley.size().x + 8.0,
+                    galley.size().y.max(14.0) + 6.0,
+                ),
+            );
+            painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 225));
+            painter.rect_stroke(
+                bg,
+                3.0,
+                Stroke::new(1.0, app.palette.stroke),
+                egui::StrokeKind::Inside,
+            );
+            let sw_rect = Rect::from_min_size(
+                pos2(bg.left() + 4.0, bg.center().y - 6.0),
+                Vec2::splat(12.0),
+            );
+            painter.rect_filled(sw_rect, 1.5, sampled);
+            painter.rect_stroke(
+                sw_rect,
+                1.5,
+                Stroke::new(1.0, Color32::WHITE),
+                egui::StrokeKind::Middle,
+            );
+            painter.galley(
+                pos2(sw_rect.right() + 5.0, bg.center().y - galley.size().y * 0.5),
+                galley,
+                Color32::WHITE,
+            );
+        } else if app.tool == Tool::Fill {
+            if let Some((li, oi)) = hit_test(app, dp)
+                && let Some((lo, hi)) = app.doc().page().layers[li].objects[oi].bounds()
+            {
+                let r =
+                    Rect::from_min_max(to_screen(origin, zoom, lo), to_screen(origin, zoom, hi));
+                painter.add(egui::Shape::dashed_line(
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
+                    Stroke::new(1.3, app.palette.accent),
+                    5.0,
+                    3.0,
+                ));
+            }
+            let sw_rect = Rect::from_min_size(pos2(cp.x + 12.0, cp.y + 12.0), Vec2::splat(13.0));
+            painter.rect_filled(sw_rect, 2.0, app.fill);
+            painter.rect_stroke(
+                sw_rect,
+                2.0,
+                Stroke::new(1.2, Color32::WHITE),
+                egui::StrokeKind::Middle,
+            );
+        }
+    }
+
+    // Polygon Lasso live preview: vertices, dual-contrast marching-ants segments,
+    // rubber-band line to cursor, and close-loop snap ring on vertex 0.
+    if app.tool == Tool::PolygonLasso && !app.polygon_lasso_nodes.is_empty() {
+        let spts: Vec<Pos2> = app
+            .polygon_lasso_nodes
+            .iter()
+            .map(|p| to_screen(origin, zoom, *p))
+            .collect();
+        let dark = Stroke::new(2.2, Color32::from_rgba_unmultiplied(15, 23, 42, 215));
+        let light = Stroke::new(1.3, Color32::WHITE);
+        if spts.len() >= 2 {
+            painter.add(egui::Shape::line(spts.clone(), dark));
+            painter.add(egui::Shape::dashed_line(&spts, light, 5.0, 4.0));
+        }
+        let cursor_screen = ui
+            .ctx()
+            .pointer_hover_pos()
+            .filter(|pos| rect.contains(*pos));
+        let hovering_close =
+            spts.len() >= 3 && cursor_screen.is_some_and(|cp| (cp - spts[0]).length() <= 12.0);
+        if let (Some(&last), Some(cp)) = (spts.last(), cursor_screen) {
+            let target = if hovering_close { spts[0] } else { cp };
+            painter.add(egui::Shape::dashed_line(
+                &[last, target],
+                Stroke::new(1.4, app.palette.selection),
+                5.0,
+                4.0,
+            ));
+            let hint = if hovering_close {
+                "Click to close loop".to_string()
+            } else if spts.len() >= 3 {
+                format!("{} pts · click start / dbl-click / Enter", spts.len())
+            } else {
+                format!("{} pt(s) · click to add", spts.len())
+            };
+            let badge_pos = pos2(cp.x + 12.0, cp.y + 10.0);
+            let galley = painter.layout_no_wrap(hint, FontId::proportional(10.5), Color32::WHITE);
+            let bg = Rect::from_min_size(
+                badge_pos - Vec2::new(4.0, 2.0),
+                galley.size() + Vec2::new(8.0, 4.0),
+            );
+            painter.rect_filled(bg, 3.0, Color32::from_rgba_unmultiplied(15, 23, 42, 220));
+            painter.galley(badge_pos, galley, Color32::WHITE);
+        }
+        for (i, &sp) in spts.iter().enumerate() {
+            if i == 0 {
+                let ring_r = if hovering_close { 7.5 } else { 5.0 };
+                let ring_col = if hovering_close {
+                    Color32::from_rgb(34, 197, 94)
+                } else {
+                    app.palette.selection
+                };
+                painter.circle_filled(sp, 3.8, Color32::WHITE);
+                painter.circle_stroke(sp, ring_r, Stroke::new(1.8, ring_col));
+            } else {
+                painter.circle_filled(sp, 3.2, Color32::WHITE);
+                painter.circle_stroke(sp, 3.5, Stroke::new(1.4, app.palette.selection));
+            }
         }
     }
 
@@ -913,21 +1237,133 @@ fn pen_preview_points(
     crate::geometry::flatten_path(&preview_nodes, &preview_handles, false, tolerance)
 }
 
+/// Lightweight built-in spell-check & duplicate-word scanner for the floating Text toolbar.
+fn find_text_spelling_issues(text: &str) -> Vec<(String, String)> {
+    const COMMON_TYPOS: &[(&str, &str)] = &[
+        ("teh", "the"),
+        ("recieve", "receive"),
+        ("seperate", "separate"),
+        ("occured", "occurred"),
+        ("untill", "until"),
+        ("wich", "which"),
+        ("thier", "their"),
+        ("definately", "definitely"),
+        ("accomodate", "accommodate"),
+        ("wierd", "weird"),
+        ("alot", "a lot"),
+        ("dont", "don't"),
+        ("cant", "can't"),
+        ("wont", "won't"),
+        ("didnt", "didn't"),
+        ("doesnt", "doesn't"),
+        ("isnt", "isn't"),
+        ("arent", "aren't"),
+        ("wasnt", "wasn't"),
+        ("werent", "werent"),
+        ("shouldnt", "shouldn't"),
+        ("wouldnt", "wouldn't"),
+        ("couldnt", "couldn't"),
+        ("havent", "haven't"),
+        ("hasnt", "hasn't"),
+        ("youre", "you're"),
+        ("theyre", "they're"),
+        ("adress", "address"),
+        ("becuase", "because"),
+        ("beleive", "believe"),
+        ("calender", "calendar"),
+        ("commited", "committed"),
+        ("concious", "conscious"),
+        ("enviroment", "environment"),
+        ("goverment", "government"),
+        ("independant", "independent"),
+        ("neccessary", "necessary"),
+        ("occurence", "occurrence"),
+        ("persistant", "persistent"),
+        ("publically", "publicly"),
+        ("recomend", "recommend"),
+        ("refered", "referred"),
+        ("sucessful", "successful"),
+        ("tommorow", "tomorrow"),
+        ("truely", "truly"),
+    ];
+    let mut issues = Vec::new();
+    let mut prev_lower = String::new();
+    for raw in text.split_whitespace() {
+        let word = raw.trim_matches(|c: char| !c.is_alphabetic() && c != '\'');
+        if word.is_empty() {
+            continue;
+        }
+        let lower = word.to_ascii_lowercase();
+        if !prev_lower.is_empty() && lower == prev_lower {
+            let dup = format!("{word} {word}");
+            if !issues.iter().any(|(w, _)| w == &dup) {
+                issues.push((dup, word.to_string()));
+            }
+        }
+        for &(typo, fix) in COMMON_TYPOS {
+            if lower == typo && fix != typo && !issues.iter().any(|(w, _)| w == word) {
+                issues.push((word.to_string(), fix.to_string()));
+            }
+        }
+        prev_lower = lower;
+    }
+    issues
+}
+
 fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom: f32) {
-    let Some(obj_idx) = app.inline_text_edit_obj else {
+    let inline_active = app.inline_text_edit_obj.is_some();
+    let obj_idx = if let Some(i) = app.inline_text_edit_obj {
+        i
+    } else if app.tool == Tool::Text
+        && let Some(sel) = app.selected
+        && app
+            .doc()
+            .page()
+            .layers
+            .get(app.selected_layer)
+            .and_then(|l| l.objects.get(sel))
+            .is_some_and(|o| matches!(o.kind, Shape::Text { .. }))
+    {
+        sel
+    } else {
         return;
     };
     let layer = app.selected_layer;
-    let Some((at, mut text, size, fill)) = app
+    let Some((
+        at,
+        mut text,
+        mut size,
+        mut font,
+        mut bold,
+        mut italic,
+        mut underline,
+        mut align,
+        mut fill,
+    )) = app
         .doc()
         .page()
         .layers
         .get(layer)
         .and_then(|l| l.objects.get(obj_idx))
         .and_then(|o| match &o.kind {
-            Shape::Text { at, text, size, .. } => {
-                Some((*at, text.clone(), *size, o.fill.unwrap_or(app.fill)))
-            }
+            Shape::Text {
+                at,
+                text,
+                size,
+                font_family,
+                bold,
+                italic,
+            } => Some((
+                *at,
+                text.clone(),
+                *size,
+                font_family.clone(),
+                *bold,
+                *italic,
+                o.text_style.underline,
+                o.text_style.align,
+                o.fill.unwrap_or(app.fill),
+            )),
             _ => None,
         })
     else {
@@ -935,37 +1371,200 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         return;
     };
 
+    let p = app.palette;
     let text_h = (size * zoom).clamp(11.0, 72.0);
     let line_count = text.split('\n').count().max(1);
     let screen_pos = to_screen(origin, zoom, at);
     let area_pos = pos2(screen_pos.x, screen_pos.y - text_h * line_count as f32);
-    let mut finish = ui.input(|i| {
-        i.key_pressed(egui::Key::Escape) || (i.modifiers.ctrl && i.key_pressed(egui::Key::Enter))
-    });
-    let area_resp = egui::Area::new(ui.make_persistent_id(("inline_text_edit", obj_idx)))
-        .fixed_pos(area_pos)
+    let mut finish = inline_active
+        && ui.input(|i| {
+            i.key_pressed(egui::Key::Escape)
+                || (i.modifiers.ctrl && i.key_pressed(egui::Key::Enter))
+        });
+
+    // Floating Text Formatting & Spell-Check Toolbar anchored above the text field.
+    let screen = ui.ctx().content_rect();
+    let bar_pos = pos2(
+        area_pos.x.clamp(
+            screen.left() + 8.0,
+            (screen.right() - 420.0).max(screen.left() + 8.0),
+        ),
+        (area_pos.y - 34.0).clamp(
+            screen.top() + 28.0,
+            (screen.bottom() - 42.0).max(screen.top() + 28.0),
+        ),
+    );
+    let issues = find_text_spelling_issues(&text);
+    let mut fix_single: Option<(String, String)> = None;
+    let mut fix_all = false;
+    let toolbar_resp = egui::Area::new(ui.make_persistent_id(("floating_text_toolbar", obj_idx)))
+        .fixed_pos(bar_pos)
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
-                .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, app.palette.accent.gamma_multiply(0.8)))
-                .inner_margin(egui::Margin::same(0))
-                .show(ui, |ui| {
-                    let te = egui::TextEdit::multiline(&mut text)
-                        .font(FontId::proportional(text_h))
-                        .text_color(fill)
-                        .hint_text("Type text…")
-                        .frame(egui::Frame::NONE)
-                        .desired_width(260.0)
-                        .desired_rows(1);
-                    let resp = ui.add(te);
-                    if !resp.has_focus() {
-                        resp.request_focus();
-                    }
-                    resp
+                .fill(p.panel)
+                .stroke(Stroke::new(1.0, p.accent.gamma_multiply(0.85)))
+                .shadow(egui::Shadow {
+                    offset: [1, 3],
+                    blur: 8,
+                    spread: 0,
+                    color: Color32::from_black_alpha(100),
                 })
-                .inner
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(6, 3))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                        egui::ComboBox::from_id_salt(("flt_text_font", obj_idx))
+                            .width(86.0)
+                            .selected_text(font.clone())
+                            .show_ui(ui, |ui| {
+                                for fam in ["Proportional", "Monospace", "Sans", "Serif"] {
+                                    if ui.selectable_label(font == fam, fam).clicked() {
+                                        font = fam.to_string();
+                                    }
+                                }
+                            });
+                        ui.add(
+                            egui::DragValue::new(&mut size)
+                                .range(8.0..=240.0)
+                                .speed(0.5)
+                                .suffix("px"),
+                        );
+                        if ui
+                            .selectable_label(bold, egui::RichText::new("B").strong())
+                            .on_hover_text("Bold")
+                            .clicked()
+                        {
+                            bold = !bold;
+                        }
+                        if ui
+                            .selectable_label(italic, egui::RichText::new("I").italics())
+                            .on_hover_text("Italic")
+                            .clicked()
+                        {
+                            italic = !italic;
+                        }
+                        if ui
+                            .selectable_label(underline, egui::RichText::new("U").underline())
+                            .on_hover_text("Underline")
+                            .clicked()
+                        {
+                            underline = !underline;
+                        }
+                        ui.separator();
+                        for (a, lbl, tip) in [
+                            (crate::doc::TextAlign::Left, "L", "Align Left"),
+                            (crate::doc::TextAlign::Center, "C", "Align Center"),
+                            (crate::doc::TextAlign::Right, "R", "Align Right"),
+                        ] {
+                            if ui
+                                .selectable_label(align == a, lbl)
+                                .on_hover_text(tip)
+                                .clicked()
+                            {
+                                align = a;
+                            }
+                        }
+                        ui.separator();
+                        let mut rgb = [fill.r(), fill.g(), fill.b()];
+                        if ui.color_edit_button_srgb(&mut rgb).changed() {
+                            fill = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+                        }
+                        ui.separator();
+                        // Spell-check dropdown button
+                        let spell_lbl = if issues.is_empty() {
+                            egui::RichText::new("ABC✓")
+                                .small()
+                                .color(Color32::from_rgb(90, 200, 120))
+                        } else {
+                            egui::RichText::new(format!("ABC {}", issues.len()))
+                                .small()
+                                .strong()
+                                .color(Color32::from_rgb(245, 175, 55))
+                        };
+                        ui.menu_button(spell_lbl, |ui| {
+                            ui.set_min_width(190.0);
+                            if issues.is_empty() {
+                                ui.label(
+                                    egui::RichText::new("No spelling issues detected.")
+                                        .small()
+                                        .color(p.text_dim),
+                                );
+                            } else {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "{} spelling suggestion(s)",
+                                        issues.len()
+                                    ))
+                                    .small()
+                                    .strong()
+                                    .color(p.accent),
+                                );
+                                ui.separator();
+                                for (bad, good) in &issues {
+                                    if ui.button(format!("Fix \"{bad}\" → \"{good}\"")).clicked()
+                                    {
+                                        fix_single = Some((bad.clone(), good.clone()));
+                                        ui.close();
+                                    }
+                                }
+                                ui.separator();
+                                if ui.button("Fix All").clicked() {
+                                    fix_all = true;
+                                    ui.close();
+                                }
+                            }
+                        });
+                        if inline_active && ui.small_button("Done").clicked() {
+                            finish = true;
+                        }
+                    });
+                });
         });
+
+    if let Some((bad, good)) = fix_single {
+        text = text.replacen(&bad, &good, 1);
+    } else if fix_all {
+        for (bad, good) in &issues {
+            text = text.replace(bad, good);
+        }
+    }
+
+    let editor_rect = if inline_active {
+        let area_resp = egui::Area::new(ui.make_persistent_id(("inline_text_edit", obj_idx)))
+            .fixed_pos(area_pos)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::new()
+                    .fill(Color32::TRANSPARENT)
+                    .stroke(Stroke::new(1.0, app.palette.accent.gamma_multiply(0.8)))
+                    .inner_margin(egui::Margin::same(0))
+                    .show(ui, |ui| {
+                        let font_id = if font.eq_ignore_ascii_case("Monospace") {
+                            FontId::monospace(text_h)
+                        } else {
+                            FontId::proportional(text_h)
+                        };
+                        let te = egui::TextEdit::multiline(&mut text)
+                            .font(font_id)
+                            .text_color(fill)
+                            .hint_text("Type text…")
+                            .frame(egui::Frame::NONE)
+                            .desired_width(260.0)
+                            .desired_rows(1);
+                        let resp = ui.add(te);
+                        if !resp.has_focus() && !ui.ctx().is_pointer_over_egui() {
+                            resp.request_focus();
+                        }
+                        resp
+                    })
+                    .inner
+            });
+        Some(area_resp.response.rect)
+    } else {
+        None
+    };
 
     if let Some(obj) = app
         .doc_mut()
@@ -974,35 +1573,60 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         .get_mut(layer)
         .and_then(|l| l.objects.get_mut(obj_idx))
     {
-        if let Shape::Text { text: t, .. } = &mut obj.kind {
+        if let Shape::Text {
+            text: t,
+            size: s,
+            font_family: f,
+            bold: b,
+            italic: it,
+            ..
+        } = &mut obj.kind
+        {
             *t = text.clone();
+            *s = size;
+            *f = font;
+            *b = bold;
+            *it = italic;
         }
+        obj.text_style.underline = underline;
+        obj.text_style.align = align;
+        obj.fill = Some(fill);
         if !text.trim().is_empty() {
             obj.name = text.clone();
         }
     }
 
-    let clicked_outside = ui.input(|i| {
-        i.pointer.primary_pressed()
-            && i.pointer
+    if inline_active {
+        let in_toolbar = ui.input(|i| {
+            i.pointer
                 .interact_pos()
-                .is_some_and(|p| !area_resp.response.rect.expand(6.0).contains(p))
-    });
-    if clicked_outside {
-        finish = true;
-    }
-
-    if finish {
-        if text.trim().is_empty()
-            && let Some(l) = app.doc_mut().page_mut().layers.get_mut(layer)
-            && obj_idx < l.objects.len()
-        {
-            l.objects.remove(obj_idx);
-            app.clear_selection();
+                .is_some_and(|pt| toolbar_resp.response.rect.expand(10.0).contains(pt))
+        });
+        let popup_open = ui.ctx().egui_is_using_pointer() || egui::Popup::is_any_open(ui.ctx());
+        let clicked_outside = !in_toolbar
+            && !popup_open
+            && ui.input(|i| {
+                i.pointer.primary_pressed()
+                    && i.pointer
+                        .interact_pos()
+                        .is_some_and(|pt| editor_rect.is_none_or(|r| !r.expand(6.0).contains(pt)))
+            });
+        if clicked_outside {
+            finish = true;
         }
-        app.doc_mut().page_mut().sync_state();
-        app.inline_text_edit_obj = None;
-        app.set_tool(Tool::Select);
+
+        if finish {
+            if text.trim().is_empty()
+                && let Some(l) = app.doc_mut().page_mut().layers.get_mut(layer)
+                && obj_idx < l.objects.len()
+            {
+                l.objects.remove(obj_idx);
+                app.clear_selection();
+            }
+            app.doc_mut().page_mut().sync_state();
+            app.inline_text_edit_obj = None;
+            app.set_tool(Tool::Select);
+        }
     }
 }
 
@@ -1100,21 +1724,62 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
     let is_bitmap = sel_obj
         .as_ref()
         .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. }));
-    let is_slice = sel_obj
-        .as_ref()
-        .is_some_and(|o| matches!(o.kind, Shape::Slice { .. }));
+    let is_slice = sel_obj.as_ref().is_some_and(|o| {
+        matches!(
+            o.kind,
+            Shape::Slice {
+                is_hotspot: false,
+                ..
+            }
+        )
+    });
+    let is_hotspot = sel_obj.as_ref().is_some_and(|o| {
+        matches!(
+            o.kind,
+            Shape::Slice {
+                is_hotspot: true,
+                ..
+            }
+        )
+    });
+    let cur_hotspot_shape = sel_obj.as_ref().and_then(|o| match o.kind {
+        Shape::Slice {
+            is_hotspot: true,
+            hotspot_shape,
+            ..
+        } => Some(hotspot_shape),
+        _ => None,
+    });
     let is_path = sel_obj
         .as_ref()
         .is_some_and(|o| matches!(o.kind, Shape::Path { .. }));
     let is_locked = sel_obj.as_ref().is_some_and(|o| o.locked);
 
+    let is_tool_zoom = matches!(app.tool, Tool::Zoom | Tool::Hand);
+    let is_tool_bitmap_sel = matches!(
+        app.tool,
+        Tool::Marquee | Tool::OvalMarquee | Tool::Lasso | Tool::PolygonLasso | Tool::Wand
+    ) && app.bitmap_selection.is_some();
+    let is_tool_crop = app.tool == Tool::Crop;
+    let is_tool_stamp = app.tool == Tool::Stamp;
+    let is_tool_picker = app.tool == Tool::Picker;
+
     let p = app.palette;
     let screen = ui.ctx().content_rect();
-    let est_h = if has_sel { 520.0 } else { 440.0 };
+    let est_h =
+        if is_tool_zoom || is_tool_bitmap_sel || is_tool_crop || is_tool_stamp || is_tool_picker {
+            240.0
+        } else if !has_sel {
+            380.0
+        } else if is_hotspot || is_slice {
+            360.0
+        } else {
+            520.0
+        };
     let clamped_pos = pos2(
         menu_pos
             .x
-            .clamp(screen.left() + 4.0, (screen.right() - 260.0).max(4.0)),
+            .clamp(screen.left() + 4.0, (screen.right() - 268.0).max(4.0)),
         menu_pos
             .y
             .clamp(screen.top() + 4.0, (screen.bottom() - est_h).max(4.0)),
@@ -1143,10 +1808,160 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
     )
     .show(|ui| {
         ui.set_min_width(256.0);
-        ui.set_max_width(264.0);
+        ui.set_max_width(268.0);
         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
-            if has_sel {
+            if is_tool_zoom {
+                // Exact Fireworks CS6 Zoom / Hand tool context menu
+                if ctx_menu_row(ui, p, true, "Zoom In", "Ctrl+=") {
+                    app.zoom_by(crate::constants::ZOOM_STEP);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Zoom Out", "Ctrl+-") {
+                    app.zoom_by(1.0 / crate::constants::ZOOM_STEP);
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Magnification", |ui| {
+                    let cur_pct = (app.doc().zoom * 100.0).round() as u32;
+                    for pct in [25u32, 50, 66, 100, 150, 200, 400, 800, 1600] {
+                        let prefix = if cur_pct == pct { "✓ " } else { "   " };
+                        let sc = if pct == 100 { "Ctrl+1" } else { "" };
+                        if ctx_submenu_row(ui, p, true, &format!("{prefix}{pct}%"), sc) {
+                            app.set_zoom(pct as f32 / 100.0);
+                            close_menu = true;
+                            ui.close();
+                        }
+                    }
+                });
+                if ctx_menu_row(ui, p, has_sel, "Fit Selection", "Ctrl+Alt+0") {
+                    app.fit_selection_in_window();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Fit All", "Ctrl+0") {
+                    app.fit_in_window();
+                    close_menu = true;
+                }
+            } else if is_tool_bitmap_sel {
+                ui.label(
+                    egui::RichText::new("  Bitmap Selection")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
+                    app.select_inverse();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Deselect", "Ctrl+D") {
+                    app.bitmap_selection = None;
+                    app.status = "Deselected bitmap marquee".to_string();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut Pixels", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy Pixels", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Erase Selected Pixels", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Crop Bitmap to Selection", "") {
+                    app.crop_selected_bitmap();
+                    close_menu = true;
+                }
+            } else if is_tool_crop {
+                ui.label(
+                    egui::RichText::new("  Crop Tool")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Fit Canvas to Contents", "Ctrl+Alt+F") {
+                    app.fit_canvas_to_contents();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Canvas Size…", "") {
+                    app.open_canvas_size_dialog();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Image Size…", "") {
+                    app.open_image_size_dialog();
+                    close_menu = true;
+                }
+            } else if is_tool_stamp {
+                ui.label(
+                    egui::RichText::new("  Rubber Stamp")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    app.stamp_source.is_some(),
+                    "Reset Clone Source",
+                    "Alt+Click",
+                ) {
+                    app.stamp_source = None;
+                    app.stamp_offset = None;
+                    app.status =
+                        "Rubber Stamp source cleared — click canvas to pick source".to_string();
+                    close_menu = true;
+                }
+                let aligned_lbl = if app.stamp_aligned {
+                    "✓ Source Aligned"
+                } else {
+                    "   Source Aligned"
+                };
+                if ctx_menu_row(ui, p, true, aligned_lbl, "") {
+                    app.stamp_aligned = !app.stamp_aligned;
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Increase Brush Size", "]") {
+                    app.brush_size = (app.brush_size + 4.0).min(128.0);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Decrease Brush Size", "[") {
+                    app.brush_size = (app.brush_size - 4.0).max(1.0);
+                    close_menu = true;
+                }
+            } else if is_tool_picker {
+                ui.label(
+                    egui::RichText::new("  Eyedropper")
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Swap Fill & Stroke", "X") {
+                    std::mem::swap(&mut app.fill, &mut app.stroke);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Default Colors (White / Black)", "D") {
+                    app.fill = Color32::WHITE;
+                    app.stroke = Color32::BLACK;
+                    close_menu = true;
+                }
+            } else if has_sel && (is_hotspot || is_slice) {
+                // Dedicated CS6 dynamic context menu for Hotspots and Web Slices
+                let kind_title = if is_hotspot { "Hotspot" } else { "Web Slice" };
+                ui.label(
+                    egui::RichText::new(format!("  {kind_title}"))
+                        .small()
+                        .strong()
+                        .color(p.accent),
+                );
+                ui.separator();
                 if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
                     app.undo_action();
                     close_menu = true;
@@ -1164,26 +1979,12 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.copy_selected();
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, true, "Copy CSS Properties", "Ctrl+Shift+C") {
-                    app.copy_selected_css();
-                    close_menu = true;
-                }
                 if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
                     app.paste();
                     close_menu = true;
                 }
-                if app.clipboard.is_some()
-                    && ctx_menu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
-                {
-                    app.paste_attributes();
-                    close_menu = true;
-                }
                 if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+Alt+D") {
                     app.duplicate_selected();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, true, "Clone in Place", "Ctrl+Shift+D") {
-                    app.clone_selected();
                     close_menu = true;
                 }
                 if ctx_menu_row(ui, p, true, "Delete", "Del") {
@@ -1191,6 +1992,200 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_menu = true;
                 }
                 ui.separator();
+                if let Some(Shape::Slice {
+                    url,
+                    alt,
+                    target,
+                    format,
+                    ..
+                }) = sel_obj.as_ref().map(|o| &o.kind)
+                {
+                    let mut u_edit = url.clone();
+                    let mut a_edit = alt.clone();
+                    let t_edit = target.clone();
+                    let f_edit = format.clone();
+                    let mut link_changed = false;
+                    ui.horizontal(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Link:").small().color(p.text_dim));
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut u_edit)
+                                .hint_text("https://…")
+                                .desired_width(184.0),
+                        );
+                        if r.gained_focus() {
+                            app.push_undo("Edit Hotspot/Slice Link");
+                        }
+                        link_changed |= r.changed();
+                    });
+                    ui.horizontal(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Alt:  ").small().color(p.text_dim));
+                        let r = ui.add(
+                            egui::TextEdit::singleline(&mut a_edit)
+                                .hint_text("Alt / tooltip")
+                                .desired_width(184.0),
+                        );
+                        if r.gained_focus() {
+                            app.push_undo("Edit Hotspot/Slice Alt");
+                        }
+                        link_changed |= r.changed();
+                    });
+                    if link_changed {
+                        app.set_selected_slice_details(u_edit, a_edit, t_edit, f_edit);
+                    }
+                    ui.separator();
+                }
+                if is_hotspot {
+                    ui.menu_button("  Hotspot Shape", |ui| {
+                        for hs in crate::doc::HotspotShape::ALL {
+                            let prefix = if cur_hotspot_shape == Some(hs) {
+                                "✓ "
+                            } else {
+                                "   "
+                            };
+                            if ctx_submenu_row(ui, p, true, &format!("{prefix}{}", hs.label()), "")
+                            {
+                                app.set_selected_hotspot_shape(hs);
+                                close_menu = true;
+                                ui.close();
+                            }
+                        }
+                    });
+                } else {
+                    if ctx_menu_row(ui, p, true, "Export Slice (Optimize Panel)…", "") {
+                        app.focus_or_open_panel(crate::app::PanelId::Optimize);
+                        close_menu = true;
+                    }
+                }
+                if ctx_menu_row(ui, p, true, "Add Swap Image Behavior…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onMouseOver".to_string(),
+                        action: "Swap Image".to_string(),
+                        info: "State 2".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Add Pop-up Menu…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onClick".to_string(),
+                        action: "Pop-up Menu".to_string(),
+                        info: "Nav Menu".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Add Status Bar Message…", "") {
+                    app.add_selected_slice_behavior(crate::doc::WebBehavior {
+                        event: "onMouseOver".to_string(),
+                        action: "Set Text of Status Bar".to_string(),
+                        info: "Ready".to_string(),
+                    });
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Assign URL…", "") {
+                    app.focus_or_open_panel(crate::app::PanelId::Url);
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Behaviors Panel…", "Shift+F3") {
+                    app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if app.show_slices {
+                        "Hide Web Layer"
+                    } else {
+                        "Show Web Layer"
+                    },
+                    "2",
+                ) {
+                    app.show_slices = !app.show_slices;
+                    close_menu = true;
+                }
+                if ctx_menu_row(
+                    ui,
+                    p,
+                    true,
+                    if is_locked {
+                        "Unlock Selection"
+                    } else {
+                        "Lock Selection"
+                    },
+                    "Ctrl+L",
+                ) {
+                    app.toggle_lock_selection();
+                    close_menu = true;
+                }
+            } else if has_sel {
+                if ctx_menu_row(ui, p, !app.session().undo.is_empty(), "Undo", "Ctrl+Z") {
+                    app.undo_action();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, !app.session().redo.is_empty(), "Redo", "Ctrl+Y") {
+                    app.redo_action();
+                    close_menu = true;
+                }
+                ui.separator();
+                if ctx_menu_row(ui, p, true, "Cut", "Ctrl+X") {
+                    app.cut_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Copy", "Ctrl+C") {
+                    app.copy_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
+                    app.paste();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Duplicate", "Ctrl+Alt+D") {
+                    app.duplicate_selected();
+                    close_menu = true;
+                }
+                if ctx_menu_row(ui, p, true, "Delete", "Del") {
+                    app.delete_selected();
+                    close_menu = true;
+                }
+                ui.separator();
+                ui.menu_button("  Export Selection", |ui| {
+                    if ctx_submenu_row(ui, p, true, "Export as SVG (.svg)", "") {
+                        app.export_selected_as("svg");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as PNG (.png)", "") {
+                        app.export_selected_as("png");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as WebP (.webp)", "") {
+                        app.export_selected_as("webp");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Export as JPEG (.jpg)", "") {
+                        app.export_selected_as("jpg");
+                        close_menu = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ctx_submenu_row(ui, p, true, "Copy Selection as SVG", "") {
+                        app.copy_selected_svg();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Copy CSS Properties", "Ctrl+Shift+C") {
+                        app.copy_selected_css();
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
                 if multi_sel && ctx_menu_row(ui, p, true, "Group Objects", "Ctrl+G") {
                     app.group_selected();
                     close_menu = true;
@@ -1253,6 +2248,10 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         app.toggle_selected_text_italic();
                         close_menu = true;
                     }
+                    if ctx_menu_row(ui, p, true, "Toggle Underline", "") {
+                        app.toggle_selected_text_underline();
+                        close_menu = true;
+                    }
                 } else if is_bitmap {
                     ui.menu_button("  Bitmap Filter", |ui| {
                         for (tool, lbl) in [
@@ -1268,40 +2267,8 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                             }
                         }
                     });
-                } else if is_slice {
-                    if ctx_menu_row(ui, p, true, "Add Swap Image Behavior…", "") {
-                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
-                            event: "onMouseOver".to_string(),
-                            action: "Swap Image".to_string(),
-                            info: "State 2".to_string(),
-                        });
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Add Status Bar Message…", "") {
-                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
-                            event: "onMouseOver".to_string(),
-                            action: "Set Text of Status Bar".to_string(),
-                            info: "Ready".to_string(),
-                        });
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Add Pop-up Menu…", "") {
-                        app.add_selected_slice_behavior(crate::doc::WebBehavior {
-                            event: "onClick".to_string(),
-                            action: "Pop-up Menu".to_string(),
-                            info: "Nav Menu".to_string(),
-                        });
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Assign URL…", "") {
-                        app.focus_or_open_panel(crate::app::PanelId::Url);
-                        close_menu = true;
-                    }
-                    if ctx_menu_row(ui, p, true, "Attach Behavior…", "Shift+F3") {
-                        app.focus_or_open_panel(crate::app::PanelId::Behaviors);
+                    if ctx_menu_row(ui, p, true, "Crop Selected Bitmap", "") {
+                        app.crop_selected_bitmap();
                         close_menu = true;
                     }
                 }
@@ -1310,7 +2277,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.set_tool(Tool::Subselect);
                     close_menu = true;
                 }
-                if ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
+                if !is_bitmap && ctx_menu_row(ui, p, !is_path, "Convert to Path", "") {
                     app.convert_selected_to_path();
                     close_menu = true;
                 }
@@ -1348,32 +2315,51 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 });
-                if ctx_menu_row(ui, p, true, "Snap To Pixel", "") {
-                    app.snap_selected_to_pixel();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-                    app.flatten_selected_to_bitmap();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, true, "Convert to Symbol…", "F8") {
-                    app.convert_selection_to_symbol();
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, true, "Add Live Drop Shadow", "") {
-                    app.add_live_effect(LiveEffect::DropShadow {
-                        distance: 5.0,
-                        angle_deg: 45.0,
-                        blur: 5.0,
-                        color: Color32::from_black_alpha(150),
-                        enabled: true,
-                    });
-                    close_menu = true;
-                }
-                if ctx_menu_row(ui, p, true, "Insert Web Slice", "") {
-                    app.insert_slice(false);
-                    close_menu = true;
-                }
+                ui.menu_button("  More Actions", |ui| {
+                    if app.clipboard.is_some()
+                        && ctx_submenu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
+                    {
+                        app.paste_attributes();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Clone in Place", "Ctrl+Shift+D") {
+                        app.clone_selected();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Snap To Pixel", "") {
+                        app.snap_selected_to_pixel();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+                        app.flatten_selected_to_bitmap();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Convert to Symbol…", "F8") {
+                        app.convert_selection_to_symbol();
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Add Live Drop Shadow", "") {
+                        app.add_live_effect(LiveEffect::DropShadow {
+                            distance: 5.0,
+                            angle_deg: 45.0,
+                            blur: 5.0,
+                            color: Color32::from_black_alpha(150),
+                            enabled: true,
+                        });
+                        close_menu = true;
+                        ui.close();
+                    }
+                    if ctx_submenu_row(ui, p, true, "Insert Web Slice", "") {
+                        app.insert_slice(false);
+                        close_menu = true;
+                        ui.close();
+                    }
+                });
                 if ctx_menu_row(
                     ui,
                     p,
@@ -1395,7 +2381,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .layers
                     .iter()
                     .any(|l| !l.objects.is_empty());
-                if ctx_menu_row(ui, p, app.clipboard.is_some(), "Paste", "Ctrl+V") {
+                if ctx_menu_row(ui, p, true, "Paste", "Ctrl+V") {
                     app.paste();
                     close_menu = true;
                 }
@@ -1953,8 +2939,21 @@ fn paint_silhouette(
                     .map(|point| to_screen(origin, zoom, *point) + offset)
                     .collect();
                 if *closed {
-                    if let Some(triangles) = triangulate_simple_polygon(&scaled_points) {
-                        paint_solid_mesh(painter, &pts, &triangles, color);
+                    if obj.path_holes.is_empty() {
+                        if let Some(triangles) = triangulate_simple_polygon(&scaled_points) {
+                            paint_solid_mesh(painter, &pts, &triangles, color);
+                        }
+                    } else if let Some((merged, triangles)) =
+                        crate::geometry::triangulate_polygon_with_holes(
+                            &scaled_points,
+                            &obj.path_holes,
+                        )
+                    {
+                        let mpts: Vec<Pos2> = merged
+                            .iter()
+                            .map(|point| to_screen(origin, zoom, *point) + offset)
+                            .collect();
+                        paint_solid_mesh(painter, &mpts, &triangles, color);
                     }
                 } else {
                     painter.add(egui::Shape::line(
@@ -2059,6 +3058,41 @@ fn paint_gradient(
     }
 }
 
+fn subdivide_gradient_mesh(
+    points: &[Pos2],
+    triangles: &[[usize; 3]],
+    levels: u8,
+) -> (Vec<Pos2>, Vec<[usize; 3]>) {
+    let mut pts = points.to_vec();
+    let mut tris = triangles.to_vec();
+    for _ in 0..levels {
+        let mut next_tris = Vec::with_capacity(tris.len() * 4);
+        let mut edge_mid = std::collections::HashMap::<(usize, usize), usize>::new();
+        let mut midpoint = |a: usize, b: usize, pts: &mut Vec<Pos2>| -> usize {
+            let key = if a < b { (a, b) } else { (b, a) };
+            if let Some(&idx) = edge_mid.get(&key) {
+                return idx;
+            }
+            let p = pts[a].lerp(pts[b], 0.5);
+            let idx = pts.len();
+            pts.push(p);
+            edge_mid.insert(key, idx);
+            idx
+        };
+        for [a, b, c] in tris {
+            let ab = midpoint(a, b, &mut pts);
+            let bc = midpoint(b, c, &mut pts);
+            let ca = midpoint(c, a, &mut pts);
+            next_tris.push([a, ab, ca]);
+            next_tris.push([ab, b, bc]);
+            next_tris.push([ca, bc, c]);
+            next_tris.push([ab, bc, ca]);
+        }
+        tris = next_tris;
+    }
+    (pts, tris)
+}
+
 fn paint_gradient_mesh(
     painter: &Painter,
     bounds: Rect,
@@ -2070,10 +3104,31 @@ fn paint_gradient_mesh(
     if points.is_empty() || triangles.is_empty() {
         return;
     }
+    let needs_subdivision = gradient.active_stop_count() > 2
+        || gradient.kind != crate::doc::GradientKind::Linear
+        || gradient.has_opacity_variation();
+    let levels = if !needs_subdivision {
+        0
+    } else if triangles.len() <= 8 {
+        3
+    } else if triangles.len() <= 32 {
+        2
+    } else if triangles.len() <= 96 {
+        1
+    } else {
+        0
+    };
+    let subdivided;
+    let (sample_points, sample_tris): (&[Pos2], &[[usize; 3]]) = if levels > 0 {
+        subdivided = subdivide_gradient_mesh(points, triangles, levels);
+        (&subdivided.0, &subdivided.1)
+    } else {
+        (points, triangles)
+    };
     let width = bounds.width().max(f32::EPSILON);
     let height = bounds.height().max(f32::EPSILON);
     let mut mesh = egui::Mesh::default();
-    for point in points {
+    for point in sample_points {
         let normalized = Vec2::new(
             (point.x - bounds.left()) / width,
             (point.y - bounds.top()) / height,
@@ -2081,7 +3136,7 @@ fn paint_gradient_mesh(
         let color = gradient.sample(normalized).gamma_multiply(alpha);
         mesh.colored_vertex(*point, color);
     }
-    for [a, b, c] in triangles {
+    for [a, b, c] in sample_tris {
         mesh.add_triangle(*a as u32, *b as u32, *c as u32);
     }
     painter.add(egui::Shape::mesh(mesh));
@@ -2604,6 +3659,12 @@ fn draw_obj(
         }
     }
 
+    let stroke_kind = match obj.stroke_position {
+        crate::doc::StrokePosition::Inside => egui::StrokeKind::Inside,
+        crate::doc::StrokePosition::Center => egui::StrokeKind::Middle,
+        crate::doc::StrokePosition::Outside => egui::StrokeKind::Outside,
+    };
+
     match &obj.kind {
         Shape::Rect {
             min,
@@ -2615,6 +3676,18 @@ fn draw_obj(
             let b = to_screen(origin, zoom, *max);
             let r = Rect::from_min_max(a.min(b), a.max(b));
             let cr = *corner_radius * zoom;
+            if obj.fill_edge == crate::doc::FillEdge::Feather
+                && obj.fill_feather > 0.0
+                && let Some(f) = fill
+            {
+                let feather_px = (obj.fill_feather * zoom).clamp(1.0, 48.0);
+                for step in (1..=3).rev() {
+                    let frac = step as f32 / 3.0;
+                    let a_step = ((f.a() as f32) * (0.28 * (1.0 - frac * 0.65))) as u8;
+                    let fc = Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a_step);
+                    painter.rect_filled(r.expand(feather_px * frac * 0.5), cr, fc);
+                }
+            }
             if let Some(g) = obj.gradient {
                 let points = rounded_rect_gradient_points(r, cr);
                 let triangles = gradient_fan_triangles(points.len() - 1);
@@ -2622,14 +3695,69 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 painter.rect_filled(r, cr, f);
             }
+            paint_fill_texture(painter, r, obj, zoom, alpha);
             if obj.stroke.is_some() && obj.width > 0.0 {
-                painter.rect_stroke(r, cr, Stroke::new(sw, stroke), egui::StrokeKind::Middle);
+                if matches!(
+                    obj.stroke_style,
+                    crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+                ) {
+                    let inset = match obj.stroke_position {
+                        crate::doc::StrokePosition::Inside => sw * 0.5,
+                        crate::doc::StrokePosition::Center => 0.0,
+                        crate::doc::StrokePosition::Outside => -sw * 0.5,
+                    };
+                    let sr = r.shrink(inset);
+                    let pts = [
+                        sr.left_top(),
+                        sr.right_top(),
+                        sr.right_bottom(),
+                        sr.left_bottom(),
+                    ];
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        true,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
+                } else {
+                    if matches!(
+                        obj.stroke_style,
+                        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+                    ) || obj.stroke_edge > 0.0
+                    {
+                        let soft = ((obj.stroke_edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+                        let halo = Color32::from_rgba_unmultiplied(
+                            stroke.r(),
+                            stroke.g(),
+                            stroke.b(),
+                            ((stroke.a() as f32) * 0.28) as u8,
+                        );
+                        painter.rect_stroke(r, cr, Stroke::new(sw + soft, halo), stroke_kind);
+                    }
+                    painter.rect_stroke(r, cr, Stroke::new(sw, stroke), stroke_kind);
+                }
             }
         }
         Shape::Ellipse { center, radius, .. } => {
             let c = to_screen(origin, zoom, *center);
             let rr = Vec2::new(radius.x.abs() * zoom, radius.y.abs() * zoom);
             let bounds = Rect::from_center_size(c, rr * 2.0);
+            if obj.fill_edge == crate::doc::FillEdge::Feather
+                && obj.fill_feather > 0.0
+                && let Some(f) = fill
+            {
+                let feather_px = (obj.fill_feather * zoom).clamp(1.0, 48.0);
+                for step in (1..=3).rev() {
+                    let frac = step as f32 / 3.0;
+                    let a_step = ((f.a() as f32) * (0.28 * (1.0 - frac * 0.65))) as u8;
+                    let fc = Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a_step);
+                    let pad = feather_px * frac * 0.5;
+                    painter.add(egui::Shape::ellipse_filled(c, rr + Vec2::splat(pad), fc));
+                }
+            }
             if let Some(g) = obj.gradient {
                 let segments = 64;
                 let mut points = Vec::with_capacity(segments + 1);
@@ -2643,14 +3771,67 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 painter.add(egui::Shape::ellipse_filled(c, rr, f));
             }
+            paint_fill_texture(painter, bounds, obj, zoom, alpha);
             if obj.stroke.is_some() && obj.width > 0.0 {
-                painter.add(egui::Shape::ellipse_stroke(c, rr, Stroke::new(sw, stroke)));
+                let delta = match obj.stroke_position {
+                    crate::doc::StrokePosition::Inside => -sw * 0.5,
+                    crate::doc::StrokePosition::Center => 0.0,
+                    crate::doc::StrokePosition::Outside => sw * 0.5,
+                };
+                let srr = Vec2::new((rr.x + delta).max(0.5), (rr.y + delta).max(0.5));
+                if matches!(
+                    obj.stroke_style,
+                    crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+                ) {
+                    let segs = 48usize;
+                    let pts: Vec<Pos2> = (0..segs)
+                        .map(|i| {
+                            let ang = std::f32::consts::TAU * i as f32 / segs as f32;
+                            pos2(c.x + srr.x * ang.cos(), c.y + srr.y * ang.sin())
+                        })
+                        .collect();
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        true,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
+                } else {
+                    if matches!(
+                        obj.stroke_style,
+                        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+                    ) || obj.stroke_edge > 0.0
+                    {
+                        let soft = ((obj.stroke_edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+                        let halo = Color32::from_rgba_unmultiplied(
+                            stroke.r(),
+                            stroke.g(),
+                            stroke.b(),
+                            ((stroke.a() as f32) * 0.28) as u8,
+                        );
+                        painter.add(egui::Shape::ellipse_stroke(
+                            c,
+                            srr,
+                            Stroke::new(sw + soft, halo),
+                        ));
+                    }
+                    painter.add(egui::Shape::ellipse_stroke(c, srr, Stroke::new(sw, stroke)));
+                }
             }
         }
         Shape::Line { a, b } => {
-            painter.line_segment(
-                [to_screen(origin, zoom, *a), to_screen(origin, zoom, *b)],
-                Stroke::new(sw, stroke),
+            let pts = [to_screen(origin, zoom, *a), to_screen(origin, zoom, *b)];
+            paint_styled_polyline(
+                painter,
+                &pts,
+                false,
+                sw,
+                stroke,
+                obj.stroke_style,
+                obj.stroke_edge,
             );
         }
         Shape::Polygon {
@@ -2676,8 +3857,17 @@ fn draw_obj(
             } else if let Some(f) = fill {
                 fill_polygon(painter, &pts, *star_inner, center_screen, f);
             }
+            paint_fill_texture(painter, bounds, obj, zoom, alpha);
             if obj.stroke.is_some() && obj.width > 0.0 {
-                painter.add(egui::Shape::closed_line(pts, Stroke::new(sw, stroke)));
+                paint_styled_polyline(
+                    painter,
+                    &pts,
+                    true,
+                    sw,
+                    stroke,
+                    obj.stroke_style,
+                    obj.stroke_edge,
+                );
             }
         }
         Shape::Path {
@@ -2694,19 +3884,67 @@ fn draw_obj(
                     .collect();
                 if *closed {
                     let bounds = Rect::from_points(&pts);
-                    if let Some(triangles) = obj.path_triangulation_cache.triangulate(&path_points)
+                    if obj.path_holes.is_empty() {
+                        if let Some(triangles) =
+                            obj.path_triangulation_cache.triangulate(&path_points)
+                        {
+                            if let Some(g) = obj.gradient {
+                                paint_gradient_mesh(painter, bounds, &pts, &triangles, g, alpha);
+                            } else if let Some(f) = fill {
+                                paint_solid_mesh(painter, &pts, &triangles, f);
+                            }
+                        }
+                    } else if let Some((merged, triangles)) =
+                        crate::geometry::triangulate_polygon_with_holes(
+                            &path_points,
+                            &obj.path_holes,
+                        )
                     {
+                        let mpts: Vec<Pos2> =
+                            merged.iter().map(|p| to_screen(origin, zoom, *p)).collect();
                         if let Some(g) = obj.gradient {
-                            paint_gradient_mesh(painter, bounds, &pts, &triangles, g, alpha);
+                            paint_gradient_mesh(painter, bounds, &mpts, &triangles, g, alpha);
                         } else if let Some(f) = fill {
-                            paint_solid_mesh(painter, &pts, &triangles, f);
+                            paint_solid_mesh(painter, &mpts, &triangles, f);
                         }
                     }
+                    paint_fill_texture(painter, bounds, obj, zoom, alpha);
                     if obj.stroke.is_some() && obj.width > 0.0 {
-                        painter.add(egui::Shape::closed_line(pts, Stroke::new(sw, stroke)));
+                        paint_styled_polyline(
+                            painter,
+                            &pts,
+                            true,
+                            sw,
+                            stroke,
+                            obj.stroke_style,
+                            obj.stroke_edge,
+                        );
+                        for hole in &obj.path_holes {
+                            if hole.len() > 2 {
+                                let hpts: Vec<Pos2> =
+                                    hole.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                                paint_styled_polyline(
+                                    painter,
+                                    &hpts,
+                                    true,
+                                    sw,
+                                    stroke,
+                                    obj.stroke_style,
+                                    obj.stroke_edge,
+                                );
+                            }
+                        }
                     }
                 } else {
-                    painter.add(egui::Shape::line(pts, Stroke::new(sw, stroke)));
+                    paint_styled_polyline(
+                        painter,
+                        &pts,
+                        false,
+                        sw,
+                        stroke,
+                        obj.stroke_style,
+                        obj.stroke_edge,
+                    );
                 }
             }
         }
@@ -2955,15 +4193,27 @@ fn draw_obj(
                 }
                 if app.selected_layer == layer_index && app.is_selected(obj_index) {
                     let c = r.center();
-                    painter.circle_filled(c, 5.5, Color32::WHITE);
-                    painter.circle_stroke(c, 5.5, Stroke::new(1.0, Color32::from_rgb(24, 28, 32)));
+                    let hovered = app
+                        .cursor_doc_pos
+                        .is_some_and(|dp| (to_screen(origin, zoom, dp) - c).length() <= 8.0);
+                    let ring_col = if hovered {
+                        app.palette.accent
+                    } else {
+                        Color32::from_rgb(24, 28, 32)
+                    };
+                    painter.circle_filled(c, if hovered { 6.5 } else { 5.5 }, Color32::WHITE);
+                    painter.circle_stroke(
+                        c,
+                        if hovered { 6.5 } else { 5.5 },
+                        Stroke::new(if hovered { 1.6 } else { 1.0 }, ring_col),
+                    );
                     painter.line_segment(
                         [pos2(c.x - 3.5, c.y), pos2(c.x + 3.5, c.y)],
-                        Stroke::new(1.0, Color32::from_rgb(24, 28, 32)),
+                        Stroke::new(1.2, ring_col),
                     );
                     painter.line_segment(
                         [pos2(c.x, c.y - 3.5), pos2(c.x, c.y + 3.5)],
-                        Stroke::new(1.0, Color32::from_rgb(24, 28, 32)),
+                        Stroke::new(1.2, ring_col),
                     );
                 }
             }
@@ -3296,7 +4546,11 @@ fn draw_obj(
         }
     }
 
-    // Selection handles (8-point resize box for every selected object in `selected_set`)
+    // Selection highlight:
+    // - In Pointer (`Tool::Select`): CS6 contour-hugging blue outline along the actual shape
+    //   geometry with crisp blue vertex squares (matching Fireworks CS6).
+    // - In Scale / Mirror (`Tool::Scale | Tool::Mirror`): 8-handle transform box + top-center
+    //   rotation handle.
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
@@ -3304,14 +4558,125 @@ fn draw_obj(
                 .selected_extra_layers
                 .contains(&(layer_index, obj_index)))
     {
-        if let Some((lo, hi)) = obj.bounds() {
+        let sel_col = app.palette.selection;
+        let sel_stroke = Stroke::new(1.2, sel_col);
+        let draw_vertex_dot = |painter: &egui::Painter, pt: Pos2| {
+            let dot = Rect::from_center_size(pt, Vec2::splat(5.0));
+            painter.rect_filled(dot, 0.0, sel_col);
+        };
+        if app.tool == Tool::Select {
+            match &obj.kind {
+                Shape::Path {
+                    points,
+                    closed,
+                    handles,
+                } => {
+                    let flat = crate::geometry::flatten_path(
+                        points,
+                        handles,
+                        *closed,
+                        0.5 / zoom.max(0.1),
+                    );
+                    let spts: Vec<Pos2> =
+                        flat.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                    if spts.len() >= 2 {
+                        if *closed {
+                            painter.add(egui::Shape::closed_line(spts, sel_stroke));
+                        } else {
+                            painter.add(egui::Shape::line(spts, sel_stroke));
+                        }
+                    }
+                    for &pt in points {
+                        draw_vertex_dot(painter, to_screen(origin, zoom, pt));
+                    }
+                }
+                Shape::Polygon {
+                    center,
+                    radius,
+                    sides,
+                    star_inner,
+                    angle_rad,
+                } => {
+                    let verts =
+                        Obj::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                    let spts: Vec<Pos2> =
+                        verts.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                    if spts.len() >= 2 {
+                        painter.add(egui::Shape::closed_line(spts.clone(), sel_stroke));
+                    }
+                    for sp in spts {
+                        draw_vertex_dot(painter, sp);
+                    }
+                }
+                Shape::Ellipse { center, radius, .. } => {
+                    let c = to_screen(origin, zoom, *center);
+                    let rr = Vec2::new(radius.x.abs() * zoom, radius.y.abs() * zoom);
+                    painter.add(egui::Shape::ellipse_stroke(c, rr, sel_stroke));
+                    for pt in [
+                        pos2(c.x, c.y - rr.y),
+                        pos2(c.x + rr.x, c.y),
+                        pos2(c.x, c.y + rr.y),
+                        pos2(c.x - rr.x, c.y),
+                    ] {
+                        draw_vertex_dot(painter, pt);
+                    }
+                }
+                Shape::Line { a, b } => {
+                    let sa = to_screen(origin, zoom, *a);
+                    let sb = to_screen(origin, zoom, *b);
+                    painter.line_segment([sa, sb], sel_stroke);
+                    draw_vertex_dot(painter, sa);
+                    draw_vertex_dot(painter, sb);
+                }
+                Shape::Rect {
+                    min,
+                    max,
+                    corner_radius,
+                    ..
+                } => {
+                    let a = to_screen(origin, zoom, *min);
+                    let b = to_screen(origin, zoom, *max);
+                    let r = Rect::from_min_max(a.min(b), a.max(b));
+                    painter.rect_stroke(
+                        r,
+                        *corner_radius * zoom,
+                        sel_stroke,
+                        egui::StrokeKind::Middle,
+                    );
+                    for corner in [
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                    ] {
+                        draw_vertex_dot(painter, corner);
+                    }
+                }
+                _ => {
+                    if let Some((lo, hi)) = obj.bounds() {
+                        let a = to_screen(origin, zoom, lo);
+                        let b = to_screen(origin, zoom, hi);
+                        let sel = Rect::from_min_max(a.min(b), a.max(b));
+                        painter.rect_stroke(sel, 0.0, sel_stroke, egui::StrokeKind::Middle);
+                        for corner in [
+                            sel.left_top(),
+                            sel.right_top(),
+                            sel.right_bottom(),
+                            sel.left_bottom(),
+                        ] {
+                            draw_vertex_dot(painter, corner);
+                        }
+                    }
+                }
+            }
+        } else if let Some((lo, hi)) = obj.bounds() {
             let a = to_screen(origin, zoom, lo);
             let b = to_screen(origin, zoom, hi);
             let sel = Rect::from_min_max(a.min(b), a.max(b));
             painter.rect_stroke(
                 sel,
                 0.0,
-                Stroke::new(1.0, app.palette.selection),
+                Stroke::new(1.0, sel_col),
                 egui::StrokeKind::Middle,
             );
             for handle in selection_handles(sel) {
@@ -3320,8 +4685,39 @@ fn draw_obj(
                 painter.rect_stroke(
                     h_rect,
                     0.0,
-                    Stroke::new(1.2, app.palette.selection),
+                    Stroke::new(1.2, sel_col),
                     egui::StrokeKind::Middle,
+                );
+            }
+            // Top-center rotation handle (lollipop stem + circular knob)
+            let top_mid = pos2(sel.center().x, sel.top());
+            let rot_knob = pos2(sel.center().x, sel.top() - 22.0);
+            let is_rotating = app
+                .drag
+                .as_ref()
+                .is_some_and(|d| d.kind == DragKind::Rotate);
+            let knob_stroke = if is_rotating {
+                app.palette.accent
+            } else {
+                sel_col
+            };
+            painter.line_segment([top_mid, rot_knob], Stroke::new(1.1, knob_stroke));
+            painter.circle_filled(rot_knob, 5.0, Color32::WHITE);
+            painter.circle_stroke(rot_knob, 5.0, Stroke::new(1.4, knob_stroke));
+            painter.circle_filled(rot_knob, 1.6, knob_stroke);
+            if is_rotating {
+                let deg = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
+                let pill = Rect::from_min_size(
+                    pos2(rot_knob.x + 10.0, rot_knob.y - 9.0),
+                    Vec2::new(46.0, 18.0),
+                );
+                painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
+                painter.text(
+                    pill.center(),
+                    Align2::CENTER_CENTER,
+                    format!("{deg:.1}°"),
+                    FontId::proportional(10.0),
+                    Color32::WHITE,
                 );
             }
         }
@@ -3391,9 +4787,12 @@ fn draw_obj(
         }
     }
 
-    // Subselection tool: contour-hugging selection outline + draggable path/line anchor points
+    // Subselection tool (or Lasso / PolygonLasso when path anchor points are selected):
+    // contour-hugging selection outline + draggable path/line anchor points
     if !preview_mode
-        && app.tool == Tool::Subselect
+        && (app.tool == Tool::Subselect
+            || (matches!(app.tool, Tool::Lasso | Tool::PolygonLasso)
+                && !app.selected_path_nodes.is_empty()))
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
             || app
                 .selected_extra_layers
@@ -3725,6 +5124,20 @@ pub fn selection_handles(sel: Rect) -> [Pos2; 8] {
     ]
 }
 
+pub fn rotate_handle_pos(sel: Rect, zoom: f32) -> Pos2 {
+    pos2(sel.center().x, sel.top() - 22.0 / zoom.max(0.1))
+}
+
+fn resize_handle_cursor(handle_idx: usize) -> egui::CursorIcon {
+    match handle_idx {
+        0 | 4 => egui::CursorIcon::ResizeNwSe,
+        2 | 6 => egui::CursorIcon::ResizeNeSw,
+        1 | 5 => egui::CursorIcon::ResizeVertical,
+        3 | 7 => egui::CursorIcon::ResizeHorizontal,
+        _ => egui::CursorIcon::Default,
+    }
+}
+
 pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
     if let Some(smart) = &obj.smart_shape {
         return Some((2, smart.handle_pos()));
@@ -3754,6 +5167,244 @@ pub fn auto_handle_for(obj: &Obj) -> Option<(usize, Vec2)> {
         }
         _ => None,
     }
+}
+
+fn paint_fill_texture(painter: &Painter, bounds: Rect, obj: &Obj, zoom: f32, alpha: f32) {
+    if obj.fill_texture == crate::doc::FillTexture::None || obj.fill_texture_amount <= 0.0 {
+        return;
+    }
+    if bounds.width() < 2.0 || bounds.height() < 2.0 {
+        return;
+    }
+    let intensity = (obj.fill_texture_amount / 100.0).clamp(0.0, 1.0) * alpha;
+    let a = (intensity
+        * if obj.fill_texture_transparent {
+            90.0
+        } else {
+            140.0
+        }) as u8;
+    if a == 0 {
+        return;
+    }
+    let clipped = painter.with_clip_rect(bounds.intersect(painter.clip_rect()));
+    let dark = Color32::from_rgba_unmultiplied(24, 24, 24, a);
+    let light = Color32::from_rgba_unmultiplied(245, 245, 245, (a / 2).max(1));
+    let step = (8.0 * zoom).clamp(4.0, 28.0);
+    match obj.fill_texture {
+        crate::doc::FillTexture::None => {}
+        crate::doc::FillTexture::Lines => {
+            let mut y = bounds.top() + step * 0.5;
+            while y < bounds.bottom() {
+                clipped.line_segment(
+                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
+                    Stroke::new(1.0, dark),
+                );
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Grid => {
+            let mut x = bounds.left() + step;
+            while x < bounds.right() {
+                clipped.line_segment(
+                    [pos2(x, bounds.top()), pos2(x, bounds.bottom())],
+                    Stroke::new(1.0, dark),
+                );
+                x += step;
+            }
+            let mut y = bounds.top() + step;
+            while y < bounds.bottom() {
+                clipped.line_segment(
+                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
+                    Stroke::new(1.0, dark),
+                );
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Dots => {
+            let r = (step * 0.16).clamp(1.0, 4.0);
+            let mut y = bounds.top() + step * 0.5;
+            while y < bounds.bottom() {
+                let mut x = bounds.left() + step * 0.5;
+                while x < bounds.right() {
+                    clipped.circle_filled(pos2(x, y), r, dark);
+                    x += step;
+                }
+                y += step;
+            }
+        }
+        crate::doc::FillTexture::Grain | crate::doc::FillTexture::Parchment => {
+            let mut row = 0usize;
+            let mut y = bounds.top() + step * 0.35;
+            let s = (step * 0.65).max(3.5);
+            while y < bounds.bottom() {
+                let offset = if row.is_multiple_of(2) { 0.0 } else { s * 0.5 };
+                let mut x = bounds.left() + offset;
+                while x < bounds.right() {
+                    let col = if (row + (x as usize)).is_multiple_of(3) {
+                        light
+                    } else {
+                        dark
+                    };
+                    clipped.rect_filled(
+                        Rect::from_center_size(pos2(x, y), Vec2::splat((s * 0.28).max(1.2))),
+                        0.0,
+                        col,
+                    );
+                    x += s;
+                }
+                y += s;
+                row += 1;
+            }
+        }
+        crate::doc::FillTexture::Wood => {
+            let mut y = bounds.top() + step * 0.5;
+            let mut idx = 0usize;
+            while y < bounds.bottom() {
+                let segs = 12usize;
+                let mut pts = Vec::with_capacity(segs + 1);
+                for i in 0..=segs {
+                    let t = i as f32 / segs as f32;
+                    let px = bounds.left() + bounds.width() * t;
+                    let wave =
+                        (t * std::f32::consts::TAU * 1.5 + idx as f32 * 0.7).sin() * (step * 0.22);
+                    pts.push(pos2(px, y + wave));
+                }
+                clipped.add(egui::Shape::line(pts, Stroke::new(1.1, dark)));
+                y += step * 0.85;
+                idx += 1;
+            }
+        }
+        crate::doc::FillTexture::Canvas => {
+            let s = (step * 0.75).max(4.0);
+            let mut y = bounds.top();
+            while y < bounds.bottom() {
+                clipped.line_segment(
+                    [pos2(bounds.left(), y), pos2(bounds.right(), y)],
+                    Stroke::new(1.0, dark),
+                );
+                clipped.line_segment(
+                    [pos2(bounds.left(), y + 1.0), pos2(bounds.right(), y + 1.0)],
+                    Stroke::new(0.8, light),
+                );
+                y += s;
+            }
+            let mut x = bounds.left();
+            while x < bounds.right() {
+                clipped.line_segment(
+                    [pos2(x, bounds.top()), pos2(x, bounds.bottom())],
+                    Stroke::new(1.0, dark),
+                );
+                x += s;
+            }
+        }
+    }
+}
+
+fn paint_styled_polyline(
+    painter: &Painter,
+    pts: &[Pos2],
+    closed: bool,
+    sw: f32,
+    color: Color32,
+    style: crate::doc::StrokeStyle,
+    edge: f32,
+) {
+    if pts.len() < 2 {
+        return;
+    }
+    let draw_stroke = Stroke::new(
+        if style == crate::doc::StrokeStyle::Calligraphy {
+            (sw * 1.35).max(1.5)
+        } else {
+            sw
+        },
+        color,
+    );
+    if matches!(
+        style,
+        crate::doc::StrokeStyle::Dashed | crate::doc::StrokeStyle::Dotted
+    ) {
+        let (dash_len, gap_len) = if style == crate::doc::StrokeStyle::Dashed {
+            ((sw * 3.5).max(6.0), (sw * 2.2).max(4.0))
+        } else {
+            (sw.max(1.5), (sw * 2.2).max(3.5))
+        };
+        let period = dash_len + gap_len;
+        let seg_count = if closed { pts.len() } else { pts.len() - 1 };
+        let mut phase = 0.0_f32;
+        for i in 0..seg_count {
+            let a = pts[i];
+            let b = pts[(i + 1) % pts.len()];
+            let delta = b - a;
+            let len = delta.length();
+            if len < 0.01 {
+                continue;
+            }
+            let dir = delta / len;
+            let mut dist = 0.0_f32;
+            while dist < len {
+                let in_period = phase % period;
+                if in_period < dash_len {
+                    let seg_end = (dist + (dash_len - in_period)).min(len);
+                    let p0 = a + dir * dist;
+                    let p1 = a + dir * seg_end;
+                    painter.line_segment([p0, p1], draw_stroke);
+                    phase += seg_end - dist;
+                    dist = seg_end;
+                } else {
+                    let skip = (period - in_period).min(len - dist);
+                    phase += skip;
+                    dist += skip;
+                }
+            }
+        }
+        return;
+    }
+    if matches!(
+        style,
+        crate::doc::StrokeStyle::BasicSoft | crate::doc::StrokeStyle::PixelSoft
+    ) || edge > 0.0
+    {
+        let soft = ((edge / 100.0).max(0.35) * sw * 1.4).max(1.5);
+        let halo = Color32::from_rgba_unmultiplied(
+            color.r(),
+            color.g(),
+            color.b(),
+            ((color.a() as f32) * 0.28) as u8,
+        );
+        if closed {
+            painter.add(egui::Shape::closed_line(
+                pts.to_vec(),
+                Stroke::new(sw + soft, halo),
+            ));
+        } else {
+            painter.add(egui::Shape::line(
+                pts.to_vec(),
+                Stroke::new(sw + soft, halo),
+            ));
+        }
+    }
+    if closed {
+        painter.add(egui::Shape::closed_line(pts.to_vec(), draw_stroke));
+    } else {
+        painter.add(egui::Shape::line(pts.to_vec(), draw_stroke));
+    }
+}
+
+/// True when `doc_pos` is over the center `(+)` behavior handle of a selected Hotspot or Slice.
+pub fn hit_test_slice_behavior_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
+    if !app.show_slices || !app.show_slice_overlay {
+        return false;
+    }
+    let Some(obj) = app.selected_object() else {
+        return false;
+    };
+    let Shape::Slice { min, max, .. } = obj.kind else {
+        return false;
+    };
+    let center = (min + max) * 0.5;
+    let tol = 8.0 / app.doc().zoom.max(0.1);
+    (doc_pos - center).length() <= tol
 }
 
 #[path = "canvas/hit_test.rs"]

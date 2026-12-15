@@ -155,6 +155,8 @@ pub enum Tool {
     Polygon,
     Star,
     Path,
+    VectorPath,
+    RedrawPath,
     Freeform,
     ReshapeArea,
     PathScrubberAdd,
@@ -205,6 +207,8 @@ impl Tool {
             Tool::Polygon => "Polygon",
             Tool::Star => "Star",
             Tool::Path => "Pen",
+            Tool::VectorPath => "Vector Path",
+            Tool::RedrawPath => "Redraw Path",
             Tool::Freeform => "Freeform",
             Tool::ReshapeArea => "Reshape Area",
             Tool::PathScrubberAdd => "Path Scrubber (Additive)",
@@ -436,6 +440,7 @@ pub enum DragKind {
     GradientEnd,
     GradientBar,
     Resize(usize),
+    Rotate,
     Pan,
     Paint,
     Lasso,
@@ -560,6 +565,37 @@ pub enum BrushShape {
     Square,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SupportTicketDraft {
+    pub id: u64,
+    pub category: String,
+    pub summary: String,
+    pub steps: String,
+    pub expected: String,
+    pub actual: String,
+    pub auto_detected: bool,
+    pub selected_for_submit: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AppNotification {
+    pub id: u64,
+    pub title: String,
+    pub detail: String,
+    pub unread: bool,
+    pub ticket_id: Option<u64>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct SavedWorkspace {
+    pub name: String,
+    pub panel_groups: Vec<PanelGroup>,
+    pub right_dock_collapsed: bool,
+    pub tools_collapsed: bool,
+    pub bottom_height: f32,
+    pub bottom_floating: bool,
+}
+
 pub struct FireCraft {
     pub ctx: Context,
     /// Document I/O boundary; defaults to `FormatFileService` (real disk I/O).
@@ -595,9 +631,14 @@ pub struct FireCraft {
     pub show_command_palette: bool,
     pub palette_filter: String,
     pub show_mcp_dialog: bool,
+    /// Opt-in gate for interactive MCP JSON-RPC dispatch inside the GUI console (disabled by default).
+    pub mcp_enabled: bool,
     pub mcp_input: String,
     pub mcp_output: String,
     pub drag: Option<Drag>,
+    pub rotate_pivot: Vec2,
+    pub rotate_start_angle: f32,
+    pub rotate_last_angle: f32,
     pub status: String,
 
     pub layers_tab: usize,
@@ -621,6 +662,7 @@ pub struct FireCraft {
     pub floating_doc_tabs: Vec<usize>,
     pub show_bottom_inspector: bool,
     pub bottom_collapsed: bool,
+    pub bottom_floating: bool,
     pub bottom_height: f32,
     #[cfg(test)]
     pub properties_collapse_rect: Option<egui::Rect>,
@@ -644,6 +686,8 @@ pub struct FireCraft {
     pub tool_flyout: Option<(usize, egui::Pos2)>,
     /// Nodes placed by the Pen tool before the path is committed.
     pub pen_nodes: Vec<Vec2>,
+    /// Vertices placed by the Polygon Lasso tool before closing the selection loop.
+    pub polygon_lasso_nodes: Vec<Vec2>,
     /// Relative control handles for the in-progress Pen contour.
     pub pen_handles: Vec<PathHandles>,
     /// Anchor currently receiving a Pen drag handle, until its pointer release.
@@ -724,14 +768,21 @@ pub struct FireCraft {
     pub brush_shape: BrushShape,
     /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
     pub eraser_feather: f32,
+    pub eraser_magic_mode: bool,
+    pub wand_tolerance: u8,
+    pub wand_contiguous: bool,
     pub eraser_shape: BrushShape,
     /// Sampled clone source point for the Rubber Stamp tool (Alt+Click).
     pub stamp_source: Option<Vec2>,
     /// Offset between destination cursor and clone source during a Stamp stroke.
     pub stamp_offset: Option<Vec2>,
+    /// Keep the Rubber Stamp source offset aligned across separate strokes (CS6 Source Aligned).
+    pub stamp_aligned: bool,
     pub grid_size: f32,
     pub polygon_sides: u32,
     pub star_ratio: f32,
+    /// Active shape variant for newly drawn Hotspots (Rectangle / Circle / Polygon).
+    pub hotspot_shape: HotspotShape,
     pub current_path: Option<PathBuf>,
     pub recent_files: Vec<PathBuf>,
     pub show_new_dialog: bool,
@@ -741,9 +792,12 @@ pub struct FireCraft {
     pub show_save_workspace_dialog: bool,
     pub workspace_label_draft: String,
     pub workspace_label: String,
+    pub saved_workspaces: Vec<SavedWorkspace>,
     pub show_image_size_dialog: bool,
     pub image_size_resample: bool,
     pub show_preferences_dialog: bool,
+    pub prefs_tab: usize,
+    pub prefs_import_json: String,
     pub prefs_draft_theme: ThemeMode,
     pub prefs_draft_grid: f32,
     pub prefs_draft_snap_grid: bool,
@@ -778,6 +832,11 @@ pub struct FireCraft {
     pub show_find_replace: bool,
     pub show_commands_dialog: bool,
     pub show_about_dialog: bool,
+    pub show_support_ticket_dialog: bool,
+    pub ticket_queue: Vec<SupportTicketDraft>,
+    pub editing_ticket_id: Option<u64>,
+    pub notifications: Vec<AppNotification>,
+    pub next_support_id: u64,
     pub show_update_dialog: bool,
     pub pending_close_tab: Option<usize>,
     /// Remaining tabs in a multi-tab close, already ordered highest index first so an earlier
@@ -850,11 +909,16 @@ pub struct FireCraft {
     pub ai_base_url: String,
     pub ai_model: String,
     pub ai_key: String,
+    pub ai_system_prompt: String,
+    pub ai_temperature: f32,
+    pub ai_max_tokens: u32,
+    pub ai_max_history_turns: usize,
     pub ai_prompt: String,
     pub ai_status: String,
     pub ai_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     pub show_ai_settings: bool,
     pub ai_chat_open: bool,
+    pub code_workspace: crate::panels::CodeWorkspaceState,
     pub ai_chat_messages: Vec<AiChatTurn>,
     pub ai_context_scope: AiContextScope,
     pub ai_include_context: bool,
@@ -908,9 +972,13 @@ impl FireCraft {
             show_command_palette: false,
             palette_filter: String::new(),
             show_mcp_dialog: false,
+            mcp_enabled: false,
             mcp_input: r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_string(),
             mcp_output: String::new(),
             drag: None,
+            rotate_pivot: Vec2::ZERO,
+            rotate_start_angle: 0.0,
+            rotate_last_angle: 0.0,
             status: "Ready — FireCraft".to_string(),
 
             layers_tab: 2,
@@ -934,6 +1002,7 @@ impl FireCraft {
             floating_doc_tabs: Vec::new(),
             show_bottom_inspector: true,
             bottom_collapsed: false,
+            bottom_floating: false,
             bottom_height: 104.0,
             #[cfg(test)]
             properties_collapse_rect: None,
@@ -952,6 +1021,7 @@ impl FireCraft {
             floating_window_rects: Vec::new(),
             tool_flyout: None,
             pen_nodes: Vec::new(),
+            polygon_lasso_nodes: Vec::new(),
             pen_handles: Vec::new(),
             pen_drag_anchor: None,
             focus_canvas: false,
@@ -1014,12 +1084,17 @@ impl FireCraft {
             brush_opacity: 1.0,
             brush_shape: BrushShape::Round,
             eraser_feather: 0.2,
+            eraser_magic_mode: false,
+            wand_tolerance: 32,
+            wand_contiguous: true,
             eraser_shape: BrushShape::Round,
             stamp_source: None,
             stamp_offset: None,
+            stamp_aligned: true,
             grid_size: 20.0,
             polygon_sides: 5,
             star_ratio: 0.48,
+            hotspot_shape: HotspotShape::Rectangle,
             current_path: None,
             recent_files: Vec::new(),
             show_new_dialog: false,
@@ -1027,9 +1102,12 @@ impl FireCraft {
             show_save_workspace_dialog: false,
             workspace_label_draft: String::new(),
             workspace_label: "Expanded Mode".to_string(),
+            saved_workspaces: Vec::new(),
             show_image_size_dialog: false,
             image_size_resample: true,
             show_preferences_dialog: false,
+            prefs_tab: 0,
+            prefs_import_json: String::new(),
             prefs_draft_theme: ThemeMode::Dark,
             prefs_draft_grid: 20.0,
             prefs_draft_snap_grid: true,
@@ -1064,6 +1142,11 @@ impl FireCraft {
             show_find_replace: false,
             show_commands_dialog: false,
             show_about_dialog: false,
+            show_support_ticket_dialog: false,
+            ticket_queue: Vec::new(),
+            editing_ticket_id: None,
+            notifications: Vec::new(),
+            next_support_id: 1,
             show_update_dialog: false,
             pending_close_tab: None,
             pending_close_tabs: Vec::new(),
@@ -1129,12 +1212,17 @@ impl FireCraft {
                 .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
             ai_model: std::env::var("FIRECRAFT_AI_MODEL").unwrap_or_default(),
             ai_key: String::new(),
+            ai_system_prompt: "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string(),
+            ai_temperature: 0.7,
+            ai_max_tokens: 1024,
+            ai_max_history_turns: 16,
             ai_prompt: String::new(),
             ai_status: "Configure an OpenAI-compatible endpoint to enable AI assistance."
                 .to_string(),
             ai_rx: None,
             show_ai_settings: false,
             ai_chat_open: false,
+            code_workspace: crate::panels::CodeWorkspaceState::default(),
             ai_chat_messages: Vec::new(),
             ai_context_scope: AiContextScope::Selection,
             ai_include_context: true,
@@ -1144,6 +1232,8 @@ impl FireCraft {
             host_ready_sent: false,
         };
         app.create_default_button_symbol();
+        #[cfg(not(test))]
+        app.bootstrap_portable_config();
         app
     }
 
@@ -1207,7 +1297,7 @@ impl FireCraft {
                 zone: DockZone::RightOuter,
                 collapsed: false,
                 // Tallest tab wins (Path panel rows) so no tab clips.
-                body_height: 260.0,
+                body_height: 316.0,
                 floating_pos: egui::pos2(740.0, 600.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1223,7 +1313,7 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 96.0,
+                body_height: 240.0,
                 floating_pos: egui::pos2(740.0, 720.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1275,7 +1365,7 @@ impl FireCraft {
                 active_tab: 2,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 280.0,
+                body_height: 316.0,
                 floating_pos: egui::pos2(960.0, 62.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1297,7 +1387,7 @@ impl FireCraft {
                 active_tab: 0,
                 zone: DockZone::RightOuter,
                 collapsed: false,
-                body_height: 118.0,
+                body_height: 210.0,
                 floating_pos: egui::pos2(960.0, 440.0),
                 floating_width: 286.0,
                 stack_parent: None,
@@ -1738,6 +1828,24 @@ impl FireCraft {
                 DockZone::Floating => format!("Undocked {title} to Floating Window"),
             };
         }
+    }
+
+    pub fn all_panels_collapsed(&self) -> bool {
+        let mut has_any = false;
+        for g in &self.panel_groups {
+            if !g.tabs.is_empty() {
+                has_any = true;
+                if !g.collapsed {
+                    return false;
+                }
+            }
+        }
+        has_any
+    }
+
+    pub fn toggle_collapse_all_panels(&mut self) {
+        let next_collapsed = !self.all_panels_collapsed();
+        self.collapse_all_panels(next_collapsed);
     }
 
     pub fn collapse_all_panels(&mut self, collapsed: bool) {
@@ -2212,38 +2320,59 @@ impl FireCraft {
             pixels[seed_off + 2],
             pixels[seed_off + 3],
         ];
+        let max_diff = (self.wand_tolerance as i32) * 3;
         let mut mask = vec![false; pw * ph];
-        let mut queue = std::collections::VecDeque::new();
-        mask[sy * pw + sx] = true;
-        queue.push_back((sx, sy));
         let mut min_px = sx;
         let mut min_py = sy;
         let mut max_px = sx;
         let mut max_py = sy;
-        while let Some((x, y)) = queue.pop_front() {
-            min_px = min_px.min(x);
-            min_py = min_py.min(y);
-            max_px = max_px.max(x);
-            max_py = max_py.max(y);
-            let neighbors = [
-                x.checked_sub(1).map(|nx| (nx, y)),
-                (x + 1 < pw).then_some((x + 1, y)),
-                y.checked_sub(1).map(|ny| (x, ny)),
-                (y + 1 < ph).then_some((x, y + 1)),
-            ];
-            for (nx, ny) in neighbors.into_iter().flatten() {
-                let idx = ny * pw + nx;
-                if mask[idx] {
-                    continue;
+        if self.wand_contiguous {
+            let mut queue = std::collections::VecDeque::new();
+            mask[sy * pw + sx] = true;
+            queue.push_back((sx, sy));
+            while let Some((x, y)) = queue.pop_front() {
+                min_px = min_px.min(x);
+                min_py = min_py.min(y);
+                max_px = max_px.max(x);
+                max_py = max_py.max(y);
+                let neighbors = [
+                    x.checked_sub(1).map(|nx| (nx, y)),
+                    (x + 1 < pw).then_some((x + 1, y)),
+                    y.checked_sub(1).map(|ny| (x, ny)),
+                    (y + 1 < ph).then_some((x, y + 1)),
+                ];
+                for (nx, ny) in neighbors.into_iter().flatten() {
+                    let idx = ny * pw + nx;
+                    if mask[idx] {
+                        continue;
+                    }
+                    let off = idx * 4;
+                    let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                        + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                        + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                        + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                    if diff <= max_diff {
+                        mask[idx] = true;
+                        queue.push_back((nx, ny));
+                    }
                 }
-                let off = idx * 4;
-                let diff = (pixels[off] as i32 - seed[0] as i32).abs()
-                    + (pixels[off + 1] as i32 - seed[1] as i32).abs()
-                    + (pixels[off + 2] as i32 - seed[2] as i32).abs()
-                    + (pixels[off + 3] as i32 - seed[3] as i32).abs();
-                if diff <= 64 {
-                    mask[idx] = true;
-                    queue.push_back((nx, ny));
+            }
+        } else {
+            for y in 0..ph {
+                for x in 0..pw {
+                    let idx = y * pw + x;
+                    let off = idx * 4;
+                    let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                        + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                        + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                        + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                    if diff <= max_diff {
+                        mask[idx] = true;
+                        min_px = min_px.min(x);
+                        min_py = min_py.min(y);
+                        max_px = max_px.max(x);
+                        max_py = max_py.max(y);
+                    }
                 }
             }
         }
@@ -2411,7 +2540,7 @@ impl FireCraft {
 
     // ---- Property mutators -------------------------------------------------
 
-    fn with_selected_mut(&mut self, f: impl FnOnce(&mut Obj)) {
+    pub(crate) fn with_selected_mut(&mut self, f: impl FnOnce(&mut Obj)) {
         if let Some(index) = self.selected {
             let layer = self.selected_layer;
             let page = self.doc_mut().page_mut();
@@ -2522,15 +2651,24 @@ impl FireCraft {
     }
 
     pub fn set_selected_polygon_params(&mut self, new_sides: u32, new_inner: f32) {
-        self.polygon_sides = new_sides.clamp(3, 36);
+        self.polygon_sides = new_sides.clamp(3, 100);
         self.star_ratio = new_inner.clamp(0.1, 1.0);
         self.with_selected_mut(|obj| {
             if let Shape::Polygon {
                 sides, star_inner, ..
             } = &mut obj.kind
             {
-                *sides = new_sides.clamp(3, 36);
+                *sides = new_sides.clamp(3, 100);
                 *star_inner = new_inner.clamp(0.1, 1.0);
+            }
+        });
+    }
+
+    pub fn set_selected_polygon_angle(&mut self, angle_deg: f32) {
+        let rad = angle_deg.to_radians();
+        self.with_selected_mut(|obj| {
+            if let Shape::Polygon { angle_rad, .. } = &mut obj.kind {
+                *angle_rad = rad;
             }
         });
     }
@@ -2801,7 +2939,7 @@ impl FireCraft {
         self.selected_effect_idx = None;
         self.show_rulers = true;
         self.show_grid = false;
-        self.snap_to_grid = true;
+        self.snap_to_grid = false;
         self.snap_to_guides = true;
         self.snap_to_objects = true;
         self.show_guides = true;
@@ -2928,7 +3066,151 @@ impl FireCraft {
         if tool != Tool::Path && !self.pen_nodes.is_empty() {
             self.finish_pen_path(false);
         }
+        if tool != Tool::PolygonLasso && !self.polygon_lasso_nodes.is_empty() {
+            self.polygon_lasso_nodes.clear();
+        }
         self.tool = tool;
+    }
+
+    /// Add one vertex to the active Polygon Lasso loop. Clicking near the first vertex
+    /// with at least 3 vertices closes and commits the selection.
+    pub fn polygon_lasso_add_node(&mut self, raw_pos: Vec2, shift: bool) {
+        let zoom = self.doc().zoom.max(0.1);
+        let close_tol = 12.0 / zoom;
+        if self.polygon_lasso_nodes.len() >= 3
+            && (self.polygon_lasso_nodes[0] - raw_pos).length() <= close_tol
+        {
+            self.finish_polygon_lasso(shift);
+            return;
+        }
+        self.polygon_lasso_nodes.push(raw_pos);
+        let count = self.polygon_lasso_nodes.len();
+        self.status = if count >= 3 {
+            format!(
+                "Polygon Lasso: {count} points — click start point, double-click, or Enter to close"
+            )
+        } else {
+            format!("Polygon Lasso: {count} point(s) — click to add vertices (Esc to cancel)")
+        };
+    }
+
+    pub fn polygon_lasso_pop_node(&mut self) -> bool {
+        if self.polygon_lasso_nodes.pop().is_some() {
+            let count = self.polygon_lasso_nodes.len();
+            self.status = if count == 0 {
+                "Polygon Lasso cleared".to_string()
+            } else {
+                format!("Polygon Lasso: removed last point ({count} remaining)")
+            };
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn finish_polygon_lasso(&mut self, shift: bool) {
+        let poly = std::mem::take(&mut self.polygon_lasso_nodes);
+        if poly.len() < 3 {
+            self.status = "Polygon Lasso needs at least 3 points".to_string();
+            return;
+        }
+        self.commit_lasso_selection(&poly, shift);
+    }
+
+    /// Commits a closed lasso polygon (used by both freehand Lasso and Polygon Lasso).
+    /// 1. Selects bitmap pixels if a bitmap object is under the polygon.
+    /// 2. Selects individual path anchor points if a Path/Line is selected and has vertices inside.
+    /// 3. Otherwise selects all vector objects with any vertex, corner, or center inside the loop.
+    pub fn commit_lasso_selection(&mut self, poly: &[Vec2], shift: bool) {
+        if poly.len() >= 3 && self.try_select_bitmap_lasso(poly, shift) {
+            return;
+        }
+        if poly.len() >= 3
+            && let Some(obj) = self.selected_object()
+        {
+            let node_pts: Option<Vec<Vec2>> = match &obj.kind {
+                Shape::Path { points, .. } => Some(points.clone()),
+                Shape::Line { a, b } => Some(vec![*a, *b]),
+                _ => None,
+            };
+            if let Some(pts) = node_pts {
+                let mut inside_nodes: Vec<usize> = if shift {
+                    self.selected_path_nodes.clone()
+                } else {
+                    Vec::new()
+                };
+                for (ni, pt) in pts.iter().enumerate() {
+                    if point_in_polygon(*pt, poly) && !inside_nodes.contains(&ni) {
+                        inside_nodes.push(ni);
+                    }
+                }
+                if !inside_nodes.is_empty() {
+                    inside_nodes.sort_unstable();
+                    let count = inside_nodes.len();
+                    self.selected_path_nodes = inside_nodes;
+                    self.status = format!("Lasso selected {count} anchor point(s)");
+                    return;
+                }
+            }
+        }
+        let mut picked: Vec<(usize, usize)> = Vec::new();
+        if poly.len() >= 3 {
+            let page = self.doc().page();
+            for (li, layer) in page.layers.iter().enumerate() {
+                if !layer.visible || layer.locked {
+                    continue;
+                }
+                for (oi, obj) in layer.objects.iter().enumerate() {
+                    if !obj.visible || obj.locked {
+                        continue;
+                    }
+                    let mut hit = false;
+                    match &obj.kind {
+                        Shape::Path { points, .. } => {
+                            hit = points.iter().any(|&pt| point_in_polygon(pt, poly));
+                        }
+                        Shape::Line { a, b } => {
+                            hit = point_in_polygon(*a, poly)
+                                || point_in_polygon(*b, poly)
+                                || point_in_polygon((*a + *b) * 0.5, poly);
+                        }
+                        Shape::Polygon {
+                            center,
+                            radius,
+                            sides,
+                            star_inner,
+                            angle_rad,
+                        } => {
+                            let verts = Obj::polygon_vertices(
+                                *center,
+                                *radius,
+                                *sides,
+                                *star_inner,
+                                *angle_rad,
+                            );
+                            hit = point_in_polygon(*center, poly)
+                                || verts.iter().any(|&pt| point_in_polygon(pt, poly));
+                        }
+                        _ => {}
+                    }
+                    if !hit && let Some((a, b)) = obj.bounds() {
+                        let center = (a + b) * 0.5;
+                        let corners = [center, a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
+                        hit = corners.iter().any(|&pt| point_in_polygon(pt, poly));
+                    }
+                    if hit {
+                        picked.push((li, oi));
+                    }
+                }
+            }
+        }
+        self.set_picked_selection(&picked, shift);
+        let total = self.selected_set.len() + self.selected_extra_layers.len();
+        self.status = if total > 0 {
+            format!("Lasso selected {total} object(s)")
+        } else {
+            "Lasso: no objects or points inside loop".to_string()
+        };
     }
 
     /// Toggle between the current tool and the last distinct tool selected.
@@ -3156,8 +3438,21 @@ impl FireCraft {
             p = Vec2::new(snap_x, snap_y);
         }
         if self.snap_to_grid && self.grid_size >= 2.0 {
-            let g = crate::geometry::effective_grid_step(self.grid_size, self.doc().zoom);
-            Vec2::new((p.x / g).round() * g, (p.y / g).round() * g)
+            let g = self.grid_size;
+            let grid_tol = self.snap_tolerance.max(0.5).min(g * 0.5);
+            let gx = (p.x / g).round() * g;
+            let gy = (p.y / g).round() * g;
+            let sx = if (p.x - gx).abs() <= grid_tol {
+                gx
+            } else {
+                p.x
+            };
+            let sy = if (p.y - gy).abs() <= grid_tol {
+                gy
+            } else {
+                p.y
+            };
+            Vec2::new(sx, sy)
         } else {
             p
         }
@@ -3176,6 +3471,290 @@ impl FireCraft {
         } else {
             false
         }
+    }
+
+    /// Ensures a vector object is selected (picking the hit object or nearest vector within
+    /// `search_radius` if needed) and converts vector primitives in-place to `Shape::Path`
+    /// without changing the active tool or pushing an extra undo entry.
+    fn ensure_selected_vector_as_path(&mut self, pos: Vec2, search_radius: f32) -> bool {
+        let is_vector = |o: &Obj| {
+            matches!(
+                o.kind,
+                Shape::Path { .. }
+                    | Shape::Rect { .. }
+                    | Shape::Ellipse { .. }
+                    | Shape::Polygon { .. }
+                    | Shape::Line { .. }
+                    | Shape::Gradient { .. }
+            )
+        };
+        if !self.selected_object().as_ref().is_some_and(is_vector) {
+            if let Some((layer, index)) = canvas::hit_test(self, pos)
+                && self
+                    .doc()
+                    .page()
+                    .layers
+                    .get(layer)
+                    .and_then(|l| l.objects.get(index))
+                    .is_some_and(is_vector)
+            {
+                self.selected_layer = layer;
+                self.select_single(Some(index));
+            } else {
+                // Fallback: find the closest vector outline within `search_radius` across visible layers.
+                let mut best: Option<(f32, usize, usize)> = None;
+                let layers = &self.doc().page().layers;
+                for (li, layer) in layers.iter().enumerate().rev() {
+                    if !crate::doc::layer_effective_visible(layers, li) || layer.locked {
+                        continue;
+                    }
+                    for (oi, obj) in layer.objects.iter().enumerate().rev() {
+                        if !obj.visible || obj.locked || !is_vector(obj) {
+                            continue;
+                        }
+                        let pts = Self::obj_to_polygon_points(obj);
+                        if pts.len() < 2 {
+                            continue;
+                        }
+                        let closed = !matches!(
+                            obj.kind,
+                            Shape::Line { .. } | Shape::Path { closed: false, .. }
+                        );
+                        let seg_count = if closed { pts.len() } else { pts.len() - 1 };
+                        for i in 0..seg_count {
+                            let d = point_segment_distance(pos, pts[i], pts[(i + 1) % pts.len()]);
+                            if d <= search_radius && best.is_none_or(|(bd, _, _)| d < bd) {
+                                best = Some((d, li, oi));
+                            }
+                        }
+                    }
+                }
+                if let Some((_, li, oi)) = best {
+                    self.selected_layer = li;
+                    self.select_single(Some(oi));
+                }
+            }
+        }
+        let Some(obj) = self.selected_object() else {
+            return false;
+        };
+        if matches!(obj.kind, Shape::Path { .. }) {
+            return true;
+        }
+        if !is_vector(&obj) {
+            return false;
+        }
+        let (pts, hdls) = Self::obj_to_path_with_handles(&obj);
+        if pts.len() < 2 {
+            return false;
+        }
+        let closed = !matches!(obj.kind, Shape::Line { .. });
+        let override_fill = match &obj.kind {
+            Shape::Gradient { from, .. } => Some(Some(*from)),
+            _ => None,
+        };
+        self.with_selected_mut(|o| {
+            o.smart_shape = None;
+            o.kind = Shape::Path {
+                points: pts,
+                closed,
+                handles: hdls,
+            };
+            if let Some(f) = override_fill {
+                o.fill = f;
+            }
+            o.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+        });
+        true
+    }
+
+    /// Subdivides segments near the brush and smoothly displaces vertices along `cur - prev`
+    /// (Fireworks CS6 Freeform push/pull & Reshape Area behavior).
+    fn deform_path_with_brush(
+        points: &mut Vec<Vec2>,
+        handles: &mut Vec<PathHandles>,
+        closed: bool,
+        prev: Vec2,
+        cur: Vec2,
+        radius: f32,
+        strength: f32,
+    ) -> bool {
+        if points.len() < 2 || radius <= 1.0 {
+            return false;
+        }
+        let delta = cur - prev;
+        if delta.length_sq() < 1e-4 {
+            return false;
+        }
+        let max_seg_len = (radius * 0.28).max(4.0);
+        const MAX_POINTS: usize = 512;
+
+        // Pass 1: subdivide long segments passing through the brush footprint so edges bend smoothly.
+        if points.len() < MAX_POINTS {
+            let n = points.len();
+            let seg_count = if closed { n } else { n - 1 };
+            let mut subdivided = Vec::with_capacity(n + 16);
+            for i in 0..seg_count {
+                let a = points[i];
+                let b = points[(i + 1) % n];
+                subdivided.push(a);
+                let seg_len = (b - a).length();
+                if seg_len > max_seg_len && subdivided.len() < MAX_POINTS {
+                    let near = point_segment_distance(prev, a, b) <= radius * 1.15
+                        || point_segment_distance(cur, a, b) <= radius * 1.15;
+                    if near {
+                        let steps = ((seg_len / max_seg_len).ceil() as usize)
+                            .min(MAX_POINTS.saturating_sub(subdivided.len()).max(1));
+                        for s in 1..steps {
+                            let t = s as f32 / steps as f32;
+                            subdivided.push(a + (b - a) * t);
+                        }
+                    }
+                }
+            }
+            if !closed && let Some(&last) = points.last() {
+                subdivided.push(last);
+            }
+            if subdivided.len() != points.len() {
+                let count = subdivided.len();
+                *points = subdivided;
+                *handles = vec![PathHandles::default(); count];
+            }
+        }
+
+        // Pass 2: smoothstep displacement of vertices within `radius`.
+        let mut moved = false;
+        for (i, p) in points.iter_mut().enumerate() {
+            let dist = (*p - prev).length().min((*p - cur).length());
+            if dist < radius {
+                let u = (1.0 - dist / radius).clamp(0.0, 1.0);
+                let falloff = u * u * (3.0 - 2.0 * u) * strength;
+                *p += delta * falloff;
+                if let Some(h) = handles.get_mut(i) {
+                    // Scale down stale Bezier handles on deformed vertices so they don't loop back.
+                    h.incoming *= 1.0 - falloff * 0.5;
+                    h.outgoing *= 1.0 - falloff * 0.5;
+                }
+                moved = true;
+            }
+        }
+        moved
+    }
+
+    /// Replaces the segment of `points` between the closest projections of `stroke[0]` and
+    /// `stroke[last]` (choosing the shorter arc on closed paths).
+    fn redraw_path_segment(
+        points: &mut Vec<Vec2>,
+        handles: &mut Vec<PathHandles>,
+        closed: bool,
+        stroke: &[Vec2],
+    ) -> bool {
+        if points.len() < 2 || stroke.len() < 2 {
+            return false;
+        }
+        let project_onto_path = |pts: &[Vec2], target: Vec2| -> (usize, f32, Vec2) {
+            let n = pts.len();
+            let segs = if closed { n } else { n - 1 };
+            let mut best = (0usize, 0.0f32, pts[0], f32::INFINITY);
+            for i in 0..segs {
+                let a = pts[i];
+                let b = pts[(i + 1) % n];
+                let ab = b - a;
+                let len_sq = ab.length_sq();
+                let t = if len_sq > 1e-6 {
+                    ((target - a).dot(ab) / len_sq).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let proj = a + ab * t;
+                let d2 = (proj - target).length_sq();
+                if d2 < best.3 {
+                    best = (i, t, proj, d2);
+                }
+            }
+            (best.0, best.1, best.2)
+        };
+
+        let mut work = points.clone();
+        let insert_cut = |pts: &mut Vec<Vec2>, target: Vec2| -> usize {
+            let (seg, t, proj) = project_onto_path(pts, target);
+            if t <= 0.02 {
+                seg
+            } else if t >= 0.98 {
+                (seg + 1) % pts.len()
+            } else {
+                let idx = seg + 1;
+                pts.insert(idx, proj);
+                idx
+            }
+        };
+
+        let i0 = insert_cut(&mut work, stroke[0]);
+        let i1 = insert_cut(&mut work, stroke[stroke.len() - 1]);
+        if i0 == i1 {
+            return false;
+        }
+        let n = work.len();
+
+        let next_pts = if closed {
+            // Measure forward (i0 -> i1) vs backward (i1 -> i0) arc lengths and replace the shorter one.
+            let arc_len = |from: usize, to: usize| -> f32 {
+                let mut cur = from;
+                let mut total = 0.0f32;
+                while cur != to {
+                    let next = (cur + 1) % n;
+                    total += (work[next] - work[cur]).length();
+                    cur = next;
+                }
+                total
+            };
+            let fwd_len = arc_len(i0, i1);
+            let bwd_len = arc_len(i1, i0);
+            let mut out = Vec::with_capacity(n + stroke.len());
+            if fwd_len <= bwd_len {
+                // Replace forward arc (i0 -> i1) with `stroke`, keep backward arc (i1 -> i0).
+                out.extend_from_slice(stroke);
+                let mut cur = (i1 + 1) % n;
+                while cur != i0 {
+                    out.push(work[cur]);
+                    cur = (cur + 1) % n;
+                }
+            } else {
+                // Replace backward arc (i1 -> i0) with reversed `stroke`, keep forward arc (i0 -> i1).
+                for &pt in stroke.iter().rev() {
+                    out.push(pt);
+                }
+                let mut cur = (i0 + 1) % n;
+                while cur != i1 {
+                    out.push(work[cur]);
+                    cur = (cur + 1) % n;
+                }
+            }
+            out
+        } else {
+            let (lo, hi, replacement): (usize, usize, Vec<Vec2>) = if i0 <= i1 {
+                (i0, i1, stroke.to_vec())
+            } else {
+                let mut rev = stroke.to_vec();
+                rev.reverse();
+                (i1, i0, rev)
+            };
+            let mut out = Vec::with_capacity(n + replacement.len());
+            out.extend_from_slice(&work[..lo]);
+            out.extend(replacement);
+            if hi + 1 < n {
+                out.extend_from_slice(&work[hi + 1..]);
+            }
+            out
+        };
+
+        if next_pts.len() < 2 {
+            return false;
+        }
+        let count = next_pts.len();
+        *points = next_pts;
+        *handles = vec![PathHandles::default(); count];
+        true
     }
 
     pub fn on_pointer_down(
@@ -3200,6 +3779,8 @@ impl FireCraft {
                 | Tool::Dodge
                 | Tool::Burn
                 | Tool::Freeform
+                | Tool::VectorPath
+                | Tool::RedrawPath
                 | Tool::ReshapeArea
                 | Tool::PathScrubberAdd
                 | Tool::PathScrubberSub
@@ -3232,10 +3813,6 @@ impl FireCraft {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
-                if self.tool == Tool::Subselect {
-                    // Select the clicked object first so its nodes can be grabbed.
-                    let _ = self.ensure_selection_at(raw_doc_pos);
-                }
                 if matches!(self.tool, Tool::Select | Tool::Scale | Tool::Subselect)
                     && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
                 {
@@ -3254,6 +3831,8 @@ impl FireCraft {
                     });
                     return;
                 }
+                // Check active path's Bezier handles & anchor nodes BEFORE re-picking another
+                // object so clicking a handle that overlaps a neighbor never steals selection.
                 if self.tool == Tool::Subselect
                     && let Some((node_idx, incoming)) =
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
@@ -3269,6 +3848,11 @@ impl FireCraft {
                         path: vec![],
                     });
                     return;
+                }
+                if self.tool == Tool::Subselect {
+                    // Only pick a clicked object when nothing is selected yet (or after checking
+                    // handles on the currently selected path).
+                    let _ = self.ensure_selection_at(raw_doc_pos);
                 }
                 if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
@@ -3375,6 +3959,24 @@ impl FireCraft {
                     });
                     return;
                 }
+                if canvas::hit_test_rotate_handle(self, raw_doc_pos)
+                    && let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds())
+                {
+                    let center = (lo + hi) * 0.5;
+                    let start_ang = (raw_doc_pos.y - center.y).atan2(raw_doc_pos.x - center.x);
+                    self.rotate_pivot = center;
+                    self.rotate_start_angle = start_ang;
+                    self.rotate_last_angle = start_ang;
+                    self.push_undo("Rotate");
+                    self.drag = Some(Drag {
+                        kind: DragKind::Rotate,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: Some((lo, hi)),
+                        path: vec![],
+                    });
+                    return;
+                }
                 if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
                     let orig = self.selected_object().and_then(|o| o.bounds());
                     self.push_undo("Resize");
@@ -3450,7 +4052,11 @@ impl FireCraft {
                         });
                     }
                     None => {
-                        if !shift && !ctrl {
+                        let keep_path_for_subselect = self.tool == Tool::Subselect
+                            && self.selected_object().is_some_and(|o| {
+                                matches!(o.kind, Shape::Path { .. } | Shape::Line { .. })
+                            });
+                        if !shift && !ctrl && !keep_path_for_subselect {
                             self.clear_selection();
                         }
                         self.drag = Some(Drag {
@@ -3472,14 +4078,17 @@ impl FireCraft {
                     path: vec![],
                 });
             }
-            Tool::Lasso | Tool::PolygonLasso => {
+            Tool::Lasso => {
                 self.drag = Some(Drag {
                     kind: DragKind::Lasso,
-                    start: doc_pos,
-                    current: doc_pos,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
                     orig_bounds: None,
-                    path: vec![doc_pos],
+                    path: vec![raw_doc_pos],
                 });
+            }
+            Tool::PolygonLasso => {
+                self.polygon_lasso_add_node(raw_doc_pos, shift);
             }
             Tool::Wand => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
@@ -3617,35 +4226,49 @@ impl FireCraft {
                 self.run_red_eye_removal();
             }
             Tool::Picker => {
-                if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    let color = self.doc().page().layers[layer].objects[index].fill;
-                    if let Some(c) = color {
-                        self.fill = c;
-                        self.status = format!("Picked {}", colors::hex_of(c));
-                    }
+                let (picked, hit) = self.sample_color_at(raw_doc_pos);
+                if let Some((layer, index)) = hit {
+                    self.selected_layer = layer;
+                    self.select_single(Some(index));
+                }
+                if shift {
+                    self.stroke = picked;
+                    self.status = format!("Picked Stroke color {}", colors::hex_of(picked));
                 } else {
-                    self.fill = self.doc().page().bg_color;
-                    self.status = format!("Picked canvas {}", colors::hex_of(self.fill));
+                    self.fill = picked;
+                    self.status = format!("Picked Fill color {}", colors::hex_of(picked));
                 }
             }
             Tool::Fill => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    if self.selected.is_some() && !self.is_selected(index) {
-                        // When an object is already selected, only fill it if clicked; do not
-                        // unexpectedly switch and fill another object or the whole page.
-                        self.status =
-                            "Click inside the selected object to fill it (or deselect first)"
-                                .to_string();
-                        return;
-                    }
                     self.selected_layer = layer;
                     self.select_single(Some(index));
-                    self.push_undo("Fill Object");
-                    self.set_selected_fill(Some(self.fill));
-                    self.status = "Filled selected object".to_string();
+                    let is_bitmap = matches!(
+                        self.doc().page().layers[layer].objects[index].kind,
+                        Shape::Bitmap { .. }
+                    );
+                    if is_bitmap {
+                        let filled =
+                            self.flood_fill_bitmap_at(layer, index, raw_doc_pos, self.fill);
+                        self.status = if filled > 0 {
+                            format!(
+                                "Flood-filled {filled} pixel(s) with {}",
+                                colors::hex_of(self.fill)
+                            )
+                        } else {
+                            "Paint Bucket: clicked area already matches fill color".to_string()
+                        };
+                    } else {
+                        self.push_undo("Fill Object");
+                        self.set_selected_fill(Some(self.fill));
+                        self.status =
+                            format!("Filled selected object with {}", colors::hex_of(self.fill));
+                    }
                 } else if self.selected.is_some() || !self.selected_set.is_empty() {
-                    self.status = "Click inside the selected object to fill it (or deselect first)"
-                        .to_string();
+                    self.clear_selection();
+                    self.status =
+                        "Deselected — click an object to fill it, or click empty canvas again to fill background"
+                            .to_string();
                 } else {
                     self.push_undo("Fill Canvas Background");
                     let fill = self.fill;
@@ -3705,19 +4328,42 @@ impl FireCraft {
                     });
                 }
             }
-            Tool::Freeform => {
-                self.push_undo("Paint");
+            Tool::VectorPath => {
+                self.push_undo("Vector Path");
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
-                    start: doc_pos,
-                    current: doc_pos,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
                     orig_bounds: None,
-                    path: vec![doc_pos],
+                    path: vec![raw_doc_pos],
                 });
             }
-            Tool::ReshapeArea => {
-                let _ = self.ensure_selection_at(raw_doc_pos);
-                self.push_undo("Reshape Area");
+            Tool::Freeform | Tool::ReshapeArea => {
+                let radius = if self.tool == Tool::Freeform {
+                    (self.brush_size * 1.6).max(16.0)
+                } else {
+                    (self.brush_size * 2.5).max(24.0)
+                };
+                self.push_undo(self.tool.name());
+                if !self.ensure_selected_vector_as_path(raw_doc_pos, radius) {
+                    self.session_mut().undo.pop();
+                    self.status = format!(
+                        "{}: select or drag across a vector path/shape to deform it",
+                        self.tool.name()
+                    );
+                    return;
+                }
+                self.drag = Some(Drag {
+                    kind: DragKind::Paint,
+                    start: raw_doc_pos,
+                    current: raw_doc_pos,
+                    orig_bounds: None,
+                    path: vec![raw_doc_pos],
+                });
+            }
+            Tool::RedrawPath => {
+                self.push_undo("Redraw Path");
+                let _ = self.ensure_selected_vector_as_path(raw_doc_pos, 24.0);
                 self.drag = Some(Drag {
                     kind: DragKind::Paint,
                     start: raw_doc_pos,
@@ -3727,14 +4373,22 @@ impl FireCraft {
                 });
             }
             Tool::PathScrubberAdd | Tool::PathScrubberSub => {
-                let _ = self.ensure_selection_at(raw_doc_pos);
                 let delta = if self.tool == Tool::PathScrubberAdd {
-                    0.5
+                    0.75
                 } else {
-                    -0.5
+                    -0.75
                 };
                 self.push_undo("Path Scrubber");
+                if !self.ensure_selected_vector_as_path(raw_doc_pos, 24.0) {
+                    self.session_mut().undo.pop();
+                    self.status = "Path Scrubber: select or click a vector path".to_string();
+                    return;
+                }
+                let fallback_stroke = self.stroke;
                 self.with_selected_mut(|obj| {
+                    if delta > 0.0 && obj.stroke.is_none() {
+                        obj.stroke = Some(fallback_stroke);
+                    }
                     obj.width = (obj.width + delta).clamp(0.5, 48.0);
                 });
                 self.status = if delta > 0.0 {
@@ -3751,40 +4405,48 @@ impl FireCraft {
                 });
             }
             Tool::Eraser => {
-                if self.bitmap_target_at(doc_pos) {
-                    self.push_undo("Erase Pixels");
-                    self.erase_at(doc_pos);
+                if self.eraser_magic_mode {
+                    self.magic_erase_at(raw_doc_pos);
+                } else {
+                    if self.bitmap_target_at(raw_doc_pos) {
+                        self.push_undo("Erase Pixels");
+                        self.erase_at(raw_doc_pos);
+                    }
+                    self.drag = Some(Drag {
+                        kind: DragKind::Paint,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
+                        orig_bounds: None,
+                        path: vec![raw_doc_pos],
+                    });
                 }
-                self.drag = Some(Drag {
-                    kind: DragKind::Paint,
-                    start: doc_pos,
-                    current: doc_pos,
-                    orig_bounds: None,
-                    path: vec![doc_pos],
-                });
             }
             Tool::Stamp => {
                 // First click (or Alt+click) picks the clone source; the tool then
                 // behaves as a brush that clones from that point.
                 if alt || self.stamp_source.is_none() {
-                    self.stamp_source = Some(doc_pos);
+                    self.stamp_source = Some(raw_doc_pos);
                     self.stamp_offset = None;
                     self.status = format!(
                         "Rubber Stamp source set at ({:.0}, {:.0}) — drag to clone pixels",
-                        doc_pos.x, doc_pos.y
+                        raw_doc_pos.x, raw_doc_pos.y
                     );
                 } else if let Some(src) = self.stamp_source {
                     self.push_undo("Rubber Stamp");
-                    let offset = src - doc_pos;
+                    let offset = if self.stamp_aligned {
+                        self.stamp_offset.unwrap_or(src - raw_doc_pos)
+                    } else {
+                        src - raw_doc_pos
+                    };
                     self.stamp_offset = Some(offset);
-                    self.ensure_bitmap_target_at(doc_pos);
-                    self.stamp_at(doc_pos, offset);
+                    self.ensure_bitmap_target_at(raw_doc_pos);
+                    self.stamp_at(raw_doc_pos, offset);
                     self.drag = Some(Drag {
                         kind: DragKind::Paint,
-                        start: doc_pos,
-                        current: doc_pos,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
                         orig_bounds: None,
-                        path: vec![doc_pos],
+                        path: vec![raw_doc_pos],
                     });
                 }
             }
@@ -3954,41 +4616,39 @@ impl FireCraft {
                 }
             }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
-                // Cursor-local retouch: hold the brush and dab along the drag.
-                if self.bitmap_target_at(doc_pos) {
+                // Cursor-local retouch: hold the brush and dab along the drag using raw_doc_pos.
+                if self.bitmap_target_at(raw_doc_pos) {
                     self.push_undo(self.tool.name());
-                    self.retouch_at(doc_pos);
+                    self.retouch_at(raw_doc_pos);
                     self.drag = Some(Drag {
                         kind: DragKind::Paint,
-                        start: doc_pos,
-                        current: doc_pos,
+                        start: raw_doc_pos,
+                        current: raw_doc_pos,
                         orig_bounds: None,
-                        path: vec![doc_pos],
+                        path: vec![raw_doc_pos],
                     });
                 } else {
-                    self.status = "Click a bitmap to retouch it".to_string();
+                    self.status =
+                        "No bitmap under cursor — click a bitmap (or Flatten to Bitmap) to retouch"
+                            .to_string();
                 }
             }
         }
     }
 
     fn bitmap_target_at(&self, pos: Vec2) -> bool {
-        self.doc()
-            .page()
-            .layers
-            .get(self.selected_layer)
-            .is_some_and(|layer| {
-                layer.visible
-                    && !layer.locked
-                    && layer.objects.iter().rev().any(|obj| {
-                        matches!(obj.kind, Shape::Bitmap { .. })
-                            && obj.bounds().is_some_and(|(lo, hi)| {
-                                pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
-                            })
-                            && !obj.locked
-                            && obj.visible
-                    })
-            })
+        self.doc().page().layers.iter().rev().any(|layer| {
+            layer.visible
+                && !layer.locked
+                && layer.objects.iter().rev().any(|obj| {
+                    matches!(obj.kind, Shape::Bitmap { .. })
+                        && obj.bounds().is_some_and(|(lo, hi)| {
+                            pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y
+                        })
+                        && !obj.locked
+                        && obj.visible
+                })
+        })
     }
 
     /// Weighted average colour of the bitmap under `doc_pos`, used by Smudge.
@@ -4091,22 +4751,26 @@ impl FireCraft {
         let feather = self.eraser_feather.clamp(0.0, 1.0);
         let shape = self.eraser_shape;
         let tool = self.tool;
-        let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
-        let Some(layer_ref) = page.layers.get_mut(layer) else {
-            return false;
-        };
-        if !layer_ref.visible || layer_ref.locked {
-            return false;
-        }
-        let Some(obj) = layer_ref.objects.iter_mut().rev().find(|obj| {
-            matches!(obj.kind, Shape::Bitmap { .. })
-                && obj.bounds().is_some_and(|(lo, hi)| {
-                    doc_pos.x >= lo.x && doc_pos.x <= hi.x && doc_pos.y >= lo.y && doc_pos.y <= hi.y
+        let Some(obj) = page
+            .layers
+            .iter_mut()
+            .rev()
+            .filter(|layer| layer.visible && !layer.locked)
+            .find_map(|layer| {
+                layer.objects.iter_mut().rev().find(|obj| {
+                    matches!(obj.kind, Shape::Bitmap { .. })
+                        && obj.bounds().is_some_and(|(lo, hi)| {
+                            doc_pos.x >= lo.x
+                                && doc_pos.x <= hi.x
+                                && doc_pos.y >= lo.y
+                                && doc_pos.y <= hi.y
+                        })
+                        && !obj.locked
+                        && obj.visible
                 })
-                && !obj.locked
-                && obj.visible
-        }) else {
+            })
+        else {
             return false;
         };
         let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
@@ -4127,14 +4791,41 @@ impl FireCraft {
         let center_y = (doc_pos.y - at.y) * px_per_doc_y;
         let radius_x = (radius * px_per_doc_x).ceil() as isize;
         let radius_y = (radius * px_per_doc_y).ceil() as isize;
+        let y_min = (center_y.floor() as isize - radius_y).max(0);
+        let y_max = (center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1);
+        let x_min = (center_x.floor() as isize - radius_x).max(0);
+        let x_max = (center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1);
+        if y_min > y_max || x_min > x_max {
+            return false;
+        }
+        // Snapshot the source pixels in the padded neighborhood so Blur/Sharpen never read
+        // already-mutated neighbors (which caused diagonal smearing and sharpen ringing).
+        let k_rad: isize = if tool == Tool::Blur { 2 } else { 1 };
+        let snap_y0 = (y_min - k_rad).max(0) as usize;
+        let snap_y1 = (y_max + k_rad).min(pixel_h as isize - 1) as usize;
+        let snap_x0 = (x_min - k_rad).max(0) as usize;
+        let snap_x1 = (x_max + k_rad).min(pixel_w as isize - 1) as usize;
+        let snap_w = snap_x1 - snap_x0 + 1;
+        let snap_h = snap_y1 - snap_y0 + 1;
+        let mut src_patch = vec![0u8; snap_w * snap_h * 4];
+        for sy in 0..snap_h {
+            let row_src = ((snap_y0 + sy) * pixel_w + snap_x0) * 4;
+            let row_dst = sy * snap_w * 4;
+            let len = snap_w * 4;
+            if row_src + len <= pixels.len() {
+                src_patch[row_dst..row_dst + len].copy_from_slice(&pixels[row_src..row_src + len]);
+            }
+        }
+        let sample_snap = |nx: isize, ny: isize, channel: usize| -> f32 {
+            let cx = nx.clamp(snap_x0 as isize, snap_x1 as isize) as usize - snap_x0;
+            let cy = ny.clamp(snap_y0 as isize, snap_y1 as isize) as usize - snap_y0;
+            src_patch[(cy * snap_w + cx) * 4 + channel] as f32
+        };
+
         let mut changed = false;
         let old_key = Self::bitmap_texture_key(pixels, pixel_w, pixel_h);
-        for y in (center_y.floor() as isize - radius_y).max(0)
-            ..=(center_y.ceil() as isize + radius_y).min(pixel_h as isize - 1)
-        {
-            for x in (center_x.floor() as isize - radius_x).max(0)
-                ..=(center_x.ceil() as isize + radius_x).min(pixel_w as isize - 1)
-            {
+        for y in y_min..=y_max {
+            for x in x_min..=x_max {
                 let dx = (x as f32 + 0.5 - center_x) / px_per_doc_x;
                 let dy = (y as f32 + 0.5 - center_y) / px_per_doc_y;
                 let distance = match shape {
@@ -4151,41 +4842,49 @@ impl FireCraft {
                     let t =
                         ((distance - inner) / (radius - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
                     1.0 - t * t * (3.0 - 2.0 * t)
-                } * 0.5;
+                } * 0.6;
                 if strength <= 0.0 {
                     continue;
                 }
                 let index = y as usize * pixel_w + x as usize;
                 let mut average = [0.0_f32; 3];
-                for (channel, slot) in average.iter_mut().enumerate() {
-                    let mut sum = 0.0_f32;
-                    let mut count = 0.0_f32;
-                    for ny in (y - 1)..=(y + 1) {
-                        for nx in (x - 1)..=(x + 1) {
-                            let cx = nx.clamp(0, pixel_w as isize - 1) as usize;
-                            let cy = ny.clamp(0, pixel_h as isize - 1) as usize;
-                            let ni = (cy * pixel_w + cx) * 4 + channel;
-                            sum += pixels.get(ni).copied().unwrap_or(0) as f32;
-                            count += 1.0;
+                if matches!(tool, Tool::Blur | Tool::Sharpen) {
+                    for (channel, slot) in average.iter_mut().enumerate() {
+                        let mut sum = 0.0_f32;
+                        let mut wsum = 0.0_f32;
+                        for dy_k in -k_rad..=k_rad {
+                            for dx_k in -k_rad..=k_rad {
+                                let w = if k_rad == 2 {
+                                    // 5×5 Gaussian-like weight
+                                    let d2 = (dx_k * dx_k + dy_k * dy_k) as f32;
+                                    (-d2 / 4.5).exp()
+                                } else {
+                                    1.0
+                                };
+                                sum += sample_snap(x + dx_k, y + dy_k, channel) * w;
+                                wsum += w;
+                            }
                         }
+                        *slot = sum / wsum.max(1e-6);
                     }
-                    *slot = sum / count.max(1.0);
                 }
                 for (channel, average_value) in average.iter().enumerate() {
                     let idx = index * 4 + channel;
-                    let base = pixels.get(idx).copied().unwrap_or(0) as f32;
+                    let base = sample_snap(x, y, channel);
                     let target = match tool {
                         Tool::Blur => *average_value,
-                        Tool::Sharpen => base + (base - *average_value) * 1.5,
+                        Tool::Sharpen => base + (base - *average_value) * 1.4,
                         Tool::Dodge => base * 1.15,
                         Tool::Burn => base * 0.85,
                         _ => base,
                     };
-                    let blended = base + (target - base) * strength;
-                    if let Some(slot) = pixels.get_mut(idx) {
-                        *slot = blended.clamp(0.0, 255.0) as u8;
+                    let blended = (base + (target - base) * strength).clamp(0.0, 255.0) as u8;
+                    if let Some(slot) = pixels.get_mut(idx)
+                        && *slot != blended
+                    {
+                        *slot = blended;
+                        changed = true;
                     }
-                    changed = true;
                 }
             }
         }
@@ -4439,6 +5138,7 @@ impl FireCraft {
     fn stamp_at(&mut self, doc_pos: Vec2, offset: Vec2) -> bool {
         let radius = (self.brush_size / 2.0).max(0.5);
         let feather = self.brush_feather.clamp(0.0, 1.0);
+        let intensity = self.brush_opacity.clamp(0.05, 1.0);
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -4506,7 +5206,7 @@ impl FireCraft {
                 };
                 let sidx = (sy as usize * pixel_w + sx as usize) * 4;
                 let didx = (y as usize * pixel_w + x as usize) * 4;
-                let sa = (snapshot[sidx + 3] as f32 / 255.0) * falloff;
+                let sa = (snapshot[sidx + 3] as f32 / 255.0) * falloff * intensity;
                 if sa <= 0.0 {
                     continue;
                 }
@@ -4726,6 +5426,8 @@ impl FireCraft {
                 | Tool::Dodge
                 | Tool::Burn
                 | Tool::Freeform
+                | Tool::VectorPath
+                | Tool::RedrawPath
                 | Tool::ReshapeArea
                 | Tool::PathScrubberAdd
                 | Tool::PathScrubberSub
@@ -5180,6 +5882,42 @@ impl FireCraft {
                     }
                 }
             }
+            DragKind::Rotate => {
+                drag.current = raw_doc_pos;
+                let pivot = self.rotate_pivot;
+                let raw_ang = (raw_doc_pos.y - pivot.y).atan2(raw_doc_pos.x - pivot.x);
+                let mut target_ang = raw_ang;
+                if shift {
+                    let step = 15.0_f32.to_radians();
+                    let rel = raw_ang - self.rotate_start_angle;
+                    target_ang = self.rotate_start_angle + (rel / step).round() * step;
+                }
+                let delta = target_ang - self.rotate_last_angle;
+                if delta.abs() > 1e-5 {
+                    self.rotate_last_angle = target_ang;
+                    let layer = self.selected_layer;
+                    let indices: Vec<usize> = if !self.selected_set.is_empty() {
+                        self.selected_set.clone()
+                    } else if let Some(s) = self.selected {
+                        vec![s]
+                    } else {
+                        vec![]
+                    };
+                    let page = self.doc_mut().page_mut();
+                    for &idx in &indices {
+                        if let Some(obj) = page
+                            .layers
+                            .get_mut(layer)
+                            .and_then(|l| l.objects.get_mut(idx))
+                        {
+                            Self::rotate_obj_by_angle(obj, pivot, delta);
+                        }
+                    }
+                    page.sync_state();
+                    let total_deg = (target_ang - self.rotate_start_angle).to_degrees();
+                    self.status = format!("Rotate: {total_deg:.1}° (hold Shift for 15° snap)");
+                }
+            }
             DragKind::Resize(handle_idx) => {
                 drag.current = doc_pos;
                 if let Some((mut lo, mut hi)) = drag.orig_bounds {
@@ -5208,52 +5946,65 @@ impl FireCraft {
                 }
             }
             DragKind::Paint | DragKind::Lasso => {
-                drag.current = doc_pos;
-                if (doc_pos - drag.path.last().copied().unwrap_or(doc_pos)).length() > 2.0 {
-                    let previous = drag.path.last().copied().unwrap_or(doc_pos);
-                    drag.path.push(doc_pos);
+                // Freehand painting, erasing, retouching, and lasso strokes must
+                // follow raw pointer coordinates without snapping to the grid.
+                let pt = raw_doc_pos;
+                drag.current = pt;
+                if (pt - drag.path.last().copied().unwrap_or(pt)).length() > 2.0 {
+                    let previous = drag.path.last().copied().unwrap_or(pt);
+                    drag.path.push(pt);
                     if self.tool == Tool::Eraser {
-                        self.erase_segment(previous, doc_pos);
+                        self.erase_segment(previous, pt);
                     } else if matches!(self.tool, Tool::Brush | Tool::Pencil) {
                         self.paint_brush_segment_with_feather(
                             previous,
-                            doc_pos,
+                            pt,
                             (self.tool == Tool::Pencil).then_some(0.0),
                         );
                     } else if self.tool == Tool::Smudge {
-                        self.smudge_segment(previous, doc_pos);
-                    } else if self.tool == Tool::ReshapeArea {
-                        let delta = doc_pos - previous;
-                        let radius = (self.brush_size * 2.5).max(24.0);
+                        self.smudge_segment(previous, pt);
+                    } else if matches!(self.tool, Tool::Freeform | Tool::ReshapeArea) {
+                        let (radius, strength) = if self.tool == Tool::Freeform {
+                            ((self.brush_size * 1.6).max(16.0), 1.0)
+                        } else {
+                            ((self.brush_size * 2.5).max(24.0), 0.85)
+                        };
                         self.with_selected_mut(|obj| {
-                            if let Shape::Path { points, .. } = &mut obj.kind {
-                                for pt in points.iter_mut() {
-                                    let dist = (*pt - previous).length();
-                                    if dist < radius {
-                                        let falloff = 1.0 - (dist / radius);
-                                        *pt += delta * falloff;
-                                    }
-                                }
+                            if let Shape::Path {
+                                points,
+                                closed,
+                                handles,
+                            } = &mut obj.kind
+                                && Self::deform_path_with_brush(
+                                    points, handles, *closed, previous, pt, radius, strength,
+                                )
+                            {
+                                obj.path_triangulation_cache =
+                                    crate::geometry::PathTriangulationCache::default();
                             }
                         });
                     } else if matches!(self.tool, Tool::PathScrubberAdd | Tool::PathScrubberSub) {
                         let step = if self.tool == Tool::PathScrubberAdd {
-                            0.25
+                            0.35
                         } else {
-                            -0.25
+                            -0.35
                         };
+                        let fallback_stroke = self.stroke;
                         self.with_selected_mut(|obj| {
+                            if step > 0.0 && obj.stroke.is_none() {
+                                obj.stroke = Some(fallback_stroke);
+                            }
                             obj.width = (obj.width + step).clamp(0.5, 48.0);
                         });
                     } else if matches!(
                         self.tool,
                         Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn
                     ) {
-                        self.retouch_segment(previous, doc_pos);
+                        self.retouch_segment(previous, pt);
                     } else if self.tool == Tool::Stamp
                         && let Some(offset) = self.stamp_offset
                     {
-                        self.stamp_segment(previous, doc_pos, offset);
+                        self.stamp_segment(previous, pt, offset);
                     }
                 }
             }
@@ -5340,45 +6091,35 @@ impl FireCraft {
         };
         if shift && matches!(drag.kind, DragKind::Create) {
             let d = doc_pos - drag.start;
-            let side = d.x.abs().max(d.y.abs());
-            doc_pos = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+            if self.tool == Tool::Line {
+                let len = d.length();
+                if len > 0.01 {
+                    let step = std::f32::consts::FRAC_PI_4;
+                    let ang = (d.y.atan2(d.x) / step).round() * step;
+                    doc_pos = drag.start + Vec2::new(ang.cos() * len, ang.sin() * len);
+                }
+            } else {
+                let side = d.x.abs().max(d.y.abs());
+                doc_pos = drag.start + Vec2::new(side * d.x.signum(), side * d.y.signum());
+            }
         }
         match drag.kind {
             DragKind::Lasso => {
-                if drag.path.len() >= 3 && self.try_select_bitmap_lasso(&drag.path, shift) {
-                    return;
-                }
-                let mut picked: Vec<(usize, usize)> = Vec::new();
                 if drag.path.len() >= 3 {
-                    let page = self.doc().page();
-                    for (li, layer) in page.layers.iter().enumerate() {
-                        if !layer.visible || layer.locked {
-                            continue;
-                        }
-                        for (oi, obj) in layer.objects.iter().enumerate() {
-                            if !obj.visible || obj.locked {
-                                continue;
-                            }
-                            if let Some((a, b)) = obj.bounds() {
-                                let center = (a + b) * 0.5;
-                                let corners =
-                                    [center, a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
-                                if corners.iter().any(|&pt| point_in_polygon(pt, &drag.path)) {
-                                    picked.push((li, oi));
-                                }
-                            }
-                        }
-                    }
-                } else if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    picked.push((layer, index));
-                }
-                self.set_picked_selection(&picked, shift);
-                let total = self.selected_set.len() + self.selected_extra_layers.len();
-                self.status = if total > 0 {
-                    format!("Lasso selected {total} object(s)")
+                    self.commit_lasso_selection(&drag.path, shift);
                 } else {
-                    "Lasso: no objects inside loop".to_string()
-                };
+                    let mut picked: Vec<(usize, usize)> = Vec::new();
+                    if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                        picked.push((layer, index));
+                    }
+                    self.set_picked_selection(&picked, shift);
+                    let total = self.selected_set.len() + self.selected_extra_layers.len();
+                    self.status = if total > 0 {
+                        format!("Lasso selected {total} object(s)")
+                    } else {
+                        "Lasso: drag a loop around objects or points".to_string()
+                    };
+                }
             }
             DragKind::Marquee => {
                 let lo = drag.start.min(doc_pos);
@@ -5388,6 +6129,44 @@ impl FireCraft {
                     return;
                 }
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
+                if self.tool == Tool::Subselect
+                    && let Some(obj) = self.selected_object()
+                {
+                    let node_pts: Option<Vec<Vec2>> = match &obj.kind {
+                        Shape::Path { points, .. } => Some(points.clone()),
+                        Shape::Line { a, b } => Some(vec![*a, *b]),
+                        _ => None,
+                    };
+                    if let Some(pts) = node_pts {
+                        if is_box {
+                            let mut inside_nodes: Vec<usize> = if shift {
+                                self.selected_path_nodes.clone()
+                            } else {
+                                Vec::new()
+                            };
+                            for (ni, pt) in pts.iter().enumerate() {
+                                if pt.x >= lo.x
+                                    && pt.x <= hi.x
+                                    && pt.y >= lo.y
+                                    && pt.y <= hi.y
+                                    && !inside_nodes.contains(&ni)
+                                {
+                                    inside_nodes.push(ni);
+                                }
+                            }
+                            if !inside_nodes.is_empty() {
+                                inside_nodes.sort_unstable();
+                                let count = inside_nodes.len();
+                                self.selected_path_nodes = inside_nodes;
+                                self.status =
+                                    format!("Subselection: selected {count} anchor point(s)");
+                                return;
+                            }
+                        } else if !shift {
+                            self.selected_path_nodes.clear();
+                        }
+                    }
+                }
                 let oval = self.tool == Tool::OvalMarquee;
                 if is_box
                     && matches!(self.tool, Tool::Marquee | Tool::OvalMarquee)
@@ -5502,7 +6281,7 @@ impl FireCraft {
                             target: "_self".to_string(),
                             format: "PNG32".to_string(),
                             is_hotspot: self.tool == Tool::Hotspot,
-                            hotspot_shape: HotspotShape::Rectangle,
+                            hotspot_shape: self.hotspot_shape,
                             behaviors: Vec::new(),
                         }
                     }
@@ -5527,40 +6306,73 @@ impl FireCraft {
             }
             DragKind::Paint
                 if drag.path.len() >= 2
-                    && !matches!(
-                        self.tool,
-                        Tool::Eraser
-                            | Tool::Brush
-                            | Tool::Pencil
-                            | Tool::Stamp
-                            | Tool::ReshapeArea
-                            | Tool::PathScrubberAdd
-                            | Tool::PathScrubberSub
-                    ) =>
+                    && matches!(self.tool, Tool::VectorPath | Tool::RedrawPath) =>
             {
-                let (stroke, width) = if self.tool == Tool::Freeform {
-                    (self.stroke, 1.0)
+                // Thin near-duplicate samples so vector paths stay clean and editable.
+                let mut simplified = Vec::with_capacity(drag.path.len());
+                for pt in &drag.path {
+                    if simplified
+                        .last()
+                        .is_none_or(|prev: &Vec2| (*pt - *prev).length() >= 3.0)
+                    {
+                        simplified.push(*pt);
+                    }
+                }
+                if let Some(&last) = drag.path.last()
+                    && simplified
+                        .last()
+                        .is_none_or(|prev| (last - *prev).length() > 0.5)
+                {
+                    simplified.push(last);
+                }
+                if self.tool == Tool::RedrawPath
+                    && self
+                        .selected_object()
+                        .is_some_and(|o| matches!(o.kind, Shape::Path { .. }))
+                    && simplified.len() >= 2
+                {
+                    let mut redrawn = false;
+                    self.with_selected_mut(|obj| {
+                        if let Shape::Path {
+                            points,
+                            closed,
+                            handles,
+                        } = &mut obj.kind
+                            && Self::redraw_path_segment(points, handles, *closed, &simplified)
+                        {
+                            obj.path_triangulation_cache =
+                                crate::geometry::PathTriangulationCache::default();
+                            redrawn = true;
+                        }
+                    });
+                    if redrawn {
+                        self.status = "Redrew selected vector path segment".to_string();
+                    }
                 } else {
-                    (self.fill, self.brush_size.max(1.0))
-                };
-                let handle_count = drag.path.len();
-                let mut obj = Obj::new(
-                    Shape::Path {
-                        points: drag.path,
-                        closed: false,
-                        handles: vec![PathHandles::default(); handle_count],
-                    },
-                    None,
-                    Some(stroke),
-                );
-                obj.width = width;
-                let index = self.push_object(obj);
-                self.selected = Some(index);
-                self.status = if self.tool == Tool::Freeform {
-                    "Freeform vector path created".to_string()
-                } else {
-                    "Brush stroke added".to_string()
-                };
+                    let (stroke, width) = if self.tool == Tool::VectorPath {
+                        (self.stroke, self.brush_size.clamp(1.0, 24.0))
+                    } else {
+                        (self.stroke, 1.0)
+                    };
+                    let handle_count = simplified.len();
+                    let mut obj = Obj::new(
+                        Shape::Path {
+                            points: simplified,
+                            closed: false,
+                            handles: vec![PathHandles::default(); handle_count],
+                        },
+                        None,
+                        Some(stroke),
+                    );
+                    obj.width = width;
+                    let index = self.push_object(obj);
+                    self.select_single(Some(index));
+                    self.status = match self.tool {
+                        Tool::VectorPath => "Vector path created".to_string(),
+                        Tool::RedrawPath => "Redraw Path created new vector path".to_string(),
+                        _ => "Vector path created".to_string(),
+                    };
+                }
             }
             DragKind::KnifeCut => {
                 if (doc_pos - drag.start).length() >= 4.0 {
@@ -5591,6 +6403,7 @@ impl FireCraft {
             }
             DragKind::Move
             | DragKind::Resize(_)
+            | DragKind::Rotate
             | DragKind::AdjustCornerRadius
             | DragKind::AdjustStarInner
             | DragKind::AdjustSmartParam
@@ -5614,6 +6427,11 @@ impl FireCraft {
     /// Cancels an active pointer gesture (on `Escape` or window focus loss),
     /// restoring any pre-drag snapshot so no partial mutation or stray undo remains.
     pub fn cancel_active_gesture(&mut self) -> bool {
+        if !self.polygon_lasso_nodes.is_empty() {
+            self.polygon_lasso_nodes.clear();
+            self.status = "Polygon Lasso cancelled".to_string();
+            return true;
+        }
         let Some(drag) = self.drag.take() else {
             return false;
         };
@@ -5622,6 +6440,7 @@ impl FireCraft {
             drag.kind,
             DragKind::Move
                 | DragKind::Resize(_)
+                | DragKind::Rotate
                 | DragKind::AdjustCornerRadius
                 | DragKind::AdjustStarInner
                 | DragKind::AdjustSmartParam
@@ -5897,7 +6716,26 @@ impl FireCraft {
         self.show_image_size_dialog = true;
     }
 
+    #[cfg(test)]
     pub fn apply_image_size(&mut self, new_w: f32, new_h: f32, new_dpi: u32, resample: bool) {
+        self.apply_image_size_advanced(new_w, new_h, new_dpi, resample, 0, false, true, 0.0);
+    }
+
+    /// Advanced Image Size operation supporting explicit interpolation filters
+    /// (`0=Bicubic`, `1=Bicubic Smoother`, `2=Bicubic Sharper`, `3=Bilinear`, `4=Nearest`),
+    /// proportional scaling of strokes/corner radii/live effects, and optional post-downscale sharpen.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_image_size_advanced(
+        &mut self,
+        new_w: f32,
+        new_h: f32,
+        new_dpi: u32,
+        resample: bool,
+        resample_mode: u8,
+        scale_styles: bool,
+        scale_text: bool,
+        sharpen_pct: f32,
+    ) {
         let new_w = new_w.max(1.0);
         let new_h = new_h.max(1.0);
         let new_dpi = new_dpi.clamp(36, 1200);
@@ -5905,13 +6743,54 @@ impl FireCraft {
         let page = self.doc_mut().page_mut();
         let sx = new_w / page.width.max(1.0);
         let sy = new_h / page.height.max(1.0);
+        let uniform_scale = (sx * sy).sqrt().max(0.01);
+        let filter = match resample_mode {
+            1 => image::imageops::FilterType::Gaussian,
+            2 => image::imageops::FilterType::Lanczos3,
+            3 => image::imageops::FilterType::Triangle,
+            4 => image::imageops::FilterType::Nearest,
+            _ => image::imageops::FilterType::CatmullRom,
+        };
         for layer in &mut page.layers {
             for obj in &mut layer.objects {
+                let saved_text_size = match &obj.kind {
+                    Shape::Text { size, .. } => Some(*size),
+                    _ => None,
+                };
                 if let Some((lo, hi)) = obj.bounds() {
                     obj.set_bounds(
                         Vec2::new(lo.x * sx, lo.y * sy),
                         Vec2::new(hi.x * sx, hi.y * sy),
                     );
+                }
+                if !scale_text
+                    && let (Some(orig_sz), Shape::Text { size, .. }) =
+                        (saved_text_size, &mut obj.kind)
+                {
+                    *size = orig_sz;
+                }
+                if scale_styles {
+                    obj.width = (obj.width * uniform_scale).clamp(0.25, 256.0);
+                    if let Shape::Rect { corner_radius, .. } = &mut obj.kind {
+                        *corner_radius = (*corner_radius * uniform_scale).max(0.0);
+                    }
+                    for effect in &mut obj.effects {
+                        match effect {
+                            crate::doc::LiveEffect::DropShadow { distance, blur, .. }
+                            | crate::doc::LiveEffect::InnerShadow { distance, blur, .. } => {
+                                *distance *= uniform_scale;
+                                *blur *= uniform_scale;
+                            }
+                            crate::doc::LiveEffect::Glow { radius, .. }
+                            | crate::doc::LiveEffect::GaussianBlur { radius, .. } => {
+                                *radius *= uniform_scale;
+                            }
+                            crate::doc::LiveEffect::Bevel { width, .. } => {
+                                *width *= uniform_scale;
+                            }
+                            _ => {}
+                        }
+                    }
                 }
                 if resample
                     && let Shape::Bitmap {
@@ -5927,23 +6806,33 @@ impl FireCraft {
                         size.x
                     }
                     .max(1.0)
-                    .round() as usize;
+                    .round() as u32;
                     let src_h = if pixel_size.y >= 1.0 {
                         pixel_size.y
                     } else {
                         size.y
                     }
                     .max(1.0)
-                    .round() as usize;
-                    let dst_w = ((src_w as f32 * sx).round() as usize).clamp(1, 8192);
-                    let dst_h = ((src_h as f32 * sy).round() as usize).clamp(1, 8192);
+                    .round() as u32;
+                    let dst_w = ((src_w as f32 * sx).round() as u32).clamp(1, 8192);
+                    let dst_h = ((src_h as f32 * sy).round() as u32).clamp(1, 8192);
                     if src_w > 0
                         && src_h > 0
-                        && pixels.len() == src_w.saturating_mul(src_h).saturating_mul(4)
+                        && pixels.len()
+                            == (src_w as usize)
+                                .saturating_mul(src_h as usize)
+                                .saturating_mul(4)
                         && (dst_w != src_w || dst_h != src_h)
+                        && let Some(src_img) =
+                            image::RgbaImage::from_raw(src_w, src_h, pixels.as_slice().to_vec())
                     {
-                        let resampled = resample_rgba_bilinear(pixels, src_w, src_h, dst_w, dst_h);
-                        *pixels = resampled.into();
+                        let mut resized = image::imageops::resize(&src_img, dst_w, dst_h, filter);
+                        if sharpen_pct > 0.5 && uniform_scale < 0.99 {
+                            let sigma = 0.6 + (sharpen_pct / 100.0) * 1.2;
+                            let threshold = ((100.0 - sharpen_pct) * 0.08).round() as i32;
+                            resized = image::imageops::unsharpen(&resized, sigma, threshold);
+                        }
+                        *pixels = resized.into_raw().into();
                         *pixel_size = Vec2::new(dst_w as f32, dst_h as f32);
                     }
                 }
@@ -5962,13 +6851,260 @@ impl FireCraft {
     }
 
     pub fn open_preferences_dialog(&mut self) {
+        self.open_preferences_tab(0);
+    }
+
+    pub fn open_preferences_tab(&mut self, tab: usize) {
+        self.prefs_tab = tab.min(4);
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
         self.prefs_draft_snap_grid = self.snap_to_grid;
         self.prefs_draft_snap_guides = self.snap_to_guides;
         self.prefs_draft_snap_objects = self.snap_to_objects;
         self.prefs_draft_align_canvas = self.align_to_canvas;
+        self.prefs_import_json = self.export_preferences_json();
         self.show_preferences_dialog = true;
+    }
+
+    /// Exports all global workspace, snapping, grid, and ruler/guide preferences as pretty JSON.
+    pub fn export_preferences_json(&self) -> String {
+        let payload = serde_json::json!({
+            "schema": "firecraft.preferences.v1",
+            "theme": match self.theme_mode {
+                ThemeMode::Dark => "dark",
+                ThemeMode::Light => "light",
+                ThemeMode::System => "system",
+                ThemeMode::Custom => "custom",
+            },
+            "show_rulers": self.show_rulers,
+            "show_grid": self.show_grid,
+            "grid_size": self.grid_size,
+            "show_guides": self.show_guides,
+            "snap_to_grid": self.snap_to_grid,
+            "snap_to_guides": self.snap_to_guides,
+            "snap_to_objects": self.snap_to_objects,
+            "snap_to_canvas_center": self.snap_to_canvas_center,
+            "snap_tolerance": self.snap_tolerance,
+            "align_to_canvas": self.align_to_canvas,
+            "infinite_canvas": self.infinite_canvas,
+            "show_edges": self.show_edges,
+            "show_tooltips": self.show_tooltips,
+        });
+        serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
+    }
+
+    /// Imports global preferences from a JSON payload exported by `export_preferences_json`.
+    pub fn import_preferences_json(&mut self, raw: &str) -> Result<(), String> {
+        let val: serde_json::Value =
+            serde_json::from_str(raw).map_err(|e| format!("Invalid JSON: {e}"))?;
+        let obj = val
+            .as_object()
+            .ok_or_else(|| "Preferences JSON must be an object".to_string())?;
+        if let Some(theme) = obj.get("theme").and_then(|v| v.as_str()) {
+            let mode = match theme.to_ascii_lowercase().as_str() {
+                "dark" => ThemeMode::Dark,
+                "light" => ThemeMode::Light,
+                "custom" => ThemeMode::Custom,
+                _ => ThemeMode::System,
+            };
+            self.set_theme(mode);
+            self.prefs_draft_theme = mode;
+        }
+        if let Some(v) = obj.get("show_rulers").and_then(|v| v.as_bool()) {
+            self.show_rulers = v;
+        }
+        if let Some(v) = obj.get("show_grid").and_then(|v| v.as_bool()) {
+            self.show_grid = v;
+        }
+        if let Some(v) = obj.get("grid_size").and_then(|v| v.as_f64()) {
+            let g = (v as f32).clamp(2.0, 256.0);
+            self.grid_size = g;
+            self.prefs_draft_grid = g;
+        }
+        if let Some(v) = obj.get("show_guides").and_then(|v| v.as_bool()) {
+            self.show_guides = v;
+        }
+        if let Some(v) = obj.get("snap_to_grid").and_then(|v| v.as_bool()) {
+            self.snap_to_grid = v;
+            self.prefs_draft_snap_grid = v;
+        }
+        if let Some(v) = obj.get("snap_to_guides").and_then(|v| v.as_bool()) {
+            self.snap_to_guides = v;
+            self.prefs_draft_snap_guides = v;
+        }
+        if let Some(v) = obj.get("snap_to_objects").and_then(|v| v.as_bool()) {
+            self.snap_to_objects = v;
+            self.prefs_draft_snap_objects = v;
+        }
+        if let Some(v) = obj.get("snap_to_canvas_center").and_then(|v| v.as_bool()) {
+            self.snap_to_canvas_center = v;
+        }
+        if let Some(v) = obj.get("snap_tolerance").and_then(|v| v.as_f64()) {
+            self.snap_tolerance = (v as f32).clamp(1.0, 32.0);
+        }
+        if let Some(v) = obj.get("align_to_canvas").and_then(|v| v.as_bool()) {
+            self.align_to_canvas = v;
+            self.prefs_draft_align_canvas = v;
+        }
+        if let Some(v) = obj.get("infinite_canvas").and_then(|v| v.as_bool()) {
+            self.infinite_canvas = v;
+        }
+        if let Some(v) = obj.get("show_edges").and_then(|v| v.as_bool()) {
+            self.show_edges = v;
+        }
+        if let Some(v) = obj.get("show_tooltips").and_then(|v| v.as_bool()) {
+            self.show_tooltips = v;
+        }
+        self.status = "Imported FireCraft preferences".to_string();
+        Ok(())
+    }
+
+    pub fn reset_preferences_defaults(&mut self) {
+        self.set_theme(ThemeMode::System);
+        self.show_rulers = true;
+        self.show_grid = false;
+        self.grid_size = 16.0;
+        self.show_guides = true;
+        self.snap_to_grid = false;
+        self.snap_to_guides = true;
+        self.snap_to_objects = true;
+        self.snap_to_canvas_center = true;
+        self.snap_tolerance = 6.0;
+        self.align_to_canvas = false;
+        self.infinite_canvas = false;
+        self.show_edges = true;
+        self.show_tooltips = true;
+        self.prefs_draft_theme = self.theme_mode;
+        self.prefs_draft_grid = self.grid_size;
+        self.prefs_draft_snap_grid = self.snap_to_grid;
+        self.prefs_draft_snap_guides = self.snap_to_guides;
+        self.prefs_draft_snap_objects = self.snap_to_objects;
+        self.prefs_draft_align_canvas = self.align_to_canvas;
+        self.prefs_import_json = self.export_preferences_json();
+        self.status = "Preferences reset to defaults".to_string();
+    }
+
+    /// Resolves the portable `FireCraft.config` path on native (next to the executable,
+    /// falling back to the current working directory if needed).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn portable_config_path() -> PathBuf {
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+        {
+            return dir.join("FireCraft.config");
+        }
+        std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join("FireCraft.config")
+    }
+
+    /// Human-readable location of `FireCraft.config` (filesystem path on native,
+    /// sandboxed `localStorage://FireCraft.config` key on Web/WASM for Web OS visibility).
+    pub fn portable_config_location(&self) -> String {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self::portable_config_path().display().to_string()
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            "localStorage://FireCraft.config".to_string()
+        }
+    }
+
+    /// Loads `FireCraft.config` from `path` if present, or creates a fresh default one on first launch.
+    /// Returns `Ok(true)` when an existing config was loaded, `Ok(false)` when newly generated.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn bootstrap_portable_config_at(&mut self, path: &std::path::Path) -> Result<bool, String> {
+        if path.exists() {
+            let raw = std::fs::read_to_string(path)
+                .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+            self.import_preferences_json(&raw)?;
+            Ok(true)
+        } else {
+            let json = self.export_preferences_json();
+            std::fs::write(path, json)
+                .map_err(|e| format!("Could not create {}: {e}", path.display()))?;
+            Ok(false)
+        }
+    }
+
+    /// Startup hook: loads existing `FireCraft.config` or generates one automatically on first launch.
+    pub fn bootstrap_portable_config(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let primary = Self::portable_config_path();
+            if self.bootstrap_portable_config_at(&primary).is_err()
+                && let Ok(cwd) = std::env::current_dir()
+            {
+                let fallback = cwd.join("FireCraft.config");
+                if fallback != primary {
+                    let _ = self.bootstrap_portable_config_at(&fallback);
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+            {
+                if let Ok(Some(raw)) = storage.get_item("FireCraft.config") {
+                    let _ = self.import_preferences_json(&raw);
+                } else {
+                    let json = self.export_preferences_json();
+                    let _ = storage.set_item("FireCraft.config", &json);
+                }
+            }
+        }
+    }
+
+    /// Writes the current preferences JSON to `FireCraft.config`.
+    pub fn save_portable_config(&mut self) -> Result<String, String> {
+        let json = self.export_preferences_json();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = Self::portable_config_path();
+            match std::fs::write(&path, &json) {
+                Ok(()) => Ok(path.display().to_string()),
+                Err(primary_err) => {
+                    if let Ok(cwd) = std::env::current_dir() {
+                        let fallback = cwd.join("FireCraft.config");
+                        if std::fs::write(&fallback, &json).is_ok() {
+                            return Ok(fallback.display().to_string());
+                        }
+                    }
+                    Err(format!("Failed to write {}: {primary_err}", path.display()))
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let storage = web_sys::window()
+                .and_then(|w| w.local_storage().ok().flatten())
+                .ok_or_else(|| "Browser localStorage unavailable".to_string())?;
+            storage
+                .set_item("FireCraft.config", &json)
+                .map_err(|_| "Failed to save FireCraft.config in localStorage".to_string())?;
+            Ok("localStorage://FireCraft.config".to_string())
+        }
+    }
+
+    /// Deletes `FireCraft.config`, resets preferences to defaults, and regenerates a clean config.
+    pub fn delete_and_reset_portable_config(&mut self) -> Result<String, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = Self::portable_config_path();
+            if path.exists() {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+            {
+                let _ = storage.remove_item("FireCraft.config");
+            }
+        }
+        self.reset_preferences_defaults();
+        self.save_portable_config()
     }
 
     pub fn open_image_preview_dialog(&mut self) {
@@ -6787,14 +7923,15 @@ impl FireCraft {
     }
 
     pub fn handle_dropped_files(&mut self, ctx: &egui::Context) {
-        let (hovered, dropped, shift) = ctx.input(|i| {
+        let (hovered, dropped, shift, primary_down) = ctx.input(|i| {
             (
                 i.raw.hovered_files.clone(),
                 i.raw.dropped_files.clone(),
                 i.modifiers.shift,
+                i.pointer.primary_down(),
             )
         });
-        if !hovered.is_empty() {
+        if !hovered.is_empty() && self.drag.is_none() && !primary_down {
             let screen = ctx.content_rect();
             let p = ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Foreground,
@@ -6862,16 +7999,18 @@ impl FireCraft {
                     {
                         self.push_undo("Drop SVG");
                         let mut count = 0usize;
+                        let mut last_idx = None;
                         for layer in imported.page().layers.clone() {
                             if layer.is_web_layer {
                                 continue;
                             }
                             for object in layer.objects {
                                 let idx = self.push_object(object);
-                                self.selected = Some(idx);
+                                last_idx = Some(idx);
                                 count += 1;
                             }
                         }
+                        self.select_single(last_idx);
                         self.textures.clear();
                         self.show_welcome = false;
                         self.status = format!("Imported dropped SVG ({count} object(s))");
@@ -7433,27 +8572,164 @@ impl FireCraft {
                 .unwrap_or(false)
     }
 
-    pub fn start_ai_request(&mut self) {
-        // The request path spawns a thread and shells out to curl; neither
-        // exists in the wasm sandbox. Fail with a typed status instead of
-        // panicking the frame (CORRECT-2).
-        if cfg!(target_arch = "wasm32") {
-            self.ai_status =
-                "AI chat needs the desktop build: the browser sandbox cannot run network requests."
-                    .to_string();
+    /// True when the AI endpoint can accept chat requests. Local/LAN endpoints
+    /// (e.g. `192.168.0.202:8082/v1`, Ollama, llama.cpp, LM Studio) do not require an API key.
+    pub fn ai_is_configured(&self) -> bool {
+        let base = crate::ai_models::normalize_base_url(&self.ai_base_url);
+        !base.is_empty()
+            && !self.ai_model.trim().is_empty()
+            && (self.ai_key_present() || crate::ai_models::is_local_endpoint(&base))
+    }
+
+    /// Cancel an in-flight AI chat request.
+    pub fn cancel_ai_request(&mut self) {
+        if self.ai_rx.take().is_some() {
+            self.ai_status = "Request cancelled.".to_string();
+        }
+    }
+
+    /// Query `{endpoint}/models` (or `/v1/models` for Anthropic) on both Desktop and Web/WASM.
+    /// Populates `ai_models_cache` and auto-selects the first discovered model when empty.
+    pub fn trigger_ai_model_discovery(
+        &mut self,
+        endpoint: &str,
+        key: &str,
+        style_override: Option<crate::ai_models::AiApiStyle>,
+    ) {
+        let normalized = crate::ai_models::normalize_base_url(endpoint);
+        if normalized.is_empty() {
             return;
         }
+        let style =
+            style_override.unwrap_or_else(|| crate::ai_models::detect_api_style(&normalized));
+        let anthropic = style == crate::ai_models::AiApiStyle::AnthropicMessages;
+        let url = crate::ai_models::models_url(&normalized, anthropic);
+        let key_owned = key.trim().to_string();
+        let ctx = self.ctx.clone();
+        let models_cache_id = egui::Id::unique("ai_models_cache");
+        let models_error_id = egui::Id::unique("ai_models_error");
+        let models_auto_id = egui::Id::unique("ai_models_auto_selected");
+        let models_busy_id = egui::Id::unique("ai_models_fetching");
+        ctx.data_mut(|d| {
+            d.remove::<String>(models_error_id);
+            d.insert_temp(models_busy_id, true);
+        });
+        self.ai_status = format!("Discovering models at {url}…");
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            let mut headers: Vec<(String, String)> = Vec::new();
+            if anthropic {
+                if !key_owned.is_empty() {
+                    headers.push(("x-api-key".to_string(), key_owned.clone()));
+                }
+                headers.push(("anthropic-version".to_string(), "2023-06-01".to_string()));
+            } else if !key_owned.is_empty() {
+                headers.push(("Authorization".to_string(), format!("Bearer {key_owned}")));
+            }
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = match crate::browser_fetch_text(&url, "GET", &headers, None).await {
+                    Ok(body) => crate::ai_models::parse_models_response(&body),
+                    Err(e) => Err(e),
+                };
+                ctx.data_mut(|d| {
+                    d.insert_temp(models_busy_id, false);
+                    match result {
+                        Ok(list) => {
+                            if let Some(first) = list.first() {
+                                d.insert_temp(models_auto_id, first.id.clone());
+                            }
+                            let mut cache = d
+                                .get_temp::<crate::ai_models::ModelDiscoveryCache>(models_cache_id)
+                                .unwrap_or_default();
+                            cache.insert(&normalized, &key_owned, list);
+                            d.insert_temp(models_cache_id, cache);
+                        }
+                        Err(e) => {
+                            d.insert_temp(models_error_id, e);
+                        }
+                    }
+                });
+                ctx.request_repaint();
+            });
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            std::thread::spawn(move || {
+                let mut cmd = std::process::Command::new("curl");
+                cmd.args(["-sS", "--max-time", "10", &url]);
+                if anthropic {
+                    if !key_owned.is_empty() {
+                        cmd.args(["-H", &format!("x-api-key: {key_owned}")]);
+                    }
+                    cmd.args(["-H", "anthropic-version: 2023-06-01"]);
+                } else if !key_owned.is_empty() {
+                    cmd.args(["-H", &format!("Authorization: Bearer {key_owned}")]);
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    use std::os::windows::process::CommandExt;
+                    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                    cmd.creation_flags(CREATE_NO_WINDOW);
+                }
+                let result = match cmd.output() {
+                    Ok(out) => {
+                        let body = String::from_utf8_lossy(&out.stdout).to_string();
+                        if out.status.success() {
+                            crate::ai_models::parse_models_response(&body)
+                        } else {
+                            let err = String::from_utf8_lossy(&out.stderr);
+                            Err(format!(
+                                "Model discovery failed ({}): {}",
+                                out.status,
+                                err.trim()
+                            ))
+                        }
+                    }
+                    Err(e) => Err(format!("Could not run curl: {e}")),
+                };
+                ctx.data_mut(|d| {
+                    d.insert_temp(models_busy_id, false);
+                    match result {
+                        Ok(list) => {
+                            if let Some(first) = list.first() {
+                                d.insert_temp(models_auto_id, first.id.clone());
+                            }
+                            let mut cache = d
+                                .get_temp::<crate::ai_models::ModelDiscoveryCache>(models_cache_id)
+                                .unwrap_or_default();
+                            cache.insert(&normalized, &key_owned, list);
+                            d.insert_temp(models_cache_id, cache);
+                        }
+                        Err(e) => {
+                            d.insert_temp(models_error_id, e);
+                        }
+                    }
+                });
+                ctx.request_repaint();
+            });
+        }
+    }
+
+    pub fn start_ai_request(&mut self) {
         if self.ai_rx.is_some() {
             return;
         }
-        if !self.ai_key_present() {
+        let base = crate::ai_models::normalize_base_url(&self.ai_base_url);
+        if base.is_empty() {
+            self.ai_status = "Missing API base URL.".to_string();
+            return;
+        }
+        let is_local = crate::ai_models::is_local_endpoint(&base);
+        if !is_local && !self.ai_key_present() {
             self.ai_status =
                 "Missing API key: set FIRECRAFT_AI_API_KEY or enter a key.".to_string();
             return;
         }
         if self.ai_model.trim().is_empty() {
             self.ai_status =
-                "Missing model name (for example, your provider's chat model id).".to_string();
+                "Missing model name — click Settings > Get models to auto-detect.".to_string();
             return;
         }
         let prompt = self.ai_prompt.trim().to_string();
@@ -7466,11 +8742,6 @@ impl FireCraft {
         } else {
             std::env::var("FIRECRAFT_AI_API_KEY").unwrap_or_default()
         };
-        let base = self.ai_base_url.trim().trim_end_matches('/').to_string();
-        if base.is_empty() {
-            self.ai_status = "Missing API base URL.".to_string();
-            return;
-        }
         let model = self.ai_model.trim().to_string();
         // Push the user turn up front so the transcript reflects the send even while
         // the request is in flight; failures are recorded as an assistant-side note.
@@ -7492,62 +8763,135 @@ impl FireCraft {
         } else {
             format!("{prompt}\n\nEditor context:\n{context}")
         };
+        // Send recent multi-turn conversation history (excluding failure banners) so the
+        // assistant remembers prior turns.
+        let history_len = self.ai_chat_messages.len();
+        let max_turns = self.ai_max_history_turns.clamp(1, 40);
+        let history_start = history_len.saturating_sub(max_turns);
+        let mut owned_turns: Vec<(&'static str, String)> = Vec::new();
+        for (i, turn) in self.ai_chat_messages[history_start..].iter().enumerate() {
+            let abs_idx = history_start + i;
+            if abs_idx + 1 == history_len {
+                // Current user turn with optional editor context attached.
+                owned_turns.push(("user", user_content.clone()));
+            } else if !turn.text.starts_with("[request failed]") {
+                let role = match turn.role {
+                    AiChatRole::User => "user",
+                    AiChatRole::Assistant => "assistant",
+                };
+                owned_turns.push((role, turn.text.clone()));
+            }
+        }
+        let turn_refs: Vec<(&str, &str)> =
+            owned_turns.iter().map(|(r, t)| (*r, t.as_str())).collect();
+        let mut system_msg = if self.ai_system_prompt.trim().is_empty() {
+            "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string()
+        } else {
+            self.ai_system_prompt.trim().to_string()
+        };
+        if self.rag_enabled && !self.memory_entries.is_empty() {
+            let cap = self.rag_max_snippets.clamp(1, 20);
+            let notes: Vec<String> = self
+                .memory_entries
+                .iter()
+                .rev()
+                .take(cap)
+                .enumerate()
+                .map(|(i, n)| format!("{}. {n}", i + 1))
+                .collect();
+            system_msg.push_str("\n\nSession memory notes:\n");
+            system_msg.push_str(&notes.join("\n"));
+        }
         let style = self
             .ai_style_override
             .unwrap_or_else(|| crate::ai_models::detect_api_style(&base));
-        let request = crate::ai_models::build_chat_request(
+        let request = crate::ai_models::build_chat_request_with_options(
             style,
             &base,
             &key,
             &model,
-            "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.",
-            &user_content,
+            &system_msg,
+            &turn_refs,
+            self.ai_temperature,
+            self.ai_max_tokens,
         );
         let (tx, rx) = std::sync::mpsc::channel();
         self.ai_rx = Some(rx);
-        self.ai_status = "Requesting response…".to_string();
-        std::thread::spawn(move || {
-            let mut cmd = std::process::Command::new("curl");
-            cmd.args(["-sS", "--max-time", "90", "-X", "POST", &request.url]);
-            for (name, value) in &request.headers {
-                cmd.args(["-H", &format!("{name}: {value}")]);
-            }
-            cmd.args(["--data-raw", &request.body]);
-            #[cfg(target_os = "windows")]
-            {
-                use std::os::windows::process::CommandExt;
-                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-                cmd.creation_flags(CREATE_NO_WINDOW);
-            }
-            let result = match cmd.output() {
-                Ok(out) => {
-                    let body = String::from_utf8_lossy(&out.stdout).to_string();
-                    if out.status.success() {
-                        match crate::ai_models::extract_reply(style, &body) {
-                            Some(text) if !text.trim().is_empty() => Ok(text),
-                            _ => Err(format!(
-                                "Provider returned no assistant message. Response: {}",
-                                body.trim()
-                            )),
-                        }
-                    } else {
-                        let err = String::from_utf8_lossy(&out.stderr);
-                        Err(format!(
-                            "Request failed ({}). {}{}",
-                            out.status,
-                            err.trim(),
-                            if body.trim().is_empty() {
-                                String::new()
-                            } else {
-                                format!(" Body: {}", body.trim())
-                            }
-                        ))
-                    }
+        self.ai_status = format!("Requesting response from {model}…");
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            let ctx = self.ctx.clone();
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = match crate::browser_fetch_text(
+                    &request.url,
+                    "POST",
+                    &request.headers,
+                    Some(&request.body),
+                )
+                .await
+                {
+                    Ok(body) => match crate::ai_models::extract_reply(style, &body) {
+                        Some(text) if !text.trim().is_empty() => Ok(text),
+                        _ => Err(format!(
+                            "Provider returned no assistant message. Response: {}",
+                            body.trim()
+                        )),
+                    },
+                    Err(e) => Err(e),
+                };
+                let _ = tx.send(result);
+                ctx.request_repaint();
+            });
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let ctx = self.ctx.clone();
+            std::thread::spawn(move || {
+                let mut cmd = std::process::Command::new("curl");
+                cmd.args(["-sS", "--max-time", "90", "-X", "POST", &request.url]);
+                for (name, value) in &request.headers {
+                    cmd.args(["-H", &format!("{name}: {value}")]);
                 }
-                Err(e) => Err(format!("Could not run curl: {e}")),
-            };
-            let _ = tx.send(result);
-        });
+                cmd.args(["--data-raw", &request.body]);
+                #[cfg(target_os = "windows")]
+                {
+                    use std::os::windows::process::CommandExt;
+                    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                    cmd.creation_flags(CREATE_NO_WINDOW);
+                }
+                let result = match cmd.output() {
+                    Ok(out) => {
+                        let body = String::from_utf8_lossy(&out.stdout).to_string();
+                        if out.status.success() {
+                            match crate::ai_models::extract_reply(style, &body) {
+                                Some(text) if !text.trim().is_empty() => Ok(text),
+                                _ => Err(format!(
+                                    "Provider returned no assistant message. Response: {}",
+                                    body.trim()
+                                )),
+                            }
+                        } else {
+                            let err = String::from_utf8_lossy(&out.stderr);
+                            Err(format!(
+                                "Request failed ({}). {}{}",
+                                out.status,
+                                err.trim(),
+                                if body.trim().is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(" Body: {}", body.trim())
+                                }
+                            ))
+                        }
+                    }
+                    Err(e) => Err(format!("Could not run curl: {e}")),
+                };
+                let _ = tx.send(result);
+                ctx.request_repaint();
+            });
+        }
     }
 
     pub fn clear_ai_chat(&mut self) {
@@ -7599,21 +8943,22 @@ impl FireCraft {
         }
     }
 
+    #[cfg(any(not(target_arch = "wasm32"), test))]
+    pub(crate) fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
+        let clean = v
+            .trim_start_matches('v')
+            .split(['-', '+'])
+            .next()
+            .unwrap_or("");
+        let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
+        (
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+        )
+    }
+
     pub fn check_for_updates(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
-            let clean = v
-                .trim_start_matches('v')
-                .split(['-', '+'])
-                .next()
-                .unwrap_or("");
-            let mut parts = clean.split('.').filter_map(|p| p.parse::<u64>().ok());
-            (
-                parts.next().unwrap_or(0),
-                parts.next().unwrap_or(0),
-                parts.next().unwrap_or(0),
-            )
-        }
         let cur = env!("CARGO_PKG_VERSION");
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -7643,7 +8988,7 @@ impl FireCraft {
                         let clean_tag = tag.trim_start_matches('v');
                         self.update_latest_version = Some(tag.clone());
                         self.update_release_url = Some(url);
-                        if parse_semver_tuple(clean_tag) > parse_semver_tuple(cur) {
+                        if Self::parse_semver_tuple(clean_tag) > Self::parse_semver_tuple(cur) {
                             self.update_status =
                                 format!("Update available: {tag} (installed: v{cur})");
                         } else {
@@ -7662,9 +9007,79 @@ impl FireCraft {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            self.update_status = format!("Web build v{cur} — reload page for latest release.");
+            use wasm_bindgen::JsCast;
+            self.update_status =
+                format!("Checking GitHub Releases & PWA Service Worker (installed: v{cur})…");
+            if let Some(w) = web_sys::window()
+                && let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftCheckForUpdate"),
+                )
+                && let Some(func) = f.dyn_ref::<js_sys::Function>()
+            {
+                let _ = func.call1(&w, &wasm_bindgen::JsValue::from_str(cur));
+            }
         }
         self.status = self.update_status.clone();
+    }
+
+    pub fn poll_pwa_update_result(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(w) = web_sys::window()
+                && let Ok(val) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftUpdateResult"),
+                )
+                && let Some(json_str) = val.as_string()
+            {
+                let _ = js_sys::Reflect::set(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftUpdateResult"),
+                    &wasm_bindgen::JsValue::NULL,
+                );
+                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&json_str) {
+                    if let Some(st) = parsed.get("status").and_then(|v| v.as_str()) {
+                        self.update_status = st.to_string();
+                        self.status = st.to_string();
+                    }
+                    if let Some(tag) = parsed
+                        .get("latestTag")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                    {
+                        self.update_latest_version = Some(tag.to_string());
+                    }
+                    if let Some(url) = parsed
+                        .get("releaseUrl")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                    {
+                        self.update_release_url = Some(url.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn apply_pwa_update(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::JsCast;
+            self.update_status = "Clearing PWA cache and reloading latest build…".to_string();
+            self.status = self.update_status.clone();
+            if let Some(w) = web_sys::window()
+                && let Ok(f) = js_sys::Reflect::get(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__firecraftApplyPwaUpdate"),
+                )
+                && let Some(func) = f.dyn_ref::<js_sys::Function>()
+            {
+                let _ = func.call0(&w);
+                return;
+            }
+        }
+        self.open_update_release_page();
     }
 
     pub fn open_external_url(&self, url: &str) {
@@ -7682,6 +9097,465 @@ impl FireCraft {
                 let _ = w.open_with_url_and_target(url, "_blank");
             }
         }
+    }
+
+    /// Queue an automatically detected application issue as a support-ticket draft
+    /// and add an unread notification linked to it. Deduplicates identical summaries
+    /// already waiting in the queue so repeated failures never spam the user.
+    pub fn queue_detected_issue(
+        &mut self,
+        summary: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> u64 {
+        let summary = summary.into();
+        let detail = detail.into();
+        if let Some(existing) = self
+            .ticket_queue
+            .iter()
+            .find(|t| t.auto_detected && t.summary == summary)
+        {
+            return existing.id;
+        }
+        let ticket_id = self.next_support_id;
+        self.next_support_id = self.next_support_id.saturating_add(1);
+        self.ticket_queue.push(SupportTicketDraft {
+            id: ticket_id,
+            category: "Auto-Detected Issue".to_string(),
+            summary: summary.clone(),
+            steps: "Detected automatically by FireCraft during runtime.".to_string(),
+            expected: "Operation should succeed without error.".to_string(),
+            actual: detail.clone(),
+            auto_detected: true,
+            selected_for_submit: true,
+        });
+        let notif_id = self.next_support_id;
+        self.next_support_id = self.next_support_id.saturating_add(1);
+        self.notifications.insert(
+            0,
+            AppNotification {
+                id: notif_id,
+                title: format!("Issue queued: {summary}"),
+                detail,
+                unread: true,
+                ticket_id: Some(ticket_id),
+            },
+        );
+        ticket_id
+    }
+
+    pub fn save_ticket_draft(
+        &mut self,
+        category: String,
+        summary: String,
+        steps: String,
+        expected: String,
+        actual: String,
+    ) -> u64 {
+        if let Some(edit_id) = self.editing_ticket_id
+            && let Some(existing) = self.ticket_queue.iter_mut().find(|t| t.id == edit_id)
+        {
+            existing.category = category;
+            existing.summary = summary;
+            existing.steps = steps;
+            existing.expected = expected;
+            existing.actual = actual;
+            self.editing_ticket_id = None;
+            return edit_id;
+        }
+        let id = self.next_support_id;
+        self.next_support_id = self.next_support_id.saturating_add(1);
+        self.ticket_queue.push(SupportTicketDraft {
+            id,
+            category,
+            summary,
+            steps,
+            expected,
+            actual,
+            auto_detected: false,
+            selected_for_submit: true,
+        });
+        id
+    }
+
+    pub fn unread_notification_count(&self) -> usize {
+        self.notifications.iter().filter(|n| n.unread).count()
+    }
+
+    pub fn mark_all_notifications_read(&mut self) {
+        for n in &mut self.notifications {
+            n.unread = false;
+        }
+    }
+
+    pub fn clear_notifications(&mut self) {
+        self.notifications.clear();
+    }
+
+    pub fn build_github_issue_url(title: &str, body: &str) -> String {
+        fn encode_component(s: &str) -> String {
+            let mut out = String::with_capacity(s.len());
+            for b in s.bytes() {
+                if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+                    out.push(b as char);
+                } else if b == b' ' {
+                    out.push_str("%20");
+                } else {
+                    out.push_str(&format!("%{b:02X}"));
+                }
+            }
+            out
+        }
+        format!(
+            "https://github.com/aliasfoxkde/FireCraft/issues/new?title={}&body={}",
+            encode_component(title),
+            encode_component(body),
+        )
+    }
+
+    pub fn save_current_workspace(&mut self, name: String) {
+        let trimmed = name.trim();
+        let label = if trimmed.is_empty() {
+            "Custom Layout".to_string()
+        } else {
+            trimmed.to_string()
+        };
+        let snap = SavedWorkspace {
+            name: label.clone(),
+            panel_groups: self.panel_groups.clone(),
+            right_dock_collapsed: self.right_dock_collapsed,
+            tools_collapsed: self.tools_collapsed,
+            bottom_height: self.bottom_height,
+            bottom_floating: self.bottom_floating,
+        };
+        if let Some(existing) = self.saved_workspaces.iter_mut().find(|w| w.name == label) {
+            *existing = snap;
+        } else {
+            self.saved_workspaces.push(snap);
+        }
+        self.workspace_label = label.clone();
+        let _ = crate::persistence::save(self);
+        self.status = format!("Saved custom workspace mode \"{label}\"");
+    }
+
+    pub fn apply_saved_workspace(&mut self, idx: usize) {
+        let Some(ws) = self.saved_workspaces.get(idx).cloned() else {
+            return;
+        };
+        self.full_screen_canvas = false;
+        self.panel_groups = ws.panel_groups;
+        self.right_dock_collapsed = ws.right_dock_collapsed;
+        self.tools_collapsed = ws.tools_collapsed;
+        self.bottom_height = ws.bottom_height;
+        self.bottom_floating = ws.bottom_floating;
+        self.workspace_label = ws.name.clone();
+        self.status = format!("Switched to custom mode \"{}\"", ws.name);
+    }
+
+    pub fn add_panel_to_group(&mut self, panel: PanelId, group_id: u64) {
+        for g in &mut self.panel_groups {
+            if let Some(pos) = g.tabs.iter().position(|&t| t == panel) {
+                g.tabs.remove(pos);
+                if g.active_tab >= g.tabs.len() && !g.tabs.is_empty() {
+                    g.active_tab = g.tabs.len() - 1;
+                }
+            }
+        }
+        self.panel_groups.retain(|g| !g.tabs.is_empty());
+        if let Some(target) = self.panel_groups.iter_mut().find(|g| g.id == group_id) {
+            target.tabs.push(panel);
+            target.active_tab = target.tabs.len() - 1;
+            target.collapsed = false;
+            self.status = format!("Added {} panel", panel.title());
+        } else {
+            self.focus_or_open_panel(panel);
+        }
+    }
+
+    /// Samples the visible color at `doc_pos` from bitmaps, gradients, vector fills/strokes,
+    /// or the page background, returning `(color, hit_layer_and_index)`.
+    pub fn sample_color_at(&self, doc_pos: Vec2) -> (Color32, Option<(usize, usize)>) {
+        if let Some((layer, index)) = canvas::hit_test(self, doc_pos) {
+            let obj = &self.doc().page().layers[layer].objects[index];
+            if let Shape::Bitmap {
+                at,
+                pixels,
+                size,
+                pixel_size,
+            } = &obj.kind
+            {
+                let pw = (pixel_size.x.round() as usize).max(1);
+                let ph = (pixel_size.y.round() as usize).max(1);
+                if size.x > 0.0 && size.y > 0.0 && pixels.len() >= pw * ph * 4 {
+                    let px = (((doc_pos.x - at.x) / size.x) * pw as f32)
+                        .floor()
+                        .clamp(0.0, (pw - 1) as f32) as usize;
+                    let py = (((doc_pos.y - at.y) / size.y) * ph as f32)
+                        .floor()
+                        .clamp(0.0, (ph - 1) as f32) as usize;
+                    let off = (py * pw + px) * 4;
+                    let a = pixels[off + 3];
+                    if a > 0 {
+                        return (
+                            Color32::from_rgba_unmultiplied(
+                                pixels[off],
+                                pixels[off + 1],
+                                pixels[off + 2],
+                                a,
+                            ),
+                            Some((layer, index)),
+                        );
+                    }
+                }
+            }
+            if let Some(g) = obj.gradient
+                && let Some((lo, hi)) = obj.bounds()
+            {
+                let span = (hi - lo).max(Vec2::splat(1.0));
+                let u = ((doc_pos.x - lo.x) / span.x).clamp(0.0, 1.0);
+                let v = ((doc_pos.y - lo.y) / span.y).clamp(0.0, 1.0);
+                let s = g.start_pos;
+                let e = g.end_pos;
+                let d = e - s;
+                let len2 = d.length_sq();
+                let t = if len2 > 1e-6 {
+                    ((Vec2::new(u, v) - s).dot(d) / len2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                return (g.sample_t(t), Some((layer, index)));
+            }
+            if let Some(c) = obj.fill.or(obj.stroke) {
+                return (c, Some((layer, index)));
+            }
+            return (self.doc().page().bg_color, Some((layer, index)));
+        }
+        (self.doc().page().bg_color, None)
+    }
+
+    /// Flood-fills matching pixels in a bitmap object at `raw_doc_pos` using `wand_tolerance`
+    /// and `wand_contiguous`, returning the number of pixels recolored.
+    pub fn flood_fill_bitmap_at(
+        &mut self,
+        layer: usize,
+        index: usize,
+        raw_doc_pos: Vec2,
+        fill_color: Color32,
+    ) -> usize {
+        let Some(obj) = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(index))
+        else {
+            return 0;
+        };
+        let Shape::Bitmap {
+            at,
+            pixels,
+            size,
+            pixel_size,
+        } = &obj.kind
+        else {
+            return 0;
+        };
+        let pw = (pixel_size.x.round() as usize).max(1);
+        let ph = (pixel_size.y.round() as usize).max(1);
+        if size.x <= 0.0 || size.y <= 0.0 || pixels.len() < pw * ph * 4 {
+            return 0;
+        }
+        let sx = (((raw_doc_pos.x - at.x) / size.x) * pw as f32)
+            .floor()
+            .clamp(0.0, (pw - 1) as f32) as usize;
+        let sy = (((raw_doc_pos.y - at.y) / size.y) * ph as f32)
+            .floor()
+            .clamp(0.0, (ph - 1) as f32) as usize;
+        let seed_off = (sy * pw + sx) * 4;
+        let seed = [
+            pixels[seed_off],
+            pixels[seed_off + 1],
+            pixels[seed_off + 2],
+            pixels[seed_off + 3],
+        ];
+        let target = [
+            fill_color.r(),
+            fill_color.g(),
+            fill_color.b(),
+            fill_color.a(),
+        ];
+        if seed == target {
+            return 0;
+        }
+        let tol = self.wand_tolerance as i32;
+        let matches_seed = |off: usize| -> bool {
+            (pixels[off] as i32 - seed[0] as i32).abs() <= tol
+                && (pixels[off + 1] as i32 - seed[1] as i32).abs() <= tol
+                && (pixels[off + 2] as i32 - seed[2] as i32).abs() <= tol
+                && (pixels[off + 3] as i32 - seed[3] as i32).abs() <= tol
+        };
+        let mut mask = vec![false; pw * ph];
+        if self.wand_contiguous {
+            let mut stack = vec![(sx, sy)];
+            mask[sy * pw + sx] = true;
+            while let Some((x, y)) = stack.pop() {
+                for (nx, ny) in [
+                    (x.wrapping_sub(1), y),
+                    (x + 1, y),
+                    (x, y.wrapping_sub(1)),
+                    (x, y + 1),
+                ] {
+                    if nx < pw && ny < ph {
+                        let ni = ny * pw + nx;
+                        if !mask[ni] && matches_seed(ni * 4) {
+                            mask[ni] = true;
+                            stack.push((nx, ny));
+                        }
+                    }
+                }
+            }
+        } else {
+            for (i, slot) in mask.iter_mut().enumerate() {
+                if matches_seed(i * 4) {
+                    *slot = true;
+                }
+            }
+        }
+        let count = mask.iter().filter(|&&m| m).count();
+        if count == 0 {
+            return 0;
+        }
+        self.push_undo("Paint Bucket Fill");
+        let page = self.doc_mut().page_mut();
+        if let Some(obj) = page
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(index))
+            && let Shape::Bitmap { pixels, .. } = &mut obj.kind
+        {
+            for (i, &hit) in mask.iter().enumerate() {
+                if hit {
+                    let off = i * 4;
+                    pixels[off..off + 4].copy_from_slice(&target);
+                }
+            }
+        }
+        page.sync_state();
+        self.textures.clear();
+        count
+    }
+
+    /// Magic Eraser: erases all pixels on the bitmap under `raw_doc_pos` whose
+    /// color matches the clicked pixel within `wand_tolerance` (contiguous flood-fill
+    /// or whole-bitmap match), setting them to transparent in one undoable step.
+    pub fn magic_erase_at(&mut self, raw_doc_pos: Vec2) -> usize {
+        let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) else {
+            self.status = "Magic Eraser: click a bitmap to erase matching color".to_string();
+            return 0;
+        };
+        let is_bitmap = matches!(
+            self.doc().page().layers[layer].objects[index].kind,
+            Shape::Bitmap { .. }
+        );
+        if !is_bitmap {
+            self.status =
+                "Magic Eraser operates on bitmaps — rasterize or select a bitmap first".to_string();
+            return 0;
+        }
+        self.push_undo("Magic Erase");
+        let tol = (self.wand_tolerance as i32) * 3;
+        let contiguous = self.wand_contiguous;
+        let mut erased = 0usize;
+        if let Some(obj) = self
+            .doc_mut()
+            .page_mut()
+            .layers
+            .get_mut(layer)
+            .and_then(|l| l.objects.get_mut(index))
+            && let Shape::Bitmap {
+                at,
+                size,
+                pixel_size,
+                pixels,
+            } = &mut obj.kind
+        {
+            let pw = (pixel_size.x.round() as usize).max(1);
+            let ph = (pixel_size.y.round() as usize).max(1);
+            if pixels.len() >= pw * ph * 4 {
+                let rel_x =
+                    ((raw_doc_pos.x - at.x) / size.x.max(1e-3) * pw as f32).floor() as isize;
+                let rel_y =
+                    ((raw_doc_pos.y - at.y) / size.y.max(1e-3) * ph as f32).floor() as isize;
+                let sx = rel_x.clamp(0, pw as isize - 1) as usize;
+                let sy = rel_y.clamp(0, ph as isize - 1) as usize;
+                let seed_off = (sy * pw + sx) * 4;
+                let seed = [
+                    pixels[seed_off],
+                    pixels[seed_off + 1],
+                    pixels[seed_off + 2],
+                    pixels[seed_off + 3],
+                ];
+                let mut mask = vec![false; pw * ph];
+                if contiguous {
+                    let mut queue = std::collections::VecDeque::new();
+                    mask[sy * pw + sx] = true;
+                    queue.push_back((sx, sy));
+                    while let Some((x, y)) = queue.pop_front() {
+                        let neighbors = [
+                            x.checked_sub(1).map(|nx| (nx, y)),
+                            (x + 1 < pw).then_some((x + 1, y)),
+                            y.checked_sub(1).map(|ny| (x, ny)),
+                            (y + 1 < ph).then_some((x, y + 1)),
+                        ];
+                        for (nx, ny) in neighbors.into_iter().flatten() {
+                            let idx = ny * pw + nx;
+                            if mask[idx] {
+                                continue;
+                            }
+                            let off = idx * 4;
+                            let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                                + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                                + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                                + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                            if diff <= tol {
+                                mask[idx] = true;
+                                queue.push_back((nx, ny));
+                            }
+                        }
+                    }
+                } else {
+                    for (idx, m) in mask.iter_mut().enumerate() {
+                        let off = idx * 4;
+                        let diff = (pixels[off] as i32 - seed[0] as i32).abs()
+                            + (pixels[off + 1] as i32 - seed[1] as i32).abs()
+                            + (pixels[off + 2] as i32 - seed[2] as i32).abs()
+                            + (pixels[off + 3] as i32 - seed[3] as i32).abs();
+                        if diff <= tol {
+                            *m = true;
+                        }
+                    }
+                }
+                for (idx, &hit) in mask.iter().enumerate() {
+                    if hit {
+                        let off = idx * 4;
+                        pixels[off] = 0;
+                        pixels[off + 1] = 0;
+                        pixels[off + 2] = 0;
+                        pixels[off + 3] = 0;
+                        erased += 1;
+                    }
+                }
+            }
+        }
+        if erased > 0 {
+            self.doc_mut().page_mut().sync_state();
+            self.textures.clear();
+            self.status = format!(
+                "Magic Eraser cleared {erased} pixel(s) (tolerance {}, {})",
+                self.wand_tolerance,
+                if contiguous { "contiguous" } else { "global" }
+            );
+        }
+        erased
     }
 
     pub fn trigger_pwa_install(&mut self) {
@@ -7788,41 +9662,6 @@ impl eframe::App for FireCraft {
             1.0,
         ]
     }
-}
-
-fn resample_rgba_bilinear(
-    src: &[u8],
-    src_w: usize,
-    src_h: usize,
-    dst_w: usize,
-    dst_h: usize,
-) -> Vec<u8> {
-    let mut out = vec![0u8; dst_w * dst_h * 4];
-    for dy in 0..dst_h {
-        let sy = ((dy as f32 + 0.5) * src_h as f32 / dst_h as f32 - 0.5)
-            .clamp(0.0, (src_h.saturating_sub(1)) as f32);
-        let y0 = sy.floor() as usize;
-        let y1 = (y0 + 1).min(src_h - 1);
-        let fy = sy - y0 as f32;
-        for dx in 0..dst_w {
-            let sx = ((dx as f32 + 0.5) * src_w as f32 / dst_w as f32 - 0.5)
-                .clamp(0.0, (src_w.saturating_sub(1)) as f32);
-            let x0 = sx.floor() as usize;
-            let x1 = (x0 + 1).min(src_w - 1);
-            let fx = sx - x0 as f32;
-            let i00 = (y0 * src_w + x0) * 4;
-            let i10 = (y0 * src_w + x1) * 4;
-            let i01 = (y1 * src_w + x0) * 4;
-            let i11 = (y1 * src_w + x1) * 4;
-            let dst = (dy * dst_w + dx) * 4;
-            for c in 0..4 {
-                let top = src[i00 + c] as f32 * (1.0 - fx) + src[i10 + c] as f32 * fx;
-                let bot = src[i01 + c] as f32 * (1.0 - fx) + src[i11 + c] as f32 * fx;
-                out[dst + c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
-            }
-        }
-    }
-    out
 }
 
 #[cfg(not(target_arch = "wasm32"))]

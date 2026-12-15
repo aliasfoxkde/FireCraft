@@ -224,11 +224,56 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                     "Add non-destructive Gaussian Blur",
                 ),
                 (
+                    "motion_blur",
+                    "Motion Blur",
+                    "Add directional Live Motion Blur filter",
+                ),
+                (
                     "brightness",
                     "Brightness / Contrast",
                     "Add Live Brightness/Contrast filter",
                 ),
-                ("sharpen", "Sharpen", "Apply Sharpen bitmap filter"),
+                (
+                    "hue_saturation",
+                    "Hue / Saturation",
+                    "Add Live Hue/Saturation color adjustment",
+                ),
+                (
+                    "levels",
+                    "Levels",
+                    "Add non-destructive Live Levels tone curve",
+                ),
+                (
+                    "curves",
+                    "Curves",
+                    "Add non-destructive Live Curves adjustment",
+                ),
+                (
+                    "add_noise",
+                    "Add Noise",
+                    "Add deterministic monochrome grain filter",
+                ),
+                (
+                    "remove_noise",
+                    "Remove Noise (Median)",
+                    "Add 3×3 median denoise live filter",
+                ),
+                (
+                    "live_sharpen",
+                    "Sharpen (Live)",
+                    "Add non-destructive unsharp-mask sharpen filter",
+                ),
+                (
+                    "find_edges",
+                    "Find Edges",
+                    "Add Sobel edge detection live filter",
+                ),
+                (
+                    "convert_to_alpha",
+                    "Convert to Alpha",
+                    "Convert luminance to alpha mask channel",
+                ),
+                ("sharpen", "Sharpen (Bitmap)", "Apply Sharpen bitmap filter"),
                 ("dodge", "Dodge (Brighten)", "Apply Dodge filter"),
                 ("burn", "Burn (Darken)", "Apply Burn filter"),
                 (
@@ -445,12 +490,54 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                                 enabled: true,
                             })
                         }
+                        "motion_blur" => app.add_live_effect(crate::doc::LiveEffect::MotionBlur {
+                            length: 12.0,
+                            angle_deg: 0.0,
+                            enabled: true,
+                        }),
                         "brightness" => app.add_live_effect(crate::doc::LiveEffect::ColorAdjust {
                             brightness: 0.12,
                             contrast: 0.10,
                             saturation: 1.0,
                             enabled: true,
                         }),
+                        "hue_saturation" => {
+                            app.add_live_effect(crate::doc::LiveEffect::ColorAdjust {
+                                brightness: 0.0,
+                                contrast: 0.0,
+                                saturation: 1.35,
+                                enabled: true,
+                            })
+                        }
+                        "levels" => app.add_live_effect(crate::doc::LiveEffect::Levels {
+                            black: 0.05,
+                            white: 0.95,
+                            gamma: 1.0,
+                            enabled: true,
+                        }),
+                        "curves" => app.add_live_effect(crate::doc::LiveEffect::Curves {
+                            points: vec![(0.0, 0.0), (0.5, 0.55), (1.0, 1.0)],
+                            enabled: true,
+                        }),
+                        "add_noise" => app.add_live_effect(crate::doc::LiveEffect::AddNoise {
+                            amount: 0.18,
+                            enabled: true,
+                        }),
+                        "remove_noise" => {
+                            app.add_live_effect(crate::doc::LiveEffect::Median { enabled: true })
+                        }
+                        "live_sharpen" => app.add_live_effect(crate::doc::LiveEffect::Sharpen {
+                            amount: 0.5,
+                            enabled: true,
+                        }),
+                        "find_edges" => {
+                            app.add_live_effect(crate::doc::LiveEffect::FindEdges { enabled: true })
+                        }
+                        "convert_to_alpha" => {
+                            app.add_live_effect(crate::doc::LiveEffect::ConvertToAlpha {
+                                enabled: true,
+                            })
+                        }
                         "sharpen" => app.run_bitmap_filter(crate::app::Tool::Sharpen),
                         "dodge" => app.run_bitmap_filter(crate::app::Tool::Dodge),
                         "burn" => app.run_bitmap_filter(crate::app::Tool::Burn),
