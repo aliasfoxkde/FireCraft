@@ -702,8 +702,8 @@ pub struct FireCraft {
     pub update_release_url: Option<String>,
     /// Find/replace queries, mode and colors (see [`crate::state`]).
     pub find_replace: crate::state::FindReplaceState,
-    pub saved_commands: Vec<String>,
-    pub new_command_name: String,
+    /// Saved command names and the new-command draft (see [`crate::state`]).
+    pub commands: crate::state::CommandsState,
     /// Drafts for the New Document and Canvas Size dialogs (see [`crate::state`]).
     pub new_document: crate::state::NewDocumentState,
     /// File open/save/import/export dialog state (see [`crate::state`]).
@@ -885,14 +885,7 @@ impl FireCraft {
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
             find_replace: crate::state::FindReplaceState::new(),
-            saved_commands: vec![
-                "Add Drop Shadow Card".to_string(),
-                "Add Picture Frame".to_string(),
-                "Distribute 3×3 Guides".to_string(),
-                "Convert Selection to Grayscale".to_string(),
-                "Create Slice from Selection".to_string(),
-            ],
-            new_command_name: String::new(),
+            commands: crate::state::CommandsState::with_defaults(),
             new_document: crate::state::NewDocumentState::default(),
             file_dialog: crate::state::FileDialogState::new(),
             clipboard: None,

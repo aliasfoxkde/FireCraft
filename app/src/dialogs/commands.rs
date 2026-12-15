@@ -30,7 +30,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
                 .max_height(170.0)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    for cmd in app.saved_commands.clone() {
+                    for cmd in app.commands.saved.clone() {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(&cmd).color(p.text));
                             ui.with_layout(
@@ -49,17 +49,17 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 ui.label("New command:");
                 ui.add(
-                    egui::TextEdit::singleline(&mut app.new_command_name)
+                    egui::TextEdit::singleline(&mut app.commands.new_name)
                         .desired_width(f32::INFINITY)
                         .hint_text("Name this command"),
                 );
             });
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
-                if primary_button(ui, p, "Save Step") && !app.new_command_name.trim().is_empty() {
-                    let name = app.new_command_name.trim().to_string();
-                    app.saved_commands.push(name.clone());
-                    app.new_command_name.clear();
+                if primary_button(ui, p, "Save Step") && !app.commands.new_name.trim().is_empty() {
+                    let name = app.commands.new_name.trim().to_string();
+                    app.commands.saved.push(name.clone());
+                    app.commands.new_name.clear();
                     app.status = format!("Saved command: {name}");
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

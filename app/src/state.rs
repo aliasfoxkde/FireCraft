@@ -327,3 +327,27 @@ impl Default for PaintState {
         }
     }
 }
+
+/// The user's saved command names and the draft for a new one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CommandsState {
+    pub saved: Vec<String>,
+    pub new_name: String,
+}
+
+impl CommandsState {
+    pub fn with_defaults() -> Self {
+        Self {
+            saved: [
+                "Add Drop Shadow Card",
+                "Add Picture Frame",
+                "Distribute 3×3 Guides",
+                "Convert Selection to Grayscale",
+                "Create Slice from Selection",
+            ]
+            .map(str::to_string)
+            .to_vec(),
+            new_name: String::new(),
+        }
+    }
+}
