@@ -331,8 +331,8 @@ fn tool_has_vector_options(tool: Tool) -> bool {
 fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
     let p = app.palette;
     ui.add_space(if compact { 1.0 } else { 2.0 });
-    let mut sides = app.polygon_sides;
-    let mut percent = app.star_ratio * 100.0;
+    let mut sides = app.tool_options.polygon_sides;
+    let mut percent = app.tool_options.star_ratio * 100.0;
     if compact {
         // One narrow row keeps the Auto Shape controls visible without pushing the
         // Colors and View categories out of a 960x640 dock.
@@ -393,8 +393,8 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
         ui.label(RichText::new("Drag to draw").small().color(p.text_dim))
             .on_hover_text("Drag a shape on canvas; the amber diamond adjusts it.");
     }
-    app.polygon_sides = sides;
-    app.star_ratio = percent / 100.0;
+    app.tool_options.polygon_sides = sides;
+    app.tool_options.star_ratio = percent / 100.0;
 }
 
 pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {

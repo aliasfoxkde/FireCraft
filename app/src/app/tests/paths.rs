@@ -7,9 +7,9 @@ fn pen_builds_a_path_from_clicks_and_commits_it() {
     app.pen_add_node(Vec2::new(20.0, 20.0));
     app.pen_add_node(Vec2::new(120.0, 30.0));
     app.pen_add_node(Vec2::new(80.0, 100.0));
-    assert_eq!(app.pen_nodes.len(), 3);
+    assert_eq!(app.tool_options.pen_nodes.len(), 3);
     app.finish_pen_path(true);
-    assert!(app.pen_nodes.is_empty());
+    assert!(app.tool_options.pen_nodes.is_empty());
     let obj = app.selected_object().expect("committed path is selected");
     match obj.kind {
         Shape::Path { points, closed, .. } => {
@@ -28,15 +28,15 @@ fn pen_anchors_snap_to_grid_and_guides() {
     app.snap_to_grid = true;
     app.grid_size = 10.0;
     app.pen_add_node(Vec2::new(12.0, 13.0));
-    assert_eq!(app.pen_nodes, vec![Vec2::new(10.0, 10.0)]);
+    assert_eq!(app.tool_options.pen_nodes, vec![Vec2::new(10.0, 10.0)]);
 
-    app.pen_nodes.clear();
+    app.tool_options.pen_nodes.clear();
     app.snap_to_grid = false;
     app.snap_to_guides = true;
     app.doc_mut().page_mut().guides_v = vec![30.0];
     app.doc_mut().page_mut().guides_h = vec![40.0];
     app.pen_add_node(Vec2::new(27.0, 43.0));
-    assert_eq!(app.pen_nodes, vec![Vec2::new(30.0, 40.0)]);
+    assert_eq!(app.tool_options.pen_nodes, vec![Vec2::new(30.0, 40.0)]);
 }
 
 #[test]

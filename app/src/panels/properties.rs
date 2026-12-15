@@ -1562,7 +1562,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             });
                         }
                         if app.tool == Tool::Stamp {
-                            let hint = if let Some(src) = app.stamp_source {
+                            let hint = if let Some(src) = app.tool_options.stamp_source {
                                 format!(
                                     "Source: ({:.0}, {:.0}) — Alt+Click to resample",
                                     src.x, src.y

@@ -294,7 +294,7 @@ pub(super) fn shortcuts_with_deferred_close(
 ) -> bool {
     // Check the pen state first: `consume_key` removes the event, so consuming it here and then
     // testing `pen_nodes` would swallow Escape whenever no pen path is being drawn.
-    if !app.pen_nodes.is_empty()
+    if !app.tool_options.pen_nodes.is_empty()
         && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
     {
         app.finish_pen_path(false);
@@ -380,7 +380,7 @@ pub(super) fn shortcuts_with_deferred_close(
     // toolbar button. Only a text edit should block single-key tool shortcuts; otherwise the
     // first tab click silently disables the keyboard for the rest of the session.
     if !ui.ctx().text_edit_focused() {
-        if !app.pen_nodes.is_empty()
+        if !app.tool_options.pen_nodes.is_empty()
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter))
         {
             app.finish_pen_path(false);

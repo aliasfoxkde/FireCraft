@@ -278,3 +278,34 @@ impl Default for BrushState {
         }
     }
 }
+
+/// Pen draft nodes, the rubber-stamp source and the shape options.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToolOptionsState {
+    /// Nodes placed by the Pen tool before the path is committed.
+    pub pen_nodes: Vec<Vec2>,
+    /// Relative control handles for the in-progress Pen contour.
+    pub pen_handles: Vec<crate::doc::PathHandles>,
+    /// Anchor currently receiving a Pen drag handle, until its pointer release.
+    pub pen_drag_anchor: Option<usize>,
+    /// Sampled clone source point for the Rubber Stamp tool (Alt+Click).
+    pub stamp_source: Option<Vec2>,
+    /// Offset between destination cursor and clone source during a Stamp stroke.
+    pub stamp_offset: Option<Vec2>,
+    pub polygon_sides: u32,
+    pub star_ratio: f32,
+}
+
+impl Default for ToolOptionsState {
+    fn default() -> Self {
+        Self {
+            pen_nodes: Vec::new(),
+            pen_handles: Vec::new(),
+            pen_drag_anchor: None,
+            stamp_source: None,
+            stamp_offset: None,
+            polygon_sides: 5,
+            star_ratio: 0.48,
+        }
+    }
+}

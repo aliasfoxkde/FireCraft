@@ -608,12 +608,8 @@ pub struct FireCraft {
     pub floating_window_rects: Vec<egui::Rect>,
     /// Open tool-group flyout: flattened group index and screen anchor.
     pub tool_flyout: Option<(usize, egui::Pos2)>,
-    /// Nodes placed by the Pen tool before the path is committed.
-    pub pen_nodes: Vec<Vec2>,
-    /// Relative control handles for the in-progress Pen contour.
-    pub pen_handles: Vec<PathHandles>,
-    /// Anchor currently receiving a Pen drag handle, until its pointer release.
-    pub pen_drag_anchor: Option<usize>,
+    /// Pen draft, stamp source and shape options (see [`crate::state`]).
+    pub tool_options: crate::state::ToolOptionsState,
     /// Ask the canvas to take keyboard focus after a tab/view activation.
     pub focus_canvas: bool,
     pub workspace_preset: &'static str,
@@ -657,13 +653,7 @@ pub struct FireCraft {
     pub cursor_doc_pos: Option<Vec2>,
     /// Brush and eraser settings (see [`crate::state`]).
     pub brush: crate::state::BrushState,
-    /// Sampled clone source point for the Rubber Stamp tool (Alt+Click).
-    pub stamp_source: Option<Vec2>,
-    /// Offset between destination cursor and clone source during a Stamp stroke.
-    pub stamp_offset: Option<Vec2>,
     pub grid_size: f32,
-    pub polygon_sides: u32,
-    pub star_ratio: f32,
     pub current_path: Option<PathBuf>,
     pub recent_files: Vec<PathBuf>,
     pub show_new_dialog: bool,
@@ -818,9 +808,7 @@ impl FireCraft {
             panel_title_rects: Vec::new(),
             floating_window_rects: Vec::new(),
             tool_flyout: None,
-            pen_nodes: Vec::new(),
-            pen_handles: Vec::new(),
-            pen_drag_anchor: None,
+            tool_options: crate::state::ToolOptionsState::default(),
             focus_canvas: false,
             workspace_preset: "Expanded Mode",
             animation: crate::state::AnimationState::default(),
@@ -858,11 +846,7 @@ impl FireCraft {
             canvas_rect: egui::Rect::ZERO,
             cursor_doc_pos: None,
             brush: crate::state::BrushState::default(),
-            stamp_source: None,
-            stamp_offset: None,
             grid_size: 20.0,
-            polygon_sides: 5,
-            star_ratio: 0.48,
             current_path: None,
             recent_files: Vec::new(),
             show_new_dialog: false,
@@ -2344,8 +2328,8 @@ impl FireCraft {
     }
 
     pub fn set_selected_polygon_params(&mut self, new_sides: u32, new_inner: f32) {
-        self.polygon_sides = new_sides.clamp(3, 36);
-        self.star_ratio = new_inner.clamp(0.1, 1.0);
+        self.tool_options.polygon_sides = new_sides.clamp(3, 36);
+        self.tool_options.star_ratio = new_inner.clamp(0.1, 1.0);
         self.with_selected_mut(|obj| {
             if let Shape::Polygon {
                 sides, star_inner, ..
@@ -2710,7 +2694,7 @@ impl FireCraft {
         if tool != self.tool {
             self.previous_tool = Some(self.tool);
         }
-        if tool != Tool::Path && !self.pen_nodes.is_empty() {
+        if tool != Tool::Path && !self.tool_options.pen_nodes.is_empty() {
             self.finish_pen_path(false);
         }
         self.tool = tool;
@@ -2734,64 +2718,67 @@ impl FireCraft {
         // so the normal pointer dispatcher and accessibility/test callers behave identically.
         let doc_pos = self.snap_pos(doc_pos);
         let tol = 8.0 / self.doc().zoom.max(0.1);
-        if self.pen_nodes.len() >= 3 && (self.pen_nodes[0] - doc_pos).length() <= tol {
+        if self.tool_options.pen_nodes.len() >= 3
+            && (self.tool_options.pen_nodes[0] - doc_pos).length() <= tol
+        {
             self.finish_pen_path(true);
             return;
         }
         let dup_tol = 2.0 / self.doc().zoom.max(0.1);
         if self
+            .tool_options
             .pen_nodes
             .last()
             .is_some_and(|last| (*last - doc_pos).length() <= dup_tol)
         {
             return;
         }
-        self.pen_nodes.push(doc_pos);
-        self.pen_handles.push(PathHandles::default());
-        self.status = if self.pen_nodes.len() == 1 {
+        self.tool_options.pen_nodes.push(doc_pos);
+        self.tool_options.pen_handles.push(PathHandles::default());
+        self.status = if self.tool_options.pen_nodes.len() == 1 {
             "Pen: click to place the next point · double-click or Enter to finish · click the first point to close".to_string()
         } else {
             format!(
                 "Pen: {} points · double-click/Enter to finish",
-                self.pen_nodes.len()
+                self.tool_options.pen_nodes.len()
             )
         };
     }
 
     /// Update the symmetric control handles for the anchor being created by a Pen drag.
     pub fn pen_update_active_handle(&mut self, doc_pos: Vec2) {
-        let Some(index) = self.pen_drag_anchor else {
+        let Some(index) = self.tool_options.pen_drag_anchor else {
             return;
         };
-        let Some(anchor) = self.pen_nodes.get(index).copied() else {
-            self.pen_drag_anchor = None;
+        let Some(anchor) = self.tool_options.pen_nodes.get(index).copied() else {
+            self.tool_options.pen_drag_anchor = None;
             return;
         };
-        let Some(handles) = self.pen_handles.get_mut(index) else {
+        let Some(handles) = self.tool_options.pen_handles.get_mut(index) else {
             return;
         };
         *handles = PathHandles::from_symmetric_drag(doc_pos - anchor);
     }
 
     pub fn pen_end_active_handle_drag(&mut self) {
-        self.pen_drag_anchor = None;
+        self.tool_options.pen_drag_anchor = None;
     }
 
     /// Commit the in-progress Pen contour. A closed contour needs three points; an open one
     /// needs two. Short or empty paths are discarded rather than creating degenerate objects.
     pub fn finish_pen_path(&mut self, closed: bool) {
-        let closed = closed && self.pen_nodes.len() >= 3;
-        if self.pen_nodes.len() < 2 {
-            self.pen_nodes.clear();
-            self.pen_handles.clear();
-            self.pen_drag_anchor = None;
+        let closed = closed && self.tool_options.pen_nodes.len() >= 3;
+        if self.tool_options.pen_nodes.len() < 2 {
+            self.tool_options.pen_nodes.clear();
+            self.tool_options.pen_handles.clear();
+            self.tool_options.pen_drag_anchor = None;
             return;
         }
         self.push_undo("Draw Path");
-        let points = std::mem::take(&mut self.pen_nodes);
-        let mut handles = std::mem::take(&mut self.pen_handles);
+        let points = std::mem::take(&mut self.tool_options.pen_nodes);
+        let mut handles = std::mem::take(&mut self.tool_options.pen_handles);
         handles.resize(points.len(), PathHandles::default());
-        self.pen_drag_anchor = None;
+        self.tool_options.pen_drag_anchor = None;
         let obj = Obj::new(
             Shape::Path {
                 points,
@@ -3230,7 +3217,7 @@ impl FireCraft {
                 // Pen anchors are click-placed, not a freehand drag. The canvas owns the
                 // click path and calls `pen_add_node`; this branch handles pointer-down from
                 // non-canvas callers (tests and accessibility paths) as a single anchor.
-                if self.pen_nodes.is_empty() {
+                if self.tool_options.pen_nodes.is_empty() {
                     self.pen_add_node(doc_pos);
                 }
             }
@@ -3400,16 +3387,16 @@ impl FireCraft {
             }
             Tool::Stamp => {
                 if alt {
-                    self.stamp_source = Some(doc_pos);
-                    self.stamp_offset = None;
+                    self.tool_options.stamp_source = Some(doc_pos);
+                    self.tool_options.stamp_offset = None;
                     self.status = format!(
                         "Rubber Stamp source set at ({:.0}, {:.0}) — drag to clone pixels",
                         doc_pos.x, doc_pos.y
                     );
-                } else if let Some(src) = self.stamp_source {
+                } else if let Some(src) = self.tool_options.stamp_source {
                     self.push_undo("Rubber Stamp");
                     let offset = src - doc_pos;
-                    self.stamp_offset = Some(offset);
+                    self.tool_options.stamp_offset = Some(offset);
                     self.ensure_bitmap_target_at(doc_pos);
                     self.stamp_at(doc_pos, offset);
                     self.drag = Some(Drag {
@@ -4039,7 +4026,7 @@ impl FireCraft {
                         *star_inner = new_ratio;
                     }
                 });
-                self.star_ratio = new_ratio;
+                self.tool_options.star_ratio = new_ratio;
                 self.status = format!("Star Inner Ratio: {:.0}%", new_ratio * 100.0);
             }
             DragKind::AdjustSmartParam => {
@@ -4252,7 +4239,7 @@ impl FireCraft {
                             (self.tool == Tool::Pencil).then_some(0.0),
                         );
                     } else if self.tool == Tool::Stamp
-                        && let Some(offset) = self.stamp_offset
+                        && let Some(offset) = self.tool_options.stamp_offset
                     {
                         self.stamp_segment(previous, doc_pos, offset);
                     }
@@ -4419,15 +4406,15 @@ impl FireCraft {
                     Tool::Polygon => Shape::Polygon {
                         center: (lo + hi) * 0.5,
                         radius: ((hi - lo).length() * 0.5).max(4.0),
-                        sides: self.polygon_sides,
+                        sides: self.tool_options.polygon_sides,
                         star_inner: 1.0,
                         angle_rad: 0.0,
                     },
                     Tool::Star => Shape::Polygon {
                         center: (lo + hi) * 0.5,
                         radius: ((hi - lo).length() * 0.5).max(4.0),
-                        sides: self.polygon_sides,
-                        star_inner: self.star_ratio,
+                        sides: self.tool_options.polygon_sides,
+                        star_inner: self.tool_options.star_ratio,
                         angle_rad: 0.0,
                     },
                     Tool::Slice | Tool::Hotspot => {

@@ -264,14 +264,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         .is_some_and(|id| id != canvas_layer);
     let egui_dragging_widget = ui.ctx().dragged_id().is_some_and(|id| id != canvas_resp.id)
         && app.drag.is_none()
-        && app.pen_drag_anchor.is_none();
+        && app.tool_options.pen_drag_anchor.is_none();
     let press_origin_over_canvas = press_origin.is_some_and(|o| {
         rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)) && !press_above_canvas
     });
     let gesture_allowed = !pressed || press_origin_over_canvas;
     let canvas_pointer_active =
         canvas_resp.hovered() || app.drag.is_some() || (pressed && press_origin_over_canvas);
-    let pen_handle_drag_active = app.tool == Tool::Path && app.pen_drag_anchor.is_some();
+    let pen_handle_drag_active =
+        app.tool == Tool::Path && app.tool_options.pen_drag_anchor.is_some();
     let over_floating_window = (floating_rects.iter().any(|r| r.contains(pointer_pos))
         || pointer_above_canvas)
         && app.drag.is_none()
@@ -399,13 +400,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     if canvas_resp.double_clicked() {
                         app.finish_pen_path(false);
                     } else {
-                        let previous_count = app.pen_nodes.len();
+                        let previous_count = app.tool_options.pen_nodes.len();
                         app.pen_add_node(doc_pos);
-                        app.pen_drag_anchor = if app.pen_nodes.len() > previous_count {
-                            Some(app.pen_nodes.len() - 1)
-                        } else {
-                            None
-                        };
+                        app.tool_options.pen_drag_anchor =
+                            if app.tool_options.pen_nodes.len() > previous_count {
+                                Some(app.tool_options.pen_nodes.len() - 1)
+                            } else {
+                                None
+                            };
                     }
                 } else {
                     app.on_pointer_down(doc_pos, pointer_pos.to_vec2(), alt, ctrl, shift);
@@ -423,7 +425,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 app.inline_edit.text_edit_obj = Some(oi);
             }
             if secondary_clicked || canvas_resp.secondary_clicked() {
-                if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
+                if app.tool == Tool::Path && !app.tool_options.pen_nodes.is_empty() {
                     app.finish_pen_path(false);
                 } else {
                     // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
@@ -648,15 +650,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         let center = (drag.start + drag.current) * 0.5;
                         let radius = ((drag.current - drag.start).length() * 0.5).max(2.0);
                         let inner = if app.tool == Tool::Star {
-                            app.star_ratio
+                            app.tool_options.star_ratio
                         } else {
                             1.0
                         };
-                        let pts: Vec<Pos2> =
-                            Obj::polygon_vertices(center, radius, app.polygon_sides, inner, 0.0)
-                                .into_iter()
-                                .map(|p| to_screen(origin, zoom, p))
-                                .collect();
+                        let pts: Vec<Pos2> = Obj::polygon_vertices(
+                            center,
+                            radius,
+                            app.tool_options.polygon_sides,
+                            inner,
+                            0.0,
+                        )
+                        .into_iter()
+                        .map(|p| to_screen(origin, zoom, p))
+                        .collect();
                         painter.add(egui::Shape::closed_line(
                             pts,
                             Stroke::new(1.2, app.palette.selection),
@@ -737,10 +744,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     // In-progress Pen contour: placed anchors, rubber-band segment to the pointer, and a
     // highlighted first anchor that closes the path when clicked.
-    if app.tool == Tool::Path && !app.pen_nodes.is_empty() {
+    if app.tool == Tool::Path && !app.tool_options.pen_nodes.is_empty() {
         let preview_points = pen_preview_points(
-            &app.pen_nodes,
-            &app.pen_handles,
+            &app.tool_options.pen_nodes,
+            &app.tool_options.pen_handles,
             app.cursor_doc_pos,
             0.5 / zoom.max(0.01),
         );
@@ -751,7 +758,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .collect();
             painter.add(egui::Shape::line(pts, Stroke::new(1.2, app.palette.accent)));
         }
-        for (i, point) in app.pen_nodes.iter().enumerate() {
+        for (i, point) in app.tool_options.pen_nodes.iter().enumerate() {
             let sp = to_screen(origin, zoom, *point);
             let r = Rect::from_center_size(sp, Vec2::splat(if i == 0 { 7.0 } else { 5.0 }));
             painter.rect_filled(r, 1.0, app.palette.accent);
@@ -762,9 +769,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 egui::StrokeKind::Middle,
             );
         }
-        if let Some(index) = app.pen_drag_anchor
-            && let (Some(anchor), Some(handle)) =
-                (app.pen_nodes.get(index), app.pen_handles.get(index))
+        if let Some(index) = app.tool_options.pen_drag_anchor
+            && let (Some(anchor), Some(handle)) = (
+                app.tool_options.pen_nodes.get(index),
+                app.tool_options.pen_handles.get(index),
+            )
             && handle.outgoing.length_sq() > f32::EPSILON
         {
             let anchor_screen = to_screen(origin, zoom, *anchor);
