@@ -110,6 +110,14 @@ fn ticket_field(ui: &mut Ui, key: &str, label: &str, multiline: bool) -> String 
     ui.ctx().data_mut(|d| d.insert_temp(id, value.clone()));
     ui.add_space(4.0);
     value
+
+/// Runs a registered command and reports its outcome in the status line.
+fn dispatch(app: &mut FireCraft, id: &str) {
+    match crate::commands::CommandRegistry::execute(app, id) {
+        Ok(status) => app.status = status,
+        Err(error) => app.status = error.to_string(),
+    }
+}
 }
 
 fn is_compact_header(available_width: f32) -> bool {
@@ -2311,7 +2319,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.fit_selection_in_window();
     }
     if nav.row(ui, p, true, "Fit All", "Ctrl+Alt+0") {
-        app.fit_in_window();
+        dispatch(app, "view.fitInWindow");
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Hide Selection", "Ctrl+M") {
@@ -3257,5 +3265,20 @@ mod tests {
         assert!(!is_compact_header(1360.0));
         assert_eq!(MENU_TITLES.len(), 10);
         assert_eq!(MENU_TITLES.last().map(|menu| menu.0), Some("Help"));
+    }
+
+    #[test]
+    fn dispatch_runs_the_registered_command() {
+        let mut app = FireCraft::new(None);
+        let before = app.canvas.show_grid;
+        dispatch(&mut app, "view.toggleGrid");
+        assert_eq!(app.canvas.show_grid, !before);
+    }
+
+    #[test]
+    fn dispatch_reports_an_unknown_command_in_the_status_line() {
+        let mut app = FireCraft::new(None);
+        dispatch(&mut app, "not.aCommand");
+        assert!(app.status.contains("Unknown command"));
     }
 }
