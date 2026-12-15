@@ -16,7 +16,7 @@ fn styles_and_live_filters_apply_to_single_and_multi_selection() {
 
     // Single selection: style preset swaps fill, stroke and effects.
     app.select_all();
-    let first = app.selected.expect("demo scene has objects");
+    let first = app.selection.selected.expect("demo scene has objects");
     app.select_single(Some(first));
     let before = app.selected_object().expect("selection present");
     app.apply_style_preset_value(&presets[0]);
@@ -28,15 +28,15 @@ fn styles_and_live_filters_apply_to_single_and_multi_selection() {
 
     // Multi-selection: the same preset lands on every selected object.
     app.select_all();
-    let targets = app.selected_set.clone();
+    let targets = app.selection.set.clone();
     assert!(targets.len() >= 2, "demo scene has multiple objects");
-    let layer = app.selected_layer;
+    let layer = app.selection.layer;
     let baseline_effects: Vec<_> = targets
         .iter()
         .map(|&i| app.doc().page().layers[layer].objects[i].effects.clone())
         .collect();
     app.apply_style_preset_value(&presets[0]);
-    let layer = app.selected_layer;
+    let layer = app.selection.layer;
     for &i in &targets {
         let obj = &app.doc().page().layers[layer].objects[i];
         assert_eq!(obj.fill, presets[0].fill, "multi-select fill on {i}");
@@ -66,11 +66,11 @@ fn every_live_filter_kind_adds_toggles_and_clears_on_selection() {
     let app = &mut harness.app;
 
     app.select_all();
-    let targets = app.selected_set.clone();
+    let targets = app.selection.set.clone();
     assert!(targets.len() >= 2);
-    let layer = app.selected_layer;
+    let layer = app.selection.layer;
     // Demo objects may already carry live effects; count from baseline.
-    let baseline_counts: Vec<usize> = app.doc().page().layers[app.selected_layer]
+    let baseline_counts: Vec<usize> = app.doc().page().layers[app.selection.layer]
         .objects
         .iter()
         .map(|o| o.effects.len())

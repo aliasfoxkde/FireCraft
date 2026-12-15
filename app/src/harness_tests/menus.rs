@@ -104,7 +104,7 @@ fn every_menu_row_triggers_and_closes_the_menu() {
         // Many menu rows are gated on a selection (Filters, Modify,
         // Text commands); give the walk a real selection so those rows
         // are enabled and Enter triggers them.
-        harness.app.selected = Some(0);
+        harness.app.selection.selected = Some(0);
         harness.app.active_menu = Some(menu_idx);
         harness.app.active_menu_item = 0;
         harness.frame(1360.0, 860.0, Vec::new());
@@ -162,7 +162,7 @@ fn ctrl_alt_d_duplicates_and_ctrl_d_deselects() {
     );
     press(&mut harness, 1360.0, 860.0, Key::D, Modifiers::CTRL);
     assert!(
-        harness.app.selected.is_none() && harness.app.selected_set.is_empty(),
+        harness.app.selection.selected.is_none() && harness.app.selection.set.is_empty(),
         "Ctrl+D should deselect, not duplicate"
     );
 }

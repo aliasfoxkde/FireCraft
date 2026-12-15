@@ -35,7 +35,7 @@ fn styles_library_categories_and_apply() {
     }
     let dark_chrome = StylePreset::library_styles(crate::doc::StyleLibrary::DarkChrome);
     assert!(dark_chrome.len() >= 20);
-    let layer_idx = app.selected_layer;
+    let layer_idx = app.selection.layer;
     app.doc_mut().page_mut().layers[layer_idx]
         .objects
         .push(Obj::new(

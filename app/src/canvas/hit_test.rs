@@ -40,12 +40,12 @@ pub fn hit_test_gradient_handle(app: &FireCraft, doc_pos: Vec2) -> Option<Gradie
 
 /// Check if `doc_pos` hits the CS6 amber diamond Auto Shape control handle.
 pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
-    let idx = app.selected?;
+    let idx = app.selection.selected?;
     let obj = app
         .doc()
         .page()
         .layers
-        .get(app.selected_layer)
+        .get(app.selection.layer)
         .and_then(|l| l.objects.get(idx))?;
     let (kind_id, h_pos) = super::auto_handle_for(obj)?;
     let tol = 9.0 / app.doc().zoom.max(0.1);
@@ -64,8 +64,8 @@ pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<(usize, usize, 
     let mut best: Option<((usize, usize), usize, f32)> = None;
     for (li, layer) in app.doc().page().layers.iter().enumerate() {
         for (oi, obj) in layer.objects.iter().enumerate() {
-            let selected_here = (li == app.selected_layer && app.is_selected(oi))
-                || app.selected_extra_layers.contains(&(li, oi));
+            let selected_here = (li == app.selection.layer && app.is_selected(oi))
+                || app.selection.extra_layers.contains(&(li, oi));
             if !selected_here {
                 continue;
             }

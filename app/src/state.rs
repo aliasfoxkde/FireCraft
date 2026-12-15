@@ -351,3 +351,14 @@ impl CommandsState {
         }
     }
 }
+
+/// The current object selection.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SelectionState {
+    pub selected: Option<usize>,
+    pub set: Vec<usize>,
+    /// Anchor indices selected with the Subselection tool on the active path.
+    pub path_nodes: Vec<usize>,
+    pub extra_layers: Vec<(usize, usize)>,
+    pub layer: usize,
+}

@@ -143,10 +143,10 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
         .chain((0..app.sessions.len()).filter(|&i| i != active))
         .collect();
     app.pending_fit = true;
-    app.selected = None;
-    app.selected_set.clear();
-    app.selected_path_nodes.clear();
-    app.selected_extra_layers.clear();
+    app.selection.selected = None;
+    app.selection.set.clear();
+    app.selection.path_nodes.clear();
+    app.selection.extra_layers.clear();
 }
 
 /// Serialized workspace JSON (workspace + documents). Documents are dropped

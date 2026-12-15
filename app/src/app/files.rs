@@ -206,8 +206,8 @@ impl FireCraft {
                     .push(crate::session::DocumentSession::new(id, doc));
                 self.active_session = self.sessions.len() - 1;
                 self.touch_document_tab(self.active_session);
-                self.selected = None;
-                self.selected_layer = 0;
+                self.selection.selected = None;
+                self.selection.layer = 0;
                 self.textures.clear();
                 let pb = path.to_path_buf();
                 self.current_path = Some(pb.clone());
@@ -246,7 +246,7 @@ impl FireCraft {
                     s.mark_clean();
                 }
                 self.clear_selection();
-                self.selected_layer = 0;
+                self.selection.layer = 0;
                 self.textures.clear();
                 self.status = format!("Reverted {}", path.display());
             }
@@ -288,8 +288,8 @@ impl FireCraft {
                     .push(crate::session::DocumentSession::new(id, imported));
                 self.active_session = self.sessions.len() - 1;
                 self.touch_document_tab(self.active_session);
-                self.selected = None;
-                self.selected_layer = 0;
+                self.selection.selected = None;
+                self.selection.layer = 0;
                 self.textures.clear();
                 self.current_path = None;
                 self.focus_canvas = true;
@@ -304,7 +304,7 @@ impl FireCraft {
                     }
                     for object in layer.objects {
                         let idx = self.push_object(object);
-                        self.selected = Some(idx);
+                        self.selection.selected = Some(idx);
                     }
                 }
                 self.textures.clear();
@@ -401,7 +401,7 @@ impl FireCraft {
             }
             for obj in layer.objects {
                 let idx = self.push_object(obj);
-                self.selected = Some(idx);
+                self.selection.selected = Some(idx);
             }
         }
         self.textures.clear();
@@ -558,9 +558,9 @@ impl FireCraft {
         self.active_session = self.active_session.min(self.sessions.len() - 1);
         self.touch_document_tab(self.active_session);
         self.current_path = self.doc().file_path.clone();
-        self.selected = None;
-        self.selected_set.clear();
-        self.selected_layer = 0;
+        self.selection.selected = None;
+        self.selection.set.clear();
+        self.selection.layer = 0;
         self.textures.clear();
         self.focus_canvas = true;
     }
@@ -672,7 +672,7 @@ mod tests {
         app.open_browser_file(FileMode::Import, "browser-shape.svg", svg)
             .expect("browser Import should place the chosen SVG");
         assert_eq!(app.doc().page().layers[0].objects.len(), 2);
-        assert!(app.selected.is_some());
+        assert!(app.selection.selected.is_some());
         assert!(app.current_path.is_none());
     }
 

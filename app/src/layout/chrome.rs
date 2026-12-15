@@ -768,8 +768,8 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                         && can_next
                     {
                         app.doc_mut().page_mut().select_state(state_count - 1);
-                        app.selected = None;
-                        app.selected_set.clear();
+                        app.selection.selected = None;
+                        app.selection.set.clear();
                     }
                     if footer_icon_button(ui, icons::Icon::StateNext, can_next, "Next State")
                         && can_next
@@ -808,8 +808,8 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                         && can_prev
                     {
                         app.doc_mut().page_mut().select_state(0);
-                        app.selected = None;
-                        app.selected_set.clear();
+                        app.selection.selected = None;
+                        app.selection.set.clear();
                     }
                 }
             }

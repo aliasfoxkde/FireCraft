@@ -150,7 +150,7 @@ fn smart_snapping_aligns_object_to_canvas_center_and_guides() {
 fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
     let mut app = FireCraft::new(None);
     *app.doc_mut() = Document::new(400.0, 300.0);
-    app.selected_layer = 0;
+    app.selection.layer = 0;
     app.snap_to_objects = true;
     app.snap_to_guides = true;
     app.snap_to_grid = false;

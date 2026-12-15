@@ -16,11 +16,11 @@ pub fn properties_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    if app.selected_set.len() + app.selected_extra_layers.len() >= 2 {
+    if app.selection.set.len() + app.selection.extra_layers.len() >= 2 {
         let primary = app.selected_object();
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                let selected_count = app.selected_set.len() + app.selected_extra_layers.len();
+                let selected_count = app.selection.set.len() + app.selection.extra_layers.len();
                 ui.label(
                     RichText::new(format!("{selected_count} Objects Selected"))
                         .strong()
@@ -745,7 +745,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                             _ => {
                                 ui.label(
-                                    RichText::new(format!("Layer: {}", app.selected_layer + 1))
+                                    RichText::new(format!("Layer: {}", app.selection.layer + 1))
                                         .small()
                                         .color(p.text_dim),
                                 );
@@ -1859,8 +1859,8 @@ mod tests {
             Some(Color32::LIGHT_BLUE),
             None,
         ));
-        app.selected = Some(1);
-        app.selected_set = vec![0, 1];
+        app.selection.selected = Some(1);
+        app.selection.set = vec![0, 1];
         let ctx = egui::Context::default();
         crate::icons::install_phosphor_font(&ctx);
 
@@ -1871,7 +1871,7 @@ mod tests {
         let objects = &app.doc().page().layers[0].objects;
         assert_eq!(objects.len(), 1);
         assert!(matches!(&objects[0].kind, Shape::Group { children } if children.len() == 2));
-        assert_eq!(app.selected_set.len(), 1);
+        assert_eq!(app.selection.set.len(), 1);
         let after_group = frame(&ctx, &mut app, Vec::new());
         assert!(!after_group.is_empty());
     }

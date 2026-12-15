@@ -37,7 +37,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             {
                                 app.doc_mut().current_page = i;
                                 app.clear_selection();
-                                app.selected_layer = 0;
+                                app.selection.layer = 0;
                             }
                         });
                     }
@@ -200,7 +200,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .doc()
                 .page()
                 .layers
-                .get(app.selected_layer)
+                .get(app.selection.layer)
                 .map_or((false, BlendMode::Normal, 100.0), |l| {
                     (l.is_web_layer, l.blend_mode, l.opacity * 100.0)
                 });
@@ -213,7 +213,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             for bm in BlendMode::ALL {
                                 if ui.selectable_label(cur_blend == bm, bm.label()).clicked() {
                                     app.push_undo("Layer Blend Mode");
-                                    let sel_layer = app.selected_layer;
+                                    let sel_layer = app.selection.layer;
                                     if let Some(l) =
                                         app.doc_mut().page_mut().layers.get_mut(sel_layer)
                                     {
@@ -237,7 +237,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         app.push_undo("Layer Opacity");
                     }
                     if op_resp.changed() {
-                        let sel_layer = app.selected_layer;
+                        let sel_layer = app.selection.layer;
                         if let Some(layer) = app.doc_mut().page_mut().layers.get_mut(sel_layer) {
                             layer.opacity = opacity_pct / 100.0;
                         }
@@ -303,12 +303,12 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             let label = format!("{} ({})", layer.name, layer.objects.len());
                             if ui
                                 .selectable_label(
-                                    app.selected_layer == li,
+                                    app.selection.layer == li,
                                     RichText::new(label).small().strong(),
                                 )
                                 .clicked()
                             {
-                                app.selected_layer = li;
+                                app.selection.layer = li;
                                 app.clear_selection();
                             }
                         });
@@ -379,14 +379,14 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     egui::StrokeKind::Middle,
                                 );
 
-                                let is_sel = app.selected_layer == li && app.is_selected(oi);
+                                let is_sel = app.selection.layer == li && app.is_selected(oi);
                                 let obj_label = format!("{} [{}]", obj.name, obj.type_label());
                                 let resp =
                                     ui.selectable_label(is_sel, RichText::new(obj_label).small());
                                 if resp.clicked() {
                                     let shift_held =
                                         ui.input(|i| i.modifiers.shift || i.modifiers.ctrl);
-                                    app.selected_layer = li;
+                                    app.selection.layer = li;
                                     if shift_held {
                                         app.toggle_select(oi);
                                     } else {
@@ -416,20 +416,20 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                     )
                     .clicked()
                     {
-                        if app.selected.is_some() || !app.selected_set.is_empty() {
+                        if app.selection.selected.is_some() || !app.selection.set.is_empty() {
                             app.delete_selected();
                         } else {
                             let count = app.doc().page().layers.len();
-                            if count > 1 && app.selected_layer < count {
+                            if count > 1 && app.selection.layer < count {
                                 let is_web =
-                                    app.doc().page().layers[app.selected_layer].is_web_layer;
+                                    app.doc().page().layers[app.selection.layer].is_web_layer;
                                 if is_web {
                                     app.status = "Web Layer cannot be deleted".to_string();
                                 } else {
                                     app.push_undo("Delete Layer");
-                                    let sel_layer = app.selected_layer;
+                                    let sel_layer = app.selection.layer;
                                     app.doc_mut().page_mut().layers.remove(sel_layer);
-                                    app.selected_layer = app.selected_layer.saturating_sub(1);
+                                    app.selection.layer = app.selection.layer.saturating_sub(1);
                                     app.clear_selection();
                                     app.doc_mut().page_mut().sync_state();
                                     app.doc_mut().dirty = true;
@@ -441,7 +441,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui,
                         p,
                         icons::Icon::Duplicate,
-                        app.selected.is_some(),
+                        app.selection.selected.is_some(),
                         "Duplicate Selection",
                     )
                     .clicked()

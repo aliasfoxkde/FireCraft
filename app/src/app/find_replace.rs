@@ -59,8 +59,9 @@ impl FireCraft {
             return;
         }
         let current = self
+            .selection
             .selected
-            .map(|oi| (self.doc().current_page, self.selected_layer, oi));
+            .map(|oi| (self.doc().current_page, self.selection.layer, oi));
         let pos = current
             .and_then(|cur| matches.iter().position(|m| *m == cur))
             .map_or(0, |p| (p + 1) % matches.len());
@@ -69,7 +70,7 @@ impl FireCraft {
             self.doc_mut().current_page = pi;
             self.textures.clear();
         }
-        self.selected_layer = li;
+        self.selection.layer = li;
         self.select_single(Some(oi));
         let page_note = if self.doc().pages.len() > 1 {
             format!(" · page {}/{}", pi + 1, self.doc().pages.len())

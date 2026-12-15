@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn flatten_selection_renders_transparent_glyphs_not_solid_box() {
     let mut app = FireCraft::new(None);
-    let layer_idx = app.selected_layer;
+    let layer_idx = app.selection.layer;
     app.doc_mut().page_mut().layers[layer_idx]
         .objects
         .push(Obj::new(
@@ -53,7 +53,7 @@ fn flatten_selected_bitmaps_is_pixel_exact_and_undo_restores_sources_and_order()
         obj
     };
     let mut app = FireCraft::new(None);
-    let layer_idx = app.selected_layer;
+    let layer_idx = app.selection.layer;
     let originals = vec![
         bitmap("below", Vec2::new(1.0, 2.0), [0, 255, 0, 255]),
         bitmap("red", Vec2::new(10.0, 20.0), [255, 0, 0, 255]),
@@ -62,8 +62,8 @@ fn flatten_selected_bitmaps_is_pixel_exact_and_undo_restores_sources_and_order()
     ];
     app.doc_mut().page_mut().layers[layer_idx].objects = originals.clone();
     let (page_width, page_height) = (app.doc().page().width, app.doc().page().height);
-    app.selected = Some(2);
-    app.selected_set = vec![2, 1];
+    app.selection.selected = Some(2);
+    app.selection.set = vec![2, 1];
 
     app.flatten_selected_to_bitmap();
 

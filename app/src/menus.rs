@@ -890,7 +890,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
     let can_undo = !app.session().undo.is_empty();
     let can_redo = !app.session().redo.is_empty();
-    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+    let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
 
     if nav.row(ui, p, can_undo, "Undo", "Ctrl+Z") {
         app.undo_action();
@@ -1072,7 +1072,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+    let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
         app.select_all();
     }
@@ -1110,8 +1110,8 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
-    let multi_sel = app.selected_set.len() >= 2;
+    let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
+    let multi_sel = app.selection.set.len() >= 2;
     let is_group = app
         .selected_object()
         .is_some_and(|o| matches!(o.kind, crate::doc::Shape::Group { .. }));
@@ -1422,7 +1422,7 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+    let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     let effects = app
         .selected_object()
         .map(|obj| obj.effects)

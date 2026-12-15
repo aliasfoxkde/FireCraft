@@ -297,7 +297,10 @@ pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.redo_action();
         }
         if ui
-            .add_enabled(app.selected.is_some(), egui::Button::new("Replay").small())
+            .add_enabled(
+                app.selection.selected.is_some(),
+                egui::Button::new("Replay").small(),
+            )
             .on_hover_text("Duplicate and repeat last transformation")
             .clicked()
         {
@@ -393,7 +396,7 @@ pub(super) fn path_icon_btn(
 /// Align panel (CS6 top-right tab 2): exact Fireworks CS6 icon layout (`screenshots/Fireworks_Layout_Design.jpg`).
 pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+    let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
     // Top row: Relative To Object / Relative To Canvas right-aligned toggle with CS6 icon
@@ -614,7 +617,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
 /// Path panel (CS6 top-right tab 3): exact Fireworks CS6 4-group icon grid (`screenshots/Fireworks_Layout_Design.jpg`).
 pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+    let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
     // 1. Combine Paths (6 icons)
@@ -1358,7 +1361,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 if ui
                     .add_enabled(
-                        app.selected.is_some(),
+                        app.selection.selected.is_some(),
                         egui::Button::new("+ Convert Selection to Symbol (F8)").small(),
                     )
                     .clicked()

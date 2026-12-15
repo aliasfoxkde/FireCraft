@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn lasso_and_wand_selection_tools() {
     let mut app = FireCraft::new(None);
-    let layer_idx = app.selected_layer;
+    let layer_idx = app.selection.layer;
     app.doc_mut().page_mut().layers[layer_idx]
         .objects
         .push(Obj::new(
@@ -36,12 +36,12 @@ fn lasso_and_wand_selection_tools() {
     app.on_pointer_drag(Vec2::new(180.0, 180.0), false);
     app.on_pointer_drag(Vec2::new(80.0, 180.0), false);
     app.on_pointer_up(Vec2::new(80.0, 80.0), false);
-    assert_eq!(app.selected_set, vec![0]);
+    assert_eq!(app.selection.set, vec![0]);
 
     // Magic Wand clicks first rectangle and selects both color-matched rectangles
     app.tool = Tool::Wand;
     app.on_pointer_down(Vec2::new(120.0, 120.0), Vec2::ZERO, false, false, false);
-    assert_eq!(app.selected_set, vec![0, 1]);
+    assert_eq!(app.selection.set, vec![0, 1]);
 }
 
 #[test]
@@ -56,8 +56,8 @@ fn select_all_and_delete_across_layers() {
     // Select all even when current selected_layer is empty or different
     app.clear_selection();
     app.select_all();
-    assert!(!app.selected_set.is_empty());
-    assert!(!app.selected_extra_layers.is_empty());
+    assert!(!app.selection.set.is_empty());
+    assert!(!app.selection.extra_layers.is_empty());
 
     app.delete_selected();
     assert_eq!(app.doc().total_objects_on_page(), 0);
@@ -71,7 +71,7 @@ fn multi_selection_and_group_ungroup() {
     assert_eq!(app.doc().total_objects_on_page(), 2);
 
     app.select_all();
-    assert_eq!(app.selected_set.len(), 2);
+    assert_eq!(app.selection.set.len(), 2);
 
     app.group_selected();
     assert_eq!(app.doc().total_objects_on_page(), 1);
@@ -82,5 +82,5 @@ fn multi_selection_and_group_ungroup() {
 
     app.ungroup_selected();
     assert_eq!(app.doc().total_objects_on_page(), 2);
-    assert_eq!(app.selected_set.len(), 2);
+    assert_eq!(app.selection.set.len(), 2);
 }

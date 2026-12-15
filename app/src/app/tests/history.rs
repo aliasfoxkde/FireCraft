@@ -7,7 +7,7 @@ fn app_workflow_auto_shapes_effects_and_undo() {
     assert_eq!(app.doc().symbols.len(), 1);
 
     app.insert_auto_shape(AutoShapeKind::Star);
-    assert!(app.selected.is_some());
+    assert!(app.selection.selected.is_some());
     assert_eq!(app.doc().total_objects_on_page(), 1);
 
     app.add_live_effect(LiveEffect::DropShadow {
@@ -281,8 +281,8 @@ fn core_edits_are_undoable() {
     assert_eq!(app.doc().total_objects_on_page(), base, "delete undoes");
 
     // Undo repairs the selection rather than restoring it; reselect.
-    app.selected = Some(0);
-    app.selected_set = vec![0];
+    app.selection.selected = Some(0);
+    app.selection.set = vec![0];
     app.copy_selected();
     app.paste();
     assert_eq!(app.doc().total_objects_on_page(), base + 1);

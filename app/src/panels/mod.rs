@@ -1187,12 +1187,13 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
 pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
     let selected_slice_behaviors = app
+        .selection
         .selected
         .and_then(|idx| {
             app.doc()
                 .page()
                 .layers
-                .get(app.selected_layer)
+                .get(app.selection.layer)
                 .and_then(|l| l.objects.get(idx))
         })
         .and_then(|obj| match &obj.kind {

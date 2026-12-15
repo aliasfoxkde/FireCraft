@@ -548,12 +548,8 @@ pub struct FireCraft {
     pub previous_tool: Option<Tool>,
     /// Active fill/stroke colors and swatches (see [`crate::state`]).
     pub paint: crate::state::PaintState,
-    pub selected: Option<usize>,
-    pub selected_set: Vec<usize>,
-    /// Anchor indices selected with the Subselection tool on the active path.
-    pub selected_path_nodes: Vec<usize>,
-    pub selected_extra_layers: Vec<(usize, usize)>,
-    pub selected_layer: usize,
+    /// The current object selection (see [`crate::state`]).
+    pub selection: crate::state::SelectionState,
     pub context_menu_pos: Option<egui::Pos2>,
     pub show_command_palette: bool,
     pub palette_filter: String,
@@ -751,11 +747,7 @@ impl FireCraft {
             tool: Tool::Select,
             previous_tool: None,
             paint: crate::state::PaintState::default(),
-            selected: None,
-            selected_set: Vec::new(),
-            selected_path_nodes: Vec::new(),
-            selected_extra_layers: Vec::new(),
-            selected_layer: 0,
+            selection: crate::state::SelectionState::default(),
             context_menu_pos: None,
             show_command_palette: false,
             palette_filter: String::new(),
@@ -1660,42 +1652,42 @@ impl FireCraft {
     }
 
     pub fn selected_object(&self) -> Option<Obj> {
-        let idx = self.selected?;
+        let idx = self.selection.selected?;
         self.doc()
             .page()
             .layers
-            .get(self.selected_layer)
+            .get(self.selection.layer)
             .and_then(|l| l.objects.get(idx))
             .cloned()
     }
 
     pub fn is_selected(&self, idx: usize) -> bool {
-        self.selected == Some(idx) || self.selected_set.contains(&idx)
+        self.selection.selected == Some(idx) || self.selection.set.contains(&idx)
     }
 
     pub fn select_single(&mut self, idx: Option<usize>) {
-        self.selected = idx;
-        self.selected_set = idx.into_iter().collect();
-        self.selected_path_nodes.clear();
-        self.selected_extra_layers.clear();
+        self.selection.selected = idx;
+        self.selection.set = idx.into_iter().collect();
+        self.selection.path_nodes.clear();
+        self.selection.extra_layers.clear();
         self.bitmap_selection = None;
     }
 
     pub fn toggle_select(&mut self, idx: usize) {
-        self.selected_extra_layers.clear();
-        if let Some(pos) = self.selected_set.iter().position(|&i| i == idx) {
-            self.selected_set.remove(pos);
+        self.selection.extra_layers.clear();
+        if let Some(pos) = self.selection.set.iter().position(|&i| i == idx) {
+            self.selection.set.remove(pos);
         } else {
-            self.selected_set.push(idx);
+            self.selection.set.push(idx);
         }
-        self.selected = self.selected_set.last().copied();
+        self.selection.selected = self.selection.set.last().copied();
     }
 
     pub fn clear_selection(&mut self) {
-        self.selected = None;
-        self.selected_set.clear();
-        self.selected_path_nodes.clear();
-        self.selected_extra_layers.clear();
+        self.selection.selected = None;
+        self.selection.set.clear();
+        self.selection.path_nodes.clear();
+        self.selection.extra_layers.clear();
         self.bitmap_selection = None;
     }
 
@@ -1728,10 +1720,10 @@ impl FireCraft {
         let intersects =
             |a: Vec2, b: Vec2| b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y;
         let page = self.doc().page();
-        if let Some(sel) = self.selected
+        if let Some(sel) = self.selection.selected
             && let Some(obj) = page
                 .layers
-                .get(self.selected_layer)
+                .get(self.selection.layer)
                 .and_then(|l| l.objects.get(sel))
             && obj.visible
             && !obj.locked
@@ -1739,7 +1731,7 @@ impl FireCraft {
             && let Some((a, b)) = obj.bounds()
             && intersects(a, b)
         {
-            return Some((self.selected_layer, sel));
+            return Some((self.selection.layer, sel));
         }
         for (li, layer) in page.layers.iter().enumerate().rev() {
             if !layer.visible || layer.locked {
@@ -1787,7 +1779,7 @@ impl FireCraft {
         }
         let layer = sel.layer;
         let object = sel.object;
-        self.selected_layer = layer;
+        self.selection.layer = layer;
         self.select_single(Some(object));
         self.bitmap_selection = Some(sel);
         let name = self
@@ -2053,10 +2045,10 @@ impl FireCraft {
         let mut primary: Vec<usize> = Vec::new();
         let mut extras: Vec<(usize, usize)> = Vec::new();
         if union {
-            primary.extend(self.selected_set.iter().copied());
-            extras.extend(self.selected_extra_layers.iter().copied());
+            primary.extend(self.selection.set.iter().copied());
+            extras.extend(self.selection.extra_layers.iter().copied());
         }
-        let primary_layer = self.selected_layer;
+        let primary_layer = self.selection.layer;
         for &(li, oi) in picked {
             if li == primary_layer {
                 if !primary.contains(&oi) {
@@ -2084,11 +2076,11 @@ impl FireCraft {
             }
             extras = new_extras;
             primary = new_primary;
-            self.selected_layer = first_li;
+            self.selection.layer = first_li;
         }
-        self.selected_set = primary;
-        self.selected_extra_layers = extras;
-        self.selected = self.selected_set.last().copied();
+        self.selection.set = primary;
+        self.selection.extra_layers = extras;
+        self.selection.selected = self.selection.set.last().copied();
     }
 
     pub fn push_object(&mut self, obj: Obj) -> usize {
@@ -2098,12 +2090,12 @@ impl FireCraft {
                 .layers
                 .iter()
                 .position(|l| l.is_web_layer)
-                .unwrap_or(self.selected_layer)
+                .unwrap_or(self.selection.layer)
         } else if self
             .doc()
             .page()
             .layers
-            .get(self.selected_layer)
+            .get(self.selection.layer)
             .is_some_and(|l| l.is_web_layer)
         {
             self.doc()
@@ -2111,9 +2103,9 @@ impl FireCraft {
                 .layers
                 .iter()
                 .position(|l| !l.is_web_layer)
-                .unwrap_or(self.selected_layer)
+                .unwrap_or(self.selection.layer)
         } else {
-            self.selected_layer
+            self.selection.layer
         };
         let page = self.doc_mut().page_mut();
         let layer_idx = target_layer.min(page.layers.len().saturating_sub(1));
@@ -2123,7 +2115,7 @@ impl FireCraft {
         layer.objects.push(obj);
         let obj_idx = layer.objects.len() - 1;
         page.sync_state();
-        self.selected_layer = layer_idx;
+        self.selection.layer = layer_idx;
         self.doc_mut().dirty = true;
         obj_idx
     }
@@ -2191,8 +2183,8 @@ impl FireCraft {
     // ---- Property mutators -------------------------------------------------
 
     fn with_selected_mut(&mut self, f: impl FnOnce(&mut Obj)) {
-        if let Some(index) = self.selected {
-            let layer = self.selected_layer;
+        if let Some(index) = self.selection.selected {
+            let layer = self.selection.layer;
             let page = self.doc_mut().page_mut();
             if let Some(obj) = page
                 .layers
@@ -2213,15 +2205,15 @@ impl FireCraft {
     /// Applies an appearance edit to every member of the selection on the active layer, plus any
     /// multi-layer selection entries. Used for fill/stroke/effects so multi-selection is not stale.
     fn with_selection_mut(&mut self, mut f: impl FnMut(&mut Obj)) {
-        let mut targets: Vec<usize> = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut targets: Vec<usize> = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !targets.contains(&s)
         {
             targets.push(s);
         }
         targets.sort_unstable();
         targets.dedup();
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         if let Some(objs) = self
             .doc_mut()
             .page_mut()
@@ -2235,7 +2227,7 @@ impl FireCraft {
                 }
             }
         }
-        let extras = self.selected_extra_layers.clone();
+        let extras = self.selection.extra_layers.clone();
         for (li, oi) in extras {
             if let Some(obj) = self
                 .doc_mut()
@@ -2464,7 +2456,7 @@ impl FireCraft {
     }
 
     pub fn add_selected_slice_behavior(&mut self, behavior: WebBehavior) {
-        let Some(idx) = self.selected else {
+        let Some(idx) = self.selection.selected else {
             self.status = "Select a Web Slice or Hotspot first".to_string();
             return;
         };
@@ -2472,7 +2464,7 @@ impl FireCraft {
             .doc()
             .page()
             .layers
-            .get(self.selected_layer)
+            .get(self.selection.layer)
             .and_then(|l| l.objects.get(idx))
             .is_some_and(|o| matches!(o.kind, Shape::Slice { .. }));
         if !is_slice {
@@ -2488,14 +2480,14 @@ impl FireCraft {
     }
 
     pub fn remove_selected_slice_behavior(&mut self, behavior_index: Option<usize>) {
-        let Some(idx) = self.selected else {
+        let Some(idx) = self.selection.selected else {
             return;
         };
         let has_behaviors = self
             .doc()
             .page()
             .layers
-            .get(self.selected_layer)
+            .get(self.selection.layer)
             .and_then(|l| l.objects.get(idx))
             .is_some_and(
                 |o| matches!(&o.kind, Shape::Slice { behaviors, .. } if !behaviors.is_empty()),
@@ -2523,7 +2515,7 @@ impl FireCraft {
     // ---- Live Effects & Filters --------------------------------------------
 
     pub fn add_live_effect(&mut self, effect: LiveEffect) {
-        if self.selected.is_none() && self.selected_set.is_empty() {
+        if self.selection.selected.is_none() && self.selection.set.is_empty() {
             self.status = "Select an object first to attach a Live Filter".to_string();
             return;
         }
@@ -2577,7 +2569,7 @@ impl FireCraft {
             crate::doc::Document::new(1920.0, 1080.0),
         )];
         self.active_session = 0;
-        self.selected_layer = 0;
+        self.selection.layer = 0;
         self.clear_selection();
         self.inspector.selected_style_idx = None;
         self.inspector.selected_effect_idx = None;
@@ -2944,8 +2936,8 @@ impl FireCraft {
                     && let Some((node_idx, incoming)) =
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
                 {
-                    self.selected_path_nodes.clear();
-                    self.selected_path_nodes.push(node_idx);
+                    self.selection.path_nodes.clear();
+                    self.selection.path_nodes.push(node_idx);
                     self.push_undo("Move Path Handle");
                     self.drag = Some(Drag {
                         kind: DragKind::MovePathHandle(node_idx, incoming),
@@ -2978,18 +2970,19 @@ impl FireCraft {
                     {
                         if shift {
                             if let Some(pos) = self
-                                .selected_path_nodes
+                                .selection
+                                .path_nodes
                                 .iter()
                                 .position(|&selected| selected == node_idx)
                             {
-                                self.selected_path_nodes.remove(pos);
+                                self.selection.path_nodes.remove(pos);
                                 self.status = format!("Deselected anchor {}", node_idx + 1);
                                 return;
                             }
-                            self.selected_path_nodes.push(node_idx);
-                        } else if !self.selected_path_nodes.contains(&node_idx) {
-                            self.selected_path_nodes.clear();
-                            self.selected_path_nodes.push(node_idx);
+                            self.selection.path_nodes.push(node_idx);
+                        } else if !self.selection.path_nodes.contains(&node_idx) {
+                            self.selection.path_nodes.clear();
+                            self.selection.path_nodes.push(node_idx);
                         }
                         self.push_undo("Move Path Node");
                         self.drag = Some(Drag {
@@ -3030,15 +3023,15 @@ impl FireCraft {
                 {
                     // Every selected object draws handles; make the grabbed
                     // one primary so the resize applies where the user pressed.
-                    if layer != self.selected_layer {
-                        self.selected_extra_layers.clear();
-                        self.selected_layer = layer;
-                        self.selected_set.clear();
+                    if layer != self.selection.layer {
+                        self.selection.extra_layers.clear();
+                        self.selection.layer = layer;
+                        self.selection.set.clear();
                     }
-                    if !self.selected_set.contains(&index) {
-                        self.selected_set.push(index);
+                    if !self.selection.set.contains(&index) {
+                        self.selection.set.push(index);
                     }
-                    self.selected = Some(index);
+                    self.selection.selected = Some(index);
                     let orig = self.selected_object().and_then(|o| o.bounds());
                     self.push_undo("Resize");
                     self.drag = Some(Drag {
@@ -3055,47 +3048,48 @@ impl FireCraft {
                     if (shift || ctrl) && !alt {
                         // Compose the multi-selection across layers without starting a
                         // move drag: shift/ctrl+click toggles membership in place.
-                        if self.selected_layer == layer {
+                        if self.selection.layer == layer {
                             self.toggle_select(index);
                         } else {
                             // Cross-layer toggle: add/remove in the extras, never collapse.
                             let existing = self
-                                .selected_extra_layers
+                                .selection
+                                .extra_layers
                                 .iter()
                                 .position(|&(li, oi)| li == layer && oi == index);
                             if let Some(pos) = existing {
-                                self.selected_extra_layers.remove(pos);
+                                self.selection.extra_layers.remove(pos);
                             } else {
-                                self.selected_extra_layers.push((layer, index));
+                                self.selection.extra_layers.push((layer, index));
                             }
                             // Promote the first extra layer to primary when the primary
                             // layer holds no picks.
-                            if self.selected_set.is_empty()
-                                && !self.selected_extra_layers.is_empty()
+                            if self.selection.set.is_empty()
+                                && !self.selection.extra_layers.is_empty()
                             {
-                                let first_li = self.selected_extra_layers[0].0;
+                                let first_li = self.selection.extra_layers[0].0;
                                 let mut new_primary = Vec::new();
                                 let mut new_extras = Vec::new();
-                                for (li, oi) in self.selected_extra_layers.drain(..) {
+                                for (li, oi) in self.selection.extra_layers.drain(..) {
                                     if li == first_li {
                                         new_primary.push(oi);
                                     } else {
                                         new_extras.push((li, oi));
                                     }
                                 }
-                                self.selected_extra_layers = new_extras;
-                                self.selected_set = new_primary;
-                                self.selected_layer = first_li;
+                                self.selection.extra_layers = new_extras;
+                                self.selection.set = new_primary;
+                                self.selection.layer = first_li;
                             }
-                            self.selected = self.selected_set.last().copied();
+                            self.selection.selected = self.selection.set.last().copied();
                         }
                         self.status = format!(
                             "{} object(s) selected",
-                            self.selected_set.len() + self.selected_extra_layers.len()
+                            self.selection.set.len() + self.selection.extra_layers.len()
                         );
                         return;
-                    } else if !self.is_selected(index) || self.selected_layer != layer {
-                        self.selected_layer = layer;
+                    } else if !self.is_selected(index) || self.selection.layer != layer {
+                        self.selection.layer = layer;
                         self.select_single(Some(index));
                     }
                     if alt {
@@ -3152,11 +3146,11 @@ impl FireCraft {
                     }
                     let target_fill = self.doc().page().layers[layer].objects[index].fill;
                     let mut picked = if shift {
-                        self.selected_set.clone()
+                        self.selection.set.clone()
                     } else {
                         Vec::new()
                     };
-                    self.selected_layer = layer;
+                    self.selection.layer = layer;
                     for (idx, obj) in self.doc().page().layers[layer].objects.iter().enumerate() {
                         if !obj.visible || obj.locked {
                             continue;
@@ -3175,11 +3169,11 @@ impl FireCraft {
                             picked.push(idx);
                         }
                     }
-                    self.selected = Some(index);
-                    self.selected_set = picked;
+                    self.selection.selected = Some(index);
+                    self.selection.set = picked;
                     self.status = format!(
                         "Magic Wand selected {} color-matched object(s)",
-                        self.selected_set.len()
+                        self.selection.set.len()
                     );
                 } else {
                     self.clear_selection();
@@ -3222,7 +3216,7 @@ impl FireCraft {
             }
             Tool::Mirror => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    self.selected_layer = layer;
+                    self.selection.layer = layer;
                     self.select_single(Some(index));
                 }
                 self.drag = Some(Drag {
@@ -3256,7 +3250,7 @@ impl FireCraft {
             }
             Tool::ReplaceColor => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    self.selected_layer = layer;
+                    self.selection.layer = layer;
                     self.select_single(Some(index));
                     if let Some(color) = self.doc().page().layers[layer].objects[index].fill {
                         self.find_replace.find_color = color;
@@ -3290,7 +3284,7 @@ impl FireCraft {
             }
             Tool::Fill => {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
-                    if self.selected.is_some() && !self.is_selected(index) {
+                    if self.selection.selected.is_some() && !self.is_selected(index) {
                         // When an object is already selected, only fill it if clicked; do not
                         // unexpectedly switch and fill another object or the whole page.
                         self.status =
@@ -3298,12 +3292,12 @@ impl FireCraft {
                                 .to_string();
                         return;
                     }
-                    self.selected_layer = layer;
+                    self.selection.layer = layer;
                     self.select_single(Some(index));
                     self.push_undo("Fill Object");
                     self.set_selected_fill(Some(self.paint.fill));
                     self.status = "Filled selected object".to_string();
-                } else if self.selected.is_some() || !self.selected_set.is_empty() {
+                } else if self.selection.selected.is_some() || !self.selection.set.is_empty() {
                     self.status = "Click inside the selected object to fill it (or deselect first)"
                         .to_string();
                 } else {
@@ -3412,7 +3406,7 @@ impl FireCraft {
         self.doc()
             .page()
             .layers
-            .get(self.selected_layer)
+            .get(self.selection.layer)
             .is_some_and(|layer| {
                 layer.visible
                     && !layer.locked
@@ -3431,7 +3425,7 @@ impl FireCraft {
         let radius = (self.brush.size / 2.0).max(0.5);
         let feather = self.brush.eraser_feather.clamp(0.0, 1.0);
         let shape = self.brush.eraser_shape;
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
@@ -3552,7 +3546,7 @@ impl FireCraft {
         let opacity = self.brush.opacity.clamp(0.01, 1.0);
         let shape = self.brush.shape;
         let fill = self.paint.fill;
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
@@ -3660,7 +3654,7 @@ impl FireCraft {
     fn stamp_at(&mut self, doc_pos: Vec2, offset: Vec2) -> bool {
         let radius = (self.brush.size / 2.0).max(0.5);
         let feather = self.brush.feather.clamp(0.0, 1.0);
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
             return false;
@@ -3764,11 +3758,11 @@ impl FireCraft {
     }
 
     pub fn run_bitmap_filter(&mut self, filter_tool: Tool) {
-        let Some(index) = self.selected else {
+        let Some(index) = self.selection.selected else {
             self.status = "Select an object first".to_string();
             return;
         };
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let is_bitmap = self
             .doc()
             .page()
@@ -3891,11 +3885,11 @@ impl FireCraft {
     /// Real red-eye reduction for the selected bitmap: neutralizes strongly red-dominant pixels
     /// (the same signature a camera flash leaves on a subject's pupils).
     pub fn run_red_eye_removal(&mut self) {
-        let Some(index) = self.selected else {
+        let Some(index) = self.selection.selected else {
             self.status = "Red Eye Removal: select a bitmap object first".to_string();
             return;
         };
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let is_bitmap = self
             .doc()
             .page()
@@ -4070,13 +4064,13 @@ impl FireCraft {
             DragKind::Move => {
                 let delta = doc_pos - drag.current;
                 drag.current = doc_pos;
-                let mut indices = self.selected_set.clone();
-                if let Some(s) = self.selected
+                let mut indices = self.selection.set.clone();
+                if let Some(s) = self.selection.selected
                     && !indices.contains(&s)
                 {
                     indices.push(s);
                 }
-                let layer = self.selected_layer;
+                let layer = self.selection.layer;
                 let page = self.sessions[self.active_session].doc.page_mut();
                 for &idx in &indices {
                     if let Some(obj) = page
@@ -4292,7 +4286,7 @@ impl FireCraft {
                     picked.push((layer, index));
                 }
                 self.set_picked_selection(&picked, shift);
-                let total = self.selected_set.len() + self.selected_extra_layers.len();
+                let total = self.selection.set.len() + self.selection.extra_layers.len();
                 self.status = if total > 0 {
                     format!("Lasso selected {total} object(s)")
                 } else {
@@ -4357,7 +4351,7 @@ impl FireCraft {
                     }
                 }
                 self.set_picked_selection(&picked, shift);
-                let total = self.selected_set.len() + self.selected_extra_layers.len();
+                let total = self.selection.set.len() + self.selection.extra_layers.len();
                 self.status = if total > 0 {
                     format!("{} selected {} object(s)", self.tool.name(), total)
                 } else {
@@ -4468,7 +4462,7 @@ impl FireCraft {
                 );
                 obj.width = width;
                 let index = self.push_object(obj);
-                self.selected = Some(index);
+                self.selection.selected = Some(index);
                 self.status = if self.tool == Tool::Freeform {
                     "Freeform vector path created".to_string()
                 } else {
@@ -4479,10 +4473,10 @@ impl FireCraft {
                 if (doc_pos - drag.start).length() >= 4.0 {
                     self.knife_cut_along_segment(drag.start, doc_pos);
                 } else {
-                    if self.selected.is_none()
+                    if self.selection.selected.is_none()
                         && let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos)
                     {
-                        self.selected_layer = layer;
+                        self.selection.layer = layer;
                         self.select_single(Some(index));
                     }
                     self.split_selected_path();
@@ -4623,8 +4617,8 @@ impl FireCraft {
             .push(crate::session::DocumentSession::new(id, d));
         self.active_session = self.sessions.len() - 1;
         self.touch_document_tab(self.active_session);
-        self.selected = None;
-        self.selected_layer = 0;
+        self.selection.selected = None;
+        self.selection.layer = 0;
         self.textures.clear();
         self.status = format!("New document tab: {}", self.doc().name);
     }
@@ -4634,8 +4628,8 @@ impl FireCraft {
             self.active_session = idx;
             self.touch_document_tab(idx);
             self.current_path = self.doc().file_path.clone();
-            self.selected = None;
-            self.selected_layer = 0;
+            self.selection.selected = None;
+            self.selection.layer = 0;
             self.textures.clear();
             // Return keyboard ownership to the canvas so the next shortcut or view toggle
             // is not swallowed by the tab strip that was just clicked.
@@ -4730,8 +4724,8 @@ impl FireCraft {
             .push(crate::session::DocumentSession::new(id, doc));
         self.active_session = self.sessions.len() - 1;
         self.touch_document_tab(self.active_session);
-        self.selected = None;
-        self.selected_layer = 0;
+        self.selection.selected = None;
+        self.selection.layer = 0;
         self.textures.clear();
         self.current_path = None;
         // Frame the new canvas to the window so a resized document is visible immediately.
@@ -4746,8 +4740,8 @@ impl FireCraft {
         self.floating_doc_tabs.clear();
         self.active_session = 0;
         self.doc_tab_history = vec![0];
-        self.selected = None;
-        self.selected_layer = 0;
+        self.selection.selected = None;
+        self.selection.layer = 0;
         self.textures.clear();
         self.status = "Document closed".to_string();
     }
@@ -5101,7 +5095,7 @@ impl FireCraft {
     /// selection has no pixel mask, so the visible edge is the object's
     /// own alpha edge.
     pub fn feather_selection_edge(&mut self) {
-        if self.selected.is_none() && self.selected_set.is_empty() {
+        if self.selection.selected.is_none() && self.selection.set.is_empty() {
             self.status = "Select an object to feather".to_string();
             return;
         }
@@ -5217,7 +5211,7 @@ impl FireCraft {
             .unwrap_or(page.layers.len());
         page.layers.insert(insert_idx, layer);
         page.sync_state();
-        self.selected_layer = insert_idx;
+        self.selection.layer = insert_idx;
         self.status = format!("Added Layer {n}");
     }
 
@@ -5229,8 +5223,8 @@ impl FireCraft {
             .pages
             .push(Page::new(&format!("Page {n}"), w, h));
         self.doc_mut().current_page = self.doc_mut().pages.len() - 1;
-        self.selected = None;
-        self.selected_layer = 0;
+        self.selection.selected = None;
+        self.selection.layer = 0;
         self.status = format!("Added Page {n}");
     }
 
@@ -5263,7 +5257,7 @@ impl FireCraft {
         page.states.push(st);
         let last = page.states.len() - 1;
         page.select_state(last);
-        self.selected = None;
+        self.selection.selected = None;
         self.status = format!("Added Animation State {n}");
     }
 
@@ -5294,7 +5288,7 @@ impl FireCraft {
         for obj in demo::showcase(w, h) {
             self.push_object(obj);
         }
-        self.selected_layer = 0;
+        self.selection.layer = 0;
         self.select_single(None);
         self.pending_fit = true;
         self.status = "Loaded FireCraft 1920×1080 Brand & Feature Showcase".to_string();
@@ -5532,7 +5526,7 @@ impl FireCraft {
                     "object.createPath: layer {layer} out of range (0..{layer_count})"
                 ));
             }
-            self.selected_layer = layer;
+            self.selection.layer = layer;
         }
 
         let lo = egui::Vec2::new(payload.x, payload.y);
@@ -5703,7 +5697,7 @@ impl FireCraft {
                             }
                             for object in layer.objects {
                                 let idx = self.push_object(object);
-                                self.selected = Some(idx);
+                                self.selection.selected = Some(idx);
                                 count += 1;
                             }
                         }
@@ -5780,17 +5774,17 @@ impl FireCraft {
         let mut min = Vec2::splat(f32::INFINITY);
         let mut max = Vec2::splat(f32::NEG_INFINITY);
         let mut found = false;
-        let indices: Vec<usize> = if self.selected_set.is_empty() {
-            self.selected.into_iter().collect()
+        let indices: Vec<usize> = if self.selection.set.is_empty() {
+            self.selection.selected.into_iter().collect()
         } else {
-            self.selected_set.clone()
+            self.selection.set.clone()
         };
         for idx in indices {
             if let Some((lo, hi)) = self
                 .doc()
                 .page()
                 .layers
-                .get(self.selected_layer)
+                .get(self.selection.layer)
                 .and_then(|l| l.objects.get(idx))
                 .and_then(super::doc::Obj::bounds)
             {
@@ -6131,8 +6125,8 @@ impl FireCraft {
             self.animation.last_tick = now;
             let next = (cur + 1) % state_count;
             self.doc_mut().page_mut().select_state(next);
-            self.selected = None;
-            self.selected_set.clear();
+            self.selection.selected = None;
+            self.selection.set.clear();
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(40));
     }

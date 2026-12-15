@@ -313,7 +313,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
             if ui
                 .add_enabled(
-                    app.selected.is_some(),
+                    app.selection.selected.is_some(),
                     egui::Button::new("+ New Style").small(),
                 )
                 .on_hover_text("Capture selected object's appearance as a Style Preset")

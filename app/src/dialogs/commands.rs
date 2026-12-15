@@ -396,7 +396,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                     }
                     PaletteAction::FindDialog => app.show_find_replace = true,
                     PaletteAction::SelectObject(li, oi) => {
-                        app.selected_layer = li;
+                        app.selection.layer = li;
                         app.select_single(Some(oi));
                         app.status = "Selected object from search".to_string();
                     }

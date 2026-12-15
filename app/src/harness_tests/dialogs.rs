@@ -9,7 +9,7 @@ fn find_replace_text_mode_counts_cycles_and_replaces_across_scope() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
-    harness.app.selected_layer = 0;
+    harness.app.selection.layer = 0;
     for t in ["alpha box", "beta box", "alpha circle"] {
         let obj = text_obj(&harness, t);
         harness.app.push_object(obj);
@@ -33,10 +33,10 @@ fn find_replace_text_mode_counts_cycles_and_replaces_across_scope() {
     // Find-next cycles through both matches and selects each in turn.
     harness.app.find_replace.query = "alpha".to_string();
     harness.app.find_replace_find_next();
-    let first_selected = harness.app.selected;
+    let first_selected = harness.app.selection.selected;
     harness.app.find_replace_find_next();
     assert_ne!(
-        harness.app.selected, first_selected,
+        harness.app.selection.selected, first_selected,
         "second find-next must move to the other match"
     );
     assert!(harness.app.status.contains("Match"));
@@ -59,7 +59,7 @@ fn find_replace_color_mode_reports_no_match_and_real_match() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
     harness.frame(1360.0, 860.0, Vec::new());
-    harness.app.selected_layer = 0;
+    harness.app.selection.layer = 0;
     let blue = egui::Color32::from_rgb(40, 90, 200);
     let red = egui::Color32::from_rgb(200, 40, 40);
     let filled = crate::doc::Obj::new(

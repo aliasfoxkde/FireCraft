@@ -103,6 +103,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   field. 140 fields remain.
 - 2026-12-15: `CommandsState` (2 fields) extracted; `FireCraft.commands` is the
   facade field. 138 fields remain.
+- 2026-12-15: `SelectionState` (5 fields) extracted; `FireCraft.selection` is the
+  facade field. 133 fields remain.
 
 ## Extraction order
 

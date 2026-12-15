@@ -92,7 +92,7 @@ fn join_and_split_paths_preserve_contiguous_geometry() {
         Some(Color32::BLACK),
     ));
     app.select_single(Some(0));
-    app.selected_set = vec![0, 1];
+    app.selection.set = vec![0, 1];
     app.combine_paths_op("join");
     assert_eq!(app.doc().total_objects_on_page(), 1);
     let joined = app.selected_object().unwrap();
@@ -134,7 +134,7 @@ fn join_orders_three_paths_by_proximity_instead_of_selection_order() {
         ));
     }
     app.select_single(Some(0));
-    app.selected_set = vec![0, 1, 2];
+    app.selection.set = vec![0, 1, 2];
 
     app.combine_paths_op("join");
 
@@ -159,7 +159,7 @@ fn join_orders_three_paths_by_proximity_instead_of_selection_order() {
 #[test]
 fn convert_to_path_converts_shapes_and_preserves_unsupported_text() {
     let mut app = FireCraft::new(None);
-    let layer_idx = app.selected_layer;
+    let layer_idx = app.selection.layer;
     app.doc_mut().page_mut().layers[layer_idx]
         .objects
         .push(Obj::new(

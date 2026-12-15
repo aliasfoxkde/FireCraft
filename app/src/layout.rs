@@ -1129,7 +1129,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
         }
         toolbar_sep(ui, sep_color);
         ui.menu_button("Align ▾", |ui| {
-            let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+            let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
             if ui
                 .add_enabled(has_sel, egui::Button::new("Center on Canvas"))
                 .clicked()
@@ -1918,10 +1918,10 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
                 .small()
                 .color(app.palette.text_dim),
         );
-        if !app.selected_set.is_empty() {
+        if !app.selection.set.is_empty() {
             ui.separator();
             ui.label(
-                RichText::new(format!("Selected: {}", app.selected_set.len()))
+                RichText::new(format!("Selected: {}", app.selection.set.len()))
                     .small()
                     .color(app.palette.selection),
             );

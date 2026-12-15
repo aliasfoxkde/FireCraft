@@ -27,7 +27,7 @@ fn app_with_objects(objects: Vec<Obj>) -> FireCraft {
     page.layers[0].objects = objects;
     *app.doc_mut() = Document::new(200.0, 200.0);
     app.doc_mut().pages = vec![page];
-    app.selected_layer = 0;
+    app.selection.layer = 0;
     app
 }
 
@@ -236,7 +236,7 @@ fn selected_star_uses_a_seamless_fill_mesh_without_transform_box_in_shape_tool()
         Some(Color32::from_rgb(240, 120, 30)),
         None,
     )]);
-    app.selected = Some(0);
+    app.selection.selected = Some(0);
     app.tool = Tool::Star;
     let star = app.doc().page().layers[0].objects[0].clone();
     let ctx = egui::Context::default();
@@ -506,8 +506,8 @@ fn flattening_bitmaps_creates_a_new_rendered_texture_for_the_composite_pixels() 
         bitmap(Vec2::new(5.0, 10.0), [255, 0, 0, 255]),
         bitmap(Vec2::new(40.0, 10.0), [0, 0, 255, 255]),
     ]);
-    app.selected = Some(1);
-    app.selected_set = vec![0, 1];
+    app.selection.selected = Some(1);
+    app.selection.set = vec![0, 1];
 
     let source_textures = render_bitmap_ids(&mut app);
     assert_eq!(source_textures.len(), 2);
@@ -688,7 +688,7 @@ fn hit_testing_covers_shape_geometry_and_nested_groups() {
 #[test]
 fn selected_object_resize_and_auto_shape_handles_use_zoom_adjusted_tolerance() {
     let mut app = app_with_objects(vec![rect(10.0, 10.0, 50.0, 50.0)]);
-    app.selected = Some(0);
+    app.selection.selected = Some(0);
     app.doc_mut().zoom = 1.0;
     assert_eq!(
         hit_test_handle(&app, Vec2::new(10.0, 10.0)),
@@ -697,7 +697,7 @@ fn selected_object_resize_and_auto_shape_handles_use_zoom_adjusted_tolerance() {
     assert_eq!(hit_test_handle(&app, Vec2::new(100.0, 100.0)), None);
     assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), Some(0));
     assert_eq!(hit_test_auto_handle(&app, Vec2::new(100.0, 100.0)), None);
-    app.selected = None;
+    app.selection.selected = None;
     assert_eq!(hit_test_handle(&app, Vec2::new(10.0, 10.0)), None);
     assert_eq!(hit_test_auto_handle(&app, Vec2::new(20.0, 20.0)), None);
 }

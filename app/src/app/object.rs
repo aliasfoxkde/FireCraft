@@ -156,7 +156,7 @@ impl FireCraft {
     }
 
     pub fn apply_style_preset_value(&mut self, preset: &StylePreset) {
-        if self.selected.is_none() && self.selected_set.is_empty() {
+        if self.selection.selected.is_none() && self.selection.set.is_empty() {
             self.paint.fill = preset.fill.unwrap_or(self.paint.fill);
             self.paint.stroke = preset.stroke.unwrap_or(self.paint.stroke);
             self.status = format!("Loaded style colors: {}", preset.name);
@@ -516,8 +516,8 @@ impl FireCraft {
     }
 
     pub fn combine_paths_op(&mut self, op: &str) {
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut indices = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !indices.contains(&s)
         {
             indices.push(s);
@@ -561,7 +561,7 @@ impl FireCraft {
             }
             return;
         }
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let first_idx = indices[0];
         let page = self.doc_mut().page_mut();
         let Some(objs) = page.layers.get_mut(layer).map(|l| &mut l.objects) else {
@@ -828,7 +828,7 @@ impl FireCraft {
                 *handles = vec![];
             }
         });
-        self.selected_path_nodes.clear();
+        self.selection.path_nodes.clear();
         self.status = format!("Simplified path within {TOLERANCE:.2}px tolerance");
     }
 
@@ -873,7 +873,7 @@ impl FireCraft {
         if dir.length_sq() < 1.0 {
             return;
         }
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let seg_lo = a.min(b);
         let seg_hi = a.max(b);
         let is_vector_cuttable = |o: &Obj| {
@@ -887,7 +887,7 @@ impl FireCraft {
                     | Shape::Gradient { .. }
             )
         };
-        let target_idx = self.selected.or_else(|| {
+        let target_idx = self.selection.selected.or_else(|| {
             self.doc().page().layers.get(layer).and_then(|l| {
                 l.objects.iter().rposition(|o| {
                     o.visible
@@ -1162,7 +1162,7 @@ impl FireCraft {
             self.status = "Convert the selection to a path first".to_string();
             return;
         };
-        let mut selected = self.selected_path_nodes.clone();
+        let mut selected = self.selection.path_nodes.clone();
         selected.retain(|&index| index < points.len());
         selected.sort_unstable();
         selected.dedup();
@@ -1194,7 +1194,7 @@ impl FireCraft {
                 }
             }
         });
-        self.selected_path_nodes.clear();
+        self.selection.path_nodes.clear();
         self.status = format!("Deleted {} selected anchor(s)", selected.len());
     }
 
@@ -1221,7 +1221,7 @@ impl FireCraft {
             self.status = "Convert the selection to a path first".to_string();
             return;
         };
-        let mut selected = self.selected_path_nodes.clone();
+        let mut selected = self.selection.path_nodes.clone();
         selected.retain(|&index| index < points.len());
         selected.sort_unstable();
         selected.dedup();
@@ -1289,7 +1289,7 @@ impl FireCraft {
     }
 
     pub fn apply_color_command(&mut self, cmd: &str) {
-        if self.selected.is_none() {
+        if self.selection.selected.is_none() {
             self.status = "Select an object first".to_string();
             return;
         }
@@ -1346,15 +1346,15 @@ impl FireCraft {
     }
 
     pub fn flatten_selected_to_bitmap(&mut self) {
-        let mut indices = if !self.selected_set.is_empty() {
-            self.selected_set.clone()
-        } else if let Some(idx) = self.selected {
+        let mut indices = if !self.selection.set.is_empty() {
+            self.selection.set.clone()
+        } else if let Some(idx) = self.selection.selected {
             vec![idx]
         } else {
             return;
         };
         indices.sort_unstable();
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let objs: Vec<Obj> = {
             let Some(l) = self.doc().page().layers.get(layer) else {
                 return;

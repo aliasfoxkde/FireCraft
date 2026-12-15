@@ -65,7 +65,7 @@ impl DocumentFixture {
 
     fn hidden(mut self) -> Self {
         if let Some(idx) = self.last {
-            let layer = self.app.selected_layer;
+            let layer = self.app.selection.layer;
             if let Some(obj) = self.app.doc_mut().page_mut().layers[layer]
                 .objects
                 .get_mut(idx)

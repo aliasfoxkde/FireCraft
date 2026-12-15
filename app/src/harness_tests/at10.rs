@@ -179,7 +179,7 @@ fn at10_marquee_drag_selects_every_enclosed_object() {
         Pos2::new(700.0, 420.0),
     );
     assert_eq!(
-        harness.app.selected_set.len(),
+        harness.app.selection.set.len(),
         2,
         "marquee must select both enclosed objects"
     );
@@ -201,10 +201,10 @@ fn at10_shift_click_extends_the_selection() {
     );
     harness.app.set_tool(crate::app::Tool::Select);
     click_with(&mut harness, Pos2::new(550.0, 370.0), Modifiers::NONE);
-    assert_eq!(harness.app.selected_set.len(), 1);
+    assert_eq!(harness.app.selection.set.len(), 1);
     click_with(&mut harness, Pos2::new(650.0, 370.0), Modifiers::SHIFT);
     assert_eq!(
-        harness.app.selected_set.len(),
+        harness.app.selection.set.len(),
         2,
         "shift-click must add to the selection"
     );
@@ -243,7 +243,7 @@ fn at10_align_top_uses_the_selection_bounds() {
     harness.app.set_tool(crate::app::Tool::Select);
     click_with(&mut harness, Pos2::new(550.0, 370.0), Modifiers::NONE);
     click_with(&mut harness, Pos2::new(650.0, 390.0), Modifiers::SHIFT);
-    assert_eq!(harness.app.selected_set.len(), 2);
+    assert_eq!(harness.app.selection.set.len(), 2);
     harness.app.align_selected_to_canvas("top");
     let tops: Vec<f32> = harness
         .app
@@ -417,7 +417,7 @@ fn at10_group_and_ungroup_round_trip() {
         Pos2::new(500.0, 320.0),
         Pos2::new(700.0, 420.0),
     );
-    assert_eq!(harness.app.selected_set.len(), 2);
+    assert_eq!(harness.app.selection.set.len(), 2);
     press(&mut harness, W, H, Key::G, Modifiers::CTRL);
     assert_eq!(
         harness.app.doc().total_objects_on_page(),
@@ -463,7 +463,7 @@ fn at10_oval_marquee_selects_objects_inside_the_oval() {
         Pos2::new(700.0, 420.0),
     );
     assert_eq!(
-        harness.app.selected_set.len(),
+        harness.app.selection.set.len(),
         2,
         "oval marquee must select both objects inside the ellipse"
     );
@@ -495,7 +495,7 @@ fn at10_lasso_selects_objects_inside_the_loop() {
         ],
     );
     assert_eq!(
-        harness.app.selected_set.len(),
+        harness.app.selection.set.len(),
         2,
         "lasso must select both objects inside the loop"
     );
@@ -525,7 +525,7 @@ fn at10_magic_wand_selects_objects_with_the_same_fill() {
     harness.app.set_tool(crate::app::Tool::Wand);
     harness.click(W, H, Pos2::new(540.0, 360.0));
     assert_eq!(
-        harness.app.selected_set.len(),
+        harness.app.selection.set.len(),
         2,
         "wand must select the two objects sharing the clicked fill"
     );
@@ -740,7 +740,7 @@ fn at10_add_layer_page_and_state() {
     harness.app.add_layer();
     assert_eq!(harness.app.doc().page().layers.len(), layers + 1);
     assert_eq!(
-        harness.app.doc().page().layers[harness.app.selected_layer].name,
+        harness.app.doc().page().layers[harness.app.selection.layer].name,
         format!("Layer {}", layers + 1),
         "the new layer becomes current"
     );
@@ -1144,7 +1144,7 @@ fn at10_combine_paths_union_merges_two_shapes() {
         Pos2::new(500.0, 320.0),
         Pos2::new(660.0, 480.0),
     );
-    assert_eq!(harness.app.selected_set.len(), 2);
+    assert_eq!(harness.app.selection.set.len(), 2);
     harness.app.combine_paths_op("union");
     assert_eq!(
         harness.app.doc().total_objects_on_page(),
@@ -1363,7 +1363,7 @@ fn at10_subselect_deletes_a_selected_path_node() {
     let before = points.len();
     assert!(before >= 3);
     // What shift-clicking an anchor with Subselection accumulates.
-    harness.app.selected_path_nodes = vec![0];
+    harness.app.selection.path_nodes = vec![0];
     harness.app.delete_point_from_selected_path();
     let Shape::Path { points, .. } = harness.app.selected_object().expect("path").kind else {
         panic!("expected a path");
@@ -1508,12 +1508,12 @@ fn at10_menu_bar_actions_are_wired() {
 
     // Select: all / inverse / deselect.
     press(&mut harness, W, H, Key::A, Modifiers::CTRL);
-    assert_eq!(harness.app.selected_set.len(), 1);
+    assert_eq!(harness.app.selection.set.len(), 1);
     press(&mut harness, W, H, Key::I, ctrl_shift);
-    assert!(harness.app.selected_set.is_empty());
+    assert!(harness.app.selection.set.is_empty());
     press(&mut harness, W, H, Key::A, Modifiers::CTRL);
     press(&mut harness, W, H, Key::D, Modifiers::CTRL);
-    assert!(harness.app.selected_set.is_empty() && harness.app.selected.is_none());
+    assert!(harness.app.selection.set.is_empty() && harness.app.selection.selected.is_none());
 
     // View: rulers / grid / guides.
     let rulers = harness.app.show_rulers;
@@ -1965,7 +1965,7 @@ fn at10_subselect_click_selects_a_path_node() {
     let target = Pos2::new(origin.x + node.x * zoom, origin.y + node.y * zoom);
     harness.click(W, H, target);
     assert_eq!(
-        harness.app.selected_path_nodes,
+        harness.app.selection.path_nodes,
         vec![0],
         "clicking the anchor selects the first path node"
     );
@@ -2353,8 +2353,8 @@ fn at10_handle_resizes_a_non_primary_selected_object() {
         Pos2::new(820.0, 440.0),
     );
     harness.app.set_tool(crate::app::Tool::Select);
-    harness.app.selected = Some(1);
-    harness.app.selected_set = vec![0, 1];
+    harness.app.selection.selected = Some(1);
+    harness.app.selection.set = vec![0, 1];
     let before = harness.app.doc().page().layers[0].objects[0]
         .bounds()
         .expect("the first rect has bounds");
@@ -2452,8 +2452,8 @@ fn at10_dragging_a_multi_selection_moves_every_object() {
         Pos2::new(720.0, 420.0),
     );
     harness.app.set_tool(crate::app::Tool::Select);
-    harness.app.selected = Some(1);
-    harness.app.selected_set = vec![0, 1];
+    harness.app.selection.selected = Some(1);
+    harness.app.selection.set = vec![0, 1];
     let obj_bounds = |h: &Harness, idx: usize| {
         h.app.doc().page().layers[0].objects[idx]
             .bounds()
@@ -2686,7 +2686,7 @@ fn at10_duplicate_and_deselect_shortcuts() {
     harness.frame(W, H, vec![key_event(egui::Key::D, true, Modifiers::CTRL)]);
     harness.frame(W, H, vec![key_event(egui::Key::D, false, Modifiers::CTRL)]);
     assert!(
-        harness.app.selected.is_none(),
+        harness.app.selection.selected.is_none(),
         "Ctrl+D deselects rather than duplicating"
     );
 }
@@ -2756,7 +2756,7 @@ fn at10_rebound_shortcut_replaces_the_default_combo() {
     harness.frame(W, H, vec![key_event(egui::Key::D, true, Modifiers::CTRL)]);
     harness.frame(W, H, vec![key_event(egui::Key::D, false, Modifiers::CTRL)]);
     assert!(
-        harness.app.selected.is_some(),
+        harness.app.selection.selected.is_some(),
         "the old combo no longer deselects"
     );
     let ctrl_shift = Modifiers {
@@ -2767,7 +2767,7 @@ fn at10_rebound_shortcut_replaces_the_default_combo() {
     harness.frame(W, H, vec![key_event(egui::Key::U, true, ctrl_shift)]);
     harness.frame(W, H, vec![key_event(egui::Key::U, false, ctrl_shift)]);
     assert!(
-        harness.app.selected.is_none(),
+        harness.app.selection.selected.is_none(),
         "the rebound combo deselects"
     );
 }
@@ -2877,8 +2877,8 @@ fn at10_dragging_a_group_moves_it() {
         Pos2::new(720.0, 420.0),
     );
     harness.app.set_tool(crate::app::Tool::Select);
-    harness.app.selected_set = vec![0, 1];
-    harness.app.selected = Some(1);
+    harness.app.selection.set = vec![0, 1];
+    harness.app.selection.selected = Some(1);
     harness.app.group_selected();
     assert!(
         harness.app.selected_object().is_some(),
@@ -2911,11 +2911,11 @@ fn at10_marquee_selects_objects_through_the_ui() {
         Pos2::new(720.0, 420.0),
     );
     harness.app.set_tool(crate::app::Tool::Select);
-    harness.app.selected = None;
-    harness.app.selected_set.clear();
+    harness.app.selection.selected = None;
+    harness.app.selection.set.clear();
     harness.drag(W, H, Pos2::new(500.0, 300.0), Pos2::new(740.0, 460.0));
     assert_eq!(
-        harness.app.selected_set.len(),
+        harness.app.selection.set.len(),
         2,
         "the marquee selects both rects"
     );
@@ -2977,11 +2977,11 @@ fn at10_reorder_brings_the_selection_to_the_front() {
         Pos2::new(720.0, 420.0),
     );
     harness.app.set_tool(crate::app::Tool::Select);
-    harness.app.selected = Some(0);
-    harness.app.selected_set = vec![0];
+    harness.app.selection.selected = Some(0);
+    harness.app.selection.set = vec![0];
     harness.app.reorder_selected(true);
     assert_eq!(
-        harness.app.selected,
+        harness.app.selection.selected,
         Some(1),
         "the reordered object is now on top"
     );

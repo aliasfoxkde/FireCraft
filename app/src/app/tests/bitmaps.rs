@@ -18,7 +18,7 @@ fn eraser_reduces_bitmap_alpha_without_deleting_the_image_and_undo_restores_it()
     app.set_tool(Tool::Eraser);
     app.on_pointer_down(Vec2::splat(16.0), Vec2::ZERO, false, false, false);
 
-    let objects = &app.doc().page().layers[app.selected_layer].objects;
+    let objects = &app.doc().page().layers[app.selection.layer].objects;
     assert_eq!(objects.len(), 1, "erasing must preserve the bitmap object");
     let Shape::Bitmap { pixels, .. } = &objects[index].kind else {
         panic!("bitmap object must remain editable");
@@ -28,7 +28,7 @@ fn eraser_reduces_bitmap_alpha_without_deleting_the_image_and_undo_restores_it()
 
     app.undo_action();
     let Shape::Bitmap { pixels, .. } =
-        &app.doc().page().layers[app.selected_layer].objects[index].kind
+        &app.doc().page().layers[app.selection.layer].objects[index].kind
     else {
         panic!("undo must restore the bitmap object");
     };
@@ -48,7 +48,7 @@ fn eraser_does_not_edit_bitmap_on_hidden_layer() {
         None,
         None,
     ));
-    let layer_index = app.selected_layer;
+    let layer_index = app.selection.layer;
     app.doc_mut().page_mut().layers[layer_index].visible = false;
     app.set_tool(Tool::Eraser);
 
@@ -87,7 +87,7 @@ fn eraser_rejects_locked_layers_and_locked_bitmaps() {
             None,
             None,
         ));
-        let layer_index = app.selected_layer;
+        let layer_index = app.selection.layer;
         app.doc_mut().page_mut().layers[layer_index].locked = lock_layer;
         app.doc_mut().page_mut().layers[layer_index].objects[index].locked = lock_bitmap;
         app.set_tool(Tool::Eraser);
@@ -169,7 +169,7 @@ fn eraser_feather_partially_reduces_edge_alpha() {
     app.set_tool(Tool::Eraser);
     app.on_pointer_down(Vec2::splat(16.0), Vec2::ZERO, false, false, false);
     let Shape::Bitmap { pixels, .. } =
-        &app.doc().page().layers[app.selected_layer].objects[index].kind
+        &app.doc().page().layers[app.selection.layer].objects[index].kind
     else {
         panic!("bitmap object must remain editable");
     };
@@ -208,21 +208,21 @@ fn eraser_drag_interpolates_pixels_and_undoes_as_one_gesture() {
         })
     ));
     let Shape::Bitmap { pixels, .. } =
-        &app.doc().page().layers[app.selected_layer].objects[index].kind
+        &app.doc().page().layers[app.selection.layer].objects[index].kind
     else {
         panic!("eraser should keep the bitmap editable");
     };
     assert_eq!(pixels[(4 * 32 + 2) * 4 + 3], 0, "pointer-down should erase");
     app.on_pointer_drag(Vec2::new(29.0, 4.0), false);
     let Shape::Bitmap { pixels, .. } =
-        &app.doc().page().layers[app.selected_layer].objects[index].kind
+        &app.doc().page().layers[app.selection.layer].objects[index].kind
     else {
         panic!("eraser should keep the bitmap editable");
     };
     assert_eq!(pixels[(4 * 32 + 16) * 4 + 3], 0, "drag should interpolate");
     app.on_pointer_up(Vec2::new(29.0, 4.0), false);
 
-    let objects = &app.doc().page().layers[app.selected_layer].objects;
+    let objects = &app.doc().page().layers[app.selection.layer].objects;
     assert_eq!(objects.len(), 1, "a stroke must preserve the bitmap object");
     let Shape::Bitmap { pixels, .. } = &objects[index].kind else {
         panic!("eraser should keep the image editable");
@@ -235,7 +235,7 @@ fn eraser_drag_interpolates_pixels_and_undoes_as_one_gesture() {
 
     app.undo_action();
     let Shape::Bitmap { pixels, .. } =
-        &app.doc().page().layers[app.selected_layer].objects[index].kind
+        &app.doc().page().layers[app.selection.layer].objects[index].kind
     else {
         panic!("undo should restore the bitmap");
     };

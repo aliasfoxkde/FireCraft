@@ -109,7 +109,7 @@ fn path_edits_preserve_endpoints_and_snap_fractional_nodes() {
         &app.selected_object().unwrap().kind,
         Shape::Path { points, closed: true, .. } if points.len() == 8
     ));
-    app.selected_path_nodes = vec![1];
+    app.selection.path_nodes = vec![1];
     let deleted_anchor = match &app.selected_object().unwrap().kind {
         Shape::Path { points, .. } => points[1],
         _ => unreachable!(),
@@ -196,7 +196,7 @@ fn delete_point_keeps_closed_path_triangle_minimum() {
         None,
     ));
     app.select_single(Some(0));
-    app.selected_path_nodes = vec![0];
+    app.selection.path_nodes = vec![0];
     app.delete_point_from_selected_path();
     assert!(matches!(
         &app.selected_object().unwrap().kind,
@@ -244,7 +244,7 @@ fn open_path_can_be_reduced_to_two_anchors_and_undo_restores_it() {
         None,
     ));
     app.select_single(Some(0));
-    app.selected_path_nodes = vec![1];
+    app.selection.path_nodes = vec![1];
 
     app.delete_point_from_selected_path();
 
@@ -253,7 +253,7 @@ fn open_path_can_be_reduced_to_two_anchors_and_undo_restores_it() {
         Shape::Path { points, closed: false, .. }
             if points == &[original[0], original[2]]
     ));
-    assert!(app.selected_path_nodes.is_empty());
+    assert!(app.selection.path_nodes.is_empty());
     assert_eq!(app.status, "Deleted 1 selected anchor(s)");
 
     app.undo_action();
@@ -280,7 +280,7 @@ fn align_path_nodes_moves_all_selected_anchors_and_preserves_others() {
         Some(Color32::BLACK),
     ));
     app.select_single(Some(0));
-    app.selected_path_nodes = vec![0, 1];
+    app.selection.path_nodes = vec![0, 1];
     app.align_selected_path_points(true);
     let Shape::Path { points, .. } = &app.selected_object().unwrap().kind else {
         panic!("alignment must preserve path type");
@@ -468,8 +468,8 @@ fn join_paths_preserves_bezier_handles_and_rejects_two_point_close() {
         None,
         Some(Color32::WHITE),
     ));
-    app2.selected = Some(a);
-    app2.selected_set = vec![a, b];
+    app2.selection.selected = Some(a);
+    app2.selection.set = vec![a, b];
     app2.combine_paths_op("join");
     let joined = &app2.selected_object().unwrap().kind;
     match joined {
@@ -498,7 +498,7 @@ fn knife_cut_preserves_smooth_bezier_arcs_on_circle() {
     ));
     app.select_single(Some(0));
     app.knife_cut_along_segment(Vec2::new(30.0, 100.0), Vec2::new(170.0, 100.0));
-    let objs = &app.doc().page().layers[app.selected_layer].objects;
+    let objs = &app.doc().page().layers[app.selection.layer].objects;
     assert_eq!(objs.len(), 2, "circle cut should produce 2 halves");
     for obj in objs {
         match &obj.kind {
@@ -525,15 +525,15 @@ fn knife_cut_preserves_smooth_bezier_arcs_on_circle() {
 fn smart_shape_pie_and_arrow_drag_updates_geometry() {
     let mut app = FireCraft::new(None);
     app.insert_auto_shape(AutoShapeKind::Pie);
-    let idx = app.selected.expect("pie selected");
-    let smart_before = app.doc().page().layers[app.selected_layer].objects[idx]
+    let idx = app.selection.selected.expect("pie selected");
+    let smart_before = app.doc().page().layers[app.selection.layer].objects[idx]
         .smart_shape
         .expect("smart shape params present");
     let mut smart_after = smart_before;
     let msg = smart_after.update_from_drag(smart_before.center + Vec2::new(-50.0, -20.0));
     assert!(msg.contains("Sweep"));
     app.update_selected_smart_shape(smart_after);
-    let obj = &app.doc().page().layers[app.selected_layer].objects[idx];
+    let obj = &app.doc().page().layers[app.selection.layer].objects[idx];
     assert_ne!(
         obj.smart_shape.expect("updated smart").param1,
         smart_before.param1
@@ -564,7 +564,7 @@ fn flatten_selection_preserves_drop_shadow_feather_beyond_shape_bounds() {
     app.push_object(rect);
     app.select_single(Some(0));
     app.flatten_selected_to_bitmap();
-    let flat = &app.doc().page().layers[app.selected_layer].objects[0];
+    let flat = &app.doc().page().layers[app.selection.layer].objects[0];
     let Shape::Bitmap { at, size, .. } = &flat.kind else {
         panic!("expected flattened Bitmap");
     };

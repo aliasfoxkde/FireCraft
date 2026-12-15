@@ -184,7 +184,7 @@ fn frame_time_with_500_objects_stays_within_budget_at_1920x1080() {
     use std::time::Instant;
 
     let mut harness = Harness::new();
-    harness.app.selected_layer = 0;
+    harness.app.selection.layer = 0;
     harness.app.doc_mut().page_mut().layers[0].objects.clear();
     for i in 0..500 {
         let x = (i % 20) as f32 * 90.0;
@@ -234,7 +234,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
     for layer in &mut harness.app.doc_mut().page_mut().layers {
         layer.objects.clear();
     }
-    harness.app.selected_layer = 0;
+    harness.app.selection.layer = 0;
     harness
         .app
         .insert_auto_shape(crate::doc::AutoShapeKind::RoundedRect);
@@ -269,7 +269,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         "right-click on canvas should open context menu"
     );
     assert!(
-        harness.app.selected_set.is_empty(),
+        harness.app.selection.set.is_empty(),
         "right-click on empty canvas should not select any object"
     );
 
@@ -283,7 +283,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
     let select_all_pos = Pos2::new(area_rect.center().x, area_rect.top() + 86.0);
     harness.click(1280.0, 800.0, select_all_pos);
     assert_eq!(
-        harness.app.selected_set.len(),
+        harness.app.selection.set.len(),
         1,
         "clicking Select All in context menu should select the rect (rect={:?}, status={:?})",
         area_rect,

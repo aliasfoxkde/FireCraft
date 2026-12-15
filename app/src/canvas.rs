@@ -420,7 +420,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     Shape::Text { .. }
                 )
             {
-                app.selected_layer = li;
+                app.selection.layer = li;
                 app.select_single(Some(oi));
                 app.inline_edit.text_edit_obj = Some(oi);
             }
@@ -430,8 +430,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 } else {
                     // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
                     if let Some((li, oi)) = hit_test(app, doc_pos) {
-                        if app.selected_layer != li || !app.is_selected(oi) {
-                            app.selected_layer = li;
+                        if app.selection.layer != li || !app.is_selected(oi) {
+                            app.selection.layer = li;
                             app.select_single(Some(oi));
                         }
                     } else {
@@ -890,7 +890,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     let Some(obj_idx) = app.inline_edit.text_edit_obj else {
         return;
     };
-    let layer = app.selected_layer;
+    let layer = app.selection.layer;
     let Some((at, mut text, size, fill)) = app
         .doc()
         .page()
@@ -1053,7 +1053,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
     }
     let sel_obj = app.selected_object();
     let has_sel = sel_obj.is_some();
-    let multi_sel = app.selected_set.len() >= 2;
+    let multi_sel = app.selection.set.len() >= 2;
     let is_group = sel_obj
         .as_ref()
         .is_some_and(|o| matches!(o.kind, Shape::Group { .. }));
@@ -2233,12 +2233,12 @@ fn draw_page(
                 continue;
             }
             if has_blend && !layer.is_web_layer {
-                if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
+                if !preview_mode && app.selection.layer == li && app.is_selected(oi) {
                     draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode);
                 }
                 continue;
             }
-            if app.inline_edit.text_edit_obj == Some(oi) && li == app.selected_layer {
+            if app.inline_edit.text_edit_obj == Some(oi) && li == app.selection.layer {
                 continue;
             }
             let obj_alpha = if obj.visible { 1.0 } else { 0.30 };
@@ -2783,7 +2783,7 @@ fn draw_obj(
                         Color32::from_rgb(16, 24, 18),
                     );
                 }
-                if app.selected_layer == layer_index && app.is_selected(obj_index) {
+                if app.selection.layer == layer_index && app.is_selected(obj_index) {
                     let c = r.center();
                     painter.circle_filled(c, 5.5, Color32::WHITE);
                     painter.circle_stroke(c, 5.5, Stroke::new(1.0, Color32::from_rgb(24, 28, 32)));
@@ -3057,9 +3057,10 @@ fn draw_obj(
     // Selection handles (8-point resize box for every selected object in `selected_set`)
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+        && ((app.selection.layer == layer_index && app.is_selected(obj_index))
             || app
-                .selected_extra_layers
+                .selection
+                .extra_layers
                 .contains(&(layer_index, obj_index)))
     {
         if let Some((lo, hi)) = obj.bounds() {
@@ -3102,9 +3103,10 @@ fn draw_obj(
     // Subselection tool: contour-hugging selection outline + draggable path/line anchor points
     if !preview_mode
         && app.tool == Tool::Subselect
-        && ((app.selected_layer == layer_index && app.is_selected(obj_index))
+        && ((app.selection.layer == layer_index && app.is_selected(obj_index))
             || app
-                .selected_extra_layers
+                .selection
+                .extra_layers
                 .contains(&(layer_index, obj_index)))
     {
         match &obj.kind {
@@ -3132,7 +3134,7 @@ fn draw_obj(
                 for (node_idx, p) in points.iter().enumerate() {
                     let handle = handles.get(node_idx).copied().unwrap_or_default();
                     let sp = to_screen(origin, zoom, *p);
-                    if app.selected_path_nodes.contains(&node_idx) {
+                    if app.selection.path_nodes.contains(&node_idx) {
                         for offset in [handle.incoming, handle.outgoing] {
                             if offset.length_sq() <= f32::EPSILON {
                                 continue;
@@ -3153,7 +3155,7 @@ fn draw_obj(
                         }
                     }
                     let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
-                    let color = if app.selected_path_nodes.contains(&node_idx) {
+                    let color = if app.selection.path_nodes.contains(&node_idx) {
                         app.palette.selection
                     } else {
                         Color32::WHITE
@@ -3173,7 +3175,7 @@ fn draw_obj(
                 painter.line_segment([sa, sb], Stroke::new(1.2, app.palette.selection));
                 for (node_idx, sp) in [(0usize, sa), (1usize, sb)] {
                     let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
-                    let color = if app.selected_path_nodes.contains(&node_idx) {
+                    let color = if app.selection.path_nodes.contains(&node_idx) {
                         app.palette.selection
                     } else {
                         Color32::WHITE
@@ -3208,7 +3210,7 @@ fn draw_obj(
         _ => None,
     });
     if !preview_mode
-        && app.selected_layer == layer_index
+        && app.selection.layer == layer_index
         && app.is_selected(obj_index)
         && let Some(gradient) = active_grad
         && let Some((start, end)) = gradient_handle_points(obj, gradient)

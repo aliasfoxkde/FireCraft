@@ -86,7 +86,10 @@ impl CommandRegistry {
     /// Validates that `id` is registered and its preconditions are satisfied.
     pub fn validate(app: &FireCraft, id: &str) -> Result<CommandSpec, CommandError> {
         let spec = Self::lookup(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
-        if spec.requires_selection && app.selected.is_none() && app.selected_set.is_empty() {
+        if spec.requires_selection
+            && app.selection.selected.is_none()
+            && app.selection.set.is_empty()
+        {
             return Err(CommandError::PreconditionFailed(format!(
                 "Command '{id}' requires an active selection"
             )));

@@ -15,20 +15,20 @@ impl FireCraft {
                 .doc()
                 .page()
                 .layers
-                .get(self.selected_layer)
+                .get(self.selection.layer)
                 .map_or(0, |l| l.objects.len());
-            self.selected = self.selected.and_then(|idx| {
+            self.selection.selected = self.selection.selected.and_then(|idx| {
                 if count == 0 {
                     None
                 } else {
                     Some(idx.min(count - 1))
                 }
             });
-            self.selected_set.retain(|&i| i < count);
-            if self.selected_set.is_empty()
-                && let Some(s) = self.selected
+            self.selection.set.retain(|&i| i < count);
+            if self.selection.set.is_empty()
+                && let Some(s) = self.selection.selected
             {
-                self.selected_set.push(s);
+                self.selection.set.push(s);
             }
             self.status = format!("Undo: {label}");
         }
@@ -42,27 +42,27 @@ impl FireCraft {
                 .doc()
                 .page()
                 .layers
-                .get(self.selected_layer)
+                .get(self.selection.layer)
                 .map_or(0, |l| l.objects.len());
-            self.selected = self.selected.and_then(|idx| {
+            self.selection.selected = self.selection.selected.and_then(|idx| {
                 if count == 0 {
                     None
                 } else {
                     Some(idx.min(count - 1))
                 }
             });
-            self.selected_set.retain(|&i| i < count);
-            if self.selected_set.is_empty()
-                && let Some(s) = self.selected
+            self.selection.set.retain(|&i| i < count);
+            if self.selection.set.is_empty()
+                && let Some(s) = self.selection.selected
             {
-                self.selected_set.push(s);
+                self.selection.set.push(s);
             }
             self.status = format!("Redo: {label}");
         }
     }
 
     pub fn replay_last_action(&mut self) {
-        if self.selected.is_some() {
+        if self.selection.selected.is_some() {
             self.duplicate_selected();
             if let Some(eff) = self.inspector.last_effect.clone() {
                 self.add_live_effect(eff);
@@ -78,21 +78,21 @@ impl FireCraft {
             self.status = "Deleted selected pixels".to_string();
             return;
         }
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut indices = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !indices.contains(&s)
         {
             indices.push(s);
         }
-        if indices.is_empty() && self.selected_extra_layers.is_empty() {
+        if indices.is_empty() && self.selection.extra_layers.is_empty() {
             return;
         }
         self.push_undo("Delete");
         indices.sort_unstable();
         indices.dedup();
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let mut removed = 0usize;
-        let extra = self.selected_extra_layers.clone();
+        let extra = self.selection.extra_layers.clone();
         let page = self.doc_mut().page_mut();
         if layer < page.layers.len() {
             for &idx in indices.iter().rev() {
@@ -128,8 +128,8 @@ impl FireCraft {
     }
 
     pub fn duplicate_selected(&mut self) {
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut indices = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !indices.contains(&s)
         {
             indices.push(s);
@@ -140,7 +140,7 @@ impl FireCraft {
         self.push_undo("Duplicate");
         indices.sort_unstable();
         indices.dedup();
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         let mut new_set = Vec::new();
         if layer < page.layers.len() {
@@ -154,14 +154,14 @@ impl FireCraft {
             }
             page.sync_state();
         }
-        self.selected = new_set.last().copied();
-        self.selected_set = new_set;
+        self.selection.selected = new_set.last().copied();
+        self.selection.set = new_set;
         self.status = format!("Duplicated {} object(s)", indices.len());
     }
 
     pub fn group_selected(&mut self) {
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut indices = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !indices.contains(&s)
         {
             indices.push(s);
@@ -173,7 +173,7 @@ impl FireCraft {
             return;
         }
         self.push_undo("Group");
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         let Some(objs) = page.layers.get_mut(layer).map(|l| &mut l.objects) else {
             return;
@@ -198,10 +198,10 @@ impl FireCraft {
     }
 
     pub fn ungroup_selected(&mut self) {
-        let Some(index) = self.selected else {
+        let Some(index) = self.selection.selected else {
             return;
         };
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let Some(children) = self
             .doc()
             .page()
@@ -227,39 +227,39 @@ impl FireCraft {
             new_set.push(objs.len() - 1);
         }
         page.sync_state();
-        self.selected = new_set.last().copied();
-        self.selected_set = new_set;
+        self.selection.selected = new_set.last().copied();
+        self.selection.set = new_set;
         self.status = format!("Ungrouped into {count} objects");
     }
 
     pub fn clone_selected(&mut self) {
-        if let Some(index) = self.selected {
+        if let Some(index) = self.selection.selected {
             self.push_undo("Clone");
-            let layer = self.selected_layer;
+            let layer = self.selection.layer;
             let page = self.doc_mut().page_mut();
             if layer < page.layers.len() && index < page.layers[layer].objects.len() {
                 let copy = page.layers[layer].objects[index].clone();
                 page.layers[layer].objects.push(copy);
                 let new_idx = page.layers[layer].objects.len() - 1;
                 page.sync_state();
-                self.selected = Some(new_idx);
+                self.selection.selected = Some(new_idx);
                 self.status = "Cloned object in place".to_string();
             }
         }
     }
 
     pub fn nudge_selected(&mut self, delta: Vec2) {
-        if self.selected.is_none() && self.selected_set.is_empty() {
+        if self.selection.selected.is_none() && self.selection.set.is_empty() {
             return;
         }
         self.push_undo("Nudge");
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut indices = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !indices.contains(&s)
         {
             indices.push(s);
         }
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         for idx in indices {
             if let Some(obj) = page
@@ -466,13 +466,13 @@ impl FireCraft {
         }
         self.clipboard_set = updated_clip;
         self.clipboard = self.clipboard_set.last().cloned();
-        self.selected = new_indices.last().copied();
-        self.selected_set = new_indices;
+        self.selection.selected = new_indices.last().copied();
+        self.selection.set = new_indices;
         self.bitmap_selection = None;
         self.textures.clear();
         self.status = format!(
             "Pasted {} object(s) from clipboard",
-            self.selected_set.len()
+            self.selection.set.len()
         );
     }
 
@@ -480,15 +480,15 @@ impl FireCraft {
         let copied = if let Some(sel) = &self.bitmap_selection {
             self.extract_bitmap_selection_obj(sel).into_iter().collect()
         } else {
-            let mut indices = self.selected_set.clone();
-            if let Some(s) = self.selected
+            let mut indices = self.selection.set.clone();
+            if let Some(s) = self.selection.selected
                 && !indices.contains(&s)
             {
                 indices.push(s);
             }
             indices.sort_unstable();
             indices.dedup();
-            let layer = self.selected_layer;
+            let layer = self.selection.layer;
             let mut list = Vec::new();
             if let Some(l) = self.doc().page().layers.get(layer) {
                 for &idx in &indices {
@@ -697,11 +697,11 @@ impl FireCraft {
                 let idx = self.push_object(obj);
                 new_indices.push(idx);
             }
-            self.selected = new_indices.last().copied();
-            self.selected_set = new_indices;
+            self.selection.selected = new_indices.last().copied();
+            self.selection.set = new_indices;
             self.status = format!(
                 "Pasted {} object(s) from clipboard",
-                self.selected_set.len()
+                self.selection.set.len()
             );
             return;
         }
@@ -741,14 +741,14 @@ impl FireCraft {
     }
 
     pub fn select_all(&mut self) {
-        self.selected_extra_layers.clear();
+        self.selection.extra_layers.clear();
         let mut total = 0usize;
         // Prefer keeping current selected_layer if it has selectable objects; otherwise pick first non-empty visible unlocked layer
         let cur_has_objs = self
             .doc()
             .page()
             .layers
-            .get(self.selected_layer)
+            .get(self.selection.layer)
             .is_some_and(|l| {
                 l.visible && !l.locked && l.objects.iter().any(|o| o.visible && !o.locked)
             });
@@ -757,9 +757,9 @@ impl FireCraft {
                 l.visible && !l.locked && l.objects.iter().any(|o| o.visible && !o.locked)
             })
         {
-            self.selected_layer = li;
+            self.selection.layer = li;
         }
-        let primary_layer = self.selected_layer;
+        let primary_layer = self.selection.layer;
         let mut primary_set = Vec::new();
         let mut extra = Vec::new();
         for (li, l) in self.doc().page().layers.iter().enumerate() {
@@ -778,32 +778,32 @@ impl FireCraft {
                 }
             }
         }
-        self.selected_extra_layers = extra;
-        self.selected_set = primary_set;
-        self.selected = self.selected_set.last().copied();
+        self.selection.extra_layers = extra;
+        self.selection.set = primary_set;
+        self.selection.selected = self.selection.set.last().copied();
         self.status = format!("Selected {total} object(s) across all visible layers");
     }
 
     pub fn select_inverse(&mut self) {
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let count = self
             .doc()
             .page()
             .layers
             .get(layer)
             .map_or(0, |l| l.objects.len());
-        let prev = self.selected_set.clone();
-        self.selected_set = (0..count).filter(|i| !prev.contains(i)).collect();
-        self.selected = self.selected_set.last().copied();
+        let prev = self.selection.set.clone();
+        self.selection.set = (0..count).filter(|i| !prev.contains(i)).collect();
+        self.selection.selected = self.selection.set.last().copied();
         self.status = format!(
             "Inverted selection ({} object(s) selected)",
-            self.selected_set.len()
+            self.selection.set.len()
         );
     }
 
     pub fn toggle_lock_selection(&mut self) {
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut indices = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !indices.contains(&s)
         {
             indices.push(s);
@@ -811,7 +811,7 @@ impl FireCraft {
         if indices.is_empty() {
             return;
         }
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {
             for idx in indices {
@@ -892,10 +892,10 @@ impl FireCraft {
             self.clear_selection();
             return;
         }
-        let cur_pos = self.selected.and_then(|oi| {
+        let cur_pos = self.selection.selected.and_then(|oi| {
             items
                 .iter()
-                .position(|&(li, idx, _)| li == self.selected_layer && idx == oi)
+                .position(|&(li, idx, _)| li == self.selection.layer && idx == oi)
         });
         let next_pos = match cur_pos {
             Some(pos) => {
@@ -916,7 +916,7 @@ impl FireCraft {
             }
         };
         let (next_layer, next_obj, ref name) = items[next_pos];
-        self.selected_layer = next_layer;
+        self.selection.layer = next_layer;
         self.select_single(Some(next_obj));
         self.status = format!("Selected {} ({}/{})", name, next_pos + 1, items.len());
     }
@@ -926,7 +926,7 @@ impl FireCraft {
             return;
         };
         let target_type = cur.type_label();
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         if let Some(l) = self.doc().page().layers.get(layer) {
             let indices: Vec<usize> = l
                 .objects
@@ -937,9 +937,9 @@ impl FireCraft {
                 .collect();
             let count = indices.len();
             if count > 0 {
-                self.selected_extra_layers.clear();
-                self.selected = indices.last().copied();
-                self.selected_set = indices;
+                self.selection.extra_layers.clear();
+                self.selection.selected = indices.last().copied();
+                self.selection.set = indices;
             }
             self.status = format!("Selected {count} '{target_type}' object(s) on active layer");
         }
@@ -952,17 +952,17 @@ impl FireCraft {
             self.status = "Copy an object first to Paste Attributes".to_string();
             return;
         };
-        if self.selected.is_none() && self.selected_set.is_empty() {
+        if self.selection.selected.is_none() && self.selection.set.is_empty() {
             return;
         }
         self.push_undo("Paste Attributes");
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
+        let mut indices = self.selection.set.clone();
+        if let Some(s) = self.selection.selected
             && !indices.contains(&s)
         {
             indices.push(s);
         }
-        let layer = self.selected_layer;
+        let layer = self.selection.layer;
         let page = self.doc_mut().page_mut();
         if let Some(l) = page.layers.get_mut(layer) {
             for idx in indices {
@@ -1018,24 +1018,24 @@ mod tests {
     #[test]
     fn undo_and_redo_restore_objects_and_repair_out_of_range_selection() {
         let mut app = app_with_rects(2);
-        app.selected = Some(9);
-        app.selected_set = vec![0, 8];
+        app.selection.selected = Some(9);
+        app.selection.set = vec![0, 8];
         app.push_undo("snapshot");
         app.doc_mut().page_mut().layers[0].objects.clear();
         app.doc_mut().page_mut().sync_state();
-        app.selected = Some(7);
-        app.selected_set = vec![5];
+        app.selection.selected = Some(7);
+        app.selection.set = vec![5];
 
         app.undo_action();
         assert_eq!(app.doc().page().layers[0].objects.len(), 2);
-        assert_eq!(app.selected, Some(1));
-        assert_eq!(app.selected_set, vec![1]);
+        assert_eq!(app.selection.selected, Some(1));
+        assert_eq!(app.selection.set, vec![1]);
         assert_eq!(app.status, "Undo: snapshot");
 
         app.redo_action();
         assert!(app.doc().page().layers[0].objects.is_empty());
-        assert_eq!(app.selected, None);
-        assert!(app.selected_set.is_empty());
+        assert_eq!(app.selection.selected, None);
+        assert!(app.selection.set.is_empty());
         assert_eq!(app.status, "Redo: snapshot");
 
         app.push_undo("new edit");
@@ -1047,17 +1047,17 @@ mod tests {
         let mut app = app_with_rects(1);
         app.add_layer();
         app.doc_mut().page_mut().layers[1].objects.push(rect(80.0));
-        app.selected_layer = 0;
-        app.selected = Some(0);
-        app.selected_set = vec![0, 0, 99];
-        app.selected_extra_layers = vec![(1, 0), (1, 0), (99, 0)];
+        app.selection.layer = 0;
+        app.selection.selected = Some(0);
+        app.selection.set = vec![0, 0, 99];
+        app.selection.extra_layers = vec![(1, 0), (1, 0), (99, 0)];
 
         app.delete_selected();
         assert!(app.doc().page().layers[0].objects.is_empty());
         assert!(app.doc().page().layers[1].objects.is_empty());
         assert_eq!(app.status, "Deleted 2 object(s)");
-        assert!(app.selected.is_none());
-        assert!(app.selected_set.is_empty());
+        assert!(app.selection.selected.is_none());
+        assert!(app.selection.set.is_empty());
 
         let undo_count = app.session().undo.len();
         app.delete_selected();
@@ -1071,12 +1071,12 @@ mod tests {
     #[test]
     fn group_and_ungroup_round_trip_multiple_objects() {
         let mut app = app_with_rects(3);
-        app.selected = Some(0);
-        app.selected_set = vec![0, 2];
+        app.selection.selected = Some(0);
+        app.selection.set = vec![0, 2];
 
         app.group_selected();
         assert_eq!(app.doc().page().layers[0].objects.len(), 2);
-        let group_index = app.selected.expect("group is selected");
+        let group_index = app.selection.selected.expect("group is selected");
         let Shape::Group { children } = &app.doc().page().layers[0].objects[group_index].kind
         else {
             panic!("the selected object is a group");
@@ -1086,7 +1086,7 @@ mod tests {
 
         app.ungroup_selected();
         assert_eq!(app.doc().page().layers[0].objects.len(), 3);
-        assert_eq!(app.selected_set.len(), 2);
+        assert_eq!(app.selection.set.len(), 2);
         assert_eq!(app.status, "Ungrouped into 2 objects");
 
         app.ungroup_selected();
@@ -1170,8 +1170,8 @@ mod tests {
         };
         assert_eq!(*size, Vec2::new(2.0, 3.0));
         assert_eq!(pasted_pixels, &pixels);
-        assert_eq!(app.selected, Some(0));
-        assert_eq!(app.selected_set, vec![0]);
+        assert_eq!(app.selection.selected, Some(0));
+        assert_eq!(app.selection.set, vec![0]);
         assert!(!app.show_welcome);
         assert_eq!(app.status, "Pasted bitmap image (2×3 px) from clipboard");
     }
@@ -1239,13 +1239,13 @@ mod tests {
         app.select_single(Some(0));
         app.clone_selected();
         assert_eq!(app.doc().page().layers[0].objects.len(), 2);
-        assert_eq!(app.selected, Some(1));
+        assert_eq!(app.selection.selected, Some(1));
         assert_eq!(app.status, "Cloned object in place");
 
         let before = app.doc().page().layers[0].objects[1]
             .bounds()
             .expect("the cloned rectangle has bounds");
-        app.selected_set = vec![0, 1, 90];
+        app.selection.set = vec![0, 1, 90];
         app.nudge_selected(Vec2::new(3.0, -2.0));
         let after = app.doc().page().layers[0].objects[1]
             .bounds()
@@ -1258,8 +1258,8 @@ mod tests {
             "Check Spelling needs the spelling engine, which this build does not ship \
              (0 text object(s) on this page)"
         );
-        app.selected = None;
-        app.selected_set.clear();
+        app.selection.selected = None;
+        app.selection.set.clear();
         let undo_count = app.session().undo.len();
         app.nudge_selected(Vec2::splat(1.0));
         assert_eq!(
