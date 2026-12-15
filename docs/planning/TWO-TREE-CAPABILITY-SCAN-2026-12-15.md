@@ -27,12 +27,12 @@ counterpart *exists somewhere*, not that it is equivalent.
 | `timeline.rs` | 1228 | States panel (animation strip) | `doc/animation.rs`, onion skinning in `canvas.rs` | needs audit: model exists, panel UI unproven |
 | `html_preview.rs` | 853 | live HTML preview of the web export | HTML setup only (`dialogs/setup.rs`) | candidate gap |
 | `slice_editor.rs` | 738 | slice/hotspot model behind the web panels | slice model in `doc/` and `app.rs` | needs audit: model exists, editor UI unproven |
-| `filters_ui.rs` | 565 | Live Filters preset table | no preset table found | candidate gap |
+| `filters_ui.rs` | 565 | Live Filters preset table | filters menu over `LiveEffect` variants (`menus.rs`); no CS6 preset table | candidate gap: preset table |
 | `optimize.rs` | 553 | Optimize/export-settings panel | `Optimize` referenced in `app.rs`, `panels/`, `layout/` | needs audit |
 | `icons.rs` | 448 | icon rendering | `icons.rs` | counterpart |
 | `welcome_overlay.rs` | 442 | Welcome Screen modal | `dialogs/splash.rs`, `Welcome` strings | needs audit |
 | `constants.rs` | 420 | workspace constants | `constants.rs` | counterpart |
-| `palette.rs` | 416 | command palette | `CommandPalette` only referenced in `layout/shortcuts.rs` | candidate gap: palette UI |
+| `palette.rs` | 416 | command palette | `show_command_palette`, `dialogs/commands.rs` | counterpart |
 | `glyphs.rs` | 407 | tool labels, keys, glyphs | `icons/phosphor.rs` | counterpart, different approach |
 | `demo.rs` | 407 | showcase document builder | `demo.rs` | counterpart |
 | `theme.rs` | 282 | Charcoal Dark / Classic Light | `theme.rs` | counterpart |
@@ -43,8 +43,11 @@ counterpart *exists somewhere*, not that it is equivalent.
 | `text_edit.rs` | 69 | text editing helpers | text model in `doc/text.rs` | needs audit |
 | `page.rs` | 22 | page and CSS slug helpers | `page.rs` | counterpart |
 
-Candidate gaps (no counterpart found by scan): live HTML preview, filter presets,
-command palette UI, guide draft UI.
+Candidate gaps (no counterpart found by scan): live HTML preview, filter presets.
+The first scan also flagged the command palette and the guide draft UI; the
+manual audit found the palette in `dialogs/commands.rs` and the guide drag-out
+was implemented on 2026-12-15 (`canvas/guides.rs`), so a symbol scan alone
+over-reports gaps and every row still needs the audit.
 
 ## Next steps
 
