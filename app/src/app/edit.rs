@@ -672,7 +672,7 @@ impl FireCraft {
                         italic: false,
                         font_family: "Sans-Serif".to_string(),
                     },
-                    Some(self.fill),
+                    Some(self.paint.fill),
                     None,
                 );
                 obj.name = "Pasted Text".to_string();

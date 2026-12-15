@@ -246,7 +246,7 @@ fn eraser_drag_interpolates_pixels_and_undoes_as_one_gesture() {
 fn brush_paints_raster_bitmap_with_feather_and_opacity_instead_of_vector_path() {
     let mut app = FireCraft::new(None);
     app.set_tool(Tool::Brush);
-    app.fill = Color32::from_rgb(200, 40, 20);
+    app.paint.fill = Color32::from_rgb(200, 40, 20);
     app.brush.size = 10.0;
     app.brush.feather = 0.0;
     app.brush.opacity = 0.5;
@@ -388,7 +388,7 @@ fn paint_bucket_respects_selection_and_does_not_paint_page_when_object_selected(
     ));
     app.select_single(Some(idx));
     app.set_tool(Tool::Fill);
-    app.fill = Color32::from_rgb(0, 120, 255);
+    app.paint.fill = Color32::from_rgb(0, 120, 255);
     let count_before = app.doc().page().layers[0].objects.len();
 
     // Clicking outside with an object selected must NOT create a full-page rect
@@ -424,7 +424,7 @@ fn paint_bucket_respects_selection_and_does_not_paint_page_when_object_selected(
 fn pencil_tool_stamps_hard_edged_pixels_onto_bitmap_with_undo() {
     let mut app = FireCraft::new(None);
     app.set_tool(Tool::Pencil);
-    app.fill = Color32::from_rgb(200, 30, 40);
+    app.paint.fill = Color32::from_rgb(200, 30, 40);
     let count_before = app.doc().page().layers[0].objects.len();
 
     app.on_pointer_down(

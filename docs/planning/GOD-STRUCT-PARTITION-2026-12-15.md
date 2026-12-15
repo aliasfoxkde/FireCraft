@@ -99,6 +99,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   field. 150 fields remain.
 - 2026-12-15: `ToolOptionsState` (7 fields) extracted; `FireCraft.tool_options`
   is the facade field. 143 fields remain.
+- 2026-12-15: `PaintState` (3 fields) extracted; `FireCraft.paint` is the facade
+  field. 140 fields remain.
 
 ## Extraction order
 

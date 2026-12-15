@@ -721,9 +721,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 } else {
                     let preview_color = if app.tool == Tool::Brush {
-                        app.fill.gamma_multiply(app.brush.opacity.clamp(0.05, 1.0))
+                        app.paint
+                            .fill
+                            .gamma_multiply(app.brush.opacity.clamp(0.05, 1.0))
                     } else {
-                        app.fill
+                        app.paint.fill
                     };
                     painter.add(egui::Shape::line(
                         pts,
@@ -897,7 +899,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         .and_then(|l| l.objects.get(obj_idx))
         .and_then(|o| match &o.kind {
             Shape::Text { at, text, size, .. } => {
-                Some((*at, text.clone(), *size, o.fill.unwrap_or(app.fill)))
+                Some((*at, text.clone(), *size, o.fill.unwrap_or(app.paint.fill)))
             }
             _ => None,
         })

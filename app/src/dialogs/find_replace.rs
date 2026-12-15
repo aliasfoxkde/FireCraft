@@ -77,10 +77,10 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
                                     .color(p.text_dim),
                             );
                             if ui.small_button("Use fill").clicked() {
-                                app.find_replace.find_color = app.fill;
+                                app.find_replace.find_color = app.paint.fill;
                             }
                             if ui.small_button("Use stroke").clicked() {
-                                app.find_replace.find_color = app.stroke;
+                                app.find_replace.find_color = app.paint.stroke;
                             }
                         });
                         ui.end_row();
@@ -94,10 +94,10 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
                                     .color(p.text_dim),
                             );
                             if ui.small_button("Use fill").clicked() {
-                                app.find_replace.replace_color = app.fill;
+                                app.find_replace.replace_color = app.paint.fill;
                             }
                             if ui.small_button("Use stroke").clicked() {
-                                app.find_replace.replace_color = app.stroke;
+                                app.find_replace.replace_color = app.paint.stroke;
                             }
                             if ui
                                 .small_button("Swap ⇅")

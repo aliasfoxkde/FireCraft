@@ -813,10 +813,10 @@ pub(super) fn shortcuts_with_deferred_close(
             app.status = format!("{} selected", app.tool.name());
         }
         Some(Shortcut::PreviousTool) => app.select_previous_tool(),
-        Some(Shortcut::SwapColors) => std::mem::swap(&mut app.fill, &mut app.stroke),
+        Some(Shortcut::SwapColors) => std::mem::swap(&mut app.paint.fill, &mut app.paint.stroke),
         Some(Shortcut::DefaultColors) => {
-            app.fill = egui::Color32::WHITE;
-            app.stroke = egui::Color32::BLACK;
+            app.paint.fill = egui::Color32::WHITE;
+            app.paint.stroke = egui::Color32::BLACK;
             app.status = "Reset default Stroke (Black) & Fill (White) colors (D)".to_string();
         }
         Some(Shortcut::InvertColors) => app.apply_color_command("invert"),

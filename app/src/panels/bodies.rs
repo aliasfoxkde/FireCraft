@@ -202,7 +202,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         if palette_colors.is_empty() {
             palette_colors.push(app.doc_mut().page().bg_color);
-            palette_colors.push(app.fill);
+            palette_colors.push(app.paint.fill);
         }
         ui.add_space(3.0);
         ui.horizontal(|ui| {
@@ -224,7 +224,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
                     egui::StrokeKind::Middle,
                 );
                 if resp.clicked() {
-                    app.fill = c;
+                    app.paint.fill = c;
                     app.set_selected_fill(Some(c));
                 }
                 resp.on_hover_text(colors::hex_of(c));
@@ -1007,7 +1007,7 @@ pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
     let cell = (ui.available_width() / cols as f32)
         .floor()
         .clamp(8.0, 14.0);
-    let swatches = app.swatches.clone();
+    let swatches = app.paint.swatches.clone();
     let rows = swatches.len().div_ceil(cols);
     let (grid_rect, _) = ui.allocate_exact_size(
         Vec2::new(cols as f32 * cell, rows as f32 * cell),
@@ -1043,11 +1043,11 @@ pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
             .clone()
             .on_hover_text(format!("{hex} (Left-click: Fill, Right-click: Stroke)"));
         if response.clicked() {
-            app.fill = color;
+            app.paint.fill = color;
             app.set_selected_fill(Some(color));
         }
         if response.secondary_clicked() {
-            app.stroke = color;
+            app.paint.stroke = color;
             app.set_selected_stroke(Some(color));
         }
     }
@@ -1084,7 +1084,7 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
         .spacing([10.0, 4.0])
         .show(ui, |ui| {
             ui.label(RichText::new("R:").small().color(p.text_dim));
-            ui.label(RichText::new(format!("{}", app.fill.r())).small());
+            ui.label(RichText::new(format!("{}", app.paint.fill.r())).small());
             let (cx, cy) = app.cursor_doc_pos.map_or_else(
                 || ("—".to_string(), "—".to_string()),
                 |v| (format!("{:.0}", v.x), format!("{:.0}", v.y)),
@@ -1094,13 +1094,13 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.end_row();
 
             ui.label(RichText::new("G:").small().color(p.text_dim));
-            ui.label(RichText::new(format!("{}", app.fill.g())).small());
+            ui.label(RichText::new(format!("{}", app.paint.fill.g())).small());
             ui.label(RichText::new("Y:").small().color(p.text_dim));
             ui.label(RichText::new(cy).small());
             ui.end_row();
 
             ui.label(RichText::new("B:").small().color(p.text_dim));
-            ui.label(RichText::new(format!("{}", app.fill.b())).small());
+            ui.label(RichText::new(format!("{}", app.paint.fill.b())).small());
             let (w_str, h_str) = app.selected_object().and_then(|o| o.bounds()).map_or_else(
                 || {
                     (
@@ -1115,7 +1115,7 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.end_row();
 
             ui.label(RichText::new("A:").small().color(p.text_dim));
-            ui.label(RichText::new(format!("{}", app.fill.a())).small());
+            ui.label(RichText::new(format!("{}", app.paint.fill.a())).small());
             ui.label(RichText::new("H:").small().color(p.text_dim));
             ui.label(RichText::new(h_str).small());
             ui.end_row();

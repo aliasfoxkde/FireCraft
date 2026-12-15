@@ -309,3 +309,21 @@ impl Default for ToolOptionsState {
         }
     }
 }
+
+/// The active fill and stroke colors and the swatch grid.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaintState {
+    pub fill: eframe::egui::Color32,
+    pub stroke: eframe::egui::Color32,
+    pub swatches: Vec<eframe::egui::Color32>,
+}
+
+impl Default for PaintState {
+    fn default() -> Self {
+        Self {
+            fill: eframe::egui::Color32::from_rgb(56, 132, 244),
+            stroke: eframe::egui::Color32::from_rgb(24, 24, 28),
+            swatches: crate::colors::swatch_grid(),
+        }
+    }
+}

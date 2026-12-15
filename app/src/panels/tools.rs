@@ -729,21 +729,21 @@ fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
             Stroke::new(1.0, p.stroke),
             egui::StrokeKind::Inside,
         );
-        painter.rect_filled(stroke_rect.shrink(2.5), 0.0, app.stroke);
+        painter.rect_filled(stroke_rect.shrink(2.5), 0.0, app.paint.stroke);
         painter.rect_stroke(
             fill_rect,
             1.0,
             Stroke::new(1.0, p.stroke),
             egui::StrokeKind::Inside,
         );
-        painter.rect_filled(fill_rect.shrink(2.5), 0.0, app.fill);
+        painter.rect_filled(fill_rect.shrink(2.5), 0.0, app.paint.fill);
         if fill_resp.clicked() {
             app.begin_fill_edit();
         }
         if stroke_resp.clicked() {
             app.begin_stroke_edit();
         }
-        let mut fill_pop_color = app.fill;
+        let mut fill_pop_color = app.paint.fill;
         egui::Popup::from_toggle_button_response(&fill_resp).show(|ui| {
             ui.set_min_width(180.0);
             ui.label(egui::RichText::new("Fill Color").small().strong());
@@ -752,11 +752,11 @@ fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
                 &mut fill_pop_color,
                 egui::color_picker::Alpha::OnlyBlend,
             ) {
-                app.fill = fill_pop_color;
+                app.paint.fill = fill_pop_color;
                 app.set_selected_fill(Some(fill_pop_color));
             }
         });
-        let mut stroke_pop_color = app.stroke;
+        let mut stroke_pop_color = app.paint.stroke;
         egui::Popup::from_toggle_button_response(&stroke_resp).show(|ui| {
             ui.set_min_width(180.0);
             ui.label(egui::RichText::new("Stroke Color").small().strong());
@@ -765,7 +765,7 @@ fn color_wells(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
                 &mut stroke_pop_color,
                 egui::color_picker::Alpha::OnlyBlend,
             ) {
-                app.stroke = stroke_pop_color;
+                app.paint.stroke = stroke_pop_color;
                 app.set_selected_stroke(Some(stroke_pop_color));
             }
         });
@@ -790,10 +790,10 @@ fn color_and_view_actions(ui: &mut Ui, app: &mut FireCraft) {
 
 fn apply_color_view_action(app: &mut FireCraft, action: u8) {
     match action {
-        0 => std::mem::swap(&mut app.fill, &mut app.stroke),
+        0 => std::mem::swap(&mut app.paint.fill, &mut app.paint.stroke),
         1 => {
-            app.fill = Color32::WHITE;
-            app.stroke = Color32::BLACK;
+            app.paint.fill = Color32::WHITE;
+            app.paint.stroke = Color32::BLACK;
         }
         2 => app.set_selected_fill(None),
         _ => app.toggle_full_screen_canvas(),
@@ -802,10 +802,10 @@ fn apply_color_view_action(app: &mut FireCraft, action: u8) {
 
 impl FireCraft {
     fn begin_fill_edit(&mut self) {
-        self.set_selected_fill(Some(self.fill));
+        self.set_selected_fill(Some(self.paint.fill));
     }
     fn begin_stroke_edit(&mut self) {
-        self.set_selected_stroke(Some(self.stroke));
+        self.set_selected_stroke(Some(self.paint.stroke));
     }
 }
 
@@ -1059,8 +1059,8 @@ mod tests {
         let fill = Color32::from_rgb(17, 89, 143);
         let stroke = Color32::from_rgb(199, 23, 71);
         let mut app = FireCraft::new(None);
-        app.fill = fill;
-        app.stroke = stroke;
+        app.paint.fill = fill;
+        app.paint.stroke = stroke;
 
         // A 40px collapsed dock has 32px after its horizontal frame margins. An expanded
         // 90px dock has 82px of content. Color wells stay directly visible in the expanded
@@ -1131,8 +1131,8 @@ mod tests {
             });
         }
         let mut app = FireCraft::new(None);
-        app.fill = Color32::from_rgb(17, 89, 143);
-        app.stroke = Color32::from_rgb(199, 23, 71);
+        app.paint.fill = Color32::from_rgb(17, 89, 143);
+        app.paint.stroke = Color32::from_rgb(199, 23, 71);
 
         let mut output = footer_frame(&ctx, &mut app, 32.0, 0.0, Vec::new());
         let overflow = output
@@ -1173,11 +1173,17 @@ mod tests {
             "the compact menu retains the full-screen action"
         );
 
-        let fill_before = app.fill;
-        let stroke_before = app.stroke;
+        let fill_before = app.paint.fill;
+        let stroke_before = app.paint.stroke;
         let _output = click_footer(&ctx, &mut app, 32.0, 2.0, swap_action);
-        assert_eq!(app.fill, stroke_before, "overflow swap action is reachable");
-        assert_eq!(app.stroke, fill_before, "overflow swap action is reachable");
+        assert_eq!(
+            app.paint.fill, stroke_before,
+            "overflow swap action is reachable"
+        );
+        assert_eq!(
+            app.paint.stroke, fill_before,
+            "overflow swap action is reachable"
+        );
     }
 
     #[test]
@@ -1188,8 +1194,8 @@ mod tests {
         app.select_single(Some(0));
         let fill = Color32::from_rgb(17, 89, 143);
         let stroke = Color32::from_rgb(199, 23, 71);
-        app.fill = fill;
-        app.stroke = stroke;
+        app.paint.fill = fill;
+        app.paint.stroke = stroke;
 
         let mut output = footer_frame(&ctx, &mut app, 32.0, 0.0, Vec::new());
         let overflow = output

@@ -64,7 +64,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         .color(p.text_dim),
                 );
                 ui.horizontal(|ui| {
-                    let mut fill = primary.as_ref().and_then(|o| o.fill).unwrap_or(app.fill);
+                    let mut fill = primary
+                        .as_ref()
+                        .and_then(|o| o.fill)
+                        .unwrap_or(app.paint.fill);
                     let mut fc = [
                         fill.r() as f32 / 255.0,
                         fill.g() as f32 / 255.0,
@@ -80,13 +83,13 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             (fc[1] * 255.0) as u8,
                             (fc[2] * 255.0) as u8,
                         );
-                        app.fill = fill;
+                        app.paint.fill = fill;
                         app.set_selected_fill(Some(fill));
                     }
                     let mut stroke = primary
                         .as_ref()
                         .and_then(|o| o.stroke)
-                        .unwrap_or(app.stroke);
+                        .unwrap_or(app.paint.stroke);
                     let mut sc = [
                         stroke.r() as f32 / 255.0,
                         stroke.g() as f32 / 255.0,
@@ -102,7 +105,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             (sc[1] * 255.0) as u8,
                             (sc[2] * 255.0) as u8,
                         );
-                        app.stroke = stroke;
+                        app.paint.stroke = stroke;
                         app.set_selected_stroke(Some(stroke));
                     }
                     let mut opacity = primary.as_ref().map_or(100.0, |o| o.opacity * 100.0);
@@ -264,12 +267,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             let mut has_fill = obj.fill.is_some();
                             if ui.checkbox(&mut has_fill, "").changed() {
                                 if has_fill {
-                                    app.set_selected_fill(Some(app.fill));
+                                    app.set_selected_fill(Some(app.paint.fill));
                                 } else {
                                     app.set_selected_fill(None);
                                 }
                             }
-                            let mut fc = obj.fill.unwrap_or(app.fill);
+                            let mut fc = obj.fill.unwrap_or(app.paint.fill);
                             let mut has_fill = obj.fill.is_some();
                             if cs6_color_button(
                                 ui,
@@ -279,7 +282,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 Some(&mut has_fill),
                             ) {
                                 if has_fill {
-                                    app.fill = fc;
+                                    app.paint.fill = fc;
                                     app.set_selected_fill(Some(fc));
                                 } else {
                                     app.set_selected_fill(None);
@@ -287,7 +290,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
 
                             ui.label(RichText::new("Stroke:").small().color(p.text_dim));
-                            let mut sc = obj.stroke.unwrap_or(app.stroke);
+                            let mut sc = obj.stroke.unwrap_or(app.paint.stroke);
                             let mut has_stroke = obj.stroke.is_some();
                             if cs6_color_button(
                                 ui,
@@ -297,7 +300,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 Some(&mut has_stroke),
                             ) {
                                 if has_stroke {
-                                    app.stroke = sc;
+                                    app.paint.stroke = sc;
                                     app.set_selected_stroke(Some(sc));
                                 } else {
                                     app.set_selected_stroke(None);
@@ -973,8 +976,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     )
                                     .clicked()
                                 {
-                                    let start = obj.fill.unwrap_or(app.fill);
-                                    let end = obj.stroke.unwrap_or(app.stroke);
+                                    let start = obj.fill.unwrap_or(app.paint.fill);
+                                    let end = obj.stroke.unwrap_or(app.paint.stroke);
                                     app.inspector.selected_gradient_stop = 0;
                                     app.set_selected_gradient(Some(GradientFill::new(start, end)));
                                 }

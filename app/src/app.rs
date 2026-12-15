@@ -546,9 +546,8 @@ pub struct FireCraft {
     pub tool: Tool,
     /// The last distinct tool selected, used by the Previous Tool shortcut.
     pub previous_tool: Option<Tool>,
-    pub fill: Color32,
-    pub stroke: Color32,
-    pub swatches: Vec<Color32>,
+    /// Active fill/stroke colors and swatches (see [`crate::state`]).
+    pub paint: crate::state::PaintState,
     pub selected: Option<usize>,
     pub selected_set: Vec<usize>,
     /// Anchor indices selected with the Subselection tool on the active path.
@@ -751,9 +750,7 @@ impl FireCraft {
             view_mode: CanvasViewMode::Original,
             tool: Tool::Select,
             previous_tool: None,
-            fill: Color32::from_rgb(56, 132, 244),
-            stroke: Color32::from_rgb(24, 24, 28),
-            swatches: colors::swatch_grid(),
+            paint: crate::state::PaintState::default(),
             selected: None,
             selected_set: Vec::new(),
             selected_path_nodes: Vec::new(),
@@ -2264,7 +2261,7 @@ impl FireCraft {
     /// Set the current fill from the Mixers tab's RGB channels.
     pub fn apply_mixer_rgb(&mut self, r: u8, g: u8, b: u8) {
         let color = Color32::from_rgb(r, g, b);
-        self.fill = color;
+        self.paint.fill = color;
         self.set_selected_fill(Some(color));
     }
 
@@ -2785,8 +2782,8 @@ impl FireCraft {
                 closed,
                 handles,
             },
-            if closed { Some(self.fill) } else { None },
-            Some(self.stroke),
+            if closed { Some(self.paint.fill) } else { None },
+            Some(self.paint.stroke),
         );
         let idx = self.push_object(obj);
         self.select_single(Some(idx));
@@ -3254,7 +3251,7 @@ impl FireCraft {
                         italic: false,
                         font_family: "Sans-Serif".to_string(),
                     },
-                    Some(self.fill),
+                    Some(self.paint.fill),
                     None,
                 );
                 let index = self.push_object(obj);
@@ -3290,12 +3287,12 @@ impl FireCraft {
                 if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
                     let color = self.doc().page().layers[layer].objects[index].fill;
                     if let Some(c) = color {
-                        self.fill = c;
+                        self.paint.fill = c;
                         self.status = format!("Picked {}", colors::hex_of(c));
                     }
                 } else {
-                    self.fill = self.doc().page().bg_color;
-                    self.status = format!("Picked canvas {}", colors::hex_of(self.fill));
+                    self.paint.fill = self.doc().page().bg_color;
+                    self.status = format!("Picked canvas {}", colors::hex_of(self.paint.fill));
                 }
             }
             Tool::Fill => {
@@ -3311,14 +3308,14 @@ impl FireCraft {
                     self.selected_layer = layer;
                     self.select_single(Some(index));
                     self.push_undo("Fill Object");
-                    self.set_selected_fill(Some(self.fill));
+                    self.set_selected_fill(Some(self.paint.fill));
                     self.status = "Filled selected object".to_string();
                 } else if self.selected.is_some() || !self.selected_set.is_empty() {
                     self.status = "Click inside the selected object to fill it (or deselect first)"
                         .to_string();
                 } else {
                     self.push_undo("Fill Canvas Background");
-                    let fill = self.fill;
+                    let fill = self.paint.fill;
                     self.doc_mut().page_mut().bg_color = fill;
                     self.doc_mut().page_mut().sync_state();
                     self.textures.clear();
@@ -3561,7 +3558,7 @@ impl FireCraft {
             .clamp(0.0, 1.0);
         let opacity = self.brush.opacity.clamp(0.01, 1.0);
         let shape = self.brush.shape;
-        let fill = self.fill;
+        let fill = self.paint.fill;
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -4438,16 +4435,16 @@ impl FireCraft {
                     Tool::Gradient => Shape::Gradient {
                         min: lo,
                         max: hi,
-                        from: self.fill,
-                        to: self.stroke,
+                        from: self.paint.fill,
+                        to: self.paint.stroke,
                         radial: false,
                     },
                     _ => return,
                 };
                 let (fill, stroke) = match self.tool {
-                    Tool::Line => (None, Some(self.stroke)),
+                    Tool::Line => (None, Some(self.paint.stroke)),
                     Tool::Slice | Tool::Hotspot | Tool::Gradient => (None, None),
-                    _ => (Some(self.fill), Some(self.stroke)),
+                    _ => (Some(self.paint.fill), Some(self.paint.stroke)),
                 };
                 let obj = Obj::new(kind, fill, stroke);
                 let index = self.push_object(obj);
@@ -4462,9 +4459,9 @@ impl FireCraft {
                     ) =>
             {
                 let (stroke, width) = if self.tool == Tool::Freeform {
-                    (self.stroke, 1.0)
+                    (self.paint.stroke, 1.0)
                 } else {
-                    (self.fill, self.brush.size.max(1.0))
+                    (self.paint.fill, self.brush.size.max(1.0))
                 };
                 let handle_count = drag.path.len();
                 let mut obj = Obj::new(
@@ -5565,7 +5562,7 @@ impl FireCraft {
                 ));
             }
         };
-        let obj = Obj::new(kind, Some(self.fill), None);
+        let obj = Obj::new(kind, Some(self.paint.fill), None);
         self.push_undo("Create host path");
         self.push_object(obj);
         Ok("created object".to_string())

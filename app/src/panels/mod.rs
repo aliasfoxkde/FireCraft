@@ -757,26 +757,30 @@ pub fn color_mixer_panel(ui: &mut Ui, app: &mut FireCraft) {
 fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Fill:").small().color(p.text_dim));
-        let mut fill_c = app.fill;
+        let mut fill_c = app.paint.fill;
         if cs6_color_button(ui, "mixer_fill_swatch", p, &mut fill_c, None) {
-            app.fill = fill_c;
+            app.paint.fill = fill_c;
             app.set_selected_fill(Some(fill_c));
         }
         ui.add_space(6.0);
         ui.label(RichText::new("Stroke:").small().color(p.text_dim));
-        let mut stroke_c = app.stroke;
+        let mut stroke_c = app.paint.stroke;
         if cs6_color_button(ui, "mixer_stroke_swatch", p, &mut stroke_c, None) {
-            app.stroke = stroke_c;
+            app.paint.stroke = stroke_c;
             app.set_selected_stroke(Some(stroke_c));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new(colors::hex_of(app.fill)).monospace().small());
+            ui.label(
+                RichText::new(colors::hex_of(app.paint.fill))
+                    .monospace()
+                    .small(),
+            );
         });
     });
     ui.add_space(4.0);
-    let mut r = app.fill.r() as i32;
-    let mut g = app.fill.g() as i32;
-    let mut b = app.fill.b() as i32;
+    let mut r = app.paint.fill.r() as i32;
+    let mut g = app.paint.fill.g() as i32;
+    let mut b = app.paint.fill.b() as i32;
     let mut changed = false;
     for (label, val) in [("R:", &mut r), ("G:", &mut g), ("B:", &mut b)] {
         ui.horizontal(|ui| {
@@ -791,7 +795,7 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
     }
     if changed {
         let c = Color32::from_rgb(r as u8, g as u8, b as u8);
-        app.fill = c;
+        app.paint.fill = c;
         app.set_selected_fill(Some(c));
     }
     ui.add_space(4.0);
@@ -822,7 +826,7 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
     {
         let t = ((pos.x - bar_rect.left()) / bar_rect.width()).clamp(0.0, 1.0);
         let c: Color32 = egui::ecolor::Hsva::new(t, 0.9, 0.95, 1.0).into();
-        app.fill = c;
+        app.paint.fill = c;
         app.set_selected_fill(Some(c));
     }
 }

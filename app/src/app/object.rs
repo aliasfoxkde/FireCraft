@@ -105,8 +105,8 @@ impl FireCraft {
                 at,
                 scale: Vec2::splat(1.0),
             },
-            Some(self.fill),
-            Some(self.stroke),
+            Some(self.paint.fill),
+            Some(self.paint.stroke),
         );
         let idx = self.push_object(inst);
         self.select_single(Some(idx));
@@ -147,8 +147,8 @@ impl FireCraft {
                 at: center,
                 scale: Vec2::splat(1.2),
             },
-            Some(self.fill),
-            Some(self.stroke),
+            Some(self.paint.fill),
+            Some(self.paint.stroke),
         );
         let idx = self.push_object(inst);
         self.select_single(Some(idx));
@@ -157,8 +157,8 @@ impl FireCraft {
 
     pub fn apply_style_preset_value(&mut self, preset: &StylePreset) {
         if self.selected.is_none() && self.selected_set.is_empty() {
-            self.fill = preset.fill.unwrap_or(self.fill);
-            self.stroke = preset.stroke.unwrap_or(self.stroke);
+            self.paint.fill = preset.fill.unwrap_or(self.paint.fill);
+            self.paint.stroke = preset.stroke.unwrap_or(self.paint.stroke);
             self.status = format!("Loaded style colors: {}", preset.name);
             return;
         }
@@ -236,7 +236,7 @@ impl FireCraft {
         );
         let params = crate::doc::SmartShapeParams::default_for(kind, c);
         let shape = params.build_shape();
-        let mut obj = Obj::new(shape, Some(self.fill), Some(self.stroke));
+        let mut obj = Obj::new(shape, Some(self.paint.fill), Some(self.paint.stroke));
         obj.name = kind.label().to_string();
         obj.width = 2.0;
         obj.smart_shape = Some(params);
@@ -278,7 +278,7 @@ impl FireCraft {
                 italic: false,
                 font_family: "Sans-Serif".to_string(),
             },
-            Some(self.fill),
+            Some(self.paint.fill),
             None,
         );
         let idx = self.push_object(obj);
@@ -1279,7 +1279,7 @@ impl FireCraft {
 
     pub fn convert_stroke_to_fill(&mut self) {
         self.push_undo("Convert Stroke to Fill");
-        let default_stroke = self.stroke;
+        let default_stroke = self.paint.stroke;
         self.with_selected_mut(|obj| {
             let sc = obj.stroke.unwrap_or(default_stroke);
             obj.fill = Some(sc);
@@ -1484,7 +1484,7 @@ impl FireCraft {
                 filled: false,
             },
             None,
-            Some(self.stroke),
+            Some(self.paint.stroke),
         );
         frame.name = "Picture Frame".to_string();
         frame.width = 8.0;
@@ -1506,8 +1506,8 @@ impl FireCraft {
                 corner_radius: 12.0,
                 filled: true,
             },
-            Some(self.fill),
-            Some(self.stroke),
+            Some(self.paint.fill),
+            Some(self.paint.stroke),
         );
         card.name = "UI Card".to_string();
         card.effects.push(LiveEffect::DropShadow {

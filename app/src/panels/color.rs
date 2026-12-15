@@ -32,7 +32,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
                 .on_hover_text("Swap Fill & Stroke Colors (X)")
                 .clicked()
             {
-                std::mem::swap(&mut app.fill, &mut app.stroke);
+                std::mem::swap(&mut app.paint.fill, &mut app.paint.stroke);
             }
             if ui
                 .small_button("⊘")
@@ -50,7 +50,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         let (pen_r, _) = ui.allocate_exact_size(Vec2::new(14.0, 14.0), Sense::hover());
         icons::draw(ui.painter(), pen_r, icons::Icon::Pencil, p.text_dim);
         let (st_rect, st_resp) = ui.allocate_exact_size(Vec2::new(18.0, 14.0), Sense::click());
-        ui.painter().rect_filled(st_rect, 0.0, app.stroke);
+        ui.painter().rect_filled(st_rect, 0.0, app.paint.stroke);
         ui.painter().rect_stroke(
             st_rect,
             0.0,
@@ -61,9 +61,9 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             .on_hover_text("Stroke Color (click to swap with Fill)")
             .clicked()
         {
-            std::mem::swap(&mut app.fill, &mut app.stroke);
+            std::mem::swap(&mut app.paint.fill, &mut app.paint.stroke);
         }
-        let mut hex2 = colors::hex_of(app.stroke);
+        let mut hex2 = colors::hex_of(app.paint.stroke);
         if ui
             .add(
                 TextEdit::singleline(&mut hex2)
@@ -74,7 +74,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             .changed()
             && let Some(c) = colors::from_hex(&hex2)
         {
-            app.stroke = c;
+            app.paint.stroke = c;
             app.set_selected_stroke(Some(c));
         }
 
@@ -84,14 +84,14 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         let (fill_ic_r, _) = ui.allocate_exact_size(Vec2::new(14.0, 14.0), Sense::hover());
         icons::draw(ui.painter(), fill_ic_r, icons::Icon::Fill, p.text_dim);
         let (fl_rect, _) = ui.allocate_exact_size(Vec2::new(18.0, 14.0), Sense::click());
-        ui.painter().rect_filled(fl_rect, 0.0, app.fill);
+        ui.painter().rect_filled(fl_rect, 0.0, app.paint.fill);
         ui.painter().rect_stroke(
             fl_rect,
             0.0,
             Stroke::new(1.0, p.accent),
             egui::StrokeKind::Middle,
         );
-        let mut hex = colors::hex_of(app.fill);
+        let mut hex = colors::hex_of(app.paint.fill);
         if ui
             .add(
                 TextEdit::singleline(&mut hex)
@@ -102,14 +102,14 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             .changed()
             && let Some(c) = colors::from_hex(&hex)
         {
-            app.fill = c;
+            app.paint.fill = c;
             app.set_selected_fill(Some(c));
         }
     });
 
     if app.color_subtab == 1 {
         // Mixers tab: RGB channel sliders drive the fill (and selection).
-        let [mut r, mut g, mut b] = [app.fill.r(), app.fill.g(), app.fill.b()];
+        let [mut r, mut g, mut b] = [app.paint.fill.r(), app.paint.fill.g(), app.paint.fill.b()];
         let mut changed = false;
         for (name, channel) in [("R", &mut r), ("G", &mut g), ("B", &mut b)] {
             ui.horizontal(|ui| {
@@ -136,9 +136,12 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
             for step in 0..12 {
                 let t = step as f32 / 11.0;
-                let r = (app.stroke.r() as f32 * (1.0 - t) + app.fill.r() as f32 * t) as u8;
-                let g = (app.stroke.g() as f32 * (1.0 - t) + app.fill.g() as f32 * t) as u8;
-                let b = (app.stroke.b() as f32 * (1.0 - t) + app.fill.b() as f32 * t) as u8;
+                let r =
+                    (app.paint.stroke.r() as f32 * (1.0 - t) + app.paint.fill.r() as f32 * t) as u8;
+                let g =
+                    (app.paint.stroke.g() as f32 * (1.0 - t) + app.paint.fill.g() as f32 * t) as u8;
+                let b =
+                    (app.paint.stroke.b() as f32 * (1.0 - t) + app.paint.fill.b() as f32 * t) as u8;
                 let c = Color32::from_rgb(r, g, b);
                 let (cell, resp) = ui.allocate_exact_size(Vec2::new(20.0, 52.0), Sense::click());
                 ui.painter().rect_filled(cell, 0.0, c);
@@ -153,11 +156,11 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
                     egui::WidgetInfo::labeled(egui::Role::Button, true, hex.as_str())
                 });
                 if resp.clicked() {
-                    app.fill = c;
+                    app.paint.fill = c;
                     app.set_selected_fill(Some(c));
                 }
                 if resp.secondary_clicked() {
-                    app.stroke = c;
+                    app.paint.stroke = c;
                     app.set_selected_stroke(Some(c));
                 }
                 resp.on_hover_text(colors::hex_of(c));
@@ -180,7 +183,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
     });
 
     ui.horizontal(|ui| {
-        let mut hsv = colors::rgb_to_hsv(app.fill);
+        let mut hsv = colors::rgb_to_hsv(app.paint.fill);
         let (square, sq_resp) =
             ui.allocate_exact_size(Vec2::new(92.0, 68.0), Sense::click_and_drag());
         let painter = ui.painter();
@@ -223,8 +226,8 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         {
             hsv.s = ((pos.x - square.left()) / square.width()).clamp(0.0, 1.0);
             hsv.v = (1.0 - (pos.y - square.top()) / square.height()).clamp(0.0, 1.0);
-            app.fill = colors::hsv_to_rgb(hsv);
-            app.set_selected_fill(Some(app.fill));
+            app.paint.fill = colors::hsv_to_rgb(hsv);
+            app.set_selected_fill(Some(app.paint.fill));
         }
 
         let (bar, bar_resp) =
@@ -255,14 +258,14 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             && let Some(pos) = bar_resp.interact_pointer_pos()
         {
             hsv.h = (((pos.y - bar.top()) / bar.height()).clamp(0.0, 1.0)) * 360.0;
-            app.fill = colors::hsv_to_rgb(hsv);
-            app.set_selected_fill(Some(app.fill));
+            app.paint.fill = colors::hsv_to_rgb(hsv);
+            app.set_selected_fill(Some(app.paint.fill));
         }
 
         let mut changed = false;
         ui.vertical(|ui| match app.color_tab {
             0 => {
-                let mut hls = colors::rgb_to_hls(app.fill);
+                let mut hls = colors::rgb_to_hls(app.paint.fill);
                 let mut l_pct = hls.l * 100.0;
                 let mut s_pct = hls.s * 100.0;
                 changed |= slider_row(ui, "H", &mut hls.h, 0.0, 360.0, "°");
@@ -271,12 +274,12 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
                 if changed {
                     hls.l = l_pct / 100.0;
                     hls.s = s_pct / 100.0;
-                    app.fill = colors::hls_to_rgb(hls);
-                    app.set_selected_fill(Some(app.fill));
+                    app.paint.fill = colors::hls_to_rgb(hls);
+                    app.set_selected_fill(Some(app.paint.fill));
                 }
             }
             1 => {
-                let mut hsv = colors::rgb_to_hsv(app.fill);
+                let mut hsv = colors::rgb_to_hsv(app.paint.fill);
                 let mut s_pct = hsv.s * 100.0;
                 let mut v_pct = hsv.v * 100.0;
                 changed |= slider_row(ui, "H", &mut hsv.h, 0.0, 360.0, "°");
@@ -285,12 +288,12 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
                 if changed {
                     hsv.s = s_pct / 100.0;
                     hsv.v = v_pct / 100.0;
-                    app.fill = colors::hsv_to_rgb(hsv);
-                    app.set_selected_fill(Some(app.fill));
+                    app.paint.fill = colors::hsv_to_rgb(hsv);
+                    app.set_selected_fill(Some(app.paint.fill));
                 }
             }
             2 => {
-                let mut cmyk = colors::rgb_to_cmyk(app.fill);
+                let mut cmyk = colors::rgb_to_cmyk(app.paint.fill);
                 let mut c_pct = cmyk.c * 100.0;
                 let mut m_pct = cmyk.m * 100.0;
                 let mut y_pct = cmyk.y * 100.0;
@@ -304,27 +307,27 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
                     cmyk.m = m_pct / 100.0;
                     cmyk.y = y_pct / 100.0;
                     cmyk.k = k_pct / 100.0;
-                    app.fill = colors::cmyk_to_rgb(cmyk);
-                    app.set_selected_fill(Some(app.fill));
+                    app.paint.fill = colors::cmyk_to_rgb(cmyk);
+                    app.set_selected_fill(Some(app.paint.fill));
                 }
             }
             _ => {
-                let mut r = app.fill.r() as f32;
-                let mut g = app.fill.g() as f32;
-                let mut b = app.fill.b() as f32;
+                let mut r = app.paint.fill.r() as f32;
+                let mut g = app.paint.fill.g() as f32;
+                let mut b = app.paint.fill.b() as f32;
                 changed |= slider_row(ui, "R", &mut r, 0.0, 255.0, "");
                 changed |= slider_row(ui, "G", &mut g, 0.0, 255.0, "");
                 changed |= slider_row(ui, "B", &mut b, 0.0, 255.0, "");
                 if changed {
-                    app.fill = Color32::from_rgb(r as u8, g as u8, b as u8);
-                    app.set_selected_fill(Some(app.fill));
+                    app.paint.fill = Color32::from_rgb(r as u8, g as u8, b as u8);
+                    app.set_selected_fill(Some(app.paint.fill));
                 }
             }
         });
     });
 
     // Color Harmonies (Complementary, Analogous, Triad) inspired by Emberframe
-    let base_hsv = colors::rgb_to_hsv(app.fill);
+    let base_hsv = colors::rgb_to_hsv(app.paint.fill);
     let harmony_at = |delta_deg: f32| -> Color32 {
         colors::hsv_to_rgb(colors::Hsv {
             h: (base_hsv.h + delta_deg).rem_euclid(360.0),
@@ -353,11 +356,11 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
                 egui::StrokeKind::Middle,
             );
             if resp.clicked() {
-                app.fill = c;
+                app.paint.fill = c;
                 app.set_selected_fill(Some(c));
             }
             if resp.secondary_clicked() {
-                app.stroke = c;
+                app.paint.stroke = c;
                 app.set_selected_stroke(Some(c));
             }
             resp.on_hover_text(format!(

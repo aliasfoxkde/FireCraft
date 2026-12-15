@@ -807,7 +807,7 @@ fn set_gradient_kind_cmd(app: &mut FireCraft, kind: crate::doc::GradientKind) ->
     let mut g = app
         .selected_object()
         .and_then(|o| o.gradient)
-        .unwrap_or_else(|| crate::doc::GradientFill::new(app.fill, app.stroke));
+        .unwrap_or_else(|| crate::doc::GradientFill::new(app.paint.fill, app.paint.stroke));
     g.kind = kind;
     app.set_selected_gradient(Some(g));
     format!("Gradient: {}", kind.label())

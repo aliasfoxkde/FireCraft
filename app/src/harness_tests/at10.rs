@@ -505,7 +505,7 @@ fn at10_lasso_selects_objects_inside_the_loop() {
 fn at10_magic_wand_selects_objects_with_the_same_fill() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.fill = egui::Color32::from_rgb(200, 40, 40);
+    harness.app.paint.fill = egui::Color32::from_rgb(200, 40, 40);
     draw_rect(
         &mut harness,
         Pos2::new(520.0, 340.0),
@@ -516,7 +516,7 @@ fn at10_magic_wand_selects_objects_with_the_same_fill() {
         Pos2::new(600.0, 340.0),
         Pos2::new(640.0, 380.0),
     );
-    harness.app.fill = egui::Color32::from_rgb(40, 40, 200);
+    harness.app.paint.fill = egui::Color32::from_rgb(40, 40, 200);
     draw_rect(
         &mut harness,
         Pos2::new(680.0, 340.0),
@@ -536,19 +536,22 @@ fn at10_picker_samples_and_fill_paints() {
     let mut harness = Harness::new();
     blank(&mut harness);
     let red = egui::Color32::from_rgb(220, 30, 30);
-    harness.app.fill = red;
+    harness.app.paint.fill = red;
     draw_rect(
         &mut harness,
         Pos2::new(520.0, 340.0),
         Pos2::new(600.0, 420.0),
     );
-    harness.app.fill = egui::Color32::from_rgb(30, 30, 220);
+    harness.app.paint.fill = egui::Color32::from_rgb(30, 30, 220);
     harness.app.set_tool(crate::app::Tool::Picker);
     harness.click(W, H, Pos2::new(560.0, 380.0));
-    assert_eq!(harness.app.fill, red, "picker must sample the object fill");
+    assert_eq!(
+        harness.app.paint.fill, red,
+        "picker must sample the object fill"
+    );
 
     let blue = egui::Color32::from_rgb(30, 30, 220);
-    harness.app.fill = blue;
+    harness.app.paint.fill = blue;
     harness.app.set_tool(crate::app::Tool::Fill);
     harness.click(W, H, Pos2::new(560.0, 380.0));
     let obj = harness
@@ -668,7 +671,7 @@ fn at10_brush_paints_and_eraser_clears_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush.size = 20.0;
-    harness.app.fill = egui::Color32::from_rgb(230, 30, 30);
+    harness.app.paint.fill = egui::Color32::from_rgb(230, 30, 30);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -813,7 +816,7 @@ fn at10_replace_color_tool_primes_find_replace() {
     let mut harness = Harness::new();
     blank(&mut harness);
     let red = egui::Color32::from_rgb(200, 20, 20);
-    harness.app.fill = red;
+    harness.app.paint.fill = red;
     draw_rect(
         &mut harness,
         Pos2::new(520.0, 340.0),
@@ -901,7 +904,7 @@ fn at10_blur_smooths_hard_edges() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush.size = 16.0;
-    harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
+    harness.app.paint.fill = egui::Color32::from_rgb(220, 20, 20);
     harness.app.set_tool(crate::app::Tool::Pencil);
     drag(
         &mut harness,
@@ -923,7 +926,7 @@ fn at10_stamp_clones_pixels_from_an_alt_clicked_source() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush.size = 20.0;
-    harness.app.fill = egui::Color32::from_rgb(40, 200, 40);
+    harness.app.paint.fill = egui::Color32::from_rgb(40, 200, 40);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -1011,7 +1014,7 @@ fn at10_red_eye_removal_neutralizes_red_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush.size = 24.0;
-    harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
+    harness.app.paint.fill = egui::Color32::from_rgb(220, 20, 20);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -1175,7 +1178,7 @@ fn at10_command_palette_opens_and_closes() {
 fn at10_css_properties_panel_generates_rules_and_copy() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.fill = egui::Color32::from_rgb(12, 34, 56);
+    harness.app.paint.fill = egui::Color32::from_rgb(12, 34, 56);
     draw_rect(
         &mut harness,
         Pos2::new(520.0, 340.0),
@@ -1232,7 +1235,7 @@ fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush.size = 24.0;
-    harness.app.fill = egui::Color32::from_rgb(120, 20, 20);
+    harness.app.paint.fill = egui::Color32::from_rgb(120, 20, 20);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
         &mut harness,
@@ -1330,7 +1333,7 @@ fn at10_sharpen_changes_bitmap_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.app.brush.size = 16.0;
-    harness.app.fill = egui::Color32::from_rgb(200, 40, 40);
+    harness.app.paint.fill = egui::Color32::from_rgb(200, 40, 40);
     harness.app.set_tool(crate::app::Tool::Pencil);
     drag(
         &mut harness,
@@ -1685,7 +1688,7 @@ fn at10_raster_formats_export_and_reimport() {
     for ext in ["jpg", "gif", "webp", "tiff", "bmp", "ico"] {
         let mut harness = Harness::new();
         blank(&mut harness);
-        harness.app.fill = egui::Color32::from_rgb(200, 60, 20);
+        harness.app.paint.fill = egui::Color32::from_rgb(200, 60, 20);
         draw_rect(
             &mut harness,
             Pos2::new(520.0, 340.0),
@@ -1742,7 +1745,7 @@ fn at10_svg_and_html_exports_contain_markup() {
 fn at10_png_save_and_open_round_trip() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.fill = egui::Color32::from_rgb(10, 20, 30);
+    harness.app.paint.fill = egui::Color32::from_rgb(10, 20, 30);
     draw_rect(
         &mut harness,
         Pos2::new(520.0, 340.0),
@@ -2065,9 +2068,9 @@ fn at10_color_mixer_channels_update_the_fill() {
     harness.app.apply_mixer_rgb(12, 34, 56);
     assert_eq!(
         (
-            harness.app.fill.r(),
-            harness.app.fill.g(),
-            harness.app.fill.b()
+            harness.app.paint.fill.r(),
+            harness.app.paint.fill.g(),
+            harness.app.paint.fill.b()
         ),
         (12, 34, 56),
         "the mixer channels become the current fill"
@@ -2092,7 +2095,7 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
         .focus_or_open_panel(crate::app::PanelId::Swatches);
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
-    let color = harness.app.swatches[0];
+    let color = harness.app.paint.swatches[0];
     let hex = crate::colors::hex_of(color);
     let rect = harness.widget_rect(&hex).unwrap_or_else(|| {
         panic!(
@@ -2101,7 +2104,10 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
         )
     });
     harness.click(W, H, rect.center());
-    assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
+    assert_eq!(
+        harness.app.paint.fill, color,
+        "clicking a swatch sets the fill"
+    );
 }
 
 #[test]
@@ -2137,7 +2143,7 @@ fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     // Step 0 of the ramp is the stroke color.
-    let target = harness.app.stroke;
+    let target = harness.app.paint.stroke;
     let hex = crate::colors::hex_of(target);
     let rect = harness.widget_rect(&hex).unwrap_or_else(|| {
         panic!(
@@ -2147,7 +2153,7 @@ fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
     });
     harness.click(W, H, rect.center());
     assert_eq!(
-        harness.app.fill, target,
+        harness.app.paint.fill, target,
         "clicking a ramp cell sets the fill"
     );
 }
