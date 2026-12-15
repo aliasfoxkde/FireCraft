@@ -25,7 +25,7 @@ counterpart *exists somewhere*, not that it is equivalent.
 | `panel_windows.rs` | 1824 | dock column of stacked panels | `panels/tabs.rs`, `layout.rs` | counterpart, dock structure differs |
 | `dialogs.rs` | 1387 | dialog types and import/export plumbing | `dialogs/*.rs` | counterpart, partial |
 | `timeline.rs` | 1228 | States panel (animation strip) | `doc/animation.rs`, onion skinning in `canvas.rs` | needs audit: model exists, panel UI unproven |
-| `html_preview.rs` | 853 | live HTML preview of the web export | HTML setup only (`dialogs/setup.rs`) | candidate gap |
+| `html_preview.rs` | 853 | live HTML preview of the web export | HTML setup only (`dialogs/setup.rs`) | gap, blocked by the split document model |
 | `slice_editor.rs` | 738 | slice/hotspot model behind the web panels | slice model in `doc/` and `app.rs` | needs audit: model exists, editor UI unproven |
 | `filters_ui.rs` | 565 | Live Filters preset table | filters menu over `LiveEffect` variants (`menus.rs`); no CS6 preset table | candidate gap: preset table |
 | `optimize.rs` | 553 | Optimize/export-settings panel | `Optimize` referenced in `app.rs`, `panels/`, `layout/` | needs audit |
@@ -44,6 +44,16 @@ counterpart *exists somewhere*, not that it is equivalent.
 | `page.rs` | 22 | page and CSS slug helpers | `page.rs` | counterpart |
 
 Candidate gaps (no counterpart found by scan): live HTML preview, filter presets.
+
+Audit of the live HTML preview (2026-12-15): the shell's panel is the CS6
+HTML-and-images export from `crates/webexport`, drawn over the `crates/doc`
+document. The app has its own document model in `app/src/doc` (a separate
+`Document` from the crate's) and its own inline-SVG HTML writer in
+`app/src/formats.rs`; the two models have no conversion between them. Porting the
+panel is therefore not a UI move: it needs either the app's own preview over
+`formats.rs` output (a different workflow from the shell's), or a consolidation
+of the two document models first. The latter is the real prerequisite and is
+tracked in the consolidation plan.
 The first scan also flagged the command palette and the guide draft UI; the
 manual audit found the palette in `dialogs/commands.rs` and the guide drag-out
 was implemented on 2026-12-15 (`canvas/guides.rs`), so a symbol scan alone
