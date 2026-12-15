@@ -422,7 +422,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             if crate::canvas::tool_button(
                 ui,
                 crate::icons::Icon::Hand,
-                app.tool == Tool::Hand,
+                app.tools.current == Tool::Hand,
                 "Hand Tool (H)",
             )
             .clicked()
@@ -432,7 +432,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             if crate::canvas::tool_button(
                 ui,
                 crate::icons::Icon::Zoom,
-                app.tool == Tool::Zoom,
+                app.tools.current == Tool::Zoom,
                 "Zoom Tool (Z)",
             )
             .clicked()

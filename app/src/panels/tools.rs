@@ -346,7 +346,7 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
                     .max_decimals(0),
             )
             .on_hover_text("Polygon / Star point count");
-            if app.tool == Tool::Star {
+            if app.tools.current == Tool::Star {
                 ui.label(RichText::new("★").small().color(p.text_dim));
                 ui.add(
                     egui::DragValue::new(&mut percent)
@@ -361,7 +361,7 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
     } else {
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new(if app.tool == Tool::Star {
+                RichText::new(if app.tools.current == Tool::Star {
                     "Points"
                 } else {
                     "Sides"
@@ -377,7 +377,7 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
             )
             .on_hover_text("Polygon / Star point count");
         });
-        if app.tool == Tool::Star {
+        if app.tools.current == Tool::Star {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Inner").small().color(p.text_dim));
                 ui.add(
@@ -448,8 +448,8 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     };
                     let group_index = flat_index;
                     flat_index += 1;
-                    let shown = group.displayed(app.tool);
-                    let active = group.contains(app.tool);
+                    let shown = group.displayed(app.tools.current);
+                    let active = group.contains(app.tools.current);
                     let flyout = group.members.len() > 1;
                     let (response, rect) =
                         palette_tool_button(ui, shown, active, flyout, compact);
@@ -490,7 +490,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                 }
             });
         }
-        if section.name == "VECTOR" && tool_has_vector_options(app.tool) {
+        if section.name == "VECTOR" && tool_has_vector_options(app.tools.current) {
             vector_options(ui, app, compact);
         }
         if section.name == "WEB" {
@@ -624,7 +624,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                     ui.label(RichText::new(group.name).small().strong().color(p.text_dim));
                     ui.separator();
                     for spec in group.members {
-                        let selected = app.tool == spec.tool;
+                        let selected = app.tools.current == spec.tool;
                         ui.horizontal(|ui| {
                             let (icon_rect, _) =
                                 ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());

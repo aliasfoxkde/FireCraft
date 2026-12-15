@@ -1217,7 +1217,9 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                             (icons::Icon::Sharpen, Tool::Sharpen, "Sharpen Tool"),
                             (icons::Icon::Dodge, Tool::Dodge, "Dodge / Burn Tool"),
                         ] {
-                            if crate::canvas::tool_button(ui, ic, app.tool == tool, tip).clicked() {
+                            if crate::canvas::tool_button(ui, ic, app.tools.current == tool, tip)
+                                .clicked()
+                            {
                                 app.set_tool(tool);
                             }
                         }

@@ -48,7 +48,7 @@ fn v1_audit_all_99_features_exercise_and_render_cleanly() {
         Tool::Gradient,
     ];
     for tool in all_tools {
-        harness.app.tool = tool;
+        harness.app.tools.current = tool;
         harness.frame(
             1280.0,
             800.0,
@@ -75,9 +75,12 @@ fn v1_audit_all_99_features_exercise_and_render_cleanly() {
             }],
         );
         if tool == Tool::Crop {
-            assert!(matches!(harness.app.tool, Tool::Crop | Tool::Select));
+            assert!(matches!(
+                harness.app.tools.current,
+                Tool::Crop | Tool::Select
+            ));
         } else {
-            assert_eq!(harness.app.tool, tool);
+            assert_eq!(harness.app.tools.current, tool);
         }
     }
 

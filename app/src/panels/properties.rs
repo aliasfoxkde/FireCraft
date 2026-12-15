@@ -489,7 +489,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     )
                                     .clicked()
                                 {
-                                    app.tool = Tool::Text;
+                                    app.tools.current = Tool::Text;
                                     app.focus_canvas = true;
                                     app.status = "Text tool active — click text on canvas to edit"
                                         .to_string();
@@ -1494,12 +1494,12 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 });
                 ui.separator();
                 if matches!(
-                    app.tool,
+                    app.tools.current,
                     Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp
                 ) {
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            let size_label = match app.tool {
+                            let size_label = match app.tools.current {
                                 Tool::Eraser => "Eraser Size:",
                                 Tool::Stamp => "Stamp Size:",
                                 _ => "Brush Size:",
@@ -1509,8 +1509,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::Slider::new(&mut app.brush.size, 1.0..=64.0).suffix(" px"),
                             );
                         });
-                        if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Stamp) {
-                            let feather = if app.tool == Tool::Eraser {
+                        if matches!(app.tools.current, Tool::Brush | Tool::Eraser | Tool::Stamp) {
+                            let feather = if app.tools.current == Tool::Eraser {
                                 &mut app.brush.eraser_feather
                             } else {
                                 &mut app.brush.feather
@@ -1531,7 +1531,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         }
-                        if app.tool == Tool::Brush {
+                        if app.tools.current == Tool::Brush {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("Opacity:").small().color(p.text_dim));
                                 ui.add(
@@ -1548,8 +1548,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         }
-                        if matches!(app.tool, Tool::Brush | Tool::Eraser) {
-                            let shape = if app.tool == Tool::Eraser {
+                        if matches!(app.tools.current, Tool::Brush | Tool::Eraser) {
+                            let shape = if app.tools.current == Tool::Eraser {
                                 &mut app.brush.eraser_shape
                             } else {
                                 &mut app.brush.shape
@@ -1564,7 +1564,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 );
                             });
                         }
-                        if app.tool == Tool::Stamp {
+                        if app.tools.current == Tool::Stamp {
                             let hint = if let Some(src) = app.tool_options.stamp_source {
                                 format!(
                                     "Source: ({:.0}, {:.0}) — Alt+Click to resample",
@@ -1735,7 +1735,7 @@ mod tests {
         crate::icons::install_phosphor_font(&ctx);
 
         for tool in [Tool::Brush, Tool::Pencil, Tool::Eraser] {
-            app.tool = tool;
+            app.tools.current = tool;
             assert!(!frame(&ctx, &mut app, Vec::new()).is_empty());
         }
 

@@ -339,7 +339,7 @@ pub(super) fn shortcuts_with_deferred_close(
             app.drag = None;
             app.inline_edit.text_edit_obj = None;
             app.canvas.alt_hand_pan = false;
-            if app.tool != Tool::Select {
+            if app.tools.current != Tool::Select {
                 app.status = "Pointer tool (Esc)".to_string();
             }
             app.set_tool(Tool::Select);
@@ -795,7 +795,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ZoomOut) => app.zoom_by(1.0 / constants::ZOOM_STEP),
         Some(Shortcut::ZoomTo(z)) => app.set_zoom(z),
         Some(Shortcut::Tool(t)) => {
-            let next = match (t, app.tool) {
+            let next = match (t, app.tools.current) {
                 (Tool::Rectangle, Tool::Rectangle) => Tool::RoundedRect,
                 (Tool::Rectangle, Tool::RoundedRect) => Tool::Ellipse,
                 (Tool::Rectangle, Tool::Ellipse) => Tool::Polygon,
@@ -810,7 +810,7 @@ pub(super) fn shortcuts_with_deferred_close(
                 _ => t,
             };
             app.set_tool(next);
-            app.status = format!("{} selected", app.tool.name());
+            app.status = format!("{} selected", app.tools.current.name());
         }
         Some(Shortcut::PreviousTool) => app.select_previous_tool(),
         Some(Shortcut::SwapColors) => std::mem::swap(&mut app.paint.fill, &mut app.paint.stroke),

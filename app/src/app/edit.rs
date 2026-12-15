@@ -1346,7 +1346,7 @@ mod tests {
             None,
         ));
         app.select_single(Some(bmp_idx));
-        app.tool = Tool::Marquee;
+        app.tools.current = Tool::Marquee;
 
         // Marquee select top-left 2x2 quadrant (0..20, 0..20) and cut it.
         app.on_pointer_down(Vec2::new(0.0, 0.0), Vec2::ZERO, false, false, false);
@@ -1377,7 +1377,7 @@ mod tests {
         }
 
         // Magic Wand on a blue pixel at (35, 35) selects the remaining blue L-shape and Delete clears it.
-        app.tool = Tool::Wand;
+        app.tools.current = Tool::Wand;
         app.on_pointer_down(Vec2::new(35.0, 35.0), Vec2::ZERO, false, false, false);
         let bsel = app.bitmap_selection.as_ref().expect("wand pixel selection");
         assert_eq!(bsel.mask.iter().filter(|&&b| b).count(), 12);

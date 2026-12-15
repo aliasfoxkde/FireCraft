@@ -237,7 +237,7 @@ fn selected_star_uses_a_seamless_fill_mesh_without_transform_box_in_shape_tool()
         None,
     )]);
     app.selection.selected = Some(0);
-    app.tool = Tool::Star;
+    app.tools.current = Tool::Star;
     let star = app.doc().page().layers[0].objects[0].clone();
     let ctx = egui::Context::default();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {

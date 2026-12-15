@@ -53,7 +53,7 @@ pub(super) fn begin(
     rulers_shown: bool,
 ) -> bool {
     if let Some(vertical) = ruler_zone(rect, pointer, rulers_shown) {
-        app.guide_drag = Some(GuideDrag {
+        app.canvas.guide_drag = Some(GuideDrag {
             vertical,
             pos: doc_pos(pointer, origin, zoom, vertical),
             existing: None,
@@ -82,7 +82,7 @@ pub(super) fn begin(
     } else {
         page.guides_h[index]
     };
-    app.guide_drag = Some(GuideDrag {
+    app.canvas.guide_drag = Some(GuideDrag {
         vertical,
         pos,
         existing: Some(index),
@@ -92,16 +92,16 @@ pub(super) fn begin(
 
 /// Moves the draft with the pointer.
 pub(super) fn update(app: &mut FireCraft, pointer: Pos2, origin: Vec2, zoom: f32) {
-    if let Some(mut draft) = app.guide_drag {
+    if let Some(mut draft) = app.canvas.guide_drag {
         draft.pos = doc_pos(pointer, origin, zoom, draft.vertical);
-        app.guide_drag = Some(draft);
+        app.canvas.guide_drag = Some(draft);
     }
 }
 
 /// Commits the draft on release. Dropping a guide back on a ruler deletes it;
 /// releasing a new guide on a ruler creates nothing.
 pub(super) fn finish(app: &mut FireCraft, pointer: Pos2, rect: Rect, rulers_shown: bool) {
-    let Some(draft) = app.guide_drag.take() else {
+    let Some(draft) = app.canvas.guide_drag.take() else {
         return;
     };
     let over_ruler = ruler_zone(rect, pointer, rulers_shown).is_some();
@@ -143,7 +143,7 @@ pub(super) fn finish(app: &mut FireCraft, pointer: Pos2, rect: Rect, rulers_show
 
 /// Paints the draft guide while it is dragged.
 pub(super) fn draw(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
-    let Some(draft) = app.guide_drag else {
+    let Some(draft) = app.canvas.guide_drag else {
         return;
     };
     let stroke = Stroke::new(1.0, app.palette.guide);
@@ -200,7 +200,7 @@ mod tests {
         assert!(begin(&mut app, pos2(300.0, 10.0), RECT, ORIGIN, 1.0, true));
         finish(&mut app, pos2(300.0, 10.0), RECT, true);
         assert!(app.doc().page().guides_v.is_empty());
-        assert!(app.guide_drag.is_none());
+        assert!(app.canvas.guide_drag.is_none());
     }
 
     #[test]
@@ -237,7 +237,7 @@ mod tests {
             1.0,
             true
         ));
-        assert!(app.guide_drag.is_none());
+        assert!(app.canvas.guide_drag.is_none());
         assert!(!begin(
             &mut app,
             pos2(300.0, 10.0),
@@ -246,6 +246,6 @@ mod tests {
             1.0,
             false
         ));
-        assert!(app.guide_drag.is_none());
+        assert!(app.canvas.guide_drag.is_none());
     }
 }

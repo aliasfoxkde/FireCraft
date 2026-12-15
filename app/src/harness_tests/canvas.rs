@@ -23,7 +23,7 @@ fn canvas_pen_clicks_snap_anchors_and_close_one_path() {
     harness.app.set_tool(crate::app::Tool::Path);
     harness.app.canvas.snap_to_grid = true;
     harness.app.canvas.snap_to_guides = false;
-    harness.app.grid_size = 10.0;
+    harness.app.canvas.grid_size = 10.0;
     let objects_before = harness.app.doc().total_objects_on_page();
 
     for point in [

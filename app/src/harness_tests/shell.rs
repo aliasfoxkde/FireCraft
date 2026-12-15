@@ -57,13 +57,13 @@ fn shift_q_dispatches_previous_tool_toggle_end_to_end() {
             shift_q.clone(),
         ],
     );
-    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+    assert_eq!(harness.app.tools.current, crate::app::Tool::Select);
     harness.frame(
         1360.0,
         860.0,
         vec![egui::Event::ModifiersChanged(Modifiers::SHIFT), shift_q],
     );
-    assert_eq!(harness.app.tool, crate::app::Tool::Path);
+    assert_eq!(harness.app.tools.current, crate::app::Tool::Path);
 }
 
 // ---- 16.2 snapshot states: each workspace shell state must paint and
@@ -222,7 +222,7 @@ fn shortcut_dispatch_uses_modifiers_from_the_key_event() {
         "Ctrl+Z from the key event should execute Undo"
     );
     assert_eq!(
-        harness.app.tool,
+        harness.app.tools.current,
         crate::app::Tool::Subselect,
         "Ctrl+Z must not fall through to the unmodified Z tool shortcut"
     );

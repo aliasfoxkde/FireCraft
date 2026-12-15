@@ -787,7 +787,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "OK") {
                         app.set_theme(app.prefs_draft_theme);
-                        app.grid_size = app.prefs_draft_grid.clamp(4.0, 256.0);
+                        app.canvas.grid_size = app.prefs_draft_grid.clamp(4.0, 256.0);
                         app.canvas.snap_to_grid = app.prefs_draft_snap_grid;
                         app.canvas.snap_to_guides = app.prefs_draft_snap_guides;
                         app.canvas.snap_to_objects = app.prefs_draft_snap_objects;

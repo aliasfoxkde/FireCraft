@@ -430,6 +430,9 @@ pub struct CanvasView {
     pub pending_fit: bool,
     pub viewport_preset_initialized: bool,
     pub last_viewport_size: Option<Vec2>,
+    /// The guide being dragged out of a ruler or moved on the canvas, if any.
+    pub guide_drag: Option<crate::app::GuideDrag>,
+    pub grid_size: f32,
 }
 
 impl CanvasView {
@@ -460,6 +463,24 @@ impl CanvasView {
             pending_fit: true,
             viewport_preset_initialized: false,
             last_viewport_size: None,
+            guide_drag: None,
+            grid_size: 20.0,
+        }
+    }
+}
+
+/// The active tool and the last distinct one (for Previous Tool).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ToolState {
+    pub current: crate::app::Tool,
+    pub previous: Option<crate::app::Tool>,
+}
+
+impl Default for ToolState {
+    fn default() -> Self {
+        Self {
+            current: crate::app::Tool::Select,
+            previous: None,
         }
     }
 }

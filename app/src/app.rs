@@ -537,9 +537,8 @@ pub struct FireCraft {
     pub show_custom_theme_dialog: bool,
     /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
     pub clipboard_prefill: Option<(f32, f32)>,
-    pub tool: Tool,
-    /// The last distinct tool selected, used by the Previous Tool shortcut.
-    pub previous_tool: Option<Tool>,
+    /// The active tool and the last distinct one (see [`crate::state`]).
+    pub tools: crate::state::ToolState,
     /// Active fill/stroke colors and swatches (see [`crate::state`]).
     pub paint: crate::state::PaintState,
     /// The canvas viewport (see [`crate::state`]).
@@ -609,13 +608,10 @@ pub struct FireCraft {
     pub inspector: crate::state::InspectorState,
     /// Inline text-entry targets (see [`crate::state`]).
     pub inline_edit: crate::state::InlineEditState,
-    /// The guide being dragged out of a ruler or moved on the canvas, if any.
-    pub guide_drag: Option<GuideDrag>,
     pub font_catalog: crate::fonts::FontCatalog,
     pub cursor_doc_pos: Option<Vec2>,
     /// Brush and eraser settings (see [`crate::state`]).
     pub brush: crate::state::BrushState,
-    pub grid_size: f32,
     pub show_new_dialog: bool,
     pub show_canvas_size_dialog: bool,
     pub show_image_size_dialog: bool,
@@ -689,8 +685,7 @@ impl FireCraft {
             palette,
             show_custom_theme_dialog: false,
             clipboard_prefill: None,
-            tool: Tool::Select,
-            previous_tool: None,
+            tools: crate::state::ToolState::default(),
             paint: crate::state::PaintState::default(),
             canvas: crate::state::CanvasView::new(screenshot_path),
             selection: crate::state::SelectionState::default(),
@@ -748,7 +743,6 @@ impl FireCraft {
             animation: crate::state::AnimationState::default(),
             inspector: crate::state::InspectorState::default(),
             inline_edit: crate::state::InlineEditState::default(),
-            guide_drag: None,
             font_catalog: {
                 let mut fc = crate::fonts::FontCatalog::new();
                 fc.discover_system_fonts();
@@ -756,7 +750,6 @@ impl FireCraft {
             },
             cursor_doc_pos: None,
             brush: crate::state::BrushState::default(),
-            grid_size: 20.0,
             show_new_dialog: false,
             show_canvas_size_dialog: false,
             show_image_size_dialog: false,
@@ -2586,24 +2579,24 @@ impl FireCraft {
     /// Switch tools through one seam so leaving the Pen commits its in-progress contour
     /// instead of leaving stray preview nodes on the canvas.
     pub fn set_tool(&mut self, tool: Tool) {
-        if tool != self.tool {
-            self.previous_tool = Some(self.tool);
+        if tool != self.tools.current {
+            self.tools.previous = Some(self.tools.current);
         }
         if tool != Tool::Path && !self.tool_options.pen_nodes.is_empty() {
             self.finish_pen_path(false);
         }
-        self.tool = tool;
+        self.tools.current = tool;
     }
 
     /// Toggle between the current tool and the last distinct tool selected.
     pub fn select_previous_tool(&mut self) {
-        if let Some(previous) = self.previous_tool
-            && previous != self.tool
+        if let Some(previous) = self.tools.previous
+            && previous != self.tools.current
         {
-            let current = self.tool;
+            let current = self.tools.current;
             self.set_tool(previous);
-            self.previous_tool = Some(current);
-            self.status = format!("{} selected", self.tool.name());
+            self.tools.previous = Some(current);
+            self.status = format!("{} selected", self.tools.current.name());
         }
     }
 
@@ -2780,8 +2773,8 @@ impl FireCraft {
             }
             p = Vec2::new(snap_x, snap_y);
         }
-        if self.canvas.snap_to_grid && self.grid_size >= 2.0 {
-            let g = self.grid_size;
+        if self.canvas.snap_to_grid && self.canvas.grid_size >= 2.0 {
+            let g = self.canvas.grid_size;
             Vec2::new((p.x / g).round() * g, (p.y / g).round() * g)
         } else {
             p
@@ -2799,14 +2792,14 @@ impl FireCraft {
         // Freehand samples must retain pointer precision; guide/grid snapping belongs to placed
         // geometry and would make brush and eraser dabs jump to nearby guides.
         let doc_pos = if matches!(
-            self.tool,
+            self.tools.current,
             Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
         ) {
             raw_doc_pos
         } else {
             self.snap_pos(raw_doc_pos)
         };
-        match self.tool {
+        match self.tools.current {
             Tool::Hand => {
                 self.drag = Some(Drag {
                     kind: DragKind::Pan,
@@ -2828,7 +2821,7 @@ impl FireCraft {
                 self.fit_in_window();
             }
             Tool::Select | Tool::Subselect | Tool::Scale => {
-                if self.tool == Tool::Select
+                if self.tools.current == Tool::Select
                     && let Some(handle) = canvas::hit_test_gradient_handle(self, raw_doc_pos)
                 {
                     self.push_undo("Edit Gradient Direction");
@@ -2845,7 +2838,7 @@ impl FireCraft {
                     });
                     return;
                 }
-                if self.tool == Tool::Subselect
+                if self.tools.current == Tool::Subselect
                     && let Some((node_idx, incoming)) =
                         canvas::hit_test_path_control_handle(self, raw_doc_pos)
                 {
@@ -2861,7 +2854,7 @@ impl FireCraft {
                     });
                     return;
                 }
-                if self.tool == Tool::Subselect
+                if self.tools.current == Tool::Subselect
                     && let Some(obj) = self.selected_object()
                 {
                     let pts: Option<Vec<Vec2>> = match &obj.kind {
@@ -3247,7 +3240,7 @@ impl FireCraft {
                 }
             }
             Tool::Brush | Tool::Pencil => {
-                let is_pencil = self.tool == Tool::Pencil;
+                let is_pencil = self.tools.current == Tool::Pencil;
                 self.push_undo(if is_pencil { "Pencil" } else { "Brush Stroke" });
                 self.ensure_bitmap_target_at(doc_pos);
                 self.paint_brush_at_with_feather(doc_pos, is_pencil.then_some(0.0));
@@ -3310,7 +3303,7 @@ impl FireCraft {
                 }
             }
             Tool::Blur | Tool::Sharpen | Tool::Dodge | Tool::Burn => {
-                self.run_bitmap_filter(self.tool);
+                self.run_bitmap_filter(self.tools.current);
             }
         }
     }
@@ -3843,7 +3836,7 @@ impl FireCraft {
 
     pub fn on_pointer_drag(&mut self, raw_doc_pos: Vec2, shift: bool) {
         let doc_pos = if matches!(
-            self.tool,
+            self.tools.current,
             Tool::Brush | Tool::Pencil | Tool::Eraser | Tool::Stamp | Tool::Freeform | Tool::Lasso
         ) {
             raw_doc_pos
@@ -4133,15 +4126,15 @@ impl FireCraft {
                 if (doc_pos - drag.path.last().copied().unwrap_or(doc_pos)).length() > 2.0 {
                     let previous = drag.path.last().copied().unwrap_or(doc_pos);
                     drag.path.push(doc_pos);
-                    if self.tool == Tool::Eraser {
+                    if self.tools.current == Tool::Eraser {
                         self.erase_segment(previous, doc_pos);
-                    } else if matches!(self.tool, Tool::Brush | Tool::Pencil) {
+                    } else if matches!(self.tools.current, Tool::Brush | Tool::Pencil) {
                         self.paint_brush_segment_with_feather(
                             previous,
                             doc_pos,
-                            (self.tool == Tool::Pencil).then_some(0.0),
+                            (self.tools.current == Tool::Pencil).then_some(0.0),
                         );
-                    } else if self.tool == Tool::Stamp
+                    } else if self.tools.current == Tool::Stamp
                         && let Some(offset) = self.tool_options.stamp_offset
                     {
                         self.stamp_segment(previous, doc_pos, offset);
@@ -4215,14 +4208,17 @@ impl FireCraft {
             DragKind::Marquee => {
                 let lo = drag.start.min(doc_pos);
                 let hi = drag.start.max(doc_pos);
-                if self.tool == Tool::Crop && (hi.x - lo.x) >= 16.0 && (hi.y - lo.y) >= 16.0 {
+                if self.tools.current == Tool::Crop
+                    && (hi.x - lo.x) >= 16.0
+                    && (hi.y - lo.y) >= 16.0
+                {
                     self.crop_canvas_to_rect(lo, hi);
                     return;
                 }
                 let is_box = (hi.x - lo.x) > 4.0 || (hi.y - lo.y) > 4.0;
-                let oval = self.tool == Tool::OvalMarquee;
+                let oval = self.tools.current == Tool::OvalMarquee;
                 if is_box
-                    && matches!(self.tool, Tool::Marquee | Tool::OvalMarquee)
+                    && matches!(self.tools.current, Tool::Marquee | Tool::OvalMarquee)
                     && self.try_select_bitmap_marquee(lo, hi, oval, shift)
                 {
                     return;
@@ -4272,7 +4268,7 @@ impl FireCraft {
                 self.set_picked_selection(&picked, shift);
                 let total = self.selection.set.len() + self.selection.extra_layers.len();
                 self.status = if total > 0 {
-                    format!("{} selected {} object(s)", self.tool.name(), total)
+                    format!("{} selected {} object(s)", self.tools.current.name(), total)
                 } else {
                     "Nothing selected".to_string()
                 };
@@ -4284,7 +4280,7 @@ impl FireCraft {
                     return;
                 }
                 self.push_undo("Draw");
-                let kind = match self.tool {
+                let kind = match self.tools.current {
                     Tool::Rectangle => Shape::Rect {
                         min: lo,
                         max: hi,
@@ -4326,14 +4322,14 @@ impl FireCraft {
                             min: lo,
                             max: hi,
                             url: String::new(),
-                            alt: if self.tool == Tool::Hotspot {
+                            alt: if self.tools.current == Tool::Hotspot {
                                 "Hotspot".to_string()
                             } else {
                                 "Web Slice".to_string()
                             },
                             target: "_self".to_string(),
                             format: "PNG32".to_string(),
-                            is_hotspot: self.tool == Tool::Hotspot,
+                            is_hotspot: self.tools.current == Tool::Hotspot,
                             hotspot_shape: HotspotShape::Rectangle,
                             behaviors: Vec::new(),
                         }
@@ -4347,7 +4343,7 @@ impl FireCraft {
                     },
                     _ => return,
                 };
-                let (fill, stroke) = match self.tool {
+                let (fill, stroke) = match self.tools.current {
                     Tool::Line => (None, Some(self.paint.stroke)),
                     Tool::Slice | Tool::Hotspot | Tool::Gradient => (None, None),
                     _ => (Some(self.paint.fill), Some(self.paint.stroke)),
@@ -4355,16 +4351,16 @@ impl FireCraft {
                 let obj = Obj::new(kind, fill, stroke);
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
-                self.status = format!("{} created", self.tool.name());
+                self.status = format!("{} created", self.tools.current.name());
             }
             DragKind::Paint
                 if drag.path.len() >= 2
                     && !matches!(
-                        self.tool,
+                        self.tools.current,
                         Tool::Eraser | Tool::Brush | Tool::Pencil | Tool::Stamp
                     ) =>
             {
-                let (stroke, width) = if self.tool == Tool::Freeform {
+                let (stroke, width) = if self.tools.current == Tool::Freeform {
                     (self.paint.stroke, 1.0)
                 } else {
                     (self.paint.fill, self.brush.size.max(1.0))
@@ -4382,7 +4378,7 @@ impl FireCraft {
                 obj.width = width;
                 let index = self.push_object(obj);
                 self.selection.selected = Some(index);
-                self.status = if self.tool == Tool::Freeform {
+                self.status = if self.tools.current == Tool::Freeform {
                     "Freeform vector path created".to_string()
                 } else {
                     "Brush stroke added".to_string()
@@ -4756,7 +4752,7 @@ impl FireCraft {
 
     pub fn open_preferences_dialog(&mut self) {
         self.prefs_draft_theme = self.theme_mode;
-        self.prefs_draft_grid = self.grid_size;
+        self.prefs_draft_grid = self.canvas.grid_size;
         self.prefs_draft_snap_grid = self.canvas.snap_to_grid;
         self.prefs_draft_snap_guides = self.canvas.snap_to_guides;
         self.prefs_draft_snap_objects = self.canvas.snap_to_objects;

@@ -1924,7 +1924,7 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
         ui.label(RichText::new(app.status.as_str()).small());
         ui.separator();
         ui.label(
-            RichText::new(format!("Tool: {}", app.tool.name()))
+            RichText::new(format!("Tool: {}", app.tools.current.name()))
                 .small()
                 .color(app.palette.text_dim),
         );

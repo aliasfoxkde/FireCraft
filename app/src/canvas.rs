@@ -161,7 +161,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 grid_clip,
                 origin,
                 zoom,
-                app.grid_size,
+                app.canvas.grid_size,
                 app.palette.stroke,
             );
         }
@@ -275,7 +275,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let canvas_pointer_active =
         canvas_resp.hovered() || app.drag.is_some() || (pressed && press_origin_over_canvas);
     let pen_handle_drag_active =
-        app.tool == Tool::Path && app.tool_options.pen_drag_anchor.is_some();
+        app.tools.current == Tool::Path && app.tool_options.pen_drag_anchor.is_some();
     let over_floating_window = (floating_rects.iter().any(|r| r.contains(pointer_pos))
         || pointer_above_canvas)
         && app.drag.is_none()
@@ -292,7 +292,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     if guides_editable && pressed {
         guide_drag::begin(app, pointer_pos, rect, origin, zoom, app.canvas.show_rulers);
     }
-    if app.guide_drag.is_some() {
+    if app.canvas.guide_drag.is_some() {
         if down {
             guide_drag::update(app, pointer_pos, origin, zoom);
         }
@@ -300,9 +300,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             guide_drag::finish(app, pointer_pos, rect, app.canvas.show_rulers);
         }
     }
-    let guide_gesture = app.guide_drag.is_some();
+    let guide_gesture = app.canvas.guide_drag.is_some();
     if let Some(vertical) = guide_drag::ruler_zone(rect, pointer_pos, app.canvas.show_rulers)
-        && app.guide_drag.is_none()
+        && app.canvas.guide_drag.is_none()
     {
         ui.ctx().set_cursor_icon(if vertical {
             egui::CursorIcon::ResizeColumn
@@ -326,7 +326,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     // resize never happened.
     if released && app.drag.is_some() && !over_canvas {
         let pos = app.drag.as_ref().map(|d| d.current).unwrap_or_default();
-        if app.tool == Tool::Path {
+        if app.tools.current == Tool::Path {
             app.pen_end_active_handle_drag();
         } else {
             app.on_pointer_up(pos, shift);
@@ -376,17 +376,17 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         app.cursor_doc_pos = Some(doc_pos);
 
         let hand_mode_active =
-            app.tool == Tool::Hand || middle_down || space_down || app.canvas.alt_hand_pan;
+            app.tools.current == Tool::Hand || middle_down || space_down || app.canvas.alt_hand_pan;
         if hand_mode_active {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        } else if app.tool == Tool::Path {
+        } else if app.tools.current == Tool::Path {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         }
 
         // Direct 2D Hand panning via Middle-Mouse drag, Space+drag, Hand Tool drag, or Alt+Scroll Hand mode
         if (middle_down
             || (space_down && down)
-            || (app.tool == Tool::Hand && down)
+            || (app.tools.current == Tool::Hand && down)
             || app.canvas.alt_hand_pan)
             && pointer_delta.length_sq() > 0.01
         {
@@ -397,7 +397,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 app.context_menu_pos = None;
                 if app.inline_edit.text_edit_obj.is_some() {
                     app.inline_edit.text_edit_obj = None;
-                } else if app.tool == Tool::Path {
+                } else if app.tools.current == Tool::Path {
                     // Pen anchors are placed on press. Dragging from the anchor pulls a
                     // symmetric Bézier handle; a double-click commits the open contour.
                     if canvas_resp.double_clicked() {
@@ -428,7 +428,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 app.inline_edit.text_edit_obj = Some(oi);
             }
             if secondary_clicked || canvas_resp.secondary_clicked() {
-                if app.tool == Tool::Path && !app.tool_options.pen_nodes.is_empty() {
+                if app.tools.current == Tool::Path && !app.tool_options.pen_nodes.is_empty() {
                     app.finish_pen_path(false);
                 } else {
                     // CS6 context-menu pick: right-click selects hit object or clears selection on empty canvas.
@@ -447,14 +447,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 app.cancel_active_gesture();
             }
             if down && dragged {
-                if app.tool == Tool::Path {
+                if app.tools.current == Tool::Path {
                     app.pen_update_active_handle(doc_pos);
                 } else {
                     app.on_pointer_drag(doc_pos, shift);
                 }
             }
             if released {
-                if app.tool == Tool::Path {
+                if app.tools.current == Tool::Path {
                     app.pen_end_active_handle_drag();
                 } else {
                     app.on_pointer_up(doc_pos, shift);
@@ -582,7 +582,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 let a = (origin + drag.start * zoom).to_pos2();
                 let b = (origin + drag.current * zoom).to_pos2();
                 let sel = Rect::from_min_max(a.min(b), a.max(b));
-                if app.tool == Tool::OvalMarquee {
+                if app.tools.current == Tool::OvalMarquee {
                     painter.add(egui::Shape::ellipse_filled(
                         sel.center(),
                         sel.size() * 0.5,
@@ -625,9 +625,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 let a = (origin + drag.start * zoom).to_pos2();
                 let b = (origin + drag.current * zoom).to_pos2();
                 let sel = Rect::from_min_max(a.min(b), a.max(b));
-                match app.tool {
+                match app.tools.current {
                     Tool::Rectangle | Tool::RoundedRect | Tool::Gradient => {
-                        let cr = if app.tool == Tool::RoundedRect {
+                        let cr = if app.tools.current == Tool::RoundedRect {
                             12.0 * zoom
                         } else {
                             0.0
@@ -652,7 +652,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     Tool::Polygon | Tool::Star => {
                         let center = (drag.start + drag.current) * 0.5;
                         let radius = ((drag.current - drag.start).length() * 0.5).max(2.0);
-                        let inner = if app.tool == Tool::Star {
+                        let inner = if app.tools.current == Tool::Star {
                             app.tool_options.star_ratio
                         } else {
                             1.0
@@ -673,7 +673,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ));
                     }
                     Tool::Slice | Tool::Hotspot => {
-                        let (col, border) = if app.tool == Tool::Slice {
+                        let (col, border) = if app.tools.current == Tool::Slice {
                             (app.palette.slice_overlay, Color32::from_rgb(0, 230, 120))
                         } else {
                             (app.palette.hotspot_overlay, Color32::from_rgb(0, 195, 255))
@@ -695,7 +695,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .iter()
                     .map(|p| to_screen(origin, zoom, *p))
                     .collect();
-                if app.tool == Tool::Eraser {
+                if app.tools.current == Tool::Eraser {
                     let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
                     painter.add(egui::Shape::line(
                         pts,
@@ -723,7 +723,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 } else {
-                    let preview_color = if app.tool == Tool::Brush {
+                    let preview_color = if app.tools.current == Tool::Brush {
                         app.paint
                             .fill
                             .gamma_multiply(app.brush.opacity.clamp(0.05, 1.0))
@@ -749,7 +749,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     // In-progress Pen contour: placed anchors, rubber-band segment to the pointer, and a
     // highlighted first anchor that closes the path when clicked.
-    if app.tool == Tool::Path && !app.tool_options.pen_nodes.is_empty() {
+    if app.tools.current == Tool::Path && !app.tool_options.pen_nodes.is_empty() {
         let preview_points = pen_preview_points(
             &app.tool_options.pen_nodes,
             &app.tool_options.pen_handles,
@@ -3061,7 +3061,7 @@ fn draw_obj(
 
     // Selection handles (8-point resize box for every selected object in `selected_set`)
     if !preview_mode
-        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+        && matches!(app.tools.current, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selection.layer == layer_index && app.is_selected(obj_index))
             || app
                 .selection
@@ -3107,7 +3107,7 @@ fn draw_obj(
 
     // Subselection tool: contour-hugging selection outline + draggable path/line anchor points
     if !preview_mode
-        && app.tool == Tool::Subselect
+        && app.tools.current == Tool::Subselect
         && ((app.selection.layer == layer_index && app.is_selected(obj_index))
             || app
                 .selection

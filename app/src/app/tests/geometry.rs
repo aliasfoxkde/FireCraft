@@ -182,7 +182,7 @@ fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
     ));
     let obj_idx = page.layers[0].objects.len() - 1;
     app.select_single(Some(obj_idx));
-    app.tool = Tool::Select;
+    app.tools.current = Tool::Select;
 
     // Drag from (120, 150) to (196, 152): within 8px of canvas center (200, 150).
     app.on_pointer_down(Vec2::new(120.0, 150.0), Vec2::ZERO, false, false, false);

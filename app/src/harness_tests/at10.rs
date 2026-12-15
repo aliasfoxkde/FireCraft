@@ -2739,7 +2739,7 @@ fn at10_tool_shortcuts_switch_tools() {
     ] {
         harness.frame(W, H, vec![key_event(key, true, Modifiers::NONE)]);
         harness.frame(W, H, vec![key_event(key, false, Modifiers::NONE)]);
-        assert_eq!(harness.app.tool, tool, "{key:?} selects {tool:?}");
+        assert_eq!(harness.app.tools.current, tool, "{key:?} selects {tool:?}");
     }
 }
 

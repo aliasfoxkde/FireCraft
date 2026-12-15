@@ -30,7 +30,7 @@ fn lasso_and_wand_selection_tools() {
         ));
 
     // Lasso around first rectangle only
-    app.tool = Tool::Lasso;
+    app.tools.current = Tool::Lasso;
     app.on_pointer_down(Vec2::new(80.0, 80.0), Vec2::ZERO, false, false, false);
     app.on_pointer_drag(Vec2::new(180.0, 80.0), false);
     app.on_pointer_drag(Vec2::new(180.0, 180.0), false);
@@ -39,7 +39,7 @@ fn lasso_and_wand_selection_tools() {
     assert_eq!(app.selection.set, vec![0]);
 
     // Magic Wand clicks first rectangle and selects both color-matched rectangles
-    app.tool = Tool::Wand;
+    app.tools.current = Tool::Wand;
     app.on_pointer_down(Vec2::new(120.0, 120.0), Vec2::ZERO, false, false, false);
     assert_eq!(app.selection.set, vec![0, 1]);
 }

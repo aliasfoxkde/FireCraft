@@ -109,6 +109,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   field. 120 fields remain.
 - 2026-12-15: `CanvasView` (25 fields) extracted; `FireCraft.canvas` is the facade
   field. `status` stays on `FireCraft` as cross-cutting feedback. 95 fields remain.
+- 2026-12-15: `ToolState` (2 fields) extracted; `guide_drag` and `grid_size` moved
+  into `CanvasView`, which finishes the Tools group. 93 fields remain.
 
 ## Extraction order
 

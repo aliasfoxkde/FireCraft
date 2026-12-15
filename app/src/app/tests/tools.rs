@@ -3,20 +3,20 @@ use super::*;
 #[test]
 fn previous_tool_shortcut_toggles_between_distinct_tools() {
     let mut app = FireCraft::new(None);
-    assert_eq!(app.previous_tool, None);
+    assert_eq!(app.tools.previous, None);
 
     app.set_tool(Tool::Path);
-    assert_eq!(app.previous_tool, Some(Tool::Select));
+    assert_eq!(app.tools.previous, Some(Tool::Select));
     app.select_previous_tool();
-    assert_eq!(app.tool, Tool::Select);
-    assert_eq!(app.previous_tool, Some(Tool::Path));
+    assert_eq!(app.tools.current, Tool::Select);
+    assert_eq!(app.tools.previous, Some(Tool::Path));
     app.select_previous_tool();
-    assert_eq!(app.tool, Tool::Path);
-    assert_eq!(app.previous_tool, Some(Tool::Select));
+    assert_eq!(app.tools.current, Tool::Path);
+    assert_eq!(app.tools.previous, Some(Tool::Select));
 
     // Selecting the active tool must not erase the remembered tool.
     app.set_tool(Tool::Path);
-    assert_eq!(app.previous_tool, Some(Tool::Select));
+    assert_eq!(app.tools.previous, Some(Tool::Select));
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn mirror_tool_flips_raster_and_vector_objects() {
         None,
     ));
     app.select_single(Some(bmp_idx));
-    app.tool = Tool::Mirror;
+    app.tools.current = Tool::Mirror;
 
     // Click without shift => horizontal flip (columns swap).
     app.on_pointer_down(Vec2::new(40.0, 40.0), Vec2::ZERO, false, false, false);

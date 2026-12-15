@@ -26,7 +26,7 @@ fn pen_anchors_snap_to_grid_and_guides() {
     app.set_tool(Tool::Path);
     app.canvas.snap_to_guides = false;
     app.canvas.snap_to_grid = true;
-    app.grid_size = 10.0;
+    app.canvas.grid_size = 10.0;
     app.pen_add_node(Vec2::new(12.0, 13.0));
     assert_eq!(app.tool_options.pen_nodes, vec![Vec2::new(10.0, 10.0)]);
 

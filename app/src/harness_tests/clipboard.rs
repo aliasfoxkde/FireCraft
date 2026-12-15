@@ -307,7 +307,7 @@ fn floating_canvas_pointer_edit_updates_its_document() {
     harness.app.tabs.sessions = vec![crate::session::DocumentSession::new(id1, floating_doc)];
     harness.app.tabs.active_session = 0;
     harness.app.tabs.floating_doc_tabs = vec![0];
-    harness.app.tool = crate::app::Tool::Rectangle;
+    harness.app.tools.current = crate::app::Tool::Rectangle;
     let before = harness.app.tabs.sessions[0].doc.total_objects_on_page();
     let start = Pos2::new(320.0, 220.0);
     let end = Pos2::new(480.0, 340.0);
@@ -361,7 +361,7 @@ fn embedded_floating_canvas_keeps_an_editable_canvas_in_the_workspace() {
         .rect();
 
     let before = floated.app.tabs.sessions[0].doc.total_objects_on_page();
-    floated.app.tool = crate::app::Tool::Rectangle;
+    floated.app.tools.current = crate::app::Tool::Rectangle;
     let start = window_rect.center() - Vec2::new(60.0, 30.0);
     let end = window_rect.center() + Vec2::new(60.0, 30.0);
     floated.frame(
