@@ -272,9 +272,75 @@ impl FireCraft {
                 (Some(start), Some(end)) => Some(GradientFill::new(start, end)),
                 _ => None,
             };
+            obj.style_name = Some(preset.name.clone());
         }
         self.with_selection_mut(|obj| apply_to_obj(obj, &preset_clone, true));
         self.status = format!("Applied style: {name}");
+    }
+
+    pub fn clear_selected_style(&mut self) {
+        if self.selected.is_none() && self.selected_set.is_empty() {
+            return;
+        }
+        self.push_undo("Clear Style");
+        self.with_selection_mut(|obj| {
+            obj.style_name = None;
+            obj.effects.clear();
+            obj.gradient = None;
+            obj.fill_texture = crate::doc::FillTexture::None;
+            obj.fill_texture_amount = 0.0;
+        });
+        self.status = "Cleared style (No Style)".to_string();
+    }
+
+    pub fn set_selected_fill_edge(&mut self, edge: crate::doc::FillEdge, feather: f32) {
+        let clamped = feather.clamp(0.0, 100.0);
+        self.with_selection_mut(|obj| {
+            obj.fill_edge = edge;
+            obj.fill_feather = if edge == crate::doc::FillEdge::Feather {
+                clamped
+            } else {
+                0.0
+            };
+        });
+    }
+
+    pub fn set_selected_fill_texture(
+        &mut self,
+        texture: crate::doc::FillTexture,
+        amount: f32,
+        transparent: bool,
+    ) {
+        let clamped = amount.clamp(0.0, 100.0);
+        self.with_selection_mut(|obj| {
+            obj.fill_texture = texture;
+            obj.fill_texture_amount = clamped;
+            obj.fill_texture_transparent = transparent;
+        });
+    }
+
+    pub fn set_selected_stroke_position(&mut self, pos: crate::doc::StrokePosition) {
+        self.push_undo("Stroke Position");
+        self.with_selection_mut(|obj| {
+            obj.stroke_position = pos;
+        });
+    }
+
+    pub fn set_selected_stroke_style(&mut self, style: crate::doc::StrokeStyle) {
+        self.push_undo("Stroke Style");
+        self.with_selection_mut(|obj| {
+            obj.stroke_style = style;
+            if style == crate::doc::StrokeStyle::PixelSoft && obj.width <= 0.0 {
+                obj.width = 1.0;
+            }
+        });
+    }
+
+    pub fn set_selected_stroke_edge(&mut self, edge: f32) {
+        let clamped = edge.clamp(0.0, 100.0);
+        self.with_selection_mut(|obj| {
+            obj.stroke_edge = clamped;
+        });
     }
 
     /// Parses an array of style presets from JSON and appends them to the
@@ -469,7 +535,7 @@ impl FireCraft {
         }
     }
 
-    fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
+    pub(super) fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
         match &obj.kind {
             Shape::Path {
                 points, handles, ..
@@ -677,7 +743,18 @@ impl FireCraft {
         }
 
         let mut failure: Option<String> = None;
-        if op == "join" {
+        let all_closed_shapes = indices.iter().all(|&idx| {
+            matches!(
+                objs[idx].kind,
+                Shape::Rect { .. }
+                    | Shape::Ellipse { .. }
+                    | Shape::Polygon { .. }
+                    | Shape::Gradient { .. }
+                    | Shape::Path { closed: true, .. }
+                    | Shape::Group { .. }
+            )
+        });
+        if op == "join" && !all_closed_shapes {
             let (mut joined, mut joined_handles) = Self::join_contours_with_handles(
                 indices
                     .iter()
@@ -707,34 +784,74 @@ impl FireCraft {
                         vec![]
                     },
                 };
+                objs[first_idx].path_holes.clear();
+                objs[first_idx].smart_shape = None;
                 for &other_idx in indices[1..].iter().rev() {
                     objs.remove(other_idx);
                 }
             }
         } else {
-            let mut acc_pts = Self::obj_to_polygon_points(&objs[first_idx]);
-            for &other_idx in &indices[1..] {
-                let other_pts = Self::obj_to_polygon_points(&objs[other_idx]);
-                match polygon_boolean(&acc_pts, &other_pts, op) {
-                    Some(result) if result.len() >= 3 => acc_pts = result,
-                    Some(_) => {
-                        failure = Some(format!("{op} produced an empty path"));
-                        break;
-                    }
-                    None => {
+            let mut acc_mp = Self::obj_to_geo_multipolygon(&objs[first_idx]);
+            if acc_mp.0.is_empty() {
+                failure = Some(format!("{op} needs two closed, non-degenerate paths"));
+            } else {
+                for &other_idx in &indices[1..] {
+                    let other_mp = Self::obj_to_geo_multipolygon(&objs[other_idx]);
+                    if other_mp.0.is_empty() {
                         failure = Some(format!("{op} needs two closed, non-degenerate paths"));
                         break;
                     }
+                    let next = apply_geo_boolean(&acc_mp, &other_mp, op);
+                    if next.0.is_empty() {
+                        failure = Some(format!("{op} produced an empty path"));
+                        break;
+                    }
+                    acc_mp = next;
                 }
             }
             if failure.is_none() {
-                objs[first_idx].kind = Shape::Path {
-                    points: acc_pts,
-                    closed: true,
-                    handles: vec![],
-                };
-                for &other_idx in indices[1..].iter().rev() {
-                    objs.remove(other_idx);
+                let regions = multipolygon_to_regions(&acc_mp);
+                match regions.len() {
+                    0 => {
+                        failure = Some(format!("{op} produced an empty path"));
+                    }
+                    1 => {
+                        let (ext, holes) = regions.into_iter().next().unwrap_or_default();
+                        objs[first_idx].kind = Shape::Path {
+                            points: ext,
+                            closed: true,
+                            handles: vec![],
+                        };
+                        objs[first_idx].path_holes = holes;
+                        objs[first_idx].smart_shape = None;
+                        for &other_idx in indices[1..].iter().rev() {
+                            objs.remove(other_idx);
+                        }
+                    }
+                    _ => {
+                        let template = objs[first_idx].clone();
+                        let children: Vec<Obj> = regions
+                            .into_iter()
+                            .map(|(ext, holes)| {
+                                let mut child = template.clone();
+                                child.kind = Shape::Path {
+                                    points: ext,
+                                    closed: true,
+                                    handles: vec![],
+                                };
+                                child.path_holes = holes;
+                                child.smart_shape = None;
+                                child.name = "Path".to_string();
+                                child
+                            })
+                            .collect();
+                        objs[first_idx].kind = Shape::Group { children };
+                        objs[first_idx].path_holes.clear();
+                        objs[first_idx].smart_shape = None;
+                        for &other_idx in indices[1..].iter().rev() {
+                            objs.remove(other_idx);
+                        }
+                    }
                 }
             }
         }
@@ -1176,48 +1293,219 @@ impl FireCraft {
             self.status = "Select a path or vector shape to split".to_string();
             return;
         };
-        // Convert vector primitives (Rect, Ellipse, Polygon) to a Path first so
-        // Split Paths works on any selected vector object.
-        if let Some(obj) = self.selected_object()
-            && !matches!(obj.kind, Shape::Path { .. })
-        {
-            self.convert_selected_to_path();
-        }
-        let Some(obj) = self.selected_object() else {
+        let Some(orig_obj) = self.selected_object() else {
             return;
         };
-        if let Shape::Path {
-            points, handles, ..
-        } = &obj.kind
-            && points.len() >= 3
+        // Case 0A: Composite path with interior holes (e.g. created by Join or Punch) ->
+        // split into separate closed Path objects (exterior + each hole contour).
+        if matches!(orig_obj.kind, Shape::Path { closed: true, .. })
+            && !orig_obj.path_holes.is_empty()
         {
+            let holes = orig_obj.path_holes.clone();
+            let template = orig_obj.clone();
             self.push_undo("Split Path");
-            let mid = points.len() / 2;
-            let first_half = points[..=mid].to_vec();
-            let second_half = points[mid..].to_vec();
-            let first_handles = handles.get(..=mid).unwrap_or_default().to_vec();
-            let second_handles = handles.get(mid..).unwrap_or_default().to_vec();
-            self.with_selected_mut(|o| {
-                o.kind = Shape::Path {
-                    points: first_half,
-                    closed: false,
-                    handles: first_handles,
-                };
-            });
-            let mut second_obj = obj.clone();
-            second_obj.kind = Shape::Path {
-                points: second_half,
-                closed: false,
-                handles: second_handles,
-            };
-            second_obj.name = "Split Path".to_string();
-            let second_idx = self.push_object(second_obj);
-            self.selected = Some(first_idx);
-            self.selected_set = vec![first_idx, second_idx];
-            self.status = "Split path into two contiguous contours".to_string();
-        } else {
-            self.status = "Split Path needs a path with at least 3 anchors".to_string();
+            let layer = self.selected_layer;
+            let mut new_indices = vec![first_idx];
+            if let Some(objs) = self
+                .doc_mut()
+                .page_mut()
+                .layers
+                .get_mut(layer)
+                .map(|l| &mut l.objects)
+            {
+                if let Some(base) = objs.get_mut(first_idx) {
+                    base.path_holes.clear();
+                    base.path_triangulation_cache =
+                        crate::geometry::PathTriangulationCache::default();
+                }
+                let mut insert_at = first_idx + 1;
+                for hole in holes {
+                    if hole.len() < 3 {
+                        continue;
+                    }
+                    let mut sub = template.clone();
+                    sub.kind = Shape::Path {
+                        points: hole,
+                        closed: true,
+                        handles: vec![],
+                    };
+                    sub.path_holes.clear();
+                    sub.smart_shape = None;
+                    sub.name = "Path".to_string();
+                    sub.path_triangulation_cache =
+                        crate::geometry::PathTriangulationCache::default();
+                    objs.insert(insert_at, sub);
+                    new_indices.push(insert_at);
+                    insert_at += 1;
+                }
+            }
+            self.doc_mut().page_mut().sync_state();
+            self.selected_set = new_indices.clone();
+            self.selected = new_indices.last().copied();
+            self.selected_path_nodes.clear();
+            self.status = format!(
+                "Split composite path into {} closed paths",
+                new_indices.len()
+            );
+            return;
         }
+
+        // Case 0B: Multi-contour composite Group -> split back into individual objects.
+        if let Shape::Group { children } = &orig_obj.kind
+            && !children.is_empty()
+        {
+            let children = children.clone();
+            self.push_undo("Split Path");
+            let layer = self.selected_layer;
+            let mut new_indices = Vec::with_capacity(children.len());
+            if let Some(objs) = self
+                .doc_mut()
+                .page_mut()
+                .layers
+                .get_mut(layer)
+                .map(|l| &mut l.objects)
+                && first_idx < objs.len()
+            {
+                objs.remove(first_idx);
+                for (offset, child) in children.into_iter().enumerate() {
+                    let idx = first_idx + offset;
+                    objs.insert(idx, child);
+                    new_indices.push(idx);
+                }
+            }
+            self.doc_mut().page_mut().sync_state();
+            self.selected_set = new_indices.clone();
+            self.selected = new_indices.last().copied();
+            self.selected_path_nodes.clear();
+            self.status = format!("Split composite path into {} paths", new_indices.len());
+            return;
+        }
+
+        let (points, closed, handles) = match &orig_obj.kind {
+            Shape::Path {
+                points,
+                closed,
+                handles,
+            } => (points.clone(), *closed, handles.clone()),
+            Shape::Rect { .. }
+            | Shape::Ellipse { .. }
+            | Shape::Polygon { .. }
+            | Shape::Line { .. }
+            | Shape::Gradient { .. } => {
+                let (pts, hdls) = Self::obj_to_path_with_handles(&orig_obj);
+                let is_closed = !matches!(orig_obj.kind, Shape::Line { .. });
+                (pts, is_closed, hdls)
+            }
+            _ => {
+                self.status = "Select a path or vector shape to split".to_string();
+                return;
+            }
+        };
+        if points.len() < 3 {
+            self.status = "Split Path needs a path with at least 3 anchors".to_string();
+            return;
+        }
+        let mut norm_handles = handles;
+        norm_handles.resize(points.len(), PathHandles::default());
+
+        let mut sel_nodes: Vec<usize> = self
+            .selected_path_nodes
+            .iter()
+            .copied()
+            .filter(|&i| i < points.len())
+            .collect();
+        sel_nodes.sort_unstable();
+        sel_nodes.dedup();
+
+        // Case 1: Closed path with 1 selected anchor -> open the contour at that anchor.
+        if closed && sel_nodes.len() == 1 {
+            let k = sel_nodes[0];
+            let mut opened_pts = Vec::with_capacity(points.len() + 1);
+            let mut opened_hdls = Vec::with_capacity(points.len() + 1);
+            opened_pts.extend_from_slice(&points[k..]);
+            opened_pts.extend_from_slice(&points[..=k]);
+            opened_hdls.extend_from_slice(&norm_handles[k..]);
+            opened_hdls.extend_from_slice(&norm_handles[..=k]);
+            if let Some(first_h) = opened_hdls.first_mut() {
+                first_h.incoming = Vec2::ZERO;
+            }
+            if let Some(last_h) = opened_hdls.last_mut() {
+                last_h.outgoing = Vec2::ZERO;
+            }
+            self.push_undo("Split Path");
+            self.with_selected_mut(|o| {
+                o.smart_shape = None;
+                o.kind = Shape::Path {
+                    points: opened_pts,
+                    closed: false,
+                    handles: opened_hdls,
+                };
+                o.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+            });
+            self.selected_path_nodes.clear();
+            self.status = format!("Opened closed path at anchor {}", k + 1);
+            return;
+        }
+
+        // Case 2: Closed path with 2+ selected anchors -> split into the two arcs between them.
+        let (first_half, first_handles, second_half, second_handles) =
+            if closed && sel_nodes.len() >= 2 {
+                let a = sel_nodes[0];
+                let b = sel_nodes[1];
+                let fh = points[a..=b].to_vec();
+                let fhd = norm_handles[a..=b].to_vec();
+                let mut sh = points[b..].to_vec();
+                sh.extend_from_slice(&points[..=a]);
+                let mut shd = norm_handles[b..].to_vec();
+                shd.extend_from_slice(&norm_handles[..=a]);
+                (fh, fhd, sh, shd)
+            } else {
+                // Open path (or closed path with no specific node selected): split at selected
+                // interior anchor if present, otherwise at the midpoint. For closed paths, keep
+                // the closing segment back to `points[0]` so no edge is dropped.
+                let split_at = sel_nodes
+                    .iter()
+                    .copied()
+                    .find(|&k| k > 0 && k + 1 < points.len())
+                    .unwrap_or(points.len() / 2);
+                let mut sh = points[split_at..].to_vec();
+                let mut shd = norm_handles[split_at..].to_vec();
+                if closed {
+                    sh.push(points[0]);
+                    shd.push(norm_handles[0]);
+                }
+                (
+                    points[..=split_at].to_vec(),
+                    norm_handles[..=split_at].to_vec(),
+                    sh,
+                    shd,
+                )
+            };
+
+        self.push_undo("Split Path");
+        self.with_selected_mut(|o| {
+            o.smart_shape = None;
+            o.kind = Shape::Path {
+                points: first_half,
+                closed: false,
+                handles: first_handles,
+            };
+            o.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+        });
+        let mut second_obj = orig_obj;
+        second_obj.smart_shape = None;
+        second_obj.kind = Shape::Path {
+            points: second_half,
+            closed: false,
+            handles: second_handles,
+        };
+        second_obj.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+        second_obj.name = "Split Path".to_string();
+        let second_idx = self.push_object(second_obj);
+        self.selected = Some(first_idx);
+        self.selected_set = vec![first_idx, second_idx];
+        self.selected_path_nodes.clear();
+        self.status = "Split path into two contiguous contours".to_string();
     }
 
     /// Slices the selected object (or topmost object crossed by `a..b`) into two pieces along the
@@ -1227,7 +1515,6 @@ impl FireCraft {
         if dir.length_sq() < 1.0 {
             return;
         }
-        let layer = self.selected_layer;
         let seg_lo = a.min(b);
         let seg_hi = a.max(b);
         let is_vector_cuttable = |o: &Obj| {
@@ -1241,24 +1528,36 @@ impl FireCraft {
                     | Shape::Gradient { .. }
             )
         };
-        let target_idx = self.selected.or_else(|| {
-            self.doc().page().layers.get(layer).and_then(|l| {
-                l.objects.iter().rposition(|o| {
-                    o.visible
-                        && !o.locked
-                        && is_vector_cuttable(o)
-                        && o.bounds().is_some_and(|(lo, hi)| {
-                            hi.x >= seg_lo.x
-                                && lo.x <= seg_hi.x
-                                && hi.y >= seg_lo.y
-                                && lo.y <= seg_hi.y
-                        })
-                })
-            })
-        });
-        let Some(idx) = target_idx else {
-            self.status = "Knife: drag across a vector object to cut it".to_string();
-            return;
+        let (layer, idx) = if let Some(sel_idx) = self.selected {
+            (self.selected_layer, sel_idx)
+        } else {
+            // Search all visible, unlocked layers top-to-bottom so Knife works on any visible vector.
+            let layers = &self.doc().page().layers;
+            let found = layers.iter().enumerate().rev().find_map(|(li, l)| {
+                if !crate::doc::layer_effective_visible(layers, li) || l.locked {
+                    return None;
+                }
+                l.objects
+                    .iter()
+                    .rposition(|o| {
+                        o.visible
+                            && !o.locked
+                            && is_vector_cuttable(o)
+                            && o.bounds().is_some_and(|(lo, hi)| {
+                                hi.x >= seg_lo.x
+                                    && lo.x <= seg_hi.x
+                                    && hi.y >= seg_lo.y
+                                    && lo.y <= seg_hi.y
+                            })
+                    })
+                    .map(|oi| (li, oi))
+            });
+            let Some((li, oi)) = found else {
+                self.status = "Knife: drag across a vector object to cut it".to_string();
+                return;
+            };
+            self.selected_layer = li;
+            (li, oi)
         };
         let Some(orig) = self
             .doc()
@@ -1310,12 +1609,15 @@ impl FireCraft {
                 closed: false,
                 handles: vec![],
             };
+            second.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
             if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
                 l.objects[idx].kind = Shape::Path {
                     points: left,
                     closed: false,
                     handles: vec![],
                 };
+                l.objects[idx].path_triangulation_cache =
+                    crate::geometry::PathTriangulationCache::default();
                 l.objects.insert(idx + 1, second);
             }
             self.select_single(Some(idx));
@@ -1355,6 +1657,7 @@ impl FireCraft {
             closed: true,
             handles: right_hdls,
         };
+        second.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
         if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
             l.objects[idx].smart_shape = None;
             l.objects[idx].kind = Shape::Path {
@@ -1362,6 +1665,8 @@ impl FireCraft {
                 closed: true,
                 handles: left_hdls,
             };
+            l.objects[idx].path_triangulation_cache =
+                crate::geometry::PathTriangulationCache::default();
             l.objects.insert(idx + 1, second);
         }
         self.select_single(Some(idx));
@@ -2341,6 +2646,102 @@ impl FireCraft {
         self.status = format!("Moved layer to position {}", to + 1);
     }
 
+    /// Returns whether the currently selected layer can move up in the Layers stack
+    /// (higher z-order, without crossing above a pinned Web Layer).
+    pub fn can_move_selected_layer_up(&self) -> bool {
+        let layers = &self.doc().page().layers;
+        let li = self.selected_layer;
+        li + 1 < layers.len() && !layers[li].is_web_layer && !layers[li + 1].is_web_layer
+    }
+
+    /// Returns whether the currently selected layer can move down in the Layers stack.
+    pub fn can_move_selected_layer_down(&self) -> bool {
+        let layers = &self.doc().page().layers;
+        let li = self.selected_layer;
+        li > 0 && li < layers.len() && !layers[li].is_web_layer && !layers[li - 1].is_web_layer
+    }
+
+    /// Move the selected layer one slot higher in the Layers panel (towards front).
+    pub fn move_selected_layer_up(&mut self) {
+        if self.can_move_selected_layer_up() {
+            let li = self.selected_layer;
+            self.move_layer(li, li + 1);
+        }
+    }
+
+    /// Move the selected layer one slot lower in the Layers panel (towards back).
+    pub fn move_selected_layer_down(&mut self) {
+        if self.can_move_selected_layer_down() {
+            let li = self.selected_layer;
+            self.move_layer(li, li - 1);
+        }
+    }
+
+    /// Duplicate the currently selected non-web layer directly above itself.
+    pub fn duplicate_selected_layer(&mut self) {
+        let li = self.selected_layer;
+        let layers = &self.doc().page().layers;
+        let Some(orig) = layers.get(li).cloned() else {
+            return;
+        };
+        if orig.is_web_layer {
+            self.status = "Web Layer cannot be duplicated".to_string();
+            return;
+        }
+        self.push_undo("Duplicate Layer");
+        let mut copy = orig;
+        copy.name = format!("{} copy", copy.name);
+        let insert_at = li + 1;
+        {
+            let page = self.doc_mut().page_mut();
+            page.layers.insert(insert_at, copy);
+            for layer in page.layers.iter_mut() {
+                if let Some(parent) = layer.parent
+                    && parent >= insert_at
+                {
+                    layer.parent = Some(parent + 1);
+                }
+            }
+            crate::doc::sanitize_layer_parents(&mut page.layers);
+            page.sync_state();
+        }
+        self.doc_mut().dirty = true;
+        self.selected_layer = insert_at;
+        self.clear_selection();
+        self.status = format!("Duplicated layer at position {}", insert_at + 1);
+    }
+
+    /// Hide every other non-web layer so only the active layer is visible.
+    pub fn solo_selected_layer(&mut self) {
+        let li = self.selected_layer;
+        self.push_undo("Solo Layer");
+        {
+            let page = self.doc_mut().page_mut();
+            for (idx, layer) in page.layers.iter_mut().enumerate() {
+                if !layer.is_web_layer {
+                    layer.visible = idx == li;
+                }
+            }
+            page.sync_state();
+        }
+        self.doc_mut().dirty = true;
+        self.status = "Soloed selected layer".to_string();
+    }
+
+    /// Make every layer on the active page visible.
+    pub fn show_all_layers(&mut self) {
+        self.push_undo("Show All Layers");
+        {
+            let page = self.doc_mut().page_mut();
+            for layer in &mut page.layers {
+                layer.visible = true;
+            }
+            page.sync_state();
+        }
+        self.doc_mut().dirty = true;
+        self.status = "All layers visible".to_string();
+    }
+
     pub fn round_selected_path_points(&mut self, delta_radius: f32) {
         let Some(obj) = self.selected_object() else {
             return;
@@ -3113,51 +3514,125 @@ fn simplify_open_polyline(points: &[Vec2], tolerance: f32) -> Vec<Vec2> {
         .collect()
 }
 
-/// Polygon boolean operations backed by `geo`. `join` is handled separately because it is an
-/// endpoint operation, not an area operation.
-pub(super) fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
-    use geo::{BooleanOps, LineString, MultiPolygon, Polygon};
-    if a.len() < 3 || b.len() < 3 {
+/// Build a consistently oriented `geo::Polygon` from an exterior ring and optional holes.
+fn build_oriented_polygon(exterior: &[Vec2], holes: &[Vec<Vec2>]) -> Option<geo::Polygon<f64>> {
+    use geo::{LineString, Orient, Polygon, orient::Direction};
+    if exterior.len() < 3 || polygon_area(exterior).abs() < 0.5 {
         return None;
     }
-    let poly = |pts: &[Vec2]| {
+    let to_ring = |pts: &[Vec2]| -> LineString<f64> {
         let mut coords: Vec<(f64, f64)> = pts.iter().map(|p| (p.x as f64, p.y as f64)).collect();
         if coords.first() != coords.last() {
             coords.push(coords[0]);
         }
-        Polygon::new(LineString::from(coords), Vec::new())
+        LineString::from(coords)
     };
-    let pa = poly(a);
-    let pb = poly(b);
-    let result: MultiPolygon<f64> = match op {
-        "intersect" | "crop" => pa.intersection(&pb),
-        "punch" => pa.difference(&pb),
-        _ => pa.union(&pb),
-    };
-    // A Path object holds one closed contour. A result with several disconnected regions, or
-    // with holes, cannot be represented without silently discarding geometry, so reject it and
-    // let the caller report the limitation instead of dropping part of the result.
-    let mut contours: Vec<Vec<Vec2>> = Vec::new();
-    for polygon in result.0 {
-        if !polygon.interiors().is_empty() {
-            return None;
+    let interiors: Vec<LineString<f64>> = holes
+        .iter()
+        .filter(|h| h.len() >= 3 && polygon_area(h).abs() >= 0.5)
+        .map(|h| to_ring(h))
+        .collect();
+    let poly = Polygon::new(to_ring(exterior), interiors);
+    Some(poly.orient(Direction::Default))
+}
+
+impl FireCraft {
+    /// Convert any closed vector object (including compound paths with holes and groups)
+    /// into an oriented `geo::MultiPolygon<f64>` suitable for `geo::BooleanOps`.
+    pub(super) fn obj_to_geo_multipolygon(obj: &Obj) -> geo::MultiPolygon<f64> {
+        use geo::{BooleanOps, MultiPolygon};
+        if let Shape::Group { children } = &obj.kind {
+            let mut acc = MultiPolygon::new(Vec::new());
+            for child in children {
+                let child_mp = Self::obj_to_geo_multipolygon(child);
+                if !child_mp.0.is_empty() {
+                    acc = if acc.0.is_empty() {
+                        child_mp
+                    } else {
+                        acc.union(&child_mp)
+                    };
+                }
+            }
+            return acc;
         }
-        let mut pts: Vec<Vec2> = polygon
-            .exterior()
-            .0
-            .iter()
-            .map(|c| Vec2::new(c.x as f32, c.y as f32))
-            .collect();
+        let ext = Self::obj_to_polygon_points(obj);
+        match build_oriented_polygon(&ext, &obj.path_holes) {
+            Some(poly) => MultiPolygon::new(vec![poly]),
+            None => MultiPolygon::new(Vec::new()),
+        }
+    }
+}
+
+/// Apply a boolean path operation between two oriented `geo::MultiPolygon`s.
+/// For `"punch"` when `a` is completely inside `b` (so `a - b` is empty), falls back
+/// to `b - a` so punching nested shapes works regardless of z-order.
+fn apply_geo_boolean(
+    a: &geo::MultiPolygon<f64>,
+    b: &geo::MultiPolygon<f64>,
+    op: &str,
+) -> geo::MultiPolygon<f64> {
+    use geo::BooleanOps;
+    match op {
+        "intersect" | "crop" => a.intersection(b),
+        "join" => a.xor(b),
+        "punch" => {
+            let diff = a.difference(b);
+            if multipolygon_to_regions(&diff).is_empty() {
+                let rev = b.difference(a);
+                if !multipolygon_to_regions(&rev).is_empty() {
+                    return rev;
+                }
+            }
+            diff
+        }
+        _ => a.union(b),
+    }
+}
+
+/// Extract clean `(exterior, holes)` contours from a `geo::MultiPolygon<f64>`.
+fn multipolygon_to_regions(mp: &geo::MultiPolygon<f64>) -> Vec<(Vec<Vec2>, Vec<Vec<Vec2>>)> {
+    let extract_ring = |ls: &geo::LineString<f64>| -> Option<Vec<Vec2>> {
+        let mut pts: Vec<Vec2> =
+            ls.0.iter()
+                .map(|c| Vec2::new(c.x as f32, c.y as f32))
+                .collect();
         if pts.len() > 1 && (pts[0] - *pts.last().unwrap_or(&pts[0])).length_sq() <= 1e-10 {
             pts.pop();
         }
         if pts.len() >= 3 && polygon_area(&pts).abs() >= 0.5 {
-            contours.push(pts);
+            Some(pts)
+        } else {
+            None
         }
+    };
+    let mut regions = Vec::new();
+    for polygon in &mp.0 {
+        let Some(ext) = extract_ring(polygon.exterior()) else {
+            continue;
+        };
+        let holes: Vec<Vec<Vec2>> = polygon
+            .interiors()
+            .iter()
+            .filter_map(extract_ring)
+            .collect();
+        regions.push((ext, holes));
     }
-    match contours.len() {
-        1 => contours.pop(),
-        _ => None,
+    regions
+}
+
+/// Polygon boolean operations backed by `geo`. `join` is handled separately because it is an
+/// endpoint operation, not an area operation.
+#[cfg(test)]
+pub(super) fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
+    use geo::MultiPolygon;
+    let pa = MultiPolygon::new(vec![build_oriented_polygon(a, &[])?]);
+    let pb = MultiPolygon::new(vec![build_oriented_polygon(b, &[])?]);
+    let result = apply_geo_boolean(&pa, &pb, op);
+    let mut regions = multipolygon_to_regions(&result);
+    if regions.len() == 1 && regions[0].1.is_empty() {
+        Some(regions.remove(0).0)
+    } else {
+        None
     }
 }
 

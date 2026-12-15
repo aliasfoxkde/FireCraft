@@ -63,6 +63,75 @@ fn gradient_fill_multi_stop_kinds_angle_and_reverse() {
 }
 
 #[test]
+fn gradient_all_fourteen_kinds_and_opacity_stops_work_cleanly() {
+    assert_eq!(GradientKind::all().len(), 14);
+    for kind in GradientKind::all() {
+        let mut g = GradientFill::with_stops(
+            kind,
+            &[
+                (0.0, Color32::from_rgb(255, 0, 0)),
+                (0.5, Color32::from_rgb(0, 255, 0)),
+                (1.0, Color32::from_rgb(0, 0, 255)),
+            ],
+        );
+        g.start_pos = Vec2::new(0.0, 0.5);
+        g.end_pos = Vec2::new(1.0, 0.5);
+        for &(x, y) in &[(0.0, 0.0), (0.25, 0.5), (0.5, 0.5), (0.75, 0.2), (1.0, 1.0)] {
+            let t = g.t_at(Vec2::new(x, y));
+            assert!(
+                t.is_finite() && (0.0..=1.0).contains(&t),
+                "kind {:?} produced out-of-range t={}",
+                kind,
+                t
+            );
+        }
+    }
+
+    // Multi-point opacity stops modulate final sampled alpha and reverse cleanly
+    let mut g = GradientFill::with_stops(
+        GradientKind::Linear,
+        &[(0.0, Color32::RED), (1.0, Color32::BLUE)],
+    )
+    .with_opacity_stops(&[(0.0, 1.0), (0.5, 0.5), (1.0, 0.0)]);
+    assert_eq!(g.active_opacity_stop_count(), 3);
+    assert!(g.has_opacity_variation());
+    assert_eq!(g.sample_t(0.0).a(), 255);
+    assert!((g.sample_t(0.5).a() as i32 - 128).abs() <= 2);
+    assert_eq!(g.sample_t(1.0).a(), 0);
+
+    g.reverse();
+    assert_eq!(g.sample_t(0.0).a(), 0);
+    assert_eq!(g.sample_t(1.0).a(), 255);
+
+    assert!(g.add_opacity_stop(0.25, 0.25).is_some());
+    assert_eq!(g.active_opacity_stop_count(), 4);
+    assert!(g.remove_opacity_stop(1));
+    assert_eq!(g.active_opacity_stop_count(), 3);
+
+    // Legacy 6-stop array JSON remains deserializable into 12-stop GradientFill
+    let legacy_6: GradientFill = serde_json::from_str(
+        r#"{"start":[255,0,0,255],"end":[0,0,255,255],"stops":[{"offset":0.0,"color":[255,0,0,255]},{"offset":1.0,"color":[0,0,255,255]},{"offset":0.0,"color":[0,0,0,0]},{"offset":0.0,"color":[0,0,0,0]},{"offset":0.0,"color":[0,0,0,0]},{"offset":0.0,"color":[0,0,0,0]}],"stop_count":2}"#,
+    )
+    .expect("legacy 6-stop gradient JSON must still deserialize");
+    assert_eq!(legacy_6.active_stop_count(), 2);
+    assert_eq!(legacy_6.sample_t(0.0), Color32::RED);
+}
+
+#[test]
+fn blend_mode_groups_cover_all_thirty_fireworks_modes_uniquely() {
+    let grouped: Vec<BlendMode> = BlendMode::GROUPS
+        .iter()
+        .flat_map(|g| g.iter().copied())
+        .collect();
+    assert_eq!(grouped.len(), 30);
+    assert_eq!(grouped.as_slice(), &BlendMode::ALL);
+    let mut labels = std::collections::HashSet::new();
+    for bm in BlendMode::ALL {
+        assert!(labels.insert(bm.label()), "duplicate blend label {}", bm.label());
+    }
+}
+
+#[test]
 fn older_bitmap_documents_infer_source_dimensions_from_display_size() {
     let kind: Shape = serde_json::from_str(
         r#"{"Bitmap":{"at":[0.0,0.0],"pixels":[255,0,0,255],"size":[1.0,1.0]}}"#,

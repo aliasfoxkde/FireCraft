@@ -309,6 +309,266 @@ pub(crate) fn triangulate_simple_polygon(points: &[Vec2]) -> Option<Vec<[usize; 
     Some(triangles)
 }
 
+/// Signed double area of a 2D ring (`> 0` for CCW in math coords).
+fn signed_twice_area(ring: &[Vec2]) -> f32 {
+    (0..ring.len())
+        .map(|i| {
+            let a = ring[i];
+            let b = ring[(i + 1) % ring.len()];
+            a.x * b.y - b.x * a.y
+        })
+        .sum()
+}
+
+/// Remove consecutive duplicate vertices (including wrap-around).
+fn clean_ring(ring: &[Vec2]) -> Vec<Vec2> {
+    let mut out: Vec<Vec2> = Vec::with_capacity(ring.len());
+    for &p in ring {
+        if out.last().is_none_or(|prev| (*prev - p).length_sq() > 1e-8) {
+            out.push(p);
+        }
+    }
+    while out.len() > 2
+        && out
+            .first()
+            .zip(out.last())
+            .is_some_and(|(a, b)| (*a - *b).length_sq() <= 1e-8)
+    {
+        out.pop();
+    }
+    out
+}
+
+/// Triangulate a closed polygon that may contain one or more interior holes.
+///
+/// Uses Eberly's mutually-visible bridge elimination (sorting holes by rightmost
+/// vertex X descending so each `+X` ray hits only the current outer contour) and
+/// ear-clips the merged contour. Returns `(merged_vertices, triangle_indices)`.
+pub(crate) fn triangulate_polygon_with_holes(
+    exterior: &[Vec2],
+    holes: &[Vec<Vec2>],
+) -> Option<(Vec<Vec2>, Vec<[usize; 3]>)> {
+    if holes.is_empty() {
+        let tris = triangulate_simple_polygon(exterior)?;
+        return Some((exterior.to_vec(), tris));
+    }
+
+    let mut outer = clean_ring(exterior);
+    if outer.len() < 3 {
+        return None;
+    }
+    if signed_twice_area(&outer) < 0.0 {
+        outer.reverse();
+    }
+
+    let mut clean_holes: Vec<(f32, usize, Vec<Vec2>)> = Vec::with_capacity(holes.len());
+    for hole in holes {
+        let mut h = clean_ring(hole);
+        if h.len() < 3 || signed_twice_area(&h).abs() <= 1e-6 {
+            continue;
+        }
+        // Holes must wind opposite to the CCW outer ring.
+        if signed_twice_area(&h) > 0.0 {
+            h.reverse();
+        }
+        let mut max_i = 0usize;
+        for (i, p) in h.iter().enumerate().skip(1) {
+            if p.x > h[max_i].x || (p.x == h[max_i].x && p.y > h[max_i].y) {
+                max_i = i;
+            }
+        }
+        clean_holes.push((h[max_i].x, max_i, h));
+    }
+    if clean_holes.is_empty() {
+        let tris = triangulate_simple_polygon(&outer)?;
+        return Some((outer, tris));
+    }
+
+    // Process rightmost holes first so the +X ray from each hole's rightmost vertex
+    // cannot intersect any remaining unprocessed hole.
+    clean_holes.sort_by(|a, b| b.0.total_cmp(&a.0));
+
+    for (_, max_i, hole) in clean_holes {
+        let m = hole[max_i];
+        let n = outer.len();
+        let mut best_x = f32::INFINITY;
+        let mut best_edge: Option<(usize, usize)> = None;
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let a = outer[i];
+            let b = outer[j];
+            // Only edges that cross or touch y = m.y with upward/downward span.
+            let min_y = a.y.min(b.y);
+            let max_y = a.y.max(b.y);
+            if m.y < min_y - 1e-6 || m.y > max_y + 1e-6 {
+                continue;
+            }
+            if (b.y - a.y).abs() <= 1e-6 {
+                // Horizontal edge at y == m.y: check endpoints to the right of m.
+                for &x_cand in &[a.x, b.x] {
+                    if x_cand >= m.x - 1e-6 && x_cand < best_x {
+                        best_x = x_cand;
+                        best_edge = Some((i, j));
+                    }
+                }
+                continue;
+            }
+            // Avoid double-counting shared vertices: half-open [min_y, max_y).
+            let t = (m.y - a.y) / (b.y - a.y);
+            if !(-1e-6..=1.0 + 1e-6).contains(&t) {
+                continue;
+            }
+            let ix = a.x + t * (b.x - a.x);
+            if ix >= m.x - 1e-6 && ix < best_x {
+                best_x = ix;
+                best_edge = Some((i, j));
+            }
+        }
+        let (ei, ej) = best_edge?;
+        let inter = Vec2::new(best_x, m.y);
+        let mut bridge_idx = if (outer[ei] - inter).length_sq() <= 1e-6 {
+            ei
+        } else if (outer[ej] - inter).length_sq() <= 1e-6 {
+            ej
+        } else if outer[ei].x >= outer[ej].x {
+            ei
+        } else {
+            ej
+        };
+
+        // If any reflex vertex of `outer` lies inside triangle (m, inter, outer[bridge_idx]),
+        // pick the one minimizing the angle to the +X ray (breaking ties by distance to m).
+        let p_cand = outer[bridge_idx];
+        let tri_area = cross_2d(inter - m, p_cand - m);
+        if tri_area.abs() > 1e-6 {
+            let tri_orient = tri_area.signum();
+            let mut best_angle = f32::INFINITY;
+            let mut best_dist_sq = f32::INFINITY;
+            for k in 0..n {
+                if k == bridge_idx {
+                    continue;
+                }
+                let prev = outer[(k + n - 1) % n];
+                let curr = outer[k];
+                let next = outer[(k + 1) % n];
+                // Reflex vertex of CCW outer ring has cross(curr - prev, next - curr) < 0.
+                if cross_2d(curr - prev, next - curr) >= 1e-6 {
+                    continue;
+                }
+                if (curr - m).length_sq() <= 1e-8
+                    || (curr - inter).length_sq() <= 1e-8
+                    || (curr - p_cand).length_sq() <= 1e-8
+                {
+                    continue;
+                }
+                if point_in_triangle(curr, m, inter, p_cand, tri_orient, 1e-6) {
+                    let d = curr - m;
+                    let dist_sq = d.length_sq();
+                    let angle = d.y.abs().atan2(d.x.max(1e-6));
+                    if angle < best_angle - 1e-6
+                        || ((angle - best_angle).abs() <= 1e-6 && dist_sq < best_dist_sq)
+                    {
+                        best_angle = angle;
+                        best_dist_sq = dist_sq;
+                        bridge_idx = k;
+                    }
+                }
+            }
+        }
+
+        // Splice hole into `outer` at `bridge_idx`:
+        // outer[0..=bridge_idx], hole[max_i..], hole[..max_i], hole[max_i], outer[bridge_idx..]
+        let mut merged = Vec::with_capacity(outer.len() + hole.len() + 2);
+        merged.extend_from_slice(&outer[..=bridge_idx]);
+        for offset in 0..hole.len() {
+            merged.push(hole[(max_i + offset) % hole.len()]);
+        }
+        merged.push(hole[max_i]);
+        merged.extend_from_slice(&outer[bridge_idx..]);
+        outer = merged;
+    }
+
+    // Ear-clip the merged (hole-bridged) CCW ring. Coincident bridge vertices are allowed,
+    // so skip point-in-triangle tests against vertices sharing coordinates with (a, b, c).
+    let scale = outer
+        .iter()
+        .fold(1.0_f32, |acc, p| acc.max(p.x.abs()).max(p.y.abs()));
+    let area_eps = 1e-5 * scale * scale;
+    let mut remaining: Vec<usize> = (0..outer.len()).collect();
+    let mut triangles = Vec::with_capacity(remaining.len().saturating_sub(2));
+    let max_attempts = remaining.len().saturating_mul(remaining.len()).max(16);
+    let mut attempts = 0usize;
+    while remaining.len() > 3 {
+        let mut ear = None;
+        let len = remaining.len();
+        for cur in 0..len {
+            let prev = (cur + len - 1) % len;
+            let next = (cur + 1) % len;
+            let a = outer[remaining[prev]];
+            let b = outer[remaining[cur]];
+            let c = outer[remaining[next]];
+            if cross_2d(b - a, c - b) <= area_eps {
+                continue;
+            }
+            let blocked = remaining.iter().enumerate().any(|(ci, &v_idx)| {
+                if ci == prev || ci == cur || ci == next {
+                    return false;
+                }
+                let p = outer[v_idx];
+                if (p - a).length_sq() <= 1e-8
+                    || (p - b).length_sq() <= 1e-8
+                    || (p - c).length_sq() <= 1e-8
+                {
+                    return false;
+                }
+                point_in_triangle(p, a, b, c, 1.0, area_eps)
+            });
+            if !blocked {
+                ear = Some((cur, [remaining[prev], remaining[cur], remaining[next]]));
+                break;
+            }
+        }
+        if let Some((cur, tri)) = ear {
+            triangles.push(tri);
+            remaining.remove(cur);
+        } else {
+            // Degenerate collinear bridge vertex fallback: drop a zero-area vertex if present.
+            let mut dropped = false;
+            for cur in 0..len {
+                let prev = (cur + len - 1) % len;
+                let next = (cur + 1) % len;
+                let a = outer[remaining[prev]];
+                let b = outer[remaining[cur]];
+                let c = outer[remaining[next]];
+                if cross_2d(b - a, c - b).abs() <= area_eps {
+                    remaining.remove(cur);
+                    dropped = true;
+                    break;
+                }
+            }
+            if !dropped {
+                return None;
+            }
+        }
+        attempts += 1;
+        if attempts > max_attempts {
+            return None;
+        }
+    }
+    if remaining.len() == 3 {
+        let a = outer[remaining[0]];
+        let b = outer[remaining[1]];
+        let c = outer[remaining[2]];
+        if cross_2d(b - a, c - b).abs() > area_eps {
+            triangles.push([remaining[0], remaining[1], remaining[2]]);
+        }
+    }
+    if triangles.is_empty() {
+        return None;
+    }
+    Some((outer, triangles))
+}
+
 /// Join style used when offsetting a polygon.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum OffsetJoin {

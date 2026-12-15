@@ -5,7 +5,7 @@ use super::*;
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
     let p = app.palette;
-    let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
+    let configured = app.ai_is_configured();
     let scope = app.ai_context_scope;
 
     // Compact header strip: status + sub-tab switcher + AI Chat CTA + More menu
@@ -304,9 +304,9 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.label(
                     RichText::new(format!("Scope: {}", scope.label()))
                         .small()
-                        .color(p.accent),
+                        .color(p.selection),
                 );
-                if ui.small_button("API Keys & Model…").clicked() {
+                if ui.small_button("API Keys").clicked() {
                     app.show_ai_settings = true;
                 }
                 ui.separator();

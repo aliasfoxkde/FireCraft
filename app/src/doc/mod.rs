@@ -43,14 +43,158 @@ impl PathHandles {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum FillEdge {
+    Hard,
+    #[default]
+    AntiAlias,
+    Feather,
+}
+
+impl FillEdge {
+    pub const ALL: [Self; 3] = [Self::Hard, Self::AntiAlias, Self::Feather];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Hard => "Hard",
+            Self::AntiAlias => "Anti-Alias",
+            Self::Feather => "Feather",
+        }
+    }
+
+    pub fn is_default(&self) -> bool {
+        *self == Self::AntiAlias
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum FillTexture {
+    #[default]
+    None,
+    Grain,
+    Parchment,
+    Lines,
+    Grid,
+    Wood,
+    Canvas,
+    Dots,
+}
+
+impl FillTexture {
+    pub const ALL: [Self; 8] = [
+        Self::None,
+        Self::Grain,
+        Self::Parchment,
+        Self::Lines,
+        Self::Grid,
+        Self::Wood,
+        Self::Canvas,
+        Self::Dots,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Grain => "Grain",
+            Self::Parchment => "Parchment",
+            Self::Lines => "Lines",
+            Self::Grid => "Grid",
+            Self::Wood => "Wood",
+            Self::Canvas => "Canvas",
+            Self::Dots => "Dots",
+        }
+    }
+
+    pub fn is_default(&self) -> bool {
+        *self == Self::None
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum StrokePosition {
+    Inside,
+    #[default]
+    Center,
+    Outside,
+}
+
+impl StrokePosition {
+    pub fn is_default(&self) -> bool {
+        *self == Self::Center
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum StrokeStyle {
+    #[default]
+    BasicHard,
+    BasicSoft,
+    PixelSoft,
+    Dashed,
+    Dotted,
+    Calligraphy,
+}
+
+impl StrokeStyle {
+    pub const ALL: [Self; 6] = [
+        Self::BasicHard,
+        Self::BasicSoft,
+        Self::PixelSoft,
+        Self::Dashed,
+        Self::Dotted,
+        Self::Calligraphy,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::BasicHard => "Basic Hard",
+            Self::BasicSoft => "Basic Soft",
+            Self::PixelSoft => "1-Pixel Soft",
+            Self::Dashed => "Dashed",
+            Self::Dotted => "Dotted",
+            Self::Calligraphy => "Calligraphy",
+        }
+    }
+
+    pub fn is_default(&self) -> bool {
+        *self == Self::BasicHard
+    }
+}
+
+fn is_zero_f32(v: &f32) -> bool {
+    *v == 0.0
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Obj {
     pub kind: Shape,
     pub fill: Option<Color32>,
     /// Optional gradient fill rendered instead of the flat `fill`.
     pub gradient: Option<GradientFill>,
+    #[serde(default, skip_serializing_if = "FillEdge::is_default")]
+    pub fill_edge: FillEdge,
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub fill_feather: f32,
+    #[serde(default, skip_serializing_if = "FillTexture::is_default")]
+    pub fill_texture: FillTexture,
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub fill_texture_amount: f32,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fill_texture_transparent: bool,
     pub stroke: Option<Color32>,
     pub width: f32,
+    #[serde(default, skip_serializing_if = "StrokePosition::is_default")]
+    pub stroke_position: StrokePosition,
+    #[serde(default, skip_serializing_if = "StrokeStyle::is_default")]
+    pub stroke_style: StrokeStyle,
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub stroke_edge: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style_name: Option<String>,
     pub opacity: f32,
     pub blend_mode: BlendMode,
     pub name: String,
@@ -64,6 +208,9 @@ pub struct Obj {
     /// Nine-slice insets (left, top, right, bottom) in object units.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nine_slice: Option<[f32; 4]>,
+    /// Interior cutout rings for compound `Shape::Path` objects (e.g. Punch / boolean holes).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path_holes: Vec<Vec<Vec2>>,
     #[serde(skip)]
     pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
 }
@@ -111,8 +258,17 @@ impl Obj {
             kind,
             fill,
             gradient: None,
+            fill_edge: FillEdge::AntiAlias,
+            fill_feather: 0.0,
+            fill_texture: FillTexture::None,
+            fill_texture_amount: 0.0,
+            fill_texture_transparent: false,
             stroke,
             width: 1.0,
+            stroke_position: StrokePosition::Center,
+            stroke_style: StrokeStyle::BasicHard,
+            stroke_edge: 0.0,
+            style_name: None,
             opacity: 1.0,
             blend_mode: BlendMode::Normal,
             name,
@@ -122,6 +278,7 @@ impl Obj {
             smart_shape: None,
             text_style: TextStyle::default(),
             nine_slice: None,
+            path_holes: Vec::new(),
             path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
         }
     }
@@ -327,6 +484,11 @@ impl Obj {
                 for p in points.iter_mut() {
                     *p += delta;
                 }
+                for hole in &mut self.path_holes {
+                    for p in hole.iter_mut() {
+                        *p += delta;
+                    }
+                }
             }
             Shape::Text { at, .. }
             | Shape::Bitmap { at, .. }
@@ -386,6 +548,12 @@ impl Obj {
                             Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
                         handle.outgoing =
                             Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
+                    }
+                    for hole in &mut self.path_holes {
+                        for p in hole.iter_mut() {
+                            let norm = (*p - old_lo) / old_size;
+                            *p = lo + norm * new_size;
+                        }
                     }
                 }
             }

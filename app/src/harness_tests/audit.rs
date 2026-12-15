@@ -38,6 +38,8 @@ fn v1_audit_all_99_features_exercise_and_render_cleanly() {
         Tool::Polygon,
         Tool::Star,
         Tool::Path,
+        Tool::VectorPath,
+        Tool::RedrawPath,
         Tool::Freeform,
         Tool::Knife,
         Tool::Text,

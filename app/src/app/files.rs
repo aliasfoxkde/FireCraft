@@ -233,6 +233,10 @@ impl FireCraft {
             }
             Err(e) => {
                 self.status = format!("Could not open: {e}");
+                self.queue_detected_issue(
+                    "File open failed",
+                    format!("Could not open {}: {e}", path.display()),
+                );
                 Err(e)
             }
         }
@@ -263,12 +267,15 @@ impl FireCraft {
             }
             Err(e) => {
                 self.status = format!("Could not revert: {e}");
+                self.queue_detected_issue(
+                    "Document revert failed",
+                    format!("Could not revert {}: {e}", path.display()),
+                );
             }
         }
     }
 
-    /// Opens or imports bytes supplied by a browser file picker or drag-and-drop event.
-    #[cfg(any(target_arch = "wasm32", test))]
+    /// Opens or imports bytes supplied by a browser file picker, drag-and-drop event, or clipboard.
     pub fn open_browser_file(
         &mut self,
         mode: FileMode,
@@ -309,15 +316,17 @@ impl FireCraft {
             }
             FileMode::Import => {
                 self.push_undo("Import");
+                let mut last_idx = None;
                 for layer in imported.page().layers.clone() {
                     if layer.is_web_layer {
                         continue;
                     }
                     for object in layer.objects {
                         let idx = self.push_object(object);
-                        self.selected = Some(idx);
+                        last_idx = Some(idx);
                     }
                 }
+                self.select_single(last_idx);
                 self.textures.clear();
                 self.show_welcome = false;
                 self.status = format!("Imported {name}");
@@ -401,6 +410,151 @@ impl FireCraft {
             self.status = format!("Exported {name}");
         }
         Ok(())
+    }
+
+    /// Builds a tight, standalone `Document` containing only the currently selected object(s),
+    /// translated to `(pad, pad)` with a transparent background, plus a sanitized filename stem.
+    pub fn selection_as_document(&self) -> Option<(Document, String)> {
+        let mut selected_objs: Vec<Obj> = Vec::new();
+        let page = self.doc().page();
+        let mut primary_indices = self.selected_set.clone();
+        if let Some(s) = self.selected
+            && !primary_indices.contains(&s)
+        {
+            primary_indices.push(s);
+        }
+        primary_indices.sort_unstable();
+        primary_indices.dedup();
+        if let Some(layer) = page.layers.get(self.selected_layer) {
+            for idx in primary_indices {
+                if let Some(obj) = layer.objects.get(idx) {
+                    selected_objs.push(obj.clone());
+                }
+            }
+        }
+        for &(li, oi) in &self.selected_extra_layers {
+            if let Some(obj) = page.layers.get(li).and_then(|l| l.objects.get(oi)) {
+                selected_objs.push(obj.clone());
+            }
+        }
+        if selected_objs.is_empty() {
+            return None;
+        }
+        let mut lo = Vec2::splat(f32::INFINITY);
+        let mut hi = Vec2::splat(f32::NEG_INFINITY);
+        let mut max_stroke = 0.0_f32;
+        for obj in &selected_objs {
+            if let Some((a, b)) = obj.bounds() {
+                lo = lo.min(a);
+                hi = hi.max(b);
+            }
+            if obj.stroke.is_some() {
+                max_stroke = max_stroke.max(obj.width);
+            }
+        }
+        if !lo.x.is_finite() || !hi.x.is_finite() {
+            return None;
+        }
+        let pad = (max_stroke * 0.5).ceil().max(0.0);
+        let w = (hi.x - lo.x + pad * 2.0).ceil().max(1.0);
+        let h = (hi.y - lo.y + pad * 2.0).ceil().max(1.0);
+        let offset = Vec2::new(pad - lo.x, pad - lo.y);
+        let raw_stem = if selected_objs.len() == 1 {
+            selected_objs[0].name.as_str()
+        } else {
+            "selection"
+        };
+        let stem: String = raw_stem
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c.to_ascii_lowercase()
+                } else {
+                    '-'
+                }
+            })
+            .collect::<String>()
+            .trim_matches('-')
+            .to_string();
+        let stem = if stem.is_empty() {
+            "selection".to_string()
+        } else {
+            stem
+        };
+        let mut doc = Document::new(w, h);
+        doc.name = stem.clone();
+        doc.symbols = self.doc().symbols.clone();
+        doc.dpi = self.doc().dpi;
+        let p = doc.page_mut();
+        p.transparent_bg = true;
+        p.bg_color = self.doc().page().bg_color;
+        for mut obj in selected_objs {
+            obj.translate(offset);
+            p.layers[0].objects.push(obj);
+        }
+        p.sync_state();
+        Some((doc, stem))
+    }
+
+    /// Exports only the currently selected object(s) as `svg`, `png`, `webp`, or `jpg`.
+    pub fn export_selected_as(&mut self, ext: &str) {
+        let Some((mut sel_doc, stem)) = self.selection_as_document() else {
+            self.status = "Select an object first to export it".to_string();
+            return;
+        };
+        if ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg") {
+            sel_doc.page_mut().transparent_bg = false;
+        }
+        let filename = format!("{stem}.{ext}");
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Err(err) =
+                self.download_browser_document(Path::new(&filename), &sel_doc, false, 100)
+            {
+                self.status = format!("Export selection failed: {err}");
+            } else {
+                self.status = format!("Exported selection as {filename}");
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let target_dir = self
+                .current_path
+                .as_ref()
+                .and_then(|p| p.parent())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("."));
+            let out_path = target_dir.join(&filename);
+            match crate::formats::save_bytes_with_scale(
+                &sel_doc,
+                &out_path,
+                100,
+                Some(&self.html_setup),
+            ) {
+                Ok(bytes) => match self.file_io.save_bytes_to_path(&out_path, &bytes) {
+                    Ok(()) => {
+                        self.status = format!("Exported selection to {}", out_path.display());
+                    }
+                    Err(err) => {
+                        self.status = format!("Export selection failed: {err}");
+                    }
+                },
+                Err(err) => {
+                    self.status = format!("Export selection failed: {err}");
+                }
+            }
+        }
+    }
+
+    /// Copies the currently selected object(s) as standalone SVG markup to the system clipboard.
+    pub fn copy_selected_svg(&mut self) {
+        let Some((sel_doc, _)) = self.selection_as_document() else {
+            self.status = "Select an object first to copy as SVG".to_string();
+            return;
+        };
+        let svg = crate::formats::export_svg(&sel_doc);
+        self.ctx.copy_text(svg);
+        self.status = "Copied selection as standalone SVG to clipboard".to_string();
     }
 
     pub fn import_path(&mut self, path: &Path) -> Result<(), String> {
@@ -961,5 +1115,43 @@ mod tests {
             "status should explain it: {}",
             app.status
         );
+    }
+
+    #[test]
+    fn selection_as_document_exports_tight_standalone_svg_and_png() {
+        let mut app = FireCraft::new(None);
+        let mut rect = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(200.0, 150.0),
+                max: Vec2::new(320.0, 210.0),
+                corner_radius: 8.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(232, 163, 61)),
+            Some(Color32::BLACK),
+        );
+        rect.name = "Hero Card".to_string();
+        rect.width = 2.0;
+        let idx = app.push_object(rect);
+        app.select_single(Some(idx));
+
+        let (sel_doc, stem) = app
+            .selection_as_document()
+            .expect("selected shape should produce a standalone document");
+        assert_eq!(stem, "hero-card");
+        assert_eq!(sel_doc.page().width, 122.0);
+        assert_eq!(sel_doc.page().height, 62.0);
+        assert!(sel_doc.page().transparent_bg);
+        assert_eq!(sel_doc.page().layers[0].objects.len(), 1);
+
+        let svg = crate::formats::export_svg(&sel_doc);
+        assert!(svg.contains("<svg"));
+        assert!(svg.contains("width=\"122\""));
+        assert!(svg.contains("height=\"62\""));
+
+        let png_bytes =
+            crate::formats::save_bytes_with_scale(&sel_doc, Path::new("hero-card.png"), 100, None)
+                .expect("selection PNG should encode");
+        assert!(png_bytes.starts_with(&[137, 80, 78, 71]));
     }
 }

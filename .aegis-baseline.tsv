@@ -76,6 +76,7 @@ bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md
 bearer-token-url	./docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md	eeff72104c0172f8834927867afa4f2cf0ce615f85c53cbc5e9001c2593cfeb8	1
 bearer-token-url	./docs/features/API-MCP-SDK-REFERENCE.md	8de3ff358965183739e2f6f45251ccf7599bb8ffae512ef150472c8ad1d13197	1
 bearer-token-url	./docs/features/API-MCP-SDK-REFERENCE.md	95c851ecf3309911750fc10cfd949b121ec1d1b4b3694b8ecfc8cf7aa2f3afec	1
+bearer-token-url	./docs/planning/V0.4-ROADMAP-AND-AUDIT-PLAN.md	61a13d093293e1149fe52351f796af3d0512e6079c58db66014ca0c1340f5512	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	4518c16b2fb06da9850cffd7293dd59a4606c6467cf9392a08bbe01cc240d8fa	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	61a13d093293e1149fe52351f796af3d0512e6079c58db66014ca0c1340f5512	1
 bearer-token-url	./docs/standards/APP-INTEGRATION-SPEC-2026-12.md	b22ac30e61f624d5d9ecfaec62edc932976e15d2f1599809297f5422ed3b396b	2
@@ -203,10 +204,12 @@ pci-cardholder-data	./.github/CHANGELOG.md	00e37ffae0562ab6818d8f4f97457ac5f9679
 pci-cardholder-data	./.github/CHANGELOG.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/app.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./app/src/app.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	3
+pci-cardholder-data	./app/src/app/tests/workspace.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	24
 pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./app/src/layout.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
 pci-cardholder-data	./crates/app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./crates/app/src/editor.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1

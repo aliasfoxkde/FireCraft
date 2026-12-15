@@ -783,6 +783,7 @@ fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
             app.palette,
             crate::app::RulerUnit::Pixels,
             96.0,
+            22.0,
         );
         draw_dotted_rect(
             &painter,
@@ -906,4 +907,214 @@ fn mask_group_alpha_ignores_a_short_mask() {
     mask_rgba_alpha(&mut content, &[0, 0, 0, 0], false, false);
     assert_eq!(content[3], 0);
     assert_eq!(content[7], 8);
+}
+
+#[test]
+fn grid_steps_adds_subdivisions_and_pixel_grid_when_zoomed_in() {
+    // At 100% zoom with a 20px grid: major=20, no subdivision, no pixel grid.
+    assert_eq!(grid_steps(20.0, 1.0), (20.0, None, false));
+    // At 400% zoom with a 20px grid (80 screen px): subdivision at 10px aligns with ruler ticks.
+    assert_eq!(grid_steps(20.0, 4.0), (20.0, Some(10.0), false));
+    // At 1600% zoom: major=20, subdivision=10 (draws 310 between 300 and 320), plus 1px pixel grid.
+    assert_eq!(grid_steps(20.0, 16.0), (20.0, Some(10.0), true));
+}
+
+#[test]
+fn smart_guide_intersections_finds_center_crosshair() {
+    let lines = vec![
+        (Vec2::new(400.0, 0.0), Vec2::new(400.0, 600.0)),
+        (Vec2::new(0.0, 300.0), Vec2::new(800.0, 300.0)),
+    ];
+    assert_eq!(
+        smart_guide_intersections(&lines),
+        vec![Vec2::new(400.0, 300.0)]
+    );
+}
+
+#[test]
+fn polygon_lasso_places_vertices_and_closes_on_start_point() {
+    let mut app = app_with_objects(vec![rect(50.0, 50.0, 100.0, 100.0)]);
+    app.set_tool(Tool::PolygonLasso);
+    app.polygon_lasso_add_node(Vec2::new(20.0, 20.0), false);
+    app.polygon_lasso_add_node(Vec2::new(140.0, 20.0), false);
+    app.polygon_lasso_add_node(Vec2::new(140.0, 140.0), false);
+    app.polygon_lasso_add_node(Vec2::new(20.0, 140.0), false);
+    assert_eq!(app.polygon_lasso_nodes.len(), 4);
+    // Clicking near vertex 0 closes the polygon and selects the enclosed object.
+    app.polygon_lasso_add_node(Vec2::new(22.0, 21.0), false);
+    assert!(app.polygon_lasso_nodes.is_empty());
+    assert_eq!(app.selected, Some(0));
+}
+
+#[test]
+fn lasso_selects_path_anchor_points_on_selected_path() {
+    let path = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(10.0, 10.0),
+                Vec2::new(100.0, 10.0),
+                Vec2::new(100.0, 100.0),
+                Vec2::new(10.0, 100.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let mut app = app_with_objects(vec![path]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Lasso);
+    let loop_poly = [
+        Vec2::new(80.0, 0.0),
+        Vec2::new(120.0, 0.0),
+        Vec2::new(120.0, 120.0),
+        Vec2::new(80.0, 120.0),
+    ];
+    app.commit_lasso_selection(&loop_poly, false);
+    assert_eq!(app.selected_path_nodes, vec![1, 2]);
+}
+
+#[test]
+fn subselect_marquee_selects_path_anchor_points_without_clearing_path() {
+    let path = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(20.0, 20.0),
+                Vec2::new(80.0, 20.0),
+                Vec2::new(80.0, 80.0),
+                Vec2::new(20.0, 80.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    let mut app = app_with_objects(vec![path]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Subselect);
+    app.on_pointer_down(
+        Vec2::new(5.0, 5.0),
+        Vec2::new(5.0, 5.0),
+        false,
+        false,
+        false,
+    );
+    app.on_pointer_drag(Vec2::new(90.0, 40.0), false);
+    app.on_pointer_up(Vec2::new(90.0, 40.0), false);
+    assert_eq!(app.selected, Some(0));
+    assert_eq!(app.selected_path_nodes, vec![0, 1]);
+}
+
+#[test]
+fn pointer_selection_draws_contour_hugging_outline_for_rotated_path() {
+    let quad = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(40.0, 10.0),
+                Vec2::new(140.0, 40.0),
+                Vec2::new(110.0, 140.0),
+                Vec2::new(10.0, 110.0),
+            ],
+            closed: true,
+            handles: vec![],
+        },
+        Some(Color32::LIGHT_GRAY),
+        None,
+    );
+    let mut app = app_with_objects(vec![quad.clone()]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Select);
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        draw_obj(
+            ui.painter(),
+            &mut app,
+            &quad,
+            Vec2::ZERO,
+            1.0,
+            1.0,
+            (0, 0),
+            false,
+        );
+    });
+    output.textures_delta.clear();
+    // Pointer selection must draw a closed contour Path in the selection color,
+    // not an axis-aligned 130×130 Rect bounding box.
+    let has_contour_path = output.shapes.iter().any(|c| {
+        matches!(
+            &c.shape,
+            egui::Shape::Path(p)
+                if p.closed
+                    && p.stroke.color == eframe::epaint::ColorMode::Solid(app.palette.selection)
+        )
+    });
+    assert!(
+        has_contour_path,
+        "Pointer tool must draw a contour-hugging selection path on rotated vector objects"
+    );
+    let has_square_bbox = output.shapes.iter().any(|c| {
+        matches!(
+            &c.shape,
+            egui::Shape::Rect(r) if r.rect.width() > 50.0 && r.stroke.color == app.palette.selection
+        )
+    });
+    assert!(
+        !has_square_bbox,
+        "Pointer tool must not draw a square axis-aligned bounding box around a rotated Path"
+    );
+}
+
+#[test]
+fn snap_pos_only_snaps_within_tolerance_and_never_yanks_mid_cell() {
+    let mut app = FireCraft::new(None);
+    app.snap_to_guides = false;
+    app.snap_to_grid = false;
+    app.grid_size = 20.0;
+    app.snap_tolerance = 5.0;
+
+    // Snap off: must NOT yank coordinates.
+    assert_eq!(
+        app.snap_pos(Vec2::new(102.0, 109.0)),
+        Vec2::new(102.0, 109.0)
+    );
+
+    // Snap on: within tolerance of 100 snaps to 100, while mid-cell 109 stays at 109!
+    app.snap_to_grid = true;
+    assert_eq!(
+        app.snap_pos(Vec2::new(103.0, 109.0)),
+        Vec2::new(100.0, 109.0)
+    );
+}
+
+#[test]
+fn slice_center_plus_handle_hit_test_detects_center_only() {
+    let hotspot = Obj::new(
+        Shape::Slice {
+            min: Vec2::new(100.0, 100.0),
+            max: Vec2::new(200.0, 160.0),
+            url: String::new(),
+            alt: "Hotspot".to_string(),
+            target: "_self".to_string(),
+            format: "PNG32".to_string(),
+            is_hotspot: true,
+            hotspot_shape: crate::doc::HotspotShape::Rectangle,
+            behaviors: Vec::new(),
+        },
+        None,
+        None,
+    );
+    let mut app = app_with_objects(vec![hotspot]);
+    app.show_slices = true;
+    app.show_slice_overlay = true;
+    app.select_single(Some(0));
+    assert!(hit_test_slice_behavior_handle(
+        &app,
+        Vec2::new(150.0, 130.0)
+    ));
+    assert!(!hit_test_slice_behavior_handle(
+        &app,
+        Vec2::new(105.0, 105.0)
+    ));
 }
