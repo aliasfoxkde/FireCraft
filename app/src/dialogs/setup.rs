@@ -1420,7 +1420,64 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     });
                 }
                 4 => {
-                    // Import / Export JSON tab
+                    // Import / Export & Portable FireCraft.config tab
+                    let cfg_loc = app.portable_config_location();
+                    egui::Frame::new()
+                        .fill(p.panel_alt)
+                        .stroke(egui::Stroke::new(1.0, p.stroke))
+                        .corner_radius(3.0)
+                        .inner_margin(egui::Margin::symmetric(8, 5))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new("Portable Config:")
+                                        .small()
+                                        .strong()
+                                        .color(p.accent),
+                                );
+                                ui.label(
+                                    RichText::new(&cfg_loc)
+                                        .small()
+                                        .monospace()
+                                        .color(p.text),
+                                );
+                            });
+                            ui.horizontal(|ui| {
+                                if ui.small_button("Save FireCraft.config").clicked() {
+                                    match app.save_portable_config() {
+                                        Ok(loc) => {
+                                            app.status = format!("Saved {loc}");
+                                        }
+                                        Err(e) => {
+                                            app.status = e;
+                                        }
+                                    }
+                                }
+                                if ui.small_button("Reload").clicked() {
+                                    app.bootstrap_portable_config();
+                                    app.prefs_import_json = app.export_preferences_json();
+                                    app.status = "Reloaded FireCraft.config".to_string();
+                                }
+                                if ui
+                                    .small_button("Delete & Reset")
+                                    .on_hover_text(
+                                        "Delete FireCraft.config and regenerate clean defaults",
+                                    )
+                                    .clicked()
+                                {
+                                    match app.delete_and_reset_portable_config() {
+                                        Ok(loc) => {
+                                            app.status =
+                                                format!("Deleted and regenerated {loc}");
+                                        }
+                                        Err(e) => {
+                                            app.status = e;
+                                        }
+                                    }
+                                }
+                            });
+                        });
+                    ui.add_space(4.0);
                     ui.label(
                         RichText::new("Export your FireCraft preferences as JSON or paste a saved JSON config to apply it globally.")
                             .small()
@@ -1429,12 +1486,12 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     ui.add_space(4.0);
                     egui::ScrollArea::vertical()
                         .id_salt("prefs_json_scroll")
-                        .max_height(160.0)
+                        .max_height(140.0)
                         .show(ui, |ui| {
                             ui.add(
                                 egui::TextEdit::multiline(&mut app.prefs_import_json)
                                     .font(egui::FontId::monospace(11.0))
-                                    .desired_rows(9)
+                                    .desired_rows(8)
                                     .desired_width(f32::INFINITY)
                                     .code_editor(),
                             );
@@ -1454,7 +1511,8 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                             let raw = app.prefs_import_json.clone();
                             match app.import_preferences_json(&raw) {
                                 Ok(()) => {
-                                    app.status = "Applied imported preferences JSON".to_string();
+                                    let _ = app.save_portable_config();
+                                    app.status = "Applied & saved imported preferences".to_string();
                                 }
                                 Err(err) => {
                                     app.status = format!("Preferences import failed: {err}");
@@ -1526,7 +1584,8 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                         app.snap_to_guides = app.prefs_draft_snap_guides;
                         app.snap_to_objects = app.prefs_draft_snap_objects;
                         app.align_to_canvas = app.prefs_draft_align_canvas;
-                        app.status = "Preferences saved".to_string();
+                        let _ = app.save_portable_config();
+                        app.status = "Preferences saved to FireCraft.config".to_string();
                         close_now = true;
                     }
                 });

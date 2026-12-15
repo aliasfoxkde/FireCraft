@@ -1221,6 +1221,8 @@ impl FireCraft {
             host_ready_sent: false,
         };
         app.create_default_button_symbol();
+        #[cfg(not(test))]
+        app.bootstrap_portable_config();
         app
     }
 
@@ -6899,6 +6901,129 @@ impl FireCraft {
         self.prefs_draft_align_canvas = self.align_to_canvas;
         self.prefs_import_json = self.export_preferences_json();
         self.status = "Preferences reset to defaults".to_string();
+    }
+
+    /// Resolves the portable `FireCraft.config` path on native (next to the executable,
+    /// falling back to the current working directory if needed).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn portable_config_path() -> PathBuf {
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+        {
+            return dir.join("FireCraft.config");
+        }
+        std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join("FireCraft.config")
+    }
+
+    /// Human-readable location of `FireCraft.config` (filesystem path on native,
+    /// sandboxed `localStorage://FireCraft.config` key on Web/WASM for Web OS visibility).
+    pub fn portable_config_location(&self) -> String {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self::portable_config_path().display().to_string()
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            "localStorage://FireCraft.config".to_string()
+        }
+    }
+
+    /// Loads `FireCraft.config` from `path` if present, or creates a fresh default one on first launch.
+    /// Returns `Ok(true)` when an existing config was loaded, `Ok(false)` when newly generated.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn bootstrap_portable_config_at(&mut self, path: &std::path::Path) -> Result<bool, String> {
+        if path.exists() {
+            let raw = std::fs::read_to_string(path)
+                .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+            self.import_preferences_json(&raw)?;
+            Ok(true)
+        } else {
+            let json = self.export_preferences_json();
+            std::fs::write(path, json)
+                .map_err(|e| format!("Could not create {}: {e}", path.display()))?;
+            Ok(false)
+        }
+    }
+
+    /// Startup hook: loads existing `FireCraft.config` or generates one automatically on first launch.
+    pub fn bootstrap_portable_config(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let primary = Self::portable_config_path();
+            if self.bootstrap_portable_config_at(&primary).is_err()
+                && let Ok(cwd) = std::env::current_dir()
+            {
+                let fallback = cwd.join("FireCraft.config");
+                if fallback != primary {
+                    let _ = self.bootstrap_portable_config_at(&fallback);
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+            {
+                if let Ok(Some(raw)) = storage.get_item("FireCraft.config") {
+                    let _ = self.import_preferences_json(&raw);
+                } else {
+                    let json = self.export_preferences_json();
+                    let _ = storage.set_item("FireCraft.config", &json);
+                }
+            }
+        }
+    }
+
+    /// Writes the current preferences JSON to `FireCraft.config`.
+    pub fn save_portable_config(&mut self) -> Result<String, String> {
+        let json = self.export_preferences_json();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = Self::portable_config_path();
+            match std::fs::write(&path, &json) {
+                Ok(()) => Ok(path.display().to_string()),
+                Err(primary_err) => {
+                    if let Ok(cwd) = std::env::current_dir() {
+                        let fallback = cwd.join("FireCraft.config");
+                        if std::fs::write(&fallback, &json).is_ok() {
+                            return Ok(fallback.display().to_string());
+                        }
+                    }
+                    Err(format!("Failed to write {}: {primary_err}", path.display()))
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let storage = web_sys::window()
+                .and_then(|w| w.local_storage().ok().flatten())
+                .ok_or_else(|| "Browser localStorage unavailable".to_string())?;
+            storage
+                .set_item("FireCraft.config", &json)
+                .map_err(|_| "Failed to save FireCraft.config in localStorage".to_string())?;
+            Ok("localStorage://FireCraft.config".to_string())
+        }
+    }
+
+    /// Deletes `FireCraft.config`, resets preferences to defaults, and regenerates a clean config.
+    pub fn delete_and_reset_portable_config(&mut self) -> Result<String, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = Self::portable_config_path();
+            if path.exists() {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+            {
+                let _ = storage.remove_item("FireCraft.config");
+            }
+        }
+        self.reset_preferences_defaults();
+        self.save_portable_config()
     }
 
     pub fn open_image_preview_dialog(&mut self) {

@@ -118,3 +118,31 @@ fn preferences_export_import_round_trip_and_tab_targeting() {
     assert!(fresh.show_preferences_dialog);
     assert_eq!(fresh.prefs_tab, 2);
 }
+
+#[test]
+fn portable_config_creates_on_first_launch_and_loads_on_subsequent_launch() {
+    let dir = std::env::temp_dir().join(format!("fc_cfg_test_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let cfg_path = dir.join("FireCraft.config");
+    let _ = std::fs::remove_file(&cfg_path);
+
+    let mut first = FireCraft::new(None);
+    first.grid_size = 40.0;
+    first.snap_to_grid = true;
+    let loaded = first
+        .bootstrap_portable_config_at(&cfg_path)
+        .expect("first launch creates FireCraft.config");
+    assert!(!loaded, "first launch should create a new config file");
+    assert!(cfg_path.exists(), "FireCraft.config must exist on disk");
+
+    let mut second = FireCraft::new(None);
+    let loaded2 = second
+        .bootstrap_portable_config_at(&cfg_path)
+        .expect("second launch reads FireCraft.config");
+    assert!(loaded2, "second launch should load existing config");
+    assert_eq!(second.grid_size, 40.0);
+    assert!(second.snap_to_grid);
+
+    let _ = std::fs::remove_file(&cfg_path);
+    let _ = std::fs::remove_dir(&dir);
+}
