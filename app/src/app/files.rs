@@ -316,15 +316,17 @@ impl FireCraft {
             }
             FileMode::Import => {
                 self.push_undo("Import");
+                let mut last_idx = None;
                 for layer in imported.page().layers.clone() {
                     if layer.is_web_layer {
                         continue;
                     }
                     for object in layer.objects {
                         let idx = self.push_object(object);
-                        self.selected = Some(idx);
+                        last_idx = Some(idx);
                     }
                 }
+                self.select_single(last_idx);
                 self.textures.clear();
                 self.show_welcome = false;
                 self.status = format!("Imported {name}");

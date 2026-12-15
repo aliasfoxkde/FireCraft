@@ -7842,14 +7842,15 @@ impl FireCraft {
     }
 
     pub fn handle_dropped_files(&mut self, ctx: &egui::Context) {
-        let (hovered, dropped, shift) = ctx.input(|i| {
+        let (hovered, dropped, shift, primary_down) = ctx.input(|i| {
             (
                 i.raw.hovered_files.clone(),
                 i.raw.dropped_files.clone(),
                 i.modifiers.shift,
+                i.pointer.primary_down(),
             )
         });
-        if !hovered.is_empty() {
+        if !hovered.is_empty() && self.drag.is_none() && !primary_down {
             let screen = ctx.content_rect();
             let p = ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Foreground,
@@ -7917,16 +7918,18 @@ impl FireCraft {
                     {
                         self.push_undo("Drop SVG");
                         let mut count = 0usize;
+                        let mut last_idx = None;
                         for layer in imported.page().layers.clone() {
                             if layer.is_web_layer {
                                 continue;
                             }
                             for object in layer.objects {
                                 let idx = self.push_object(object);
-                                self.selected = Some(idx);
+                                last_idx = Some(idx);
                                 count += 1;
                             }
                         }
+                        self.select_single(last_idx);
                         self.textures.clear();
                         self.show_welcome = false;
                         self.status = format!("Imported dropped SVG ({count} object(s))");

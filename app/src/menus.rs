@@ -486,16 +486,7 @@ impl MenuNav {
                             .show(ui, |ui| {
                                 ui.set_width(cached_w);
                                 ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
-                                let max_sub_h = (screen.height() - 16.0).max(160.0);
-                                egui::ScrollArea::vertical()
-                                    .id_salt(("cs6_submenu_scroll", self.menu_idx, idx))
-                                    .scroll_bar_visibility(
-                                        egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
-                                    )
-                                    .max_height(max_sub_h)
-                                    .show(ui, |ui| {
-                                        add_contents(ui, &mut child);
-                                    });
+                                add_contents(ui, &mut child);
                             });
                     });
             let measured_w = child.max_seen_width.clamp(
@@ -1287,6 +1278,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             egui::ComboBox::from_id_salt("header_zoom_combo")
                 .width(68.0)
+                .height(520.0)
                 .selected_text(format!("{:.0}%", app.doc().zoom * 100.0))
                 .show_ui(ui, |ui| {
                     ui.label(
@@ -1700,6 +1692,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             egui::ComboBox::from_id_salt("workspace_mode_combo")
                 .width(58.0)
+                .height(640.0)
                 .selected_text("Mode")
                 .show_ui(ui, |ui| {
                     ui.label(
@@ -1793,6 +1786,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             egui::ComboBox::from_id_salt("demos_examples_menu")
                 .width(78.0)
+                .height(640.0)
                 .selected_text("Examples")
                 .show_ui(ui, |ui| {
                     ui.set_min_width(220.0);
@@ -1869,6 +1863,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             egui::ComboBox::from_id_salt("header_theme_combo")
                 .width(64.0)
+                .height(320.0)
                 .selected_text("Theme")
                 .show_ui(ui, |ui| {
                     for mode in [
@@ -1902,6 +1897,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             if compact_header {
                 egui::ComboBox::from_id_salt("mobile_version_switcher")
                     .width(66.0)
+                    .height(320.0)
                     .selected_text(format!("v{}", env!("CARGO_PKG_VERSION")))
                     .show_ui(ui, |ui| {
                         ui.label(
@@ -1965,7 +1961,6 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             submenu_rect: None,
             hovered_regular_row: false,
         };
-        let max_menu_h = (screen.bottom() - popup_y - 6.0).max(160.0);
         let area_resp = egui::Area::new(ui.make_persistent_id(("cs6_top_menu_popup", menu_idx)))
             .order(Order::Foreground)
             .fixed_pos(pos2(popup_x, popup_y))
@@ -1992,24 +1987,18 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         });
                         ui.set_width(cached_w);
                         ui.spacing_mut().item_spacing = Vec2::new(0.0, 1.0);
-                        egui::ScrollArea::vertical()
-                            .id_salt(("cs6_top_menu_scroll", menu_idx))
-                            .scroll_bar_visibility(
-                                egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
-                            )
-                            .max_height(max_menu_h)
-                            .show(ui, |ui| match menu_idx {
-                                0 => file_menu(ui, app, &mut nav),
-                                1 => edit_menu(ui, app, &mut nav),
-                                2 => view_menu(ui, app, &mut nav),
-                                3 => select_menu(ui, app, &mut nav),
-                                4 => modify_menu(ui, app, &mut nav),
-                                5 => text_menu(ui, app, &mut nav),
-                                6 => commands_menu(ui, app, &mut nav),
-                                7 => filters_menu(ui, app, &mut nav),
-                                8 => window_menu(ui, app, &mut nav),
-                                _ => help_menu(ui, app, &mut nav),
-                            });
+                        match menu_idx {
+                            0 => file_menu(ui, app, &mut nav),
+                            1 => edit_menu(ui, app, &mut nav),
+                            2 => view_menu(ui, app, &mut nav),
+                            3 => select_menu(ui, app, &mut nav),
+                            4 => modify_menu(ui, app, &mut nav),
+                            5 => text_menu(ui, app, &mut nav),
+                            6 => commands_menu(ui, app, &mut nav),
+                            7 => filters_menu(ui, app, &mut nav),
+                            8 => window_menu(ui, app, &mut nav),
+                            _ => help_menu(ui, app, &mut nav),
+                        }
                     });
             });
         let measured_w = nav
