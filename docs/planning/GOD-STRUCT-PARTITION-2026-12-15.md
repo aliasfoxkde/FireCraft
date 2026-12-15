@@ -82,6 +82,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
 
 - 2026-12-15: `AnimationState` (9 fields) extracted into `app/src/state.rs`;
   `FireCraft.animation` is the facade field. 216 fields remain.
+- 2026-12-15: `InspectorState` (7 fields) extracted; `FireCraft.inspector` is the
+  facade field. 209 fields remain.
 
 ## Extraction order
 

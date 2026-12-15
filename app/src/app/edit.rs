@@ -64,7 +64,7 @@ impl FireCraft {
     pub fn replay_last_action(&mut self) {
         if self.selected.is_some() {
             self.duplicate_selected();
-            if let Some(eff) = self.last_effect.clone() {
+            if let Some(eff) = self.inspector.last_effect.clone() {
                 self.add_live_effect(eff);
             }
             self.status = "Replayed step on selection".to_string();

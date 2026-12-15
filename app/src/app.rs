@@ -619,7 +619,8 @@ pub struct FireCraft {
     pub workspace_preset: &'static str,
     /// Animation playback and the motion-tween drafts (see [`crate::state`]).
     pub animation: crate::state::AnimationState,
-    pub prop_aspect_lock: bool,
+    /// Inspector tabs, style library and the last effect (see [`crate::state`]).
+    pub inspector: crate::state::InspectorState,
     pub new_url_input: String,
     #[allow(dead_code)]
     pub rename_page_idx: Option<usize>,
@@ -700,13 +701,9 @@ pub struct FireCraft {
     pub show_page_setup_dialog: bool,
     pub html_setup: crate::formats::HtmlExportOptions,
     pub page_setup: PageSetupConfig,
-    pub style_library: crate::doc::StyleLibrary,
-    pub selected_style_idx: Option<usize>,
-    pub selected_effect_idx: Option<usize>,
     pub api_config: crate::api_server::ApiAccessConfig,
     #[cfg(not(target_arch = "wasm32"))]
     pub api_server: Option<crate::api_server::ApiServerHandle>,
-    pub intel_subtab: usize,
     pub rag_enabled: bool,
     pub rag_knowledge_dir: String,
     pub rag_max_snippets: usize,
@@ -774,9 +771,6 @@ pub struct FireCraft {
     pub clipboard_image_hash: Option<(u32, u32, u64)>,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
-    /// Selected stop index in the Properties inspector gradient ramp editor.
-    pub selected_gradient_stop: usize,
-    pub last_effect: Option<LiveEffect>,
     pub ai_base_url: String,
     pub ai_model: String,
     pub ai_key: String,
@@ -885,7 +879,7 @@ impl FireCraft {
             focus_canvas: false,
             workspace_preset: "Expanded Mode",
             animation: crate::state::AnimationState::default(),
-            prop_aspect_lock: false,
+            inspector: crate::state::InspectorState::default(),
             new_url_input: "https://github.com/aliasfoxkde/FireCraft".to_string(),
             rename_page_idx: None,
             rename_page_buf: String::new(),
@@ -956,13 +950,9 @@ impl FireCraft {
             show_page_setup_dialog: false,
             html_setup: crate::formats::HtmlExportOptions::default(),
             page_setup: PageSetupConfig::default(),
-            style_library: crate::doc::StyleLibrary::DarkChrome,
-            selected_style_idx: None,
-            selected_effect_idx: None,
             api_config: crate::api_server::ApiAccessConfig::default(),
             #[cfg(not(target_arch = "wasm32"))]
             api_server: None,
-            intel_subtab: 0,
             rag_enabled: false,
             rag_knowledge_dir: String::new(),
             rag_max_snippets: 5,
@@ -1026,8 +1016,6 @@ impl FireCraft {
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
             bitmap_selection: None,
-            selected_gradient_stop: 0,
-            last_effect: None,
             ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")
                 .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
             ai_model: std::env::var("FIRECRAFT_AI_MODEL").unwrap_or_default(),
@@ -2678,7 +2666,7 @@ impl FireCraft {
         }
         self.push_undo("Add Live Filter");
         let label = effect.label();
-        self.last_effect = Some(effect.clone());
+        self.inspector.last_effect = Some(effect.clone());
         self.with_selection_mut(|obj| obj.effects.push(effect.clone()));
         self.status = format!("Added Live Filter: {label}");
     }
@@ -2690,11 +2678,11 @@ impl FireCraft {
                 obj.effects.remove(eff_idx);
             }
         });
-        if let Some(sel) = self.selected_effect_idx {
+        if let Some(sel) = self.inspector.selected_effect_idx {
             if sel == eff_idx {
-                self.selected_effect_idx = None;
+                self.inspector.selected_effect_idx = None;
             } else if sel > eff_idx {
-                self.selected_effect_idx = Some(sel - 1);
+                self.inspector.selected_effect_idx = Some(sel - 1);
             }
         }
         self.textures.clear();
@@ -2712,7 +2700,7 @@ impl FireCraft {
                 obj.effects.insert(to, eff);
             }
         });
-        self.selected_effect_idx = Some(to);
+        self.inspector.selected_effect_idx = Some(to);
         self.textures.clear();
         self.status = "Reordered live filter".to_string();
     }
@@ -2728,8 +2716,8 @@ impl FireCraft {
         self.active_session = 0;
         self.selected_layer = 0;
         self.clear_selection();
-        self.selected_style_idx = None;
-        self.selected_effect_idx = None;
+        self.inspector.selected_style_idx = None;
+        self.inspector.selected_effect_idx = None;
         self.show_rulers = true;
         self.show_grid = false;
         self.snap_to_grid = true;
@@ -2816,7 +2804,7 @@ impl FireCraft {
     }
 
     pub fn repeat_last_filter(&mut self) {
-        if let Some(eff) = self.last_effect.clone() {
+        if let Some(eff) = self.inspector.last_effect.clone() {
             self.add_live_effect(eff);
         } else {
             self.run_bitmap_filter(Tool::Sharpen);

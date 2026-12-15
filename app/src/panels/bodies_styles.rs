@@ -9,22 +9,22 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         icons::draw(ui.painter(), icon_r, icons::Icon::Duplicate, p.text_dim);
         egui::ComboBox::from_id_salt("styles_library_combo")
             .width((ui.available_width() - 8.0).max(140.0))
-            .selected_text(app.style_library.label())
+            .selected_text(app.inspector.style_library.label())
             .show_ui(ui, |ui| {
                 for lib in crate::doc::StyleLibrary::ALL {
                     if ui
-                        .selectable_label(app.style_library == lib, lib.label())
+                        .selectable_label(app.inspector.style_library == lib, lib.label())
                         .clicked()
                     {
-                        app.style_library = lib;
-                        app.selected_style_idx = None;
+                        app.inspector.style_library = lib;
+                        app.inspector.selected_style_idx = None;
                     }
                 }
             });
     });
     ui.add_space(3.0);
 
-    let styles = if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
+    let styles = if app.inspector.style_library == crate::doc::StyleLibrary::CurrentDocument {
         let mut combined = app.doc().styles.clone();
         // Surface active multi-filter/gradient styles edited on objects in this session.
         for layer in &app.doc().page().layers {
@@ -53,7 +53,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         combined
     } else {
-        crate::doc::StylePreset::library_styles(app.style_library)
+        crate::doc::StylePreset::library_styles(app.inspector.style_library)
     };
 
     egui::Frame::new()
@@ -71,7 +71,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                             let (rect, resp) =
                                 ui.allocate_exact_size(Vec2::new(42.0, 34.0), Sense::click());
                             let painter = ui.painter();
-                            let is_sel = app.selected_style_idx == Some(idx);
+                            let is_sel = app.inspector.selected_style_idx == Some(idx);
 
                             // CS6 checkerboard transparency grid behind each style thumbnail
                             let cell_bg = rect.shrink(1.0);
@@ -291,7 +291,7 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::StrokeKind::Middle,
                             );
                             if resp.on_hover_text(&preset.name).clicked() {
-                                app.selected_style_idx = Some(idx);
+                                app.inspector.selected_style_idx = Some(idx);
                                 app.apply_style_preset_value(preset);
                             }
                         }
@@ -302,8 +302,8 @@ pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
     ui.add_space(2.0);
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let can_del = app.style_library == crate::doc::StyleLibrary::CurrentDocument
-                && app.selected_style_idx.is_some();
+            let can_del = app.inspector.style_library == crate::doc::StyleLibrary::CurrentDocument
+                && app.inspector.selected_style_idx.is_some();
             if ui
                 .add_enabled(can_del, egui::Button::new("🗑").small())
                 .on_hover_text("Delete selected custom style from Current Document")

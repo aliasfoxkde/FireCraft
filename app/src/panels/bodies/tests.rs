@@ -50,14 +50,14 @@ fn primary_panel_bodies_render_empty_and_populated_states() {
 fn styles_and_intelligence_render_each_available_state() {
     let mut app = FireCraft::new(None);
     for library in crate::doc::StyleLibrary::ALL {
-        app.style_library = library;
+        app.inspector.style_library = library;
         assert_panel_renders(&mut app, styles_panel);
     }
 
     app.load_demo_showcase();
     app.select_all();
-    app.style_library = crate::doc::StyleLibrary::CurrentDocument;
-    app.selected_style_idx = Some(0);
+    app.inspector.style_library = crate::doc::StyleLibrary::CurrentDocument;
+    app.inspector.selected_style_idx = Some(0);
     assert_panel_renders(&mut app, styles_panel);
 
     app.ai_chat_open = false;

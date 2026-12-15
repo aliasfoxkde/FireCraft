@@ -18,10 +18,13 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
             (3, "SDK Docs"),
         ] {
             if ui
-                .selectable_label(app.intel_subtab == idx, RichText::new(label).small())
+                .selectable_label(
+                    app.inspector.intel_subtab == idx,
+                    RichText::new(label).small(),
+                )
                 .clicked()
             {
-                app.intel_subtab = idx;
+                app.inspector.intel_subtab = idx;
             }
         }
         ui.separator();
@@ -89,7 +92,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     });
 
     ui.separator();
-    match app.intel_subtab {
+    match app.inspector.intel_subtab {
         1 => {
             // Memory / RAG & Knowledge Management
             ui.horizontal(|ui| {

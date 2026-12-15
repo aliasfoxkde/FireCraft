@@ -196,14 +196,14 @@ impl FireCraft {
     }
 
     pub fn delete_selected_style(&mut self) {
-        if self.style_library != crate::doc::StyleLibrary::CurrentDocument {
+        if self.inspector.style_library != crate::doc::StyleLibrary::CurrentDocument {
             return;
         }
-        if let Some(idx) = self.selected_style_idx
+        if let Some(idx) = self.inspector.selected_style_idx
             && idx < self.doc().styles.len()
         {
             let removed = self.doc_mut().styles.remove(idx);
-            self.selected_style_idx = None;
+            self.inspector.selected_style_idx = None;
             self.doc_mut().dirty = true;
             self.status = format!("Deleted style: {}", removed.name);
         }
@@ -222,8 +222,8 @@ impl FireCraft {
             stroke_width: obj.width,
             effects: obj.effects.clone(),
         });
-        self.style_library = crate::doc::StyleLibrary::CurrentDocument;
-        self.selected_style_idx = Some(self.doc().styles.len() - 1);
+        self.inspector.style_library = crate::doc::StyleLibrary::CurrentDocument;
+        self.inspector.selected_style_idx = Some(self.doc().styles.len() - 1);
         self.doc_mut().dirty = true;
         self.status = format!("Saved new style preset: {name}");
     }

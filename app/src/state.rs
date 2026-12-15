@@ -32,3 +32,29 @@ impl Default for AnimationState {
         }
     }
 }
+
+/// Inspector tabs, style-library selection and the last applied effect.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InspectorState {
+    pub prop_aspect_lock: bool,
+    pub style_library: crate::doc::StyleLibrary,
+    pub selected_style_idx: Option<usize>,
+    pub selected_effect_idx: Option<usize>,
+    pub intel_subtab: usize,
+    pub selected_gradient_stop: usize,
+    pub last_effect: Option<crate::doc::LiveEffect>,
+}
+
+impl Default for InspectorState {
+    fn default() -> Self {
+        Self {
+            prop_aspect_lock: false,
+            style_library: crate::doc::StyleLibrary::DarkChrome,
+            selected_style_idx: None,
+            selected_effect_idx: None,
+            intel_subtab: 0,
+            selected_gradient_stop: 0,
+            last_effect: None,
+        }
+    }
+}

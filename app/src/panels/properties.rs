@@ -225,21 +225,25 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 pos_changed |= y_resp.changed();
                                 ui.end_row();
                             });
-                        let lock_label = if app.prop_aspect_lock { "Lock" } else { "Free" };
+                        let lock_label = if app.inspector.prop_aspect_lock {
+                            "Lock"
+                        } else {
+                            "Free"
+                        };
                         if ui
                             .selectable_label(
-                                app.prop_aspect_lock,
+                                app.inspector.prop_aspect_lock,
                                 RichText::new(lock_label).small(),
                             )
                             .on_hover_text("Constrain Width/Height aspect ratio")
                             .clicked()
                         {
-                            app.prop_aspect_lock = !app.prop_aspect_lock;
+                            app.inspector.prop_aspect_lock = !app.inspector.prop_aspect_lock;
                         }
                     });
-                    if w_changed && app.prop_aspect_lock {
+                    if w_changed && app.inspector.prop_aspect_lock {
                         h = (w * (orig_h / orig_w)).max(1.0);
-                    } else if h_changed && app.prop_aspect_lock {
+                    } else if h_changed && app.inspector.prop_aspect_lock {
                         w = (h * (orig_w / orig_h)).max(1.0);
                     }
                     if w_changed || h_changed || pos_changed {
@@ -751,8 +755,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         if let Some(mut g) = obj.gradient {
                             g.normalize_stops();
                             let stop_count = g.active_stop_count();
-                            app.selected_gradient_stop =
-                                app.selected_gradient_stop.min(stop_count.saturating_sub(1));
+                            app.inspector.selected_gradient_stop = app
+                                .inspector
+                                .selected_gradient_stop
+                                .min(stop_count.saturating_sub(1));
                             let mut grad_changed = false;
 
                             ui.horizontal(|ui| {
@@ -779,7 +785,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             g = preset;
                                             g.start_pos = prev_start;
                                             g.end_pos = prev_end;
-                                            app.selected_gradient_stop = 0;
+                                            app.inspector.selected_gradient_stop = 0;
                                             grad_changed = true;
                                             ui.close();
                                         }
@@ -839,7 +845,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         egui::pos2(tx, ramp_rect.bottom()),
                                         Vec2::new(8.0, 8.0),
                                     );
-                                    let selected = si == app.selected_gradient_stop;
+                                    let selected = si == app.inspector.selected_gradient_stop;
                                     painter.rect_filled(thumb, 1.5, st.color);
                                     painter.rect_stroke(
                                         thumb,
@@ -866,7 +872,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             best = si;
                                         }
                                     }
-                                    app.selected_gradient_stop = best;
+                                    app.inspector.selected_gradient_stop = best;
                                 }
 
                                 if stop_count < 6
@@ -875,18 +881,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         .on_hover_text("Add color stop")
                                         .clicked()
                                 {
-                                    let cur = g.stop_at(app.selected_gradient_stop);
-                                    let next_off = if app.selected_gradient_stop + 1 < stop_count {
-                                        f32::midpoint(
-                                            cur.offset,
-                                            g.stop_at(app.selected_gradient_stop + 1).offset,
-                                        )
-                                    } else {
-                                        (cur.offset * 0.5).clamp(0.05, 0.95)
-                                    };
+                                    let cur = g.stop_at(app.inspector.selected_gradient_stop);
+                                    let next_off =
+                                        if app.inspector.selected_gradient_stop + 1 < stop_count {
+                                            f32::midpoint(
+                                                cur.offset,
+                                                g.stop_at(app.inspector.selected_gradient_stop + 1)
+                                                    .offset,
+                                            )
+                                        } else {
+                                            (cur.offset * 0.5).clamp(0.05, 0.95)
+                                        };
                                     let mid_col = g.sample_t(next_off);
                                     if let Some(new_idx) = g.add_stop(next_off, mid_col) {
-                                        app.selected_gradient_stop = new_idx;
+                                        app.inspector.selected_gradient_stop = new_idx;
                                         grad_changed = true;
                                     }
                                 }
@@ -895,17 +903,21 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         .small_button("−")
                                         .on_hover_text("Remove selected stop")
                                         .clicked()
-                                    && g.remove_stop(app.selected_gradient_stop)
+                                    && g.remove_stop(app.inspector.selected_gradient_stop)
                                 {
-                                    app.selected_gradient_stop =
-                                        app.selected_gradient_stop.min(g.active_stop_count() - 1);
+                                    app.inspector.selected_gradient_stop = app
+                                        .inspector
+                                        .selected_gradient_stop
+                                        .min(g.active_stop_count() - 1);
                                     grad_changed = true;
                                 }
                             });
 
                             ui.horizontal(|ui| {
-                                let sel_idx =
-                                    app.selected_gradient_stop.min(g.active_stop_count() - 1);
+                                let sel_idx = app
+                                    .inspector
+                                    .selected_gradient_stop
+                                    .min(g.active_stop_count() - 1);
                                 let mut stop_col = g.stops[sel_idx].color;
                                 let mut stop_pct = g.stops[sel_idx].offset * 100.0;
                                 let mut angle = g.angle_deg();
@@ -963,7 +975,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 {
                                     let start = obj.fill.unwrap_or(app.fill);
                                     let end = obj.stroke.unwrap_or(app.stroke);
-                                    app.selected_gradient_stop = 0;
+                                    app.inspector.selected_gradient_stop = 0;
                                     app.set_selected_gradient(Some(GradientFill::new(start, end)));
                                 }
                             });
@@ -1043,6 +1055,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         });
                         let target_remove = app
+                            .inspector
                             .selected_effect_idx
                             .filter(|&i| i < obj.effects.len())
                             .or_else(|| obj.effects.len().checked_sub(1));
@@ -1079,7 +1092,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             ui.ctx().data(|d| d.get_temp(drag_id));
                                         let eff_count = obj.effects.len();
                                         for (ei, eff) in obj.effects.iter().enumerate() {
-                                            let is_sel_eff = app.selected_effect_idx == Some(ei);
+                                            let is_sel_eff =
+                                                app.inspector.selected_effect_idx == Some(ei);
                                             let row_frame = egui::Frame::new()
                                                 .fill(if is_sel_eff {
                                                     p.selection.gamma_multiply(0.24)
@@ -1102,7 +1116,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         .on_hover_text("Drag to reorder filter");
                                                     if grip.drag_started() {
                                                         dragging_from = Some(ei);
-                                                        app.selected_effect_idx = Some(ei);
+                                                        app.inspector.selected_effect_idx =
+                                                            Some(ei);
                                                         ui.ctx().data_mut(|d| {
                                                             d.insert_temp(drag_id, ei);
                                                         });
@@ -1112,7 +1127,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         .checkbox(&mut enabled, eff.label())
                                                         .changed()
                                                     {
-                                                        app.selected_effect_idx = Some(ei);
+                                                        app.inspector.selected_effect_idx =
+                                                            Some(ei);
                                                         app.toggle_live_effect(ei, enabled);
                                                     }
                                                     if ui
@@ -1131,7 +1147,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         .on_hover_text("Click to select filter")
                                                         .clicked()
                                                     {
-                                                        app.selected_effect_idx = Some(ei);
+                                                        app.inspector.selected_effect_idx =
+                                                            Some(ei);
                                                     }
                                                     ui.with_layout(
                                                         egui::Layout::right_to_left(

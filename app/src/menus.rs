@@ -1427,14 +1427,14 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         .selected_object()
         .map(|obj| obj.effects)
         .unwrap_or_default();
-    let repeat_label = app.last_effect.as_ref().map_or_else(
+    let repeat_label = app.inspector.last_effect.as_ref().map_or_else(
         || "Repeat Last Filter".to_string(),
         |effect| format!("Repeat {}", effect.label()),
     );
     if nav.row(
         ui,
         p,
-        has_sel && app.last_effect.is_some(),
+        has_sel && app.inspector.last_effect.is_some(),
         &repeat_label,
         "Ctrl+Alt+Shift+X",
     ) {
