@@ -60,52 +60,51 @@ impl Palette {
     }
 }
 
-/// Measured dark charcoal palette from `C:\Repos\FireCraft\crates\app\src\shell\glyphs.rs`
-/// (`#3C3C3C` panel fill, `#323232` window fill, `#282828` canvas surround, `#444444` surface,
-/// `#DDDDDD` WCAG AAA text, `#2F5D8A` / `#E8A33D` accents).
+/// Refined dark studio graphite palette (`#2E2E32` panel fill, `#252528` recessed headers,
+/// `#1E1E20` canvas surround, `#1B1B1E` wells, `#E6E6EA` WCAG AAA text, `#58B0FF` selection).
 pub const DARK: Palette = Palette {
-    bg: Color32::from_rgb(0x28, 0x28, 0x28),
-    panel: Color32::from_rgb(0x3c, 0x3c, 0x3c),
-    panel_alt: Color32::from_rgb(0x32, 0x32, 0x32),
-    well: Color32::from_rgb(0x22, 0x22, 0x22),
-    stroke: Color32::from_rgb(0x55, 0x55, 0x55),
-    text: Color32::from_rgb(0xdd, 0xdd, 0xdd),
-    text_dim: Color32::from_rgb(0xaa, 0xaa, 0xaa),
-    accent: Color32::from_rgb(0x3a, 0x72, 0xa8),
+    bg: Color32::from_rgb(0x1e, 0x1e, 0x20),
+    panel: Color32::from_rgb(0x2e, 0x2e, 0x32),
+    panel_alt: Color32::from_rgb(0x25, 0x25, 0x28),
+    well: Color32::from_rgb(0x1b, 0x1b, 0x1e),
+    stroke: Color32::from_rgb(0x46, 0x46, 0x4c),
+    text: Color32::from_rgb(0xe6, 0xe6, 0xea),
+    text_dim: Color32::from_rgb(0x9e, 0x9e, 0xa8),
+    accent: Color32::from_rgb(0x2e, 0x72, 0xb4),
     accent_text: Color32::WHITE,
-    canvas_pad: Color32::from_rgb(0x28, 0x28, 0x28),
+    canvas_pad: Color32::from_rgb(0x1e, 0x1e, 0x20),
     paper: Color32::WHITE,
-    selection: Color32::from_rgb(0x38, 0x98, 0xff),
+    selection: Color32::from_rgb(0x58, 0xb0, 0xff),
     slice_overlay: Color32::from_rgba_premultiplied(0, 70, 36, 85),
     hotspot_overlay: Color32::from_rgba_premultiplied(0, 60, 85, 85),
     guide: Color32::from_rgb(0, 235, 255),
     banner: Color32::from_rgb(56, 50, 22),
     banner_text: Color32::from_rgb(248, 202, 24),
-    welcome: Color32::from_rgb(0x32, 0x32, 0x32),
+    welcome: Color32::from_rgb(0x25, 0x25, 0x28),
 };
 
-/// Measured Fireworks CS6 Windows light chrome (`#D6D6D6` panel bars, `#EDEDED` interiors,
-/// `#999999` canvas surround, `#3388DA` active selection highlight).
+/// Refined Fireworks CS6 Classic Light studio chrome (`#DFDFE3` panels, `#EAEAEF` elevated
+/// controls, `#F7F7FA` crisp input wells, `#A8A8AE` canvas surround, `#1D74D8` selection).
 pub const LIGHT: Palette = Palette {
-    bg: Color32::from_rgb(0x99, 0x99, 0x99),
-    panel: Color32::from_rgb(0xd6, 0xd6, 0xd6),
-    panel_alt: Color32::from_rgb(0xc4, 0xc4, 0xc4),
-    well: Color32::from_rgb(0xed, 0xed, 0xed),
-    stroke: Color32::from_rgb(0x9a, 0x9a, 0x9a),
-    text: Color32::from_rgb(0x18, 0x18, 0x1a),
-    text_dim: Color32::from_rgb(0x50, 0x50, 0x56),
-    // #2A6FAF keeps white accent labels at ~5.2:1 on the light theme (WCAG AA needs 4.5:1).
-    accent: Color32::from_rgb(0x2a, 0x6f, 0xaf),
+    bg: Color32::from_rgb(0xa8, 0xa8, 0xae),
+    panel: Color32::from_rgb(0xdf, 0xdf, 0xe3),
+    panel_alt: Color32::from_rgb(0xd1, 0xd1, 0xd8),
+    well: Color32::from_rgb(0xf6, 0xf6, 0xf9),
+    stroke: Color32::from_rgb(0xa8, 0xa8, 0xb2),
+    text: Color32::from_rgb(0x18, 0x18, 0x1c),
+    text_dim: Color32::from_rgb(0x52, 0x52, 0x5c),
+    // #2468A8 keeps white accent labels above WCAG AA 4.5:1 on light chrome.
+    accent: Color32::from_rgb(0x24, 0x68, 0xa8),
     accent_text: Color32::WHITE,
-    canvas_pad: Color32::from_rgb(0x99, 0x99, 0x99),
+    canvas_pad: Color32::from_rgb(0xa8, 0xa8, 0xae),
     paper: Color32::WHITE,
-    selection: Color32::from_rgb(0x18, 0x78, 0xe6),
+    selection: Color32::from_rgb(0x1d, 0x74, 0xd8),
     slice_overlay: Color32::from_rgba_premultiplied(0, 65, 32, 85),
     hotspot_overlay: Color32::from_rgba_premultiplied(0, 55, 78, 85),
     guide: Color32::from_rgb(0, 210, 230),
     banner: Color32::from_rgb(58, 52, 22),
     banner_text: Color32::from_rgb(245, 196, 0),
-    welcome: Color32::from_rgb(0xed, 0xed, 0xed),
+    welcome: Color32::from_rgb(0xf6, 0xf6, 0xf9),
 };
 
 /// Reads the operating system's light/dark preference on Windows.
@@ -162,64 +161,86 @@ pub fn resolve(mode: ThemeMode, custom: &Palette) -> Palette {
     }
 }
 
-/// Apply crisp, square-cornered Fireworks CS6 desktop chrome to `ctx`.
+/// Apply crisp, modern-CS6 desktop chrome to `ctx`.
 pub fn apply_cs6_style(ctx: &egui::Context, p: &Palette, dark: bool) {
+    ctx.set_theme(if dark {
+        egui::Theme::Dark
+    } else {
+        egui::Theme::Light
+    });
     let mut v = if dark {
         Visuals::dark()
     } else {
         Visuals::light()
     };
+    let control_bg = if dark {
+        Color32::from_rgb(0x36, 0x36, 0x3c)
+    } else {
+        Color32::from_rgb(0xec, 0xec, 0xf0)
+    };
+    let control_hover = if dark {
+        Color32::from_rgb(0x41, 0x41, 0x48)
+    } else {
+        Color32::from_rgb(0xf6, 0xf6, 0xfa)
+    };
+    let radius = CornerRadius::same(2);
+
     v.override_text_color = Some(p.text);
     v.panel_fill = p.panel;
-    v.window_fill = p.panel_alt;
+    v.window_fill = p.panel;
     v.extreme_bg_color = p.well;
     v.faint_bg_color = p.panel_alt;
-    v.window_corner_radius = CornerRadius::ZERO;
-    v.menu_corner_radius = CornerRadius::ZERO;
+    v.window_corner_radius = radius;
+    v.menu_corner_radius = radius;
 
     v.widgets.noninteractive.bg_fill = p.panel_alt;
     v.widgets.noninteractive.weak_bg_fill = p.panel;
     v.widgets.noninteractive.bg_stroke = egui_stroke(p.stroke);
+    v.widgets.noninteractive.fg_stroke = egui_stroke(p.text);
     v.widgets.noninteractive.corner_radius = CornerRadius::ZERO;
 
-    v.widgets.inactive.bg_fill = p.panel_alt;
-    v.widgets.inactive.weak_bg_fill = p.panel_alt;
+    v.widgets.inactive.bg_fill = control_bg;
+    v.widgets.inactive.weak_bg_fill = control_bg;
     v.widgets.inactive.bg_stroke = egui_stroke(p.stroke);
-    v.widgets.inactive.corner_radius = CornerRadius::ZERO;
+    v.widgets.inactive.fg_stroke = egui_stroke(p.text);
+    v.widgets.inactive.corner_radius = radius;
 
-    v.widgets.hovered.bg_fill = p.panel_alt;
-    v.widgets.hovered.weak_bg_fill = p.panel_alt;
-    v.widgets.hovered.bg_stroke = egui_stroke(p.accent);
-    v.widgets.hovered.corner_radius = CornerRadius::ZERO;
+    v.widgets.hovered.bg_fill = control_hover;
+    v.widgets.hovered.weak_bg_fill = control_hover;
+    v.widgets.hovered.bg_stroke = egui_stroke(p.selection);
+    v.widgets.hovered.fg_stroke = egui_stroke(p.text);
+    v.widgets.hovered.corner_radius = radius;
     v.widgets.hovered.expansion = 0.0;
 
     v.widgets.active.bg_fill = p.accent;
     v.widgets.active.weak_bg_fill = p.accent;
     v.widgets.active.bg_stroke = egui_stroke(p.selection);
-    v.widgets.active.corner_radius = CornerRadius::ZERO;
+    v.widgets.active.fg_stroke = egui_stroke(p.accent_text);
+    v.widgets.active.corner_radius = radius;
     v.widgets.active.expansion = 0.0;
 
-    v.widgets.open.bg_fill = p.panel_alt;
-    v.widgets.open.weak_bg_fill = p.panel;
-    v.widgets.open.bg_stroke = egui_stroke(p.stroke);
-    v.widgets.open.corner_radius = CornerRadius::ZERO;
+    v.widgets.open.bg_fill = control_hover;
+    v.widgets.open.weak_bg_fill = control_hover;
+    v.widgets.open.bg_stroke = egui_stroke(p.selection);
+    v.widgets.open.fg_stroke = egui_stroke(p.text);
+    v.widgets.open.corner_radius = radius;
     v.widgets.open.expansion = 0.0;
 
     v.selection.bg_fill = p.accent;
-    v.selection.stroke = egui_stroke(p.selection);
+    v.selection.stroke = egui_stroke(p.accent_text);
     v.hyperlink_color = p.selection;
-    v.window_stroke = egui_stroke(p.accent.gamma_multiply(0.8));
+    v.window_stroke = egui_stroke(p.stroke);
     v.window_shadow = egui::epaint::Shadow {
         offset: [0, 8],
         blur: 24,
         spread: 0,
-        color: Color32::from_black_alpha(125),
+        color: Color32::from_black_alpha(if dark { 125 } else { 60 }),
     };
     v.popup_shadow = egui::epaint::Shadow {
         offset: [2, 4],
         blur: 12,
         spread: 0,
-        color: Color32::from_black_alpha(105),
+        color: Color32::from_black_alpha(if dark { 105 } else { 52 }),
     };
 
     ctx.all_styles_mut(|style| {
@@ -239,9 +260,9 @@ pub fn apply_cs6_style(ctx: &egui::Context, p: &Palette, dark: bool) {
         style
             .text_styles
             .insert(egui::TextStyle::Monospace, egui::FontId::monospace(11.5));
-        style.spacing.menu_margin = egui::Margin::same(2);
-        style.spacing.button_padding = egui::Vec2::new(8.0, 3.0);
-        style.spacing.item_spacing = egui::Vec2::new(6.0, 4.0);
+        style.spacing.menu_margin = egui::Margin::same(3);
+        style.spacing.button_padding = egui::Vec2::new(7.0, 3.0);
+        style.spacing.item_spacing = egui::Vec2::new(5.0, 4.0);
         style.spacing.window_margin = egui::Margin::same(8);
         style.spacing.indent = 14.0;
         style.spacing.interact_size.y = 21.0;

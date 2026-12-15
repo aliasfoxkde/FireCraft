@@ -1413,11 +1413,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 painter.rect_filled(ticket_rect, 3.0, p.well);
                             }
                             let fg = if queued > 0 {
-                                p.accent
-                            } else if ticket_resp.hovered() {
-                                p.text
+                                p.selection
                             } else {
-                                p.text_dim
+                                p.text
                             };
                             let cx = if queued > 0 {
                                 ticket_rect.left() + 9.5
@@ -1650,7 +1648,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             if gh.hovered() {
                                 painter.rect_filled(gh_rect, 3.0, p.well);
                             }
-                            let fg = if gh.hovered() { p.text } else { p.text_dim };
+                            let fg = p.text;
                             painter.circle_stroke(c, 6.4, Stroke::new(1.2, fg));
                             painter.circle_filled(pos2(c.x, c.y + 0.7), 3.0, fg);
                             painter.add(egui::Shape::convex_polygon(

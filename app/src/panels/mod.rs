@@ -1677,9 +1677,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             }
 
             // Right-side header controls: Pop-out/Dock (`⧉` / `📌`) + Panel Options menu (`≡`).
-            let ctrl_w = 38.0;
+            let ctrl_w = 40.0;
             let pop_r = Rect::from_min_size(
-                pos2(header_rect.right() - 36.0, header_rect.top()),
+                pos2(header_rect.right() - 38.0, header_rect.top()),
                 Vec2::new(18.0, header_h),
             );
             let pop_resp = ui
@@ -1725,8 +1725,12 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 Vec2::new(18.0, header_h),
             );
 
-            // Panel Options menu button
+            // Panel Options menu button (frameless so it integrates cleanly with header chrome)
             let mut menu_ui = ui.new_child(egui::UiBuilder::new().max_rect(menu_r));
+            menu_ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+            menu_ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
+            menu_ui.visuals_mut().widgets.hovered.weak_bg_fill = p.well.gamma_multiply(0.6);
+            menu_ui.visuals_mut().widgets.hovered.bg_stroke = Stroke::NONE;
             menu_ui.menu_button(RichText::new("≡").small().color(p.text_dim), |ui| {
                 if ui
                     .button(if group.collapsed {
@@ -1823,23 +1827,6 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     Vec2::new(tab_w - 1.0, header_h - 2.0),
                 );
                 let is_active = ti == active_idx;
-                if is_active {
-                    ui.painter().rect_filled(tab_r, 0.0, p.panel);
-                }
-                let label = if group.tabs.len() > 1 {
-                    tab_id.short_tab()
-                } else {
-                    tab_id.title()
-                };
-                ui.painter()
-                    .with_clip_rect(tab_r.shrink2(Vec2::new(2.0, 0.0)))
-                    .text(
-                        tab_r.center(),
-                        Align2::CENTER_CENTER,
-                        label,
-                        FontId::proportional(10.5),
-                        if is_active { p.text } else { p.text_dim },
-                    );
                 let tab_resp = ui
                     .interact(
                         tab_r,
@@ -1850,6 +1837,36 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         "{} (middle-click or right-click to close)",
                         tab_id.title()
                     ));
+                if is_active {
+                    ui.painter().rect_filled(tab_r, 0.0, p.panel);
+                    // Crisp 2px top accent stripe on active tab for instant hierarchy.
+                    ui.painter().rect_filled(
+                        Rect::from_min_size(tab_r.left_top(), Vec2::new(tab_r.width(), 2.0)),
+                        0.0,
+                        p.selection,
+                    );
+                } else if tab_resp.hovered() {
+                    ui.painter()
+                        .rect_filled(tab_r, 0.0, p.panel.gamma_multiply(0.55));
+                }
+                let label = if group.tabs.len() > 1 {
+                    tab_id.short_tab()
+                } else {
+                    tab_id.title()
+                };
+                ui.painter()
+                    .with_clip_rect(tab_r.shrink2(Vec2::new(3.0, 0.0)))
+                    .text(
+                        tab_r.center(),
+                        Align2::CENTER_CENTER,
+                        label,
+                        FontId::proportional(10.5),
+                        if is_active || tab_resp.hovered() {
+                            p.text
+                        } else {
+                            p.text_dim
+                        },
+                    );
                 if tab_resp.middle_clicked() {
                     close_tab_id = Some(tab_id);
                 } else if tab_click_without_drag(&tab_resp)

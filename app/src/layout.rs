@@ -77,11 +77,13 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             app.last_viewport_size = Some(vp_size);
         }
     }
-    let theme_id = ui.make_persistent_id("applied_theme_mode");
-    let last_theme = ctx.data(|d| d.get_temp::<crate::theme::ThemeMode>(theme_id));
-    if last_theme != Some(app.theme_mode) {
+    let theme_id = ui.make_persistent_id("applied_theme_palette");
+    let last_palette = ctx.data(|d| d.get_temp::<crate::theme::Palette>(theme_id));
+    if last_palette != Some(app.palette) {
         theme::apply_cs6_style(&ctx, &app.palette, app.palette.is_dark());
-        ctx.data_mut(|d| d.insert_temp(theme_id, app.theme_mode));
+        ui.style_mut().visuals = ctx.global_style().visuals.clone();
+        ctx.data_mut(|d| d.insert_temp(theme_id, app.palette));
+        ctx.request_repaint();
     }
 
     dialogs::startup_splash(ui, app);
@@ -105,6 +107,16 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .inner_margin(egui::Margin::symmetric(6, 2)),
         )
         .show(ui, |ui| menus::menu_bar(ui, app));
+
+    // If the user switched theme inside the menu bar on this frame, immediately
+    // sync egui's visuals and repaint so no half-themed frame is ever left behind.
+    let after_menu_palette = ctx.data(|d| d.get_temp::<crate::theme::Palette>(theme_id));
+    if after_menu_palette != Some(app.palette) {
+        theme::apply_cs6_style(&ctx, &app.palette, app.palette.is_dark());
+        ui.style_mut().visuals = ctx.global_style().visuals.clone();
+        ctx.data_mut(|d| d.insert_temp(theme_id, app.palette));
+        ctx.request_repaint();
+    }
 
     // 2. Global Bottom Status Bar (below Properties and below everything):
     // houses status text, stable fixed-width cursor coordinates, active tool,

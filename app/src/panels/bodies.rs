@@ -232,7 +232,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
         ui.label(
             RichText::new(format!("Estimated size: ~{kb} KB"))
                 .small()
-                .color(p.accent),
+                .color(p.selection),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.small_button("Export Now…").clicked() {

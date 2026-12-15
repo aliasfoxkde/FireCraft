@@ -304,9 +304,9 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.label(
                     RichText::new(format!("Scope: {}", scope.label()))
                         .small()
-                        .color(p.accent),
+                        .color(p.selection),
                 );
-                if ui.small_button("API Keys & Model…").clicked() {
+                if ui.small_button("API Keys").clicked() {
                     app.show_ai_settings = true;
                 }
                 ui.separator();
