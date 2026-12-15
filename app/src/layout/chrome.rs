@@ -463,7 +463,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             (CanvasViewMode::TwoUp, icons::Icon::Slice, "2-Up"),
                             (CanvasViewMode::FourUp, icons::Icon::Scale, "4-Up"),
                         ] {
-                            let active = app.view_mode == mode;
+                            let active = app.canvas.view_mode == mode;
                             let w = 24.0 + label.len() as f32 * 5.8;
                             let (r, resp) =
                                 ui.allocate_exact_size(Vec2::new(w, 19.0), egui::Sense::click());
@@ -496,7 +496,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                                 if active { p.text } else { p.text_dim },
                             );
                             if resp.clicked() {
-                                app.view_mode = mode;
+                                app.canvas.view_mode = mode;
                                 app.focus_canvas = true;
                                 app.status = format!("{label} view active");
                             }
@@ -616,7 +616,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             );
             ui.separator();
         }
-        let snap_on = app.snap_to_guides || app.snap_to_objects || app.snap_to_grid;
+        let snap_on = app.canvas.snap_to_guides || app.canvas.snap_to_objects || app.canvas.snap_to_grid;
         if ui
             .selectable_label(
                 snap_on,
@@ -631,8 +631,8 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
             .clicked()
         {
             let next = !snap_on;
-            app.snap_to_guides = next;
-            app.snap_to_objects = next;
+            app.canvas.snap_to_guides = next;
+            app.canvas.snap_to_objects = next;
             app.status = if next {
                 "Smart snapping enabled (Guides + Objects)".to_string()
             } else {
@@ -641,36 +641,36 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
         }
         ui.separator();
         if ui
-            .selectable_label(app.show_rulers, RichText::new("Rulers").small())
+            .selectable_label(app.canvas.show_rulers, RichText::new("Rulers").small())
             .on_hover_text("Show or hide rulers (View > Rulers)")
             .clicked()
         {
-            app.show_rulers = !app.show_rulers;
+            app.canvas.show_rulers = !app.canvas.show_rulers;
         }
         if ui
-            .selectable_label(app.show_grid, RichText::new("Grid").small())
+            .selectable_label(app.canvas.show_grid, RichText::new("Grid").small())
             .on_hover_text("Show or hide the document grid (View > Grid)")
             .clicked()
         {
-            app.show_grid = !app.show_grid;
+            app.canvas.show_grid = !app.canvas.show_grid;
         }
         ui.separator();
         if ui
-            .selectable_label(app.infinite_canvas, RichText::new("Show All").small())
+            .selectable_label(app.canvas.infinite_canvas, RichText::new("Show All").small())
             .on_hover_text(
                 "Infinite canvas: objects may extend beyond the page. The dotted box marks the page bounds. Flat raster, SVG, and HTML exports crop to the page; out-of-page objects stay editable in the project.",
             )
             .clicked()
         {
-            app.infinite_canvas = !app.infinite_canvas;
-            app.status = if app.infinite_canvas {
+            app.canvas.infinite_canvas = !app.canvas.infinite_canvas;
+            app.status = if app.canvas.infinite_canvas {
                 "Infinite canvas ON — dotted box marks page bounds; flat exports crop to it"
                     .to_string()
             } else {
                 "Infinite canvas OFF".to_string()
             };
         }
-        if app.infinite_canvas && !compact {
+        if app.canvas.infinite_canvas && !compact {
             ui.label(
                 RichText::new("only page bounds are included in flat exports")
                     .small()

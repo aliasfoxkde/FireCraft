@@ -134,7 +134,7 @@ pub(super) fn finish(app: &mut FireCraft, pointer: Pos2, rect: Rect, rulers_show
             } else {
                 page.guides_h.push(draft.pos);
             }
-            app.show_guides = true;
+            app.canvas.show_guides = true;
             app.status = format!("Guide added at {}", draft.pos.round());
         }
         (None, true) => {}
@@ -179,7 +179,7 @@ mod tests {
         finish(&mut app, pos2(400.0, 200.0), RECT, true);
         assert_eq!(app.doc().page().guides_v, vec![300.0]);
         assert!(app.doc().page().guides_h.is_empty());
-        assert!(app.show_guides);
+        assert!(app.canvas.show_guides);
         app.undo_action();
         assert!(app.doc().page().guides_v.is_empty());
     }

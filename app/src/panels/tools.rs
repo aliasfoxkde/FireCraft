@@ -499,7 +499,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     (false, icons::Icon::EyeOff, "Hide Slices and Hotspots"),
                     (true, icons::Icon::Slice, "Show Slices and Hotspots"),
                 ] {
-                    let active = app.show_slices == show_val;
+                    let active = app.canvas.show_slices == show_val;
                     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
                     if ui.is_rect_visible(rect) {
                         let painter = ui.painter();
@@ -522,7 +522,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         icons::draw(painter, rect.shrink(3.0), icon, col);
                     }
                     if resp.on_hover_text(tip).clicked() {
-                        app.show_slices = show_val;
+                        app.canvas.show_slices = show_val;
                         app.status = if show_val {
                             "Slices and Hotspots visible".to_string()
                         } else {

@@ -89,7 +89,7 @@ impl DocumentFixture {
 #[test]
 fn fit_selection_in_window_zooms_and_centers_selection() {
     let mut app = FireCraft::new(None);
-    app.canvas_size = Vec2::new(800.0, 600.0);
+    app.canvas.canvas_size = Vec2::new(800.0, 600.0);
     let obj = Obj::new(
         Shape::Rect {
             min: Vec2::new(100.0, 100.0),

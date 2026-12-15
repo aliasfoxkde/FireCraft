@@ -137,8 +137,8 @@ fn flip_horizontal_and_vertical_keeps_bounds() {
 #[test]
 fn smart_snapping_aligns_object_to_canvas_center_and_guides() {
     let app = FireCraft::new(None);
-    assert!(app.snap_to_guides);
-    assert!(app.snap_to_objects);
+    assert!(app.canvas.snap_to_guides);
+    assert!(app.canvas.snap_to_objects);
     let pw = app.doc().page().width;
     let ph = app.doc().page().height;
     let snapped = app.snap_pos(Vec2::new(pw * 0.5 + 3.0, ph * 0.5 - 2.0));
@@ -151,9 +151,9 @@ fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
     let mut app = FireCraft::new(None);
     *app.doc_mut() = Document::new(400.0, 300.0);
     app.selection.layer = 0;
-    app.snap_to_objects = true;
-    app.snap_to_guides = true;
-    app.snap_to_grid = false;
+    app.canvas.snap_to_objects = true;
+    app.canvas.snap_to_guides = true;
+    app.canvas.snap_to_grid = false;
 
     let page = app.doc_mut().page_mut();
     // Target object on layer 1 (a different visible layer) at x=[300, 340], y=[40, 80].
@@ -196,7 +196,7 @@ fn smart_snapping_aligns_to_canvas_center_and_objects_across_layers() {
         "expected snap to canvas center (200, 150), got {center:?}"
     );
     assert!(
-        !app.smart_guides_lines.is_empty(),
+        !app.canvas.smart_guides_lines.is_empty(),
         "expected smart guide lines on canvas-center snap"
     );
     app.on_pointer_up(Vec2::new(196.0, 152.0), false);

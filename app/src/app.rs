@@ -537,12 +537,13 @@ pub struct FireCraft {
     pub show_custom_theme_dialog: bool,
     /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
     pub clipboard_prefill: Option<(f32, f32)>,
-    pub view_mode: CanvasViewMode,
     pub tool: Tool,
     /// The last distinct tool selected, used by the Previous Tool shortcut.
     pub previous_tool: Option<Tool>,
     /// Active fill/stroke colors and swatches (see [`crate::state`]).
     pub paint: crate::state::PaintState,
+    /// The canvas viewport (see [`crate::state`]).
+    pub canvas: crate::state::CanvasView,
     /// The current object selection (see [`crate::state`]).
     pub selection: crate::state::SelectionState,
     pub context_menu_pos: Option<egui::Pos2>,
@@ -608,37 +609,9 @@ pub struct FireCraft {
     pub inspector: crate::state::InspectorState,
     /// Inline text-entry targets (see [`crate::state`]).
     pub inline_edit: crate::state::InlineEditState,
-    pub smart_guides_lines: Vec<(Vec2, Vec2)>,
-    pub textures: TextureCache,
-    pub logo_tex: Option<egui::TextureHandle>,
-    pub frames: u32,
-    pub screenshot_path: Option<String>,
-    pub screenshot_saved: bool,
-    pub show_rulers: bool,
-    pub ruler_unit: RulerUnit,
-    pub show_grid: bool,
-    pub snap_to_grid: bool,
-    pub snap_to_guides: bool,
-    pub snap_to_objects: bool,
-    pub show_guides: bool,
     /// The guide being dragged out of a ruler or moved on the canvas, if any.
     pub guide_drag: Option<GuideDrag>,
-    pub show_slices: bool,
-    pub infinite_canvas: bool,
-    pub onion_skin: bool,
-    pub align_to_canvas: bool,
     pub font_catalog: crate::fonts::FontCatalog,
-    pub space_mode: String,
-    pub alt_hand_pan: bool,
-    pub canvas_size: Vec2,
-    /// Screen rectangle of the canvas area in the last frame (rulers included).
-    pub canvas_rect: egui::Rect,
-    /// Set when a view should be fitted once the canvas rect is known. Consumed at the top of
-    /// the next canvas frame, after `canvas_size` is set to the live rect, so the fit always
-    /// uses the real available size. Also set on launch so the canvas opens fitted.
-    pub pending_fit: bool,
-    pub viewport_preset_initialized: bool,
-    pub last_viewport_size: Option<Vec2>,
     pub cursor_doc_pos: Option<Vec2>,
     /// Brush and eraser settings (see [`crate::state`]).
     pub brush: crate::state::BrushState,
@@ -716,10 +689,10 @@ impl FireCraft {
             palette,
             show_custom_theme_dialog: false,
             clipboard_prefill: None,
-            view_mode: CanvasViewMode::Original,
             tool: Tool::Select,
             previous_tool: None,
             paint: crate::state::PaintState::default(),
+            canvas: crate::state::CanvasView::new(screenshot_path),
             selection: crate::state::SelectionState::default(),
             context_menu_pos: None,
             show_command_palette: false,
@@ -775,36 +748,12 @@ impl FireCraft {
             animation: crate::state::AnimationState::default(),
             inspector: crate::state::InspectorState::default(),
             inline_edit: crate::state::InlineEditState::default(),
-            smart_guides_lines: Vec::new(),
-            textures: TextureCache::new(),
-            logo_tex: None,
-            frames: 0,
-            screenshot_path,
-            screenshot_saved: false,
-            show_rulers: true,
-            ruler_unit: RulerUnit::Pixels,
-            show_grid: false,
-            snap_to_grid: false,
-            snap_to_guides: true,
-            snap_to_objects: true,
-            show_guides: true,
             guide_drag: None,
-            show_slices: true,
-            pending_fit: true,
-            viewport_preset_initialized: false,
-            last_viewport_size: None,
-            infinite_canvas: false,
-            onion_skin: false,
-            align_to_canvas: false,
             font_catalog: {
                 let mut fc = crate::fonts::FontCatalog::new();
                 fc.discover_system_fonts();
                 fc
             },
-            space_mode: "Evenly".to_string(),
-            alt_hand_pan: false,
-            canvas_size: Vec2::new(980.0, 660.0),
-            canvas_rect: egui::Rect::ZERO,
             cursor_doc_pos: None,
             brush: crate::state::BrushState::default(),
             grid_size: 20.0,
@@ -1163,7 +1112,7 @@ impl FireCraft {
                 self.show_right_dock = false;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = false;
-                self.pending_fit = true;
+                self.canvas.pending_fit = true;
                 self.status = "Workspace set to Netbook Mode".to_string();
             }
             "Tablet Mode" => {
@@ -1178,7 +1127,7 @@ impl FireCraft {
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = true;
                 self.bottom_collapsed = true;
-                self.pending_fit = true;
+                self.canvas.pending_fit = true;
                 self.status =
                     "Workspace set to Tablet Mode (compact rail + iconic drawer)".to_string();
             }
@@ -1192,7 +1141,7 @@ impl FireCraft {
                 self.right_dock_collapsed = true;
                 self.iconic_flyout_panel = None;
                 self.show_bottom_inspector = false;
-                self.pending_fit = true;
+                self.canvas.pending_fit = true;
                 self.status =
                     "Workspace set to Mobile Mode (max canvas + compact tools)".to_string();
             }
@@ -2504,7 +2453,7 @@ impl FireCraft {
                 self.inspector.selected_effect_idx = Some(sel - 1);
             }
         }
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = "Removed live effect".to_string();
     }
 
@@ -2520,7 +2469,7 @@ impl FireCraft {
             }
         });
         self.inspector.selected_effect_idx = Some(to);
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = "Reordered live filter".to_string();
     }
 
@@ -2537,22 +2486,22 @@ impl FireCraft {
         self.clear_selection();
         self.inspector.selected_style_idx = None;
         self.inspector.selected_effect_idx = None;
-        self.show_rulers = true;
-        self.show_grid = false;
-        self.snap_to_grid = true;
-        self.snap_to_guides = true;
-        self.snap_to_objects = true;
-        self.show_guides = true;
-        self.show_slices = true;
-        self.infinite_canvas = true;
-        self.onion_skin = false;
+        self.canvas.show_rulers = true;
+        self.canvas.show_grid = false;
+        self.canvas.snap_to_grid = true;
+        self.canvas.snap_to_guides = true;
+        self.canvas.snap_to_objects = true;
+        self.canvas.show_guides = true;
+        self.canvas.show_slices = true;
+        self.canvas.infinite_canvas = true;
+        self.canvas.onion_skin = false;
         self.services.api_config = crate::api_server::ApiAccessConfig::default();
         self.services.memory_entries.clear();
         self.services.memory_draft.clear();
         self.services.mcp_third_party_servers.clear();
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.workspace_preset = "Expanded Mode";
-        self.pending_fit = true;
+        self.canvas.pending_fit = true;
         let suffix = match clear_res {
             Ok(()) => "and cleared stored workspace/browser data",
             Err(ref e) => {
@@ -2615,7 +2564,7 @@ impl FireCraft {
                 *current = effect.clone();
             }
         });
-        self.textures.clear();
+        self.canvas.textures.clear();
     }
 
     pub fn clear_live_effects(&mut self) {
@@ -2801,7 +2750,7 @@ impl FireCraft {
 
     pub fn snap_pos(&self, mut p: Vec2) -> Vec2 {
         let tol = 6.0 / self.doc().zoom.max(0.25);
-        if self.snap_to_guides {
+        if self.canvas.snap_to_guides {
             let page = self.doc().page();
             let mut best_dx = tol;
             let mut best_dy = tol;
@@ -2831,7 +2780,7 @@ impl FireCraft {
             }
             p = Vec2::new(snap_x, snap_y);
         }
-        if self.snap_to_grid && self.grid_size >= 2.0 {
+        if self.canvas.snap_to_grid && self.grid_size >= 2.0 {
             let g = self.grid_size;
             Vec2::new((p.x / g).round() * g, (p.y / g).round() * g)
         } else {
@@ -3208,7 +3157,7 @@ impl FireCraft {
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.inline_edit.text_edit_obj = Some(index);
-                self.textures.clear();
+                self.canvas.textures.clear();
                 self.status =
                     "Type text directly on canvas (Esc or click outside to finish)".to_string();
             }
@@ -3269,7 +3218,7 @@ impl FireCraft {
                     let fill = self.paint.fill;
                     self.doc_mut().page_mut().bg_color = fill;
                     self.doc_mut().page_mut().sync_state();
-                    self.textures.clear();
+                    self.canvas.textures.clear();
                     self.status = "Filled canvas background".to_string();
                 }
             }
@@ -3460,7 +3409,7 @@ impl FireCraft {
         }
         if changed {
             page.sync_state();
-            self.textures.remove(&old_key);
+            self.canvas.textures.remove(&old_key);
         }
         changed
     }
@@ -3595,7 +3544,7 @@ impl FireCraft {
         }
         if changed {
             page.sync_state();
-            self.textures.clear();
+            self.canvas.textures.clear();
         }
         changed
     }
@@ -3706,7 +3655,7 @@ impl FireCraft {
         }
         if changed {
             page.sync_state();
-            self.textures.clear();
+            self.canvas.textures.clear();
         }
         changed
     }
@@ -3842,7 +3791,7 @@ impl FireCraft {
             }
         }
         self.doc_mut().page_mut().sync_state();
-        self.textures.remove(&old_key);
+        self.canvas.textures.remove(&old_key);
         self.status = format!("{} applied", filter_tool.name());
     }
 
@@ -3887,7 +3836,7 @@ impl FireCraft {
                 }
             }
         }
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.doc_mut().dirty = true;
         self.status = format!("Red Eye Removal corrected {corrected} red-dominant pixel(s)");
     }
@@ -4046,8 +3995,8 @@ impl FireCraft {
                     }
                 }
                 page.sync_state();
-                self.smart_guides_lines.clear();
-                if self.snap_to_guides || self.snap_to_objects {
+                self.canvas.smart_guides_lines.clear();
+                if self.canvas.snap_to_guides || self.canvas.snap_to_objects {
                     let mut lo = Vec2::splat(f32::INFINITY);
                     let mut hi = Vec2::splat(f32::NEG_INFINITY);
                     if let Some(l) = self.tabs.sessions[self.tabs.active_session]
@@ -4077,11 +4026,11 @@ impl FireCraft {
                         let ph = page_ref.height;
                         let mut x_targets: Vec<f32> = vec![0.0, pw * 0.5, pw];
                         let mut y_targets: Vec<f32> = vec![0.0, ph * 0.5, ph];
-                        if self.snap_to_guides {
+                        if self.canvas.snap_to_guides {
                             x_targets.extend(page_ref.guides_v.iter().copied());
                             y_targets.extend(page_ref.guides_h.iter().copied());
                         }
-                        if self.snap_to_objects {
+                        if self.canvas.snap_to_objects {
                             for (li, l) in page_ref.layers.iter().enumerate() {
                                 if !l.visible {
                                     continue;
@@ -4140,11 +4089,13 @@ impl FireCraft {
                             page.sync_state();
                         }
                         if let Some((_, tx)) = best_dx {
-                            self.smart_guides_lines
+                            self.canvas
+                                .smart_guides_lines
                                 .push((Vec2::new(tx, 0.0), Vec2::new(tx, ph)));
                         }
                         if let Some((_, ty)) = best_dy {
-                            self.smart_guides_lines
+                            self.canvas
+                                .smart_guides_lines
                                 .push((Vec2::new(0.0, ty), Vec2::new(pw, ty)));
                         }
                     }
@@ -4210,7 +4161,7 @@ impl FireCraft {
     }
 
     pub fn on_pointer_up(&mut self, raw_doc_pos: Vec2, shift: bool) {
-        self.smart_guides_lines.clear();
+        self.canvas.smart_guides_lines.clear();
         let Some(drag) = self.drag.take() else {
             return;
         };
@@ -4370,7 +4321,7 @@ impl FireCraft {
                         angle_rad: 0.0,
                     },
                     Tool::Slice | Tool::Hotspot => {
-                        self.show_slices = true;
+                        self.canvas.show_slices = true;
                         Shape::Slice {
                             min: lo,
                             max: hi,
@@ -4484,7 +4435,7 @@ impl FireCraft {
         let Some(drag) = self.drag.take() else {
             return false;
         };
-        self.smart_guides_lines.clear();
+        self.canvas.smart_guides_lines.clear();
         let pushed_snapshot = matches!(
             drag.kind,
             DragKind::Move
@@ -4500,7 +4451,7 @@ impl FireCraft {
         );
         if pushed_snapshot && let Some(snap) = self.session_mut().undo.pop() {
             self.doc_mut().restore(&snap);
-            self.textures.clear();
+            self.canvas.textures.clear();
         }
         self.status = "Gesture cancelled".to_string();
         true
@@ -4591,7 +4542,7 @@ impl FireCraft {
         self.touch_document_tab(self.tabs.active_session);
         self.selection.selected = None;
         self.selection.layer = 0;
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = format!("New document tab: {}", self.doc().name);
     }
 
@@ -4602,7 +4553,7 @@ impl FireCraft {
             self.tabs.current_path = self.doc().file_path.clone();
             self.selection.selected = None;
             self.selection.layer = 0;
-            self.textures.clear();
+            self.canvas.textures.clear();
             // Return keyboard ownership to the canvas so the next shortcut or view toggle
             // is not swallowed by the tab strip that was just clicked.
             self.focus_canvas = true;
@@ -4700,10 +4651,10 @@ impl FireCraft {
         self.touch_document_tab(self.tabs.active_session);
         self.selection.selected = None;
         self.selection.layer = 0;
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.tabs.current_path = None;
         // Frame the new canvas to the window so a resized document is visible immediately.
-        self.pending_fit = true;
+        self.canvas.pending_fit = true;
         self.status = format!("New document: {width:.0} × {height:.0} px @ {dpi} dpi");
     }
 
@@ -4716,7 +4667,7 @@ impl FireCraft {
         self.tabs.doc_tab_history = vec![0];
         self.selection.selected = None;
         self.selection.layer = 0;
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = "Document closed".to_string();
     }
 
@@ -4799,17 +4750,17 @@ impl FireCraft {
         page.sync_state();
         self.doc_mut().dpi = new_dpi;
         self.doc_mut().dirty = true;
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = format!("Image resized to {new_w:.0}×{new_h:.0} px @ {new_dpi} DPI");
     }
 
     pub fn open_preferences_dialog(&mut self) {
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
-        self.prefs_draft_snap_grid = self.snap_to_grid;
-        self.prefs_draft_snap_guides = self.snap_to_guides;
-        self.prefs_draft_snap_objects = self.snap_to_objects;
-        self.prefs_draft_align_canvas = self.align_to_canvas;
+        self.prefs_draft_snap_grid = self.canvas.snap_to_grid;
+        self.prefs_draft_snap_guides = self.canvas.snap_to_guides;
+        self.prefs_draft_snap_objects = self.canvas.snap_to_objects;
+        self.prefs_draft_align_canvas = self.canvas.align_to_canvas;
         self.show_preferences_dialog = true;
     }
 
@@ -5039,7 +4990,7 @@ impl FireCraft {
         self.doc_mut().width = new_w;
         self.doc_mut().height = new_h;
         // Reframe the view to the fitted canvas so the result is visible immediately.
-        self.pending_fit = true;
+        self.canvas.pending_fit = true;
         self.status = format!("Fit canvas to {new_w:.0} × {new_h:.0} px");
     }
 
@@ -5065,7 +5016,7 @@ impl FireCraft {
         page.sync_state();
         self.doc_mut().width = new_w;
         self.doc_mut().height = new_h;
-        self.pending_fit = true;
+        self.canvas.pending_fit = true;
         self.status = format!("Trimmed canvas to {new_w:.0} × {new_h:.0} px");
     }
 
@@ -5268,7 +5219,7 @@ impl FireCraft {
         }
         self.selection.layer = 0;
         self.select_single(None);
-        self.pending_fit = true;
+        self.canvas.pending_fit = true;
         self.status = "Loaded FireCraft 1920×1080 Brand & Feature Showcase".to_string();
     }
 
@@ -5682,7 +5633,7 @@ impl FireCraft {
                                 count += 1;
                             }
                         }
-                        self.textures.clear();
+                        self.canvas.textures.clear();
                         self.show_welcome = false;
                         self.status = format!("Imported dropped SVG ({count} object(s))");
                     } else if let Ok(img) = image::load_from_memory(&bytes) {
@@ -5702,7 +5653,7 @@ impl FireCraft {
                         obj.name = "Bitmap".to_string();
                         let idx = self.push_object(obj);
                         self.select_single(Some(idx));
-                        self.textures.clear();
+                        self.canvas.textures.clear();
                         self.show_welcome = false;
                         self.status = format!("Imported dropped image ({w}×{h})");
                     }
@@ -5780,7 +5731,10 @@ impl FireCraft {
         }
         let bw = (max.x - min.x).max(16.0);
         let bh = (max.y - min.y).max(16.0);
-        let (cw, ch) = (self.canvas_size.x.max(1.0), self.canvas_size.y.max(1.0));
+        let (cw, ch) = (
+            self.canvas.canvas_size.x.max(1.0),
+            self.canvas.canvas_size.y.max(1.0),
+        );
         let zoom = ((cw * 0.80) / bw).min((ch * 0.80) / bh);
         self.set_zoom(zoom);
         let page = self.doc().page();
@@ -5800,7 +5754,10 @@ impl FireCraft {
     fn apply_fit(&mut self) {
         let page = self.doc().page();
         let (pw, ph) = (page.width.max(1.0), page.height.max(1.0));
-        let (cw, ch) = (self.canvas_size.x.max(1.0), self.canvas_size.y.max(1.0));
+        let (cw, ch) = (
+            self.canvas.canvas_size.x.max(1.0),
+            self.canvas.canvas_size.y.max(1.0),
+        );
         let zoom = ((cw * 0.90) / pw).min((ch * 0.90) / ph);
         self.set_zoom(zoom);
         self.doc_mut().pan = Vec2::ZERO;

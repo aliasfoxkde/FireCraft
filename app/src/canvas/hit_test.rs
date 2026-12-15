@@ -122,7 +122,7 @@ pub fn hit_test(app: &FireCraft, p: Vec2) -> Option<(usize, usize)> {
         if !layer.visible || layer.locked {
             continue;
         }
-        if layer.is_web_layer && !app.show_slices {
+        if layer.is_web_layer && !app.canvas.show_slices {
             continue;
         }
         for (oi, obj) in layer.objects.iter().enumerate().rev() {

@@ -46,7 +46,7 @@ fn tablet_and_mobile_presets_configure_touch_friendly_docks() {
     assert!(app.tools_collapsed);
     assert!(app.right_dock_collapsed);
     assert!(app.bottom_collapsed);
-    assert!(app.pending_fit);
+    assert!(app.canvas.pending_fit);
 
     app.apply_workspace_preset("Mobile Mode");
     assert_eq!(app.workspace_preset, "Mobile Mode");
@@ -54,5 +54,5 @@ fn tablet_and_mobile_presets_configure_touch_friendly_docks() {
     assert!(!app.show_right_dock);
     assert!(!app.show_bottom_inspector);
     assert!(app.tools_collapsed);
-    assert!(app.pending_fit);
+    assert!(app.canvas.pending_fit);
 }

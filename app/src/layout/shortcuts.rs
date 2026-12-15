@@ -338,7 +338,7 @@ pub(super) fn shortcuts_with_deferred_close(
             // Selection is preserved so users can immediately continue editing.
             app.drag = None;
             app.inline_edit.text_edit_obj = None;
-            app.alt_hand_pan = false;
+            app.canvas.alt_hand_pan = false;
             if app.tool != Tool::Select {
                 app.status = "Pointer tool (Esc)".to_string();
             }
@@ -835,10 +835,10 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::SplitPaths) => app.combine_paths_op("split"),
         Some(Shortcut::FlattenBitmap) => app.flatten_selected_to_bitmap(),
         Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
-        Some(Shortcut::ToggleRulers) => app.show_rulers = !app.show_rulers,
-        Some(Shortcut::ToggleGrid) => app.show_grid = !app.show_grid,
-        Some(Shortcut::ToggleSnapToGrid) => app.snap_to_grid = !app.snap_to_grid,
-        Some(Shortcut::ToggleGuides) => app.show_guides = !app.show_guides,
+        Some(Shortcut::ToggleRulers) => app.canvas.show_rulers = !app.canvas.show_rulers,
+        Some(Shortcut::ToggleGrid) => app.canvas.show_grid = !app.canvas.show_grid,
+        Some(Shortcut::ToggleSnapToGrid) => app.canvas.snap_to_grid = !app.canvas.snap_to_grid,
+        Some(Shortcut::ToggleGuides) => app.canvas.show_guides = !app.canvas.show_guides,
         Some(Shortcut::ToggleBold) => app.toggle_selected_text_bold(),
         Some(Shortcut::ToggleItalic) => app.toggle_selected_text_italic(),
         Some(Shortcut::PageStep(d)) => app.select_page_step(d),
@@ -870,8 +870,8 @@ pub(super) fn shortcuts_with_deferred_close(
             };
         }
         Some(Shortcut::InfiniteCanvas) => {
-            app.infinite_canvas = !app.infinite_canvas;
-            app.status = if app.infinite_canvas {
+            app.canvas.infinite_canvas = !app.canvas.infinite_canvas;
+            app.status = if app.canvas.infinite_canvas {
                 "Infinite canvas ON — flat exports crop to page bounds".to_string()
             } else {
                 "Infinite canvas OFF".to_string()

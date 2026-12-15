@@ -382,7 +382,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         app.new_document.anchor,
                     );
                     // Reframe the view to the resized canvas so the result is visible.
-                    app.pending_fit = true;
+                    app.canvas.pending_fit = true;
                     close_now = true;
                 }
                 _ => {}
@@ -788,10 +788,10 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     if primary_button(ui, p, "OK") {
                         app.set_theme(app.prefs_draft_theme);
                         app.grid_size = app.prefs_draft_grid.clamp(4.0, 256.0);
-                        app.snap_to_grid = app.prefs_draft_snap_grid;
-                        app.snap_to_guides = app.prefs_draft_snap_guides;
-                        app.snap_to_objects = app.prefs_draft_snap_objects;
-                        app.align_to_canvas = app.prefs_draft_align_canvas;
+                        app.canvas.snap_to_grid = app.prefs_draft_snap_grid;
+                        app.canvas.snap_to_guides = app.prefs_draft_snap_guides;
+                        app.canvas.snap_to_objects = app.prefs_draft_snap_objects;
+                        app.canvas.align_to_canvas = app.prefs_draft_align_canvas;
                         app.status = "Preferences saved".to_string();
                         close_now = true;
                     }
@@ -879,7 +879,7 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
                     if ui.button("Apply").clicked() {
                         app.doc_mut().optimize.format = app.preview_draft_format.clone();
                         app.doc_mut().optimize.quality = app.preview_draft_quality;
-                        app.view_mode = crate::app::CanvasViewMode::TwoUp;
+                        app.canvas.view_mode = crate::app::CanvasViewMode::TwoUp;
                         app.status = format!(
                             "Image Preview updated ({} @ {}%)",
                             app.doc().optimize.format,

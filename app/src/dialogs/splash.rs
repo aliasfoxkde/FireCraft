@@ -15,7 +15,7 @@ pub fn startup_splash(ui: &mut egui::Ui, app: &mut FireCraft) {
     if skip_requested {
         ctx.data_mut(|d| d.insert_temp(skip_id, true));
     }
-    if skipped || skip_requested || app.screenshot_path.is_some() {
+    if skipped || skip_requested || app.canvas.screenshot_path.is_some() {
         return;
     }
     let started_at = ctx.data(|d| d.get_temp::<f64>(start_id));

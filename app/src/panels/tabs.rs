@@ -121,7 +121,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
             ui.separator();
             ui.horizontal(|ui| {
-                ui.checkbox(&mut app.onion_skin, "Onion");
+                ui.checkbox(&mut app.canvas.onion_skin, "Onion");
                 if ui.small_button("Tween 3x").clicked() {
                     app.tween_selected_across_states();
                 }

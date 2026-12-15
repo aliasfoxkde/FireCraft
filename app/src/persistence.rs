@@ -117,12 +117,12 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.bottom_tab = snap.bottom_tab;
     app.bottom_collapsed = snap.bottom_collapsed;
     app.bottom_height = snap.bottom_height;
-    app.show_grid = snap.show_grid;
-    app.show_rulers = snap.show_rulers;
-    app.show_guides = snap.show_guides;
-    app.snap_to_grid = snap.snap_to_grid;
-    app.snap_to_objects = snap.snap_to_objects;
-    app.infinite_canvas = snap.infinite_canvas;
+    app.canvas.show_grid = snap.show_grid;
+    app.canvas.show_rulers = snap.show_rulers;
+    app.canvas.show_guides = snap.show_guides;
+    app.canvas.snap_to_grid = snap.snap_to_grid;
+    app.canvas.snap_to_objects = snap.snap_to_objects;
+    app.canvas.infinite_canvas = snap.infinite_canvas;
     app.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
@@ -142,7 +142,7 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.tabs.doc_tab_history = std::iter::once(active)
         .chain((0..app.tabs.sessions.len()).filter(|&i| i != active))
         .collect();
-    app.pending_fit = true;
+    app.canvas.pending_fit = true;
     app.selection.selected = None;
     app.selection.set.clear();
     app.selection.path_nodes.clear();
@@ -166,12 +166,12 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         bottom_tab: app.bottom_tab,
         bottom_collapsed: app.bottom_collapsed,
         bottom_height: app.bottom_height,
-        show_grid: app.show_grid,
-        show_rulers: app.show_rulers,
-        show_guides: app.show_guides,
-        snap_to_grid: app.snap_to_grid,
-        snap_to_objects: app.snap_to_objects,
-        infinite_canvas: app.infinite_canvas,
+        show_grid: app.canvas.show_grid,
+        show_rulers: app.canvas.show_rulers,
+        show_guides: app.canvas.show_guides,
+        snap_to_grid: app.canvas.snap_to_grid,
+        snap_to_objects: app.canvas.snap_to_objects,
+        infinite_canvas: app.canvas.infinite_canvas,
         shortcuts: app.shortcut_overrides.export(),
         documents: Vec::new(),
         active_doc: 0,
@@ -193,12 +193,12 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         bottom_tab: app.bottom_tab,
         bottom_collapsed: app.bottom_collapsed,
         bottom_height: app.bottom_height,
-        show_grid: app.show_grid,
-        show_rulers: app.show_rulers,
-        show_guides: app.show_guides,
-        snap_to_grid: app.snap_to_grid,
-        snap_to_objects: app.snap_to_objects,
-        infinite_canvas: app.infinite_canvas,
+        show_grid: app.canvas.show_grid,
+        show_rulers: app.canvas.show_rulers,
+        show_guides: app.canvas.show_guides,
+        snap_to_grid: app.canvas.snap_to_grid,
+        snap_to_objects: app.canvas.snap_to_objects,
+        infinite_canvas: app.canvas.infinite_canvas,
         shortcuts: app.shortcut_overrides.export(),
         documents,
         active_doc,
@@ -228,12 +228,12 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         bottom_tab: app.bottom_tab,
         bottom_collapsed: app.bottom_collapsed,
         bottom_height: app.bottom_height,
-        show_grid: app.show_grid,
-        show_rulers: app.show_rulers,
-        show_guides: app.show_guides,
-        snap_to_grid: app.snap_to_grid,
-        snap_to_objects: app.snap_to_objects,
-        infinite_canvas: app.infinite_canvas,
+        show_grid: app.canvas.show_grid,
+        show_rulers: app.canvas.show_rulers,
+        show_guides: app.canvas.show_guides,
+        snap_to_grid: app.canvas.snap_to_grid,
+        snap_to_objects: app.canvas.snap_to_objects,
+        infinite_canvas: app.canvas.infinite_canvas,
         shortcuts: app.shortcut_overrides.export(),
         documents: Vec::new(),
         active_doc: 0,
@@ -559,7 +559,7 @@ mod tests {
     fn round_trip_restores_workspace_and_documents() {
         let mut app = FireCraft::new(None);
         app.set_theme(ThemeMode::Light);
-        app.show_grid = true;
+        app.canvas.show_grid = true;
         app.panel_groups[0].tabs = vec![crate::app::PanelId::Layers, crate::app::PanelId::Pages];
         app.panel_groups[0].active_tab = 1;
         let (_, verb, default) = crate::layout::shortcuts::rebindable_shortcuts()[0].clone();
@@ -579,7 +579,7 @@ mod tests {
         apply(&mut restored, &snap);
 
         assert_eq!(restored.theme_mode, ThemeMode::Light);
-        assert!(restored.show_grid);
+        assert!(restored.canvas.show_grid);
         assert_eq!(restored.panel_groups[0].tabs.len(), 2);
         assert_eq!(restored.panel_groups[0].active_tab, 1);
         assert_eq!(restored.tabs.sessions.len(), app.tabs.sessions.len());
@@ -639,16 +639,16 @@ mod tests {
         let v0_json = serde_json::to_string(&val).expect("serialize v0");
 
         let mut restored = FireCraft::new(None);
-        restored.infinite_canvas = true;
+        restored.canvas.infinite_canvas = true;
         assert!(restore_str_with_migration(&v0_json, &mut restored).expect("v0 migrates"));
-        assert!(!restored.infinite_canvas);
-        assert!(restored.show_guides);
+        assert!(!restored.canvas.infinite_canvas);
+        assert!(restored.canvas.show_guides);
     }
 
     #[test]
     fn interrupted_migration_preserves_backup_and_rolls_back() {
         let mut app = FireCraft::new(None);
-        app.show_grid = false;
+        app.canvas.show_grid = false;
         let path = temp_path("migrate-rollback");
         let bak = path.with_extension("json.bak");
 
@@ -662,10 +662,10 @@ mod tests {
         write_stored_to(&path, &future_json).expect("write v99");
 
         let mut target = FireCraft::new(None);
-        target.show_grid = true;
+        target.canvas.show_grid = true;
         assert!(backup_and_migrate_file(&path, &mut target).is_err());
         // App state must remain untouched after failed migration.
-        assert!(target.show_grid);
+        assert!(target.canvas.show_grid);
         // Backup must contain the exact original bytes, and rollback restores them.
         assert_eq!(std::fs::read_to_string(&bak).expect("bak"), future_json);
         write_stored_to(&path, "{\"corrupt\":true}").expect("simulate interrupted write");
@@ -682,11 +682,11 @@ mod tests {
     #[test]
     fn reset_application_data_clears_state_and_restores_defaults() {
         let mut app = FireCraft::new(None);
-        app.show_grid = true;
+        app.canvas.show_grid = true;
         app.services.memory_entries.push("custom note".to_string());
         app.services.api_config.enabled = true;
         app.reset_application_data();
-        assert!(!app.show_grid);
+        assert!(!app.canvas.show_grid);
         assert!(app.services.memory_entries.is_empty());
         assert!(!app.services.api_config.enabled);
         assert_eq!(app.tabs.sessions.len(), 1);

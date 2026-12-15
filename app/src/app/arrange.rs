@@ -14,7 +14,8 @@ impl FireCraft {
         };
         let (cw, ch) = (self.doc().page().width, self.doc().page().height);
         let layer = self.selection.layer;
-        let use_canvas = self.align_to_canvas || indices.len() <= 1 || mode == "center_canvas";
+        let use_canvas =
+            self.canvas.align_to_canvas || indices.len() <= 1 || mode == "center_canvas";
         let (ref_lo, ref_hi) = if use_canvas {
             (Vec2::ZERO, Vec2::new(cw, ch))
         } else {
@@ -119,42 +120,42 @@ impl FireCraft {
         let (cw, ch) = (self.doc().page().width, self.doc().page().height);
         let first_val = match mode {
             "top" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     0.0
                 } else {
                     items.first().map_or(0.0, |x| x.1.y)
                 }
             }
             "center_v" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     items.first().map_or(0.0, |x| (x.2.y - x.1.y) * 0.5)
                 } else {
                     items.first().map_or(0.0, |x| f32::midpoint(x.1.y, x.2.y))
                 }
             }
             "bottom" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     items.first().map_or(0.0, |x| x.2.y - x.1.y)
                 } else {
                     items.first().map_or(0.0, |x| x.2.y)
                 }
             }
             "left" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     0.0
                 } else {
                     items.first().map_or(0.0, |x| x.1.x)
                 }
             }
             "center_h" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     items.first().map_or(0.0, |x| (x.2.x - x.1.x) * 0.5)
                 } else {
                     items.first().map_or(0.0, |x| f32::midpoint(x.1.x, x.2.x))
                 }
             }
             _ => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     items.first().map_or(0.0, |x| x.2.x - x.1.x)
                 } else {
                     items.first().map_or(0.0, |x| x.2.x)
@@ -163,42 +164,42 @@ impl FireCraft {
         };
         let last_val = match mode {
             "top" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     ch - items.last().map_or(0.0, |x| x.2.y - x.1.y)
                 } else {
                     items.last().map_or(ch, |x| x.1.y)
                 }
             }
             "center_v" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     ch - items.last().map_or(0.0, |x| (x.2.y - x.1.y) * 0.5)
                 } else {
                     items.last().map_or(ch, |x| f32::midpoint(x.1.y, x.2.y))
                 }
             }
             "bottom" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     ch
                 } else {
                     items.last().map_or(ch, |x| x.2.y)
                 }
             }
             "left" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     cw - items.last().map_or(0.0, |x| x.2.x - x.1.x)
                 } else {
                     items.last().map_or(cw, |x| x.1.x)
                 }
             }
             "center_h" => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     cw - items.last().map_or(0.0, |x| (x.2.x - x.1.x) * 0.5)
                 } else {
                     items.last().map_or(cw, |x| f32::midpoint(x.1.x, x.2.x))
                 }
             }
             _ => {
-                if self.align_to_canvas {
+                if self.canvas.align_to_canvas {
                     cw
                 } else {
                     items.last().map_or(cw, |x| x.2.x)
@@ -240,7 +241,7 @@ impl FireCraft {
         }
         let layer = self.selection.layer;
         let (cw, ch) = (self.doc().page().width, self.doc().page().height);
-        let use_canvas = self.align_to_canvas || indices.len() == 1;
+        let use_canvas = self.canvas.align_to_canvas || indices.len() == 1;
         let (target_w, target_h) = if use_canvas {
             (cw, ch)
         } else {
@@ -298,7 +299,12 @@ impl FireCraft {
             self.distribute_selected(if horizontal { "center_h" } else { "center_v" });
             return;
         }
-        let fixed_gap: Option<f32> = self.space_mode.trim_end_matches(" px").parse::<f32>().ok();
+        let fixed_gap: Option<f32> = self
+            .canvas
+            .space_mode
+            .trim_end_matches(" px")
+            .parse::<f32>()
+            .ok();
         let layer = self.selection.layer;
         let mut items: Vec<(usize, Vec2, Vec2)> = Vec::new();
         if let Some(l) = self.doc().page().layers.get(layer) {
@@ -360,7 +366,7 @@ impl FireCraft {
             } else {
                 "vertically"
             },
-            self.space_mode
+            self.canvas.space_mode
         );
     }
 
@@ -602,7 +608,7 @@ impl FireCraft {
             }
         }
         page.sync_state();
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.doc_mut().dirty = true;
         self.status = if horizontal {
             "Flipped horizontally".to_string()
@@ -665,7 +671,7 @@ impl FireCraft {
                 }
             }
         });
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = "Rotated 90°".to_string();
     }
 
@@ -735,7 +741,7 @@ mod tests {
         let first = rect(&mut app, Vec2::new(20.0, 30.0), Vec2::new(60.0, 50.0));
         let second = rect(&mut app, Vec2::new(120.0, 90.0), Vec2::new(180.0, 120.0));
         app.selection.set = vec![first, second];
-        app.align_to_canvas = false;
+        app.canvas.align_to_canvas = false;
 
         app.align_selected_to_canvas("right");
 
@@ -774,7 +780,7 @@ mod tests {
         let b = rect(&mut app, Vec2::new(20.0, 10.0), Vec2::new(40.0, 30.0));
         let c = rect(&mut app, Vec2::new(100.0, 10.0), Vec2::new(120.0, 30.0));
         app.selection.set = vec![a, b, c];
-        app.align_to_canvas = false;
+        app.canvas.align_to_canvas = false;
 
         app.distribute_selected("center_h");
 
@@ -792,7 +798,7 @@ mod tests {
         let a = rect(&mut app, Vec2::new(10.0, 15.0), Vec2::new(30.0, 45.0));
         let b = rect(&mut app, Vec2::new(80.0, 60.0), Vec2::new(130.0, 75.0));
         app.selection.set = vec![a, b];
-        app.align_to_canvas = false;
+        app.canvas.align_to_canvas = false;
 
         app.match_canvas_dimension(true, false);
 
@@ -808,7 +814,7 @@ mod tests {
         let a = rect(&mut app, Vec2::new(100.0, 20.0), Vec2::new(120.0, 40.0));
         let b = rect(&mut app, Vec2::new(10.0, 30.0), Vec2::new(20.0, 40.0));
         app.selection.set = vec![a, b];
-        app.space_mode = "15 px".to_string();
+        app.canvas.space_mode = "15 px".to_string();
 
         app.space_selected(true);
 
@@ -863,7 +869,7 @@ mod tests {
         app.push_object(bitmap([0, 0, 255, 255]));
         let (red_before, blue_before) = {
             let ctx = &app.ctx;
-            let cache = &mut app.textures;
+            let cache = &mut app.canvas.textures;
             let objects = &app.tabs.sessions[app.tabs.active_session].doc.page().layers
                 [app.selection.layer]
                 .objects;
@@ -896,7 +902,7 @@ mod tests {
         app.reorder_selected_step(true);
         {
             let ctx = &app.ctx;
-            let cache = &mut app.textures;
+            let cache = &mut app.canvas.textures;
             let objects = &app.tabs.sessions[app.tabs.active_session].doc.page().layers
                 [app.selection.layer]
                 .objects;

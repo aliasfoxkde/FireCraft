@@ -68,7 +68,7 @@ impl FireCraft {
         let (pi, li, oi) = matches[pos];
         if self.doc().current_page != pi {
             self.doc_mut().current_page = pi;
-            self.textures.clear();
+            self.canvas.textures.clear();
         }
         self.selection.layer = li;
         self.select_single(Some(oi));

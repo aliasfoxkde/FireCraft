@@ -3,10 +3,10 @@ use super::*;
 #[test]
 fn switching_tabs_preserves_view_and_returns_canvas_focus() {
     let mut app = FireCraft::new(None);
-    app.view_mode = CanvasViewMode::TwoUp;
+    app.canvas.view_mode = CanvasViewMode::TwoUp;
     app.new_document_tab(800.0, 600.0);
     app.switch_document_tab(0);
-    assert_eq!(app.view_mode, CanvasViewMode::TwoUp);
+    assert_eq!(app.canvas.view_mode, CanvasViewMode::TwoUp);
     assert!(app.focus_canvas);
 }
 

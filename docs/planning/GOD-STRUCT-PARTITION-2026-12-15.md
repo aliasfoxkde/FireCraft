@@ -107,6 +107,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   facade field. 133 fields remain.
 - 2026-12-15: `TabState` (13 fields) extracted; `FireCraft.tabs` is the facade
   field. 120 fields remain.
+- 2026-12-15: `CanvasView` (25 fields) extracted; `FireCraft.canvas` is the facade
+  field. `status` stays on `FireCraft` as cross-cutting feedback. 95 fields remain.
 
 ## Extraction order
 

@@ -23,7 +23,7 @@ const DOCKED_TOOLS_OUTER_WIDTH: f32 = 76.0;
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
     app.ctx = ctx.clone();
-    app.frames = app.frames.saturating_add(1);
+    app.canvas.frames = app.canvas.frames.saturating_add(1);
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {
         app.paste_with_text(Some(&payload));
@@ -46,28 +46,28 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     for notification in crate::take_host_notifications() {
         crate::post_host_notification(&notification);
     }
-    if app.logo_tex.is_none() {
-        app.logo_tex = FireCraft::load_logo(&ctx);
+    if app.canvas.logo_tex.is_none() {
+        app.canvas.logo_tex = FireCraft::load_logo(&ctx);
     }
     let vp_size = ctx.content_rect().size();
     if vp_size.x > 0.0 && vp_size.y > 0.0 {
-        if !app.viewport_preset_initialized {
-            app.viewport_preset_initialized = true;
-            app.last_viewport_size = Some(vp_size);
+        if !app.canvas.viewport_preset_initialized {
+            app.canvas.viewport_preset_initialized = true;
+            app.canvas.last_viewport_size = Some(vp_size);
             if vp_size.x < 600.0 {
                 app.apply_workspace_preset("Mobile Mode");
             } else if vp_size.x < 860.0 {
                 app.apply_workspace_preset("Tablet Mode");
             } else {
-                app.pending_fit = true;
+                app.canvas.pending_fit = true;
             }
-        } else if let Some(prev) = app.last_viewport_size {
+        } else if let Some(prev) = app.canvas.last_viewport_size {
             let orientation_flipped = (prev.x >= prev.y) != (vp_size.x >= vp_size.y);
             let resized_significantly = (vp_size.x - prev.x).abs() > prev.x * 0.15
                 || (vp_size.y - prev.y).abs() > prev.y * 0.15;
             if orientation_flipped || resized_significantly {
-                app.last_viewport_size = Some(vp_size);
-                app.pending_fit = true;
+                app.canvas.last_viewport_size = Some(vp_size);
+                app.canvas.pending_fit = true;
             }
         }
     }
@@ -783,21 +783,21 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         ui.separator();
                         if ui
                             .selectable_label(
-                                app.view_mode == CanvasViewMode::Original,
+                                app.canvas.view_mode == CanvasViewMode::Original,
                                 RichText::new("Original").small(),
                             )
                             .clicked()
                         {
-                            app.view_mode = CanvasViewMode::Original;
+                            app.canvas.view_mode = CanvasViewMode::Original;
                         }
                         if ui
                             .selectable_label(
-                                app.view_mode == CanvasViewMode::Preview,
+                                app.canvas.view_mode == CanvasViewMode::Preview,
                                 RichText::new("Preview").small(),
                             )
                             .clicked()
                         {
-                            app.view_mode = CanvasViewMode::Preview;
+                            app.canvas.view_mode = CanvasViewMode::Preview;
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             dock_back = ui
@@ -886,21 +886,21 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                 ui.separator();
                                 if ui
                                     .selectable_label(
-                                        app.view_mode == CanvasViewMode::Original,
+                                        app.canvas.view_mode == CanvasViewMode::Original,
                                         RichText::new("Original").small(),
                                     )
                                     .clicked()
                                 {
-                                    app.view_mode = CanvasViewMode::Original;
+                                    app.canvas.view_mode = CanvasViewMode::Original;
                                 }
                                 if ui
                                     .selectable_label(
-                                        app.view_mode == CanvasViewMode::Preview,
+                                        app.canvas.view_mode == CanvasViewMode::Preview,
                                         RichText::new("Preview").small(),
                                     )
                                     .clicked()
                                 {
-                                    app.view_mode = CanvasViewMode::Preview;
+                                    app.canvas.view_mode = CanvasViewMode::Preview;
                                 }
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
@@ -1172,7 +1172,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
                 }
             }
             ui.separator();
-            ui.checkbox(&mut app.align_to_canvas, "To Canvas");
+            ui.checkbox(&mut app.canvas.align_to_canvas, "To Canvas");
         })
         .response
         .on_hover_text("Quick align & auto-center selected objects");
@@ -1953,19 +1953,19 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
 #[path = "layout/shortcuts.rs"]
 pub(crate) mod shortcuts;
 
-/// Capture the rendered window to `app.screenshot_path` after a few frames and exit.
+/// Capture the rendered window to `app.canvas.screenshot_path` after a few frames and exit.
 fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
-    let Some(path) = app.screenshot_path.clone() else {
+    let Some(path) = app.canvas.screenshot_path.clone() else {
         return;
     };
-    if app.frames < 10 {
+    if app.canvas.frames < 10 {
         ui.ctx().request_repaint();
         return;
     }
-    if app.screenshot_saved {
+    if app.canvas.screenshot_saved {
         return;
     }
-    app.screenshot_saved = true;
+    app.canvas.screenshot_saved = true;
     let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let flag = done.clone();
     let waiter = done.clone();

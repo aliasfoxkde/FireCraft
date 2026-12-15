@@ -529,10 +529,14 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "web.toggleSlices" => {
-            app.show_slices = !app.show_slices;
+            app.canvas.show_slices = !app.canvas.show_slices;
             app.status = format!(
                 "Slices {}",
-                if app.show_slices { "shown" } else { "hidden" }
+                if app.canvas.show_slices {
+                    "shown"
+                } else {
+                    "hidden"
+                }
             );
             Ok(app.status.clone())
         }
@@ -648,16 +652,16 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "view.toggleGrid" => {
-            app.show_grid = !app.show_grid;
-            Ok(format!("Grid: {}", app.show_grid))
+            app.canvas.show_grid = !app.canvas.show_grid;
+            Ok(format!("Grid: {}", app.canvas.show_grid))
         }
         "view.toggleGuides" => {
-            app.show_guides = !app.show_guides;
-            Ok(format!("Guides: {}", app.show_guides))
+            app.canvas.show_guides = !app.canvas.show_guides;
+            Ok(format!("Guides: {}", app.canvas.show_guides))
         }
         "view.toggleRulers" => {
-            app.show_rulers = !app.show_rulers;
-            Ok(format!("Rulers: {}", app.show_rulers))
+            app.canvas.show_rulers = !app.canvas.show_rulers;
+            Ok(format!("Rulers: {}", app.canvas.show_rulers))
         }
         "theme.dark" => {
             app.set_theme(crate::theme::ThemeMode::Dark);
@@ -672,16 +676,16 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "view.toggleSnapGrid" => {
-            app.snap_to_grid = !app.snap_to_grid;
-            Ok(format!("Snap to Grid: {}", app.snap_to_grid))
+            app.canvas.snap_to_grid = !app.canvas.snap_to_grid;
+            Ok(format!("Snap to Grid: {}", app.canvas.snap_to_grid))
         }
         "view.toggleSnapGuides" => {
-            app.snap_to_guides = !app.snap_to_guides;
-            Ok(format!("Snap to Guides: {}", app.snap_to_guides))
+            app.canvas.snap_to_guides = !app.canvas.snap_to_guides;
+            Ok(format!("Snap to Guides: {}", app.canvas.snap_to_guides))
         }
         "view.toggleSnapObjects" => {
-            app.snap_to_objects = !app.snap_to_objects;
-            Ok(format!("Snap to Objects: {}", app.snap_to_objects))
+            app.canvas.snap_to_objects = !app.canvas.snap_to_objects;
+            Ok(format!("Snap to Objects: {}", app.canvas.snap_to_objects))
         }
         "tool.select" => Ok(set_tool_cmd(app, crate::app::Tool::Select)),
         "tool.subselect" => Ok(set_tool_cmd(app, crate::app::Tool::Subselect)),

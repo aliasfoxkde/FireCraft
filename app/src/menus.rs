@@ -847,7 +847,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.open_image_preview_dialog();
     }
     if nav.row(ui, p, true, "Image Preview (4-Up)…", "") {
-        app.view_mode = CanvasViewMode::FourUp;
+        app.canvas.view_mode = CanvasViewMode::FourUp;
         app.status = "4-Up Image Preview enabled".to_string();
     }
     if nav.row(ui, p, true, "Export HTML5 + CSS…", "") {
@@ -1014,59 +1014,59 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         (CanvasViewMode::TwoUp, "2-Up Split View"),
         (CanvasViewMode::FourUp, "4-Up Compare View"),
     ] {
-        let mut active = app.view_mode == mode;
+        let mut active = app.canvas.view_mode == mode;
         if nav.check_row(ui, p, &mut active, label, "") {
-            app.view_mode = mode;
+            app.canvas.view_mode = mode;
         }
     }
     ui.separator();
-    let mut rulers = app.show_rulers;
+    let mut rulers = app.canvas.show_rulers;
     if nav.check_row(ui, p, &mut rulers, "Rulers", "Ctrl+Alt+R") {
-        app.show_rulers = rulers;
+        app.canvas.show_rulers = rulers;
     }
     for ru in crate::app::RulerUnit::ALL {
         if nav.radio_row(
             ui,
             p,
-            app.ruler_unit == ru,
+            app.canvas.ruler_unit == ru,
             &format!("  Unit: {}", ru.label()),
             "",
         ) {
-            app.ruler_unit = ru;
-            app.show_rulers = true;
+            app.canvas.ruler_unit = ru;
+            app.canvas.show_rulers = true;
             app.status = format!("Ruler units: {}", ru.label());
         }
     }
-    let mut grid = app.show_grid;
+    let mut grid = app.canvas.show_grid;
     if nav.check_row(ui, p, &mut grid, "Grid", "Ctrl+Alt+G") {
-        app.show_grid = grid;
+        app.canvas.show_grid = grid;
     }
-    let mut snap = app.snap_to_grid;
+    let mut snap = app.canvas.snap_to_grid;
     if nav.check_row(ui, p, &mut snap, "Snap to Grid", "Ctrl+Alt+Shift+G") {
-        app.snap_to_grid = snap;
+        app.canvas.snap_to_grid = snap;
     }
-    let mut snap_guides = app.snap_to_guides;
+    let mut snap_guides = app.canvas.snap_to_guides;
     if nav.check_row(ui, p, &mut snap_guides, "Snap to Guides & Canvas", "") {
-        app.snap_to_guides = snap_guides;
+        app.canvas.snap_to_guides = snap_guides;
     }
-    let mut snap_objs = app.snap_to_objects;
+    let mut snap_objs = app.canvas.snap_to_objects;
     if nav.check_row(ui, p, &mut snap_objs, "Snap to Objects (Smart Guides)", "") {
-        app.snap_to_objects = snap_objs;
+        app.canvas.snap_to_objects = snap_objs;
     }
-    let mut guides = app.show_guides;
+    let mut guides = app.canvas.show_guides;
     if nav.check_row(ui, p, &mut guides, "Guides", "Ctrl+;") {
-        app.show_guides = guides;
+        app.canvas.show_guides = guides;
     }
     if nav.row(ui, p, true, "Clear Guides", "") {
         app.clear_guides();
     }
-    let mut slices = app.show_slices;
+    let mut slices = app.canvas.show_slices;
     if nav.check_row(ui, p, &mut slices, "Slice Guides & Overlay", "") {
-        app.show_slices = slices;
+        app.canvas.show_slices = slices;
     }
-    let mut onion = app.onion_skin;
+    let mut onion = app.canvas.onion_skin;
     if nav.check_row(ui, p, &mut onion, "Onion Skinning", "") {
-        app.onion_skin = onion;
+        app.canvas.onion_skin = onion;
     }
 }
 

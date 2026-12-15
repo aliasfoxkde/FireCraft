@@ -11,9 +11,9 @@ const H: f32 = 860.0;
 fn blank(harness: &mut Harness) {
     harness.app.show_welcome = false;
     harness.app.new_document(800.0, 600.0);
-    harness.app.snap_to_grid = false;
-    harness.app.snap_to_guides = false;
-    harness.app.snap_to_objects = false;
+    harness.app.canvas.snap_to_grid = false;
+    harness.app.canvas.snap_to_guides = false;
+    harness.app.canvas.snap_to_objects = false;
     harness.frame(W, H, Vec::new());
     assert_eq!(
         harness.app.doc().total_objects_on_page(),
@@ -619,7 +619,7 @@ fn at10_slice_and_hotspot_tools_create_web_objects() {
     };
     assert!(!is_hotspot, "the Slice tool must not mark a hotspot");
     assert!(
-        harness.app.show_slices,
+        harness.app.canvas.show_slices,
         "drawing a slice reveals the overlay"
     );
 
@@ -1261,7 +1261,7 @@ fn at10_toolbar_grid_button_toggles_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
     harness.frame(W, H, Vec::new());
-    let before = harness.app.show_grid;
+    let before = harness.app.canvas.show_grid;
     let rect = harness.widget_rect("Grid").unwrap_or_else(|| {
         panic!(
             "the toolbar grid button exposes its accessibility label; got {:?}",
@@ -1270,7 +1270,7 @@ fn at10_toolbar_grid_button_toggles_through_the_ui() {
     });
     harness.click(W, H, rect.center());
     assert_ne!(
-        harness.app.show_grid, before,
+        harness.app.canvas.show_grid, before,
         "clicking the toolbar button flips the grid"
     );
 }
@@ -1523,15 +1523,15 @@ fn at10_menu_bar_actions_are_wired() {
     assert!(harness.app.selection.set.is_empty() && harness.app.selection.selected.is_none());
 
     // View: rulers / grid / guides.
-    let rulers = harness.app.show_rulers;
+    let rulers = harness.app.canvas.show_rulers;
     press(&mut harness, W, H, Key::R, ctrl_alt);
-    assert_ne!(harness.app.show_rulers, rulers);
-    let grid = harness.app.show_grid;
+    assert_ne!(harness.app.canvas.show_rulers, rulers);
+    let grid = harness.app.canvas.show_grid;
     press(&mut harness, W, H, Key::G, ctrl_alt);
-    assert_ne!(harness.app.show_grid, grid);
-    let guides = harness.app.show_guides;
+    assert_ne!(harness.app.canvas.show_grid, grid);
+    let guides = harness.app.canvas.show_guides;
     press(&mut harness, W, H, Key::Semicolon, Modifiers::CTRL);
-    assert_ne!(harness.app.show_guides, guides);
+    assert_ne!(harness.app.canvas.show_guides, guides);
 
     // Modify: rotate the canvas.
     let (w, h) = (

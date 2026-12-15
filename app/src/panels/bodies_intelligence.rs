@@ -155,7 +155,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         .desired_width(120.0),
                 );
                 if ui.small_button("Regen").clicked() {
-                    let seed = app.frames as u64 + 17;
+                    let seed = app.canvas.frames as u64 + 17;
                     app.services.api_config.regenerate_token(seed);
                     app.status = "Generated new API Bearer token".to_string();
                 }

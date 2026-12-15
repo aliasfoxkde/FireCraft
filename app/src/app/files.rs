@@ -209,7 +209,7 @@ impl FireCraft {
                 self.touch_document_tab(self.tabs.active_session);
                 self.selection.selected = None;
                 self.selection.layer = 0;
-                self.textures.clear();
+                self.canvas.textures.clear();
                 let pb = path.to_path_buf();
                 self.tabs.current_path = Some(pb.clone());
                 if !self.tabs.recent_files.contains(&pb) {
@@ -248,7 +248,7 @@ impl FireCraft {
                 }
                 self.clear_selection();
                 self.selection.layer = 0;
-                self.textures.clear();
+                self.canvas.textures.clear();
                 self.status = format!("Reverted {}", path.display());
             }
             Err(e) => {
@@ -292,7 +292,7 @@ impl FireCraft {
                 self.touch_document_tab(self.tabs.active_session);
                 self.selection.selected = None;
                 self.selection.layer = 0;
-                self.textures.clear();
+                self.canvas.textures.clear();
                 self.tabs.current_path = None;
                 self.focus_canvas = true;
                 self.show_welcome = false;
@@ -309,7 +309,7 @@ impl FireCraft {
                         self.selection.selected = Some(idx);
                     }
                 }
-                self.textures.clear();
+                self.canvas.textures.clear();
                 self.show_welcome = false;
                 self.status = format!("Imported {name}");
             }
@@ -406,7 +406,7 @@ impl FireCraft {
                 self.selection.selected = Some(idx);
             }
         }
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.show_welcome = false;
         self.status = format!("Imported {}", path.display());
         Ok(())
@@ -565,7 +565,7 @@ impl FireCraft {
         self.selection.selected = None;
         self.selection.set.clear();
         self.selection.layer = 0;
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.focus_canvas = true;
     }
 }

@@ -400,3 +400,66 @@ impl TabState {
         }
     }
 }
+
+/// The canvas viewport: view mode, rulers, grid and snapping, overlays and the live rect.
+pub struct CanvasView {
+    pub view_mode: crate::app::CanvasViewMode,
+    pub smart_guides_lines: Vec<(Vec2, Vec2)>,
+    pub textures: crate::canvas::TextureCache,
+    pub logo_tex: Option<eframe::egui::TextureHandle>,
+    pub frames: u32,
+    pub screenshot_path: Option<String>,
+    pub screenshot_saved: bool,
+    pub show_rulers: bool,
+    pub ruler_unit: crate::app::RulerUnit,
+    pub show_grid: bool,
+    pub snap_to_grid: bool,
+    pub snap_to_guides: bool,
+    pub snap_to_objects: bool,
+    pub show_guides: bool,
+    pub show_slices: bool,
+    pub infinite_canvas: bool,
+    pub onion_skin: bool,
+    pub align_to_canvas: bool,
+    pub space_mode: String,
+    pub alt_hand_pan: bool,
+    pub canvas_size: Vec2,
+    /// Screen rectangle of the canvas area in the last frame (rulers included).
+    pub canvas_rect: eframe::egui::Rect,
+    /// Set when a view should be fitted once the canvas rect is known.
+    pub pending_fit: bool,
+    pub viewport_preset_initialized: bool,
+    pub last_viewport_size: Option<Vec2>,
+}
+
+impl CanvasView {
+    pub fn new(screenshot_path: Option<String>) -> Self {
+        Self {
+            view_mode: crate::app::CanvasViewMode::Original,
+            smart_guides_lines: Vec::new(),
+            textures: crate::canvas::TextureCache::new(),
+            logo_tex: None,
+            frames: 0,
+            screenshot_path,
+            screenshot_saved: false,
+            show_rulers: true,
+            ruler_unit: crate::app::RulerUnit::Pixels,
+            show_grid: false,
+            snap_to_grid: false,
+            snap_to_guides: true,
+            snap_to_objects: true,
+            show_guides: true,
+            show_slices: true,
+            infinite_canvas: false,
+            onion_skin: false,
+            align_to_canvas: false,
+            space_mode: "Evenly".to_string(),
+            alt_hand_pan: false,
+            canvas_size: Vec2::new(980.0, 660.0),
+            canvas_rect: eframe::egui::Rect::ZERO,
+            pending_fit: true,
+            viewport_preset_initialized: false,
+            last_viewport_size: None,
+        }
+    }
+}

@@ -9,7 +9,7 @@ impl FireCraft {
 
     pub fn undo_action(&mut self) {
         if let Some(label) = self.session_mut().step_undo() {
-            self.textures.clear();
+            self.canvas.textures.clear();
             self.bitmap_selection = None;
             let count = self
                 .doc()
@@ -36,7 +36,7 @@ impl FireCraft {
 
     pub fn redo_action(&mut self) {
         if let Some(label) = self.session_mut().step_redo() {
-            self.textures.clear();
+            self.canvas.textures.clear();
             self.bitmap_selection = None;
             let count = self
                 .doc()
@@ -123,7 +123,7 @@ impl FireCraft {
         }
         page.sync_state();
         self.clear_selection();
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = format!("Deleted {removed} object(s)");
     }
 
@@ -398,7 +398,7 @@ impl FireCraft {
             }
         }
         page.sync_state();
-        self.textures.clear();
+        self.canvas.textures.clear();
         true
     }
 
@@ -469,7 +469,7 @@ impl FireCraft {
         self.selection.selected = new_indices.last().copied();
         self.selection.set = new_indices;
         self.bitmap_selection = None;
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = format!(
             "Pasted {} object(s) from clipboard",
             self.selection.set.len()
@@ -735,7 +735,7 @@ impl FireCraft {
         self.push_undo("Paste Image");
         let idx = self.push_object(obj);
         self.select_single(Some(idx));
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.show_welcome = false;
         self.status = format!("Pasted bitmap image ({width:.0}×{height:.0} px) from clipboard");
     }

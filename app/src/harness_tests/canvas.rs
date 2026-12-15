@@ -21,8 +21,8 @@ fn the_real_frame_boots_headless_at_both_supported_sizes() {
 fn canvas_pen_clicks_snap_anchors_and_close_one_path() {
     let mut harness = Harness::new();
     harness.app.set_tool(crate::app::Tool::Path);
-    harness.app.snap_to_grid = true;
-    harness.app.snap_to_guides = false;
+    harness.app.canvas.snap_to_grid = true;
+    harness.app.canvas.snap_to_guides = false;
     harness.app.grid_size = 10.0;
     let objects_before = harness.app.doc().total_objects_on_page();
 
@@ -219,10 +219,10 @@ fn frame_time_with_500_objects_stays_within_budget_at_1920x1080() {
 #[test]
 fn show_all_toggle_is_reachable_in_the_compact_canvas_footer() {
     let mut harness = Harness::new();
-    harness.app.infinite_canvas = false;
+    harness.app.canvas.infinite_canvas = false;
     harness.click(960.0, 640.0, Pos2::new(350.0, 483.0));
     assert!(
-        harness.app.infinite_canvas,
+        harness.app.canvas.infinite_canvas,
         "Show All should be a reachable control at 960x640"
     );
 }
@@ -352,7 +352,7 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
 fn dragging_from_the_ruler_creates_a_guide_that_undo_removes() {
     let mut harness = Harness::new();
     harness.frame(1360.0, 860.0, Vec::new());
-    let rect = harness.app.canvas_rect;
+    let rect = harness.app.canvas.canvas_rect;
     assert!(rect.width() > 0.0, "the canvas rect is recorded each frame");
     let guides_before = harness.app.doc().page().guides_v.len();
     let start = Pos2::new(rect.center().x, rect.min.y + 10.0);

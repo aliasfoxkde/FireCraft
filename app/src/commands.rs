@@ -121,7 +121,7 @@ impl CommandRegistry {
         let result =
             mcp::execute_catalog_command(app, id).map_err(CommandError::ExecutionFailed)?;
         if spec.scope == CommandScope::DocumentMutation && app.session().revision != rev_before {
-            app.textures.clear();
+            app.canvas.textures.clear();
         }
         Ok(result)
     }

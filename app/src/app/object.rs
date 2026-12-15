@@ -319,7 +319,7 @@ impl FireCraft {
         );
         let idx = self.push_object(obj);
         self.select_single(Some(idx));
-        self.show_slices = true;
+        self.canvas.show_slices = true;
         self.status = if is_hotspot {
             "Web Hotspot created on Web Layer".to_string()
         } else {
@@ -966,7 +966,7 @@ impl FireCraft {
             }
             self.select_single(Some(idx));
             self.doc_mut().page_mut().sync_state();
-            self.textures.clear();
+            self.canvas.textures.clear();
             self.status = "Knife cut path into 2 segments".to_string();
             return;
         }
@@ -1012,7 +1012,7 @@ impl FireCraft {
         }
         self.select_single(Some(idx));
         self.doc_mut().page_mut().sync_state();
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = "Knife cut object into 2 pieces".to_string();
     }
 
@@ -1341,7 +1341,7 @@ impl FireCraft {
                 }
             }
         });
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = format!("Applied color filter: {cmd}");
     }
 
@@ -1444,7 +1444,7 @@ impl FireCraft {
             self.select_single(Some(insert_at));
         }
         self.doc_mut().page_mut().sync_state();
-        self.textures.clear();
+        self.canvas.textures.clear();
         self.status = format!(
             "Flattened {} object(s) to Bitmap ({:.0}×{:.0})",
             objs.len(),
@@ -1528,7 +1528,7 @@ impl FireCraft {
         let (w, h) = (page.width, page.height);
         page.guides_v = vec![w / 3.0, w * 2.0 / 3.0];
         page.guides_h = vec![h / 3.0, h * 2.0 / 3.0];
-        self.show_guides = true;
+        self.canvas.show_guides = true;
         self.status = "Added 3×3 rule-of-thirds guides".to_string();
     }
 

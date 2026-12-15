@@ -120,7 +120,7 @@ pub fn about_dialog(app: &mut FireCraft) {
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             ui.horizontal(|ui| {
-                if let Some(tex) = &app.logo_tex {
+                if let Some(tex) = &app.canvas.logo_tex {
                     let (rect, _) = ui.allocate_exact_size(Vec2::splat(64.0), egui::Sense::hover());
                     ui.painter().image(
                         tex.id(),

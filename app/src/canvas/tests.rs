@@ -478,7 +478,7 @@ fn bitmap_texture_identity_survives_duplicate_undo_redo_and_delete_add() {
             .1,
         FireCraft::bitmap_texture(
             &app.ctx,
-            &mut app.textures,
+            &mut app.canvas.textures,
             &[0, 255, 0, 255],
             Vec2::splat(1.0),
         )
@@ -528,7 +528,7 @@ fn flattening_bitmaps_creates_a_new_rendered_texture_for_the_composite_pixels() 
     assert_eq!(flattened_texture.len(), 1, "composite bitmap should render");
     assert_eq!(flattened_texture[0].0.min.x, at.x);
     let expected_texture =
-        FireCraft::bitmap_texture(&app.ctx, &mut app.textures, &pixels, pixel_size)
+        FireCraft::bitmap_texture(&app.ctx, &mut app.canvas.textures, &pixels, pixel_size)
             .expect("flattened pixel data should produce a texture")
             .id();
     assert_eq!(
@@ -559,9 +559,9 @@ fn hit_testing_obeys_topmost_order_visibility_locks_and_web_layer_toggle() {
     let mut web = rect(0.0, 0.0, 50.0, 50.0);
     web.visible = true;
     app.doc_mut().page_mut().layers[1].objects.push(web);
-    app.show_slices = false;
+    app.canvas.show_slices = false;
     assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);
-    app.show_slices = true;
+    app.canvas.show_slices = true;
     assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), Some((1, 0)));
     app.doc_mut().page_mut().layers[1].locked = true;
     assert_eq!(hit_test(&app, Vec2::new(20.0, 20.0)), None);

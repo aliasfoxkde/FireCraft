@@ -402,25 +402,25 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
     // Top row: Relative To Object / Relative To Canvas right-aligned toggle with CS6 icon
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let rel_icon = if app.align_to_canvas {
+            let rel_icon = if app.canvas.align_to_canvas {
                 icons::AlignIcon::RelativeToCanvas
             } else {
                 icons::AlignIcon::RelativeToObject
             };
-            let tip = if app.align_to_canvas {
+            let tip = if app.canvas.align_to_canvas {
                 "Relative To Canvas (click to switch to Relative To Object)"
             } else {
                 "Relative To Object (click to switch to Relative To Canvas)"
             };
-            if align_icon_btn(ui, p, rel_icon, true, app.align_to_canvas, tip).clicked() {
-                app.align_to_canvas = !app.align_to_canvas;
-                app.status = if app.align_to_canvas {
+            if align_icon_btn(ui, p, rel_icon, true, app.canvas.align_to_canvas, tip).clicked() {
+                app.canvas.align_to_canvas = !app.canvas.align_to_canvas;
+                app.status = if app.canvas.align_to_canvas {
                     "Align mode: Relative To Canvas".to_string()
                 } else {
                     "Align mode: Relative To Object".to_string()
                 };
             }
-            let rel_label = if app.align_to_canvas {
+            let rel_label = if app.canvas.align_to_canvas {
                 "Relative To Canvas"
             } else {
                 "Relative To Object"
@@ -432,7 +432,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 )
                 .clicked()
             {
-                app.align_to_canvas = !app.align_to_canvas;
+                app.canvas.align_to_canvas = !app.canvas.align_to_canvas;
             }
         });
     });
@@ -601,11 +601,14 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 }
                 egui::ComboBox::from_id_salt("align_space_mode_combo")
                     .width(64.0)
-                    .selected_text(&app.space_mode)
+                    .selected_text(&app.canvas.space_mode)
                     .show_ui(ui, |ui| {
                         for opt in ["Evenly", "4 px", "8 px", "16 px", "24 px", "32 px"] {
-                            if ui.selectable_label(app.space_mode == opt, opt).clicked() {
-                                app.space_mode = opt.to_string();
+                            if ui
+                                .selectable_label(app.canvas.space_mode == opt, opt)
+                                .clicked()
+                            {
+                                app.canvas.space_mode = opt.to_string();
                             }
                         }
                     });
@@ -1435,7 +1438,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
     }
 
     let mut text_left = title_bar.left() + 20.0;
-    if let Some(tex) = &app.logo_tex {
+    if let Some(tex) = &app.canvas.logo_tex {
         let logo_r = Rect::from_min_size(
             pos2(title_bar.left() + 18.0, title_bar.top() + 12.0),
             Vec2::splat(44.0),
@@ -1727,7 +1730,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         FontId::proportional(20.0),
         p.banner_text,
     );
-    if let Some(tex) = &app.logo_tex {
+    if let Some(tex) = &app.canvas.logo_tex {
         let flame_r = Rect::from_min_size(
             pos2(badge_r.right() + 12.0, body_bottom + 15.0),
             Vec2::splat(48.0),
