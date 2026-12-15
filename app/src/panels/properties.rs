@@ -456,7 +456,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 RichText::new(obj.type_label())
                                     .small()
                                     .strong()
-                                    .color(p.accent),
+                                    .color(p.text),
                             );
                             let mut name = obj.name.clone();
                             let name_resp =
@@ -493,7 +493,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         .small(),
                                     )
                                     .selected(app.prop_aspect_lock)
-                                    .min_size(Vec2::new(18.0, 34.0)),
+                                    .min_size(Vec2::new(18.0, 38.0)),
                                 )
                                 .on_hover_text("Constrain Width/Height aspect ratio");
                             if lock_btn.clicked() {
@@ -501,10 +501,11 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             }
                             Grid::new("prop_wh_xy_grid")
                                 .num_columns(4)
-                                .spacing([3.0, 2.0])
+                                .spacing([4.0, 3.0])
                                 .show(ui, |ui| {
                                     ui.label(RichText::new("W:").small().color(p.text_dim));
-                                    let w_resp = ui.add(
+                                    let w_resp = ui.add_sized(
+                                        [48.0, 18.0],
                                         egui::DragValue::new(&mut w)
                                             .speed(1.0)
                                             .range(1.0..=16384.0),
@@ -514,7 +515,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     }
                                     w_changed = w_resp.changed();
                                     ui.label(RichText::new("X:").small().color(p.text_dim));
-                                    let x_resp = ui.add(egui::DragValue::new(&mut x).speed(1.0));
+                                    let x_resp = ui.add_sized(
+                                        [48.0, 18.0],
+                                        egui::DragValue::new(&mut x).speed(1.0),
+                                    );
                                     if x_resp.drag_started() || x_resp.gained_focus() {
                                         app.push_undo("Move Object");
                                     }
@@ -522,7 +526,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     ui.end_row();
 
                                     ui.label(RichText::new("H:").small().color(p.text_dim));
-                                    let h_resp = ui.add(
+                                    let h_resp = ui.add_sized(
+                                        [48.0, 18.0],
                                         egui::DragValue::new(&mut h)
                                             .speed(1.0)
                                             .range(1.0..=16384.0),
@@ -532,7 +537,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     }
                                     h_changed = h_resp.changed();
                                     ui.label(RichText::new("Y:").small().color(p.text_dim));
-                                    let y_resp = ui.add(egui::DragValue::new(&mut y).speed(1.0));
+                                    let y_resp = ui.add_sized(
+                                        [48.0, 18.0],
+                                        egui::DragValue::new(&mut y).speed(1.0),
+                                    );
                                     if y_resp.drag_started() || y_resp.gained_focus() {
                                         app.push_undo("Move Object");
                                     }
@@ -560,7 +568,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         // Row 1: Fill swatch + 4 CS6 Fill Mode toggles [None] [Solid] [Gradient] [Pattern/Texture]
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                            ui.label(RichText::new("Fill:").small().color(p.text_dim));
+                            let (fill_ic_r, _) =
+                                ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                            icons::draw(
+                                ui.painter(),
+                                fill_ic_r.shrink(1.0),
+                                icons::Icon::Fill,
+                                p.text_dim,
+                                1.1,
+                            );
                             let mut fc = obj.fill.unwrap_or(app.fill);
                             let mut has_fill = obj.fill.is_some();
                             if cs6_color_button(
@@ -1243,17 +1259,52 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             return;
                         }
                         match &obj.kind {
-                            Shape::Rect { corner_radius, .. } => {
+                            Shape::Rect {
+                                min,
+                                max,
+                                corner_radius,
+                                ..
+                            } => {
+                                let unit_id = ui.make_persistent_id("prop_rect_roundness_pct");
+                                let mut as_pct =
+                                    ui.ctx().data(|d| d.get_temp::<bool>(unit_id).unwrap_or(false));
+                                let max_r = ((max.x - min.x).abs().min((max.y - min.y).abs()) * 0.5)
+                                    .max(1.0);
                                 ui.label(RichText::new("Roundness:").small().color(p.text_dim));
-                                let mut cr = *corner_radius;
-                                let cr_resp =
-                                    ui.add(egui::Slider::new(&mut cr, 0.0..=120.0).suffix(" px"));
+                                let mut disp = if as_pct {
+                                    (*corner_radius / max_r * 100.0).clamp(0.0, 100.0)
+                                } else {
+                                    *corner_radius
+                                };
+                                let cr_resp = ui.add_sized(
+                                    [48.0, 18.0],
+                                    egui::DragValue::new(&mut disp)
+                                        .speed(1.0)
+                                        .range(if as_pct { 0.0..=100.0 } else { 0.0..=240.0 }),
+                                );
                                 if cr_resp.drag_started() || cr_resp.gained_focus() {
                                     app.push_undo("Adjust Corner Radius");
                                 }
                                 if cr_resp.changed() {
-                                    app.set_selected_corner_radius(cr);
+                                    let new_px = if as_pct {
+                                        (disp / 100.0) * max_r
+                                    } else {
+                                        disp
+                                    };
+                                    app.set_selected_corner_radius(new_px);
                                 }
+                                egui::ComboBox::from_id_salt("prop_roundness_unit")
+                                    .width(42.0)
+                                    .selected_text(if as_pct { "%" } else { "px" })
+                                    .show_ui(ui, |ui| {
+                                        if ui.selectable_label(!as_pct, "px").clicked() {
+                                            as_pct = false;
+                                        }
+                                        if ui.selectable_label(as_pct, "%").clicked() {
+                                            as_pct = true;
+                                        }
+                                    });
+                                ui.ctx().data_mut(|d| d.insert_temp(unit_id, as_pct));
                             }
                             Shape::Polygon {
                                 sides,
@@ -1751,6 +1802,15 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 });
                                 ui.close();
                             }
+                            if ui.button("Levels").clicked() {
+                                app.add_live_effect(LiveEffect::Levels {
+                                    black: 0.0,
+                                    white: 255.0,
+                                    gamma: 1.0,
+                                    enabled: true,
+                                });
+                                ui.close();
+                            }
                         });
                         let target_remove = app
                             .selected_effect_idx
@@ -1770,10 +1830,10 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         .stroke(Stroke::new(1.0, p.stroke))
                         .inner_margin(egui::Margin::symmetric(6, 4))
                         .show(ui, |ui| {
-                            ui.set_min_width(ui.available_width().max(260.0));
+                            ui.set_width(184.0);
                             egui::ScrollArea::vertical()
                                 .id_salt("prop_filters_list_scroll")
-                                .max_height(88.0)
+                                .max_height(64.0)
                                 .show(ui, |ui| {
                                     if obj.effects.is_empty() {
                                         ui.label(
@@ -2264,24 +2324,41 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 // ── Column 5: CS6 Combine Paths, Quick Style Dropdown & Arrange/Transform ──
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-                    // Row 1: 5 Combine Path boolean quick buttons + Combine menu
+                    // Row 1: 5 Combine Path vector icon buttons + Combine menu
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-                        for (op, glyph, tip) in [
-                            ("union", "⋃", "Combine Paths: Union"),
-                            ("intersect", "⋂", "Combine Paths: Intersect"),
-                            ("punch", "⊖", "Combine Paths: Punch"),
-                            ("crop", "⊡", "Combine Paths: Crop"),
-                            ("join", "⋈", "Combine Paths: Join"),
+                        for (op, icon, tip) in [
+                            ("union", icons::PathIcon::Union, "Combine Paths: Union"),
+                            (
+                                "intersect",
+                                icons::PathIcon::Intersect,
+                                "Combine Paths: Intersect",
+                            ),
+                            ("punch", icons::PathIcon::Punch, "Combine Paths: Punch"),
+                            ("crop", icons::PathIcon::Crop, "Combine Paths: Crop"),
+                            ("join", icons::PathIcon::Join, "Combine Paths: Join"),
                         ] {
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new(glyph).small())
-                                        .min_size(Vec2::new(22.0, 18.0)),
-                                )
-                                .on_hover_text(tip)
-                                .clicked()
-                            {
+                            let (btn_r, resp) =
+                                ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
+                            if ui.is_rect_visible(btn_r) {
+                                let bg = if resp.hovered() {
+                                    p.well
+                                } else {
+                                    p.panel_alt
+                                };
+                                ui.painter().rect_filled(btn_r, 2.0, bg);
+                                ui.painter().rect_stroke(
+                                    btn_r,
+                                    2.0,
+                                    Stroke::new(
+                                        1.0,
+                                        if resp.hovered() { p.selection } else { p.stroke },
+                                    ),
+                                    egui::StrokeKind::Inside,
+                                );
+                                icons::draw_path(ui.painter(), btn_r.shrink(2.0), icon, p.text);
+                            }
+                            if resp.on_hover_text(tip).clicked() {
                                 app.combine_paths_op(op);
                             }
                         }
@@ -2307,9 +2384,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         });
                     });
 
-                    // Row 2: CS6 Style dropdown ("No Style" + active library styles)
+                    // Row 2: CS6 Style dropdown ("No Style" + active library styles) + Save/Clear Style
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                        ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
                         let style_text = obj.style_name.as_deref().unwrap_or("No Style");
                         let presets: Vec<crate::doc::StylePreset> =
                             if app.style_library == crate::doc::StyleLibrary::CurrentDocument {
@@ -2318,7 +2395,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 crate::doc::StylePreset::library_styles(app.style_library)
                             };
                         egui::ComboBox::from_id_salt("prop_quick_style")
-                            .width(142.0)
+                            .width(126.0)
                             .selected_text(style_text)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -2332,8 +2409,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     .max_height(220.0)
                                     .show(ui, |ui| {
                                         for preset in &presets {
-                                            let active =
-                                                obj.style_name.as_deref() == Some(preset.name.as_str());
+                                            let active = obj.style_name.as_deref()
+                                                == Some(preset.name.as_str());
                                             if ui
                                                 .selectable_label(active, preset.name.as_str())
                                                 .clicked()
@@ -2343,6 +2420,20 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         }
                                     });
                             });
+                        if ui
+                            .small_button("+")
+                            .on_hover_text("Save current appearance as a new Style preset")
+                            .clicked()
+                        {
+                            app.save_selection_as_style();
+                        }
+                        if ui
+                            .add_enabled(obj.style_name.is_some(), egui::Button::new("×").small())
+                            .on_hover_text("Clear applied style")
+                            .clicked()
+                        {
+                            app.clear_selected_style();
+                        }
                     });
 
                     // Row 3: Quick Transform & Canvas Align bar
