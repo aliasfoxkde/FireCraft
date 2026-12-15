@@ -37,11 +37,11 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                 );
                 ui.add_space(4.0);
             }
-            let bytes = (app.new_doc_width * app.new_doc_height * 4.0) / (1024.0 * 1024.0);
+            let bytes = (app.new_document.width * app.new_document.height * 4.0) / (1024.0 * 1024.0);
             ui.label(
                 RichText::new(format!(
                     "Canvas Size: {bytes:.2}M ({:.0}×{:.0} @ {} ppi)",
-                    app.new_doc_width, app.new_doc_height, app.new_doc_dpi
+                    app.new_document.width, app.new_document.height, app.new_document.dpi
                 ))
                 .small()
                 .color(app.palette.text_dim),
@@ -53,17 +53,17 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                 .show(ui, |ui| {
                     ui.label("Preset Size:");
                     let current_preset =
-                        format!("{:.0}×{:.0} px", app.new_doc_width, app.new_doc_height);
+                        format!("{:.0}×{:.0} px", app.new_document.width, app.new_document.height);
                     egui::ComboBox::from_id_salt("new_doc_size_preset_combo")
                         .width(175.0)
                         .selected_text(current_preset)
                         .show_ui(ui, |ui| {
                             for &(label, w, h) in constants::RESOLUTION_PRESETS {
-                                let active = (app.new_doc_width - w).abs() < 0.5
-                                    && (app.new_doc_height - h).abs() < 0.5;
+                                let active = (app.new_document.width - w).abs() < 0.5
+                                    && (app.new_document.height - h).abs() < 0.5;
                                 if ui.selectable_label(active, label).clicked() {
-                                    app.new_doc_width = w;
-                                    app.new_doc_height = h;
+                                    app.new_document.width = w;
+                                    app.new_document.height = h;
                                 }
                             }
                         });
@@ -72,7 +72,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
 
                     ui.label("Width:");
                     ui.add(
-                        egui::DragValue::new(&mut app.new_doc_width)
+                        egui::DragValue::new(&mut app.new_document.width)
                             .speed(2.0)
                             .range(1.0..=16384.0),
                     );
@@ -81,7 +81,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
 
                     ui.label("Height:");
                     ui.add(
-                        egui::DragValue::new(&mut app.new_doc_height)
+                        egui::DragValue::new(&mut app.new_document.height)
                             .speed(2.0)
                             .range(1.0..=16384.0),
                     );
@@ -91,23 +91,23 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                     ui.label("Resolution:");
                     ui.horizontal(|ui| {
                         ui.add(
-                            egui::DragValue::new(&mut app.new_doc_dpi)
+                            egui::DragValue::new(&mut app.new_document.dpi)
                                 .speed(1.0)
                                 .range(36..=1200),
                         );
                         egui::ComboBox::from_id_salt("new_doc_dpi_preset_combo")
                             .width(90.0)
-                            .selected_text(format!("{} ppi", app.new_doc_dpi))
+                            .selected_text(format!("{} ppi", app.new_document.dpi))
                             .show_ui(ui, |ui| {
                                 for &dpi in constants::DPI_PRESETS {
                                     if ui
                                         .selectable_label(
-                                            app.new_doc_dpi == dpi,
+                                            app.new_document.dpi == dpi,
                                             format!("{dpi} Pixels/Inch"),
                                         )
                                         .clicked()
                                     {
-                                        app.new_doc_dpi = dpi;
+                                        app.new_document.dpi = dpi;
                                     }
                                 }
                             });
@@ -121,28 +121,28 @@ pub fn new_document_dialog(app: &mut FireCraft) {
             ui.horizontal(|ui| {
                 if ui
                     .radio(
-                        !app.new_doc_transparent && app.new_doc_bg == [1.0, 1.0, 1.0],
+                        !app.new_document.transparent && app.new_document.bg == [1.0, 1.0, 1.0],
                         "White",
                     )
                     .clicked()
                 {
-                    app.new_doc_transparent = false;
-                    app.new_doc_bg = [1.0, 1.0, 1.0];
+                    app.new_document.transparent = false;
+                    app.new_document.bg = [1.0, 1.0, 1.0];
                 }
-                if ui.radio(app.new_doc_transparent, "Transparent").clicked() {
-                    app.new_doc_transparent = true;
+                if ui.radio(app.new_document.transparent, "Transparent").clicked() {
+                    app.new_document.transparent = true;
                 }
                 if ui
                     .radio(
-                        !app.new_doc_transparent && app.new_doc_bg != [1.0, 1.0, 1.0],
+                        !app.new_document.transparent && app.new_document.bg != [1.0, 1.0, 1.0],
                         "Custom:",
                     )
                     .clicked()
                 {
-                    app.new_doc_transparent = false;
+                    app.new_document.transparent = false;
                 }
-                if ui.color_edit_button_rgb(&mut app.new_doc_bg).changed() {
-                    app.new_doc_transparent = false;
+                if ui.color_edit_button_rgb(&mut app.new_document.bg).changed() {
+                    app.new_document.transparent = false;
                 }
             });
 
@@ -160,8 +160,8 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                 Some(0) => {
                     app.create_template_document(
                         "Web Hero Banner",
-                        app.new_doc_width.max(800.0),
-                        app.new_doc_height.max(600.0),
+                        app.new_document.width.max(800.0),
+                        app.new_document.height.max(600.0),
                     );
                     close_now = true;
                 }
@@ -169,19 +169,19 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                     close_now = true;
                 }
                 Some(2) => {
-                    let w = app.new_doc_width.max(1.0);
-                    let h = app.new_doc_height.max(1.0);
+                    let w = app.new_document.width.max(1.0);
+                    let h = app.new_document.height.max(1.0);
                     let bg = Color32::from_rgb(
-                        (app.new_doc_bg[0] * 255.0) as u8,
-                        (app.new_doc_bg[1] * 255.0) as u8,
-                        (app.new_doc_bg[2] * 255.0) as u8,
+                        (app.new_document.bg[0] * 255.0) as u8,
+                        (app.new_document.bg[1] * 255.0) as u8,
+                        (app.new_document.bg[2] * 255.0) as u8,
                     );
                     app.new_document_with_options(
                         w,
                         h,
-                        app.new_doc_dpi,
+                        app.new_document.dpi,
                         bg,
-                        app.new_doc_transparent,
+                        app.new_document.transparent,
                     );
                     app.clipboard_prefill = None;
                     close_now = true;
@@ -220,31 +220,31 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     .width(185.0)
                     .selected_text(format!(
                         "{:.0}×{:.0} px",
-                        app.new_doc_width, app.new_doc_height
+                        app.new_document.width, app.new_document.height
                     ))
                     .show_ui(ui, |ui| {
                         for &(label, w, h) in constants::RESOLUTION_PRESETS {
-                            let active = (app.new_doc_width - w).abs() < 0.5
-                                && (app.new_doc_height - h).abs() < 0.5;
+                            let active = (app.new_document.width - w).abs() < 0.5
+                                && (app.new_document.height - h).abs() < 0.5;
                             if ui.selectable_label(active, label).clicked() {
-                                app.new_doc_width = w;
-                                app.new_doc_height = h;
+                                app.new_document.width = w;
+                                app.new_document.height = h;
                             }
                         }
                     });
             });
             let dpi = app.doc().dpi as f32;
-            let (orig_w, orig_h) = app.canvas_size_original;
-            let unit_suffix = format!(" {}", app.canvas_unit.label());
-            let mut disp_w = app.canvas_unit.display(app.new_doc_width, dpi, orig_w);
-            let mut disp_h = app.canvas_unit.display(app.new_doc_height, dpi, orig_h);
-            let (disp_min, disp_max) = match app.canvas_unit {
+            let (orig_w, orig_h) = app.new_document.size_original;
+            let unit_suffix = format!(" {}", app.new_document.unit.label());
+            let mut disp_w = app.new_document.unit.display(app.new_document.width, dpi, orig_w);
+            let mut disp_h = app.new_document.unit.display(app.new_document.height, dpi, orig_h);
+            let (disp_min, disp_max) = match app.new_document.unit {
                 constants::CanvasSizeUnit::Inches => (0.5, 500.0),
                 constants::CanvasSizeUnit::Percent => (1.0, 4000.0),
                 _ => (1.0, 10000.0),
             };
-            let prev_w_px = app.new_doc_width;
-            let prev_h_px = app.new_doc_height;
+            let prev_w_px = app.new_document.width;
+            let prev_h_px = app.new_document.height;
             let aspect = (prev_h_px / prev_w_px.max(1.0)).max(0.01);
             let mut width_resp = None;
             let mut height_resp = None;
@@ -264,21 +264,21 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         .suffix(unit_suffix.as_str()),
                 ));
             });
-            app.new_doc_width = app.canvas_unit.to_px(disp_w, dpi, orig_w).max(1.0);
-            app.new_doc_height = app.canvas_unit.to_px(disp_h, dpi, orig_h).max(1.0);
+            app.new_document.width = app.new_document.unit.to_px(disp_w, dpi, orig_w).max(1.0);
+            app.new_document.height = app.new_document.unit.to_px(disp_h, dpi, orig_h).max(1.0);
             let width_changed = width_resp.is_some_and(|r| r.changed());
             let height_changed = height_resp.is_some_and(|r| r.changed());
-            if app.canvas_constrain {
-                if width_changed && (app.new_doc_width - prev_w_px).abs() > 0.001 {
-                    app.new_doc_height = (app.new_doc_width * aspect).max(1.0);
-                } else if height_changed && (app.new_doc_height - prev_h_px).abs() > 0.001 {
-                    app.new_doc_width = (app.new_doc_height / aspect).max(1.0);
+            if app.new_document.constrain {
+                if width_changed && (app.new_document.width - prev_w_px).abs() > 0.001 {
+                    app.new_document.height = (app.new_document.width * aspect).max(1.0);
+                } else if height_changed && (app.new_document.height - prev_h_px).abs() > 0.001 {
+                    app.new_document.width = (app.new_document.height / aspect).max(1.0);
                 }
             }
             ui.horizontal(|ui| {
                 ui.label("Anchor:");
                 for (cell_idx, anchor) in constants::CanvasAnchor::ALL.iter().enumerate() {
-                    let selected = *anchor == app.canvas_anchor;
+                    let selected = *anchor == app.new_document.anchor;
                     let glyph = match cell_idx {
                         0 => "\u{2196}", 1 => "\u{2191}", 2 => "\u{2197}",
                         3 => "\u{2190}", 4 => "\u{25c9}", 5 => "\u{2192}",
@@ -293,17 +293,17 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                         .on_hover_text(format!("Anchor: {} (keeps this point fixed)", anchor.label()))
                         .clicked()
                     {
-                        app.canvas_anchor = *anchor;
+                        app.new_document.anchor = *anchor;
                     }
                 }
                 ui.add_space(6.0);
-                ui.checkbox(&mut app.canvas_constrain, "Constrain proportions");
+                ui.checkbox(&mut app.new_document.constrain, "Constrain proportions");
             });
             ui.label(
                 RichText::new(format!(
                     "Anchor: {}  ·  {}",
-                    app.canvas_anchor.label(),
-                    if app.canvas_constrain { "locked proportions" } else { "free proportions" },
+                    app.new_document.anchor.label(),
+                    if app.new_document.constrain { "locked proportions" } else { "free proportions" },
                 ))
                 .small()
                 .color(p.text_dim),
@@ -312,14 +312,14 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 ui.label("Units:");
                 egui::ComboBox::from_id_salt("canvas_size_unit_combo")
                     .width(100.0)
-                    .selected_text(app.canvas_unit.label())
+                    .selected_text(app.new_document.unit.label())
                     .show_ui(ui, |ui| {
                         for u in constants::CanvasSizeUnit::ALL {
                             if ui
-                                .selectable_label(app.canvas_unit == *u, u.label())
+                                .selectable_label(app.new_document.unit == *u, u.label())
                                 .clicked()
                             {
-                                app.canvas_unit = *u;
+                                app.new_document.unit = *u;
                             }
                         }
                     });
@@ -345,14 +345,14 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                     });
             });
             // Physical size + computed pixel size, shown once under the inputs.
-            let mm_w = app.new_doc_width * 25.4 / app.doc().dpi as f32;
-            let mm_h = app.new_doc_height * 25.4 / app.doc().dpi as f32;
-            let in_w = app.new_doc_width / app.doc().dpi as f32;
-            let in_h = app.new_doc_height / app.doc().dpi as f32;
+            let mm_w = app.new_document.width * 25.4 / app.doc().dpi as f32;
+            let mm_h = app.new_document.height * 25.4 / app.doc().dpi as f32;
+            let in_w = app.new_document.width / app.doc().dpi as f32;
+            let in_h = app.new_document.height / app.doc().dpi as f32;
             ui.label(
                 RichText::new(format!(
                     "≈ {mm_w:.1} × {mm_h:.1} mm  ·  {in_w:.2} × {in_h:.2} in  ·  {:.0} × {:.0} px @ {} ppi",
-                    app.new_doc_width, app.new_doc_height, app.doc().dpi
+                    app.new_document.width, app.new_document.height, app.doc().dpi
                 ))
                 .small()
                 .color(p.text_dim),
@@ -377,9 +377,9 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
                 }
                 Some(2) => {
                     app.resize_canvas_anchored(
-                        app.new_doc_width.max(1.0),
-                        app.new_doc_height.max(1.0),
-                        app.canvas_anchor,
+                        app.new_document.width.max(1.0),
+                        app.new_document.height.max(1.0),
+                        app.new_document.anchor,
                     );
                     // Reframe the view to the resized canvas so the result is visible.
                     app.pending_fit = true;
@@ -630,10 +630,10 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                 "Image Size",
                 "Scale document dimensions and artwork together (with optional bitmap resampling).",
             );
-            let (orig_w, orig_h) = app.canvas_size_original;
+            let (orig_w, orig_h) = app.new_document.size_original;
             let aspect = (orig_h / orig_w.max(1.0)).max(0.01);
-            let mut w = app.new_doc_width;
-            let mut h = app.new_doc_height;
+            let mut w = app.new_document.width;
+            let mut h = app.new_document.height;
             let mut w_changed = false;
             let mut h_changed = false;
             egui::Grid::new("image_size_grid")
@@ -662,24 +662,24 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                     ui.end_row();
                     ui.label("Resolution:");
                     ui.add(
-                        egui::DragValue::new(&mut app.new_doc_dpi)
+                        egui::DragValue::new(&mut app.new_document.dpi)
                             .speed(1.0)
                             .range(36..=1200)
                             .suffix(" ppi"),
                     );
                     ui.end_row();
                 });
-            if app.canvas_constrain {
+            if app.new_document.constrain {
                 if w_changed {
                     h = (w * aspect).max(1.0);
                 } else if h_changed {
                     w = (h / aspect).max(1.0);
                 }
             }
-            app.new_doc_width = w.max(1.0);
-            app.new_doc_height = h.max(1.0);
+            app.new_document.width = w.max(1.0);
+            app.new_document.height = h.max(1.0);
             ui.add_space(6.0);
-            ui.checkbox(&mut app.canvas_constrain, "Constrain Proportions");
+            ui.checkbox(&mut app.new_document.constrain, "Constrain Proportions");
             ui.checkbox(&mut app.image_size_resample, "Resample Bitmaps (Bilinear)");
             dialog_footer_rule(ui, p);
             match dialog_action_bar(
@@ -696,9 +696,9 @@ pub fn image_size_dialog(app: &mut FireCraft) {
                 }
                 Some(1) => {
                     app.apply_image_size(
-                        app.new_doc_width,
-                        app.new_doc_height,
-                        app.new_doc_dpi,
+                        app.new_document.width,
+                        app.new_document.height,
+                        app.new_document.dpi,
                         app.image_size_resample,
                     );
                     close_now = true;

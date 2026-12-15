@@ -727,15 +727,8 @@ pub struct FireCraft {
     pub find_replace: crate::state::FindReplaceState,
     pub saved_commands: Vec<String>,
     pub new_command_name: String,
-    pub new_doc_width: f32,
-    pub new_doc_height: f32,
-    pub canvas_unit: constants::CanvasSizeUnit,
-    pub canvas_anchor: constants::CanvasAnchor,
-    pub canvas_constrain: bool,
-    pub canvas_size_original: (f32, f32),
-    pub new_doc_dpi: u32,
-    pub new_doc_bg: [f32; 3],
-    pub new_doc_transparent: bool,
+    /// Drafts for the New Document and Canvas Size dialogs (see [`crate::state`]).
+    pub new_document: crate::state::NewDocumentState,
     /// File open/save/import/export dialog state (see [`crate::state`]).
     pub file_dialog: crate::state::FileDialogState,
     pub clipboard: Option<Obj>,
@@ -939,15 +932,7 @@ impl FireCraft {
                 "Create Slice from Selection".to_string(),
             ],
             new_command_name: String::new(),
-            new_doc_width: constants::DEFAULT_WIDTH,
-            new_doc_height: constants::DEFAULT_HEIGHT,
-            canvas_unit: constants::CanvasSizeUnit::Pixels,
-            canvas_anchor: constants::CanvasAnchor::CENTER,
-            canvas_constrain: false,
-            canvas_size_original: (constants::DEFAULT_WIDTH, constants::DEFAULT_HEIGHT),
-            new_doc_dpi: constants::EXPORT_DEFAULT_DPI,
-            new_doc_bg: [1.0, 1.0, 1.0],
-            new_doc_transparent: false,
+            new_document: crate::state::NewDocumentState::default(),
             file_dialog: crate::state::FileDialogState::new(),
             clipboard: None,
             clipboard_set: Vec::new(),
@@ -4750,8 +4735,8 @@ impl FireCraft {
     pub fn open_new_document_dialog(&mut self) {
         let clipboard_size = self.clipboard_image_size();
         if let Some((w, h)) = clipboard_size {
-            self.new_doc_width = w.round().max(1.0);
-            self.new_doc_height = h.round().max(1.0);
+            self.new_document.width = w.round().max(1.0);
+            self.new_document.height = h.round().max(1.0);
             self.clipboard_prefill = Some((w, h));
             self.status = format!("New Document pre-sized to clipboard ({w:.0}×{h:.0} px)");
         } else {
@@ -4811,9 +4796,9 @@ impl FireCraft {
     }
 
     pub fn open_canvas_size_dialog(&mut self) {
-        self.new_doc_width = self.doc().page().width;
-        self.new_doc_height = self.doc().page().height;
-        self.canvas_size_original = (
+        self.new_document.width = self.doc().page().width;
+        self.new_document.height = self.doc().page().height;
+        self.new_document.size_original = (
             self.doc().page().width.max(1.0),
             self.doc().page().height.max(1.0),
         );
@@ -4821,13 +4806,13 @@ impl FireCraft {
     }
 
     pub fn open_image_size_dialog(&mut self) {
-        self.new_doc_width = self.doc().page().width;
-        self.new_doc_height = self.doc().page().height;
-        self.canvas_size_original = (
+        self.new_document.width = self.doc().page().width;
+        self.new_document.height = self.doc().page().height;
+        self.new_document.size_original = (
             self.doc().page().width.max(1.0),
             self.doc().page().height.max(1.0),
         );
-        self.new_doc_dpi = self.doc().dpi;
+        self.new_document.dpi = self.doc().dpi;
         self.image_size_resample = true;
         self.show_image_size_dialog = true;
     }

@@ -195,3 +195,36 @@ impl Default for FindReplaceState {
         Self::new()
     }
 }
+
+/// Drafts shared by the New Document and Canvas Size dialogs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NewDocumentState {
+    pub width: f32,
+    pub height: f32,
+    pub dpi: u32,
+    pub bg: [f32; 3],
+    pub transparent: bool,
+    pub unit: crate::constants::CanvasSizeUnit,
+    pub anchor: crate::constants::CanvasAnchor,
+    pub constrain: bool,
+    pub size_original: (f32, f32),
+}
+
+impl Default for NewDocumentState {
+    fn default() -> Self {
+        Self {
+            width: crate::constants::DEFAULT_WIDTH,
+            height: crate::constants::DEFAULT_HEIGHT,
+            dpi: crate::constants::EXPORT_DEFAULT_DPI,
+            bg: [1.0, 1.0, 1.0],
+            transparent: false,
+            unit: crate::constants::CanvasSizeUnit::Pixels,
+            anchor: crate::constants::CanvasAnchor::CENTER,
+            constrain: false,
+            size_original: (
+                crate::constants::DEFAULT_WIDTH,
+                crate::constants::DEFAULT_HEIGHT,
+            ),
+        }
+    }
+}

@@ -1794,8 +1794,8 @@ fn at10_preferences_checkbox_toggles_through_the_ui() {
 fn at10_new_document_dialog_creates_through_the_ui() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
-    harness.app.new_doc_width = 640.0;
-    harness.app.new_doc_height = 480.0;
+    harness.app.new_document.width = 640.0;
+    harness.app.new_document.height = 480.0;
     harness.app.open_new_document_dialog();
     // The window lays out first, then paints its buttons.
     harness.frame(W, H, Vec::new());
