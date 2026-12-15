@@ -1,6 +1,6 @@
 [package]
 name = "app-cli"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
@@ -15,9 +15,9 @@ path = "src/main.rs"
 
 [features]
 default = ["scripting"]
-# Native-only automation surface (PLANNING Â§7.4/Â§7.5): `run-script` and
+# Native-only automation surface (PLANNING Ã‚Â§7.4/Ã‚Â§7.5): `run-script` and
 # the MCP `firecraft.runScript` tool link the scripting engine. The
-# wasm build drops them with --no-default-features â€” the web shell
+# wasm build drops them with --no-default-features Ã¢â‚¬â€ the web shell
 # embeds scripting directly; the control channel never crosses wasm.
 scripting = ["dep:scripting"]
 # Enable lossy WebP export via libwebp-sys (native only; browser wasm

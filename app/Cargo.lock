@@ -656,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "color"
-version = "0.4.1"
+version = "0.4.2"
 
 [[package]]
 name = "color_quant"
@@ -676,9 +676,9 @@ dependencies = [
 
 [[package]]
 name = "compose"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
- "color 0.4.1",
+ "color 0.4.2",
  "doc",
  "filters",
  "geom",
@@ -840,7 +840,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "fwpng",
  "geom",
@@ -1041,7 +1041,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "base64 0.22.1",
  "compose",
@@ -1205,9 +1205,9 @@ checksum = "f4beca3cb2444e3304ac30843cc091f44ed58932353cd492ce740067bfce6b12"
 
 [[package]]
 name = "filters"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
- "color 0.4.1",
+ "color 0.4.2",
 ]
 
 [[package]]
@@ -1218,7 +1218,7 @@ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
 name = "firecraft"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -1440,7 +1440,7 @@ dependencies = [
 
 [[package]]
 name = "fwpng"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -1491,7 +1491,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "kurbo 0.13.1",
 ]
@@ -1974,7 +1974,7 @@ dependencies = [
 
 [[package]]
 name = "io"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "base64 0.22.1",
  "color_quant",
@@ -3106,7 +3106,7 @@ checksum = "a611d15b50743feb4c76b7d03edcb0e64f399c26961e4efe6975bc398be6aa3d"
 
 [[package]]
 name = "raster"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "serde",
 ]
@@ -3724,7 +3724,7 @@ dependencies = [
 
 [[package]]
 name = "text"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "cosmic-text",
  "doc",
@@ -4079,7 +4079,7 @@ dependencies = [
 
 [[package]]
 name = "vector"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "doc",
  "geom",
