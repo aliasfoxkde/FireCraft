@@ -167,9 +167,7 @@ mod tests {
     const ORIGIN: Vec2 = Vec2::new(100.0, 80.0);
 
     fn app() -> FireCraft {
-        let mut app = FireCraft::new(None);
-        app.doc_mut().pan = Vec2::ZERO;
-        app
+        FireCraft::new(None)
     }
 
     #[test]
