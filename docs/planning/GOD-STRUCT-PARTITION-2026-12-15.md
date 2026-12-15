@@ -78,6 +78,11 @@ new_url_input rename_page_idx rename_page_buf inline_text_edit_obj find_query re
 
 show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp_input mcp_output active_menu active_menu_item show_new_dialog show_canvas_size_dialog show_image_size_dialog image_size_resample show_preferences_dialog prefs_draft_theme prefs_draft_grid prefs_draft_snap_grid prefs_draft_snap_guides prefs_draft_snap_objects prefs_draft_align_canvas show_image_preview_dialog preview_draft_format preview_draft_quality preview_draft_scale show_shortcuts_dialog shortcuts_filter shortcut_overrides show_html_setup_dialog show_page_setup_dialog html_setup page_setup show_find_replace show_commands_dialog show_about_dialog show_update_dialog update_status update_latest_version update_release_url show_welcome dont_show_welcome_again host_ready_sent
 
+## Progress
+
+- 2026-12-15: `AnimationState` (9 fields) extracted into `app/src/state.rs`;
+  `FireCraft.animation` is the facade field. 216 fields remain.
+
 ## Extraction order
 
 Start with groups whose fields are read in few places and are not part of the

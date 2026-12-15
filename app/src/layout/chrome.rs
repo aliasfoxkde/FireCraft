@@ -781,7 +781,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                             .small()
                             .strong(),
                     );
-                    let play_icon = if app.anim_playing {
+                    let play_icon = if app.animation.playing {
                         icons::Icon::StatePause
                     } else {
                         icons::Icon::StatePlay
@@ -790,14 +790,14 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
                         ui,
                         play_icon,
                         true,
-                        if app.anim_playing {
+                        if app.animation.playing {
                             "Pause Animation States"
                         } else {
                             "Play Animation States"
                         },
                     ) {
-                        app.anim_playing = !app.anim_playing;
-                        app.anim_last_tick = ui.input(|i| i.time);
+                        app.animation.playing = !app.animation.playing;
+                        app.animation.last_tick = ui.input(|i| i.time);
                     }
                     if footer_icon_button(ui, icons::Icon::StatePrev, can_prev, "Previous State")
                         && can_prev

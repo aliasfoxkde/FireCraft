@@ -617,15 +617,8 @@ pub struct FireCraft {
     /// Ask the canvas to take keyboard focus after a tab/view activation.
     pub focus_canvas: bool,
     pub workspace_preset: &'static str,
-    pub anim_playing: bool,
-    pub anim_last_tick: f64,
-    pub anim_fps: u32,
-    pub anim_loop_mode: crate::doc::AnimationLoopMode,
-    pub tween_frames: usize,
-    pub tween_easing: crate::doc::EasingKind,
-    pub tween_delta: Vec2,
-    pub tween_end_opacity: f32,
-    pub tween_end_scale: f32,
+    /// Animation playback and the motion-tween drafts (see [`crate::state`]).
+    pub animation: crate::state::AnimationState,
     pub prop_aspect_lock: bool,
     pub new_url_input: String,
     #[allow(dead_code)]
@@ -891,15 +884,7 @@ impl FireCraft {
             pen_drag_anchor: None,
             focus_canvas: false,
             workspace_preset: "Expanded Mode",
-            anim_playing: false,
-            anim_last_tick: 0.0,
-            anim_fps: 12,
-            anim_loop_mode: crate::doc::AnimationLoopMode::Loop,
-            tween_frames: 6,
-            tween_easing: crate::doc::EasingKind::EaseInOut,
-            tween_delta: Vec2::new(120.0, 0.0),
-            tween_end_opacity: 1.0,
-            tween_end_scale: 1.0,
+            animation: crate::state::AnimationState::default(),
             prop_aspect_lock: false,
             new_url_input: "https://github.com/aliasfoxkde/FireCraft".to_string(),
             rename_page_idx: None,
@@ -6276,18 +6261,18 @@ impl FireCraft {
     }
 
     pub fn tick_animation(&mut self, ctx: &Context, now: f64) {
-        if !self.anim_playing {
+        if !self.animation.playing {
             return;
         }
         let state_count = self.doc().page().states.len();
         if state_count <= 1 {
-            self.anim_playing = false;
+            self.animation.playing = false;
             return;
         }
         let cur = self.doc().page().current_state.min(state_count - 1);
         let delay_sec = (self.doc().page().states[cur].delay_cs as f64 * 0.01).max(0.05);
-        if now - self.anim_last_tick >= delay_sec {
-            self.anim_last_tick = now;
+        if now - self.animation.last_tick >= delay_sec {
+            self.animation.last_tick = now;
             let next = (cur + 1) % state_count;
             self.doc_mut().page_mut().select_state(next);
             self.selected = None;

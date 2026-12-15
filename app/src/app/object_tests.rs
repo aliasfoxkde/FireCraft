@@ -589,11 +589,11 @@ fn motion_tween_keyframes_interpolates_position_scale_and_opacity_with_easing() 
         None,
     ));
     app.select_single(Some(0));
-    app.tween_frames = 4;
-    app.tween_easing = crate::doc::EasingKind::EaseInOut;
-    app.tween_delta = Vec2::new(100.0, 0.0);
-    app.tween_end_opacity = 0.2;
-    app.anim_fps = 24;
+    app.animation.tween_frames = 4;
+    app.animation.tween_easing = crate::doc::EasingKind::EaseInOut;
+    app.animation.tween_delta = Vec2::new(100.0, 0.0);
+    app.animation.tween_end_opacity = 0.2;
+    app.animation.fps = 24;
     app.tween_selected_keyframes();
 
     let states = &app.doc().page().states;

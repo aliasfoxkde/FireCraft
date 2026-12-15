@@ -31,6 +31,7 @@ mod product_copy;
 mod session;
 #[cfg(windows)]
 mod shell_windows;
+mod state;
 mod theme;
 
 #[cfg(not(target_arch = "wasm32"))]

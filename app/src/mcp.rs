@@ -734,7 +734,7 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "state.tweenEaseOut" => {
-            app.tween_easing = crate::doc::EasingKind::EaseOut;
+            app.animation.tween_easing = crate::doc::EasingKind::EaseOut;
             app.tween_selected_keyframes();
             Ok(app.status.clone())
         }
@@ -747,8 +747,8 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "state.playToggle" => {
-            app.anim_playing = !app.anim_playing;
-            Ok(format!("Animation playing: {}", app.anim_playing))
+            app.animation.playing = !app.animation.playing;
+            Ok(format!("Animation playing: {}", app.animation.playing))
         }
         "dialog.newDocument" => {
             app.show_new_dialog = true;

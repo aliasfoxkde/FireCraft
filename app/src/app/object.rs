@@ -42,12 +42,12 @@ impl FireCraft {
             self.status = "Select an object to generate Motion Tween keyframes".to_string();
             return;
         };
-        let frames = self.tween_frames.clamp(2, 60);
-        let easing = self.tween_easing;
-        let delta = self.tween_delta;
-        let end_opacity = self.tween_end_opacity.clamp(0.05, 1.0);
-        let end_scale = self.tween_end_scale.clamp(0.1, 4.0);
-        let delay_cs = (100 / self.anim_fps.clamp(1, 60)).max(2);
+        let frames = self.animation.tween_frames.clamp(2, 60);
+        let easing = self.animation.tween_easing;
+        let delta = self.animation.tween_delta;
+        let end_opacity = self.animation.tween_end_opacity.clamp(0.05, 1.0);
+        let end_scale = self.animation.tween_end_scale.clamp(0.1, 4.0);
+        let delay_cs = (100 / self.animation.fps.clamp(1, 60)).max(2);
         let start_opacity = obj.opacity;
         let orig_bounds = obj.bounds();
         self.push_undo("Motion Tween Keyframes");
@@ -78,7 +78,7 @@ impl FireCraft {
         self.status = format!(
             "Generated {frames} Motion Tween keyframes ({}, {} fps)",
             easing.label(),
-            self.anim_fps
+            self.animation.fps
         );
     }
 
