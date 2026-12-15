@@ -743,7 +743,18 @@ impl FireCraft {
         }
 
         let mut failure: Option<String> = None;
-        if op == "join" {
+        let all_closed_shapes = indices.iter().all(|&idx| {
+            matches!(
+                objs[idx].kind,
+                Shape::Rect { .. }
+                    | Shape::Ellipse { .. }
+                    | Shape::Polygon { .. }
+                    | Shape::Gradient { .. }
+                    | Shape::Path { closed: true, .. }
+                    | Shape::Group { .. }
+            )
+        });
+        if op == "join" && !all_closed_shapes {
             let (mut joined, mut joined_handles) = Self::join_contours_with_handles(
                 indices
                     .iter()
@@ -773,6 +784,8 @@ impl FireCraft {
                         vec![]
                     },
                 };
+                objs[first_idx].path_holes.clear();
+                objs[first_idx].smart_shape = None;
                 for &other_idx in indices[1..].iter().rev() {
                     objs.remove(other_idx);
                 }
@@ -1283,6 +1296,91 @@ impl FireCraft {
         let Some(orig_obj) = self.selected_object() else {
             return;
         };
+        // Case 0A: Composite path with interior holes (e.g. created by Join or Punch) ->
+        // split into separate closed Path objects (exterior + each hole contour).
+        if matches!(orig_obj.kind, Shape::Path { closed: true, .. })
+            && !orig_obj.path_holes.is_empty()
+        {
+            let holes = orig_obj.path_holes.clone();
+            let template = orig_obj.clone();
+            self.push_undo("Split Path");
+            let layer = self.selected_layer;
+            let mut new_indices = vec![first_idx];
+            if let Some(objs) = self
+                .doc_mut()
+                .page_mut()
+                .layers
+                .get_mut(layer)
+                .map(|l| &mut l.objects)
+            {
+                if let Some(base) = objs.get_mut(first_idx) {
+                    base.path_holes.clear();
+                    base.path_triangulation_cache =
+                        crate::geometry::PathTriangulationCache::default();
+                }
+                let mut insert_at = first_idx + 1;
+                for hole in holes {
+                    if hole.len() < 3 {
+                        continue;
+                    }
+                    let mut sub = template.clone();
+                    sub.kind = Shape::Path {
+                        points: hole,
+                        closed: true,
+                        handles: vec![],
+                    };
+                    sub.path_holes.clear();
+                    sub.smart_shape = None;
+                    sub.name = "Path".to_string();
+                    sub.path_triangulation_cache =
+                        crate::geometry::PathTriangulationCache::default();
+                    objs.insert(insert_at, sub);
+                    new_indices.push(insert_at);
+                    insert_at += 1;
+                }
+            }
+            self.doc_mut().page_mut().sync_state();
+            self.selected_set = new_indices.clone();
+            self.selected = new_indices.last().copied();
+            self.selected_path_nodes.clear();
+            self.status = format!(
+                "Split composite path into {} closed paths",
+                new_indices.len()
+            );
+            return;
+        }
+
+        // Case 0B: Multi-contour composite Group -> split back into individual objects.
+        if let Shape::Group { children } = &orig_obj.kind
+            && !children.is_empty()
+        {
+            let children = children.clone();
+            self.push_undo("Split Path");
+            let layer = self.selected_layer;
+            let mut new_indices = Vec::with_capacity(children.len());
+            if let Some(objs) = self
+                .doc_mut()
+                .page_mut()
+                .layers
+                .get_mut(layer)
+                .map(|l| &mut l.objects)
+                && first_idx < objs.len()
+            {
+                objs.remove(first_idx);
+                for (offset, child) in children.into_iter().enumerate() {
+                    let idx = first_idx + offset;
+                    objs.insert(idx, child);
+                    new_indices.push(idx);
+                }
+            }
+            self.doc_mut().page_mut().sync_state();
+            self.selected_set = new_indices.clone();
+            self.selected = new_indices.last().copied();
+            self.selected_path_nodes.clear();
+            self.status = format!("Split composite path into {} paths", new_indices.len());
+            return;
+        }
+
         let (points, closed, handles) = match &orig_obj.kind {
             Shape::Path {
                 points,
@@ -1363,17 +1461,24 @@ impl FireCraft {
                 (fh, fhd, sh, shd)
             } else {
                 // Open path (or closed path with no specific node selected): split at selected
-                // interior anchor if present, otherwise at the midpoint.
+                // interior anchor if present, otherwise at the midpoint. For closed paths, keep
+                // the closing segment back to `points[0]` so no edge is dropped.
                 let split_at = sel_nodes
                     .iter()
                     .copied()
                     .find(|&k| k > 0 && k + 1 < points.len())
                     .unwrap_or(points.len() / 2);
+                let mut sh = points[split_at..].to_vec();
+                let mut shd = norm_handles[split_at..].to_vec();
+                if closed {
+                    sh.push(points[0]);
+                    shd.push(norm_handles[0]);
+                }
                 (
                     points[..=split_at].to_vec(),
                     norm_handles[..=split_at].to_vec(),
-                    points[split_at..].to_vec(),
-                    norm_handles[split_at..].to_vec(),
+                    sh,
+                    shd,
                 )
             };
 
@@ -3373,6 +3478,7 @@ fn apply_geo_boolean(
     use geo::BooleanOps;
     match op {
         "intersect" | "crop" => a.intersection(b),
+        "join" => a.xor(b),
         "punch" => {
             let diff = a.difference(b);
             if multipolygon_to_regions(&diff).is_empty() {

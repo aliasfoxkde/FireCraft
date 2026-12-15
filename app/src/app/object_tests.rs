@@ -750,3 +750,88 @@ fn combine_paths_intersect_and_punch_work_for_contained_shapes() {
         other => panic!("expected Group of 2 split paths, got {other:?}"),
     }
 }
+
+#[test]
+fn join_and_split_closed_shapes_create_and_restore_clean_composite_paths() {
+    // 1. Join two nested closed squares -> composite closed Path with 1 cutout hole (no diagonal
+    // bridge line, keeps fill).
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(200.0, 200.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    ));
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(50.0, 50.0),
+            max: Vec2::new(150.0, 150.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    ));
+    app.selected_set = vec![0, 1];
+    app.selected = Some(1);
+    app.combine_paths_op("join");
+
+    let objs = &app.doc().page().layers[app.selected_layer].objects;
+    assert_eq!(objs.len(), 1, "join should create 1 composite path");
+    assert!(matches!(objs[0].kind, Shape::Path { closed: true, .. }));
+    assert_eq!(
+        objs[0].path_holes.len(),
+        1,
+        "joined nested squares must store inner square as a cutout hole"
+    );
+
+    // 2. Split on that composite path -> restores 2 intact closed Path objects (outer + inner).
+    app.combine_paths_op("split");
+    let after_split = &app.doc().page().layers[app.selected_layer].objects;
+    assert_eq!(
+        after_split.len(),
+        2,
+        "split on composite path must restore both closed subpaths"
+    );
+    for o in after_split {
+        assert!(
+            matches!(o.kind, Shape::Path { closed: true, .. }),
+            "each split subpath must remain a closed path"
+        );
+        assert!(o.path_holes.is_empty());
+    }
+
+    // 3. Split on a single closed square with no anchors selected preserves all 4 edges across
+    // the two open halves (closing segment back to points[0] is not dropped).
+    let mut single = FireCraft::new(None);
+    single.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(100.0, 100.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    ));
+    single.select_single(Some(0));
+    single.combine_paths_op("split");
+    let halves = &single.doc().page().layers[single.selected_layer].objects;
+    assert_eq!(halves.len(), 2);
+    let seg_count = |o: &Obj| match &o.kind {
+        Shape::Path { points, closed, .. } => {
+            assert!(!closed);
+            points.len().saturating_sub(1)
+        }
+        other => panic!("expected open Path half, got {other:?}"),
+    };
+    assert_eq!(
+        seg_count(&halves[0]) + seg_count(&halves[1]),
+        4,
+        "splitting a 4-edge closed square must preserve all 4 edges"
+    );
+}
