@@ -1389,6 +1389,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **app**: make canvas background edits undoable (53e97df4)
 - **app**: correct the in-app shortcut reference (f87f2ff6)
 - **app**: make width edits undoable (eecea065)
 - **app**: make state delay edits undoable (6b374dee)
@@ -1447,6 +1448,11 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- record the measured coverage gaps (daca2a17)
+- fix every broken relative link in the tree (ce2b72c4)
+- record the pedantic lint measurement (15aff341)
+- add the phased remaining-work plan (c2c99c80)
+- regenerate the changelog at the head (5bc81b05)
 - record the measured AT-10 harness limits (5aad8069)
 - regenerate the changelog at the head (f62c0f31)
 - regenerate the changelog after the shortcut editor (22cd5f04)
@@ -1502,6 +1508,9 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **app**: pin bring-to-front ordering (11e745ed)
+- **app**: pin a brush stroke (f06fdc97)
+- **app**: pin Scale-tool resize (5625f259)
 - **app**: pin marquee selection (56fe0088)
 - **app**: pin group move through a real drag (6a970402)
 - **app**: pin inline text editing (89cc3049)
@@ -1556,6 +1565,15 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **app**: let the file dialog dir setter consume its path (b579d480)
+- **app**: delete the dead legacy icon painter (638e8fed)
+- **app**: group the animation literal digits (75ef1dc0)
+- **app**: take Copy receivers by value and drop an unused self (b733b6a2)
+- **app**: declare constants and imports before statements (4c2b41e0)
+- **app**: fix the remaining mechanical pedantic lints (1ae8a6a9)
+- **app**: apply the third pedantic lint batch (0b05f475)
+- **app**: burn down the next pedantic lint batch (5610594d)
+- **app**: apply clippy::map_unwrap_or across the app (e6bcdbd1)
 - **app**: open external links through egui instead of spawning a process (71767c3d)
 - **app**: clear the native-feature clippy lints (ab567e9b)
 - **app**: split SVG import path out of the formats module (15451514)
@@ -1593,6 +1611,8 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **xtask**: ratchet the line-coverage threshold to the measured baseline (8f40c68a)
+- **app**: enforce the clean pedantic lint set (180a5749)
 - **docs**: regenerate CHANGELOG after the final CI run (ad043499)
 - **docs**: regenerate CHANGELOG after the instance-effect commit (8bc566ad)
 - **app**: add capture states for AI chat, theme, MCP and unsaved changes (3c98b5fe)
@@ -1610,6 +1630,7 @@ Current version: **0.3.19**.
 
 ### Other
 
+- a11y(web): fix the static WCAG findings and record the audit (506dc664)
 - brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f3)
 - brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f)
 - release: 0.3.0 release prep — stamps, changelog, coverage gate (afaa863)
