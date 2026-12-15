@@ -14,7 +14,7 @@ fn tab_toggles_the_full_screen_canvas_and_shift_tab_the_right_dock() {
     };
     harness.frame(1360.0, 860.0, vec![tab]);
     assert!(
-        harness.app.full_screen_canvas,
+        harness.app.workspace.full_screen_canvas,
         "Tab should enter the full-screen canvas"
     );
 
@@ -25,14 +25,14 @@ fn tab_toggles_the_full_screen_canvas_and_shift_tab_the_right_dock() {
         repeat: false,
         modifiers: Modifiers::SHIFT,
     };
-    let dock_before_shift = harness.app.show_right_dock;
+    let dock_before_shift = harness.app.workspace.show_right_dock;
     harness.frame(
         1360.0,
         860.0,
         vec![egui::Event::ModifiersChanged(Modifiers::SHIFT), shift_tab],
     );
     assert_ne!(
-        harness.app.show_right_dock, dock_before_shift,
+        harness.app.workspace.show_right_dock, dock_before_shift,
         "Shift+Tab should toggle the right dock"
     );
 }
@@ -119,14 +119,14 @@ fn workspace_shell_states_paint_at_the_minimum_size() {
         let mut harness = Harness::new();
         harness.app.dialogs.show_welcome = false;
         harness.frame(960.0, 640.0, Vec::new());
-        let Some(&pid) = harness.app.panel_groups[0].tabs.first() else {
+        let Some(&pid) = harness.app.workspace.panel_groups[0].tabs.first() else {
             panic!("no panels in the default workspace");
         };
         // The flyout only exists in Iconic Mode, where the collapsed dock
         // renders icon buttons that expand a flyout panel.
         harness.app.apply_workspace_preset("Iconic Mode");
         let before = harness.frame(960.0, 640.0, Vec::new());
-        harness.app.iconic_flyout_panel = Some(pid);
+        harness.app.workspace.iconic_flyout_panel = Some(pid);
         let open = harness.frame(960.0, 640.0, Vec::new());
         assert!(open > before, "flyout painted {open} vs {before}");
     }
@@ -182,13 +182,13 @@ fn tab_can_toggle_canvas_mode_repeatedly_while_startup_splash_is_visible() {
 
     harness.frame_at(1360.0, 860.0, 0.8, vec![key_event(true)]);
     assert!(
-        harness.app.full_screen_canvas,
+        harness.app.workspace.full_screen_canvas,
         "Tab should enter canvas mode"
     );
     harness.frame_at(1360.0, 860.0, 0.9, vec![key_event(false)]);
     harness.frame_at(1360.0, 860.0, 1.0, vec![key_event(true)]);
     assert!(
-        !harness.app.full_screen_canvas,
+        !harness.app.workspace.full_screen_canvas,
         "the next Tab should restore the workspace without pointer refocus"
     );
 }

@@ -112,9 +112,9 @@ impl CommandRegistry {
     pub fn execute(app: &mut FireCraft, id: &str) -> Result<String, CommandError> {
         let spec = Self::validate(app, id)?;
         if id == "panel.intelligence" {
-            app.show_bottom_inspector = true;
-            app.bottom_collapsed = false;
-            app.bottom_tab = 2;
+            app.workspace.show_bottom_inspector = true;
+            app.workspace.bottom_collapsed = false;
+            app.workspace.bottom_tab = 2;
             return Ok("Opened Intelligence panel".to_string());
         }
         let rev_before = app.session().revision;

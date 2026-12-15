@@ -108,22 +108,22 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.custom_palette = snap.custom_palette;
     app.palette = crate::theme::resolve(snap.theme_mode, &snap.custom_palette);
     app.dialogs.shortcut_overrides.import(&snap.shortcuts);
-    app.panel_groups = snap.panels.clone();
-    app.next_panel_group_id = snap.next_panel_group_id;
-    app.tools_zone = snap.tools_zone;
-    app.tools_collapsed = snap.tools_collapsed;
-    app.tools_floating_pos = snap.tools_floating_pos;
-    app.right_dock_collapsed = snap.right_dock_collapsed;
-    app.bottom_tab = snap.bottom_tab;
-    app.bottom_collapsed = snap.bottom_collapsed;
-    app.bottom_height = snap.bottom_height;
+    app.workspace.panel_groups = snap.panels.clone();
+    app.workspace.next_panel_group_id = snap.next_panel_group_id;
+    app.workspace.tools_zone = snap.tools_zone;
+    app.workspace.tools_collapsed = snap.tools_collapsed;
+    app.workspace.tools_floating_pos = snap.tools_floating_pos;
+    app.workspace.right_dock_collapsed = snap.right_dock_collapsed;
+    app.workspace.bottom_tab = snap.bottom_tab;
+    app.workspace.bottom_collapsed = snap.bottom_collapsed;
+    app.workspace.bottom_height = snap.bottom_height;
     app.canvas.show_grid = snap.show_grid;
     app.canvas.show_rulers = snap.show_rulers;
     app.canvas.show_guides = snap.show_guides;
     app.canvas.snap_to_grid = snap.snap_to_grid;
     app.canvas.snap_to_objects = snap.snap_to_objects;
     app.canvas.infinite_canvas = snap.infinite_canvas;
-    app.last_workspace_sig = workspace_sig(app);
+    app.workspace.last_workspace_sig = workspace_sig(app);
 
     if snap.documents.is_empty() {
         return;
@@ -157,15 +157,15 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         version: SNAPSHOT_VERSION,
         theme_mode: app.theme_mode,
         custom_palette: app.custom_palette,
-        panels: app.panel_groups.clone(),
-        next_panel_group_id: app.next_panel_group_id,
-        tools_zone: app.tools_zone,
-        tools_collapsed: app.tools_collapsed,
-        tools_floating_pos: app.tools_floating_pos,
-        right_dock_collapsed: app.right_dock_collapsed,
-        bottom_tab: app.bottom_tab,
-        bottom_collapsed: app.bottom_collapsed,
-        bottom_height: app.bottom_height,
+        panels: app.workspace.panel_groups.clone(),
+        next_panel_group_id: app.workspace.next_panel_group_id,
+        tools_zone: app.workspace.tools_zone,
+        tools_collapsed: app.workspace.tools_collapsed,
+        tools_floating_pos: app.workspace.tools_floating_pos,
+        right_dock_collapsed: app.workspace.right_dock_collapsed,
+        bottom_tab: app.workspace.bottom_tab,
+        bottom_collapsed: app.workspace.bottom_collapsed,
+        bottom_height: app.workspace.bottom_height,
         show_grid: app.canvas.show_grid,
         show_rulers: app.canvas.show_rulers,
         show_guides: app.canvas.show_guides,
@@ -184,15 +184,15 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         version: SNAPSHOT_VERSION,
         theme_mode: app.theme_mode,
         custom_palette: app.custom_palette,
-        panels: app.panel_groups.clone(),
-        next_panel_group_id: app.next_panel_group_id,
-        tools_zone: app.tools_zone,
-        tools_collapsed: app.tools_collapsed,
-        tools_floating_pos: app.tools_floating_pos,
-        right_dock_collapsed: app.right_dock_collapsed,
-        bottom_tab: app.bottom_tab,
-        bottom_collapsed: app.bottom_collapsed,
-        bottom_height: app.bottom_height,
+        panels: app.workspace.panel_groups.clone(),
+        next_panel_group_id: app.workspace.next_panel_group_id,
+        tools_zone: app.workspace.tools_zone,
+        tools_collapsed: app.workspace.tools_collapsed,
+        tools_floating_pos: app.workspace.tools_floating_pos,
+        right_dock_collapsed: app.workspace.right_dock_collapsed,
+        bottom_tab: app.workspace.bottom_tab,
+        bottom_collapsed: app.workspace.bottom_collapsed,
+        bottom_height: app.workspace.bottom_height,
         show_grid: app.canvas.show_grid,
         show_rulers: app.canvas.show_rulers,
         show_guides: app.canvas.show_guides,
@@ -219,15 +219,15 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         version: SNAPSHOT_VERSION,
         theme_mode: app.theme_mode,
         custom_palette: app.custom_palette,
-        panels: app.panel_groups.clone(),
-        next_panel_group_id: app.next_panel_group_id,
-        tools_zone: app.tools_zone,
-        tools_collapsed: app.tools_collapsed,
-        tools_floating_pos: app.tools_floating_pos,
-        right_dock_collapsed: app.right_dock_collapsed,
-        bottom_tab: app.bottom_tab,
-        bottom_collapsed: app.bottom_collapsed,
-        bottom_height: app.bottom_height,
+        panels: app.workspace.panel_groups.clone(),
+        next_panel_group_id: app.workspace.next_panel_group_id,
+        tools_zone: app.workspace.tools_zone,
+        tools_collapsed: app.workspace.tools_collapsed,
+        tools_floating_pos: app.workspace.tools_floating_pos,
+        right_dock_collapsed: app.workspace.right_dock_collapsed,
+        bottom_tab: app.workspace.bottom_tab,
+        bottom_collapsed: app.workspace.bottom_collapsed,
+        bottom_height: app.workspace.bottom_height,
         show_grid: app.canvas.show_grid,
         show_rulers: app.canvas.show_rulers,
         show_guides: app.canvas.show_guides,
@@ -379,8 +379,8 @@ pub fn clear_stored_data() -> Result<(), String> {
 
 /// Push the browser save-prompt flag only when it changes.
 fn set_flag_once(app: &mut FireCraft, dirty: bool) {
-    if app.last_dirty_flag != dirty {
-        app.last_dirty_flag = dirty;
+    if app.workspace.last_dirty_flag != dirty {
+        app.workspace.last_dirty_flag = dirty;
         set_dirty_flag(dirty);
     }
 }
@@ -520,25 +520,26 @@ pub fn save(app: &mut FireCraft) -> bool {
 /// Persist when something changed and the last save is older than the interval.
 /// Called once per UI frame; cheaply no-ops otherwise.
 pub fn maybe_persist(app: &mut FireCraft, now: f64) {
-    let ws_changed = workspace_sig(app) != app.last_workspace_sig;
+    let ws_changed = workspace_sig(app) != app.workspace.last_workspace_sig;
     let docs_dirty = any_docs_dirty(app);
     set_flag_once(app, docs_dirty);
     if !ws_changed && !docs_dirty {
         return;
     }
-    if now - app.last_persist < PERSIST_INTERVAL_SECONDS {
+    if now - app.workspace.last_persist < PERSIST_INTERVAL_SECONDS {
         return;
     }
-    app.last_persist = now;
-    app.last_workspace_sig = workspace_sig(app);
+    app.workspace.last_persist = now;
+    app.workspace.last_workspace_sig = workspace_sig(app);
     let _ = save(app);
 }
 
 /// Whether a save is still owed or the deferred check has not landed yet.
 /// Drives the periodic repaint so the app saves even without user interaction.
 pub fn has_pending_changes(app: &FireCraft, now: f64) -> bool {
-    workspace_sig(app) != app.last_workspace_sig
-        || (any_docs_dirty(app) && now - app.last_persist < PERSIST_INTERVAL_SECONDS * 4.0)
+    workspace_sig(app) != app.workspace.last_workspace_sig
+        || (any_docs_dirty(app)
+            && now - app.workspace.last_persist < PERSIST_INTERVAL_SECONDS * 4.0)
 }
 
 pub const PERSIST_INTERVAL_SECONDS: f64 = 2.5;
@@ -560,8 +561,9 @@ mod tests {
         let mut app = FireCraft::new(None);
         app.set_theme(ThemeMode::Light);
         app.canvas.show_grid = true;
-        app.panel_groups[0].tabs = vec![crate::app::PanelId::Layers, crate::app::PanelId::Pages];
-        app.panel_groups[0].active_tab = 1;
+        app.workspace.panel_groups[0].tabs =
+            vec![crate::app::PanelId::Layers, crate::app::PanelId::Pages];
+        app.workspace.panel_groups[0].active_tab = 1;
         let (_, verb, default) = crate::layout::shortcuts::rebindable_shortcuts()[0].clone();
         let rebound = crate::layout::shortcuts::KeyCombo::new(egui::Key::U, true, true, false);
         app.dialogs
@@ -581,8 +583,8 @@ mod tests {
 
         assert_eq!(restored.theme_mode, ThemeMode::Light);
         assert!(restored.canvas.show_grid);
-        assert_eq!(restored.panel_groups[0].tabs.len(), 2);
-        assert_eq!(restored.panel_groups[0].active_tab, 1);
+        assert_eq!(restored.workspace.panel_groups[0].tabs.len(), 2);
+        assert_eq!(restored.workspace.panel_groups[0].active_tab, 1);
         assert_eq!(restored.tabs.sessions.len(), app.tabs.sessions.len());
         assert_eq!(
             restored.dialogs.shortcut_overrides.claim(rebound),

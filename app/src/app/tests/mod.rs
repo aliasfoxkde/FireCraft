@@ -113,7 +113,7 @@ fn is_panel_visible_tracks_active_uncollapsed_tab() {
     // Default group 1 has Optimize active and History in background tab.
     assert!(app.is_panel_visible(PanelId::Optimize));
     assert!(!app.is_panel_visible(PanelId::History));
-    app.panel_groups[0].collapsed = true;
+    app.workspace.panel_groups[0].collapsed = true;
     assert!(!app.is_panel_visible(PanelId::Optimize));
 }
 

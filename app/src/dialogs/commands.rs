@@ -378,8 +378,8 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                         }
                     }
                     PaletteAction::OpenPanel(pid) => {
-                        app.full_screen_canvas = false;
-                        app.show_right_dock = true;
+                        app.workspace.full_screen_canvas = false;
+                        app.workspace.show_right_dock = true;
                         app.focus_or_open_panel(pid);
                     }
                     PaletteAction::Workspace(preset) => {
@@ -387,11 +387,11 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                     }
                     PaletteAction::FullScreen => app.toggle_full_screen_canvas(),
                     PaletteAction::ResetWorkspace => {
-                        app.full_screen_canvas = false;
-                        app.show_main_toolbar = true;
-                        app.show_tools_dock = true;
-                        app.show_right_dock = true;
-                        app.show_bottom_inspector = true;
+                        app.workspace.full_screen_canvas = false;
+                        app.workspace.show_main_toolbar = true;
+                        app.workspace.show_tools_dock = true;
+                        app.workspace.show_right_dock = true;
+                        app.workspace.show_bottom_inspector = true;
                         app.apply_workspace_preset("Expanded Mode");
                     }
                     PaletteAction::FindDialog => app.dialogs.show_find_replace = true,

@@ -43,7 +43,8 @@ fn text_obj(harness: &Harness, text: &str) -> crate::doc::Obj {
 }
 
 fn group(app: &FireCraft, id: u64) -> &crate::app::PanelGroup {
-    app.panel_groups
+    app.workspace
+        .panel_groups
         .iter()
         .find(|g| g.id == id)
         .unwrap_or_else(|| panic!("group {id} gone"))

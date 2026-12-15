@@ -533,10 +533,10 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
 pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     // Fireworks CS6 bottom dock: context-sensitive Property Inspector, Symbol Properties & Intelligence.
     const TABS: &[&str] = &["◊ Properties", "Symbol Properties", "✦ Intelligence"];
-    let mut tab = app.bottom_tab.min(TABS.len() - 1);
+    let mut tab = app.workspace.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;
     let palette = app.palette;
-    let collapsed = app.bottom_collapsed;
+    let collapsed = app.workspace.bottom_collapsed;
 
     if !collapsed {
         // Slim resize grip owned by the app so the height survives content re-measurement.
@@ -552,11 +552,11 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
             );
         }
         if grip_resp.double_clicked() {
-            app.bottom_height = 128.0;
+            app.workspace.bottom_height = 128.0;
         }
         if grip_resp.dragged() {
             let dy = ui.ctx().input(|i| i.pointer.delta().y);
-            app.bottom_height = (app.bottom_height - dy).clamp(118.0, 340.0);
+            app.workspace.bottom_height = (app.workspace.bottom_height - dy).clamp(118.0, 340.0);
             ui.ctx().request_repaint();
         }
         grip_resp.on_hover_text("Drag to resize · double-click to reset height");
@@ -571,7 +571,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
         if collapsed {
             None
         } else {
-            Some((app.bottom_height - 42.0).clamp(58.0, 300.0))
+            Some((app.workspace.bottom_height - 42.0).clamp(58.0, 300.0))
         },
         collapsed,
         |ui| match active_tab {
@@ -582,12 +582,12 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     );
     #[cfg(test)]
     {
-        app.properties_collapse_rect = Some(_collapse_rect);
+        app.workspace.properties_collapse_rect = Some(_collapse_rect);
     }
     if toggle {
-        app.bottom_collapsed = !app.bottom_collapsed;
+        app.workspace.bottom_collapsed = !app.workspace.bottom_collapsed;
     }
-    app.bottom_tab = tab;
+    app.workspace.bottom_tab = tab;
 }
 
 /// The stacked right-hand dock matching Fireworks CS6's Expanded Mode, with fixed body heights

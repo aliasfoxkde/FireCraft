@@ -20,10 +20,13 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         ui.spacing_mut().item_spacing = Vec2::new(1.0, 1.0);
         for (i, label) in ["Selector", "Mixers", "Blender"].iter().enumerate() {
             if ui
-                .selectable_label(app.color_subtab == i, RichText::new(*label).small())
+                .selectable_label(
+                    app.workspace.color_subtab == i,
+                    RichText::new(*label).small(),
+                )
                 .clicked()
             {
-                app.color_subtab = i;
+                app.workspace.color_subtab = i;
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -107,7 +110,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         }
     });
 
-    if app.color_subtab == 1 {
+    if app.workspace.color_subtab == 1 {
         // Mixers tab: RGB channel sliders drive the fill (and selection).
         let [mut r, mut g, mut b] = [app.paint.fill.r(), app.paint.fill.g(), app.paint.fill.b()];
         let mut changed = false;
@@ -125,7 +128,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         return;
     }
 
-    if app.color_subtab == 2 {
+    if app.workspace.color_subtab == 2 {
         // Blender tab: live 12-step interpolation ramp between Stroke and Fill
         ui.label(
             RichText::new("Blend Ramp (Left-click: Fill, Right-click: Stroke):")
@@ -172,12 +175,12 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
     let spaces = ["HLS", "HSV", "CMYK", "RGB"];
     ui.horizontal(|ui| {
         for (i, name) in spaces.iter().enumerate() {
-            let selected = app.color_tab == i;
+            let selected = app.workspace.color_tab == i;
             if ui
                 .selectable_label(selected, RichText::new(*name).small())
                 .clicked()
             {
-                app.color_tab = i;
+                app.workspace.color_tab = i;
             }
         }
     });
@@ -263,7 +266,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
         }
 
         let mut changed = false;
-        ui.vertical(|ui| match app.color_tab {
+        ui.vertical(|ui| match app.workspace.color_tab {
             0 => {
                 let mut hls = colors::rgb_to_hls(app.paint.fill);
                 let mut l_pct = hls.l * 100.0;

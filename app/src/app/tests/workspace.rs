@@ -47,16 +47,16 @@ fn clipboard_copy_cut_paste_and_welcome_is_opt_in() {
     assert_eq!(app.selection.set.len(), 4);
 
     app.toggle_full_screen_canvas();
-    assert!(app.full_screen_canvas);
-    assert!(!app.show_tools_dock);
-    assert!(!app.show_right_dock);
-    assert!(!app.show_bottom_inspector);
-    assert!(!app.show_main_toolbar);
+    assert!(app.workspace.full_screen_canvas);
+    assert!(!app.workspace.show_tools_dock);
+    assert!(!app.workspace.show_right_dock);
+    assert!(!app.workspace.show_bottom_inspector);
+    assert!(!app.workspace.show_main_toolbar);
 
     app.toggle_full_screen_canvas();
-    assert!(!app.full_screen_canvas);
-    assert!(app.show_tools_dock);
-    assert!(app.show_right_dock);
-    assert!(app.show_bottom_inspector);
-    assert!(app.show_main_toolbar);
+    assert!(!app.workspace.full_screen_canvas);
+    assert!(app.workspace.show_tools_dock);
+    assert!(app.workspace.show_right_dock);
+    assert!(app.workspace.show_bottom_inspector);
+    assert!(app.workspace.show_main_toolbar);
 }

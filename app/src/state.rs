@@ -610,3 +610,91 @@ impl Default for DialogState {
         Self::new()
     }
 }
+
+/// Dock/tab layout, workspace persistence bookkeeping and panel dragging.
+pub struct WorkspaceLayout {
+    pub top_right_tab: usize,
+    pub layers_tab: usize,
+    pub middle_right_tab: usize,
+    pub library_tab: usize,
+    pub bottom_tab: usize,
+    pub color_tab: usize,
+    pub color_subtab: usize,
+    pub show_main_toolbar: bool,
+    pub show_tools_dock: bool,
+    pub tools_collapsed: bool,
+    pub tools_zone: crate::app::ToolsDockMode,
+    pub tools_floating_pos: eframe::egui::Pos2,
+    pub show_right_dock: bool,
+    pub right_dock_collapsed: bool,
+    pub right_dock_zone: crate::app::ToolsDockMode,
+    pub right_dock_floating_pos: eframe::egui::Pos2,
+    pub iconic_flyout_panel: Option<crate::app::PanelId>,
+    pub show_bottom_inspector: bool,
+    pub bottom_collapsed: bool,
+    pub bottom_height: f32,
+    #[cfg(test)]
+    pub properties_collapse_rect: Option<eframe::egui::Rect>,
+    #[cfg(test)]
+    pub panels_toggle_rect: Option<eframe::egui::Rect>,
+    pub full_screen_canvas: bool,
+    pub window_fullscreen: bool,
+    pub panel_groups: Vec<crate::app::PanelGroup>,
+    pub next_panel_group_id: u64,
+    /// Last UI time (seconds) an automatic workspace snapshot was written.
+    pub last_persist: f64,
+    /// Workspace hash written during the last snapshot.
+    pub last_workspace_sig: u64,
+    /// Last `firecraft:dirty` flag value pushed to the browser.
+    pub last_dirty_flag: bool,
+    pub dragging_panel: Option<crate::app::PanelId>,
+    pub dragging_group: Option<u64>,
+    pub panel_title_rects: Vec<(u64, eframe::egui::Rect)>,
+    /// Screen rects of floating panel windows recorded by the previous frame;
+    /// used by the canvas to ignore presses aimed at a floating window.
+    pub floating_window_rects: Vec<eframe::egui::Rect>,
+    pub workspace_preset: &'static str,
+}
+
+impl WorkspaceLayout {
+    pub fn new(panel_groups: Vec<crate::app::PanelGroup>) -> Self {
+        Self {
+            top_right_tab: 0,
+            layers_tab: 2,
+            middle_right_tab: 1,
+            library_tab: 2,
+            bottom_tab: 0,
+            color_tab: 0,
+            color_subtab: 0,
+            show_main_toolbar: true,
+            show_tools_dock: true,
+            tools_collapsed: false,
+            tools_zone: crate::app::ToolsDockMode::Left,
+            tools_floating_pos: eframe::egui::pos2(12.0, 96.0),
+            show_right_dock: true,
+            right_dock_collapsed: false,
+            right_dock_zone: crate::app::ToolsDockMode::Right,
+            right_dock_floating_pos: eframe::egui::pos2(860.0, 96.0),
+            iconic_flyout_panel: None,
+            show_bottom_inspector: true,
+            bottom_collapsed: false,
+            bottom_height: 142.0,
+            #[cfg(test)]
+            properties_collapse_rect: None,
+            #[cfg(test)]
+            panels_toggle_rect: None,
+            full_screen_canvas: false,
+            window_fullscreen: false,
+            panel_groups,
+            next_panel_group_id: 100,
+            last_persist: 0.0,
+            last_workspace_sig: 0,
+            last_dirty_flag: false,
+            dragging_panel: None,
+            dragging_group: None,
+            panel_title_rects: Vec::new(),
+            floating_window_rects: Vec::new(),
+            workspace_preset: "Expanded Mode",
+        }
+    }
+}

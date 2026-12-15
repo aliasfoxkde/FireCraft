@@ -1457,7 +1457,7 @@ impl FireCraft {
         if let Some(obj) = self.selected_object() {
             let css = crate::formats::generate_css_for_object(&obj);
             self.ctx.copy_text(css);
-            self.library_tab = 4; // Focus CSS tab
+            self.workspace.library_tab = 4; // Focus CSS tab
             self.status = "Copied CSS3 rules to clipboard".to_string();
         }
     }

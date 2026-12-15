@@ -255,7 +255,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let press_origin = ui.input(|i| i.pointer.press_origin());
     // A press that originated on a floating window, dialog, or popup must not select or move
     // canvas objects underneath while the pointer travels over it.
-    let mut floating_rects: Vec<egui::Rect> = app.floating_window_rects.clone();
+    let mut floating_rects: Vec<egui::Rect> = app.workspace.floating_window_rects.clone();
     floating_rects.extend(app.floating_group_rects());
     let canvas_layer = canvas_resp.layer_id;
     let pointer_above_canvas = ui
@@ -287,8 +287,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let guides_editable = app.canvas.view_mode == CanvasViewMode::Original
         && !app.dialogs.show_welcome
         && app.interaction.context_menu_pos.is_none()
-        && app.dragging_panel.is_none()
-        && app.dragging_group.is_none()
+        && app.workspace.dragging_panel.is_none()
+        && app.workspace.dragging_group.is_none()
         && app.dialogs.active_menu.is_none();
     if guides_editable && pressed {
         guide_drag::begin(app, pointer_pos, rect, origin, zoom, app.canvas.show_rulers);
@@ -318,8 +318,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && !egui_dragging_widget
         && app.interaction.context_menu_pos.is_none()
         && !app.dialogs.show_welcome
-        && app.dragging_panel.is_none()
-        && app.dragging_group.is_none()
+        && app.workspace.dragging_panel.is_none()
+        && app.workspace.dragging_group.is_none()
         && app.dialogs.active_menu.is_none();
     // Releasing outside the canvas (over a dock, a dialog or another
     // window) must still end an active gesture. Otherwise the stale drag is
@@ -1453,7 +1453,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ui.close();
                     }
                     if ctx_submenu_row(ui, p, true, "Canvas Color…", "") {
-                        app.bottom_collapsed = false;
+                        app.workspace.bottom_collapsed = false;
                         app.clear_selection();
                         close_menu = true;
                         ui.close();
@@ -1545,23 +1545,23 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                 });
                 ui.menu_button("  Panels", |ui| {
                     use crate::app::PanelId;
-                    let tools_lbl = if app.tools_collapsed {
+                    let tools_lbl = if app.workspace.tools_collapsed {
                         "  Tools"
                     } else {
                         "✓ Tools"
                     };
                     if ctx_submenu_row(ui, p, true, tools_lbl, "Ctrl+F2") {
-                        app.tools_collapsed = !app.tools_collapsed;
+                        app.workspace.tools_collapsed = !app.workspace.tools_collapsed;
                         close_menu = true;
                         ui.close();
                     }
-                    let props_lbl = if app.bottom_collapsed {
+                    let props_lbl = if app.workspace.bottom_collapsed {
                         "  Properties"
                     } else {
                         "✓ Properties"
                     };
                     if ctx_submenu_row(ui, p, true, props_lbl, "Ctrl+F3") {
-                        app.bottom_collapsed = !app.bottom_collapsed;
+                        app.workspace.bottom_collapsed = !app.workspace.bottom_collapsed;
                         close_menu = true;
                         ui.close();
                     }
@@ -1612,7 +1612,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                     ui,
                     p,
                     true,
-                    if app.window_fullscreen {
+                    if app.workspace.window_fullscreen {
                         "Exit Full Screen Mode"
                     } else {
                         "Full Screen Mode"

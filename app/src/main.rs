@@ -169,7 +169,7 @@ fn main() {
                 fc.dialogs.show_welcome = true;
             }
             if let Some(t) = initial_top_tab {
-                fc.top_right_tab = t.min(3);
+                fc.workspace.top_right_tab = t.min(3);
             }
             if let Some(path) = &initial_path
                 && let Err(err) = fc.open_path(std::path::Path::new(path))
@@ -190,8 +190,8 @@ fn main() {
                 Some("flyout") => {
                     fc.dialogs.show_welcome = false;
                     fc.apply_workspace_preset("Iconic Mode");
-                    if let Some(&pid) = fc.panel_groups[0].tabs.first() {
-                        fc.iconic_flyout_panel = Some(pid);
+                    if let Some(&pid) = fc.workspace.panel_groups[0].tabs.first() {
+                        fc.workspace.iconic_flyout_panel = Some(pid);
                     }
                 }
                 Some("find-replace") => {
@@ -200,7 +200,7 @@ fn main() {
                 }
                 Some("tools-floating") => {
                     fc.dialogs.show_welcome = false;
-                    fc.tools_zone = crate::app::ToolsDockMode::Floating;
+                    fc.workspace.tools_zone = crate::app::ToolsDockMode::Floating;
                 }
                 Some("file-dialog") => {
                     fc.dialogs.show_welcome = false;

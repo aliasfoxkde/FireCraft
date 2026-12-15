@@ -538,6 +538,8 @@ pub struct FireCraft {
     pub tools: crate::state::ToolState,
     /// Active fill/stroke colors and swatches (see [`crate::state`]).
     pub paint: crate::state::PaintState,
+    /// Dock/tab layout and workspace state (see [`crate::state`]).
+    pub workspace: crate::state::WorkspaceLayout,
     /// Modal dialogs and their drafts (see [`crate::state`]).
     pub dialogs: crate::state::DialogState,
     /// Pointer and cursor interaction state (see [`crate::state`]).
@@ -549,49 +551,8 @@ pub struct FireCraft {
     /// The current object selection (see [`crate::state`]).
     pub selection: crate::state::SelectionState,
     pub status: String,
-    pub top_right_tab: usize,
-    pub layers_tab: usize,
-    pub middle_right_tab: usize,
-    pub library_tab: usize,
-    pub bottom_tab: usize,
-    pub color_tab: usize,
-    pub color_subtab: usize,
-    pub show_main_toolbar: bool,
-    pub show_tools_dock: bool,
-    pub tools_collapsed: bool,
-    pub tools_zone: ToolsDockMode,
-    pub tools_floating_pos: egui::Pos2,
-    pub show_right_dock: bool,
-    pub right_dock_collapsed: bool,
-    pub right_dock_zone: ToolsDockMode,
-    pub right_dock_floating_pos: egui::Pos2,
-    pub iconic_flyout_panel: Option<PanelId>,
-    pub show_bottom_inspector: bool,
-    pub bottom_collapsed: bool,
-    pub bottom_height: f32,
-    #[cfg(test)]
-    pub properties_collapse_rect: Option<egui::Rect>,
-    #[cfg(test)]
-    pub panels_toggle_rect: Option<egui::Rect>,
-    pub full_screen_canvas: bool,
-    pub window_fullscreen: bool,
-    pub panel_groups: Vec<PanelGroup>,
-    pub next_panel_group_id: u64,
-    /// Last UI time (seconds) an automatic workspace snapshot was written.
-    pub last_persist: f64,
-    /// Workspace hash written during the last snapshot.
-    pub last_workspace_sig: u64,
-    /// Last `firecraft:dirty` flag value pushed to the browser.
-    pub last_dirty_flag: bool,
-    pub dragging_panel: Option<PanelId>,
-    pub dragging_group: Option<u64>,
-    pub panel_title_rects: Vec<(u64, egui::Rect)>,
-    /// Screen rects of floating panel windows recorded by the previous frame;
-    /// used by the canvas to ignore presses aimed at a floating window.
-    pub floating_window_rects: Vec<egui::Rect>,
     /// Pen draft, stamp source and shape options (see [`crate::state`]).
     pub tool_options: crate::state::ToolOptionsState,
-    pub workspace_preset: &'static str,
     /// Animation playback and the motion-tween drafts (see [`crate::state`]).
     pub animation: crate::state::AnimationState,
     /// Inspector tabs, style library and the last effect (see [`crate::state`]).
@@ -633,51 +594,16 @@ impl FireCraft {
             palette,
             tools: crate::state::ToolState::default(),
             paint: crate::state::PaintState::default(),
+            workspace: crate::state::WorkspaceLayout::new(Self::default_panel_groups()),
             dialogs: crate::state::DialogState::new(),
             interaction: crate::state::InteractionState::default(),
             clipboard: crate::state::ClipboardState::default(),
             canvas: crate::state::CanvasView::new(screenshot_path),
             selection: crate::state::SelectionState::default(),
             status: "Ready — FireCraft".to_string(),
-            top_right_tab: 0,
-            layers_tab: 2,
-            middle_right_tab: 1,
-            library_tab: 2,
-            bottom_tab: 0,
-            color_tab: 0,
-            color_subtab: 0,
-            show_main_toolbar: true,
-            show_tools_dock: true,
-            tools_collapsed: false,
-            tools_zone: ToolsDockMode::Left,
-            tools_floating_pos: egui::pos2(12.0, 96.0),
-            show_right_dock: true,
-            right_dock_collapsed: false,
-            right_dock_zone: ToolsDockMode::Right,
-            right_dock_floating_pos: egui::pos2(860.0, 96.0),
-            iconic_flyout_panel: None,
-            show_bottom_inspector: true,
-            bottom_collapsed: false,
-            bottom_height: 142.0,
-            #[cfg(test)]
-            properties_collapse_rect: None,
-            #[cfg(test)]
-            panels_toggle_rect: None,
-            full_screen_canvas: false,
-            window_fullscreen: false,
             // Expanded Mode is the default workspace: one right dock with five
             // stacked tab-groups, the full main toolbar, and the Properties inspector.
-            panel_groups: Self::default_panel_groups(),
-            next_panel_group_id: 100,
-            last_persist: 0.0,
-            last_workspace_sig: 0,
-            last_dirty_flag: false,
-            dragging_panel: None,
-            dragging_group: None,
-            panel_title_rects: Vec::new(),
-            floating_window_rects: Vec::new(),
             tool_options: crate::state::ToolOptionsState::default(),
-            workspace_preset: "Expanded Mode",
             animation: crate::state::AnimationState::default(),
             inspector: crate::state::InspectorState::default(),
             inline_edit: crate::state::InlineEditState::default(),
@@ -916,129 +842,129 @@ impl FireCraft {
     }
 
     pub fn apply_workspace_preset(&mut self, preset: &'static str) {
-        self.workspace_preset = preset;
+        self.workspace.workspace_preset = preset;
         match preset {
             "Expanded Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = false;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = false;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
-                self.panel_groups = Self::default_panel_groups();
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = true;
+                self.workspace.show_tools_dock = true;
+                self.workspace.tools_collapsed = false;
+                self.workspace.show_right_dock = true;
+                self.workspace.right_dock_collapsed = false;
+                self.workspace.right_dock_zone = ToolsDockMode::Right;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = true;
+                self.workspace.bottom_collapsed = false;
+                self.workspace.panel_groups = Self::default_panel_groups();
                 self.status = "Workspace set to Expanded Mode (Single Right Dock)".to_string();
             }
             "CS6 Dual-Column" | "Dual-Column" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = false;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = false;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = false;
-                self.panel_groups = Self::dual_column_groups();
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = true;
+                self.workspace.show_tools_dock = true;
+                self.workspace.tools_collapsed = false;
+                self.workspace.show_right_dock = true;
+                self.workspace.right_dock_collapsed = false;
+                self.workspace.right_dock_zone = ToolsDockMode::Right;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = true;
+                self.workspace.bottom_collapsed = false;
+                self.workspace.panel_groups = Self::dual_column_groups();
                 self.status =
                     "Workspace set to Dual-Column Dock (Swatches/Color/Align + Optimize/Path/Layers)"
                         .to_string();
             }
             "All Panels Floating" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = false;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = true;
+                self.workspace.show_tools_dock = true;
+                self.workspace.show_right_dock = true;
+                self.workspace.right_dock_collapsed = false;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = true;
                 self.dialogs.show_welcome = false;
-                self.panel_groups = Self::all_panels_floating_groups();
+                self.workspace.panel_groups = Self::all_panels_floating_groups();
                 self.status =
                     "Opened all Window Panels (drag headers to snap, drag tabs to group, or click 📌 to dock)"
                         .to_string();
             }
             "Iconic Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = true;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = true;
-                self.panel_groups = Self::default_panel_groups();
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = true;
+                self.workspace.show_tools_dock = true;
+                self.workspace.tools_collapsed = true;
+                self.workspace.tools_zone = ToolsDockMode::Left;
+                self.workspace.show_right_dock = true;
+                self.workspace.right_dock_collapsed = true;
+                self.workspace.right_dock_zone = ToolsDockMode::Right;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = true;
+                self.workspace.bottom_collapsed = true;
+                self.workspace.panel_groups = Self::default_panel_groups();
                 self.status =
                     "Workspace set to Iconic Mode (click any dock icon to open flyout, or << to expand)"
                         .to_string();
             }
             "Iconic Mode With Panel Names" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = true;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = true;
-                self.panel_groups = Self::default_panel_groups();
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = true;
+                self.workspace.show_tools_dock = true;
+                self.workspace.tools_collapsed = true;
+                self.workspace.tools_zone = ToolsDockMode::Left;
+                self.workspace.show_right_dock = true;
+                self.workspace.right_dock_collapsed = true;
+                self.workspace.right_dock_zone = ToolsDockMode::Right;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = true;
+                self.workspace.bottom_collapsed = true;
+                self.workspace.panel_groups = Self::default_panel_groups();
                 self.status =
                     "Workspace set to Iconic Mode With Panel Names (click any row or << to expand)"
                         .to_string();
             }
             "Netbook Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.show_right_dock = false;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = false;
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = true;
+                self.workspace.show_tools_dock = true;
+                self.workspace.tools_collapsed = true;
+                self.workspace.show_right_dock = false;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = false;
                 self.canvas.pending_fit = true;
                 self.status = "Workspace set to Netbook Mode".to_string();
             }
             "Tablet Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = true;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = true;
-                self.right_dock_collapsed = true;
-                self.right_dock_zone = ToolsDockMode::Right;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = true;
-                self.bottom_collapsed = true;
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = true;
+                self.workspace.show_tools_dock = true;
+                self.workspace.tools_collapsed = true;
+                self.workspace.tools_zone = ToolsDockMode::Left;
+                self.workspace.show_right_dock = true;
+                self.workspace.right_dock_collapsed = true;
+                self.workspace.right_dock_zone = ToolsDockMode::Right;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = true;
+                self.workspace.bottom_collapsed = true;
                 self.canvas.pending_fit = true;
                 self.status =
                     "Workspace set to Tablet Mode (compact rail + iconic drawer)".to_string();
             }
             "Mobile Mode" => {
-                self.full_screen_canvas = false;
-                self.show_main_toolbar = false;
-                self.show_tools_dock = true;
-                self.tools_collapsed = true;
-                self.tools_zone = ToolsDockMode::Left;
-                self.show_right_dock = false;
-                self.right_dock_collapsed = true;
-                self.iconic_flyout_panel = None;
-                self.show_bottom_inspector = false;
+                self.workspace.full_screen_canvas = false;
+                self.workspace.show_main_toolbar = false;
+                self.workspace.show_tools_dock = true;
+                self.workspace.tools_collapsed = true;
+                self.workspace.tools_zone = ToolsDockMode::Left;
+                self.workspace.show_right_dock = false;
+                self.workspace.right_dock_collapsed = true;
+                self.workspace.iconic_flyout_panel = None;
+                self.workspace.show_bottom_inspector = false;
                 self.canvas.pending_fit = true;
                 self.status =
                     "Workspace set to Mobile Mode (max canvas + compact tools)".to_string();
             }
             "Full Screen" => {
-                self.full_screen_canvas = false;
+                self.workspace.full_screen_canvas = false;
                 self.toggle_full_screen_canvas();
             }
             _ => {}
@@ -1047,14 +973,18 @@ impl FireCraft {
 
     #[allow(dead_code)]
     pub fn is_panel_open(&self, id: PanelId) -> bool {
-        self.panel_groups.iter().any(|g| g.tabs.contains(&id))
+        self.workspace
+            .panel_groups
+            .iter()
+            .any(|g| g.tabs.contains(&id))
     }
 
     /// True when `id` is the active tab of an uncollapsed panel group in the visible right dock.
     pub fn is_panel_visible(&self, id: PanelId) -> bool {
-        !self.full_screen_canvas
-            && self.show_right_dock
+        !self.workspace.full_screen_canvas
+            && self.workspace.show_right_dock
             && self
+                .workspace
                 .panel_groups
                 .iter()
                 .any(|g| !g.collapsed && g.tabs.get(g.active_tab) == Some(&id))
@@ -1070,8 +1000,8 @@ impl FireCraft {
             PanelId::Align,
             PanelId::Path,
         ];
-        if let Some(&pid) = g1.get(self.top_right_tab) {
-            for g in &mut self.panel_groups {
+        if let Some(&pid) = g1.get(self.workspace.top_right_tab) {
+            for g in &mut self.workspace.panel_groups {
                 if g.id == 1
                     && let Some(pos) = g.tabs.iter().position(|&t| t == pid)
                 {
@@ -1083,9 +1013,9 @@ impl FireCraft {
 
     #[allow(dead_code)]
     pub fn focus_or_open_panel(&mut self, id: PanelId) {
-        self.full_screen_canvas = false;
-        self.show_right_dock = true;
-        for g in &mut self.panel_groups {
+        self.workspace.full_screen_canvas = false;
+        self.workspace.show_right_dock = true;
+        for g in &mut self.workspace.panel_groups {
             if let Some(pos) = g.tabs.iter().position(|&t| t == id) {
                 g.active_tab = pos;
                 g.collapsed = false;
@@ -1094,9 +1024,9 @@ impl FireCraft {
             }
         }
         // Panel wasn't in any open group; add it as a new docked group or into the closest group
-        let gid = self.next_panel_group_id;
-        self.next_panel_group_id += 1;
-        self.panel_groups.push(PanelGroup {
+        let gid = self.workspace.next_panel_group_id;
+        self.workspace.next_panel_group_id += 1;
+        self.workspace.panel_groups.push(PanelGroup {
             id: gid,
             tabs: vec![id],
             active_tab: 0,
@@ -1115,6 +1045,7 @@ impl FireCraft {
         if self.is_panel_open(id) {
             // If it's already the active tab of an expanded group, close it; otherwise focus it
             let already_active = self
+                .workspace
                 .panel_groups
                 .iter()
                 .any(|g| !g.collapsed && g.tabs.get(g.active_tab).copied() == Some(id));
@@ -1129,7 +1060,7 @@ impl FireCraft {
     }
 
     pub fn close_panel(&mut self, id: PanelId) {
-        for g in &mut self.panel_groups {
+        for g in &mut self.workspace.panel_groups {
             if let Some(pos) = g.tabs.iter().position(|&t| t == id) {
                 g.tabs.remove(pos);
                 if g.active_tab >= g.tabs.len() && !g.tabs.is_empty() {
@@ -1137,7 +1068,7 @@ impl FireCraft {
                 }
             }
         }
-        self.panel_groups.retain(|g| !g.tabs.is_empty());
+        self.workspace.panel_groups.retain(|g| !g.tabs.is_empty());
         self.status = format!(
             "Closed {} panel (reopen anytime via Window menu)",
             id.title()
@@ -1145,7 +1076,7 @@ impl FireCraft {
     }
 
     pub fn ungroup_panel_to_floating(&mut self, id: PanelId, pos: egui::Pos2) {
-        for g in &mut self.panel_groups {
+        for g in &mut self.workspace.panel_groups {
             if g.tabs.len() == 1 && g.tabs[0] == id {
                 g.zone = DockZone::Floating;
                 g.floating_pos = pos;
@@ -1163,10 +1094,10 @@ impl FireCraft {
                 }
             }
         }
-        self.panel_groups.retain(|g| !g.tabs.is_empty());
-        let gid = self.next_panel_group_id;
-        self.next_panel_group_id += 1;
-        self.panel_groups.push(PanelGroup {
+        self.workspace.panel_groups.retain(|g| !g.tabs.is_empty());
+        let gid = self.workspace.next_panel_group_id;
+        self.workspace.next_panel_group_id += 1;
+        self.workspace.panel_groups.push(PanelGroup {
             id: gid,
             tabs: vec![id],
             active_tab: 0,
@@ -1186,7 +1117,7 @@ impl FireCraft {
     pub fn ungroup_panel_below(&mut self, id: PanelId) {
         let mut target_zone = DockZone::RightOuter;
         let mut insert_after = None;
-        for (gi, g) in self.panel_groups.iter_mut().enumerate() {
+        for (gi, g) in self.workspace.panel_groups.iter_mut().enumerate() {
             if g.tabs.len() > 1
                 && let Some(ti) = g.tabs.iter().position(|&t| t == id)
             {
@@ -1200,8 +1131,8 @@ impl FireCraft {
             }
         }
         if let Some(ins) = insert_after {
-            let gid = self.next_panel_group_id;
-            self.next_panel_group_id += 1;
+            let gid = self.workspace.next_panel_group_id;
+            self.workspace.next_panel_group_id += 1;
             let new_group = PanelGroup {
                 id: gid,
                 tabs: vec![id],
@@ -1213,10 +1144,10 @@ impl FireCraft {
                 floating_width: 274.0,
                 stack_parent: None,
             };
-            if ins <= self.panel_groups.len() {
-                self.panel_groups.insert(ins, new_group);
+            if ins <= self.workspace.panel_groups.len() {
+                self.workspace.panel_groups.insert(ins, new_group);
             } else {
-                self.panel_groups.push(new_group);
+                self.workspace.panel_groups.push(new_group);
             }
             self.status = format!("Ungrouped {} into its own panel section", id.title());
         }
@@ -1224,6 +1155,7 @@ impl FireCraft {
 
     pub fn group_panel_into(&mut self, panel: PanelId, target_group_id: u64) {
         if self
+            .workspace
             .panel_groups
             .iter()
             .any(|g| g.id == target_group_id && g.tabs.len() == 1 && g.tabs[0] == panel)
@@ -1231,7 +1163,7 @@ impl FireCraft {
             return;
         }
         // Remove `panel` from its current group
-        for g in &mut self.panel_groups {
+        for g in &mut self.workspace.panel_groups {
             if g.id != target_group_id
                 && let Some(pos) = g.tabs.iter().position(|&t| t == panel)
             {
@@ -1241,9 +1173,10 @@ impl FireCraft {
                 }
             }
         }
-        self.panel_groups.retain(|g| !g.tabs.is_empty());
+        self.workspace.panel_groups.retain(|g| !g.tabs.is_empty());
         // Add `panel` to `target_group_id`
         if let Some(target) = self
+            .workspace
             .panel_groups
             .iter_mut()
             .find(|g| g.id == target_group_id)
@@ -1263,17 +1196,27 @@ impl FireCraft {
         if src_id == dst_id {
             return;
         }
-        let Some(src_idx) = self.panel_groups.iter().position(|g| g.id == src_id) else {
+        let Some(src_idx) = self
+            .workspace
+            .panel_groups
+            .iter()
+            .position(|g| g.id == src_id)
+        else {
             return;
         };
-        let src_tabs = self.panel_groups[src_idx].tabs.clone();
-        self.panel_groups.remove(src_idx);
-        for g in &mut self.panel_groups {
+        let src_tabs = self.workspace.panel_groups[src_idx].tabs.clone();
+        self.workspace.panel_groups.remove(src_idx);
+        for g in &mut self.workspace.panel_groups {
             if g.stack_parent == Some(src_id) {
                 g.stack_parent = None;
             }
         }
-        if let Some(dst) = self.panel_groups.iter_mut().find(|g| g.id == dst_id) {
+        if let Some(dst) = self
+            .workspace
+            .panel_groups
+            .iter_mut()
+            .find(|g| g.id == dst_id)
+        {
             for t in src_tabs {
                 if !dst.tabs.contains(&t) {
                     dst.tabs.push(t);
@@ -1291,7 +1234,12 @@ impl FireCraft {
         zone: DockZone,
         floating_pos: Option<egui::Pos2>,
     ) {
-        if let Some(g) = self.panel_groups.iter_mut().find(|g| g.id == group_id) {
+        if let Some(g) = self
+            .workspace
+            .panel_groups
+            .iter_mut()
+            .find(|g| g.id == group_id)
+        {
             g.zone = zone;
             g.stack_parent = None;
             if let Some(pos) = floating_pos {
@@ -1312,7 +1260,7 @@ impl FireCraft {
     }
 
     pub fn collapse_all_panels(&mut self, collapsed: bool) {
-        for g in &mut self.panel_groups {
+        for g in &mut self.workspace.panel_groups {
             g.collapsed = collapsed;
         }
         self.status = if collapsed {
@@ -1325,7 +1273,11 @@ impl FireCraft {
     /// Collapse every panel group when at least one is open; expand all when
     /// the dock is fully collapsed. Used by the dock's single toggle control.
     pub fn toggle_all_panels(&mut self) {
-        let collapse = self.panel_groups.iter().any(|group| !group.collapsed);
+        let collapse = self
+            .workspace
+            .panel_groups
+            .iter()
+            .any(|group| !group.collapsed);
         self.collapse_all_panels(collapse);
     }
 
@@ -1342,6 +1294,7 @@ impl FireCraft {
             return false;
         }
         let Some((target_parent, target_pos, target_width, target_h)) = self
+            .workspace
             .panel_groups
             .iter()
             .find(|g| g.id == target_id)
@@ -1357,7 +1310,12 @@ impl FireCraft {
             return false;
         };
         if below || target_parent.is_some() {
-            if let Some(child) = self.panel_groups.iter_mut().find(|g| g.id == child_id) {
+            if let Some(child) = self
+                .workspace
+                .panel_groups
+                .iter_mut()
+                .find(|g| g.id == child_id)
+            {
                 child.stack_parent = Some(target_id);
                 child.zone = DockZone::Floating;
                 child.floating_pos =
@@ -1372,17 +1330,28 @@ impl FireCraft {
             // Place the dragged group above the target and make the target its child. Only safe
             // when the target is a stack root; otherwise fall back to stacking below.
             let child_h = self
+                .workspace
                 .panel_groups
                 .iter()
                 .find(|g| g.id == child_id)
                 .map_or(160.0, Self::panel_group_height);
-            if let Some(child) = self.panel_groups.iter_mut().find(|g| g.id == child_id) {
+            if let Some(child) = self
+                .workspace
+                .panel_groups
+                .iter_mut()
+                .find(|g| g.id == child_id)
+            {
                 child.stack_parent = None;
                 child.zone = DockZone::Floating;
                 child.floating_pos = target_pos;
                 child.floating_width = target_width;
             }
-            if let Some(target) = self.panel_groups.iter_mut().find(|g| g.id == target_id) {
+            if let Some(target) = self
+                .workspace
+                .panel_groups
+                .iter_mut()
+                .find(|g| g.id == target_id)
+            {
                 target.stack_parent = Some(child_id);
                 target.floating_pos =
                     crate::panels::geometry::shifted_for_window_above(target_pos, child_h);
@@ -1394,7 +1363,11 @@ impl FireCraft {
     }
 
     pub fn detach_stack(&mut self, group_id: u64) {
-        if let Some(g) = self.panel_groups.iter_mut().find(|g| g.id == group_id)
+        if let Some(g) = self
+            .workspace
+            .panel_groups
+            .iter_mut()
+            .find(|g| g.id == group_id)
             && g.stack_parent.take().is_some()
         {
             g.floating_pos += Vec2::new(18.0, 18.0);
@@ -1411,6 +1384,7 @@ impl FireCraft {
         bounds: egui::Rect,
     ) -> egui::Pos2 {
         let others: Vec<crate::panels::geometry::Slot> = self
+            .workspace
             .panel_groups
             .iter()
             .filter(|other| {
@@ -1437,7 +1411,8 @@ impl FireCraft {
     /// unpinned window blocks canvas gestures in its very first frame, before the egui Area
     /// that draws it has published its rect back to `floating_window_rects`.
     pub fn floating_group_rects(&self) -> Vec<egui::Rect> {
-        self.panel_groups
+        self.workspace
+            .panel_groups
             .iter()
             .filter(|g| g.zone == DockZone::Floating && !g.tabs.is_empty())
             .map(|g| {
@@ -2392,7 +2367,7 @@ impl FireCraft {
         self.services.memory_draft.clear();
         self.services.mcp_third_party_servers.clear();
         self.canvas.textures.clear();
-        self.workspace_preset = "Expanded Mode";
+        self.workspace.workspace_preset = "Expanded Mode";
         self.canvas.pending_fit = true;
         let suffix = match clear_res {
             Ok(()) => "and cleared stored workspace/browser data",
@@ -5967,10 +5942,12 @@ impl FireCraft {
     }
 
     pub fn toggle_window_fullscreen(&mut self) {
-        self.window_fullscreen = !self.window_fullscreen;
+        self.workspace.window_fullscreen = !self.workspace.window_fullscreen;
         self.ctx
-            .send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.window_fullscreen));
-        self.status = if self.window_fullscreen {
+            .send_viewport_cmd(egui::ViewportCommand::Fullscreen(
+                self.workspace.window_fullscreen,
+            ));
+        self.status = if self.workspace.window_fullscreen {
             "Window Fullscreen ON (F11 to exit)".to_string()
         } else {
             "Window Fullscreen OFF".to_string()

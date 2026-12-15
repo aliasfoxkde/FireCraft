@@ -1275,7 +1275,7 @@ fn tab_click_without_drag(resp: &egui::Response) -> bool {
 }
 
 pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is_floating: bool) {
-    let Some(group) = app.panel_groups.get(group_idx).cloned() else {
+    let Some(group) = app.workspace.panel_groups.get(group_idx).cloned() else {
         return;
     };
     if group.tabs.is_empty() {
@@ -1285,6 +1285,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
     let active_idx = group.active_tab.min(group.tabs.len() - 1);
     let active_panel = group.tabs[active_idx];
     let other_groups: Vec<(u64, String)> = app
+        .workspace
         .panel_groups
         .iter()
         .filter(|g| g.id != group.id && !g.tabs.is_empty())
@@ -1297,8 +1298,9 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
         })
         .collect();
 
-    let is_self_dragging = app.dragging_group == Some(group.id)
+    let is_self_dragging = app.workspace.dragging_group == Some(group.id)
         || app
+            .workspace
             .dragging_panel
             .is_some_and(|tp| group.tabs.contains(&tp));
     let outer_rect = ui.available_rect_before_wrap();
@@ -1320,10 +1322,15 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     Sense::click_and_drag()
                 },
             );
-            app.panel_title_rects.push((group.id, header_rect));
+            app.workspace
+                .panel_title_rects
+                .push((group.id, header_rect));
 
-            let is_drop_target = (app.dragging_panel.is_some()
-                || app.dragging_group.is_some_and(|gid| gid != group.id))
+            let is_drop_target = (app.workspace.dragging_panel.is_some()
+                || app
+                    .workspace
+                    .dragging_group
+                    .is_some_and(|gid| gid != group.id))
                 && ui
                     .ctx()
                     .pointer_latest_pos()
@@ -1346,14 +1353,14 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             );
 
             if header_resp.double_clicked()
-                && let Some(g) = app.panel_groups.get_mut(group_idx)
+                && let Some(g) = app.workspace.panel_groups.get_mut(group_idx)
             {
                 g.collapsed = !g.collapsed;
             }
             // Floating widgets move via the egui Area's own drag; the ghost/tear-off flow is
             // reserved for docked widgets.
             if !is_floating && header_resp.drag_started() {
-                app.dragging_group = Some(group.id);
+                app.workspace.dragging_group = Some(group.id);
             }
             if header_resp.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
@@ -1384,7 +1391,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 if chev_hover { p.accent } else { p.text_dim },
             );
             if chev_resp.clicked()
-                && let Some(g) = app.panel_groups.get_mut(group_idx)
+                && let Some(g) = app.workspace.panel_groups.get_mut(group_idx)
             {
                 g.collapsed = !g.collapsed;
             }
@@ -1430,7 +1437,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     })
                     .clicked()
                 {
-                    if let Some(g) = app.panel_groups.get_mut(group_idx) {
+                    if let Some(g) = app.workspace.panel_groups.get_mut(group_idx) {
                         g.collapsed = !g.collapsed;
                     }
                     ui.close();
@@ -1535,14 +1542,14 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     )
                     .on_hover_text(tab_id.title());
                 if tab_click_without_drag(&tab_resp)
-                    && let Some(g) = app.panel_groups.get_mut(group_idx)
+                    && let Some(g) = app.workspace.panel_groups.get_mut(group_idx)
                 {
                     g.active_tab = ti;
                     g.collapsed = false;
                     app.interaction.focus_canvas = true;
                 }
                 if tab_resp.drag_started() {
-                    app.dragging_panel = Some(tab_id);
+                    app.workspace.dragging_panel = Some(tab_id);
                 }
             }
 
@@ -1562,7 +1569,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                                 .selectable_label(ti == active_idx, tab_id.title())
                                 .clicked()
                             {
-                                if let Some(g) = app.panel_groups.get_mut(group_idx) {
+                                if let Some(g) = app.workspace.panel_groups.get_mut(group_idx) {
                                     g.active_tab = ti;
                                     g.collapsed = false;
                                 }
@@ -1612,7 +1619,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
                 }
                 if split_resp.double_clicked()
-                    && let Some(g) = app.panel_groups.get_mut(group_idx)
+                    && let Some(g) = app.workspace.panel_groups.get_mut(group_idx)
                 {
                     g.body_height = g
                         .tabs
@@ -1621,7 +1628,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         .map_or(160.0, super::app::PanelId::default_height);
                 }
                 if split_resp.dragged()
-                    && let Some(g) = app.panel_groups.get_mut(group_idx)
+                    && let Some(g) = app.workspace.panel_groups.get_mut(group_idx)
                 {
                     g.body_height = (g.body_height + split_resp.drag_delta().y).clamp(72.0, 520.0);
                 }

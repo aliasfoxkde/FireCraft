@@ -395,7 +395,7 @@ pub(super) fn shortcuts_with_deferred_close(
         // otherwise swallow the shifted chord, making the dock toggle unreachable.
         let shift_tab = ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, Key::Tab));
         if shift_tab {
-            app.show_right_dock = !app.show_right_dock;
+            app.workspace.show_right_dock = !app.workspace.show_right_dock;
             ui.ctx().request_repaint();
             return false;
         }
@@ -724,21 +724,23 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ToggleFullScreenCanvas) => app.toggle_full_screen_canvas(),
         Some(Shortcut::ToggleWindowFullscreen) => app.toggle_window_fullscreen(),
         Some(Shortcut::ToggleRightDock) => {
-            app.show_right_dock = !app.show_right_dock;
-            app.full_screen_canvas = false;
+            app.workspace.show_right_dock = !app.workspace.show_right_dock;
+            app.workspace.full_screen_canvas = false;
         }
-        Some(Shortcut::ToggleToolsDock) => app.show_tools_dock = !app.show_tools_dock,
+        Some(Shortcut::ToggleToolsDock) => {
+            app.workspace.show_tools_dock = !app.workspace.show_tools_dock;
+        }
         Some(Shortcut::TogglePropertiesDock) => {
-            app.show_bottom_inspector = !app.show_bottom_inspector;
+            app.workspace.show_bottom_inspector = !app.workspace.show_bottom_inspector;
         }
         Some(Shortcut::FocusRightPanel(group, tab)) => {
-            app.full_screen_canvas = false;
-            app.show_right_dock = true;
+            app.workspace.full_screen_canvas = false;
+            app.workspace.show_right_dock = true;
             match group {
-                0 => app.top_right_tab = tab,
-                1 => app.layers_tab = tab,
-                2 => app.middle_right_tab = tab,
-                _ => app.library_tab = tab,
+                0 => app.workspace.top_right_tab = tab,
+                1 => app.workspace.layers_tab = tab,
+                2 => app.workspace.middle_right_tab = tab,
+                _ => app.workspace.library_tab = tab,
             }
         }
         Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),

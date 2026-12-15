@@ -1192,7 +1192,10 @@ fn at10_css_properties_panel_generates_rules_and_copy() {
     assert!(css.contains("position: absolute"), "got {css}");
     assert!(css.contains("background-color: #"), "got {css}");
     harness.app.copy_selected_css();
-    assert_eq!(harness.app.library_tab, 4, "copy focuses the CSS tab");
+    assert_eq!(
+        harness.app.workspace.library_tab, 4,
+        "copy focuses the CSS tab"
+    );
     assert!(
         harness.app.status.contains("Copied CSS3"),
         "got {:?}",
@@ -2043,7 +2046,7 @@ fn at10_badge_reopens_welcome_through_the_ui() {
 fn at10_color_palette_space_switch_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.color_tab = 0;
+    harness.app.workspace.color_tab = 0;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let rect = harness
@@ -2051,7 +2054,7 @@ fn at10_color_palette_space_switch_through_the_ui() {
         .expect("the CMYK color-space tab is labelled");
     harness.click(W, H, rect.center());
     assert_eq!(
-        harness.app.color_tab, 2,
+        harness.app.workspace.color_tab, 2,
         "clicking CMYK switches the color space"
     );
 }
@@ -2060,7 +2063,7 @@ fn at10_color_palette_space_switch_through_the_ui() {
 fn at10_color_mixer_tab_switches_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.color_subtab = 0;
+    harness.app.workspace.color_subtab = 0;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let rect = harness
@@ -2068,7 +2071,7 @@ fn at10_color_mixer_tab_switches_through_the_ui() {
         .expect("the Mixers tab is labelled");
     harness.click(W, H, rect.center());
     assert_eq!(
-        harness.app.color_subtab, 1,
+        harness.app.workspace.color_subtab, 1,
         "clicking Mixers opens the mixer"
     );
 }
@@ -2156,7 +2159,7 @@ fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
 fn at10_blender_ramp_click_sets_the_fill_through_the_ui() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.color_subtab = 2;
+    harness.app.workspace.color_subtab = 2;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     // Step 0 of the ramp is the stroke color.

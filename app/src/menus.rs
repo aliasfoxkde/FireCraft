@@ -471,7 +471,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             let fs_btn = ui
                 .add_sized(
                     [22.0, 20.0],
-                    egui::Button::new(if app.full_screen_canvas { "⤢" } else { "⛶" })
+                    egui::Button::new(if app.workspace.full_screen_canvas { "⤢" } else { "⛶" })
                         .corner_radius(2.0),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -484,13 +484,13 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .width(if compact_header { 48.0 } else { 122.0 })
                 .selected_text(if compact_header {
                     "Mode"
-                } else if app.full_screen_canvas {
+                } else if app.workspace.full_screen_canvas {
                         "Full Screen (Tab)"
                     } else {
-                        app.workspace_preset
+                        app.workspace.workspace_preset
                     })
                 .show_ui(ui, |ui| {
-                    ui.label(format!("Current: {}", app.workspace_preset));
+                    ui.label(format!("Current: {}", app.workspace.workspace_preset));
                     for preset in [
                         "Expanded Mode",
                         "CS6 Dual-Column",
@@ -503,7 +503,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     ] {
                         if ui
                             .selectable_label(
-                                !app.full_screen_canvas && app.workspace_preset == preset,
+                                !app.workspace.full_screen_canvas && app.workspace.workspace_preset == preset,
                                 preset,
                             )
                             .clicked()
@@ -513,7 +513,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                     if ui
                         .selectable_label(
-                            app.full_screen_canvas,
+                            app.workspace.full_screen_canvas,
                             "Full Screen Canvas (Tab / F4)",
                         )
                         .clicked()
@@ -1581,29 +1581,31 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 
 fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
-    let mut hide_panels = app.full_screen_canvas;
+    let mut hide_panels = app.workspace.full_screen_canvas;
     if nav.check_row(ui, p, &mut hide_panels, "Hide Panels", "F4 / Tab") {
         app.toggle_full_screen_canvas();
     }
-    let mut main_tb = app.show_main_toolbar;
+    let mut main_tb = app.workspace.show_main_toolbar;
     if nav.check_row(ui, p, &mut main_tb, "Main Toolbar", "") {
-        app.show_main_toolbar = main_tb;
+        app.workspace.show_main_toolbar = main_tb;
     }
-    let mut tools = app.show_tools_dock;
+    let mut tools = app.workspace.show_tools_dock;
     if nav.check_row(ui, p, &mut tools, "Tools", "Ctrl+F2") {
-        app.show_tools_dock = tools;
+        app.workspace.show_tools_dock = tools;
     }
-    let mut props = app.show_bottom_inspector;
+    let mut props = app.workspace.show_bottom_inspector;
     if nav.check_row(ui, p, &mut props, "Properties", "Ctrl+F3") {
-        app.show_bottom_inspector = props;
+        app.workspace.show_bottom_inspector = props;
     }
-    let mut intel = app.show_bottom_inspector && !app.bottom_collapsed && app.bottom_tab == 2;
+    let mut intel = app.workspace.show_bottom_inspector
+        && !app.workspace.bottom_collapsed
+        && app.workspace.bottom_tab == 2;
     if nav.check_row(ui, p, &mut intel, "Intelligence", "") {
-        app.show_bottom_inspector = true;
-        app.bottom_collapsed = false;
-        app.bottom_tab = 2;
+        app.workspace.show_bottom_inspector = true;
+        app.workspace.bottom_collapsed = false;
+        app.workspace.bottom_tab = 2;
     }
-    let mut app_fullscreen = app.window_fullscreen;
+    let mut app_fullscreen = app.workspace.window_fullscreen;
     if nav.check_row(ui, p, &mut app_fullscreen, "Application Full Screen", "F11") {
         app.toggle_window_fullscreen();
     }
@@ -1611,8 +1613,8 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     for pid in crate::app::PanelId::ALL {
         let mut active = app.is_panel_visible(pid);
         if nav.check_row(ui, p, &mut active, pid.title(), pid.shortcut()) {
-            app.full_screen_canvas = false;
-            app.show_right_dock = true;
+            app.workspace.full_screen_canvas = false;
+            app.workspace.show_right_dock = true;
             app.toggle_panel_visibility(pid);
         }
     }
@@ -1632,13 +1634,13 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     ui.separator();
     if nav.row(ui, p, true, "Reset Workspace Layout", "") {
-        app.full_screen_canvas = false;
-        app.show_main_toolbar = true;
-        app.show_tools_dock = true;
-        app.tools_collapsed = false;
-        app.show_right_dock = true;
-        app.show_bottom_inspector = true;
-        app.bottom_collapsed = false;
+        app.workspace.full_screen_canvas = false;
+        app.workspace.show_main_toolbar = true;
+        app.workspace.show_tools_dock = true;
+        app.workspace.tools_collapsed = false;
+        app.workspace.show_right_dock = true;
+        app.workspace.show_bottom_inspector = true;
+        app.workspace.bottom_collapsed = false;
         app.apply_workspace_preset("Expanded Mode");
         app.status = "Workspace layout reset to CS6 Expanded Mode".to_string();
     }

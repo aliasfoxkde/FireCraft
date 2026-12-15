@@ -1159,7 +1159,7 @@ pub use bodies_intelligence::intelligence_panel;
 /// Bottom-right dock group: Special Characters | Image Editing | Auto Shapes | Document Library | CSS/URL.
 pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
     let p = app.palette;
-    match app.library_tab {
+    match app.workspace.library_tab {
         0 => {
             // Special Characters — uniform 9-column CS6 character matrix (`screenshots/Fireworks-All_Window_Panels.jpg`)
             let glyphs = [
@@ -1749,35 +1749,35 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 pub(super) fn pages_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.layers_tab = 0;
+    app.workspace.layers_tab = 0;
     pages_panel(ui, app);
 }
 pub(super) fn states_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.layers_tab = 1;
+    app.workspace.layers_tab = 1;
     pages_panel(ui, app);
 }
 pub(super) fn layers_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.layers_tab = 2;
+    app.workspace.layers_tab = 2;
     pages_panel(ui, app);
 }
 pub(super) fn special_chars_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.library_tab = 0;
+    app.workspace.library_tab = 0;
     library_panel(ui, app);
 }
 pub(super) fn image_editing_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.library_tab = 1;
+    app.workspace.library_tab = 1;
     library_panel(ui, app);
 }
 pub(super) fn auto_shapes_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.library_tab = 2;
+    app.workspace.library_tab = 2;
     library_panel(ui, app);
 }
 pub(super) fn document_library_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.library_tab = 3;
+    app.workspace.library_tab = 3;
     library_panel(ui, app);
 }
 pub(super) fn css_properties_tab(ui: &mut Ui, app: &mut FireCraft) {
-    app.library_tab = 4;
+    app.workspace.library_tab = 4;
     library_panel(ui, app);
 }
 

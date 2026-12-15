@@ -82,7 +82,7 @@ fn styles_and_intelligence_render_each_available_state() {
 fn library_tabs_render_empty_and_populated_content() {
     let mut app = FireCraft::new(None);
     for tab in 0..5 {
-        app.library_tab = tab;
+        app.workspace.library_tab = tab;
         assert_panel_renders(&mut app, library_panel);
     }
 
@@ -95,7 +95,7 @@ fn library_tabs_render_empty_and_populated_content() {
         objects: Vec::new(),
     });
     for tab in 1..5 {
-        app.library_tab = tab;
+        app.workspace.library_tab = tab;
         assert_panel_renders(&mut app, library_panel);
     }
 }
@@ -105,7 +105,7 @@ fn tab_adapters_select_their_document_and_library_pages() {
     let mut app = FireCraft::new(None);
     for (tab, render) in [pages_tab, states_tab, layers_tab].into_iter().enumerate() {
         assert_panel_renders(&mut app, render);
-        assert_eq!(app.layers_tab, tab);
+        assert_eq!(app.workspace.layers_tab, tab);
     }
     for (tab, render) in [
         special_chars_tab,
@@ -118,6 +118,6 @@ fn tab_adapters_select_their_document_and_library_pages() {
     .enumerate()
     {
         assert_panel_renders(&mut app, render);
-        assert_eq!(app.library_tab, tab);
+        assert_eq!(app.workspace.library_tab, tab);
     }
 }

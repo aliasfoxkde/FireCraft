@@ -115,6 +115,11 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   extracted. 84 fields remain.
 - 2026-12-15: `DialogState` (40 fields) extracted; `FireCraft.dialogs` is the
   facade field. This is the largest group. 44 fields remain.
+- 2026-12-15: `WorkspaceLayout` (34 fields) extracted; `FireCraft.workspace` is the
+  facade field. The struct now holds 27 fields: 19 facade fields plus 8 raw ones -
+  `HostContext`'s 6 (`ctx`, `file_io`, `theme_mode`, `custom_palette`, `palette`,
+  `font_catalog`), `status`, and `bitmap_selection` (which belongs with the
+  interaction group).
 
 ## Extraction order
 

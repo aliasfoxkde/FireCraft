@@ -4,14 +4,14 @@ use super::*;
 fn panel_toggles_survive_a_frame_at_the_minimum_size() {
     let mut harness = Harness::new();
     harness.frame(960.0, 640.0, Vec::new());
-    harness.app.show_right_dock = false;
-    harness.app.show_tools_dock = false;
-    harness.app.show_bottom_inspector = false;
+    harness.app.workspace.show_right_dock = false;
+    harness.app.workspace.show_tools_dock = false;
+    harness.app.workspace.show_bottom_inspector = false;
     let shapes = harness.frame(960.0, 640.0, Vec::new());
     assert!(shapes > 20, "collapsed dock layout painted {shapes} shapes");
-    harness.app.show_right_dock = true;
-    harness.app.show_tools_dock = true;
-    harness.app.show_bottom_inspector = true;
+    harness.app.workspace.show_right_dock = true;
+    harness.app.workspace.show_tools_dock = true;
+    harness.app.workspace.show_bottom_inspector = true;
     let shapes = harness.frame(960.0, 640.0, Vec::new());
     assert!(shapes > 20, "restored dock layout painted {shapes} shapes");
 }
@@ -28,8 +28,8 @@ fn panel_gestures_float_merge_stack_detach_snap_and_close() {
     let app = &mut harness.app;
 
     let (a, b) = {
-        let g0 = &app.panel_groups[0];
-        let g1 = &app.panel_groups[1];
+        let g0 = &app.workspace.panel_groups[0];
+        let g1 = &app.workspace.panel_groups[1];
         (g0.id, g1.id)
     };
 
@@ -39,6 +39,7 @@ fn panel_gestures_float_merge_stack_detach_snap_and_close() {
     let was_multi_tab = group(app, a).tabs.len() > 1;
     app.ungroup_panel_to_floating(solo_tab, egui::Pos2::new(300.0, 200.0));
     let floating = app
+        .workspace
         .panel_groups
         .iter()
         .find(|g| g.zone == crate::app::DockZone::Floating && g.tabs == [solo_tab])
@@ -57,7 +58,7 @@ fn panel_gestures_float_merge_stack_detach_snap_and_close() {
     // Merge: floating group onto B moves its tab into B and removes it.
     let tabs_before = group(app, b).tabs.len();
     app.merge_groups(floating, b);
-    assert!(app.panel_groups.iter().all(|g| g.id != floating));
+    assert!(app.workspace.panel_groups.iter().all(|g| g.id != floating));
     assert_eq!(
         group(app, b).tabs.len(),
         tabs_before + 1,
@@ -66,7 +67,10 @@ fn panel_gestures_float_merge_stack_detach_snap_and_close() {
 
     // Stack: child follows below the target, then detaches with an offset.
     let (child, target) = {
-        let mut ids = [app.panel_groups[0].id, app.panel_groups[1].id];
+        let mut ids = [
+            app.workspace.panel_groups[0].id,
+            app.workspace.panel_groups[1].id,
+        ];
         if ids[0] == b {
             ids.reverse();
         }
@@ -81,6 +85,7 @@ fn panel_gestures_float_merge_stack_detach_snap_and_close() {
     // inset. Far-offscreen positions are left alone by design.
     app.ungroup_panel_to_floating(solo_tab, egui::Pos2::new(-8.0, 200.0));
     let gid = app
+        .workspace
         .panel_groups
         .iter()
         .find(|g| g.zone == crate::app::DockZone::Floating && g.tabs == [solo_tab])
@@ -110,6 +115,7 @@ fn closing_every_tab_of_every_group_leaves_no_orphans_and_no_panic() {
     // the frame must keep painting the collapsed workspace.
     let all_tabs: Vec<_> = harness
         .app
+        .workspace
         .panel_groups
         .iter()
         .flat_map(|g| g.tabs.to_vec())
@@ -117,7 +123,12 @@ fn closing_every_tab_of_every_group_leaves_no_orphans_and_no_panic() {
     for tab in all_tabs {
         harness.app.close_panel(tab);
         assert!(
-            harness.app.panel_groups.iter().all(|g| !g.tabs.is_empty()),
+            harness
+                .app
+                .workspace
+                .panel_groups
+                .iter()
+                .all(|g| !g.tabs.is_empty()),
             "empty group survived closing {tab:?}"
         );
     }
@@ -158,6 +169,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
         harness.frame(1360.0, 860.0, Vec::new());
         let last_tabs: Vec<_> = harness
             .app
+            .workspace
             .panel_groups
             .iter_mut()
             .map(|g| {
@@ -178,10 +190,10 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
         harness.app.apply_workspace_preset("Iconic Mode");
         let strip = harness.frame(960.0, 640.0, Vec::new());
         assert!(strip > 50, "iconic strip painted {strip}");
-        let Some(&pid) = harness.app.panel_groups[0].tabs.first() else {
+        let Some(&pid) = harness.app.workspace.panel_groups[0].tabs.first() else {
             panic!("no panels in iconic workspace");
         };
-        harness.app.iconic_flyout_panel = Some(pid);
+        harness.app.workspace.iconic_flyout_panel = Some(pid);
         let flyout = harness.frame(960.0, 640.0, Vec::new());
         assert!(flyout > strip, "flyout painted {flyout} vs strip {strip}");
     }
@@ -192,10 +204,10 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
     {
         let mut harness = Harness::new();
         harness.app.dialogs.show_welcome = false;
-        harness.app.bottom_height = 5000.0;
+        harness.app.workspace.bottom_height = 5000.0;
         let shapes = harness.frame(1360.0, 860.0, Vec::new());
         assert!(shapes > 50, "clamped-inspector frame painted {shapes}");
-        harness.app.bottom_height = 0.0;
+        harness.app.workspace.bottom_height = 0.0;
         let shapes = harness.frame(1360.0, 860.0, Vec::new());
         assert!(shapes > 50, "tiny-inspector frame painted {shapes}");
     }
@@ -206,7 +218,7 @@ fn panel_states_paint_collapse_tab_overflow_iconic_and_inspector_clamp() {
         harness.app.dialogs.show_welcome = false;
         harness.frame(1360.0, 860.0, Vec::new());
         let open = harness.frame(1360.0, 860.0, Vec::new());
-        harness.app.bottom_collapsed = true;
+        harness.app.workspace.bottom_collapsed = true;
         let collapsed = harness.frame(1360.0, 860.0, Vec::new());
         assert!(
             collapsed != open,
@@ -224,21 +236,23 @@ fn collapse_chevrons_work_with_a_single_click() {
     // Click the actual painted chevron bounds, so this guards input routing as well as state.
     let properties_toggle = harness
         .app
+        .workspace
         .properties_collapse_rect
         .expect("Properties collapse control was not laid out");
     harness.click(1360.0, 860.0, properties_toggle.center());
     assert!(
-        harness.app.bottom_collapsed,
+        harness.app.workspace.bottom_collapsed,
         "Properties chevron did not collapse at {properties_toggle:?}"
     );
     harness.frame(1360.0, 860.0, Vec::new());
     let properties_toggle = harness
         .app
+        .workspace
         .properties_collapse_rect
         .expect("Properties expand control was not laid out");
     harness.click(1360.0, 860.0, properties_toggle.center());
     assert!(
-        !harness.app.bottom_collapsed,
+        !harness.app.workspace.bottom_collapsed,
         "Properties chevron did not expand"
     );
 
@@ -247,22 +261,30 @@ fn collapse_chevrons_work_with_a_single_click() {
     harness.frame(1360.0, 860.0, Vec::new());
     let panels_toggle = harness
         .app
-        .panels_toggle_rect
-        .expect("Panels dock toggle was not laid out");
-    harness.click(1360.0, 860.0, panels_toggle.center());
-    assert!(
-        harness.app.panel_groups.iter().all(|group| group.collapsed),
-        "Panels toggle did not collapse every group"
-    );
-    harness.frame(1360.0, 860.0, Vec::new());
-    let panels_toggle = harness
-        .app
+        .workspace
         .panels_toggle_rect
         .expect("Panels dock toggle was not laid out");
     harness.click(1360.0, 860.0, panels_toggle.center());
     assert!(
         harness
             .app
+            .workspace
+            .panel_groups
+            .iter()
+            .all(|group| group.collapsed),
+        "Panels toggle did not collapse every group"
+    );
+    harness.frame(1360.0, 860.0, Vec::new());
+    let panels_toggle = harness
+        .app
+        .workspace
+        .panels_toggle_rect
+        .expect("Panels dock toggle was not laid out");
+    harness.click(1360.0, 860.0, panels_toggle.center());
+    assert!(
+        harness
+            .app
+            .workspace
             .panel_groups
             .iter()
             .all(|group| !group.collapsed),

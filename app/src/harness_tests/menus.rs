@@ -284,7 +284,7 @@ fn named_menu_actions_perform_their_effects() {
 
     // View > Full Screen canvas toggle (Tab preview already covered);
     // Window menu toggles the right dock instead.
-    let dock_before = harness.app.show_right_dock;
+    let dock_before = harness.app.workspace.show_right_dock;
     harness.app.dialogs.active_menu = Some(8);
     harness.app.dialogs.active_menu_item = 0;
     press(&mut harness, 1360.0, 860.0, Key::Enter, Modifiers::NONE);

@@ -825,25 +825,25 @@ impl FireCraft {
     }
 
     pub fn toggle_full_screen_canvas(&mut self) {
-        let any_dock_visible = self.show_tools_dock
-            || self.show_right_dock
-            || self.show_bottom_inspector
-            || self.show_main_toolbar;
-        if any_dock_visible && !self.full_screen_canvas {
-            self.full_screen_canvas = true;
-            self.show_tools_dock = false;
-            self.show_right_dock = false;
-            self.show_bottom_inspector = false;
-            self.show_main_toolbar = false;
+        let any_dock_visible = self.workspace.show_tools_dock
+            || self.workspace.show_right_dock
+            || self.workspace.show_bottom_inspector
+            || self.workspace.show_main_toolbar;
+        if any_dock_visible && !self.workspace.full_screen_canvas {
+            self.workspace.full_screen_canvas = true;
+            self.workspace.show_tools_dock = false;
+            self.workspace.show_right_dock = false;
+            self.workspace.show_bottom_inspector = false;
+            self.workspace.show_main_toolbar = false;
             self.status =
                 "Full-Screen Canvas Preview Mode enabled (press Tab or F4 to restore panels)"
                     .to_string();
         } else {
-            self.full_screen_canvas = false;
-            self.show_tools_dock = true;
-            self.show_right_dock = true;
-            self.show_bottom_inspector = true;
-            self.show_main_toolbar = true;
+            self.workspace.full_screen_canvas = false;
+            self.workspace.show_tools_dock = true;
+            self.workspace.show_right_dock = true;
+            self.workspace.show_bottom_inspector = true;
+            self.workspace.show_main_toolbar = true;
             self.status = "Restored CS6 workspace panels (Tab / F4)".to_string();
         }
     }
