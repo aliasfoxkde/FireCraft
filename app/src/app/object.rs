@@ -1523,12 +1523,35 @@ impl FireCraft {
     }
 
     pub fn command_add_thirds_guides(&mut self) {
+        self.push_undo("Add Thirds Guides");
         let page = self.doc_mut().page_mut();
         let (w, h) = (page.width, page.height);
         page.guides_v = vec![w / 3.0, w * 2.0 / 3.0];
         page.guides_h = vec![h / 3.0, h * 2.0 / 3.0];
         self.show_guides = true;
         self.status = "Added 3×3 rule-of-thirds guides".to_string();
+    }
+
+    /// Removes every guide on the page as one undoable step.
+    pub fn clear_guides(&mut self) {
+        let page = self.doc().page();
+        if page.guides_h.is_empty() && page.guides_v.is_empty() {
+            self.status = "No guides to clear".to_string();
+            return;
+        }
+        self.push_undo("Clear Guides");
+        let page = self.doc_mut().page_mut();
+        page.guides_h.clear();
+        page.guides_v.clear();
+        self.status = "Cleared guides".to_string();
+    }
+
+    /// Flips the canvas transparency as one undoable document edit.
+    pub fn toggle_transparent_background(&mut self) {
+        let transparent = !self.doc().page().transparent_bg;
+        self.push_undo("Toggle Transparent Background");
+        self.doc_mut().page_mut().transparent_bg = transparent;
+        self.status = format!("Transparent canvas: {transparent}");
     }
 }
 

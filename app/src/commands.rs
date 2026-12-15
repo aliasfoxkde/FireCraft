@@ -267,4 +267,25 @@ mod tests {
             webos_app.doc().total_objects_on_page()
         );
     }
+
+    #[test]
+    fn guide_and_transparency_commands_are_undoable() {
+        let mut app = FireCraft::new(None);
+        app.doc_mut().page_mut().guides_v = vec![10.0];
+        CommandRegistry::execute(&mut app, "document.clearGuides").expect("clear guides");
+        assert!(app.doc().page().guides_v.is_empty());
+        app.undo_action();
+        assert_eq!(app.doc().page().guides_v, vec![10.0]);
+
+        app.command_add_thirds_guides();
+        assert_eq!(app.doc().page().guides_v.len(), 2);
+        app.undo_action();
+        assert_eq!(app.doc().page().guides_v, vec![10.0]);
+
+        let transparent = app.doc().page().transparent_bg;
+        CommandRegistry::execute(&mut app, "document.toggleTransparent").expect("toggle");
+        assert_eq!(app.doc().page().transparent_bg, !transparent);
+        app.undo_action();
+        assert_eq!(app.doc().page().transparent_bg, transparent);
+    }
 }

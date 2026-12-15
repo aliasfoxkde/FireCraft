@@ -1057,6 +1057,9 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.check_row(ui, p, &mut guides, "Guides", "Ctrl+;") {
         app.show_guides = guides;
     }
+    if nav.row(ui, p, true, "Clear Guides", "") {
+        app.clear_guides();
+    }
     let mut slices = app.show_slices;
     if nav.check_row(ui, p, &mut slices, "Slice Guides & Overlay", "") {
         app.show_slices = slices;

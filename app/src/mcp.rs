@@ -285,9 +285,8 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "document.toggleTransparent" => {
-            let p = app.doc_mut().page_mut();
-            p.transparent_bg = !p.transparent_bg;
-            Ok(format!("Transparent canvas: {}", p.transparent_bg))
+            app.toggle_transparent_background();
+            Ok(app.status.clone())
         }
         "document.addThirdsGuides" => {
             app.command_add_thirds_guides();
@@ -490,9 +489,7 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok(app.status.clone())
         }
         "document.clearGuides" => {
-            app.doc_mut().page_mut().guides_h.clear();
-            app.doc_mut().page_mut().guides_v.clear();
-            app.status = "Cleared guides".to_string();
+            app.clear_guides();
             Ok(app.status.clone())
         }
         "edit.selectInverse" => {
