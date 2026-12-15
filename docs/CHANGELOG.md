@@ -1450,6 +1450,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the SelectionState extraction (53c4d8ab)
 - regenerate the changelog after the five-extraction batch (33fb7a04)
 - regenerate the changelog after the last two extractions (70bf3839)
 - regenerate the changelog after the state extraction batch (bb3751c5)
@@ -1581,6 +1582,13 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **app**: extract HostContext and finish the god-struct partition (db84a06a)
+- **app**: extract WorkspaceLayout from the FireCraft god struct (a78ea515)
+- **app**: extract DialogState from the FireCraft god struct (c74273b7)
+- **app**: extract InteractionState and ClipboardState from the FireCraft god struct (8198fdb1)
+- **app**: finish the tools group (ToolState, guide drag and grid size) (e3db1960)
+- **app**: extract CanvasView from the FireCraft god struct (7d5bc60d)
+- **app**: extract TabState from the FireCraft god struct (34c31239)
 - **app**: extract SelectionState from the FireCraft god struct (3f40dc45)
 - **app**: extract CommandsState from the FireCraft god struct (c05ed321)
 - **app**: extract PaintState from the FireCraft god struct (fae58252)
