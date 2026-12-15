@@ -562,9 +562,18 @@ jobs:
           npx -y wrangler@4.169.0 pages deploy dist/web --project-name=firecraft-web --branch=main
           review_url="https://${review_branch}.firecraft-web.pages.dev/"
           for url in "$review_url" "https://firecraft-web.pages.dev/"; do
-            served_info=$(curl -fsSL "${url}BUILD-INFO.txt")
-            if ! echo "$served_info" | grep -Fx "FireCraft $VERSION" >/dev/null; then
-              echo "::error::${url}BUILD-INFO.txt does not carry FireCraft $VERSION"
+            ok=0
+            for attempt in $(seq 1 12); do
+              served_info=$(curl -fsSL -H "Cache-Control: no-cache" "${url}BUILD-INFO.txt?t=$(date +%s)" || true)
+              if echo "$served_info" | grep -Fx "FireCraft $VERSION" >/dev/null; then
+                ok=1
+                break
+              fi
+              echo "Waiting for ${url}BUILD-INFO.txt propagation (attempt ${attempt}/12)..."
+              sleep 10
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::${url}BUILD-INFO.txt does not carry FireCraft $VERSION after 120s"
               exit 1
             fi
           done
