@@ -2270,7 +2270,7 @@ fn screenshot(ui: &mut Ui, app: &mut FireCraft) {
             let w = image.width();
             let h = image.height();
             let mut rgba = Vec::with_capacity(w * h * 4);
-            for c in &image.pixels {
+            for c in image.pixels() {
                 rgba.push(c.r());
                 rgba.push(c.g());
                 rgba.push(c.b());
