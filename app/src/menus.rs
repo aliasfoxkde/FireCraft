@@ -30,10 +30,11 @@ pub const MENU_TITLES: [(&str, usize); 10] = [
     ("Help", 0),     // Alt+H (underline 'H')
 ];
 
-/// Runs a registered command and reports a failure in the status line.
+/// Runs a registered command and shows its result (or failure) in the status line.
 fn dispatch(app: &mut FireCraft, id: &str) {
-    if let Err(error) = crate::commands::CommandRegistry::execute(app, id) {
-        app.status = error.to_string();
+    match crate::commands::CommandRegistry::execute(app, id) {
+        Ok(status) => app.status = status,
+        Err(error) => app.status = error.to_string(),
     }
 }
 
@@ -900,10 +901,10 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
 
     if nav.row(ui, p, can_undo, "Undo", "Ctrl+Z") {
-        app.undo_action();
+        dispatch(app, "edit.undo");
     }
     if nav.row(ui, p, can_redo, "Redo", "Ctrl+Y") {
-        app.redo_action();
+        dispatch(app, "edit.redo");
     }
     ui.separator();
     ui.menu_button("Insert", |ui| {
@@ -947,16 +948,16 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Cut", "Ctrl+X") {
-        app.cut_selected();
+        dispatch(app, "edit.cut");
     }
     if nav.row(ui, p, has_sel, "Copy", "Ctrl+C") {
-        app.copy_selected();
+        dispatch(app, "edit.copy");
     }
     if nav.row(ui, p, has_sel, "Copy HTML / CSS Code…", "Ctrl+Shift+C") {
-        app.copy_selected_css();
+        dispatch(app, "web.copyCss");
     }
     if nav.row(ui, p, true, "Paste", "Ctrl+V") {
-        app.paste();
+        dispatch(app, "edit.paste");
     }
     if nav.row(
         ui,
@@ -968,14 +969,14 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.paste_attributes();
     }
     if nav.row(ui, p, has_sel, "Clear", "Backspace") {
-        app.delete_selected();
+        dispatch(app, "edit.delete");
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Duplicate", "Ctrl+Alt+D") {
-        app.duplicate_selected();
+        dispatch(app, "edit.duplicate");
     }
     if nav.row(ui, p, has_sel, "Clone", "Ctrl+Shift+D") {
-        app.clone_selected();
+        dispatch(app, "edit.clone");
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Crop Document to Selection", "")
@@ -1081,11 +1082,10 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.host.palette;
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
-        app.select_all();
+        dispatch(app, "edit.selectAll");
     }
     if nav.row(ui, p, has_sel, "Deselect", "Ctrl+D") {
-        app.clear_selection();
-        app.status = "Deselected".to_string();
+        dispatch(app, "edit.deselect");
     }
     if nav.row(ui, p, true, "Superselect / Next Object", "Ctrl+Right") {
         app.cycle_selection(true);
@@ -1098,7 +1098,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.select_similar();
     }
     if nav.row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
-        app.select_inverse();
+        dispatch(app, "edit.selectInverse");
     }
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
         app.feather_selection_edge();
