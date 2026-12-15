@@ -118,6 +118,20 @@ fn gradient_all_fourteen_kinds_and_opacity_stops_work_cleanly() {
 }
 
 #[test]
+fn blend_mode_groups_cover_all_thirty_fireworks_modes_uniquely() {
+    let grouped: Vec<BlendMode> = BlendMode::GROUPS
+        .iter()
+        .flat_map(|g| g.iter().copied())
+        .collect();
+    assert_eq!(grouped.len(), 30);
+    assert_eq!(grouped.as_slice(), &BlendMode::ALL);
+    let mut labels = std::collections::HashSet::new();
+    for bm in BlendMode::ALL {
+        assert!(labels.insert(bm.label()), "duplicate blend label {}", bm.label());
+    }
+}
+
+#[test]
 fn older_bitmap_documents_infer_source_dimensions_from_display_size() {
     let kind: Shape = serde_json::from_str(
         r#"{"Bitmap":{"at":[0.0,0.0],"pixels":[255,0,0,255],"size":[1.0,1.0]}}"#,

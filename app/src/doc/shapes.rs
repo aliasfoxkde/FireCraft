@@ -22,26 +22,46 @@ pub enum AutoShapeKind {
     ChamferRect,
     LShape,
     Cross,
+    Crescent,
+    Heart,
+    Cube,
+    Cylinder,
+    Frame,
+    Pinwheel,
+    Wave,
+    Thinking,
+    Clock,
+    Ruler,
 }
 
 impl AutoShapeKind {
-    pub const ALL: [AutoShapeKind; 16] = [
+    pub const ALL: [AutoShapeKind; 26] = [
         AutoShapeKind::Arrow,
         AutoShapeKind::ArrowLine,
         AutoShapeKind::BeveledRect,
         AutoShapeKind::ChamferRect,
+        AutoShapeKind::Clock,
         AutoShapeKind::ConnectorLine,
+        AutoShapeKind::Crescent,
+        AutoShapeKind::Cross,
+        AutoShapeKind::Cube,
+        AutoShapeKind::Cylinder,
         AutoShapeKind::Donut,
+        AutoShapeKind::Frame,
+        AutoShapeKind::Gear,
+        AutoShapeKind::Heart,
         AutoShapeKind::LShape,
         AutoShapeKind::MeasureTool,
         AutoShapeKind::Pie,
+        AutoShapeKind::Pinwheel,
         AutoShapeKind::RoundedRect,
+        AutoShapeKind::Ruler,
         AutoShapeKind::Polygon,
         AutoShapeKind::Spiral,
         AutoShapeKind::Star,
         AutoShapeKind::Callout,
-        AutoShapeKind::Gear,
-        AutoShapeKind::Cross,
+        AutoShapeKind::Thinking,
+        AutoShapeKind::Wave,
     ];
 
     /// Exact Fireworks CS6 Shapes flyout order (alphabetical below Rectangle/Ellipse/Polygon).
@@ -71,14 +91,24 @@ impl AutoShapeKind {
             AutoShapeKind::ArrowLine => "Arrow Line",
             AutoShapeKind::ConnectorLine => "Connector Line",
             AutoShapeKind::MeasureTool => "Measure Tool",
-            AutoShapeKind::Callout => "Talk Bubble",
-            AutoShapeKind::Pie => "Pie",
+            AutoShapeKind::Callout => "Talking Bubble",
+            AutoShapeKind::Pie => "Pie Chart",
             AutoShapeKind::Donut => "Doughnut",
             AutoShapeKind::Spiral => "Spiral",
             AutoShapeKind::Gear => "Cog / Gear",
             AutoShapeKind::ChamferRect => "Chamfer Rectangle",
             AutoShapeKind::LShape => "L-Shape",
             AutoShapeKind::Cross => "Cross",
+            AutoShapeKind::Crescent => "Crescent",
+            AutoShapeKind::Heart => "Heart",
+            AutoShapeKind::Cube => "3D Cube",
+            AutoShapeKind::Cylinder => "Cylinder",
+            AutoShapeKind::Frame => "Frame",
+            AutoShapeKind::Pinwheel => "Pinwheel",
+            AutoShapeKind::Wave => "Wave",
+            AutoShapeKind::Thinking => "Thinking Cloud",
+            AutoShapeKind::Clock => "Clock",
+            AutoShapeKind::Ruler => "Ruler",
         }
     }
 }
@@ -195,6 +225,76 @@ impl SmartShapeParams {
                 param1: 0.36,
                 param2: 0.0,
             },
+            AutoShapeKind::Crescent => Self {
+                kind,
+                center,
+                half_size: Vec2::splat(56.0),
+                param1: 0.42,
+                param2: 0.0,
+            },
+            AutoShapeKind::Heart => Self {
+                kind,
+                center,
+                half_size: Vec2::new(58.0, 54.0),
+                param1: 0.55,
+                param2: 0.0,
+            },
+            AutoShapeKind::Cube => Self {
+                kind,
+                center,
+                half_size: Vec2::splat(56.0),
+                param1: 0.28,
+                param2: 0.0,
+            },
+            AutoShapeKind::Cylinder => Self {
+                kind,
+                center,
+                half_size: Vec2::new(48.0, 58.0),
+                param1: 0.22,
+                param2: 0.0,
+            },
+            AutoShapeKind::Frame => Self {
+                kind,
+                center,
+                half_size: Vec2::new(66.0, 52.0),
+                param1: 0.24,
+                param2: 0.0,
+            },
+            AutoShapeKind::Pinwheel => Self {
+                kind,
+                center,
+                half_size: Vec2::splat(58.0),
+                param1: 0.45,
+                param2: 6.0,
+            },
+            AutoShapeKind::Wave => Self {
+                kind,
+                center,
+                half_size: Vec2::new(76.0, 28.0),
+                param1: 3.0,
+                param2: 0.75,
+            },
+            AutoShapeKind::Thinking => Self {
+                kind,
+                center,
+                half_size: Vec2::new(66.0, 44.0),
+                param1: 0.5,
+                param2: 0.0,
+            },
+            AutoShapeKind::Clock => Self {
+                kind,
+                center,
+                half_size: Vec2::splat(56.0),
+                param1: 10.0,
+                param2: 10.0,
+            },
+            AutoShapeKind::Ruler => Self {
+                kind,
+                center,
+                half_size: Vec2::new(78.0, 20.0),
+                param1: 8.0,
+                param2: 0.0,
+            },
         }
     }
 
@@ -251,6 +351,18 @@ impl SmartShapeParams {
             AutoShapeKind::LShape => {
                 let arm = (hs.x * 2.0) * self.param1.clamp(0.15, 0.80);
                 Vec2::new(c.x - hs.x + arm, c.y + hs.y - arm)
+            }
+            AutoShapeKind::Crescent
+            | AutoShapeKind::Heart
+            | AutoShapeKind::Cube
+            | AutoShapeKind::Cylinder
+            | AutoShapeKind::Frame
+            | AutoShapeKind::Pinwheel
+            | AutoShapeKind::Wave
+            | AutoShapeKind::Thinking
+            | AutoShapeKind::Clock
+            | AutoShapeKind::Ruler => {
+                c + Vec2::new(hs.x * self.param1.clamp(0.15, 0.85), 0.0)
             }
         }
     }
@@ -332,6 +444,20 @@ impl SmartShapeParams {
                 let arm_px = (doc_pos.x - (c.x - hs.x)).clamp(8.0, hs.x * 1.6);
                 self.param1 = (arm_px / (hs.x * 2.0).max(1.0)).clamp(0.15, 0.80);
                 format!("L-Shape Thickness: {:.0}%", self.param1 * 100.0)
+            }
+            AutoShapeKind::Crescent
+            | AutoShapeKind::Heart
+            | AutoShapeKind::Cube
+            | AutoShapeKind::Cylinder
+            | AutoShapeKind::Frame
+            | AutoShapeKind::Pinwheel
+            | AutoShapeKind::Wave
+            | AutoShapeKind::Thinking
+            | AutoShapeKind::Clock
+            | AutoShapeKind::Ruler => {
+                let ratio = ((doc_pos.x - c.x).abs() / hs.x.max(1.0)).clamp(0.15, 0.85);
+                self.param1 = ratio;
+                format!("{}: {:.0}%", self.kind.label(), ratio * 100.0)
             }
         }
     }
@@ -537,6 +663,189 @@ impl SmartShapeParams {
                         Vec2::new(rx, c.y - tick),
                         Vec2::new(rx, c.y + tick),
                     ],
+                    closed: false,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Crescent => {
+                let steps = 28usize;
+                let offset = hs.x * self.param1.clamp(0.18, 0.78);
+                let mut pts = Vec::with_capacity(steps * 2);
+                for i in 0..=steps {
+                    let a = -std::f32::consts::FRAC_PI_2
+                        + (i as f32 / steps as f32) * std::f32::consts::PI;
+                    pts.push(c + Vec2::new(a.cos() * hs.x, a.sin() * hs.y));
+                }
+                for i in (0..=steps).rev() {
+                    let a = -std::f32::consts::FRAC_PI_2
+                        + (i as f32 / steps as f32) * std::f32::consts::PI;
+                    pts.push(
+                        c + Vec2::new(a.cos() * (hs.x - offset) + offset * 0.65, a.sin() * hs.y),
+                    );
+                }
+                Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Heart => {
+                let steps = 40usize;
+                let mut pts = Vec::with_capacity(steps);
+                for i in 0..steps {
+                    let t = (i as f32 / steps as f32) * std::f32::consts::TAU;
+                    let x = 16.0 * t.sin().powi(3) / 16.0;
+                    let y = -(13.0 * t.cos()
+                        - 5.0 * (2.0 * t).cos()
+                        - 2.0 * (3.0 * t).cos()
+                        - (4.0 * t).cos())
+                        / 16.0;
+                    pts.push(c + Vec2::new(x * hs.x, y * hs.y));
+                }
+                Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Cube => {
+                let d = hs.x * self.param1.clamp(0.15, 0.45);
+                let lo = c - hs + Vec2::new(0.0, d);
+                let hi = c + hs - Vec2::new(d, 0.0);
+                Shape::Path {
+                    points: vec![
+                        lo,
+                        Vec2::new(lo.x + d, lo.y - d),
+                        Vec2::new(hi.x + d, lo.y - d),
+                        Vec2::new(hi.x + d, hi.y - d),
+                        hi,
+                        Vec2::new(lo.x, hi.y),
+                        lo,
+                        Vec2::new(hi.x, lo.y),
+                        Vec2::new(hi.x + d, lo.y - d),
+                        Vec2::new(hi.x, lo.y),
+                        hi,
+                    ],
+                    closed: false,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Cylinder => {
+                let cap = (hs.y * self.param1.clamp(0.12, 0.35)).max(8.0);
+                let steps = 20usize;
+                let mut pts = Vec::with_capacity(steps * 2 + 4);
+                for i in 0..=steps {
+                    let a = std::f32::consts::PI + (i as f32 / steps as f32) * std::f32::consts::PI;
+                    pts.push(Vec2::new(c.x + a.cos() * hs.x, c.y - hs.y + cap + a.sin() * cap));
+                }
+                for i in 0..=steps {
+                    let a = (i as f32 / steps as f32) * std::f32::consts::PI;
+                    pts.push(Vec2::new(c.x + a.cos() * hs.x, c.y + hs.y - cap + a.sin() * cap));
+                }
+                Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Frame => {
+                let t = hs.x.min(hs.y) * self.param1.clamp(0.12, 0.45);
+                let lo = c - hs;
+                let hi = c + hs;
+                Shape::Path {
+                    points: vec![
+                        lo,
+                        Vec2::new(hi.x, lo.y),
+                        hi,
+                        Vec2::new(lo.x, hi.y),
+                        lo,
+                        Vec2::new(lo.x + t, lo.y + t),
+                        Vec2::new(lo.x + t, hi.y - t),
+                        Vec2::new(hi.x - t, hi.y - t),
+                        Vec2::new(hi.x - t, lo.y + t),
+                        Vec2::new(lo.x + t, lo.y + t),
+                    ],
+                    closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Pinwheel => {
+                let blades = (self.param2.round() as usize).clamp(4, 12);
+                let mut pts = Vec::with_capacity(blades * 3);
+                for i in 0..blades {
+                    let a0 = (i as f32 / blades as f32) * std::f32::consts::TAU;
+                    let a1 = a0 + std::f32::consts::TAU / (blades as f32 * 2.0);
+                    pts.push(c);
+                    pts.push(c + Vec2::new(a0.cos() * hs.x, a0.sin() * hs.y));
+                    pts.push(c + Vec2::new(a1.cos() * hs.x * 0.55, a1.sin() * hs.y * 0.55));
+                }
+                Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Wave => {
+                let cycles = self.param1.clamp(1.0, 6.0);
+                let steps = 48usize;
+                let mut pts = Vec::with_capacity(steps);
+                for i in 0..steps {
+                    let frac = i as f32 / (steps - 1) as f32;
+                    let x = c.x - hs.x + frac * hs.x * 2.0;
+                    let y = c.y + (frac * cycles * std::f32::consts::TAU).sin() * hs.y;
+                    pts.push(Vec2::new(x, y));
+                }
+                Shape::Path {
+                    points: pts,
+                    closed: false,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Thinking => {
+                let puffs = 10usize;
+                let mut pts = Vec::with_capacity(puffs * 4);
+                for i in 0..(puffs * 4) {
+                    let t = (i as f32 / (puffs * 4) as f32) * std::f32::consts::TAU;
+                    let bump = 1.0 + 0.14 * (t * puffs as f32).cos().abs();
+                    pts.push(c + Vec2::new(t.cos() * hs.x * bump, t.sin() * hs.y * bump));
+                }
+                Shape::Path {
+                    points: pts,
+                    closed: true,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Clock => {
+                let steps = 32usize;
+                let mut pts = Vec::with_capacity(steps + 4);
+                for i in 0..=steps {
+                    let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
+                    pts.push(c + Vec2::new(a.cos() * hs.x, a.sin() * hs.y));
+                }
+                pts.push(c);
+                pts.push(c + Vec2::new(0.0, -hs.y * 0.65));
+                pts.push(c);
+                pts.push(c + Vec2::new(hs.x * 0.48, 0.0));
+                Shape::Path {
+                    points: pts,
+                    closed: false,
+                    handles: vec![],
+                }
+            }
+            AutoShapeKind::Ruler => {
+                let lo = c - hs;
+                let hi = c + hs;
+                let ticks = 8usize;
+                let mut pts = vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y), lo];
+                for i in 1..ticks {
+                    let tx = lo.x + (hi.x - lo.x) * (i as f32 / ticks as f32);
+                    let th = if i % 2 == 0 { hs.y * 0.8 } else { hs.y * 0.45 };
+                    pts.push(Vec2::new(tx, lo.y));
+                    pts.push(Vec2::new(tx, lo.y + th));
+                    pts.push(Vec2::new(tx, lo.y));
+                }
+                Shape::Path {
+                    points: pts,
                     closed: false,
                     handles: vec![],
                 }

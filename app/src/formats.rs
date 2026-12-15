@@ -1059,43 +1059,208 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
     img
 }
 
+fn rgb_lum(c: [f32; 3]) -> f32 {
+    0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+}
+
+fn rgb_sat(c: [f32; 3]) -> f32 {
+    c[0].max(c[1]).max(c[2]) - c[0].min(c[1]).min(c[2])
+}
+
+fn clip_color(mut c: [f32; 3]) -> [f32; 3] {
+    let l = rgb_lum(c);
+    let n = c[0].min(c[1]).min(c[2]);
+    let x = c[0].max(c[1]).max(c[2]);
+    if n < 0.0 {
+        let denom = (l - n).max(1e-6);
+        for ch in &mut c {
+            *ch = l + ((*ch - l) * l) / denom;
+        }
+    }
+    if x > 1.0 {
+        let denom = (x - l).max(1e-6);
+        for ch in &mut c {
+            *ch = l + ((*ch - l) * (1.0 - l)) / denom;
+        }
+    }
+    [c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0), c[2].clamp(0.0, 1.0)]
+}
+
+fn set_lum(c: [f32; 3], l: f32) -> [f32; 3] {
+    let d = l - rgb_lum(c);
+    clip_color([c[0] + d, c[1] + d, c[2] + d])
+}
+
+fn set_sat(c: [f32; 3], s: f32) -> [f32; 3] {
+    let mut idx = [0usize, 1, 2];
+    idx.sort_by(|&a, &b| c[a].total_cmp(&c[b]));
+    let (min_i, mid_i, max_i) = (idx[0], idx[1], idx[2]);
+    let mut out = [0.0; 3];
+    if c[max_i] > c[min_i] {
+        out[mid_i] = ((c[mid_i] - c[min_i]) * s) / (c[max_i] - c[min_i]);
+        out[max_i] = s;
+    }
+    out
+}
+
+fn blend_channel(d: f32, s: f32, mode: crate::doc::BlendMode) -> f32 {
+    use crate::doc::BlendMode;
+    match mode {
+        BlendMode::Normal | BlendMode::Dissolve => s,
+        BlendMode::Average => (d + s) * 0.5,
+        BlendMode::Darken => d.min(s),
+        BlendMode::Multiply => d * s,
+        BlendMode::ColorBurn => {
+            if s <= 1e-5 {
+                0.0
+            } else {
+                (1.0 - (1.0 - d) / s).clamp(0.0, 1.0)
+            }
+        }
+        BlendMode::InverseColorBurn => {
+            if d <= 1e-5 {
+                0.0
+            } else {
+                (1.0 - (1.0 - s) / d).clamp(0.0, 1.0)
+            }
+        }
+        BlendMode::SoftBurn => {
+            if d + s < 1.0 {
+                if s >= 1.0 - 1e-5 {
+                    1.0
+                } else {
+                    (0.5 * d / (1.0 - s)).clamp(0.0, 1.0)
+                }
+            } else if d <= 1e-5 {
+                0.0
+            } else {
+                (1.0 - 0.5 * (1.0 - s) / d).clamp(0.0, 1.0)
+            }
+        }
+        BlendMode::LinearBurn => (d + s - 1.0).clamp(0.0, 1.0),
+        BlendMode::Lighten => d.max(s),
+        BlendMode::Screen => 1.0 - (1.0 - d) * (1.0 - s),
+        BlendMode::ColorDodge => {
+            if s >= 1.0 - 1e-5 {
+                1.0
+            } else {
+                (d / (1.0 - s)).clamp(0.0, 1.0)
+            }
+        }
+        BlendMode::InverseColorDodge => {
+            if d >= 1.0 - 1e-5 {
+                1.0
+            } else {
+                (s / (1.0 - d)).clamp(0.0, 1.0)
+            }
+        }
+        BlendMode::SoftDodge => {
+            if d + s < 1.0 {
+                if d >= 1.0 - 1e-5 {
+                    1.0
+                } else {
+                    (0.5 * s / (1.0 - d)).clamp(0.0, 1.0)
+                }
+            } else if s <= 1e-5 {
+                0.0
+            } else {
+                (1.0 - 0.5 * (1.0 - d) / s).clamp(0.0, 1.0)
+            }
+        }
+        BlendMode::LinearDodge => (d + s).clamp(0.0, 1.0),
+        BlendMode::Overlay => {
+            if d < 0.5 {
+                2.0 * d * s
+            } else {
+                1.0 - 2.0 * (1.0 - d) * (1.0 - s)
+            }
+        }
+        BlendMode::SoftLight => (1.0 - 2.0 * s) * d * d + 2.0 * s * d,
+        BlendMode::FuzzyLight => {
+            if s < 0.5 {
+                (d + 2.0 * s - 1.0).clamp(0.0, 1.0) * 0.5 + d * 0.5
+            } else {
+                (d + 2.0 * (s - 0.5)).clamp(0.0, 1.0) * 0.5 + d * 0.5
+            }
+        }
+        BlendMode::HardLight => {
+            if s < 0.5 {
+                2.0 * d * s
+            } else {
+                1.0 - 2.0 * (1.0 - d) * (1.0 - s)
+            }
+        }
+        BlendMode::VividLight => {
+            if s < 0.5 {
+                blend_channel(d, (2.0 * s).clamp(0.0, 1.0), BlendMode::ColorBurn)
+            } else {
+                blend_channel(d, (2.0 * (s - 0.5)).clamp(0.0, 1.0), BlendMode::ColorDodge)
+            }
+        }
+        BlendMode::LinearLight => (d + 2.0 * s - 1.0).clamp(0.0, 1.0),
+        BlendMode::PinLight => {
+            if s < 0.5 {
+                d.min(2.0 * s)
+            } else {
+                d.max(2.0 * (s - 0.5))
+            }
+        }
+        BlendMode::HardMix => {
+            if d + s >= 1.0 {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        BlendMode::Difference => (d - s).abs(),
+        BlendMode::Exclusion => d + s - 2.0 * d * s,
+        BlendMode::Negation => 1.0 - (1.0 - d - s).abs(),
+        BlendMode::Hue | BlendMode::Saturation | BlendMode::Color | BlendMode::Luminosity => s,
+    }
+}
+
 fn blend_with_mode(
     dst: image::Rgba<u8>,
     src: image::Rgba<u8>,
     mode: crate::doc::BlendMode,
 ) -> image::Rgba<u8> {
+    use crate::doc::BlendMode;
     let sa = src[3] as f32 / 255.0;
     let da = dst[3] as f32 / 255.0;
     let out_a = sa + da * (1.0 - sa);
     if out_a <= 0.0 {
         return image::Rgba([0, 0, 0, 0]);
     }
-    let ch = |dc: u8, sc: u8| -> u8 {
-        let d = dc as f32 / 255.0;
-        let s = sc as f32 / 255.0;
-        let b = match mode {
-            crate::doc::BlendMode::Normal => s,
-            crate::doc::BlendMode::Multiply => d * s,
-            crate::doc::BlendMode::Screen => 1.0 - (1.0 - d) * (1.0 - s),
-            crate::doc::BlendMode::Overlay => {
-                if d < 0.5 {
-                    2.0 * d * s
-                } else {
-                    1.0 - 2.0 * (1.0 - d) * (1.0 - s)
-                }
-            }
-            crate::doc::BlendMode::Darken => d.min(s),
-            crate::doc::BlendMode::Lighten => d.max(s),
-            crate::doc::BlendMode::Difference => (d - s).abs(),
-        };
-        let blended = (1.0 - da) * s + da * b;
-        let comp = ((sa * blended + da * (1.0 - sa) * d) / out_a).clamp(0.0, 1.0);
+    let d_rgb = [
+        dst[0] as f32 / 255.0,
+        dst[1] as f32 / 255.0,
+        dst[2] as f32 / 255.0,
+    ];
+    let s_rgb = [
+        src[0] as f32 / 255.0,
+        src[1] as f32 / 255.0,
+        src[2] as f32 / 255.0,
+    ];
+    let b_rgb = match mode {
+        BlendMode::Hue => set_lum(set_sat(s_rgb, rgb_sat(d_rgb)), rgb_lum(d_rgb)),
+        BlendMode::Saturation => set_lum(set_sat(d_rgb, rgb_sat(s_rgb)), rgb_lum(d_rgb)),
+        BlendMode::Color => set_lum(s_rgb, rgb_lum(d_rgb)),
+        BlendMode::Luminosity => set_lum(d_rgb, rgb_lum(s_rgb)),
+        _ => [
+            blend_channel(d_rgb[0], s_rgb[0], mode),
+            blend_channel(d_rgb[1], s_rgb[1], mode),
+            blend_channel(d_rgb[2], s_rgb[2], mode),
+        ],
+    };
+    let compose = |i: usize| -> u8 {
+        let blended = (1.0 - da) * s_rgb[i] + da * b_rgb[i];
+        let comp = ((sa * blended + da * (1.0 - sa) * d_rgb[i]) / out_a).clamp(0.0, 1.0);
         (comp * 255.0).round() as u8
     };
     image::Rgba([
-        ch(dst[0], src[0]),
-        ch(dst[1], src[1]),
-        ch(dst[2], src[2]),
+        compose(0),
+        compose(1),
+        compose(2),
         (out_a * 255.0).round().clamp(0.0, 255.0) as u8,
     ])
 }

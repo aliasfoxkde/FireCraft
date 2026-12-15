@@ -482,30 +482,74 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         let mut pos_changed = false;
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
-                            let lock_btn = ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(if app.prop_aspect_lock {
-                                            "🔒"
-                                        } else {
-                                            "🔓"
-                                        })
-                                        .small(),
-                                    )
-                                    .selected(app.prop_aspect_lock)
-                                    .min_size(Vec2::new(18.0, 38.0)),
-                                )
-                                .on_hover_text("Constrain Width/Height aspect ratio");
-                            if lock_btn.clicked() {
+                            // Fireworks CS6 crisp aspect-ratio bracket + lock toggle (no emoji)
+                            let (lock_r, lock_btn) = ui.allocate_exact_size(
+                                Vec2::new(16.0, 38.0),
+                                Sense::click(),
+                            );
+                            let lp = ui.painter();
+                            let br_col = if app.prop_aspect_lock {
+                                p.accent
+                            } else if lock_btn.hovered() {
+                                p.text
+                            } else {
+                                p.text_dim
+                            };
+                            let lx = lock_r.center().x;
+                            // Top bracket arm to W, bottom bracket arm to H
+                            lp.line_segment(
+                                [
+                                    egui::pos2(lock_r.right() - 1.0, lock_r.top() + 8.0),
+                                    egui::pos2(lx, lock_r.top() + 8.0),
+                                ],
+                                Stroke::new(1.1, br_col),
+                            );
+                            lp.line_segment(
+                                [
+                                    egui::pos2(lx, lock_r.top() + 8.0),
+                                    egui::pos2(lx, lock_r.bottom() - 8.0),
+                                ],
+                                Stroke::new(1.1, br_col),
+                            );
+                            lp.line_segment(
+                                [
+                                    egui::pos2(lx, lock_r.bottom() - 8.0),
+                                    egui::pos2(lock_r.right() - 1.0, lock_r.bottom() - 8.0),
+                                ],
+                                Stroke::new(1.1, br_col),
+                            );
+                            let knot = egui::Rect::from_center_size(
+                                lock_r.center(),
+                                Vec2::splat(7.0),
+                            );
+                            lp.rect_filled(
+                                knot,
+                                1.5,
+                                if app.prop_aspect_lock { p.accent } else { p.well },
+                            );
+                            lp.rect_stroke(
+                                knot,
+                                1.5,
+                                Stroke::new(1.0, br_col),
+                                egui::StrokeKind::Inside,
+                            );
+                            if lock_btn
+                                .on_hover_text(if app.prop_aspect_lock {
+                                    "Aspect ratio locked (click to unlock)"
+                                } else {
+                                    "Constrain Width/Height aspect ratio"
+                                })
+                                .clicked()
+                            {
                                 app.prop_aspect_lock = !app.prop_aspect_lock;
                             }
                             Grid::new("prop_wh_xy_grid")
                                 .num_columns(4)
-                                .spacing([4.0, 3.0])
+                                .spacing([3.0, 3.0])
                                 .show(ui, |ui| {
                                     ui.label(RichText::new("W:").small().color(p.text_dim));
                                     let w_resp = ui.add_sized(
-                                        [48.0, 18.0],
+                                        [44.0, 18.0],
                                         egui::DragValue::new(&mut w)
                                             .speed(1.0)
                                             .range(1.0..=16384.0),
@@ -516,7 +560,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     w_changed = w_resp.changed();
                                     ui.label(RichText::new("X:").small().color(p.text_dim));
                                     let x_resp = ui.add_sized(
-                                        [48.0, 18.0],
+                                        [44.0, 18.0],
                                         egui::DragValue::new(&mut x).speed(1.0),
                                     );
                                     if x_resp.drag_started() || x_resp.gained_focus() {
@@ -527,7 +571,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                                     ui.label(RichText::new("H:").small().color(p.text_dim));
                                     let h_resp = ui.add_sized(
-                                        [48.0, 18.0],
+                                        [44.0, 18.0],
                                         egui::DragValue::new(&mut h)
                                             .speed(1.0)
                                             .range(1.0..=16384.0),
@@ -538,7 +582,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     h_changed = h_resp.changed();
                                     ui.label(RichText::new("Y:").small().color(p.text_dim));
                                     let y_resp = ui.add_sized(
-                                        [48.0, 18.0],
+                                        [44.0, 18.0],
                                         egui::DragValue::new(&mut y).speed(1.0),
                                     );
                                     if y_resp.drag_started() || y_resp.gained_focus() {
@@ -1009,10 +1053,19 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
                     if !is_bitmap_or_slice {
-                        // Row 1: Stroke swatch + Width + Stroke Category/Style
+                        // Row 1: Fireworks CS6 Pencil icon + Stroke swatch + Width + Stroke Category/Style
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                            ui.label(RichText::new("Stroke:").small().color(p.text_dim));
+                            let (stroke_ic_r, stroke_ic_resp) =
+                                ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                            icons::draw(
+                                ui.painter(),
+                                stroke_ic_r.shrink(1.0),
+                                icons::Icon::Pencil,
+                                p.text_dim,
+                                1.1,
+                            );
+                            stroke_ic_resp.on_hover_text("Stroke Color");
                             let mut sc = obj.stroke.unwrap_or(app.stroke);
                             let mut has_stroke = obj.stroke.is_some();
                             if cs6_color_button(
@@ -1273,7 +1326,17 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                 }
                                 crate::doc::AutoShapeKind::Arrow
                                 | crate::doc::AutoShapeKind::Cross
-                                | crate::doc::AutoShapeKind::LShape => {
+                                | crate::doc::AutoShapeKind::LShape
+                                | crate::doc::AutoShapeKind::Crescent
+                                | crate::doc::AutoShapeKind::Heart
+                                | crate::doc::AutoShapeKind::Cube
+                                | crate::doc::AutoShapeKind::Cylinder
+                                | crate::doc::AutoShapeKind::Frame
+                                | crate::doc::AutoShapeKind::Pinwheel
+                                | crate::doc::AutoShapeKind::Wave
+                                | crate::doc::AutoShapeKind::Thinking
+                                | crate::doc::AutoShapeKind::Clock
+                                | crate::doc::AutoShapeKind::Ruler => {
                                     ui.label(RichText::new("Ratio:").small().color(p.text_dim));
                                     changed |= ui
                                         .add(egui::Slider::new(&mut smart.param1, 0.15..=0.85))
@@ -1747,18 +1810,35 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                 // ── Column 4: CS6 Opacity + Blend Mode (top) & Recessed Live Filters Box (bottom) ──
                 ui.vertical(|ui| {
-                    ui.set_min_width(236.0);
-                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+                    const COL4_W: f32 = 236.0;
+                    ui.set_min_width(COL4_W);
+                    ui.set_max_width(COL4_W);
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                     ui.horizontal(|ui| {
+                        ui.set_min_width(COL4_W);
+                        ui.set_max_width(COL4_W);
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                        ui.label(RichText::new("Opacity:").small().color(p.text_dim));
-                        let mut op = obj.opacity * 100.0;
-                        let op_resp = ui.add(
-                            egui::DragValue::new(&mut op)
-                                .speed(1.0)
-                                .range(0.0..=100.0)
-                                .suffix("%"),
+                        // Fireworks CS6 checkerboard opacity icon
+                        let (op_ic_r, op_ic_resp) =
+                            ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                        paint_checkerboard(ui.painter(), op_ic_r.shrink(1.0), 3.5);
+                        ui.painter().rect_stroke(
+                            op_ic_r,
+                            1.5,
+                            Stroke::new(1.0, p.stroke),
+                            egui::StrokeKind::Inside,
                         );
+                        op_ic_resp.on_hover_text("Object Opacity");
+                        let mut op = obj.opacity * 100.0;
+                        let op_resp = ui
+                            .add_sized(
+                                Vec2::new(48.0, 18.0),
+                                egui::DragValue::new(&mut op)
+                                    .speed(1.0)
+                                    .range(0.0..=100.0)
+                                    .suffix("%"),
+                            )
+                            .on_hover_text("Object Opacity (0%–100%)");
                         if op_resp.drag_started() || op_resp.gained_focus() {
                             app.push_undo("Edit Opacity");
                         }
@@ -1767,22 +1847,33 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                         if !matches!(obj.kind, Shape::Slice { .. }) {
                             egui::ComboBox::from_id_salt("prop_blend_mode")
-                                .width(92.0)
+                                .width(158.0)
+                                .height(320.0)
                                 .selected_text(obj.blend_mode.label())
                                 .show_ui(ui, |ui| {
-                                    for mode in BlendMode::ALL {
-                                        if ui
-                                            .selectable_label(obj.blend_mode == mode, mode.label())
-                                            .clicked()
-                                        {
-                                            app.set_selected_blend_mode(mode);
+                                    ui.set_min_width(156.0);
+                                    for (gi, group) in BlendMode::GROUPS.iter().enumerate() {
+                                        if gi > 0 {
+                                            ui.separator();
+                                        }
+                                        for &mode in *group {
+                                            if ui
+                                                .selectable_label(
+                                                    obj.blend_mode == mode,
+                                                    mode.label(),
+                                                )
+                                                .clicked()
+                                            {
+                                                app.set_selected_blend_mode(mode);
+                                            }
                                         }
                                     }
                                 });
                         }
                     });
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Filters:").small().strong());
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                        ui.label(RichText::new("Filters:").small().strong().color(p.text));
                         ui.menu_button(" + ", |ui| {
                             if ui.button("Drop Shadow").clicked() {
                                 app.add_live_effect(LiveEffect::DropShadow {

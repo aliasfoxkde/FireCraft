@@ -422,19 +422,26 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("layer_blend_combo")
                         .width(96.0)
+                        .height(320.0)
                         .selected_text(cur_blend.label())
                         .show_ui(ui, |ui| {
-                            for bm in BlendMode::ALL {
-                                if ui.selectable_label(cur_blend == bm, bm.label()).clicked() {
-                                    app.push_undo("Layer Blend Mode");
-                                    let sel_layer = app.selected_layer;
-                                    if let Some(l) =
-                                        app.doc_mut().page_mut().layers.get_mut(sel_layer)
-                                    {
-                                        l.blend_mode = bm;
+                            ui.set_min_width(148.0);
+                            for (gi, group) in BlendMode::GROUPS.iter().enumerate() {
+                                if gi > 0 {
+                                    ui.separator();
+                                }
+                                for &bm in *group {
+                                    if ui.selectable_label(cur_blend == bm, bm.label()).clicked() {
+                                        app.push_undo("Layer Blend Mode");
+                                        let sel_layer = app.selected_layer;
+                                        if let Some(l) =
+                                            app.doc_mut().page_mut().layers.get_mut(sel_layer)
+                                        {
+                                            l.blend_mode = bm;
+                                        }
+                                        app.doc_mut().page_mut().sync_state();
+                                        app.doc_mut().dirty = true;
                                     }
-                                    app.doc_mut().page_mut().sync_state();
-                                    app.doc_mut().dirty = true;
                                 }
                             }
                         });
@@ -487,10 +494,17 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             });
             let layers = app.doc().page().layers.clone();
             let mut pending_layer_delete: Option<usize> = None;
-            egui::ScrollArea::vertical()
-                .id_salt("layers_tab_scroll")
-                .max_height((ui.available_height() - 56.0).max(110.0))
+            egui::Frame::new()
+                .fill(p.well)
+                .stroke(Stroke::new(1.0, p.stroke))
+                .corner_radius(2.0)
+                .inner_margin(egui::Margin::same(2))
                 .show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("layers_tab_scroll")
+                        .max_height((ui.available_height() - 56.0).max(110.0))
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
                     for (li, layer) in layers.iter().enumerate().rev() {
                         let depth = crate::doc::layer_depth(&layers, li);
                         if layer_hidden_by_collapsed_group(ui, &layers, li) {
@@ -500,10 +514,10 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                         let mut layer_drag_started = false;
                         let row_fill = if app.selected_layer == li {
                             p.selection.gamma_multiply(0.32)
-                        } else if li % 2 == 0 {
-                            p.well
+                        } else if layer.is_web_layer {
+                            p.panel_alt.gamma_multiply(0.75)
                         } else {
-                            Color32::TRANSPARENT
+                            p.panel.gamma_multiply(0.55)
                         };
                         let layer_row = egui::Frame::new()
                             .fill(row_fill)
@@ -621,22 +635,29 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                             1.0,
                                         );
                                     } else {
-                                        // CS6 shows a content thumbnail; use the topmost
-                                        // visible object's color as a cheap preview.
-                                        let thumb = icon_r.shrink(1.0);
-                                        let col = layer
-                                            .objects
-                                            .iter()
-                                            .rev()
-                                            .find(|o| o.visible)
-                                            .and_then(|o| o.fill.or(o.stroke))
-                                            .unwrap_or(p.panel_alt);
-                                        ui.painter().rect_filled(thumb, 0.0, col);
-                                        ui.painter().rect_stroke(
-                                            thumb,
-                                            0.0,
-                                            Stroke::new(0.8, p.stroke),
-                                            egui::StrokeKind::Middle,
+                                        // Fireworks CS6 folder icon for standard layers
+                                        let fp = ui.painter();
+                                        let fr = icon_r.shrink(0.5);
+                                        let tab_r = egui::Rect::from_min_max(
+                                            pos2(fr.left(), fr.top() + 1.0),
+                                            pos2(fr.left() + fr.width() * 0.48, fr.top() + 4.5),
+                                        );
+                                        let body_r = egui::Rect::from_min_max(
+                                            pos2(fr.left(), fr.top() + 3.5),
+                                            pos2(fr.right(), fr.bottom() - 1.0),
+                                        );
+                                        let folder_fill = if app.selected_layer == li {
+                                            p.accent.gamma_multiply(0.85)
+                                        } else {
+                                            p.panel_alt
+                                        };
+                                        fp.rect_filled(tab_r, 1.0, folder_fill);
+                                        fp.rect_filled(body_r, 1.0, folder_fill);
+                                        fp.rect_stroke(
+                                            body_r,
+                                            1.0,
+                                            Stroke::new(0.9, p.text_dim),
+                                            egui::StrokeKind::Inside,
                                         );
                                     }
 
@@ -664,10 +685,22 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     }
                                 });
                             });
-                        // Pointer drag-to-reorder: dragging the name cell picks the row
-                        // up, the row under the pointer shows a drop indicator, and the
-                        // move is committed on release.
+                        // Subtle CS6 horizontal hairline divider & right-edge target circle (◎ / ○)
                         let row_rect = layer_row.response.rect;
+                        let tc = pos2(row_rect.right() - 10.0, row_rect.center().y);
+                        let is_active = app.selected_layer == li;
+                        ui.painter().circle_stroke(
+                            tc,
+                            4.5,
+                            Stroke::new(1.1, if is_active { p.accent } else { p.text_dim }),
+                        );
+                        if is_active {
+                            ui.painter().circle_filled(tc, 2.2, p.accent);
+                        }
+                        ui.painter().line_segment(
+                            [row_rect.left_bottom(), row_rect.right_bottom()],
+                            Stroke::new(0.6, p.stroke.gamma_multiply(0.65)),
+                        );
                         if app.selected_layer == li {
                             ui.painter().rect_filled(
                                 egui::Rect::from_min_size(
@@ -845,16 +878,40 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                 Vec2::new(LAYERS_ICON_W, LAYERS_ICON_W),
                                                 Sense::hover(),
                                             );
-                                            let sw_col = obj
-                                                .fill
-                                                .or(obj.stroke)
-                                                .unwrap_or(Color32::from_rgb(70, 185, 95));
-                                            ui.painter().rect_filled(sw_r, 0.0, sw_col);
-                                            ui.painter().rect_stroke(
+                                            // Fireworks CS6 mini checkerboard thumbnail + object color preview
+                                            let sp = ui.painter();
+                                            let half = sw_r.width() * 0.5;
+                                            for rr in 0..2 {
+                                                for cc in 0..2 {
+                                                    let tr = egui::Rect::from_min_size(
+                                                        pos2(
+                                                            sw_r.left() + cc as f32 * half,
+                                                            sw_r.top() + rr as f32 * half,
+                                                        ),
+                                                        Vec2::splat(half),
+                                                    );
+                                                    sp.rect_filled(
+                                                        tr,
+                                                        0.0,
+                                                        if (rr + cc) % 2 == 0 {
+                                                            Color32::from_gray(200)
+                                                        } else {
+                                                            Color32::from_gray(145)
+                                                        },
+                                                    );
+                                                }
+                                            }
+                                            if let Some(col) = obj.fill.or(obj.stroke) {
+                                                sp.rect_filled(sw_r.shrink(2.0), 1.0, col);
+                                            }
+                                            sp.rect_stroke(
                                                 sw_r,
-                                                0.0,
-                                                Stroke::new(0.8, p.stroke),
-                                                egui::StrokeKind::Middle,
+                                                1.0,
+                                                Stroke::new(
+                                                    if is_sel { 1.2 } else { 0.8 },
+                                                    if is_sel { p.accent } else { p.stroke },
+                                                ),
+                                                egui::StrokeKind::Inside,
                                             );
 
                                             let is_sel =
@@ -936,6 +993,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             }
                         }
                     }
+                        });
                 });
             if let Some(li) = pending_layer_delete {
                 app.delete_layer_at(li);

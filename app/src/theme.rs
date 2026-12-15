@@ -78,8 +78,8 @@ pub const DARK: Palette = Palette {
     slice_overlay: Color32::from_rgba_premultiplied(0, 70, 36, 85),
     hotspot_overlay: Color32::from_rgba_premultiplied(0, 60, 85, 85),
     guide: Color32::from_rgb(0, 235, 255),
-    banner: Color32::from_rgb(56, 50, 22),
-    banner_text: Color32::from_rgb(248, 202, 24),
+    banner: Color32::from_rgb(0x4a, 0x1e, 0x0a),
+    banner_text: Color32::from_rgb(0xfb, 0x92, 0x3c),
     welcome: Color32::from_rgb(0x25, 0x25, 0x28),
 };
 
@@ -102,8 +102,8 @@ pub const LIGHT: Palette = Palette {
     slice_overlay: Color32::from_rgba_premultiplied(0, 65, 32, 85),
     hotspot_overlay: Color32::from_rgba_premultiplied(0, 55, 78, 85),
     guide: Color32::from_rgb(0, 210, 230),
-    banner: Color32::from_rgb(58, 52, 22),
-    banner_text: Color32::from_rgb(245, 196, 0),
+    banner: Color32::from_rgb(0x4a, 0x1e, 0x0a),
+    banner_text: Color32::from_rgb(0xf9, 0x73, 0x16),
     welcome: Color32::from_rgb(0xf6, 0xf6, 0xf9),
 };
 
