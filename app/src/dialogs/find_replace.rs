@@ -25,38 +25,38 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
                 ui.label(RichText::new("Search for").strong());
                 egui::ComboBox::from_id_salt("find_replace_mode")
                     .width(190.0)
-                    .selected_text(app.find_replace_mode.label())
+                    .selected_text(app.find_replace.mode.label())
                     .show_ui(ui, |ui| {
                         for mode in FindReplaceMode::ALL {
                             if ui
-                                .selectable_label(app.find_replace_mode == mode, mode.label())
+                                .selectable_label(app.find_replace.mode == mode, mode.label())
                                 .clicked()
                             {
-                                app.find_replace_mode = mode;
+                                app.find_replace.mode = mode;
                             }
                         }
                     });
-                if app.find_replace_mode == FindReplaceMode::Text {
-                    ui.checkbox(&mut app.find_case_sensitive, "Match case");
+                if app.find_replace.mode == FindReplaceMode::Text {
+                    ui.checkbox(&mut app.find_replace.case_sensitive, "Match case");
                 }
             });
             ui.add_space(4.0);
 
-            if app.find_replace_mode == FindReplaceMode::Text {
+            if app.find_replace.mode == FindReplaceMode::Text {
                 egui::Grid::new("find_replace_text_grid")
                     .num_columns(2)
                     .spacing([10.0, 7.0])
                     .show(ui, |ui| {
                         ui.label("Find:");
                         ui.add(
-                            egui::TextEdit::singleline(&mut app.find_query)
+                            egui::TextEdit::singleline(&mut app.find_replace.query)
                                 .desired_width(360.0)
                                 .hint_text("Text or object name"),
                         );
                         ui.end_row();
                         ui.label("Replace with:");
                         ui.add(
-                            egui::TextEdit::singleline(&mut app.replace_query)
+                            egui::TextEdit::singleline(&mut app.find_replace.replace)
                                 .desired_width(360.0)
                                 .hint_text("Replacement text"),
                         );
@@ -69,42 +69,42 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
                     .show(ui, |ui| {
                         ui.label("Find color:");
                         ui.horizontal(|ui| {
-                            ui.color_edit_button_srgba(&mut app.find_color)
+                            ui.color_edit_button_srgba(&mut app.find_replace.find_color)
                                 .on_hover_text("Choose the exact color to find");
                             ui.label(
-                                RichText::new(crate::colors::hex_of(app.find_color))
+                                RichText::new(crate::colors::hex_of(app.find_replace.find_color))
                                     .monospace()
                                     .color(p.text_dim),
                             );
                             if ui.small_button("Use fill").clicked() {
-                                app.find_color = app.fill;
+                                app.find_replace.find_color = app.fill;
                             }
                             if ui.small_button("Use stroke").clicked() {
-                                app.find_color = app.stroke;
+                                app.find_replace.find_color = app.stroke;
                             }
                         });
                         ui.end_row();
                         ui.label("Replace with:");
                         ui.horizontal(|ui| {
-                            ui.color_edit_button_srgba(&mut app.replace_color)
+                            ui.color_edit_button_srgba(&mut app.find_replace.replace_color)
                                 .on_hover_text("Choose the replacement color");
                             ui.label(
-                                RichText::new(crate::colors::hex_of(app.replace_color))
+                                RichText::new(crate::colors::hex_of(app.find_replace.replace_color))
                                     .monospace()
                                     .color(p.text_dim),
                             );
                             if ui.small_button("Use fill").clicked() {
-                                app.replace_color = app.fill;
+                                app.find_replace.replace_color = app.fill;
                             }
                             if ui.small_button("Use stroke").clicked() {
-                                app.replace_color = app.stroke;
+                                app.find_replace.replace_color = app.stroke;
                             }
                             if ui
                                 .small_button("Swap ⇅")
                                 .on_hover_text("Swap Find and Replace colors")
                                 .clicked()
                             {
-                                std::mem::swap(&mut app.find_color, &mut app.replace_color);
+                                std::mem::swap(&mut app.find_replace.find_color, &mut app.find_replace.replace_color);
                             }
                         });
                         ui.end_row();
@@ -139,15 +139,15 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
                             );
                             let r = swatch_resp.on_hover_text(tip);
                             if r.clicked() {
-                                app.find_color = *col;
+                                app.find_replace.find_color = *col;
                             } else if r.secondary_clicked() {
-                                app.replace_color = *col;
+                                app.find_replace.replace_color = *col;
                             }
                         }
                     }
                 });
                 ui.add_space(3.0);
-                let scope = match app.find_replace_mode {
+                let scope = match app.find_replace.mode {
                     FindReplaceMode::FillColor => {
                         "Fills and gradient start/end stops. Useful for retheming templates in one pass."
                     }

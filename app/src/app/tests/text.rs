@@ -37,9 +37,9 @@ fn find_replace_color_slots_and_live_effects() {
     });
     app.push_object(obj);
     app.select_single(Some(0));
-    app.find_replace_mode = FindReplaceMode::AnyColor;
-    app.find_color = from;
-    app.replace_color = to;
+    app.find_replace.mode = FindReplaceMode::AnyColor;
+    app.find_replace.find_color = from;
+    app.find_replace.replace_color = to;
     assert_eq!(app.find_replace_match_count(), 1);
     app.run_find_and_replace();
     let replaced = app.selected_object().unwrap();
@@ -74,10 +74,10 @@ fn find_replace_text_matches_names_and_hidden_text_objects() {
     hidden.visible = false;
     app.push_object(hidden);
     app.select_single(Some(0));
-    app.find_replace_mode = FindReplaceMode::Text;
-    app.find_query = "brand".to_string();
-    app.replace_query = "Studio".to_string();
-    app.find_case_sensitive = false;
+    app.find_replace.mode = FindReplaceMode::Text;
+    app.find_replace.query = "brand".to_string();
+    app.find_replace.replace = "Studio".to_string();
+    app.find_replace.case_sensitive = false;
     assert_eq!(app.find_replace_match_count(), 1);
     app.run_find_and_replace();
     let obj = app.selected_object().unwrap();

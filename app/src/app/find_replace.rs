@@ -10,7 +10,7 @@ impl FireCraft {
     /// preview in the dialog, so users can see scope (all pages, hidden layers included) before
     /// committing a change.
     pub fn find_replace_match_count(&self) -> usize {
-        if self.find_replace_mode == FindReplaceMode::Text && self.find_query.is_empty() {
+        if self.find_replace.mode == FindReplaceMode::Text && self.find_replace.query.is_empty() {
             return 0;
         }
         self.doc()
@@ -23,20 +23,24 @@ impl FireCraft {
     }
 
     fn object_matches_find(&self, obj: &Obj) -> bool {
-        match self.find_replace_mode {
-            FindReplaceMode::Text => {
-                object_matches_text(obj, &self.find_query, self.find_case_sensitive)
-            }
-            FindReplaceMode::FillColor => object_has_fill_color(obj, self.find_color),
-            FindReplaceMode::StrokeColor => obj.stroke.is_some_and(|c| c == self.find_color),
-            FindReplaceMode::AnyColor => object_has_any_color(obj, self.find_color),
+        match self.find_replace.mode {
+            FindReplaceMode::Text => object_matches_text(
+                obj,
+                &self.find_replace.query,
+                self.find_replace.case_sensitive,
+            ),
+            FindReplaceMode::FillColor => object_has_fill_color(obj, self.find_replace.find_color),
+            FindReplaceMode::StrokeColor => obj
+                .stroke
+                .is_some_and(|c| c == self.find_replace.find_color),
+            FindReplaceMode::AnyColor => object_has_any_color(obj, self.find_replace.find_color),
         }
     }
 
     /// Selects the next matching object, cycling through pages. Color matches jump to the object
     /// itself so the user can inspect context before replacing.
     pub fn find_replace_find_next(&mut self) {
-        if self.find_replace_mode == FindReplaceMode::Text && self.find_query.is_empty() {
+        if self.find_replace.mode == FindReplaceMode::Text && self.find_replace.query.is_empty() {
             self.status = "Enter text to find first".to_string();
             return;
         }
@@ -76,21 +80,21 @@ impl FireCraft {
     }
 
     pub fn run_find_and_replace(&mut self) {
-        match self.find_replace_mode {
+        match self.find_replace.mode {
             FindReplaceMode::Text => self.run_text_find_and_replace(),
             mode => self.run_color_find_and_replace(mode),
         }
     }
 
     fn run_text_find_and_replace(&mut self) {
-        if self.find_query.is_empty() {
+        if self.find_replace.query.is_empty() {
             self.status = "Enter text to replace first".to_string();
             return;
         }
         self.push_undo("Find and Replace");
-        let from = self.find_query.clone();
-        let to = self.replace_query.clone();
-        let case_sensitive = self.find_case_sensitive;
+        let from = self.find_replace.query.clone();
+        let to = self.find_replace.replace.clone();
+        let case_sensitive = self.find_replace.case_sensitive;
         let mut count = 0usize;
         for page in &mut self.doc_mut().pages {
             for layer in &mut page.layers {
@@ -112,8 +116,8 @@ impl FireCraft {
 
     fn run_color_find_and_replace(&mut self, mode: FindReplaceMode) {
         self.push_undo("Replace Color");
-        let from = self.find_color;
-        let to = self.replace_color;
+        let from = self.find_replace.find_color;
+        let to = self.find_replace.replace_color;
         let mut objects = 0usize;
         for page in &mut self.doc_mut().pages {
             for layer in &mut page.layers {

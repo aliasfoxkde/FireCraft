@@ -723,12 +723,8 @@ pub struct FireCraft {
     pub update_status: String,
     pub update_latest_version: Option<String>,
     pub update_release_url: Option<String>,
-    pub find_query: String,
-    pub replace_query: String,
-    pub find_replace_mode: FindReplaceMode,
-    pub find_color: Color32,
-    pub replace_color: Color32,
-    pub find_case_sensitive: bool,
+    /// Find/replace queries, mode and colors (see [`crate::state`]).
+    pub find_replace: crate::state::FindReplaceState,
     pub saved_commands: Vec<String>,
     pub new_command_name: String,
     pub new_doc_width: f32,
@@ -934,12 +930,7 @@ impl FireCraft {
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
-            find_query: String::new(),
-            replace_query: String::new(),
-            find_replace_mode: FindReplaceMode::Text,
-            find_color: Color32::from_rgb(232, 163, 61),
-            replace_color: Color32::from_rgb(56, 152, 255),
-            find_case_sensitive: true,
+            find_replace: crate::state::FindReplaceState::new(),
             saved_commands: vec![
                 "Add Drop Shadow Card".to_string(),
                 "Add Picture Frame".to_string(),
@@ -3326,8 +3317,8 @@ impl FireCraft {
                     self.selected_layer = layer;
                     self.select_single(Some(index));
                     if let Some(color) = self.doc().page().layers[layer].objects[index].fill {
-                        self.find_color = color;
-                        self.find_replace_mode = FindReplaceMode::FillColor;
+                        self.find_replace.find_color = color;
+                        self.find_replace.mode = FindReplaceMode::FillColor;
                         self.show_find_replace = true;
                         self.status = format!(
                             "Replace Color: {} primed from {} — choose a replacement color",

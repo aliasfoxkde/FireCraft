@@ -165,3 +165,33 @@ impl Default for ServicesState {
         Self::new()
     }
 }
+
+/// Find/replace queries, mode and colors.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FindReplaceState {
+    pub query: String,
+    pub replace: String,
+    pub mode: crate::app::FindReplaceMode,
+    pub find_color: eframe::egui::Color32,
+    pub replace_color: eframe::egui::Color32,
+    pub case_sensitive: bool,
+}
+
+impl FindReplaceState {
+    pub fn new() -> Self {
+        Self {
+            query: String::new(),
+            replace: String::new(),
+            mode: crate::app::FindReplaceMode::Text,
+            find_color: eframe::egui::Color32::from_rgb(232, 163, 61),
+            replace_color: eframe::egui::Color32::from_rgb(56, 152, 255),
+            case_sensitive: true,
+        }
+    }
+}
+
+impl Default for FindReplaceState {
+    fn default() -> Self {
+        Self::new()
+    }
+}

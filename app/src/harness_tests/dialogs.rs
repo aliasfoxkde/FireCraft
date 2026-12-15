@@ -16,22 +16,22 @@ fn find_replace_text_mode_counts_cycles_and_replaces_across_scope() {
     }
 
     // Empty query: count is 0, find-next reports instead of panicking.
-    harness.app.find_query.clear();
+    harness.app.find_replace.query.clear();
     assert_eq!(harness.app.find_replace_match_count(), 0);
     harness.app.find_replace_find_next();
     assert!(harness.app.status.contains("Enter text to find"));
 
     // Case-sensitive count narrows the scope preview.
-    harness.app.find_query = "alpha".to_string();
-    harness.app.find_case_sensitive = true;
+    harness.app.find_replace.query = "alpha".to_string();
+    harness.app.find_replace.case_sensitive = true;
     assert_eq!(harness.app.find_replace_match_count(), 2);
-    harness.app.find_query = "ALPHA".to_string();
+    harness.app.find_replace.query = "ALPHA".to_string();
     assert_eq!(harness.app.find_replace_match_count(), 0);
-    harness.app.find_case_sensitive = false;
+    harness.app.find_replace.case_sensitive = false;
     assert_eq!(harness.app.find_replace_match_count(), 2);
 
     // Find-next cycles through both matches and selects each in turn.
-    harness.app.find_query = "alpha".to_string();
+    harness.app.find_replace.query = "alpha".to_string();
     harness.app.find_replace_find_next();
     let first_selected = harness.app.selected;
     harness.app.find_replace_find_next();
@@ -44,7 +44,7 @@ fn find_replace_text_mode_counts_cycles_and_replaces_across_scope() {
     // Replace rewrites names and text bodies (both slots match per
     // object: push_object derives the object name from the text), with
     // a scope report.
-    harness.app.replace_query = "omega".to_string();
+    harness.app.find_replace.replace = "omega".to_string();
     harness.app.run_find_and_replace();
     assert!(
         harness.app.status.contains("Replaced 4"),
@@ -74,9 +74,9 @@ fn find_replace_color_mode_reports_no_match_and_real_match() {
     harness.app.push_object(filled);
 
     // No object carries red: replacement is a no-op with an exact report.
-    harness.app.find_replace_mode = crate::app::FindReplaceMode::FillColor;
-    harness.app.find_color = red;
-    harness.app.replace_color = blue;
+    harness.app.find_replace.mode = crate::app::FindReplaceMode::FillColor;
+    harness.app.find_replace.find_color = red;
+    harness.app.find_replace.replace_color = blue;
     assert_eq!(harness.app.find_replace_match_count(), 0);
     harness.app.run_find_and_replace();
     assert!(
@@ -87,8 +87,8 @@ fn find_replace_color_mode_reports_no_match_and_real_match() {
 
     // Blue fill found and swapped to red. replace_color is still blue from
     // the no-match run — reset it or from == to makes the run a no-op.
-    harness.app.find_color = blue;
-    harness.app.replace_color = red;
+    harness.app.find_replace.find_color = blue;
+    harness.app.find_replace.replace_color = red;
     assert_eq!(harness.app.find_replace_match_count(), 1);
     harness.app.run_find_and_replace();
     assert!(harness.app.status.contains("1 object(s)"));

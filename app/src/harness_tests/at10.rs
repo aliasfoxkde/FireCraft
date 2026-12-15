@@ -822,9 +822,9 @@ fn at10_replace_color_tool_primes_find_replace() {
     harness.app.set_tool(crate::app::Tool::ReplaceColor);
     harness.click(W, H, Pos2::new(560.0, 380.0));
     assert!(harness.app.show_find_replace);
-    assert_eq!(harness.app.find_color, red);
+    assert_eq!(harness.app.find_replace.find_color, red);
     assert_eq!(
-        harness.app.find_replace_mode,
+        harness.app.find_replace.mode,
         crate::app::FindReplaceMode::FillColor
     );
 }

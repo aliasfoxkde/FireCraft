@@ -401,8 +401,8 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                         app.status = "Selected object from search".to_string();
                     }
                     PaletteAction::ReplaceText(from_t, to_t) => {
-                        app.find_query = from_t;
-                        app.replace_query = to_t;
+                        app.find_replace.query = from_t;
+                        app.find_replace.replace = to_t;
                         app.run_find_and_replace();
                     }
                     PaletteAction::AddFilter(fkey) => match fkey {
