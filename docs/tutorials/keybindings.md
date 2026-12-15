@@ -2,7 +2,7 @@
 
 Shortcut dispatch is gated on text-field focus: when you are typing in a text
 box, these bindings are suppressed. `Esc` always closes dialogs and menus
-first. The authoritative table is the shortcut `match` in `app/src/layout.rs`
+first. The authoritative table is the shortcut `match` in `app/src/layout/shortcuts.rs`
 (`shortcuts_with_deferred_close`) and is tested in `app/src/harness.rs`.
 
 ## Tools

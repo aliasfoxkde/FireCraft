@@ -54,7 +54,7 @@ Surfaces that drive it:
 
 ### Canvas
 
-Transform handles (scale/rotate/skew with live preview + a Numeric
+Transform handles (scale/rotate/skew/mirror with live preview + a Numeric
 Transform dialog), Subselect path-node editing (anchors and bezier
 handles), gradient fill editing with on-canvas handles, guides +
 grid with drag-out and snapping, selection bounding box with CS6
@@ -98,7 +98,7 @@ presets, animation states per layer with per-state fill.
 ### Effects and filters
 
 Live effects (drop shadow, glow, bevel variants, emboss, inner
-shadow) render in the compositor. Thirty filters are exposed through
+shadow) render in the compositor. Twenty-six filters are exposed through
 the menus (blur, sharpen, color correction, noise, and the rest).
 
 ## Import / export
