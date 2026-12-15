@@ -48,7 +48,9 @@ and the quality gates. It does not redefine any existing decision record.
       implementations.
   - [ ] B1.1 Inventory every menu action in both trees (`app/src/menus.rs`, 1681 lines;
         `crates/app/src/menus.rs`, 4472 lines) into one table: id, label, shortcut,
-        handler, surface. This table is the registry's specification.
+        handler, surface. This table is the registry's specification. App-tree pass
+        done: [COMMAND-REGISTRY-INVENTORY-2026-12-15.md](COMMAND-REGISTRY-INVENTORY-2026-12-15.md)
+        (104 rows); the legacy tree is next.
   - [ ] B1.2 Define `Command` (stable id + typed payload) in `app/src/commands.rs`
         beside the existing `CommandScope`/`CommandError`, with a handler map.
   - [ ] B1.3 Route the menus through `dispatch(Command)`; keep the shortcut editor's
