@@ -1135,12 +1135,12 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
         if ui.button("Trim Canvas (Ctrl+Alt+T)").clicked() {
-            app.trim_canvas_to_contents();
+            dispatch(app, "document.trimCanvas");
             nav.closed = true;
             ui.close();
         }
         if ui.button("Fit Canvas (Ctrl+Alt+F)").clicked() {
-            app.fit_canvas_to_contents();
+            dispatch(app, "document.fitCanvas");
             nav.closed = true;
             ui.close();
         }
@@ -1151,7 +1151,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
         if ui.button("Rotate Canvas 90° CW").clicked() {
-            app.rotate_canvas_90();
+            dispatch(app, "document.rotateCanvas90");
             nav.closed = true;
             ui.close();
         }
@@ -1166,7 +1166,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Convert to Symbol… (F8)"))
             .clicked()
         {
-            app.convert_selection_to_symbol();
+            dispatch(app, "object.convertToSymbol");
             nav.closed = true;
             ui.close();
         }
@@ -1185,7 +1185,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Bring to Front (Ctrl+Shift+↑)"))
             .clicked()
         {
-            app.reorder_selected(true);
+            dispatch(app, "object.bringToFront");
             nav.closed = true;
             ui.close();
         }
@@ -1193,7 +1193,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Bring Forward (Ctrl+↑)"))
             .clicked()
         {
-            app.reorder_selected_step(true);
+            dispatch(app, "object.bringForward");
             nav.closed = true;
             ui.close();
         }
@@ -1201,7 +1201,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Send Backward (Ctrl+↓)"))
             .clicked()
         {
-            app.reorder_selected_step(false);
+            dispatch(app, "object.sendBackward");
             nav.closed = true;
             ui.close();
         }
@@ -1209,22 +1209,22 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Send to Back (Ctrl+Shift+↓)"))
             .clicked()
         {
-            app.reorder_selected(false);
+            dispatch(app, "object.sendToBack");
             nav.closed = true;
             ui.close();
         }
     });
     ui.menu_button("Align", |ui| {
-        for (op, lbl) in [
-            ("left", "Align Left"),
-            ("center_x", "Align Center Horizontal"),
-            ("right", "Align Right"),
-            ("top", "Align Top"),
-            ("center_y", "Align Center Vertical"),
-            ("bottom", "Align Bottom"),
+        for (id, lbl) in [
+            ("align.left", "Align Left"),
+            ("align.centerHorizontal", "Align Center Horizontal"),
+            ("align.right", "Align Right"),
+            ("align.top", "Align Top"),
+            ("align.centerVertical", "Align Center Vertical"),
+            ("align.bottom", "Align Bottom"),
         ] {
             if ui.add_enabled(has_sel, egui::Button::new(lbl)).clicked() {
-                app.align_selected_to_canvas(op);
+                dispatch(app, id);
                 nav.closed = true;
                 ui.close();
             }
@@ -1235,7 +1235,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Rotate 90° CW (Ctrl+9)"))
             .clicked()
         {
-            app.rotate_90();
+            dispatch(app, "object.rotate90");
             nav.closed = true;
             ui.close();
         }
@@ -1251,7 +1251,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Flip Horizontal"))
             .clicked()
         {
-            app.flip_horizontal();
+            dispatch(app, "object.flipHorizontal");
             nav.closed = true;
             ui.close();
         }
@@ -1259,50 +1259,50 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Flip Vertical"))
             .clicked()
         {
-            app.flip_vertical();
+            dispatch(app, "object.flipVertical");
             nav.closed = true;
             ui.close();
         }
     });
     ui.separator();
     ui.menu_button("Combine Paths", |ui| {
-        for (op, lbl, needs_two) in [
-            ("join", "Join Paths (Ctrl+J)", false),
-            ("split", "Split Paths (Ctrl+Shift+J)", false),
-            ("union", "Union Paths", true),
-            ("intersect", "Intersect Paths", true),
-            ("punch", "Punch Paths", true),
-            ("crop", "Crop Paths", true),
+        for (id, lbl, needs_two) in [
+            ("path.join", "Join Paths (Ctrl+J)", false),
+            ("path.split", "Split Paths (Ctrl+Shift+J)", false),
+            ("path.union", "Union Paths", true),
+            ("path.intersect", "Intersect Paths", true),
+            ("path.punch", "Punch Paths", true),
+            ("path.crop", "Crop Paths", true),
         ] {
             let enabled = if needs_two { multi_sel } else { has_sel };
             if ui.add_enabled(enabled, egui::Button::new(lbl)).clicked() {
-                app.combine_paths_op(op);
+                dispatch(app, id);
                 nav.closed = true;
                 ui.close();
             }
         }
     });
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
-        app.convert_selected_to_path();
+        dispatch(app, "object.convertToPath");
     }
     if nav.row(ui, p, has_sel, "Simplify Path", "") {
-        app.simplify_selected_path();
+        dispatch(app, "object.simplifyPath");
     }
     if nav.row(ui, p, has_sel, "Snap To Pixel", "") {
         app.snap_selected_to_pixel();
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-        app.flatten_selected_to_bitmap();
+        dispatch(app, "object.flattenToBitmap");
     }
     if nav.row(ui, p, has_sel, "Lock / Unlock Selection", "Ctrl+Alt+L") {
-        app.toggle_lock_selection();
+        dispatch(app, "object.toggleLock");
     }
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
-        app.group_selected();
+        dispatch(app, "object.group");
     }
     if nav.row(ui, p, is_group, "Ungroup", "Ctrl+Shift+G") {
-        app.ungroup_selected();
+        dispatch(app, "object.ungroup");
     }
 }
 
