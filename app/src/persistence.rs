@@ -33,6 +33,19 @@ const SNAPSHOT_KEY: &str = "firecraft:workspace";
 #[cfg(target_arch = "wasm32")]
 const DIRTY_KEY: &str = "firecraft:dirty";
 
+fn default_ai_temperature() -> f32 {
+    0.7
+}
+fn default_ai_max_tokens() -> u32 {
+    1024
+}
+fn default_ai_max_history_turns() -> usize {
+    16
+}
+fn default_ai_system_prompt() -> String {
+    "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string()
+}
+
 #[derive(Serialize, Deserialize)]
 struct WorkspaceSnapshot {
     version: u32,
@@ -59,6 +72,14 @@ struct WorkspaceSnapshot {
     ai_model: String,
     #[serde(default)]
     ai_style_override: Option<crate::ai_models::AiApiStyle>,
+    #[serde(default = "default_ai_temperature")]
+    ai_temperature: f32,
+    #[serde(default = "default_ai_max_tokens")]
+    ai_max_tokens: u32,
+    #[serde(default = "default_ai_max_history_turns")]
+    ai_max_history_turns: usize,
+    #[serde(default = "default_ai_system_prompt")]
+    ai_system_prompt: String,
     #[serde(default)]
     custom_canvas_presets: Vec<(String, f32, f32)>,
     #[serde(default)]
@@ -136,6 +157,12 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.ai_base_url = snap.ai_base_url.clone();
     app.ai_model = snap.ai_model.clone();
     app.ai_style_override = snap.ai_style_override;
+    app.ai_temperature = snap.ai_temperature.clamp(0.0, 2.0);
+    app.ai_max_tokens = snap.ai_max_tokens.clamp(64, 16_384);
+    app.ai_max_history_turns = snap.ai_max_history_turns.clamp(1, 40);
+    if !snap.ai_system_prompt.trim().is_empty() {
+        app.ai_system_prompt = snap.ai_system_prompt.clone();
+    }
     app.custom_canvas_presets = snap.custom_canvas_presets.clone();
     app.recent_files = snap.recent_files.clone();
     if let Some(cfg) = &snap.api_config {
@@ -194,6 +221,10 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
         ai_style_override: app.ai_style_override,
+        ai_temperature: app.ai_temperature,
+        ai_max_tokens: app.ai_max_tokens,
+        ai_max_history_turns: app.ai_max_history_turns,
+        ai_system_prompt: app.ai_system_prompt.clone(),
         custom_canvas_presets: app.custom_canvas_presets.clone(),
         recent_files: app.recent_files.clone(),
         api_config: Some(app.api_config.clone()),
@@ -227,6 +258,10 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
         ai_style_override: app.ai_style_override,
+        ai_temperature: app.ai_temperature,
+        ai_max_tokens: app.ai_max_tokens,
+        ai_max_history_turns: app.ai_max_history_turns,
+        ai_system_prompt: app.ai_system_prompt.clone(),
         custom_canvas_presets: app.custom_canvas_presets.clone(),
         recent_files: app.recent_files.clone(),
         api_config: Some(app.api_config.clone()),
@@ -268,6 +303,10 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
         ai_base_url: app.ai_base_url.clone(),
         ai_model: app.ai_model.clone(),
         ai_style_override: app.ai_style_override,
+        ai_temperature: app.ai_temperature,
+        ai_max_tokens: app.ai_max_tokens,
+        ai_max_history_turns: app.ai_max_history_turns,
+        ai_system_prompt: app.ai_system_prompt.clone(),
         custom_canvas_presets: app.custom_canvas_presets.clone(),
         recent_files: app.recent_files.clone(),
         api_config: Some(app.api_config.clone()),
