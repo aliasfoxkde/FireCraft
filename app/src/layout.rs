@@ -210,16 +210,51 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         }
     }
 
-    // 4. CS6 Main Toolbar (New, Open, Save, Import, Export, Print, Undo, Redo, Cut, Copy, Paste, Arrange, Align, Rotate)
+    // 4. CS6 Main Toolbar (docked at top, or tear-off floating via its left vertical grip bar)
     if app.show_main_toolbar {
-        egui::Panel::top("main_toolbar")
-            .exact_size(32.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(app.palette.panel_alt)
-                    .inner_margin(egui::Margin::symmetric(6, 2)),
-            )
-            .show(ui, |ui| main_toolbar(ui, app));
+        let tb_float_id = egui::Id::unique("main_toolbar_floating");
+        let tb_pos_id = egui::Id::unique("main_toolbar_floating_pos");
+        let is_floating = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(tb_float_id).unwrap_or(false));
+        if is_floating {
+            let default_pos = ui
+                .ctx()
+                .data(|d| d.get_temp::<egui::Pos2>(tb_pos_id))
+                .unwrap_or(egui::pos2(90.0, 68.0));
+            let area_resp = egui::Area::new(egui::Id::unique("main_toolbar_floating_area"))
+                .order(egui::Order::Middle)
+                .movable(true)
+                .default_pos(default_pos)
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::new()
+                        .fill(app.palette.panel_alt)
+                        .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                        .corner_radius(3.0)
+                        .shadow(egui::Shadow {
+                            offset: [2, 3],
+                            blur: 8,
+                            spread: 0,
+                            color: egui::Color32::from_black_alpha(100),
+                        })
+                        .inner_margin(egui::Margin::symmetric(6, 3))
+                        .show(ui, |ui| main_toolbar(ui, app, true));
+                });
+            let cur_pos = area_resp.response.rect.min;
+            ui.ctx().data_mut(|d| d.insert_temp(tb_pos_id, cur_pos));
+            if area_resp.response.drag_stopped() && cur_pos.y <= 44.0 {
+                ui.ctx().data_mut(|d| d.insert_temp(tb_float_id, false));
+            }
+        } else {
+            egui::Panel::top("main_toolbar")
+                .exact_size(32.0)
+                .frame(
+                    egui::Frame::new()
+                        .fill(app.palette.panel_alt)
+                        .inner_margin(egui::Margin::symmetric(6, 2)),
+                )
+                .show(ui, |ui| main_toolbar(ui, app, false));
+        }
     }
 
     // 5. Bottom Dock: Properties, Symbol Properties & Intelligence Inspector.
@@ -1225,10 +1260,58 @@ fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {
     );
 }
 
-fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
+fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
     let sep_color = app.palette.stroke;
+    let p = app.palette;
+    let tb_float_id = egui::Id::unique("main_toolbar_floating");
+    let tb_pos_id = egui::Id::unique("main_toolbar_floating_pos");
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
+        // Fireworks CS6 left vertical dotted grip bar for tearing off / moving / redocking Main Toolbar
+        let (grip_r, grip_resp) =
+            ui.allocate_exact_size(Vec2::new(10.0, 22.0), egui::Sense::click_and_drag());
+        let gp = ui.painter();
+        let dot_col = if grip_resp.hovered() || grip_resp.dragged() {
+            p.accent
+        } else {
+            p.text_dim
+        };
+        let gx = grip_r.center().x;
+        for row in 0..7 {
+            let gy = grip_r.top() + 2.0 + row as f32 * 3.0;
+            gp.line_segment(
+                [egui::pos2(gx - 2.0, gy), egui::pos2(gx + 2.0, gy)],
+                egui::Stroke::new(1.0, dot_col),
+            );
+        }
+        if grip_resp.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        } else if grip_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        }
+        let grip_tip = if is_floating {
+            "Drag to move Main Toolbar · Double-click (or drag to top) to dock"
+        } else {
+            "Drag or double-click to float / move Main Toolbar"
+        };
+        let grip_resp = grip_resp.on_hover_text(grip_tip);
+        if grip_resp.double_clicked() {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(tb_float_id, !is_floating);
+                if !is_floating {
+                    d.insert_temp(tb_pos_id, egui::pos2(grip_r.left() + 24.0, grip_r.bottom() + 8.0));
+                }
+            });
+        } else if !is_floating
+            && grip_resp.dragged()
+            && let Some(ptr) = ui.ctx().pointer_latest_pos()
+            && (ptr.y - grip_r.center().y).abs() > 14.0
+        {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(tb_float_id, true);
+                d.insert_temp(tb_pos_id, ptr - Vec2::new(10.0, 12.0));
+            });
+        }
         if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
             app.open_new_document_dialog();
         }
@@ -1264,7 +1347,49 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
             app.paste();
         }
         toolbar_sep(ui, sep_color);
-        // CS6 segment 2 visibility toggles (slice guides + overlay).
+        // Fireworks CS6 Group / Ungroup / Mask / Unmask controls
+        let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
+        if ui
+            .add_enabled(
+                app.selected_set.len() >= 2,
+                egui::Button::new(egui::RichText::new("⊞").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Group Selected Objects (Ctrl+G)")
+            .clicked()
+        {
+            app.group_selected();
+        }
+        if ui
+            .add_enabled(
+                has_sel,
+                egui::Button::new(egui::RichText::new("⊟").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Ungroup Selected Objects (Ctrl+Shift+G)")
+            .clicked()
+        {
+            app.ungroup_selected();
+        }
+        if ui
+            .add_enabled(
+                app.selected_set.len() >= 2,
+                egui::Button::new(egui::RichText::new("◐").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Mask (Group as Mask — top object masks below)")
+            .clicked()
+        {
+            app.group_selected_as_mask();
+        }
+        if ui
+            .add_enabled(
+                has_sel,
+                egui::Button::new(egui::RichText::new("◯").small()).min_size(Vec2::splat(22.0)),
+            )
+            .on_hover_text("Unmask / Ungroup Mask")
+            .clicked()
+        {
+            app.ungroup_selected();
+        }
+        // CS6 visibility toggles (slice guides + overlay).
         if canvas::tool_button(
             ui,
             icons::Icon::Slice,
@@ -1327,6 +1452,16 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
             app.reorder_selected(false);
         }
         toolbar_sep(ui, sep_color);
+        if ui
+            .add_enabled(
+                has_sel,
+                egui::Button::new(egui::RichText::new("T↷").small()).min_size(Vec2::new(26.0, 22.0)),
+            )
+            .on_hover_text("Attach Text to Path")
+            .clicked()
+        {
+            app.attach_selected_text_to_path();
+        }
         ui.menu_button("Align ▾", |ui| {
             let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
             if ui
