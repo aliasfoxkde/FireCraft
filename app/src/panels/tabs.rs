@@ -489,7 +489,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             let mut pending_layer_delete: Option<usize> = None;
             egui::ScrollArea::vertical()
                 .id_salt("layers_tab_scroll")
-                .max_height((ui.available_height() - 32.0).max(120.0))
+                .max_height((ui.available_height() - 56.0).max(110.0))
                 .show(ui, |ui| {
                     for (li, layer) in layers.iter().enumerate().rev() {
                         let depth = crate::doc::layer_depth(&layers, li);
@@ -942,6 +942,201 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
             }
 
             ui.separator();
+            let has_obj_sel = app.selected.is_some() || !app.selected_set.is_empty();
+            let sel_layer_len = app
+                .doc()
+                .page()
+                .layers
+                .get(app.selected_layer)
+                .map(|l| l.objects.len())
+                .unwrap_or(0);
+            let can_obj_up = app.selected.is_some_and(|oi| oi + 1 < sel_layer_len);
+            let can_obj_down = app.selected.is_some_and(|oi| oi > 0);
+            let can_layer_up = app.can_move_selected_layer_up();
+            let can_layer_down = app.can_move_selected_layer_down();
+            let can_up = if has_obj_sel {
+                can_obj_up
+            } else {
+                can_layer_up
+            };
+            let can_down = if has_obj_sel {
+                can_obj_down
+            } else {
+                can_layer_down
+            };
+            let sel_is_web = app
+                .doc()
+                .page()
+                .layers
+                .get(app.selected_layer)
+                .is_some_and(|l| l.is_web_layer);
+            let can_merge = app.selected_layer > 0 && !sel_is_web;
+
+            // Row 1: Reorder (Up/Down), Duplicate, Merge, More Options, Delete
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
+                let up_tip = if has_obj_sel {
+                    "Move Selected Object Up (Bring Forward)"
+                } else {
+                    "Move Selected Layer Up"
+                };
+                if ui
+                    .add_enabled(can_up, egui::Button::new("▲").small())
+                    .on_hover_text(up_tip)
+                    .clicked()
+                {
+                    if has_obj_sel {
+                        app.reorder_selected_step(true);
+                    } else {
+                        app.move_selected_layer_up();
+                    }
+                }
+                let down_tip = if has_obj_sel {
+                    "Move Selected Object Down (Send Backward)"
+                } else {
+                    "Move Selected Layer Down"
+                };
+                if ui
+                    .add_enabled(can_down, egui::Button::new("▼").small())
+                    .on_hover_text(down_tip)
+                    .clicked()
+                {
+                    if has_obj_sel {
+                        app.reorder_selected_step(false);
+                    } else {
+                        app.move_selected_layer_down();
+                    }
+                }
+                if small_icon_cell(
+                    ui,
+                    p,
+                    icons::Icon::Duplicate,
+                    has_obj_sel || !sel_is_web,
+                    if has_obj_sel {
+                        "Duplicate Selected Object"
+                    } else {
+                        "Duplicate Selected Layer"
+                    },
+                )
+                .clicked()
+                {
+                    if has_obj_sel {
+                        app.duplicate_selected();
+                    } else {
+                        app.duplicate_selected_layer();
+                    }
+                }
+                if ui
+                    .add_enabled(can_merge, egui::Button::new("Merge").small())
+                    .on_hover_text("Merge Selected Layer Down (Ctrl+E)")
+                    .clicked()
+                {
+                    app.merge_selected_layer_down();
+                }
+                ui.menu_button("⋯", |ui| {
+                    ui.set_min_width(185.0);
+                    if ui
+                        .add_enabled(can_layer_up, egui::Button::new("Move Layer Up"))
+                        .clicked()
+                    {
+                        app.move_selected_layer_up();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(can_layer_down, egui::Button::new("Move Layer Down"))
+                        .clicked()
+                    {
+                        app.move_selected_layer_down();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(can_obj_up, egui::Button::new("Bring Object Forward"))
+                        .clicked()
+                    {
+                        app.reorder_selected_step(true);
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(can_obj_down, egui::Button::new("Send Object Backward"))
+                        .clicked()
+                    {
+                        app.reorder_selected_step(false);
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(has_obj_sel, egui::Button::new("Bring Object to Front"))
+                        .clicked()
+                    {
+                        app.reorder_selected(true);
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(has_obj_sel, egui::Button::new("Send Object to Back"))
+                        .clicked()
+                    {
+                        app.reorder_selected(false);
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(!sel_is_web, egui::Button::new("Duplicate Layer"))
+                        .clicked()
+                    {
+                        app.duplicate_selected_layer();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(can_merge, egui::Button::new("Merge Layer Down"))
+                        .clicked()
+                    {
+                        app.merge_selected_layer_down();
+                        ui.close();
+                    }
+                    if ui.button("Flatten All Layers").clicked() {
+                        app.flatten_all_layers();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Solo Selected Layer").clicked() {
+                        app.solo_selected_layer();
+                        ui.close();
+                    }
+                    if ui.button("Show All Layers").clicked() {
+                        app.show_all_layers();
+                        ui.close();
+                    }
+                })
+                .response
+                .on_hover_text("More Layer & Ordering Options");
+
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if small_icon_cell(
+                        ui,
+                        p,
+                        icons::Icon::Trash,
+                        true,
+                        "Delete Selected Object or Layer",
+                    )
+                    .clicked()
+                    {
+                        if has_obj_sel {
+                            app.delete_selected();
+                        } else {
+                            let count = app.doc().page().layers.len();
+                            if count > 1 && app.selected_layer < count {
+                                if !sel_is_web {
+                                    app.delete_layer_at(app.selected_layer);
+                                } else {
+                                    app.status = "Web Layer cannot be deleted".to_string();
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+
+            // Row 2: Create New Layer / Sublayer / Web Slice
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
                 if ui
@@ -965,43 +1160,6 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                 {
                     app.insert_slice(false);
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if small_icon_cell(
-                        ui,
-                        p,
-                        icons::Icon::Trash,
-                        true,
-                        "Delete Selected Object or Layer",
-                    )
-                    .clicked()
-                    {
-                        if app.selected.is_some() || !app.selected_set.is_empty() {
-                            app.delete_selected();
-                        } else {
-                            let count = app.doc().page().layers.len();
-                            if count > 1 && app.selected_layer < count {
-                                let is_web =
-                                    app.doc().page().layers[app.selected_layer].is_web_layer;
-                                if !is_web {
-                                    app.delete_layer_at(app.selected_layer);
-                                } else {
-                                    app.status = "Web Layer cannot be deleted".to_string();
-                                }
-                            }
-                        }
-                    }
-                    if small_icon_cell(
-                        ui,
-                        p,
-                        icons::Icon::Duplicate,
-                        app.selected.is_some(),
-                        "Duplicate Selection",
-                    )
-                    .clicked()
-                    {
-                        app.duplicate_selected();
-                    }
-                });
             });
         }
     }
@@ -1120,5 +1278,29 @@ mod tests {
             app.selected_layer, target_layer,
             "clicking Layer 1 in the Layers panel must select Layer 1"
         );
+    }
+
+    #[test]
+    fn layer_up_down_duplicate_solo_and_show_all_work() {
+        let mut app = FireCraft::new(None);
+        app.add_layer(); // Layer 2 at index 1
+        assert_eq!(app.selected_layer, 1);
+        assert!(app.can_move_selected_layer_down());
+        app.move_selected_layer_down();
+        assert_eq!(app.selected_layer, 0);
+        assert!(app.can_move_selected_layer_up());
+        app.move_selected_layer_up();
+        assert_eq!(app.selected_layer, 1);
+
+        let before = app.doc().page().layers.len();
+        app.duplicate_selected_layer();
+        assert_eq!(app.doc().page().layers.len(), before + 1);
+        assert_eq!(app.selected_layer, 2);
+
+        app.solo_selected_layer();
+        assert!(app.doc().page().layers[2].visible);
+        assert!(!app.doc().page().layers[0].visible);
+        app.show_all_layers();
+        assert!(app.doc().page().layers.iter().all(|l| l.visible));
     }
 }
