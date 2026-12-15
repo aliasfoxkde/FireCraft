@@ -1,0 +1,108 @@
+# `FireCraft` god-struct partition (B2.1, 2026-12-15)
+
+> **Status:** classification only. Nothing has been extracted yet; the plan item is
+> [B2](REMAINING-WORK-PLAN-2026-12-14.md). This document is the specification the
+> extractions follow.
+
+## Measured
+
+`FireCraft` (`app/src/app.rs`, starts at line 516) has **225 public fields** spanning
+~330 lines of declaration and the whole editor. They fall into 12 ownership groups;
+every field belongs to exactly one, and the script that produced this list asserts
+that the groups cover all 225.
+
+## Groups and target types
+
+| Group | Fields | Target type |
+|---|---:|---|
+| Panels & workspace | 34 | `WorkspaceLayout` |
+| Canvas & view | 26 | `CanvasView` |
+| AI & services | 21 | `ServicesState` |
+| Editing state | 21 | `EditingState` |
+| Tools & drawing | 20 | `ToolState` |
+| Selection & interaction | 15 | `InteractionState` |
+| File dialog & I/O | 14 | `FileDialogState` |
+| Sessions & tabs | 13 | `TabState` (around the existing `sessions`) |
+| Animation | 9 | `AnimationState` |
+| Dialogs & menus | 40 | `DialogState` |
+| Inspector & library | 7 | `InspectorState` |
+| Host & theme | 5 | `HostContext` |
+
+## Members
+
+### Host & theme (5) → `HostContext`
+
+ctx theme_mode custom_palette palette font_catalog
+
+### File dialog & I/O (14) → `FileDialogState`
+
+file_io show_file_dialog file_dialog_needs_position file_dialog_last_viewport_size file_mode file_dialog_dir file_dialog_entries file_dialog_name file_dialog_export_quality file_dialog_export_transparent_bg file_dialog_export_scale file_dialog_address file_dialog_filter file_dialog_type_filter
+
+### Sessions & tabs (13) → `TabState`
+
+sessions active_session next_session_id doc_tab_history floating_doc_tabs current_path recent_files pending_close_tab pending_close_tabs pending_close_after_save pending_quit_after_save show_quit_confirm allow_close
+
+### Selection & interaction (15) → `InteractionState`
+
+clipboard_prefill selected selected_set selected_path_nodes selected_extra_layers selected_layer context_menu_pos drag tool_flyout focus_canvas cursor_doc_pos clipboard clipboard_set clipboard_image_hash bitmap_selection
+
+### Canvas & view (26) → `CanvasView`
+
+view_mode status smart_guides_lines textures logo_tex frames screenshot_path screenshot_saved show_rulers ruler_unit show_grid snap_to_grid snap_to_guides snap_to_objects show_guides show_slices infinite_canvas onion_skin align_to_canvas space_mode alt_hand_pan canvas_size canvas_rect pending_fit viewport_preset_initialized last_viewport_size
+
+### Tools & drawing (20) → `ToolState`
+
+tool previous_tool fill stroke swatches pen_nodes pen_handles pen_drag_anchor guide_drag brush_size brush_feather brush_opacity brush_shape eraser_feather eraser_shape stamp_source stamp_offset grid_size polygon_sides star_ratio
+
+### Panels & workspace (34) → `WorkspaceLayout`
+
+top_right_tab layers_tab middle_right_tab library_tab bottom_tab color_tab color_subtab show_main_toolbar show_tools_dock tools_collapsed tools_zone tools_floating_pos show_right_dock right_dock_collapsed right_dock_zone right_dock_floating_pos iconic_flyout_panel show_bottom_inspector bottom_collapsed bottom_height properties_collapse_rect panels_toggle_rect full_screen_canvas window_fullscreen panel_groups next_panel_group_id last_persist last_workspace_sig last_dirty_flag dragging_panel dragging_group panel_title_rects floating_window_rects workspace_preset
+
+### Animation (9) → `AnimationState`
+
+anim_playing anim_last_tick anim_fps anim_loop_mode tween_frames tween_easing tween_delta tween_end_opacity tween_end_scale
+
+### Inspector & library (7) → `InspectorState`
+
+prop_aspect_lock style_library selected_style_idx selected_effect_idx intel_subtab selected_gradient_stop last_effect
+
+### AI & services (21) → `ServicesState`
+
+api_config api_server rag_enabled rag_knowledge_dir rag_max_snippets memory_entries memory_draft mcp_third_party_servers mcp_name_draft mcp_endpoint_draft ai_base_url ai_model ai_key ai_prompt ai_status ai_rx show_ai_settings ai_chat_open ai_chat_messages ai_context_scope ai_include_context
+
+### Editing state (21) → `EditingState`
+
+new_url_input rename_page_idx rename_page_buf inline_text_edit_obj find_query replace_query find_replace_mode find_color replace_color find_case_sensitive saved_commands new_command_name new_doc_width new_doc_height canvas_unit canvas_anchor canvas_constrain canvas_size_original new_doc_dpi new_doc_bg new_doc_transparent
+
+### Dialogs & menus (40) → `DialogState`
+
+show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp_input mcp_output active_menu active_menu_item show_new_dialog show_canvas_size_dialog show_image_size_dialog image_size_resample show_preferences_dialog prefs_draft_theme prefs_draft_grid prefs_draft_snap_grid prefs_draft_snap_guides prefs_draft_snap_objects prefs_draft_align_canvas show_image_preview_dialog preview_draft_format preview_draft_quality preview_draft_scale show_shortcuts_dialog shortcuts_filter shortcut_overrides show_html_setup_dialog show_page_setup_dialog html_setup page_setup show_find_replace show_commands_dialog show_about_dialog show_update_dialog update_status update_latest_version update_release_url show_welcome dont_show_welcome_again host_ready_sent
+
+## Extraction order
+
+Start with groups whose fields are read in few places and are not part of the
+per-frame hot path, and end with the ones the canvas mutates every frame:
+
+1. `DialogState` (40): pure UI flags and drafts, touched only by dialogs and menus.
+2. `FileDialogState` (14): one dialog's private state.
+3. `AnimationState` (9): the animation strip and its tween drafts.
+4. `InspectorState` (7): inspector tabs and style-library selection.
+5. `ServicesState` (21): AI, memory, MCP servers and the HTTP API handle.
+6. `EditingState` (21): find/replace, new-document drafts, saved commands.
+7. `HostContext` (5): theme resolution and the egui context.
+8. `ToolState` (20): tool, paint colors, brushes, pen draft, grid size.
+9. `InteractionState` (15): selection, drag, clipboard, cursor.
+10. `CanvasView` (26): view mode, rulers, grid and snapping, textures.
+11. `WorkspaceLayout` (34): dock/tab layout, workspace persistence.
+12. `TabState` (13): sessions and the close/quit flow.
+
+## Rules for each extraction
+
+- Move the fields **and** the methods that only touch them; do not leave half in
+  each place.
+- `FireCraft` keeps a facade field per group and delegates, so call sites migrate
+  in the same commit as the extraction (no parallel access paths).
+- Add one assertion per group that the facade's direct field count only shrinks:
+  a test with the expected count, lowered in the same commit that extracts a group.
+- Verify with `cargo test -p firecraft`, `cargo clippy -p firecraft --all-targets
+  -- -D warnings`, and `cargo run -p xtask -- ci` before pushing.

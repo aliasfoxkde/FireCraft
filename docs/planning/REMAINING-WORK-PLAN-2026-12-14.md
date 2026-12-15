@@ -58,9 +58,11 @@ and the quality gates. It does not redefine any existing decision record.
         handler and a test.
 - [ ] B2. Partition the `FireCraft` god struct into editor, tools, document history,
       panels and sessions, as C-05 of the critique proposes.
-  - Measured 2026-12-15: `FireCraft` has ~165 fields in `app/src/app.rs` (6884 lines).
+  - Measured 2026-12-15: `FireCraft` has exactly 225 public fields in `app/src/app.rs`.
   - [ ] B2.1 Group the fields by owner: document/tabs, tools, panels/dock, history,
-        sessions and IO, preferences.
+        sessions and IO, preferences. Done as a classification:
+        [GOD-STRUCT-PARTITION-2026-12-15.md](GOD-STRUCT-PARTITION-2026-12-15.md) covers
+        all 225 fields in 12 groups with target types and an extraction order.
   - [ ] B2.2 Extract one struct per group; move the methods with their fields.
   - [ ] B2.3 Keep `FireCraft` as a thin facade while call sites migrate, and assert
         in a test that the facade's field count only shrinks.
