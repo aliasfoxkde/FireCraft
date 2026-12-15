@@ -29,4 +29,14 @@ fn main() {
     // can go down when a tagged release branch is merged in.
     let patch = git(&["rev-list", "--count", "HEAD"]).unwrap_or_else(|| "0".to_string());
     println!("cargo:rustc-env=FIRECRAFT_PATCH={patch}");
+
+    // Embed the application icon into the Windows PE executable so Explorer,
+    // the taskbar, and the installer show the FireCraft logo instead of the
+    // generic Rust feather. Build scripts run on the HOST, so we check the
+    // TARGET via CARGO_CFG_TARGET_OS at runtime.
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os == "windows" {
+        println!("cargo:rerun-if-changed=assets/firecraft.ico");
+        let _ = embed_resource::compile("assets/firecraft.ico", embed_resource::NONE);
+    }
 }

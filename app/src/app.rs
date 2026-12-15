@@ -854,6 +854,8 @@ pub struct FireCraft {
     pub update_status: String,
     pub update_latest_version: Option<String>,
     pub update_release_url: Option<String>,
+    pub update_download_url: Option<String>,
+    pub update_download_progress: Option<f32>,
     pub find_query: String,
     pub replace_query: String,
     pub find_replace_mode: FindReplaceMode,
@@ -1162,6 +1164,8 @@ impl FireCraft {
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
+            update_download_url: None,
+            update_download_progress: None,
             find_query: String::new(),
             replace_query: String::new(),
             find_replace_mode: FindReplaceMode::Text,
@@ -9600,6 +9604,112 @@ impl FireCraft {
             .as_deref()
             .unwrap_or("https://github.com/aliasfoxkde/FireCraft/releases/latest");
         self.open_external_url(url);
+    }
+
+    /// Download the latest release asset for the current platform and launch it.
+    /// Falls back to opening the releases page if the asset cannot be determined.
+    pub fn download_and_install_update(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            // PWA: delegate to the service worker update flow.
+            self.apply_pwa_update();
+            return;
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let Some(tag) = &self.update_latest_version else {
+                self.update_status = "No update available to download.".to_string();
+                return;
+            };
+
+            // Determine the platform-specific asset name.
+            let asset_name = {
+                #[cfg(target_os = "windows")]
+                {
+                    format!(
+                        "FireCraft-{}-windows-x86_64.msi",
+                        tag.trim_start_matches('v')
+                    )
+                }
+                #[cfg(target_os = "macos")]
+                {
+                    format!(
+                        "FireCraft-{}-macos-universal.dmg",
+                        tag.trim_start_matches('v')
+                    )
+                }
+                #[cfg(target_os = "linux")]
+                {
+                    format!(
+                        "FireCraft-{}-linux-x86_64.AppImage",
+                        tag.trim_start_matches('v')
+                    )
+                }
+                #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+                {
+                    String::new()
+                }
+            };
+
+            if asset_name.is_empty() {
+                self.update_status = "Unsupported platform for in-app update.".to_string();
+                self.open_update_release_page();
+                return;
+            }
+
+            let download_url = format!(
+                "https://github.com/aliasfoxkde/FireCraft/releases/download/{}/{}",
+                tag, asset_name
+            );
+            self.update_download_url = Some(download_url.clone());
+            self.update_status = format!("Downloading {asset_name}…");
+
+            // Download to a temporary file.
+            let temp_dir = std::env::temp_dir();
+            let dest = temp_dir.join(&asset_name);
+
+            let mut cmd = std::process::Command::new("curl");
+            cmd.args(["-sL", "--max-time", "120", "-o"]);
+            cmd.arg(&dest);
+            cmd.arg(&download_url);
+            #[cfg(target_os = "windows")]
+            {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(0x0800_0000);
+            }
+
+            match cmd.output() {
+                Ok(out) if out.status.success() => {
+                    self.update_status = format!("Download complete: {}", dest.display());
+                    self.update_download_progress = Some(1.0);
+
+                    // Launch the installer.
+                    #[cfg(target_os = "windows")]
+                    {
+                        let _ = std::process::Command::new("msiexec")
+                            .args(["/i", dest.to_str().unwrap_or_default()])
+                            .spawn();
+                    }
+                    #[cfg(target_os = "macos")]
+                    {
+                        let _ = std::process::Command::new("open").arg(&dest).spawn();
+                    }
+                    #[cfg(target_os = "linux")]
+                    {
+                        // Make executable and run.
+                        let _ = std::process::Command::new("chmod")
+                            .args(["+x", dest.to_str().unwrap_or_default()])
+                            .output();
+                        let _ = std::process::Command::new(&dest).spawn();
+                    }
+                }
+                _ => {
+                    self.update_status = "Download failed. Opening releases page.".to_string();
+                    self.open_update_release_page();
+                }
+            }
+        }
     }
 
     /// Keep System Theme tracking the OS while the app runs: egui

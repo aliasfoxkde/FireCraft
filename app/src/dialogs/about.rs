@@ -47,6 +47,15 @@ pub fn update_dialog(app: &mut FireCraft) {
                 if primary_button(ui, p, "Check Now") {
                     app.check_for_updates();
                 }
+                if app.update_latest_version.is_some() {
+                    if ui
+                        .button("Download & Install")
+                        .on_hover_text("Downloads the latest release for your platform and launches the installer")
+                        .clicked()
+                    {
+                        app.download_and_install_update();
+                    }
+                }
                 if ui
                     .button("Update & Reload PWA")
                     .on_hover_text("Clears cached PWA assets, refreshes service worker, and reloads the latest release")

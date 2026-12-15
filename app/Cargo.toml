@@ -52,6 +52,9 @@ wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = ["Blob", "ClipboardEvent", "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "Element", "Event", "EventTarget", "File", "FileList", "FileReader", "HtmlAnchorElement", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "Node", "Url", "Window", "BeforeUnloadEvent", "MessageEvent", "Location", "Storage", "console"] }
 
+[build-dependencies]
+embed-resource = "3"
+
 [profile.release]
 # Ship a compact, symbol-free binary. Rust has no separate runtime "minify" pass, so size and
 # memory are controlled through codegen: whole-program LTO, one codegen unit, abort-on-panic,
