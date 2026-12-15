@@ -38,7 +38,7 @@ counterpart *exists somewhere*, not that it is equivalent.
 | `theme.rs` | 282 | Charcoal Dark / Classic Light | `theme.rs` | counterpart |
 | `colors.rs` | 279 | colour maths | `colors.rs` | counterpart |
 | `dialog_types.rs` | 243 | shared dialog structs | `dialogs/mod.rs` | counterpart, partial |
-| `guides_ui.rs` | 208 | Edit Grid dialog, guide drag-out draft | guides in `canvas/grid_rulers.rs`; no `GuideDraft` | candidate gap: draft UI |
+| `guides_ui.rs` | 208 | Edit Grid dialog, guide drag-out draft | guides in `canvas/grid_rulers.rs`; drag-out, move and delete in `canvas/guides.rs` (2026-12-15) | partial: Edit Grid dialog still missing |
 | `recovery.rs` | 137 | crash-recovery sidecar | `persistence.rs`, `session.rs` | counterpart |
 | `text_edit.rs` | 69 | text editing helpers | text model in `doc/text.rs` | needs audit |
 | `page.rs` | 22 | page and CSS slug helpers | `page.rs` | counterpart |

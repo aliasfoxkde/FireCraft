@@ -1,5 +1,8 @@
 use super::*;
 
+/// Thickness of the ruler strips along the top and left canvas edges.
+pub(super) const RULER_THICKNESS: f32 = 22.0;
+
 pub(super) fn draw_grid(
     painter: &Painter,
     rect: Rect,
@@ -52,14 +55,13 @@ pub(super) fn draw_rulers(
     unit: crate::app::RulerUnit,
     dpi: f32,
 ) {
-    const RULER: f32 = 22.0;
     let strip_h = Rect::from_min_max(
         pos2(rect.left(), rect.top()),
-        pos2(rect.right(), rect.top() + RULER),
+        pos2(rect.right(), rect.top() + RULER_THICKNESS),
     );
     let strip_v = Rect::from_min_max(
         pos2(rect.left(), rect.top()),
-        pos2(rect.left() + RULER, rect.bottom()),
+        pos2(rect.left() + RULER_THICKNESS, rect.bottom()),
     );
     painter.rect_filled(strip_h, 0.0, palette.panel);
     painter.rect_filled(strip_v, 0.0, palette.panel);
@@ -97,7 +99,7 @@ pub(super) fn draw_rulers(
     let end_x = ((rect.right() - origin.x) / (step_px * zoom)).ceil() as i64;
     for i in start_x..=end_x {
         let x = origin.x + i as f32 * step_px * zoom;
-        if x >= strip_h.left() + RULER && x <= strip_h.right() {
+        if x >= strip_h.left() + RULER_THICKNESS && x <= strip_h.right() {
             h_painter.vline(x, strip_h.top()..=strip_h.bottom(), major_line);
             let label = fmt_val(i as f32 * unit_step);
             // Skip tick labels that would clip against the right edge of the ruler strip.
@@ -115,7 +117,7 @@ pub(super) fn draw_rulers(
         if step_px * zoom >= 24.0 {
             for s in 1..subs {
                 let sx = origin.x + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sx < strip_h.left() + RULER || sx > strip_h.right() {
+                if sx < strip_h.left() + RULER_THICKNESS || sx > strip_h.right() {
                     continue;
                 }
                 let tick_h = if s * 2 == subs {
@@ -139,7 +141,7 @@ pub(super) fn draw_rulers(
     let end_y = ((rect.bottom() - origin.y) / (step_px * zoom)).ceil() as i64;
     for i in start_y..=end_y {
         let y = origin.y + i as f32 * step_px * zoom;
-        if y >= strip_v.top() + RULER && y <= strip_v.bottom() {
+        if y >= strip_v.top() + RULER_THICKNESS && y <= strip_v.bottom() {
             v_painter.hline(strip_v.left()..=strip_v.right(), y, major_line);
             if y + 10.0 <= strip_v.bottom() - 2.0 {
                 v_painter.text(
@@ -154,7 +156,7 @@ pub(super) fn draw_rulers(
         if step_px * zoom >= 24.0 {
             for s in 1..subs {
                 let sy = origin.y + (i as f32 + s as f32 / subs as f32) * step_px * zoom;
-                if sy < strip_v.top() + RULER || sy > strip_v.bottom() {
+                if sy < strip_v.top() + RULER_THICKNESS || sy > strip_v.bottom() {
                     continue;
                 }
                 let tick_w = if s * 2 == subs {
@@ -170,7 +172,7 @@ pub(super) fn draw_rulers(
     }
 
     // Top-left corner unit badge
-    let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER));
+    let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER_THICKNESS));
     painter.rect_filled(corner, 0.0, palette.panel_alt);
     painter.rect_stroke(
         corner,

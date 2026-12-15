@@ -347,3 +347,28 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         "clicking submenu item should close context menu"
     );
 }
+
+#[test]
+fn dragging_from_the_ruler_creates_a_guide_that_undo_removes() {
+    let mut harness = Harness::new();
+    harness.frame(1360.0, 860.0, Vec::new());
+    let rect = harness.app.canvas_rect;
+    assert!(rect.width() > 0.0, "the canvas rect is recorded each frame");
+    let guides_before = harness.app.doc().page().guides_v.len();
+    let start = Pos2::new(rect.center().x, rect.min.y + 10.0);
+    let end = start + Vec2::new(0.0, 120.0);
+    harness.drag(1360.0, 860.0, start, end);
+    let page = harness.app.doc().page();
+    assert_eq!(
+        page.guides_v.len(),
+        guides_before + 1,
+        "a drag out of the top ruler adds one vertical guide"
+    );
+    assert!(page.guides_h.is_empty());
+    harness.app.undo_action();
+    assert_eq!(
+        harness.app.doc().page().guides_v.len(),
+        guides_before,
+        "undo removes the dragged guide"
+    );
+}

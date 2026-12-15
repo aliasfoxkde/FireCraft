@@ -43,6 +43,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     painter.rect_filled(rect, 0.0, app.palette.canvas_pad);
 
     app.canvas_size = rect.size();
+    app.canvas_rect = rect;
     if std::mem::take(&mut app.pending_fit) {
         app.apply_fit_from_canvas();
     }
@@ -50,8 +51,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let content_rect = if app.show_rulers {
         Rect::from_min_max(
             pos2(
-                (rect.left() + 22.0).min(rect.right()),
-                (rect.top() + 22.0).min(rect.bottom()),
+                (rect.left() + RULER_THICKNESS).min(rect.right()),
+                (rect.top() + RULER_THICKNESS).min(rect.bottom()),
             ),
             rect.max,
         )
@@ -168,6 +169,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     if app.show_guides && app.view_mode == CanvasViewMode::Original {
         draw_guides(&painter, content_rect, origin, zoom, app);
     }
+    if app.view_mode == CanvasViewMode::Original {
+        guide_drag::draw(&painter, content_rect, origin, zoom, app);
+    }
     for (vp_rect, badge_label) in &badges {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
@@ -181,7 +185,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.ruler_unit,
             app.doc().dpi as f32,
         );
-        let corner = Rect::from_min_size(rect.min, Vec2::splat(22.0));
+        let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER_THICKNESS));
         if ui
             .interact(
                 corner,
@@ -272,8 +276,39 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         || pointer_above_canvas)
         && app.drag.is_none()
         && !pen_handle_drag_active;
+    // Guide editing: a press on a ruler drags a guide out, a press on a guide moves it,
+    // and dropping it back on a ruler deletes it. While the gesture lasts it owns the
+    // pointer, so the canvas does not also start a marquee or a selection.
+    let guides_editable = app.view_mode == CanvasViewMode::Original
+        && !app.show_welcome
+        && app.context_menu_pos.is_none()
+        && app.dragging_panel.is_none()
+        && app.dragging_group.is_none()
+        && app.active_menu.is_none();
+    if guides_editable && pressed {
+        guide_drag::begin(app, pointer_pos, rect, origin, zoom, app.show_rulers);
+    }
+    if app.guide_drag.is_some() {
+        if down {
+            guide_drag::update(app, pointer_pos, origin, zoom);
+        }
+        if released {
+            guide_drag::finish(app, pointer_pos, rect, app.show_rulers);
+        }
+    }
+    let guide_gesture = app.guide_drag.is_some();
+    if let Some(vertical) = guide_drag::ruler_zone(rect, pointer_pos, app.show_rulers)
+        && app.guide_drag.is_none()
+    {
+        ui.ctx().set_cursor_icon(if vertical {
+            egui::CursorIcon::ResizeColumn
+        } else {
+            egui::CursorIcon::ResizeRow
+        });
+    }
     let over_canvas = (gesture_allowed
         && ((canvas_pointer_active && rect.contains(pointer_pos)) || pen_handle_drag_active))
+        && !guide_gesture
         && !over_floating_window
         && !egui_dragging_widget
         && app.context_menu_pos.is_none()
@@ -2107,6 +2142,8 @@ fn draw_checkerboard(painter: &Painter, rect: Rect) {
 #[path = "canvas/grid_rulers.rs"]
 mod grid_rulers;
 use grid_rulers::*;
+#[path = "canvas/guides.rs"]
+mod guide_drag;
 
 fn draw_page(
     painter: &Painter,

@@ -321,6 +321,17 @@ impl PanelId {
     }
 }
 
+/// A guide being dragged out of a ruler or moved across the canvas.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct GuideDrag {
+    /// True for a vertical guide (a line at a fixed x, dragged out of the top ruler).
+    pub vertical: bool,
+    /// Document-space coordinate of the guide.
+    pub pos: f32,
+    /// Index into the page's guide list when an existing guide is being moved.
+    pub existing: Option<usize>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RulerUnit {
     Pixels,
@@ -636,6 +647,8 @@ pub struct FireCraft {
     pub snap_to_guides: bool,
     pub snap_to_objects: bool,
     pub show_guides: bool,
+    /// The guide being dragged out of a ruler or moved on the canvas, if any.
+    pub guide_drag: Option<GuideDrag>,
     pub show_slices: bool,
     pub infinite_canvas: bool,
     pub onion_skin: bool,
@@ -644,6 +657,8 @@ pub struct FireCraft {
     pub space_mode: String,
     pub alt_hand_pan: bool,
     pub canvas_size: Vec2,
+    /// Screen rectangle of the canvas area in the last frame (rulers included).
+    pub canvas_rect: egui::Rect,
     /// Set when a view should be fitted once the canvas rect is known. Consumed at the top of
     /// the next canvas frame, after `canvas_size` is set to the live rect, so the fit always
     /// uses the real available size. Also set on launch so the canvas opens fitted.
@@ -903,6 +918,7 @@ impl FireCraft {
             snap_to_guides: true,
             snap_to_objects: true,
             show_guides: true,
+            guide_drag: None,
             show_slices: true,
             pending_fit: true,
             viewport_preset_initialized: false,
@@ -918,6 +934,7 @@ impl FireCraft {
             space_mode: "Evenly".to_string(),
             alt_hand_pan: false,
             canvas_size: Vec2::new(980.0, 660.0),
+            canvas_rect: egui::Rect::ZERO,
             cursor_doc_pos: None,
             brush_size: constants::BRUSH_SIZE_DEFAULT,
             brush_feather: 0.25,
