@@ -46,12 +46,36 @@ and the quality gates. It does not redefine any existing decision record.
 - [ ] B1. One command registry: a typed `Command` enum dispatched by menus, toolbar,
       palette, CLI, API and MCP adapters (decisions 0188/0126). No parallel
       implementations.
+  - [ ] B1.1 Inventory every menu action in both trees (`app/src/menus.rs`, 1681 lines;
+        `crates/app/src/menus.rs`, 4472 lines) into one table: id, label, shortcut,
+        handler, surface. This table is the registry's specification.
+  - [ ] B1.2 Define `Command` (stable id + typed payload) in `app/src/commands.rs`
+        beside the existing `CommandScope`/`CommandError`, with a handler map.
+  - [ ] B1.3 Route the menus through `dispatch(Command)`; keep the shortcut editor's
+        ids as the single source for keys.
+  - [ ] B1.4 Point the CLI, API and MCP adapters at the same ids.
+  - [ ] B1.5 Golden test: every menu row maps to exactly one id, and every id has a
+        handler and a test.
 - [ ] B2. Partition the `FireCraft` god struct into editor, tools, document history,
       panels and sessions, as C-05 of the critique proposes.
+  - Measured 2026-12-15: `FireCraft` has ~165 fields in `app/src/app.rs` (6884 lines).
+  - [ ] B2.1 Group the fields by owner: document/tabs, tools, panels/dock, history,
+        sessions and IO, preferences.
+  - [ ] B2.2 Extract one struct per group; move the methods with their fields.
+  - [ ] B2.3 Keep `FireCraft` as a thin facade while call sites migrate, and assert
+        in a test that the facade's field count only shrinks.
 - [ ] B3. Retire one editor tree per the consolidation tasks; every capability that
       stays moves into `app/` with a test. Measured 2026-12-15: the legacy tree is
       `crates/app/src/shell` (34,675 lines over 27 files), still launched from
       `crates/app/src/main.rs`; the new tree is `app/`.
+  - [ ] B3.1 Capability matrix: for each shell module record whether `app/` has it
+        (done, partial, missing), with the test that proves it.
+  - [ ] B3.2 Port each missing capability to `app/` with a harness test, then delete
+        the shell module in the same commit.
+  - [ ] B3.3 When only wiring remains in `crates/app/src/main.rs`, delete
+        `crates/app/src/shell`; `crates/app` stays the engine and services crate.
+  - [ ] B3.4 Verification: `cargo test -p firecraft` green, no `shell::` references
+        left, and coverage of the deleted 34,675 lines cannot regress.
 
 ## Phase C - CS6 parity
 
