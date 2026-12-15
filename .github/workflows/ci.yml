@@ -281,6 +281,7 @@ jobs:
           key: trunk-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
       - name: Install trunk (if uncached)
         if: steps.cache-trunk.outputs.cache-hit != 'true'
+        timeout-minutes: 10
         run: cargo install trunk --locked
       - name: Cache cargo-audit
         id: cache-audit
