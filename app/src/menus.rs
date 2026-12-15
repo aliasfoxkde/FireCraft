@@ -2175,10 +2175,10 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
 
     if nav.row(ui, p, can_undo, "Undo", shortcut_text(Shortcut::Undo)) {
-        app.undo_action();
+        dispatch(app, "edit.undo");
     }
     if nav.row(ui, p, can_redo, "Redo", shortcut_text(Shortcut::Redo)) {
-        app.redo_action();
+        dispatch(app, "edit.redo");
     }
     ui.separator();
     nav.submenu(ui, p, app.frames as u64, "Insert", |ui, nav| {
@@ -2207,10 +2207,10 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Cut", shortcut_text(Shortcut::Cut)) {
-        app.cut_selected();
+        dispatch(app, "edit.cut");
     }
     if nav.row(ui, p, has_sel, "Copy", shortcut_text(Shortcut::Copy)) {
-        app.copy_selected();
+        dispatch(app, "edit.copy");
     }
     if nav.row(ui, p, has_sel, "Copy as Vectors…", "") {
         app.copy_selected_as_vectors();
@@ -2254,10 +2254,10 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         "Duplicate",
         shortcut_text(Shortcut::Duplicate),
     ) {
-        app.duplicate_selected();
+        dispatch(app, "edit.duplicate");
     }
     if nav.row(ui, p, has_sel, "Clone", shortcut_text(Shortcut::Clone)) {
-        app.clone_selected();
+        dispatch(app, "edit.clone");
     }
     ui.separator();
     if nav.row(
@@ -2441,11 +2441,10 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
-        app.select_all();
+        dispatch(app, "edit.selectAll");
     }
     if nav.row(ui, p, has_sel, "Deselect", "Ctrl+D") {
-        app.clear_selection();
-        app.status = "Deselected".to_string();
+        dispatch(app, "edit.deselect");
     }
     if nav.row(ui, p, true, "Superselect / Next Object", "Ctrl+Right") {
         app.cycle_selection(true);
@@ -2458,7 +2457,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.select_similar();
     }
     if nav.row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
-        app.select_inverse();
+        dispatch(app, "edit.selectInverse");
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
