@@ -274,6 +274,7 @@ jobs:
         if: steps.cache-llvc.outputs.cache-hit != 'true'
         run: cargo install cargo-llvm-cov --locked
       - name: Install trunk
+        timeout-minutes: 15
         run: |
           if [ ! -f ~/.cargo/bin/trunk ]; then
             cargo install trunk --locked
