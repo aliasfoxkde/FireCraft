@@ -357,7 +357,9 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
     let models_error_id = egui::Id::unique("ai_models_error");
     let models_auto_id = egui::Id::unique("ai_models_auto_selected");
     let models_busy_id = egui::Id::unique("ai_models_fetching");
+    let tab_id = egui::Id::unique("ai_settings_active_tab");
     let draft_id = egui::Id::unique("ai_settings_draft");
+    let mut active_tab: usize = app.ctx.data(|d| d.get_temp(tab_id).unwrap_or(0));
     let (mut url_draft, mut model_draft, mut key_draft, mut style_draft) = app
         .ctx
         .data(|d| {
@@ -380,20 +382,109 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
     let mut trigger_fetch = false;
     let mut trigger_test = false;
     let mut save_and_close = false;
-    egui::Window::new("AI Assistant — Endpoint & Key")
+    egui::Window::new("AI Assistant — Settings")
         .open(&mut open)
+        .order(egui::Order::Foreground)
         .collapsible(false)
         .resizable(false)
         .movable(true)
-        .default_width(450.0)
+        .default_width(470.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
-                "AI Assistant — Endpoint & Key",
-                "Supports local OpenAI-compatible servers (llama.cpp, vLLM, Ollama, LM Studio — no key required) and cloud APIs.",
+                "AI Assistant — Settings",
+                "Configure local/LAN or cloud OpenAI-compatible & Anthropic endpoints, model auto-discovery, and generation parameters.",
             );
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+                for (idx, lbl) in [(0usize, "Provider & Model"), (1, "Generation & Context")] {
+                    if ui
+                        .selectable_label(active_tab == idx, RichText::new(lbl).small().strong())
+                        .clicked()
+                    {
+                        active_tab = idx;
+                    }
+                }
+            });
+            ui.separator();
+
+            if active_tab == 1 {
+                // ── Tab 1: Generation Parameters, System Prompt & Context/RAG ──
+                egui::Grid::new("ai_gen_params_grid")
+                    .num_columns(2)
+                    .spacing([8.0, 6.0])
+                    .show(ui, |ui| {
+                        ui.label(RichText::new("Temperature:").small().color(p.text_dim));
+                        ui.add(
+                            egui::Slider::new(&mut app.ai_temperature, 0.0..=2.0)
+                                .fixed_decimals(2),
+                        );
+                        ui.end_row();
+
+                        ui.label(RichText::new("Max Tokens:").small().color(p.text_dim));
+                        ui.add(
+                            egui::DragValue::new(&mut app.ai_max_tokens)
+                                .speed(32.0)
+                                .range(64..=16_384),
+                        );
+                        ui.end_row();
+
+                        ui.label(RichText::new("History Turns:").small().color(p.text_dim));
+                        ui.add(
+                            egui::DragValue::new(&mut app.ai_max_history_turns)
+                                .speed(1.0)
+                                .range(1..=40),
+                        );
+                        ui.end_row();
+
+                        ui.label(RichText::new("Context Scope:").small().color(p.text_dim));
+                        egui::ComboBox::from_id_salt("ai_settings_scope_combo")
+                            .width(160.0)
+                            .selected_text(app.ai_context_scope.label())
+                            .show_ui(ui, |ui| {
+                                for s_val in crate::app::AiContextScope::ALL {
+                                    if ui
+                                        .selectable_label(
+                                            app.ai_context_scope == *s_val,
+                                            s_val.label(),
+                                        )
+                                        .clicked()
+                                    {
+                                        app.ai_context_scope = *s_val;
+                                    }
+                                }
+                            });
+                        ui.end_row();
+                    });
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut app.ai_include_context,
+                    "Include editor document/selection context in prompts",
+                );
+                ui.checkbox(
+                    &mut app.rag_enabled,
+                    format!(
+                        "Inject Intelligence session memory notes ({} saved)",
+                        app.memory_entries.len()
+                    ),
+                );
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("System Prompt:").small().strong().color(p.text));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.small_button("Reset Default").clicked() {
+                            app.ai_system_prompt = "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string();
+                        }
+                    });
+                });
+                ui.add(
+                    egui::TextEdit::multiline(&mut app.ai_system_prompt)
+                        .desired_rows(3)
+                        .desired_width(f32::INFINITY),
+                );
+            } else {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Preset:").small().color(p.text_dim));
                 for (label, endpoint, style) in [
@@ -593,13 +684,25 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                 .small()
                 .color(p.text_dim),
             );
+            } // end Provider & Model tab
+
+            // Live status strip inside Settings so Test Connection / Get models feedback is immediate.
+            if !app.ai_status.is_empty() {
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if app.ai_rx.is_some() {
+                        ui.spinner();
+                    }
+                    ui.label(RichText::new(&app.ai_status).small().color(p.selection));
+                });
+            }
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
-                if ui.button("Test request").clicked() {
+                if ui.button("Test Connection").clicked() {
                     trigger_test = true;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if primary_button(ui, p, "Done") {
+                    if primary_button(ui, p, "Save & Close") {
                         save_and_close = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -608,6 +711,8 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                 });
             });
         });
+
+    app.ctx.data_mut(|d| d.insert_temp(tab_id, active_tab));
 
     let lookup_key = if !key_draft.trim().is_empty() {
         key_draft.trim().to_string()

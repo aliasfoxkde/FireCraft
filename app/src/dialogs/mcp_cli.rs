@@ -26,6 +26,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
 
     egui::Window::new("MCP Console & Integration Reference")
         .open(&mut open)
+        .order(egui::Order::Foreground)
         .collapsible(false)
         .resizable(true)
         .movable(true)

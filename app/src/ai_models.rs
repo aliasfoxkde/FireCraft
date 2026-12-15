@@ -197,6 +197,7 @@ pub fn build_chat_request(
 
 /// Builds a multi-turn chat request for `style`, omitting `Authorization` when `key` is empty
 /// (so keyless local OpenAI-compatible servers accept the request cleanly).
+#[cfg(test)]
 pub fn build_chat_request_with_history(
     style: AiApiStyle,
     base_url: &str,
@@ -205,8 +206,25 @@ pub fn build_chat_request_with_history(
     system: &str,
     turns: &[(&str, &str)],
 ) -> AiChatRequest {
+    build_chat_request_with_options(style, base_url, key, model, system, turns, 0.7, 1024)
+}
+
+/// Builds a multi-turn chat request with explicit `temperature` and `max_tokens`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_chat_request_with_options(
+    style: AiApiStyle,
+    base_url: &str,
+    key: &str,
+    model: &str,
+    system: &str,
+    turns: &[(&str, &str)],
+    temperature: f32,
+    max_tokens: u32,
+) -> AiChatRequest {
     let base = normalize_base_url(base_url);
     let trimmed_key = key.trim();
+    let temp = (temperature.clamp(0.0, 2.0) * 100.0).round() / 100.0;
+    let max_tok = max_tokens.clamp(64, 16_384);
     match style {
         AiApiStyle::OpenAiCompatible => {
             let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
@@ -225,6 +243,8 @@ pub fn build_chat_request_with_history(
                 headers,
                 body: serde_json::json!({
                     "model": model,
+                    "temperature": temp,
+                    "max_tokens": max_tok,
                     "messages": messages,
                 })
                 .to_string(),
@@ -247,7 +267,8 @@ pub fn build_chat_request_with_history(
                 headers,
                 body: serde_json::json!({
                     "model": model,
-                    "max_tokens": 1024,
+                    "temperature": temp,
+                    "max_tokens": max_tok,
                     "system": system,
                     "messages": messages,
                 })

@@ -909,6 +909,10 @@ pub struct FireCraft {
     pub ai_base_url: String,
     pub ai_model: String,
     pub ai_key: String,
+    pub ai_system_prompt: String,
+    pub ai_temperature: f32,
+    pub ai_max_tokens: u32,
+    pub ai_max_history_turns: usize,
     pub ai_prompt: String,
     pub ai_status: String,
     pub ai_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
@@ -1208,6 +1212,10 @@ impl FireCraft {
                 .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
             ai_model: std::env::var("FIRECRAFT_AI_MODEL").unwrap_or_default(),
             ai_key: String::new(),
+            ai_system_prompt: "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string(),
+            ai_temperature: 0.7,
+            ai_max_tokens: 1024,
+            ai_max_history_turns: 16,
             ai_prompt: String::new(),
             ai_status: "Configure an OpenAI-compatible endpoint to enable AI assistance."
                 .to_string(),
@@ -8758,7 +8766,8 @@ impl FireCraft {
         // Send recent multi-turn conversation history (excluding failure banners) so the
         // assistant remembers prior turns.
         let history_len = self.ai_chat_messages.len();
-        let history_start = history_len.saturating_sub(16);
+        let max_turns = self.ai_max_history_turns.clamp(1, 40);
+        let history_start = history_len.saturating_sub(max_turns);
         let mut owned_turns: Vec<(&'static str, String)> = Vec::new();
         for (i, turn) in self.ai_chat_messages[history_start..].iter().enumerate() {
             let abs_idx = history_start + i;
@@ -8775,16 +8784,36 @@ impl FireCraft {
         }
         let turn_refs: Vec<(&str, &str)> =
             owned_turns.iter().map(|(r, t)| (*r, t.as_str())).collect();
+        let mut system_msg = if self.ai_system_prompt.trim().is_empty() {
+            "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.".to_string()
+        } else {
+            self.ai_system_prompt.trim().to_string()
+        };
+        if self.rag_enabled && !self.memory_entries.is_empty() {
+            let cap = self.rag_max_snippets.clamp(1, 20);
+            let notes: Vec<String> = self
+                .memory_entries
+                .iter()
+                .rev()
+                .take(cap)
+                .enumerate()
+                .map(|(i, n)| format!("{}. {n}", i + 1))
+                .collect();
+            system_msg.push_str("\n\nSession memory notes:\n");
+            system_msg.push_str(&notes.join("\n"));
+        }
         let style = self
             .ai_style_override
             .unwrap_or_else(|| crate::ai_models::detect_api_style(&base));
-        let request = crate::ai_models::build_chat_request_with_history(
+        let request = crate::ai_models::build_chat_request_with_options(
             style,
             &base,
             &key,
             &model,
-            "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.",
+            &system_msg,
             &turn_refs,
+            self.ai_temperature,
+            self.ai_max_tokens,
         );
         let (tx, rx) = std::sync::mpsc::channel();
         self.ai_rx = Some(rx);
