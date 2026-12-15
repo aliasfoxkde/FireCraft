@@ -69,7 +69,10 @@ and the quality gates. It does not redefine any existing decision record.
       `crates/app/src/shell` (34,675 lines over 27 files), still launched from
       `crates/app/src/main.rs`; the new tree is `app/`.
   - [ ] B3.1 Capability matrix: for each shell module record whether `app/` has it
-        (done, partial, missing), with the test that proves it.
+        (done, partial, missing), with the test that proves it. First pass done:
+        [TWO-TREE-CAPABILITY-SCAN-2026-12-15.md](TWO-TREE-CAPABILITY-SCAN-2026-12-15.md)
+        (candidate gaps: live HTML preview, filter presets, command palette, guide
+        draft; several rows still need a manual audit).
   - [ ] B3.2 Port each missing capability to `app/` with a harness test, then delete
         the shell module in the same commit.
   - [ ] B3.3 When only wiring remains in `crates/app/src/main.rs`, delete
