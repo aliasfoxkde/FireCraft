@@ -400,7 +400,19 @@ fn obj_to_svg(obj: &Obj, symbols: &[SymbolDef], next_id: &mut usize, depth: usiz
                 handle.incoming.length_sq() > f32::EPSILON
                     || handle.outgoing.length_sq() > f32::EPSILON
             });
-            if has_curve {
+            if *closed && !obj.path_holes.is_empty() {
+                let mut d = svg_paths::path_svg_data(points, handles, true);
+                for hole in &obj.path_holes {
+                    if hole.len() >= 3 {
+                        d.push(' ');
+                        d.push_str(&svg_paths::path_svg_data(hole, &[], true));
+                    }
+                }
+                format!(
+                    "<path d=\"{}\" fill=\"{}\" fill-rule=\"evenodd\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
+                    d, fill_attr, stroke, width, op
+                )
+            } else if has_curve {
                 format!(
                     "<path d=\"{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{:.2}\"/>",
                     svg_paths::path_svg_data(points, handles, *closed),
@@ -1206,13 +1218,23 @@ fn draw_obj_content(
         } => {
             let path_points = crate::geometry::flatten_path(points, handles, *closed, 0.25);
             if *closed && (obj.gradient.is_some() || obj.fill.is_some()) {
-                raster_shapes::fill_simple_polygon(img, &path_points, |x, y| match obj.gradient {
+                let color_at = |x: i32, y: i32| match obj.gradient {
                     Some(g) => gradient_color(g, x as f32, y as f32),
                     None => {
                         let c = obj.fill.expect("checked above");
                         image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha])
                     }
-                });
+                };
+                if obj.path_holes.is_empty() {
+                    raster_shapes::fill_simple_polygon(img, &path_points, color_at);
+                } else {
+                    raster_shapes::fill_polygon_with_holes(
+                        img,
+                        &path_points,
+                        &obj.path_holes,
+                        color_at,
+                    );
+                }
             }
             if let Some(c) = obj.stroke {
                 let color = image::Rgba::<u8>([c.r(), c.g(), c.b(), alpha]);
@@ -1226,6 +1248,18 @@ fn draw_obj_content(
                         to_px(path_points[0]),
                         color,
                     );
+                }
+                for hole in &obj.path_holes {
+                    if hole.len() > 2 {
+                        for i in 0..hole.len() {
+                            draw_line_px(
+                                img,
+                                to_px(hole[i]),
+                                to_px(hole[(i + 1) % hole.len()]),
+                                color,
+                            );
+                        }
+                    }
                 }
             }
         }

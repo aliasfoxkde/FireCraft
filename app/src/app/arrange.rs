@@ -512,6 +512,11 @@ impl FireCraft {
                     handle.incoming = transform(handle.incoming);
                     handle.outgoing = transform(handle.outgoing);
                 }
+                for hole in &mut obj.path_holes {
+                    for point in hole.iter_mut() {
+                        *point = centre + transform(*point - centre);
+                    }
+                }
             }
         });
         self.textures.clear();
@@ -591,6 +596,11 @@ impl FireCraft {
                     } else {
                         handle.incoming.y = -handle.incoming.y;
                         handle.outgoing.y = -handle.outgoing.y;
+                    }
+                }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        reflect_pt(p);
                     }
                 }
             }
@@ -750,6 +760,11 @@ impl FireCraft {
                     handle.incoming = Vec2::new(-handle.incoming.y, handle.incoming.x);
                     handle.outgoing = Vec2::new(-handle.outgoing.y, handle.outgoing.x);
                 }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        rotate(p);
+                    }
+                }
             }
             Shape::Text { at, .. }
             | Shape::Bitmap { at, .. }
@@ -818,6 +833,11 @@ impl FireCraft {
                 for h in handles.iter_mut() {
                     h.incoming = rot_vec(h.incoming);
                     h.outgoing = rot_vec(h.outgoing);
+                }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        rot_pt(p);
+                    }
                 }
             }
             Shape::Rect { min, max, .. }
@@ -894,6 +914,11 @@ impl FireCraft {
                 for handle in handles {
                     handle.incoming = rotate_vec(handle.incoming);
                     handle.outgoing = rotate_vec(handle.outgoing);
+                }
+                for hole in &mut obj.path_holes {
+                    for p in hole.iter_mut() {
+                        rotate(p);
+                    }
                 }
             }
             Shape::Text { at, .. }

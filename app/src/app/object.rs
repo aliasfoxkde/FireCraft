@@ -778,29 +778,67 @@ impl FireCraft {
                 }
             }
         } else {
-            let mut acc_pts = Self::obj_to_polygon_points(&objs[first_idx]);
-            for &other_idx in &indices[1..] {
-                let other_pts = Self::obj_to_polygon_points(&objs[other_idx]);
-                match polygon_boolean(&acc_pts, &other_pts, op) {
-                    Some(result) if result.len() >= 3 => acc_pts = result,
-                    Some(_) => {
-                        failure = Some(format!("{op} produced an empty path"));
-                        break;
-                    }
-                    None => {
+            let mut acc_mp = Self::obj_to_geo_multipolygon(&objs[first_idx]);
+            if acc_mp.0.is_empty() {
+                failure = Some(format!("{op} needs two closed, non-degenerate paths"));
+            } else {
+                for &other_idx in &indices[1..] {
+                    let other_mp = Self::obj_to_geo_multipolygon(&objs[other_idx]);
+                    if other_mp.0.is_empty() {
                         failure = Some(format!("{op} needs two closed, non-degenerate paths"));
                         break;
                     }
+                    let next = apply_geo_boolean(&acc_mp, &other_mp, op);
+                    if next.0.is_empty() {
+                        failure = Some(format!("{op} produced an empty path"));
+                        break;
+                    }
+                    acc_mp = next;
                 }
             }
             if failure.is_none() {
-                objs[first_idx].kind = Shape::Path {
-                    points: acc_pts,
-                    closed: true,
-                    handles: vec![],
-                };
-                for &other_idx in indices[1..].iter().rev() {
-                    objs.remove(other_idx);
+                let regions = multipolygon_to_regions(&acc_mp);
+                match regions.len() {
+                    0 => {
+                        failure = Some(format!("{op} produced an empty path"));
+                    }
+                    1 => {
+                        let (ext, holes) = regions.into_iter().next().unwrap_or_default();
+                        objs[first_idx].kind = Shape::Path {
+                            points: ext,
+                            closed: true,
+                            handles: vec![],
+                        };
+                        objs[first_idx].path_holes = holes;
+                        objs[first_idx].smart_shape = None;
+                        for &other_idx in indices[1..].iter().rev() {
+                            objs.remove(other_idx);
+                        }
+                    }
+                    _ => {
+                        let template = objs[first_idx].clone();
+                        let children: Vec<Obj> = regions
+                            .into_iter()
+                            .map(|(ext, holes)| {
+                                let mut child = template.clone();
+                                child.kind = Shape::Path {
+                                    points: ext,
+                                    closed: true,
+                                    handles: vec![],
+                                };
+                                child.path_holes = holes;
+                                child.smart_shape = None;
+                                child.name = "Path".to_string();
+                                child
+                            })
+                            .collect();
+                        objs[first_idx].kind = Shape::Group { children };
+                        objs[first_idx].path_holes.clear();
+                        objs[first_idx].smart_shape = None;
+                        for &other_idx in indices[1..].iter().rev() {
+                            objs.remove(other_idx);
+                        }
+                    }
                 }
             }
         }
@@ -3275,51 +3313,124 @@ fn simplify_open_polyline(points: &[Vec2], tolerance: f32) -> Vec<Vec2> {
         .collect()
 }
 
-/// Polygon boolean operations backed by `geo`. `join` is handled separately because it is an
-/// endpoint operation, not an area operation.
-pub(super) fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
-    use geo::{BooleanOps, LineString, MultiPolygon, Polygon};
-    if a.len() < 3 || b.len() < 3 {
+/// Build a consistently oriented `geo::Polygon` from an exterior ring and optional holes.
+fn build_oriented_polygon(exterior: &[Vec2], holes: &[Vec<Vec2>]) -> Option<geo::Polygon<f64>> {
+    use geo::{LineString, Orient, Polygon, orient::Direction};
+    if exterior.len() < 3 || polygon_area(exterior).abs() < 0.5 {
         return None;
     }
-    let poly = |pts: &[Vec2]| {
+    let to_ring = |pts: &[Vec2]| -> LineString<f64> {
         let mut coords: Vec<(f64, f64)> = pts.iter().map(|p| (p.x as f64, p.y as f64)).collect();
         if coords.first() != coords.last() {
             coords.push(coords[0]);
         }
-        Polygon::new(LineString::from(coords), Vec::new())
+        LineString::from(coords)
     };
-    let pa = poly(a);
-    let pb = poly(b);
-    let result: MultiPolygon<f64> = match op {
-        "intersect" | "crop" => pa.intersection(&pb),
-        "punch" => pa.difference(&pb),
-        _ => pa.union(&pb),
-    };
-    // A Path object holds one closed contour. A result with several disconnected regions, or
-    // with holes, cannot be represented without silently discarding geometry, so reject it and
-    // let the caller report the limitation instead of dropping part of the result.
-    let mut contours: Vec<Vec<Vec2>> = Vec::new();
-    for polygon in result.0 {
-        if !polygon.interiors().is_empty() {
-            return None;
+    let interiors: Vec<LineString<f64>> = holes
+        .iter()
+        .filter(|h| h.len() >= 3 && polygon_area(h).abs() >= 0.5)
+        .map(|h| to_ring(h))
+        .collect();
+    let poly = Polygon::new(to_ring(exterior), interiors);
+    Some(poly.orient(Direction::Default))
+}
+
+impl FireCraft {
+    /// Convert any closed vector object (including compound paths with holes and groups)
+    /// into an oriented `geo::MultiPolygon<f64>` suitable for `geo::BooleanOps`.
+    pub(super) fn obj_to_geo_multipolygon(obj: &Obj) -> geo::MultiPolygon<f64> {
+        use geo::{BooleanOps, MultiPolygon};
+        if let Shape::Group { children } = &obj.kind {
+            let mut acc = MultiPolygon::new(Vec::new());
+            for child in children {
+                let child_mp = Self::obj_to_geo_multipolygon(child);
+                if !child_mp.0.is_empty() {
+                    acc = if acc.0.is_empty() {
+                        child_mp
+                    } else {
+                        acc.union(&child_mp)
+                    };
+                }
+            }
+            return acc;
         }
-        let mut pts: Vec<Vec2> = polygon
-            .exterior()
-            .0
-            .iter()
-            .map(|c| Vec2::new(c.x as f32, c.y as f32))
-            .collect();
+        let ext = Self::obj_to_polygon_points(obj);
+        match build_oriented_polygon(&ext, &obj.path_holes) {
+            Some(poly) => MultiPolygon::new(vec![poly]),
+            None => MultiPolygon::new(Vec::new()),
+        }
+    }
+}
+
+/// Apply a boolean path operation between two oriented `geo::MultiPolygon`s.
+/// For `"punch"` when `a` is completely inside `b` (so `a - b` is empty), falls back
+/// to `b - a` so punching nested shapes works regardless of z-order.
+fn apply_geo_boolean(
+    a: &geo::MultiPolygon<f64>,
+    b: &geo::MultiPolygon<f64>,
+    op: &str,
+) -> geo::MultiPolygon<f64> {
+    use geo::BooleanOps;
+    match op {
+        "intersect" | "crop" => a.intersection(b),
+        "punch" => {
+            let diff = a.difference(b);
+            if multipolygon_to_regions(&diff).is_empty() {
+                let rev = b.difference(a);
+                if !multipolygon_to_regions(&rev).is_empty() {
+                    return rev;
+                }
+            }
+            diff
+        }
+        _ => a.union(b),
+    }
+}
+
+/// Extract clean `(exterior, holes)` contours from a `geo::MultiPolygon<f64>`.
+fn multipolygon_to_regions(mp: &geo::MultiPolygon<f64>) -> Vec<(Vec<Vec2>, Vec<Vec<Vec2>>)> {
+    let extract_ring = |ls: &geo::LineString<f64>| -> Option<Vec<Vec2>> {
+        let mut pts: Vec<Vec2> =
+            ls.0.iter()
+                .map(|c| Vec2::new(c.x as f32, c.y as f32))
+                .collect();
         if pts.len() > 1 && (pts[0] - *pts.last().unwrap_or(&pts[0])).length_sq() <= 1e-10 {
             pts.pop();
         }
         if pts.len() >= 3 && polygon_area(&pts).abs() >= 0.5 {
-            contours.push(pts);
+            Some(pts)
+        } else {
+            None
         }
+    };
+    let mut regions = Vec::new();
+    for polygon in &mp.0 {
+        let Some(ext) = extract_ring(polygon.exterior()) else {
+            continue;
+        };
+        let holes: Vec<Vec<Vec2>> = polygon
+            .interiors()
+            .iter()
+            .filter_map(extract_ring)
+            .collect();
+        regions.push((ext, holes));
     }
-    match contours.len() {
-        1 => contours.pop(),
-        _ => None,
+    regions
+}
+
+/// Polygon boolean operations backed by `geo`. `join` is handled separately because it is an
+/// endpoint operation, not an area operation.
+#[cfg(test)]
+pub(super) fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Vec2>> {
+    use geo::MultiPolygon;
+    let pa = MultiPolygon::new(vec![build_oriented_polygon(a, &[])?]);
+    let pb = MultiPolygon::new(vec![build_oriented_polygon(b, &[])?]);
+    let result = apply_geo_boolean(&pa, &pb, op);
+    let mut regions = multipolygon_to_regions(&result);
+    if regions.len() == 1 && regions[0].1.is_empty() {
+        Some(regions.remove(0).0)
+    } else {
+        None
     }
 }
 

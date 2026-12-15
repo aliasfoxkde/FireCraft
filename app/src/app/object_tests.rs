@@ -606,3 +606,147 @@ fn motion_tween_keyframes_interpolates_position_scale_and_opacity_with_easing() 
     let (lo, _) = last_obj.bounds().expect("bounds");
     assert!((lo.x - 110.0).abs() < 1.0);
 }
+
+#[test]
+fn combine_paths_intersect_and_punch_work_for_contained_shapes() {
+    // 1. Intersect: small square completely inside big square -> produces small square.
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(200.0, 200.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    ));
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(50.0, 50.0),
+            max: Vec2::new(150.0, 150.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        Some(Color32::BLACK),
+    ));
+    app.selected_set = vec![0, 1];
+    app.selected = Some(1);
+    app.combine_paths_op("intersect");
+
+    let objs = &app.doc().page().layers[app.selected_layer].objects;
+    assert_eq!(objs.len(), 1, "intersect should merge into 1 path");
+    let (lo, hi) = objs[0].bounds().expect("intersect result has bounds");
+    assert!((lo.x - 50.0).abs() < 1.0 && (lo.y - 50.0).abs() < 1.0);
+    assert!((hi.x - 150.0).abs() < 1.0 && (hi.y - 150.0).abs() < 1.0);
+    assert!(objs[0].path_holes.is_empty());
+
+    // 2. Punch: small square completely inside big square -> produces outer square with 1 hole
+    // that triangulates cleanly and excludes the hole from interior hit-testing.
+    let mut punch_app = FireCraft::new(None);
+    punch_app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(200.0, 200.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    ));
+    punch_app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(50.0, 50.0),
+            max: Vec2::new(150.0, 150.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::WHITE),
+        Some(Color32::BLACK),
+    ));
+    punch_app.selected_set = vec![0, 1];
+    punch_app.selected = Some(1);
+    punch_app.combine_paths_op("punch");
+
+    let punched = &punch_app.doc().page().layers[punch_app.selected_layer].objects;
+    assert_eq!(punched.len(), 1, "punch with contained shape must succeed");
+    assert_eq!(
+        punched[0].path_holes.len(),
+        1,
+        "punched outer square must carry the inner square as a cutout hole"
+    );
+    let Shape::Path { points, closed, .. } = &punched[0].kind else {
+        panic!("expected closed Path");
+    };
+    assert!(*closed);
+    let (merged, tris) =
+        crate::geometry::triangulate_polygon_with_holes(points, &punched[0].path_holes)
+            .expect("punched polygon with hole must triangulate cleanly");
+    assert!(merged.len() >= 8);
+    assert!(tris.len() >= 8);
+    // Hit-test: point on blue frame hits; point inside punched hole misses.
+    assert!(crate::canvas::hit_test(&punch_app, Vec2::new(20.0, 20.0)).is_some());
+    assert!(crate::canvas::hit_test(&punch_app, Vec2::new(100.0, 100.0)).is_none());
+
+    // 3. Punch with reversed z-order (small drawn first, big drawn second) still punches hole.
+    let mut rev_app = FireCraft::new(None);
+    rev_app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(50.0, 50.0),
+            max: Vec2::new(150.0, 150.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::WHITE),
+        Some(Color32::BLACK),
+    ));
+    rev_app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(200.0, 200.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        Some(Color32::BLACK),
+    ));
+    rev_app.selected_set = vec![0, 1];
+    rev_app.selected = Some(1);
+    rev_app.combine_paths_op("punch");
+    let rev_objs = &rev_app.doc().page().layers[rev_app.selected_layer].objects;
+    assert_eq!(rev_objs.len(), 1);
+    assert_eq!(rev_objs[0].path_holes.len(), 1);
+
+    // 4. Punch splitting a square in half -> produces a Group of 2 disconnected paths.
+    let mut split_app = FireCraft::new(None);
+    split_app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(200.0, 200.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    split_app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(80.0, -20.0),
+            max: Vec2::new(120.0, 220.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    split_app.selected_set = vec![0, 1];
+    split_app.selected = Some(1);
+    split_app.combine_paths_op("punch");
+    let split_objs = &split_app.doc().page().layers[split_app.selected_layer].objects;
+    assert_eq!(split_objs.len(), 1);
+    match &split_objs[0].kind {
+        Shape::Group { children } => assert_eq!(children.len(), 2),
+        other => panic!("expected Group of 2 split paths, got {other:?}"),
+    }
+}

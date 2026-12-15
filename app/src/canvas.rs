@@ -2939,8 +2939,21 @@ fn paint_silhouette(
                     .map(|point| to_screen(origin, zoom, *point) + offset)
                     .collect();
                 if *closed {
-                    if let Some(triangles) = triangulate_simple_polygon(&scaled_points) {
-                        paint_solid_mesh(painter, &pts, &triangles, color);
+                    if obj.path_holes.is_empty() {
+                        if let Some(triangles) = triangulate_simple_polygon(&scaled_points) {
+                            paint_solid_mesh(painter, &pts, &triangles, color);
+                        }
+                    } else if let Some((merged, triangles)) =
+                        crate::geometry::triangulate_polygon_with_holes(
+                            &scaled_points,
+                            &obj.path_holes,
+                        )
+                    {
+                        let mpts: Vec<Pos2> = merged
+                            .iter()
+                            .map(|point| to_screen(origin, zoom, *point) + offset)
+                            .collect();
+                        paint_solid_mesh(painter, &mpts, &triangles, color);
                     }
                 } else {
                     painter.add(egui::Shape::line(
@@ -3815,12 +3828,28 @@ fn draw_obj(
                     .collect();
                 if *closed {
                     let bounds = Rect::from_points(&pts);
-                    if let Some(triangles) = obj.path_triangulation_cache.triangulate(&path_points)
+                    if obj.path_holes.is_empty() {
+                        if let Some(triangles) =
+                            obj.path_triangulation_cache.triangulate(&path_points)
+                        {
+                            if let Some(g) = obj.gradient {
+                                paint_gradient_mesh(painter, bounds, &pts, &triangles, g, alpha);
+                            } else if let Some(f) = fill {
+                                paint_solid_mesh(painter, &pts, &triangles, f);
+                            }
+                        }
+                    } else if let Some((merged, triangles)) =
+                        crate::geometry::triangulate_polygon_with_holes(
+                            &path_points,
+                            &obj.path_holes,
+                        )
                     {
+                        let mpts: Vec<Pos2> =
+                            merged.iter().map(|p| to_screen(origin, zoom, *p)).collect();
                         if let Some(g) = obj.gradient {
-                            paint_gradient_mesh(painter, bounds, &pts, &triangles, g, alpha);
+                            paint_gradient_mesh(painter, bounds, &mpts, &triangles, g, alpha);
                         } else if let Some(f) = fill {
-                            paint_solid_mesh(painter, &pts, &triangles, f);
+                            paint_solid_mesh(painter, &mpts, &triangles, f);
                         }
                     }
                     paint_fill_texture(painter, bounds, obj, zoom, alpha);
@@ -3834,6 +3863,21 @@ fn draw_obj(
                             obj.stroke_style,
                             obj.stroke_edge,
                         );
+                        for hole in &obj.path_holes {
+                            if hole.len() > 2 {
+                                let hpts: Vec<Pos2> =
+                                    hole.iter().map(|p| to_screen(origin, zoom, *p)).collect();
+                                paint_styled_polyline(
+                                    painter,
+                                    &hpts,
+                                    true,
+                                    sw,
+                                    stroke,
+                                    obj.stroke_style,
+                                    obj.stroke_edge,
+                                );
+                            }
+                        }
                     }
                 } else {
                     paint_styled_polyline(

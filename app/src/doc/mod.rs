@@ -208,6 +208,9 @@ pub struct Obj {
     /// Nine-slice insets (left, top, right, bottom) in object units.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nine_slice: Option<[f32; 4]>,
+    /// Interior cutout rings for compound `Shape::Path` objects (e.g. Punch / boolean holes).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path_holes: Vec<Vec<Vec2>>,
     #[serde(skip)]
     pub(crate) path_triangulation_cache: crate::geometry::PathTriangulationCache,
 }
@@ -275,6 +278,7 @@ impl Obj {
             smart_shape: None,
             text_style: TextStyle::default(),
             nine_slice: None,
+            path_holes: Vec::new(),
             path_triangulation_cache: crate::geometry::PathTriangulationCache::default(),
         }
     }
@@ -480,6 +484,11 @@ impl Obj {
                 for p in points.iter_mut() {
                     *p += delta;
                 }
+                for hole in &mut self.path_holes {
+                    for p in hole.iter_mut() {
+                        *p += delta;
+                    }
+                }
             }
             Shape::Text { at, .. }
             | Shape::Bitmap { at, .. }
@@ -539,6 +548,12 @@ impl Obj {
                             Vec2::new(handle.incoming.x * scale.x, handle.incoming.y * scale.y);
                         handle.outgoing =
                             Vec2::new(handle.outgoing.x * scale.x, handle.outgoing.y * scale.y);
+                    }
+                    for hole in &mut self.path_holes {
+                        for p in hole.iter_mut() {
+                            let norm = (*p - old_lo) / old_size;
+                            *p = lo + norm * new_size;
+                        }
                     }
                 }
             }
