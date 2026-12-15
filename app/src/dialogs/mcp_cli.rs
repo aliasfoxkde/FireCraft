@@ -41,12 +41,12 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                 p,
                 "MCP Console & Integration Reference",
                 &format!(
-                    "Model Context Protocol {} · Opt-in automation, tool reference, and client setup guides.",
+                    "Model Context Protocol {} Â· Opt-in automation, tool reference, and client setup guides.",
                     mcp::PROTOCOL_VERSION
                 ),
             );
 
-            // ── Opt-In Gate & Status Banner ──
+            // â”€â”€ Opt-In Gate & Status Banner â”€â”€
             egui::Frame::new()
                 .fill(p.panel_alt)
                 .stroke(Stroke::new(
@@ -58,7 +58,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(
-                            RichText::new(if app.mcp_enabled { "●" } else { "○" }).color(
+                            RichText::new(if app.mcp_enabled { "â—" } else { "â—‹" }).color(
                                 if app.mcp_enabled {
                                     p.selection
                                 } else {
@@ -105,7 +105,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
 
             ui.add_space(6.0);
 
-            // ── Clean 3-Tab Switcher ──
+            // â”€â”€ Clean 3-Tab Switcher â”€â”€
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                 for (idx, label) in [
@@ -128,7 +128,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
 
             match active_tab {
                 0 => {
-                    // ── Tab 0: Live JSON-RPC 2.0 Console ──
+                    // â”€â”€ Tab 0: Live JSON-RPC 2.0 Console â”€â”€
                     if !app.mcp_enabled {
                         egui::Frame::new()
                             .fill(p.well)
@@ -156,7 +156,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                             for (label, sample) in [
                                 (
                                     "initialize",
-                                    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","clientInfo":{"name":"firecraft-console","version":"0.4.0"}}}"#,
+                                    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","clientInfo":{"name":"firecraft-console","version":"0.4.1"}}}"#,
                                 ),
                                 (
                                     "tools/list",
@@ -251,7 +251,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                                         if app.mcp_output.is_empty() {
                                             ui.label(
                                                 RichText::new(
-                                                    "No response yet — click a preset chip or press Dispatch Request.",
+                                                    "No response yet â€” click a preset chip or press Dispatch Request.",
                                                 )
                                                 .small()
                                                 .color(p.text_dim),
@@ -272,12 +272,12 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                     }
                 }
                 1 => {
-                    // ── Tab 1: Interactive Tools & Resources Reference ──
+                    // â”€â”€ Tab 1: Interactive Tools & Resources Reference â”€â”€
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Filter:").small().color(p.text_dim));
                         ui.add(
                             egui::TextEdit::singleline(&mut tool_filter)
-                                .hint_text("Search tools or resources…")
+                                .hint_text("Search tools or resourcesâ€¦")
                                 .desired_width(240.0),
                         );
                     });
@@ -420,7 +420,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                         });
                 }
                 _ => {
-                    // ── Tab 2: Client Setup Guides, CLI Reference & Architecture Docs ──
+                    // â”€â”€ Tab 2: Client Setup Guides, CLI Reference & Architecture Docs â”€â”€
                     egui::ScrollArea::vertical()
                         .id_salt("mcp_docs_scroll")
                         .max_height(310.0)
@@ -485,10 +485,10 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                                     );
                                     ui.label(
                                         RichText::new(
-                                            "• Spec: docs/standards/APP-INTEGRATION-CONTRACT.md\n\
-                                             • Transport: JSON-RPC 2.0 over stdio (`firecraft mcp`) or opt-in localhost HTTP API (127.0.0.1)\n\
-                                             • Security: Local listeners are disabled by default; HTTP API requires Bearer token authentication.\n\
-                                             • OpenAPI Docs: Enable Local HTTP API in Intelligence > MCP & API, then open /docs.",
+                                            "â€¢ Spec: docs/standards/APP-INTEGRATION-CONTRACT.md\n\
+                                             â€¢ Transport: JSON-RPC 2.0 over stdio (`firecraft mcp`) or opt-in localhost HTTP API (127.0.0.1)\n\
+                                             â€¢ Security: Local listeners are disabled by default; HTTP API requires Bearer token authentication.\n\
+                                             â€¢ OpenAPI Docs: Enable Local HTTP API in Intelligence > MCP & API, then open /docs.",
                                         )
                                         .small()
                                         .color(p.text_dim),

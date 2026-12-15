@@ -1,12 +1,12 @@
 [package]
 name = "app"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
 authors = ["FireCraft contributors"]
 repository = "https://github.com/aliasfoxkde/FireCraft"
-description = "FireCraft editor shell: one canvas, one registry — every mutation goes through the engine. Clean-room implementation."
+description = "FireCraft editor shell: one canvas, one registry â€” every mutation goes through the engine. Clean-room implementation."
 
 [[bin]]
 name = "firecraft"

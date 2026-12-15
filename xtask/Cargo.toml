@@ -25,10 +25,10 @@ regex = "1"
 saphyr = { version = "0.3", default-features = false }
 sha2 = "0.10"
 # Bridge-smoke host page embeds the corpus fixture inline (same
-# version io already pins — no lockfile movement).
+# version io already pins â€” no lockfile movement).
 base64 = "0.22"
 # Scripted-shape fixture generation drives the same registry the app
-# and CLI drive (autoshape.* → doc model → canonical writer).
+# and CLI drive (autoshape.* â†’ doc model â†’ canonical writer).
 engine = { path = "../crates/engine" }
 # Script-corpus harness (`xtask scripts`, M9 task 5) runs the shipped
 # .jsf corpus headless through the scripting host; serde on doc for
@@ -42,11 +42,11 @@ doc = { path = "../crates/doc", features = ["serde"] }
 fwpng = { path = "../crates/fwpng" }
 image-compare = "0.5.0"
 # default-features = false: `image`'s defaults enable every format codec
-# including avif → ravif → rav1e (the AV1 encoder), which otherwise lands
+# including avif â†’ ravif â†’ rav1e (the AV1 encoder), which otherwise lands
 # in every xtask (and therefore CI) build for one `image::open` of a PNG
 # sidecar. Only the golden machinery's PNG loads are needed here.
 image = { version = "0.25.9", default-features = false, features = ["png"] }
-compose = { version = "0.4.0", path = "../crates/compose" }
+compose = { version = "0.4.1", path = "../crates/compose" }
 io = { path = "../crates/io" }
 # Web-export structural pins (M11 task 6): the gate runs the same
 # pure export functions the app and CLI share.
