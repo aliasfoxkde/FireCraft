@@ -1503,14 +1503,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             };
                             ui.label(RichText::new(size_label).small().color(p.text_dim));
                             ui.add(
-                                egui::Slider::new(&mut app.brush_size, 1.0..=64.0).suffix(" px"),
+                                egui::Slider::new(&mut app.brush.size, 1.0..=64.0).suffix(" px"),
                             );
                         });
                         if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Stamp) {
                             let feather = if app.tool == Tool::Eraser {
-                                &mut app.eraser_feather
+                                &mut app.brush.eraser_feather
                             } else {
-                                &mut app.brush_feather
+                                &mut app.brush.feather
                             };
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("Feather:").small().color(p.text_dim));
@@ -1532,7 +1532,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("Opacity:").small().color(p.text_dim));
                                 ui.add(
-                                    egui::Slider::new(&mut app.brush_opacity, 0.05..=1.0)
+                                    egui::Slider::new(&mut app.brush.opacity, 0.05..=1.0)
                                         .custom_formatter(|value, _| {
                                             format!("{:.0}%", value * 100.0)
                                         })
@@ -1547,9 +1547,9 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         }
                         if matches!(app.tool, Tool::Brush | Tool::Eraser) {
                             let shape = if app.tool == Tool::Eraser {
-                                &mut app.eraser_shape
+                                &mut app.brush.eraser_shape
                             } else {
-                                &mut app.brush_shape
+                                &mut app.brush.shape
                             };
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new("Tip Shape:").small().color(p.text_dim));

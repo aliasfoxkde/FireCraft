@@ -251,3 +251,30 @@ impl Default for InlineEditState {
         }
     }
 }
+
+/// Brush and eraser settings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BrushState {
+    pub size: f32,
+    /// Soft edge width as a fraction of the brush radius (0 = hard edge).
+    pub feather: f32,
+    /// Brush stroke opacity in 0.0..=1.0.
+    pub opacity: f32,
+    pub shape: crate::app::BrushShape,
+    /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
+    pub eraser_feather: f32,
+    pub eraser_shape: crate::app::BrushShape,
+}
+
+impl Default for BrushState {
+    fn default() -> Self {
+        Self {
+            size: crate::constants::BRUSH_SIZE_DEFAULT,
+            feather: 0.25,
+            opacity: 1.0,
+            shape: crate::app::BrushShape::Round,
+            eraser_feather: 0.2,
+            eraser_shape: crate::app::BrushShape::Round,
+        }
+    }
+}

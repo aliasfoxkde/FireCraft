@@ -667,7 +667,7 @@ fn bitmap_alpha(harness: &Harness) -> (u64, u8) {
 fn at10_brush_paints_and_eraser_clears_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.brush_size = 20.0;
+    harness.app.brush.size = 20.0;
     harness.app.fill = egui::Color32::from_rgb(230, 30, 30);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
@@ -756,7 +756,7 @@ fn at10_add_layer_page_and_state() {
 fn at10_pencil_draws_opaque_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.brush_size = 10.0;
+    harness.app.brush.size = 10.0;
     harness.app.set_tool(crate::app::Tool::Pencil);
     drag(
         &mut harness,
@@ -900,7 +900,7 @@ fn bitmap_distinct_red(harness: &Harness) -> usize {
 fn at10_blur_smooths_hard_edges() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.brush_size = 16.0;
+    harness.app.brush.size = 16.0;
     harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
     harness.app.set_tool(crate::app::Tool::Pencil);
     drag(
@@ -922,7 +922,7 @@ fn at10_blur_smooths_hard_edges() {
 fn at10_stamp_clones_pixels_from_an_alt_clicked_source() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.brush_size = 20.0;
+    harness.app.brush.size = 20.0;
     harness.app.fill = egui::Color32::from_rgb(40, 200, 40);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
@@ -1010,7 +1010,7 @@ fn at10_symbol_library_and_styles_round_trip() {
 fn at10_red_eye_removal_neutralizes_red_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.brush_size = 24.0;
+    harness.app.brush.size = 24.0;
     harness.app.fill = egui::Color32::from_rgb(220, 20, 20);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
@@ -1231,7 +1231,7 @@ fn at10_special_char_panel_appends_to_text() {
 fn at10_dodge_brightens_and_burn_darkens_a_bitmap() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.brush_size = 24.0;
+    harness.app.brush.size = 24.0;
     harness.app.fill = egui::Color32::from_rgb(120, 20, 20);
     harness.app.set_tool(crate::app::Tool::Brush);
     drag(
@@ -1329,7 +1329,7 @@ fn bitmap_rgb_vec(harness: &Harness) -> Vec<u8> {
 fn at10_sharpen_changes_bitmap_pixels() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    harness.app.brush_size = 16.0;
+    harness.app.brush.size = 16.0;
     harness.app.fill = egui::Color32::from_rgb(200, 40, 40);
     harness.app.set_tool(crate::app::Tool::Pencil);
     drag(

@@ -858,8 +858,8 @@ pub(super) fn shortcuts_with_deferred_close(
             app.status = format!("Last Animation State ({count} of {count})");
         }
         Some(Shortcut::BrushSize(d)) => {
-            app.brush_size = (app.brush_size + d).clamp(1.0, 128.0);
-            app.status = format!("Brush size: {:.0} px", app.brush_size);
+            app.brush.size = (app.brush.size + d).clamp(1.0, 128.0);
+            app.status = format!("Brush size: {:.0} px", app.brush.size);
         }
         Some(Shortcut::FocusIntelligence) => {
             app.services.ai_chat_open = !app.services.ai_chat_open;

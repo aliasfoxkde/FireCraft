@@ -655,15 +655,8 @@ pub struct FireCraft {
     pub viewport_preset_initialized: bool,
     pub last_viewport_size: Option<Vec2>,
     pub cursor_doc_pos: Option<Vec2>,
-    pub brush_size: f32,
-    /// Soft edge width as a fraction of the brush radius (0 = hard edge).
-    pub brush_feather: f32,
-    /// Brush stroke opacity in 0.0..=1.0.
-    pub brush_opacity: f32,
-    pub brush_shape: BrushShape,
-    /// Soft edge width as a fraction of the eraser radius (0 = hard edge).
-    pub eraser_feather: f32,
-    pub eraser_shape: BrushShape,
+    /// Brush and eraser settings (see [`crate::state`]).
+    pub brush: crate::state::BrushState,
     /// Sampled clone source point for the Rubber Stamp tool (Alt+Click).
     pub stamp_source: Option<Vec2>,
     /// Offset between destination cursor and clone source during a Stamp stroke.
@@ -864,12 +857,7 @@ impl FireCraft {
             canvas_size: Vec2::new(980.0, 660.0),
             canvas_rect: egui::Rect::ZERO,
             cursor_doc_pos: None,
-            brush_size: constants::BRUSH_SIZE_DEFAULT,
-            brush_feather: 0.25,
-            brush_opacity: 1.0,
-            brush_shape: BrushShape::Round,
-            eraser_feather: 0.2,
-            eraser_shape: BrushShape::Round,
+            brush: crate::state::BrushState::default(),
             stamp_source: None,
             stamp_offset: None,
             grid_size: 20.0,
@@ -3463,9 +3451,9 @@ impl FireCraft {
     }
 
     fn erase_at(&mut self, doc_pos: Vec2) -> bool {
-        let radius = (self.brush_size / 2.0).max(0.5);
-        let feather = self.eraser_feather.clamp(0.0, 1.0);
-        let shape = self.eraser_shape;
+        let radius = (self.brush.size / 2.0).max(0.5);
+        let feather = self.brush.eraser_feather.clamp(0.0, 1.0);
+        let shape = self.brush.eraser_shape;
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -3544,7 +3532,7 @@ impl FireCraft {
 
     fn erase_segment(&mut self, from: Vec2, to: Vec2) {
         let distance = (to - from).length();
-        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let spacing = (self.brush.size * 0.25).clamp(0.5, 8.0);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
@@ -3580,12 +3568,12 @@ impl FireCraft {
         doc_pos: Vec2,
         feather_override: Option<f32>,
     ) -> bool {
-        let radius = (self.brush_size / 2.0).max(0.5);
+        let radius = (self.brush.size / 2.0).max(0.5);
         let feather = feather_override
-            .unwrap_or(self.brush_feather)
+            .unwrap_or(self.brush.feather)
             .clamp(0.0, 1.0);
-        let opacity = self.brush_opacity.clamp(0.01, 1.0);
-        let shape = self.brush_shape;
+        let opacity = self.brush.opacity.clamp(0.01, 1.0);
+        let shape = self.brush.shape;
         let fill = self.fill;
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
@@ -3684,7 +3672,7 @@ impl FireCraft {
         feather_override: Option<f32>,
     ) {
         let distance = (to - from).length();
-        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let spacing = (self.brush.size * 0.25).clamp(0.5, 8.0);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
@@ -3693,8 +3681,8 @@ impl FireCraft {
     }
 
     fn stamp_at(&mut self, doc_pos: Vec2, offset: Vec2) -> bool {
-        let radius = (self.brush_size / 2.0).max(0.5);
-        let feather = self.brush_feather.clamp(0.0, 1.0);
+        let radius = (self.brush.size / 2.0).max(0.5);
+        let feather = self.brush.feather.clamp(0.0, 1.0);
         let layer = self.selected_layer;
         let page = self.doc_mut().page_mut();
         let Some(layer_ref) = page.layers.get_mut(layer) else {
@@ -3790,7 +3778,7 @@ impl FireCraft {
 
     fn stamp_segment(&mut self, from: Vec2, to: Vec2, offset: Vec2) {
         let distance = (to - from).length();
-        let spacing = (self.brush_size * 0.25).clamp(0.5, 8.0);
+        let spacing = (self.brush.size * 0.25).clamp(0.5, 8.0);
         let steps = (distance / spacing).ceil().max(1.0) as usize;
         for step in 1..=steps {
             let t = step as f32 / steps as f32;
@@ -4489,7 +4477,7 @@ impl FireCraft {
                 let (stroke, width) = if self.tool == Tool::Freeform {
                     (self.stroke, 1.0)
                 } else {
-                    (self.fill, self.brush_size.max(1.0))
+                    (self.fill, self.brush.size.max(1.0))
                 };
                 let handle_count = drag.path.len();
                 let mut obj = Obj::new(

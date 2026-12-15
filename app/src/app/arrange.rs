@@ -975,8 +975,8 @@ mod tests {
             4 * 2 * 4,
             "scaling should preserve source resolution"
         );
-        app.brush_size = 2.0;
-        app.eraser_feather = 0.0;
+        app.brush.size = 2.0;
+        app.brush.eraser_feather = 0.0;
         app.set_tool(Tool::Eraser);
         app.on_pointer_down(Vec2::new(9.0, 20.0), Vec2::ZERO, false, false, false);
         let Shape::Bitmap { pixels, .. } =

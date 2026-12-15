@@ -13,8 +13,8 @@ fn eraser_reduces_bitmap_alpha_without_deleting_the_image_and_undo_restores_it()
         None,
         None,
     ));
-    app.brush_size = 8.0;
-    app.eraser_feather = 0.0;
+    app.brush.size = 8.0;
+    app.brush.eraser_feather = 0.0;
     app.set_tool(Tool::Eraser);
     app.on_pointer_down(Vec2::splat(16.0), Vec2::ZERO, false, false, false);
 
@@ -164,8 +164,8 @@ fn eraser_feather_partially_reduces_edge_alpha() {
         None,
         None,
     ));
-    app.brush_size = 16.0;
-    app.eraser_feather = 0.5;
+    app.brush.size = 16.0;
+    app.brush.eraser_feather = 0.5;
     app.set_tool(Tool::Eraser);
     app.on_pointer_down(Vec2::splat(16.0), Vec2::ZERO, false, false, false);
     let Shape::Bitmap { pixels, .. } =
@@ -193,8 +193,8 @@ fn eraser_drag_interpolates_pixels_and_undoes_as_one_gesture() {
         None,
         None,
     ));
-    app.brush_size = 2.0;
-    app.eraser_feather = 0.0;
+    app.brush.size = 2.0;
+    app.brush.eraser_feather = 0.0;
     app.snap_to_guides = true;
     app.set_tool(Tool::Eraser);
     assert!(app.bitmap_target_at(Vec2::new(2.0, 4.0)));
@@ -247,9 +247,9 @@ fn brush_paints_raster_bitmap_with_feather_and_opacity_instead_of_vector_path() 
     let mut app = FireCraft::new(None);
     app.set_tool(Tool::Brush);
     app.fill = Color32::from_rgb(200, 40, 20);
-    app.brush_size = 10.0;
-    app.brush_feather = 0.0;
-    app.brush_opacity = 0.5;
+    app.brush.size = 10.0;
+    app.brush.feather = 0.0;
+    app.brush.opacity = 0.5;
     let before = app.doc().page().layers[0].objects.len();
 
     app.on_pointer_down(
@@ -311,9 +311,9 @@ fn eraser_square_shape_erases_corners_within_half_width() {
     let idx = app.push_object(bmp);
     app.select_single(Some(idx));
     app.set_tool(Tool::Eraser);
-    app.brush_size = 8.0;
-    app.eraser_feather = 0.0;
-    app.eraser_shape = BrushShape::Square;
+    app.brush.size = 8.0;
+    app.brush.eraser_feather = 0.0;
+    app.brush.eraser_shape = BrushShape::Square;
 
     app.erase_at(Vec2::new(10.0, 10.0));
     if let Shape::Bitmap { pixels, .. } = &app.doc().page().layers[0].objects[idx].kind {
@@ -349,8 +349,8 @@ fn rubber_stamp_clones_pixels_from_alt_click_source_without_duplicating_object()
     let idx = app.push_object(bmp);
     app.select_single(Some(idx));
     app.set_tool(Tool::Stamp);
-    app.brush_size = 6.0;
-    app.brush_feather = 0.0;
+    app.brush.size = 6.0;
+    app.brush.feather = 0.0;
     let count_before = app.doc().page().layers[0].objects.len();
 
     // Alt+Click samples at (8, 8)

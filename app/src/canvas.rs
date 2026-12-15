@@ -689,12 +689,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     let preview_color = Color32::from_rgba_unmultiplied(245, 245, 245, 110);
                     painter.add(egui::Shape::line(
                         pts,
-                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
+                        Stroke::new((app.brush.size * zoom).max(1.0), preview_color),
                     ));
                     if let Some(cur) = drag.path.last() {
                         let c = to_screen(origin, zoom, *cur);
-                        let r = (app.brush_size * 0.5 * zoom).max(2.0);
-                        match app.eraser_shape {
+                        let r = (app.brush.size * 0.5 * zoom).max(2.0);
+                        match app.brush.eraser_shape {
                             crate::app::BrushShape::Round => {
                                 painter.circle_stroke(
                                     c,
@@ -714,13 +714,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 } else {
                     let preview_color = if app.tool == Tool::Brush {
-                        app.fill.gamma_multiply(app.brush_opacity.clamp(0.05, 1.0))
+                        app.fill.gamma_multiply(app.brush.opacity.clamp(0.05, 1.0))
                     } else {
                         app.fill
                     };
                     painter.add(egui::Shape::line(
                         pts,
-                        Stroke::new((app.brush_size * zoom).max(1.0), preview_color),
+                        Stroke::new((app.brush.size * zoom).max(1.0), preview_color),
                     ));
                 }
             }
