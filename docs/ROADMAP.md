@@ -112,7 +112,7 @@ Integration with Adobe, ArtCraft, Blender, etc.:
 
 ## Current Status
 
-**Latest Release:** v0.3.20 (2026-12-14)
+**Latest Release:** v0.4.2 (2026-12-15)
 
 **Active Branch:** `plan/two-tree-editor-consolidation-2026-12`
 

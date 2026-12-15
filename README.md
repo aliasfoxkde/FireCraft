@@ -119,7 +119,7 @@ See [`docs/USAGE.md`](docs/USAGE.md) for the complete CLI, shortcut, browser-bri
 | :---: | :---: |
 | [![FireCraft Web App](docs/img/firecraft-webapp-preview.png)](https://aliasfoxkde.github.io/FireCraft/app/) | [![ArtCraft WebOS desktop](docs/img/screenshots/artcraft-webos-desktop.png)](https://artcraft-webos.pages.dev/) |
 
-*Left: **FireCraft Web App** running the CS6-inspired studio workspace (`v0.3.17` WASM). Right: **ArtCraft WebOS** hosting FireCraft inside the browser desktop shell.*
+*Left: **FireCraft Web App** running the CS6-inspired studio workspace (`v0.4.2` WASM). Right: **ArtCraft WebOS** hosting FireCraft inside the browser desktop shell.*
 
 ---
 
