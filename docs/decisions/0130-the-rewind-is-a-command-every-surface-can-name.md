@@ -1,6 +1,6 @@
 # 0130 — The rewind is a command every surface can name
 
-Date: 2026-11-11 · Ticket: [T10](../tasks/T10-history-rewind-command.md) · Status: accepted
+Date: 2026-11-11 · Ticket: [T10](../archive/tasks/T10-history-rewind-command.md) · Status: accepted
 
 ## Context
 

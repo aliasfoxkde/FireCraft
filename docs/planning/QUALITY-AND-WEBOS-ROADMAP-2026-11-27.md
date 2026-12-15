@@ -10,7 +10,7 @@
 
 > **Historical baseline:** This planning audit records the source state at FireCraft `284e00a` /
 > release `v0.3.2`. Its tests, coverage, and release figures are not current. For the current measured
-> state, see [the 2026-11-27 audit](../audits/AUDIT-2026-11-27.md), [progress log](../PROGRESS.md), and
+> state, see [the 2026-11-27 audit](../audits/AUDIT-2026-11-27.md), [progress log](../archive/legacy-plans/PROGRESS.md), and
 > [task ledger](../TASKS.md). Architecture recommendations below remain proposals until they are adopted
 > into the active roadmap and implementation tasks.
 
@@ -520,7 +520,7 @@ The implementation agent must work the phases in order. Do not attempt a broad U
 
 ## 11. Evidence and linked plans
 
-- [Autonomous Support & Release Pipeline Handoff](../history/SUPPORT-FEEDBACK-PIPELINE-HANDOFF-2026-11-27.md) — earlier detailed support automation specification; retain its branch for historical continuity.
+- [Autonomous Support & Release Pipeline Handoff](../archive/history/SUPPORT-FEEDBACK-PIPELINE-HANDOFF-2026-11-27.md) — earlier detailed support automation specification; retain its branch for historical continuity.
 - [TASKS.md](../TASKS.md) — active FireCraft checkboxes.
 - [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md) — user-facing scope and feature sequencing.
 - [AUDIT-2026-11-26.md](../audits/AUDIT-2026-11-26.md) — historical audit, not a substitute for the newer PR CI results.

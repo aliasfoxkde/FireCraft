@@ -155,7 +155,7 @@ accessibility tree is **not** reachable on the web build (decision
 (F1 lists every binding) but not screen-reader-navigable. WCAG
 conformance is audited criterion by criterion rather than claimed
 blanket; see [`decisions/0067-*`](decisions/) and
-[`NEXT.md`](NEXT.md) Phase 16.
+[`NEXT.md`](archive/legacy-plans/NEXT.md) Phase 16.
 
 ## Licensing
 

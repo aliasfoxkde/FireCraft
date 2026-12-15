@@ -1,19 +1,19 @@
 # 0097 — The release train and the mask stack land as one tree, and the floor follows the merged measurement
 
-Date: 2026-11-11 · Tickets: [T7](../tasks/T7-optimize-panel.md), [T8](../tasks/T8-animation-timeline.md), [T9](../tasks/T9-mask-stack.md) · Status: accepted
+Date: 2026-11-11 · Tickets: [T7](../archive/tasks/T7-optimize-panel.md), [T8](../archive/tasks/T8-animation-timeline.md), [T9](../archive/tasks/T9-mask-stack.md) · Status: accepted
 
 ## Context
 
 Two feature lines were in flight from the same base.
 
 - The **release train** landed on `main` in three steps: the Optimize
-  panel ([T7](T7-optimize-panel.md), decision
+  panel ([T7](../archive/tasks/T7-optimize-panel.md), decision
   [0095](0095-optimize-panel-honors-only-what-export-honors.md)), the
-  animation timeline ([T8](T8-animation-timeline.md), decision
+  animation timeline ([T8](../archive/tasks/T8-animation-timeline.md), decision
   [0094](0094-animation-timeline-shell.md)), and the document tabs
   (20.5). Each step re-pinned the reachability floor and restated the
   Phase-20 row in the task ledger.
-- The **mask stack** ([T9](T9-mask-stack.md), decisions
+- The **mask stack** ([T9](../archive/tasks/T9-mask-stack.md), decisions
   [0092](0092-mask-stack-combine-mode.md) and
   [0093](0093-mask-stack-levels-and-folding.md)) grew on its own branch
   from the older base. It added four registry commands, the model's
@@ -69,7 +69,7 @@ measurement in the ledger and in `NEXT.md`, `GAPS.md` and
   `.reachability-floor.tsv` and is quoted by the docs.
 - The mask stack's remaining acceptance — the screenshot and the
   add/remove/move affordances — stays open in
-  [T9](T9-mask-stack.md) and in the ledger's 20.4 row. Merging does
+  [T9](../archive/tasks/T9-mask-stack.md) and in the ledger's 20.4 row. Merging does
   not close it.
 - The two branches' Phase-20 items that were never in conflict (the
   Optimize panel's Adam7/JPEG work, the timeline's playback and

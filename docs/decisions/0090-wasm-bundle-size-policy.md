@@ -3,7 +3,7 @@
 Date: 2026-11-10 · Status: **accepted by maintainer instruction**
 
 Relates to: [decision 0079](0079-wasm-size-budget.md), the
-[production-readiness plan](../PRODUCTION-READINESS-PLAN.md),
+[production-readiness plan](../archive/legacy-plans/PRODUCTION-READINESS-PLAN.md),
 [xtask/src/dist.rs](../../xtask/src/dist.rs), and
 [xtask/src/status.rs](../../xtask/src/status.rs).
 
