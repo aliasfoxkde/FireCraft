@@ -92,10 +92,10 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
 /// context scope and include-context toggle. The Intelligence strip only opens
 /// and closes this widget and owns the popup-menu options.
 pub fn ai_chat_widget(app: &mut FireCraft) {
-    if !app.ai_chat_open {
+    if !app.services.ai_chat_open {
         return;
     }
-    let mut open = app.ai_chat_open;
+    let mut open = app.services.ai_chat_open;
     let p = app.palette;
     let screen = app.ctx.content_rect();
     let center = screen.center();
@@ -113,7 +113,7 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     let mut open_settings = false;
     let mut open_mcp = false;
     app.poll_ai();
-    let configured = app.ai_key_present() && !app.ai_model.trim().is_empty();
+    let configured = app.ai_key_present() && !app.services.ai_model.trim().is_empty();
     egui::Window::new("AI Chat")
         .open(&mut open)
         .collapsible(false)
@@ -169,14 +169,14 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
                 .max_height(scroll_h)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    if app.ai_chat_messages.is_empty() {
+                    if app.services.ai_chat_messages.is_empty() {
                         ui.label(
                             RichText::new("Ask about the selection, the page, or the whole document. Context scope is set in the footer below.")
                                 .small()
                                 .color(p.text_dim),
                         );
                     }
-                    for turn in &app.ai_chat_messages {
+                    for turn in &app.services.ai_chat_messages {
                         let (fill, stroke) = match turn.role {
                             crate::app::AiChatRole::User => (p.panel_alt, p.accent),
                             crate::app::AiChatRole::Assistant => (p.well, p.stroke),
@@ -195,22 +195,22 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
                 });
             ui.separator();
             ui.horizontal(|ui| {
-                if app.ai_rx.is_some() {
+                if app.services.ai_rx.is_some() {
                     ui.spinner();
                 }
-                ui.label(RichText::new(&app.ai_status).small().color(p.text_dim));
+                ui.label(RichText::new(&app.services.ai_status).small().color(p.text_dim));
             });
             ui.add(
-                egui::TextEdit::multiline(&mut app.ai_prompt)
+                egui::TextEdit::multiline(&mut app.services.ai_prompt)
                     .desired_rows(2)
                     .desired_width(f32::INFINITY)
                     .hint_text("Ask about the selection, the page, or the document…"),
             );
             ui.horizontal(|ui| {
-                let can_send = app.ai_rx.is_none()
+                let can_send = app.services.ai_rx.is_none()
                     && app.ai_key_present()
-                    && !app.ai_model.trim().is_empty()
-                    && !app.ai_prompt.trim().is_empty();
+                    && !app.services.ai_model.trim().is_empty()
+                    && !app.services.ai_prompt.trim().is_empty();
                 let send_button = egui::Button::new(
                     RichText::new("Send").strong().color(p.accent_text),
                 )
@@ -227,18 +227,18 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
                 ui.label(RichText::new("Context:").small().color(p.text_dim));
                 egui::ComboBox::from_id_salt("ai_chat_scope_combo")
                     .width(104.0)
-                    .selected_text(app.ai_context_scope.label())
+                    .selected_text(app.services.ai_context_scope.label())
                     .show_ui(ui, |ui| {
                         for s_val in crate::app::AiContextScope::ALL {
                             if ui
-                                .selectable_label(app.ai_context_scope == *s_val, s_val.label())
+                                .selectable_label(app.services.ai_context_scope == *s_val, s_val.label())
                                 .clicked()
                             {
-                                app.ai_context_scope = *s_val;
+                                app.services.ai_context_scope = *s_val;
                             }
                         }
                     });
-                ui.checkbox(&mut app.ai_include_context, "Include editor context");
+                ui.checkbox(&mut app.services.ai_include_context, "Include editor context");
             });
             ui.label(
                 RichText::new(
@@ -250,27 +250,27 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
         });
     if send_now {
         app.send_ai_chat_prompt();
-        app.ai_prompt.clear();
+        app.services.ai_prompt.clear();
     }
     if clear_now {
         app.clear_ai_chat();
     }
     if open_settings {
-        app.show_ai_settings = true;
+        app.services.show_ai_settings = true;
     }
     if open_mcp {
         app.show_mcp_dialog = true;
     }
-    app.ai_chat_open = open;
+    app.services.ai_chat_open = open;
 }
 
 /// AI settings dialog (endpoint / model / key). Triggered from the Intelligence
 /// panel's More menu; kept out of the panel so the strip stays compact.
 pub fn ai_settings_dialog(app: &mut FireCraft) {
-    if !app.show_ai_settings {
+    if !app.services.show_ai_settings {
         return;
     }
-    let mut open = app.show_ai_settings;
+    let mut open = app.services.show_ai_settings;
     let p = app.palette;
     let mut close_now = false;
     let draft_id = egui::Id::unique("ai_settings_draft");
@@ -279,9 +279,9 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         .data(|d| d.get_temp::<(String, String, String)>(draft_id))
         .unwrap_or_else(|| {
             (
-                app.ai_base_url.clone(),
-                app.ai_model.clone(),
-                app.ai_key.clone(),
+                app.services.ai_base_url.clone(),
+                app.services.ai_model.clone(),
+                app.services.ai_key.clone(),
             )
         });
     egui::Window::new("AI Assistant — Endpoint & Key")
@@ -318,7 +318,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
                         && key_draft.trim().is_empty()
                         && std::env::var("FIRECRAFT_AI_API_KEY").is_ok_and(|k| !k.trim().is_empty())
                     {
-                        app.ai_status = "Using FIRECRAFT_AI_API_KEY from environment.".to_string();
+                        app.services.ai_status = "Using FIRECRAFT_AI_API_KEY from environment.".to_string();
                     }
                     ui.end_row();
                 });
@@ -331,19 +331,19 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Test request").clicked() {
-                    app.ai_base_url = url_draft.clone();
-                    app.ai_model = model_draft.clone();
-                    app.ai_key = key_draft.clone();
-                    if app.ai_prompt.trim().is_empty() {
-                        app.ai_prompt = "Reply with OK.".to_string();
+                    app.services.ai_base_url = url_draft.clone();
+                    app.services.ai_model = model_draft.clone();
+                    app.services.ai_key = key_draft.clone();
+                    if app.services.ai_prompt.trim().is_empty() {
+                        app.services.ai_prompt = "Reply with OK.".to_string();
                     }
                     app.send_ai_chat_prompt();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if primary_button(ui, p, "Done") {
-                        app.ai_base_url = url_draft.clone();
-                        app.ai_model = model_draft.clone();
-                        app.ai_key = key_draft.clone();
+                        app.services.ai_base_url = url_draft.clone();
+                        app.services.ai_model = model_draft.clone();
+                        app.services.ai_key = key_draft.clone();
                         close_now = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -359,5 +359,5 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         app.ctx
             .data_mut(|d| d.insert_temp(draft_id, (url_draft, model_draft, key_draft)));
     }
-    app.show_ai_settings = open && !close_now;
+    app.services.show_ai_settings = open && !close_now;
 }

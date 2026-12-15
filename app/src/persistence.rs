@@ -682,12 +682,12 @@ mod tests {
     fn reset_application_data_clears_state_and_restores_defaults() {
         let mut app = FireCraft::new(None);
         app.show_grid = true;
-        app.memory_entries.push("custom note".to_string());
-        app.api_config.enabled = true;
+        app.services.memory_entries.push("custom note".to_string());
+        app.services.api_config.enabled = true;
         app.reset_application_data();
         assert!(!app.show_grid);
-        assert!(app.memory_entries.is_empty());
-        assert!(!app.api_config.enabled);
+        assert!(app.services.memory_entries.is_empty());
+        assert!(!app.services.api_config.enabled);
         assert_eq!(app.sessions.len(), 1);
         assert_eq!(app.active_session, 0);
     }

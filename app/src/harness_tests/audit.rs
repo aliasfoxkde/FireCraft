@@ -127,9 +127,9 @@ fn v1_audit_all_99_features_exercise_and_render_cleanly() {
     harness.frame(1280.0, 800.0, Vec::new());
     harness.app.show_custom_theme_dialog = false;
 
-    harness.app.show_ai_settings = true;
+    harness.app.services.show_ai_settings = true;
     harness.frame(1280.0, 800.0, Vec::new());
-    harness.app.show_ai_settings = false;
+    harness.app.services.show_ai_settings = false;
 
     harness.app.show_commands_dialog = true;
     harness.frame(1280.0, 800.0, Vec::new());

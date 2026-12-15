@@ -701,17 +701,8 @@ pub struct FireCraft {
     pub show_page_setup_dialog: bool,
     pub html_setup: crate::formats::HtmlExportOptions,
     pub page_setup: PageSetupConfig,
-    pub api_config: crate::api_server::ApiAccessConfig,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub api_server: Option<crate::api_server::ApiServerHandle>,
-    pub rag_enabled: bool,
-    pub rag_knowledge_dir: String,
-    pub rag_max_snippets: usize,
-    pub memory_entries: Vec<String>,
-    pub memory_draft: String,
-    pub mcp_third_party_servers: Vec<(String, String, bool)>,
-    pub mcp_name_draft: String,
-    pub mcp_endpoint_draft: String,
+    /// AI, memory, MCP servers and the HTTP API (see [`crate::state`]).
+    pub services: crate::state::ServicesState,
     pub show_find_replace: bool,
     pub show_commands_dialog: bool,
     pub show_about_dialog: bool,
@@ -759,17 +750,6 @@ pub struct FireCraft {
     pub clipboard_image_hash: Option<(u32, u32, u64)>,
     /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
     pub bitmap_selection: Option<BitmapSelection>,
-    pub ai_base_url: String,
-    pub ai_model: String,
-    pub ai_key: String,
-    pub ai_prompt: String,
-    pub ai_status: String,
-    pub ai_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
-    pub show_ai_settings: bool,
-    pub ai_chat_open: bool,
-    pub ai_chat_messages: Vec<AiChatTurn>,
-    pub ai_context_scope: AiContextScope,
-    pub ai_include_context: bool,
     pub show_welcome: bool,
     pub dont_show_welcome_again: bool,
     /// Host protocol: the app has announced itself ready to the WebOS shell.
@@ -938,17 +918,7 @@ impl FireCraft {
             show_page_setup_dialog: false,
             html_setup: crate::formats::HtmlExportOptions::default(),
             page_setup: PageSetupConfig::default(),
-            api_config: crate::api_server::ApiAccessConfig::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            api_server: None,
-            rag_enabled: false,
-            rag_knowledge_dir: String::new(),
-            rag_max_snippets: 5,
-            memory_entries: Vec::new(),
-            memory_draft: String::new(),
-            mcp_third_party_servers: Vec::new(),
-            mcp_name_draft: String::new(),
-            mcp_endpoint_draft: String::new(),
+            services: crate::state::ServicesState::new(),
             show_find_replace: false,
             show_commands_dialog: false,
             show_about_dialog: false,
@@ -992,19 +962,6 @@ impl FireCraft {
             clipboard_set: Vec::new(),
             clipboard_image_hash: None,
             bitmap_selection: None,
-            ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")
-                .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
-            ai_model: std::env::var("FIRECRAFT_AI_MODEL").unwrap_or_default(),
-            ai_key: String::new(),
-            ai_prompt: String::new(),
-            ai_status: "Configure an OpenAI-compatible endpoint to enable AI assistance."
-                .to_string(),
-            ai_rx: None,
-            show_ai_settings: false,
-            ai_chat_open: false,
-            ai_chat_messages: Vec::new(),
-            ai_context_scope: AiContextScope::Selection,
-            ai_include_context: true,
             show_welcome: false,
             dont_show_welcome_again: false,
             #[cfg(target_arch = "wasm32")]
@@ -1825,8 +1782,8 @@ impl FireCraft {
             || self.show_html_setup_dialog
             || self.show_page_setup_dialog
             || self.show_custom_theme_dialog
-            || self.show_ai_settings
-            || self.ai_chat_open
+            || self.services.show_ai_settings
+            || self.services.ai_chat_open
             || self.show_commands_dialog
             || self.show_mcp_dialog
             || self.show_about_dialog
@@ -2703,10 +2660,10 @@ impl FireCraft {
         self.show_slices = true;
         self.infinite_canvas = true;
         self.onion_skin = false;
-        self.api_config = crate::api_server::ApiAccessConfig::default();
-        self.memory_entries.clear();
-        self.memory_draft.clear();
-        self.mcp_third_party_servers.clear();
+        self.services.api_config = crate::api_server::ApiAccessConfig::default();
+        self.services.memory_entries.clear();
+        self.services.memory_draft.clear();
+        self.services.mcp_third_party_servers.clear();
         self.textures.clear();
         self.workspace_preset = "Expanded Mode";
         self.pending_fit = true;
@@ -2721,25 +2678,27 @@ impl FireCraft {
     }
 
     pub fn set_api_access_enabled(&mut self, enable: bool) {
-        self.api_config.enabled = enable;
+        self.services.api_config.enabled = enable;
         #[cfg(not(target_arch = "wasm32"))]
         {
             if enable {
-                if self.api_server.is_none() {
-                    match crate::api_server::ApiServerHandle::start(self.api_config.clone()) {
+                if self.services.api_server.is_none() {
+                    match crate::api_server::ApiServerHandle::start(
+                        self.services.api_config.clone(),
+                    ) {
                         Ok(handle) => {
                             let url = format!("http://{}/docs", handle.bound_addr);
-                            self.api_server = Some(handle);
+                            self.services.api_server = Some(handle);
                             self.status = format!("Local API & Webhook Docs live at {url}");
                         }
                         Err(err) => {
-                            self.api_config.enabled = false;
+                            self.services.api_config.enabled = false;
                             self.status = format!("API server failed: {err}");
                         }
                     }
                 }
             } else {
-                self.api_server = None;
+                self.services.api_server = None;
                 self.status = "Local API server stopped".to_string();
             }
         }
@@ -6263,7 +6222,7 @@ impl FireCraft {
     pub fn ai_context_summary(&self) -> String {
         let page = self.doc().page();
         let mut parts = Vec::new();
-        match self.ai_context_scope {
+        match self.services.ai_context_scope {
             AiContextScope::Selection => {
                 if let Some(obj) = self.selected_object() {
                     parts.push(format!(
@@ -6330,51 +6289,56 @@ impl FireCraft {
     }
 
     pub fn ai_key_present(&self) -> bool {
-        !self.ai_key.trim().is_empty()
+        !self.services.ai_key.trim().is_empty()
             || std::env::var("FIRECRAFT_AI_API_KEY").is_ok_and(|k| !k.trim().is_empty())
     }
 
     pub fn start_ai_request(&mut self) {
-        if self.ai_rx.is_some() {
+        if self.services.ai_rx.is_some() {
             return;
         }
         if !self.ai_key_present() {
-            self.ai_status =
+            self.services.ai_status =
                 "Missing API key: set FIRECRAFT_AI_API_KEY or enter a key.".to_string();
             return;
         }
-        if self.ai_model.trim().is_empty() {
-            self.ai_status =
+        if self.services.ai_model.trim().is_empty() {
+            self.services.ai_status =
                 "Missing model name (for example, your provider's chat model id).".to_string();
             return;
         }
-        let prompt = self.ai_prompt.trim().to_string();
+        let prompt = self.services.ai_prompt.trim().to_string();
         if prompt.is_empty() {
-            self.ai_status = "Enter a question or instruction first.".to_string();
+            self.services.ai_status = "Enter a question or instruction first.".to_string();
             return;
         }
-        let key = if self.ai_key.trim().is_empty() {
+        let key = if self.services.ai_key.trim().is_empty() {
             std::env::var("FIRECRAFT_AI_API_KEY").unwrap_or_default()
         } else {
-            self.ai_key.trim().to_string()
+            self.services.ai_key.trim().to_string()
         };
-        let base = self.ai_base_url.trim().trim_end_matches('/').to_string();
+        let base = self
+            .services
+            .ai_base_url
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
         if base.is_empty() {
-            self.ai_status = "Missing API base URL.".to_string();
+            self.services.ai_status = "Missing API base URL.".to_string();
             return;
         }
-        let model = self.ai_model.trim().to_string();
+        let model = self.services.ai_model.trim().to_string();
         // Push the user turn up front so the transcript reflects the send even while
         // the request is in flight; failures are recorded as an assistant-side note.
-        self.ai_chat_messages.push(AiChatTurn {
+        self.services.ai_chat_messages.push(AiChatTurn {
             role: AiChatRole::User,
             text: prompt.clone(),
         });
-        if self.ai_chat_messages.len() > 40 {
-            let excess = self.ai_chat_messages.len() - 40;
-            self.ai_chat_messages.drain(0..excess);
+        if self.services.ai_chat_messages.len() > 40 {
+            let excess = self.services.ai_chat_messages.len() - 40;
+            self.services.ai_chat_messages.drain(0..excess);
         }
-        let context = if self.ai_include_context {
+        let context = if self.services.ai_include_context {
             self.ai_context_summary()
         } else {
             String::new()
@@ -6394,8 +6358,8 @@ impl FireCraft {
         );
         let url = format!("{base}/chat/completions");
         let (tx, rx) = std::sync::mpsc::channel();
-        self.ai_rx = Some(rx);
-        self.ai_status = "Requesting response…".to_string();
+        self.services.ai_rx = Some(rx);
+        self.services.ai_status = "Requesting response…".to_string();
         std::thread::spawn(move || {
             let mut cmd = std::process::Command::new("curl");
             cmd.args([
@@ -6450,50 +6414,50 @@ impl FireCraft {
     }
 
     pub fn clear_ai_chat(&mut self) {
-        self.ai_chat_messages.clear();
-        self.ai_prompt.clear();
-        self.ai_status = "Transcript cleared.".to_string();
+        self.services.ai_chat_messages.clear();
+        self.services.ai_prompt.clear();
+        self.services.ai_status = "Transcript cleared.".to_string();
     }
 
     /// Sends the current prompt through the configured endpoint and records the
     /// transcript. Prompt text is consumed; failures surface as an assistant-side
     /// error turn so the widget never shows a phantom success.
     pub fn send_ai_chat_prompt(&mut self) {
-        if self.ai_prompt.trim().is_empty() {
-            self.ai_status = "Enter a question or instruction first.".to_string();
+        if self.services.ai_prompt.trim().is_empty() {
+            self.services.ai_status = "Enter a question or instruction first.".to_string();
             return;
         }
         self.start_ai_request();
     }
 
     pub fn poll_ai(&mut self) {
-        let Some(rx) = &self.ai_rx else {
+        let Some(rx) = &self.services.ai_rx else {
             return;
         };
         match rx.try_recv() {
             Ok(Ok(text)) => {
-                self.ai_chat_messages.push(AiChatTurn {
+                self.services.ai_chat_messages.push(AiChatTurn {
                     role: AiChatRole::Assistant,
                     text,
                 });
-                self.ai_status = "Response received.".to_string();
-                self.ai_rx = None;
+                self.services.ai_status = "Response received.".to_string();
+                self.services.ai_rx = None;
             }
             Ok(Err(err)) => {
-                self.ai_chat_messages.push(AiChatTurn {
+                self.services.ai_chat_messages.push(AiChatTurn {
                     role: AiChatRole::Assistant,
                     text: format!("[request failed] {err}"),
                 });
-                self.ai_status = err;
-                self.ai_rx = None;
+                self.services.ai_status = err;
+                self.services.ai_rx = None;
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => {
                 self.ctx
                     .request_repaint_after(std::time::Duration::from_millis(120));
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.ai_status = "AI request worker stopped unexpectedly.".to_string();
-                self.ai_rx = None;
+                self.services.ai_status = "AI request worker stopped unexpectedly.".to_string();
+                self.services.ai_rx = None;
             }
         }
     }

@@ -60,10 +60,10 @@ fn styles_and_intelligence_render_each_available_state() {
     app.inspector.selected_style_idx = Some(0);
     assert_panel_renders(&mut app, styles_panel);
 
-    app.ai_chat_open = false;
+    app.services.ai_chat_open = false;
     assert_panel_renders(&mut app, intelligence_panel);
-    app.ai_chat_open = true;
-    app.ai_chat_messages = vec![
+    app.services.ai_chat_open = true;
+    app.services.ai_chat_messages = vec![
         crate::app::AiChatTurn {
             role: crate::app::AiChatRole::User,
             text: "A real user turn".to_string(),
@@ -74,8 +74,8 @@ fn styles_and_intelligence_render_each_available_state() {
         },
     ];
     assert_panel_renders(&mut app, intelligence_panel);
-    app.ai_chat_open = false;
-    app.ai_chat_messages.clear();
+    app.services.ai_chat_open = false;
+    app.services.ai_chat_messages.clear();
 }
 
 #[test]

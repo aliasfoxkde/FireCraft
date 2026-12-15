@@ -1971,7 +1971,7 @@ fn at10_subselect_click_selects_a_path_node() {
 #[test]
 fn at10_ai_chat_actions_through_the_ui() {
     let mut harness = Harness::new();
-    harness.app.ai_chat_open = true;
+    harness.app.services.ai_chat_open = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let copy = harness
@@ -1989,7 +1989,7 @@ fn at10_ai_chat_actions_through_the_ui() {
         .expect("the Settings button is labelled");
     harness.click(W, H, settings.center());
     assert!(
-        harness.app.show_ai_settings,
+        harness.app.services.show_ai_settings,
         "the Settings button opens the AI settings dialog"
     );
     harness.frame(W, H, Vec::new());
@@ -1998,7 +1998,7 @@ fn at10_ai_chat_actions_through_the_ui() {
         .expect("the settings window close button is labelled");
     harness.click(W, H, close.center());
     assert!(
-        !harness.app.show_ai_settings,
+        !harness.app.services.show_ai_settings,
         "the close button dismisses AI settings"
     );
 }

@@ -87,6 +87,8 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
 - 2026-12-15: `FileDialogState` (13 fields) extracted; `FireCraft.file_dialog` is
   the facade field. `file_io` reclassified into `HostContext` because it is the I/O
   boundary, not dialog state. 196 fields remain.
+- 2026-12-15: `ServicesState` (21 fields) extracted; `FireCraft.services` is the
+  facade field. 175 fields remain.
 
 ## Extraction order
 

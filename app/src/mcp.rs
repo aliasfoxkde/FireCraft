@@ -551,13 +551,13 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
         "fonts.list" => Ok(app.font_catalog.family_names().join(", ")),
         "api.status" => Ok(format!(
             "enabled={}, url={}",
-            app.api_config.enabled,
-            app.api_config.docs_url()
+            app.services.api_config.enabled,
+            app.services.api_config.docs_url()
         )),
         "sdk.docs" => Ok(format!(
             "CLI: firecraft apply <cmd> | MCP: firecraft mcp ({}) | HTTP: {}/docs",
             PROTOCOL_VERSION,
-            app.api_config.base_url()
+            app.services.api_config.base_url()
         )),
         "filter.dropShadow" => {
             app.add_live_effect(LiveEffect::DropShadow {
@@ -775,7 +775,7 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             Ok("Opened Preferences dialog".to_string())
         }
         "dialog.aiSettings" => {
-            app.show_ai_settings = true;
+            app.services.show_ai_settings = true;
             Ok("Opened AI Settings dialog".to_string())
         }
         "dialog.about" => {

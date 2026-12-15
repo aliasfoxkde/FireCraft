@@ -253,14 +253,14 @@ fn main() {
                 }
                 Some("ai-settings") => {
                     fc.show_welcome = false;
-                    fc.show_ai_settings = true;
+                    fc.services.show_ai_settings = true;
                 }
                 Some("welcome") => {
                     fc.show_welcome = true;
                 }
                 Some("ai-chat") => {
                     fc.show_welcome = false;
-                    fc.ai_chat_open = true;
+                    fc.services.ai_chat_open = true;
                 }
                 Some("custom-theme") => {
                     fc.show_welcome = false;

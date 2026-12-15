@@ -102,3 +102,66 @@ impl Default for FileDialogState {
         Self::new()
     }
 }
+
+/// AI provider settings, the chat transcript, memory, MCP servers and the HTTP API.
+pub struct ServicesState {
+    pub ai_base_url: String,
+    pub ai_model: String,
+    pub ai_key: String,
+    pub ai_prompt: String,
+    pub ai_status: String,
+    pub ai_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
+    pub show_ai_settings: bool,
+    pub ai_chat_open: bool,
+    pub ai_chat_messages: Vec<crate::app::AiChatTurn>,
+    pub ai_context_scope: crate::app::AiContextScope,
+    pub ai_include_context: bool,
+    pub rag_enabled: bool,
+    pub rag_knowledge_dir: String,
+    pub rag_max_snippets: usize,
+    pub memory_entries: Vec<String>,
+    pub memory_draft: String,
+    pub mcp_third_party_servers: Vec<(String, String, bool)>,
+    pub mcp_name_draft: String,
+    pub mcp_endpoint_draft: String,
+    pub api_config: crate::api_server::ApiAccessConfig,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub api_server: Option<crate::api_server::ApiServerHandle>,
+}
+
+impl ServicesState {
+    pub fn new() -> Self {
+        Self {
+            ai_base_url: std::env::var("FIRECRAFT_AI_BASE_URL")
+                .unwrap_or_else(|_| "https://api.openai.com/v1".to_string()),
+            ai_model: std::env::var("FIRECRAFT_AI_MODEL").unwrap_or_default(),
+            ai_key: String::new(),
+            ai_prompt: String::new(),
+            ai_status: "Configure an OpenAI-compatible endpoint to enable AI assistance."
+                .to_string(),
+            ai_rx: None,
+            show_ai_settings: false,
+            ai_chat_open: false,
+            ai_chat_messages: Vec::new(),
+            ai_context_scope: crate::app::AiContextScope::Selection,
+            ai_include_context: true,
+            rag_enabled: false,
+            rag_knowledge_dir: String::new(),
+            rag_max_snippets: 5,
+            memory_entries: Vec::new(),
+            memory_draft: String::new(),
+            mcp_third_party_servers: Vec::new(),
+            mcp_name_draft: String::new(),
+            mcp_endpoint_draft: String::new(),
+            api_config: crate::api_server::ApiAccessConfig::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            api_server: None,
+        }
+    }
+}
+
+impl Default for ServicesState {
+    fn default() -> Self {
+        Self::new()
+    }
+}

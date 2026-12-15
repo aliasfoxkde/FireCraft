@@ -320,8 +320,8 @@ pub(super) fn shortcuts_with_deferred_close(
         app.show_html_setup_dialog = false;
         app.show_page_setup_dialog = false;
         app.show_custom_theme_dialog = false;
-        app.show_ai_settings = false;
-        app.ai_chat_open = false;
+        app.services.show_ai_settings = false;
+        app.services.ai_chat_open = false;
         app.show_commands_dialog = false;
         app.show_mcp_dialog = false;
         app.show_about_dialog = false;
@@ -862,8 +862,8 @@ pub(super) fn shortcuts_with_deferred_close(
             app.status = format!("Brush size: {:.0} px", app.brush_size);
         }
         Some(Shortcut::FocusIntelligence) => {
-            app.ai_chat_open = !app.ai_chat_open;
-            app.status = if app.ai_chat_open {
+            app.services.ai_chat_open = !app.services.ai_chat_open;
+            app.status = if app.services.ai_chat_open {
                 "Opened AI Chat".to_string()
             } else {
                 "Closed AI Chat".to_string()
