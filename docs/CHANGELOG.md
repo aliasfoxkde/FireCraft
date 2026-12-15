@@ -1390,6 +1390,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **undo**: make clear-guides, third guides and canvas transparency undoable (ea4fd2a2)
 - **app**: make canvas background edits undoable (53e97df4)
 - **app**: correct the in-app shortcut reference (f87f2ff6)
 - **app**: make width edits undoable (eecea065)
@@ -1449,6 +1450,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- correct the capability scan after the manual audit (156b0e5c)
+- regenerate the changelog after the guide editing feature (e82abbad)
 - scan the two editor trees module by module (07e58e1c)
 - break the architecture phase into executable steps (d4050f76)
 - record why the GitForge gate cannot finish here (b2c566cd)
