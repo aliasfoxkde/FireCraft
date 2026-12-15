@@ -1450,6 +1450,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- regenerate the changelog after the five-extraction batch (33fb7a04)
 - regenerate the changelog after the last two extractions (70bf3839)
 - regenerate the changelog after the state extraction batch (bb3751c5)
 - regenerate the changelog after the AnimationState extraction (4d0ccf2c)
@@ -1580,6 +1581,7 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **app**: extract SelectionState from the FireCraft god struct (3f40dc45)
 - **app**: extract CommandsState from the FireCraft god struct (c05ed321)
 - **app**: extract PaintState from the FireCraft god struct (fae58252)
 - **app**: extract ToolOptionsState from the FireCraft god struct (e2216ab3)
