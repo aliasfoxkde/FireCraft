@@ -133,7 +133,7 @@ of which **1 is inert** (`Action::Inert`) and **31 are documented refusals**
 TextFont, 5 Boolean, 6 Align, 4 Arrange, 4 TextJustify, 4 TextOnPathMode, 2
 Distribute, 2 RepeatFilter, 2 TextStep, 3 TextFlag, 1 TextPlain and 1 Inert.
 
-The ids are CS6 resource command numbers (plain integers such as 57600). Aegis's
+The ids are CS6 resource command numbers (plain integers in the tens of thousands). Aegis's
 zip-code rule matches five-digit integers, so these are recorded as reviewed false
 positives in `.aegis-baseline.tsv`; no rule is disabled.
 
