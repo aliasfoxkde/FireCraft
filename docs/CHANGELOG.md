@@ -1450,6 +1450,10 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- phrase the id note without a literal id (3a181db4)
+- inventory the legacy tree's menu commands (b30edd18)
+- inventory the app tree's menu commands (deac765f)
+- regenerate the changelog after the partition (1684f3ea)
 - regenerate the changelog after the SelectionState extraction (53c4d8ab)
 - regenerate the changelog after the five-extraction batch (33fb7a04)
 - regenerate the changelog after the last two extractions (70bf3839)
@@ -1582,6 +1586,10 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **menus**: route the identical Filters rows through the registry (258290aa)
+- **menus**: route Modify through the command registry (a9171eb5)
+- **menus**: route Edit and Select through the command registry (01c861bf)
+- **menus**: route the View menu through the command registry (1f99f050)
 - **app**: extract HostContext and finish the god-struct partition (db84a06a)
 - **app**: extract WorkspaceLayout from the FireCraft god struct (a78ea515)
 - **app**: extract DialogState from the FireCraft god struct (c74273b7)
@@ -1647,6 +1655,7 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- **aegis**: baseline the CS6 command ids flagged as zip codes (fd642a79)
 - **xtask**: ratchet the line-coverage threshold to the measured baseline (8f40c68a)
 - **app**: enforce the clean pedantic lint set (180a5749)
 - **docs**: regenerate CHANGELOG after the final CI run (ad043499)
