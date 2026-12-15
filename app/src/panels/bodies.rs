@@ -1142,7 +1142,13 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
         // Top-Left: Color readout
         cols[0].horizontal(|ui| {
             let (ic_r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-            icons::draw(ui.painter(), ic_r.shrink(1.0), icons::Icon::Picker, p.text_dim, 1.0);
+            icons::draw(
+                ui.painter(),
+                ic_r.shrink(1.0),
+                icons::Icon::Picker,
+                p.text_dim,
+                1.0,
+            );
             Grid::new("info_rgba_grid")
                 .num_columns(2)
                 .spacing([6.0, 1.0])
@@ -1154,7 +1160,11 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ("A:", app.fill.a()),
                     ] {
                         ui.label(RichText::new(lbl).small().color(p.text_dim));
-                        ui.label(RichText::new(format!("{val:02X} ({val})")).monospace().small());
+                        ui.label(
+                            RichText::new(format!("{val:02X} ({val})"))
+                                .monospace()
+                                .small(),
+                        );
                         ui.end_row();
                     }
                 });
@@ -1186,9 +1196,21 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
     // Bottom 2 quadrants: Editable W/H & X/Y of selected object (or canvas size)
     let sel_bounds = app.selected_object().and_then(|o| o.bounds());
     let (mut x, mut y, mut w, mut h, editable) = if let Some((lo, hi)) = sel_bounds {
-        (lo.x, lo.y, (hi.x - lo.x).max(1.0), (hi.y - lo.y).max(1.0), true)
+        (
+            lo.x,
+            lo.y,
+            (hi.x - lo.x).max(1.0),
+            (hi.y - lo.y).max(1.0),
+            true,
+        )
     } else {
-        (0.0, 0.0, app.doc().page().width, app.doc().page().height, false)
+        (
+            0.0,
+            0.0,
+            app.doc().page().width,
+            app.doc().page().height,
+            false,
+        )
     };
     let mut changed = false;
     ui.columns(2, |cols| {
@@ -1337,9 +1359,17 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         for (ic, tool, tip) in [
-                            (icons::Icon::Wand, Tool::Wand, "Red Eye / Magic Selection (W)"),
+                            (
+                                icons::Icon::Wand,
+                                Tool::Wand,
+                                "Red Eye / Magic Selection (W)",
+                            ),
                             (icons::Icon::Crop, Tool::Crop, "Crop Tool (C)"),
-                            (icons::Icon::Scale, Tool::Scale, "Scale / Transform Tool (Q)"),
+                            (
+                                icons::Icon::Scale,
+                                Tool::Scale,
+                                "Scale / Transform Tool (Q)",
+                            ),
                             (icons::Icon::Blur, Tool::Blur, "Blur Tool"),
                             (icons::Icon::Sharpen, Tool::Sharpen, "Sharpen Tool"),
                             (icons::Icon::Dodge, Tool::Dodge, "Dodge Tool"),
@@ -1358,58 +1388,59 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 .max_height(ui.available_height())
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-                    let accordion = |ui: &mut Ui,
-                                     id: &str,
-                                     title: &str,
-                                     default_open: bool,
-                                     body: &mut dyn FnMut(&mut Ui)| {
-                        let key = ui.make_persistent_id(("img_edit_acc", id));
-                        let mut open = ui
-                            .ctx()
-                            .data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
-                        let (hdr_r, hdr_resp) = ui.allocate_exact_size(
-                            Vec2::new(ui.available_width().max(120.0), 22.0),
-                            Sense::click(),
-                        );
-                        let hp = ui.painter();
-                        hp.rect_filled(
-                            hdr_r,
-                            2.0,
-                            if hdr_resp.hovered() {
-                                p.well
-                            } else {
-                                p.panel_alt
-                            },
-                        );
-                        hp.line_segment(
-                            [hdr_r.left_bottom(), hdr_r.right_bottom()],
-                            Stroke::new(0.8, p.stroke),
-                        );
-                        hp.text(
-                            pos2(hdr_r.left() + 8.0, hdr_r.center().y),
-                            Align2::LEFT_CENTER,
-                            title,
-                            FontId::proportional(10.0),
-                            p.text,
-                        );
-                        hp.text(
-                            pos2(hdr_r.right() - 10.0, hdr_r.center().y),
-                            Align2::RIGHT_CENTER,
-                            if open { "▴" } else { "▾" },
-                            FontId::proportional(10.0),
-                            p.text_dim,
-                        );
-                        if hdr_resp.clicked() {
-                            open = !open;
-                            ui.ctx().data_mut(|d| d.insert_temp(key, open));
-                        }
-                        if open {
-                            egui::Frame::new()
-                                .fill(p.well.gamma_multiply(0.5))
-                                .inner_margin(egui::Margin::symmetric(6, 5))
-                                .show(ui, |ui| body(ui));
-                        }
-                    };
+                    let accordion =
+                        |ui: &mut Ui,
+                         id: &str,
+                         title: &str,
+                         default_open: bool,
+                         body: &mut dyn FnMut(&mut Ui)| {
+                            let key = ui.make_persistent_id(("img_edit_acc", id));
+                            let mut open = ui
+                                .ctx()
+                                .data(|d| d.get_temp::<bool>(key).unwrap_or(default_open));
+                            let (hdr_r, hdr_resp) = ui.allocate_exact_size(
+                                Vec2::new(ui.available_width().max(120.0), 22.0),
+                                Sense::click(),
+                            );
+                            let hp = ui.painter();
+                            hp.rect_filled(
+                                hdr_r,
+                                2.0,
+                                if hdr_resp.hovered() {
+                                    p.well
+                                } else {
+                                    p.panel_alt
+                                },
+                            );
+                            hp.line_segment(
+                                [hdr_r.left_bottom(), hdr_r.right_bottom()],
+                                Stroke::new(0.8, p.stroke),
+                            );
+                            hp.text(
+                                pos2(hdr_r.left() + 8.0, hdr_r.center().y),
+                                Align2::LEFT_CENTER,
+                                title,
+                                FontId::proportional(10.0),
+                                p.text,
+                            );
+                            hp.text(
+                                pos2(hdr_r.right() - 10.0, hdr_r.center().y),
+                                Align2::RIGHT_CENTER,
+                                if open { "▴" } else { "▾" },
+                                FontId::proportional(10.0),
+                                p.text_dim,
+                            );
+                            if hdr_resp.clicked() {
+                                open = !open;
+                                ui.ctx().data_mut(|d| d.insert_temp(key, open));
+                            }
+                            if open {
+                                egui::Frame::new()
+                                    .fill(p.well.gamma_multiply(0.5))
+                                    .inner_margin(egui::Margin::symmetric(6, 5))
+                                    .show(ui, |ui| body(ui));
+                            }
+                        };
 
                     accordion(ui, "transform_tools", "TRANSFORM TOOLS", false, &mut |ui| {
                         ui.horizontal_wrapped(|ui| {
@@ -1426,22 +1457,28 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         });
                     });
 
-                    accordion(ui, "transform_cmds", "TRANSFORM COMMANDS", false, &mut |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            if ui.small_button("Rotate 90° CW").clicked() {
-                                app.rotate_90();
-                            }
-                            if ui.small_button("Flip Horizontal").clicked() {
-                                app.flip_horizontal();
-                            }
-                            if ui.small_button("Flip Vertical").clicked() {
-                                app.flip_vertical();
-                            }
-                            if ui.small_button("Flatten Bitmap").clicked() {
-                                app.flatten_selected_to_bitmap();
-                            }
-                        });
-                    });
+                    accordion(
+                        ui,
+                        "transform_cmds",
+                        "TRANSFORM COMMANDS",
+                        false,
+                        &mut |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                if ui.small_button("Rotate 90° CW").clicked() {
+                                    app.rotate_90();
+                                }
+                                if ui.small_button("Flip Horizontal").clicked() {
+                                    app.flip_horizontal();
+                                }
+                                if ui.small_button("Flip Vertical").clicked() {
+                                    app.flip_vertical();
+                                }
+                                if ui.small_button("Flatten Bitmap").clicked() {
+                                    app.flatten_selected_to_bitmap();
+                                }
+                            });
+                        },
+                    );
 
                     accordion(ui, "adjust_colors", "ADJUST COLORS", true, &mut |ui| {
                         ui.horizontal_wrapped(|ui| {
@@ -1663,7 +1700,10 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         };
         let seg = Rect::from_min_max(
             pos2(title_bar.left() + title_bar.width() * t0, title_bar.top()),
-            pos2(title_bar.left() + title_bar.width() * t1 + 0.5, title_bar.bottom()),
+            pos2(
+                title_bar.left() + title_bar.width() * t1 + 0.5,
+                title_bar.bottom(),
+            ),
         );
         painter.rect_filled(seg, 0.0, col);
     }
@@ -1695,7 +1735,11 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         pos2(panel_rect.right() - 108.0, title_bar.top() + 9.0),
         Vec2::new(72.0, 18.0),
     );
-    painter.rect_filled(ver_pill, 9.0, Color32::from_rgba_unmultiplied(249, 115, 22, 42));
+    painter.rect_filled(
+        ver_pill,
+        9.0,
+        Color32::from_rgba_unmultiplied(249, 115, 22, 42),
+    );
     painter.rect_stroke(
         ver_pill,
         9.0,
@@ -2240,13 +2284,11 @@ pub(super) fn draw_auto_shape_preview(
             let mut pts = Vec::with_capacity(20);
             let r = rect.width().min(rect.height()) * 0.42;
             for i in 0..=10 {
-                let a = -std::f32::consts::FRAC_PI_2
-                    + (i as f32 / 10.0) * std::f32::consts::PI;
+                let a = -std::f32::consts::FRAC_PI_2 + (i as f32 / 10.0) * std::f32::consts::PI;
                 pts.push(pos2(c.x + a.cos() * r, c.y + a.sin() * r));
             }
             for i in (0..=10).rev() {
-                let a = -std::f32::consts::FRAC_PI_2
-                    + (i as f32 / 10.0) * std::f32::consts::PI;
+                let a = -std::f32::consts::FRAC_PI_2 + (i as f32 / 10.0) * std::f32::consts::PI;
                 pts.push(pos2(c.x + a.cos() * r * 0.55 + r * 0.25, c.y + a.sin() * r));
             }
             painter.add(egui::Shape::closed_line(pts, st));
@@ -2270,24 +2312,34 @@ pub(super) fn draw_auto_shape_preview(
         AutoShapeKind::Cube => {
             let b = rect.shrink(2.0);
             let d = 5.0;
-            let f = Rect::from_min_max(pos2(b.left(), b.top() + d), pos2(b.right() - d, b.bottom()));
+            let f =
+                Rect::from_min_max(pos2(b.left(), b.top() + d), pos2(b.right() - d, b.bottom()));
             painter.rect_stroke(f, 0.0, st, egui::StrokeKind::Middle);
             painter.line_segment([f.left_top(), pos2(f.left() + d, b.top())], st);
             painter.line_segment([f.right_top(), pos2(b.right(), b.top())], st);
             painter.line_segment([pos2(f.left() + d, b.top()), pos2(b.right(), b.top())], st);
-            painter.line_segment([pos2(b.right(), b.top()), pos2(b.right(), f.bottom() - d)], st);
+            painter.line_segment(
+                [pos2(b.right(), b.top()), pos2(b.right(), f.bottom() - d)],
+                st,
+            );
             painter.line_segment([f.right_bottom(), pos2(b.right(), f.bottom() - d)], st);
         }
         AutoShapeKind::Cylinder => {
             let b = rect.shrink(2.5);
             let r = b.width() * 0.45;
             painter.rect_stroke(
-                Rect::from_min_max(pos2(c.x - r, b.top() + 3.0), pos2(c.x + r, b.bottom() - 3.0)),
+                Rect::from_min_max(
+                    pos2(c.x - r, b.top() + 3.0),
+                    pos2(c.x + r, b.bottom() - 3.0),
+                ),
                 3.0,
                 st,
                 egui::StrokeKind::Middle,
             );
-            painter.line_segment([pos2(c.x - r, b.top() + 6.0), pos2(c.x + r, b.top() + 6.0)], st);
+            painter.line_segment(
+                [pos2(c.x - r, b.top() + 6.0), pos2(c.x + r, b.top() + 6.0)],
+                st,
+            );
         }
         AutoShapeKind::Frame => {
             let b = rect.shrink(1.5);

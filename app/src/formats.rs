@@ -1083,7 +1083,11 @@ fn clip_color(mut c: [f32; 3]) -> [f32; 3] {
             *ch = l + ((*ch - l) * (1.0 - l)) / denom;
         }
     }
-    [c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0), c[2].clamp(0.0, 1.0)]
+    [
+        c[0].clamp(0.0, 1.0),
+        c[1].clamp(0.0, 1.0),
+        c[2].clamp(0.0, 1.0),
+    ]
 }
 
 fn set_lum(c: [f32; 3], l: f32) -> [f32; 3] {
