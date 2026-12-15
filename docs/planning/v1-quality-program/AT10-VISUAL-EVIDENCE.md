@@ -74,7 +74,7 @@ are still outstanding.
 - Reachable through the tree: the Color Palette space tabs, Swatches cells,
   Blender ramp cells, Image Editing actions, the Auto Shapes gallery, and every
   native dialog control tested above.
-- Tool palette buttons are icon-sized allocations with no accessible name (a
-  probe of the tree at 1360x860 finds no widget labeled after any tool), so
-  CHROME-TOOL-PALETTE-SPACING cannot be asserted through the tree; its spacing is
-  covered by the layout unit tests in `app/src/panels/tools.rs`.
+- Tool palette buttons were icon-only allocations exposed under role `Unknown`
+  (their tooltip was the label). Since 2026-12-15 they declare `Role::Button` with
+  the tooltip as the accessible name, so CHROME-TOOL-PALETTE-SPACING is asserted
+  through the tree in `app/src/harness_tests/at10.rs`.

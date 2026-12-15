@@ -2853,7 +2853,7 @@ fn at10_tool_palette_buttons_do_not_overlap() {
     let rects: Vec<Rect> = labels
         .iter()
         .filter(|label| label.contains(" · "))
-        .filter_map(|label| harness.widget_rect(label.strip_prefix("Unknown: ")?))
+        .filter_map(|label| harness.widget_rect(label.split_once(": ")?.1))
         .filter(|rect| rect.center().x < 80.0)
         .collect();
     assert!(
@@ -2861,13 +2861,30 @@ fn at10_tool_palette_buttons_do_not_overlap() {
         "the tool palette exposes its tools, got {}",
         rects.len()
     );
+    let mut spaced = 0;
     for (i, a) in rects.iter().enumerate() {
         for b in &rects[i + 1..] {
             if (a.center().x - b.center().x).abs() < 0.5 {
                 assert!(!a.intersects(*b), "tool buttons overlap: {a:?} and {b:?}");
             }
+            // CHROME-TOOL-PALETTE-SPACING: horizontal neighbours in a row are
+            // `item_spacing` apart (3 px expanded, 2 px compact).
+            if (a.center().y - b.center().y).abs() < 0.5 {
+                let gap = (b.left() - a.right()).max(a.left() - b.right());
+                if gap < 10.0 {
+                    assert!(
+                        (gap - 3.0).abs() < 0.6 || (gap - 2.0).abs() < 0.6,
+                        "unexpected gap {gap} between {a:?} and {b:?}"
+                    );
+                    spaced += 1;
+                }
+            }
         }
     }
+    assert!(
+        spaced > 0,
+        "at least one pair of horizontal neighbours is spaced"
+    );
 }
 
 #[test]

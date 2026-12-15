@@ -462,7 +462,13 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                     } else {
                         format!("{} · {}", shown.tip, group.name)
                     };
-                    let response = response.on_hover_text(tip);
+                    // The button paints only an icon: without an accessible name a
+                    // screen reader sees an unlabeled button, and the headless tree
+                    // cannot address it. The tooltip is the name.
+                    let response = response.on_hover_text(&tip);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, &tip)
+                    });
                     let corner_click = response
                         .interact_pointer_pos()
                         .is_some_and(|pos| flyout_corner_hit(rect, pos));
