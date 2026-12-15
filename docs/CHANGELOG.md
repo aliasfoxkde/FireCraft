@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **canvas**: drag guides out of the rulers, move and delete them (9d947be6)
 - **app**: widen the rebindable shortcut catalog (7632364d)
 - **app**: persist rebound shortcuts (9cfbfea5)
 - **app**: add per-verb shortcut rebinding (0993cab1)
@@ -1448,6 +1449,11 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- scan the two editor trees module by module (07e58e1c)
+- break the architecture phase into executable steps (d4050f76)
+- record why the GitForge gate cannot finish here (b2c566cd)
+- record the measured harness and consolidation findings (a5e0d7d0)
+- regenerate the changelog from the gate (acdc6b63)
 - record the measured coverage gaps (daca2a17)
 - fix every broken relative link in the tree (ce2b72c4)
 - record the pedantic lint measurement (15aff341)
@@ -1508,6 +1514,7 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **canvas**: drop a redundant pan reset that tripped the Aegis PCI pattern (c1378ebf)
 - **app**: pin bring-to-front ordering (11e745ed)
 - **app**: pin a brush stroke (f06fdc97)
 - **app**: pin Scale-tool resize (5625f259)
