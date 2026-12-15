@@ -89,8 +89,10 @@ whether the shell keeps its keymap.
       wholesale.
 - [ ] D5. E2E: run the GitForge Actions workflows locally where the tool exists, and
       keep `xtask ci` as the local equivalent. `gitforge check --fast` runs here and
-      formats clean; its clippy/test steps wait on host build admission, which is
-      the only thing blocking a full local run. GitForge pipelines need a server.
+      formats clean, but its clippy/test steps call cargo directly, and this host
+      refuses workspace-wide cargo outside the managed build queue (exit 75), so
+      they cannot complete here by policy; `xtask ci` is the supported equivalent
+      and is green. GitForge pipelines themselves need a server.
 
 ## Phase E - Release
 
