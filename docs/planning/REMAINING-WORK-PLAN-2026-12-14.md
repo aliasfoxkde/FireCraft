@@ -49,7 +49,9 @@ and the quality gates. It does not redefine any existing decision record.
 - [ ] B2. Partition the `FireCraft` god struct into editor, tools, document history,
       panels and sessions, as C-05 of the critique proposes.
 - [ ] B3. Retire one editor tree per the consolidation tasks; every capability that
-      stays moves into `app/` with a test.
+      stays moves into `app/` with a test. Measured 2026-12-15: the legacy tree is
+      `crates/app/src/shell` (34,675 lines over 27 files), still launched from
+      `crates/app/src/main.rs`; the new tree is `app/`.
 
 ## Phase C - CS6 parity
 
@@ -86,7 +88,9 @@ whether the shell keeps its keymap.
 - [ ] D4. Aegis: keep the baseline reconciled and the scan in the gate; never bless
       wholesale.
 - [ ] D5. E2E: run the GitForge Actions workflows locally where the tool exists, and
-      keep `xtask ci` as the local equivalent.
+      keep `xtask ci` as the local equivalent. `gitforge check --fast` runs here and
+      formats clean; its clippy/test steps wait on host build admission, which is
+      the only thing blocking a full local run. GitForge pipelines need a server.
 
 ## Phase E - Release
 
