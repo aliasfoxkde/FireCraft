@@ -16,10 +16,66 @@ pub struct AiModelInfo {
 /// entries cannot wedge the combo box.
 pub const MAX_MODELS: usize = 500;
 
+/// Normalize an AI endpoint URL entered by the user:
+/// - Trims whitespace and trailing `/`.
+/// - Prepends `http://` if the scheme is omitted on a local/LAN host or `host:port`
+///   (e.g. `192.168.0.202:8082/v1` -> `http://192.168.0.202:8082/v1`).
+/// - Prepends `https://` if the scheme is omitted on a public hostname.
+pub fn normalize_base_url(base_url: &str) -> String {
+    let trimmed = base_url.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return trimmed.to_string();
+    }
+    let host_part = lower.split('/').next().unwrap_or("");
+    let looks_local = host_part.starts_with("localhost")
+        || host_part.starts_with("127.")
+        || host_part.starts_with("192.168.")
+        || host_part.starts_with("10.")
+        || host_part.starts_with("172.")
+        || host_part.starts_with("[::1]")
+        || host_part.starts_with("0.0.0.0")
+        || host_part.ends_with(".local")
+        || host_part.contains(':');
+    if looks_local {
+        format!("http://{trimmed}")
+    } else {
+        format!("https://{trimmed}")
+    }
+}
+
+/// True when the endpoint points to a local or LAN server where an API key is optional
+/// (e.g. llama.cpp, vLLM, Ollama, LM Studio, Amortyx on localhost or RFC-1918 LAN IPs).
+pub fn is_local_endpoint(base_url: &str) -> bool {
+    let norm = normalize_base_url(base_url).to_ascii_lowercase();
+    let without_scheme = norm
+        .strip_prefix("http://")
+        .or_else(|| norm.strip_prefix("https://"))
+        .unwrap_or(&norm);
+    let host = without_scheme
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("");
+    host == "localhost"
+        || host.starts_with("127.")
+        || host.starts_with("192.168.")
+        || host.starts_with("10.")
+        || host.starts_with("172.")
+        || host == "0.0.0.0"
+        || host == "[::1]"
+        || host.ends_with(".local")
+}
+
 /// `GET` URL that lists models. OpenAI-compatible bases already end in `/v1`;
 /// Anthropic bases do not, so `/v1/models` is appended there.
 pub fn models_url(base_url: &str, anthropic: bool) -> String {
-    let base = base_url.trim().trim_end_matches('/');
+    let base = normalize_base_url(base_url);
     if anthropic {
         format!("{base}/v1/models")
     } else {
@@ -27,21 +83,36 @@ pub fn models_url(base_url: &str, anthropic: bool) -> String {
     }
 }
 
-/// Parses both provider shapes: `{"data":[{"id":"…","display_name":"…"}]}`
-/// (Anthropic) and `{"data":[{"id":"…"}]}` (OpenAI). Unknown fields are
-/// ignored, entries without an id are dropped, the list is sorted by id and
+/// Parses OpenAI/vLLM/llama.cpp/Anthropic (`{"data":[{"id":"…","display_name":"…"}]}`),
+/// Ollama (`{"models":[{"name":"…"}]}`), or bare JSON array (`[{"id":"…"}]`) model lists.
+/// Unknown fields are ignored, entries without an id are dropped, the list is sorted by id and
 /// capped at [`MAX_MODELS`].
 pub fn parse_models_response(json: &str) -> Result<Vec<AiModelInfo>, String> {
     let value: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("invalid model list: {e}"))?;
-    let data = value
-        .get("data")
-        .and_then(|data| data.as_array())
-        .ok_or_else(|| "model list has no data array".to_string())?;
-    let mut models: Vec<AiModelInfo> = data
+    let items: &[serde_json::Value] =
+        if let Some(arr) = value.get("data").and_then(|d| d.as_array()) {
+            arr.as_slice()
+        } else if let Some(arr) = value.get("models").and_then(|m| m.as_array()) {
+            arr.as_slice()
+        } else if let Some(arr) = value.as_array() {
+            arr.as_slice()
+        } else {
+            return Err("model list has no data/models array".to_string());
+        };
+    let mut models: Vec<AiModelInfo> = items
         .iter()
         .filter_map(|entry| {
-            let id = entry.get("id")?.as_str()?.to_string();
+            let id = entry
+                .get("id")
+                .or_else(|| entry.get("name"))
+                .or_else(|| entry.get("model"))
+                .and_then(|v| v.as_str())?
+                .trim()
+                .to_string();
+            if id.is_empty() {
+                return None;
+            }
             let display_name = entry
                 .get("display_name")
                 .and_then(|name| name.as_str())
@@ -111,9 +182,8 @@ pub struct AiChatRequest {
     pub body: String,
 }
 
-/// Builds the chat request for `style`. OpenAI-compatible:
-/// `POST {base}/chat/completions` with `Authorization: Bearer`. Anthropic:
-/// `POST {base}/v1/messages` with `x-api-key` and `anthropic-version`.
+/// Builds a single-turn chat request for `style`.
+#[cfg(test)]
 pub fn build_chat_request(
     style: AiApiStyle,
     base_url: &str,
@@ -122,38 +192,68 @@ pub fn build_chat_request(
     system: &str,
     user: &str,
 ) -> AiChatRequest {
-    let base = base_url.trim().trim_end_matches('/');
+    build_chat_request_with_history(style, base_url, key, model, system, &[("user", user)])
+}
+
+/// Builds a multi-turn chat request for `style`, omitting `Authorization` when `key` is empty
+/// (so keyless local OpenAI-compatible servers accept the request cleanly).
+pub fn build_chat_request_with_history(
+    style: AiApiStyle,
+    base_url: &str,
+    key: &str,
+    model: &str,
+    system: &str,
+    turns: &[(&str, &str)],
+) -> AiChatRequest {
+    let base = normalize_base_url(base_url);
+    let trimmed_key = key.trim();
     match style {
-        AiApiStyle::OpenAiCompatible => AiChatRequest {
-            url: format!("{base}/chat/completions"),
-            headers: vec![
+        AiApiStyle::OpenAiCompatible => {
+            let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
+            if !trimmed_key.is_empty() {
+                headers.push(("Authorization".to_string(), format!("Bearer {trimmed_key}")));
+            }
+            let mut messages = Vec::with_capacity(turns.len() + 1);
+            if !system.trim().is_empty() {
+                messages.push(serde_json::json!({"role": "system", "content": system}));
+            }
+            for &(role, content) in turns {
+                messages.push(serde_json::json!({"role": role, "content": content}));
+            }
+            AiChatRequest {
+                url: format!("{base}/chat/completions"),
+                headers,
+                body: serde_json::json!({
+                    "model": model,
+                    "messages": messages,
+                })
+                .to_string(),
+            }
+        }
+        AiApiStyle::AnthropicMessages => {
+            let mut headers = vec![
                 ("Content-Type".to_string(), "application/json".to_string()),
-                ("Authorization".to_string(), format!("Bearer {key}")),
-            ],
-            body: serde_json::json!({
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-            })
-            .to_string(),
-        },
-        AiApiStyle::AnthropicMessages => AiChatRequest {
-            url: format!("{base}/v1/messages"),
-            headers: vec![
-                ("Content-Type".to_string(), "application/json".to_string()),
-                ("x-api-key".to_string(), key.to_string()),
                 ("anthropic-version".to_string(), "2023-06-01".to_string()),
-            ],
-            body: serde_json::json!({
-                "model": model,
-                "max_tokens": 1024,
-                "system": system,
-                "messages": [{"role": "user", "content": user}],
-            })
-            .to_string(),
-        },
+            ];
+            if !trimmed_key.is_empty() {
+                headers.push(("x-api-key".to_string(), trimmed_key.to_string()));
+            }
+            let messages: Vec<serde_json::Value> = turns
+                .iter()
+                .map(|&(role, content)| serde_json::json!({"role": role, "content": content}))
+                .collect();
+            AiChatRequest {
+                url: format!("{base}/v1/messages"),
+                headers,
+                body: serde_json::json!({
+                    "model": model,
+                    "max_tokens": 1024,
+                    "system": system,
+                    "messages": messages,
+                })
+                .to_string(),
+            }
+        }
     }
 }
 
@@ -161,13 +261,28 @@ pub fn build_chat_request(
 pub fn extract_reply(style: AiApiStyle, json: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(json).ok()?;
     match style {
-        AiApiStyle::OpenAiCompatible => value
-            .get("choices")?
-            .get(0)?
-            .get("message")?
-            .get("content")?
-            .as_str()
-            .map(str::to_owned),
+        AiApiStyle::OpenAiCompatible => {
+            let msg = value.get("choices")?.get(0)?.get("message")?;
+            if let Some(s) = msg.get("content").and_then(|c| c.as_str())
+                && !s.trim().is_empty()
+            {
+                return Some(s.to_owned());
+            }
+            // Fallback for reasoning/thinking local models that populate `reasoning_content`
+            // or content-block arrays.
+            if let Some(arr) = msg.get("content").and_then(|c| c.as_array()) {
+                let parts: Vec<&str> = arr
+                    .iter()
+                    .filter_map(|b| b.get("text").and_then(|t| t.as_str()))
+                    .collect();
+                if !parts.is_empty() {
+                    return Some(parts.join(""));
+                }
+            }
+            msg.get("reasoning_content")
+                .and_then(|c| c.as_str())
+                .map(str::to_owned)
+        }
         AiApiStyle::AnthropicMessages => {
             let blocks = value.get("content")?.as_array()?;
             let text: Vec<&str> = blocks
@@ -365,5 +480,46 @@ mod tests {
         // Re-inserting for the same endpoint+key replaces the entry.
         cache.insert("http://x/v1", "secret", Vec::new());
         assert!(cache.get("http://x/v1", "secret").unwrap().is_empty());
+    }
+
+    #[test]
+    fn local_lan_endpoints_normalize_and_work_without_api_key() {
+        assert_eq!(
+            normalize_base_url("192.168.0.202:8082/v1/"),
+            "http://192.168.0.202:8082/v1"
+        );
+        assert_eq!(
+            models_url("192.168.0.202:8082/v1", false),
+            "http://192.168.0.202:8082/v1/models"
+        );
+        assert!(is_local_endpoint("192.168.0.202:8082/v1"));
+        assert!(is_local_endpoint("http://localhost:11434/v1"));
+        assert!(!is_local_endpoint("https://api.openai.com/v1"));
+
+        let req = build_chat_request_with_history(
+            AiApiStyle::OpenAiCompatible,
+            "192.168.0.202:8082/v1",
+            "",
+            "qwen3-coder",
+            "sys",
+            &[("user", "hi"), ("assistant", "hello"), ("user", "next")],
+        );
+        assert_eq!(req.url, "http://192.168.0.202:8082/v1/chat/completions");
+        assert!(
+            !req.headers.iter().any(|(k, _)| k == "Authorization"),
+            "keyless local request must omit empty Authorization header"
+        );
+        let body: serde_json::Value = serde_json::from_str(&req.body).unwrap();
+        assert_eq!(body["messages"].as_array().unwrap().len(), 4);
+        assert_eq!(body["messages"][3]["content"], "next");
+
+        // Ollama shape {"models":[{"name":...}]} and bare array [{"id":...}]
+        let ollama = r#"{"models":[{"name":"llama3.2:latest"}]}"#;
+        assert_eq!(
+            parse_models_response(ollama).unwrap()[0].id,
+            "llama3.2:latest"
+        );
+        let bare = r#"[{"id":"local-gguf"}]"#;
+        assert_eq!(parse_models_response(bare).unwrap()[0].id, "local-gguf");
     }
 }

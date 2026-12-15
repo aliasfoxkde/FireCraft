@@ -970,3 +970,91 @@ fn install_beforeunload_guard() {
         on_beforeunload.forget();
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+mod wasm_http {
+    use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen(inline_js = r#"
+export async function firecraft_browser_fetch(url, method, headers_json, body) {
+    const opts = { method, mode: 'cors', headers: JSON.parse(headers_json || '{}') };
+    if (body !== null && body !== undefined) {
+        opts.body = body;
+    }
+    let resp;
+    try {
+        resp = await fetch(url, opts);
+    } catch (err) {
+        return JSON.stringify({
+            ok: false,
+            status: 0,
+            error: `Network/CORS error fetching ${url}: ${err && err.message ? err.message : String(err)} (ensure the server enables CORS)`,
+            body: ""
+        });
+    }
+    const text = await resp.text();
+    return JSON.stringify({
+        ok: resp.ok,
+        status: resp.status,
+        error: resp.ok ? "" : `HTTP ${resp.status} ${resp.statusText}`,
+        body: text
+    });
+}
+"#)]
+    extern "C" {
+        async fn firecraft_browser_fetch(
+            url: &str,
+            method: &str,
+            headers_json: &str,
+            body: Option<&str>,
+        ) -> JsValue;
+    }
+
+    pub(crate) async fn fetch_text(
+        url: &str,
+        method: &str,
+        headers: &[(String, String)],
+        body: Option<&str>,
+    ) -> Result<String, String> {
+        let mut map = serde_json::Map::new();
+        for (k, v) in headers {
+            map.insert(k.clone(), serde_json::Value::String(v.clone()));
+        }
+        let headers_json = serde_json::Value::Object(map).to_string();
+        let raw = firecraft_browser_fetch(url, method, &headers_json, body)
+            .await
+            .as_string()
+            .unwrap_or_default();
+        let val: serde_json::Value = serde_json::from_str(&raw)
+            .map_err(|e| format!("Invalid browser fetch response: {e}"))?;
+        if val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+            Ok(val
+                .get("body")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string())
+        } else {
+            let err = val
+                .get("error")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Request failed");
+            let body_txt = val.get("body").and_then(|v| v.as_str()).unwrap_or("");
+            if body_txt.trim().is_empty() {
+                Err(err.to_string())
+            } else {
+                Err(format!("{err}: {}", body_txt.trim()))
+            }
+        }
+    }
+}
+
+/// Async browser `fetch()` helper for AI model discovery and chat completions on Web/WASM.
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn browser_fetch_text(
+    url: &str,
+    method: &str,
+    headers: &[(String, String)],
+    body: Option<&str>,
+) -> Result<String, String> {
+    wasm_http::fetch_text(url, method, headers, body).await
+}

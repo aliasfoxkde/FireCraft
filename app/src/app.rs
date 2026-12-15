@@ -8561,27 +8561,164 @@ impl FireCraft {
                 .unwrap_or(false)
     }
 
-    pub fn start_ai_request(&mut self) {
-        // The request path spawns a thread and shells out to curl; neither
-        // exists in the wasm sandbox. Fail with a typed status instead of
-        // panicking the frame (CORRECT-2).
-        if cfg!(target_arch = "wasm32") {
-            self.ai_status =
-                "AI chat needs the desktop build: the browser sandbox cannot run network requests."
-                    .to_string();
+    /// True when the AI endpoint can accept chat requests. Local/LAN endpoints
+    /// (e.g. `192.168.0.202:8082/v1`, Ollama, llama.cpp, LM Studio) do not require an API key.
+    pub fn ai_is_configured(&self) -> bool {
+        let base = crate::ai_models::normalize_base_url(&self.ai_base_url);
+        !base.is_empty()
+            && !self.ai_model.trim().is_empty()
+            && (self.ai_key_present() || crate::ai_models::is_local_endpoint(&base))
+    }
+
+    /// Cancel an in-flight AI chat request.
+    pub fn cancel_ai_request(&mut self) {
+        if self.ai_rx.take().is_some() {
+            self.ai_status = "Request cancelled.".to_string();
+        }
+    }
+
+    /// Query `{endpoint}/models` (or `/v1/models` for Anthropic) on both Desktop and Web/WASM.
+    /// Populates `ai_models_cache` and auto-selects the first discovered model when empty.
+    pub fn trigger_ai_model_discovery(
+        &mut self,
+        endpoint: &str,
+        key: &str,
+        style_override: Option<crate::ai_models::AiApiStyle>,
+    ) {
+        let normalized = crate::ai_models::normalize_base_url(endpoint);
+        if normalized.is_empty() {
             return;
         }
+        let style =
+            style_override.unwrap_or_else(|| crate::ai_models::detect_api_style(&normalized));
+        let anthropic = style == crate::ai_models::AiApiStyle::AnthropicMessages;
+        let url = crate::ai_models::models_url(&normalized, anthropic);
+        let key_owned = key.trim().to_string();
+        let ctx = self.ctx.clone();
+        let models_cache_id = egui::Id::unique("ai_models_cache");
+        let models_error_id = egui::Id::unique("ai_models_error");
+        let models_auto_id = egui::Id::unique("ai_models_auto_selected");
+        let models_busy_id = egui::Id::unique("ai_models_fetching");
+        ctx.data_mut(|d| {
+            d.remove::<String>(models_error_id);
+            d.insert_temp(models_busy_id, true);
+        });
+        self.ai_status = format!("Discovering models at {url}…");
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            let mut headers: Vec<(String, String)> = Vec::new();
+            if anthropic {
+                if !key_owned.is_empty() {
+                    headers.push(("x-api-key".to_string(), key_owned.clone()));
+                }
+                headers.push(("anthropic-version".to_string(), "2023-06-01".to_string()));
+            } else if !key_owned.is_empty() {
+                headers.push(("Authorization".to_string(), format!("Bearer {key_owned}")));
+            }
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = match crate::browser_fetch_text(&url, "GET", &headers, None).await {
+                    Ok(body) => crate::ai_models::parse_models_response(&body),
+                    Err(e) => Err(e),
+                };
+                ctx.data_mut(|d| {
+                    d.insert_temp(models_busy_id, false);
+                    match result {
+                        Ok(list) => {
+                            if let Some(first) = list.first() {
+                                d.insert_temp(models_auto_id, first.id.clone());
+                            }
+                            let mut cache = d
+                                .get_temp::<crate::ai_models::ModelDiscoveryCache>(models_cache_id)
+                                .unwrap_or_default();
+                            cache.insert(&normalized, &key_owned, list);
+                            d.insert_temp(models_cache_id, cache);
+                        }
+                        Err(e) => {
+                            d.insert_temp(models_error_id, e);
+                        }
+                    }
+                });
+                ctx.request_repaint();
+            });
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            std::thread::spawn(move || {
+                let mut cmd = std::process::Command::new("curl");
+                cmd.args(["-sS", "--max-time", "10", &url]);
+                if anthropic {
+                    if !key_owned.is_empty() {
+                        cmd.args(["-H", &format!("x-api-key: {key_owned}")]);
+                    }
+                    cmd.args(["-H", "anthropic-version: 2023-06-01"]);
+                } else if !key_owned.is_empty() {
+                    cmd.args(["-H", &format!("Authorization: Bearer {key_owned}")]);
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    use std::os::windows::process::CommandExt;
+                    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                    cmd.creation_flags(CREATE_NO_WINDOW);
+                }
+                let result = match cmd.output() {
+                    Ok(out) => {
+                        let body = String::from_utf8_lossy(&out.stdout).to_string();
+                        if out.status.success() {
+                            crate::ai_models::parse_models_response(&body)
+                        } else {
+                            let err = String::from_utf8_lossy(&out.stderr);
+                            Err(format!(
+                                "Model discovery failed ({}): {}",
+                                out.status,
+                                err.trim()
+                            ))
+                        }
+                    }
+                    Err(e) => Err(format!("Could not run curl: {e}")),
+                };
+                ctx.data_mut(|d| {
+                    d.insert_temp(models_busy_id, false);
+                    match result {
+                        Ok(list) => {
+                            if let Some(first) = list.first() {
+                                d.insert_temp(models_auto_id, first.id.clone());
+                            }
+                            let mut cache = d
+                                .get_temp::<crate::ai_models::ModelDiscoveryCache>(models_cache_id)
+                                .unwrap_or_default();
+                            cache.insert(&normalized, &key_owned, list);
+                            d.insert_temp(models_cache_id, cache);
+                        }
+                        Err(e) => {
+                            d.insert_temp(models_error_id, e);
+                        }
+                    }
+                });
+                ctx.request_repaint();
+            });
+        }
+    }
+
+    pub fn start_ai_request(&mut self) {
         if self.ai_rx.is_some() {
             return;
         }
-        if !self.ai_key_present() {
+        let base = crate::ai_models::normalize_base_url(&self.ai_base_url);
+        if base.is_empty() {
+            self.ai_status = "Missing API base URL.".to_string();
+            return;
+        }
+        let is_local = crate::ai_models::is_local_endpoint(&base);
+        if !is_local && !self.ai_key_present() {
             self.ai_status =
                 "Missing API key: set FIRECRAFT_AI_API_KEY or enter a key.".to_string();
             return;
         }
         if self.ai_model.trim().is_empty() {
             self.ai_status =
-                "Missing model name (for example, your provider's chat model id).".to_string();
+                "Missing model name — click Settings > Get models to auto-detect.".to_string();
             return;
         }
         let prompt = self.ai_prompt.trim().to_string();
@@ -8594,11 +8731,6 @@ impl FireCraft {
         } else {
             std::env::var("FIRECRAFT_AI_API_KEY").unwrap_or_default()
         };
-        let base = self.ai_base_url.trim().trim_end_matches('/').to_string();
-        if base.is_empty() {
-            self.ai_status = "Missing API base URL.".to_string();
-            return;
-        }
         let model = self.ai_model.trim().to_string();
         // Push the user turn up front so the transcript reflects the send even while
         // the request is in flight; failures are recorded as an assistant-side note.
@@ -8620,62 +8752,114 @@ impl FireCraft {
         } else {
             format!("{prompt}\n\nEditor context:\n{context}")
         };
+        // Send recent multi-turn conversation history (excluding failure banners) so the
+        // assistant remembers prior turns.
+        let history_len = self.ai_chat_messages.len();
+        let history_start = history_len.saturating_sub(16);
+        let mut owned_turns: Vec<(&'static str, String)> = Vec::new();
+        for (i, turn) in self.ai_chat_messages[history_start..].iter().enumerate() {
+            let abs_idx = history_start + i;
+            if abs_idx + 1 == history_len {
+                // Current user turn with optional editor context attached.
+                owned_turns.push(("user", user_content.clone()));
+            } else if !turn.text.starts_with("[request failed]") {
+                let role = match turn.role {
+                    AiChatRole::User => "user",
+                    AiChatRole::Assistant => "assistant",
+                };
+                owned_turns.push((role, turn.text.clone()));
+            }
+        }
+        let turn_refs: Vec<(&str, &str)> =
+            owned_turns.iter().map(|(r, t)| (*r, t.as_str())).collect();
         let style = self
             .ai_style_override
             .unwrap_or_else(|| crate::ai_models::detect_api_style(&base));
-        let request = crate::ai_models::build_chat_request(
+        let request = crate::ai_models::build_chat_request_with_history(
             style,
             &base,
             &key,
             &model,
             "You are FireCraft's design assistant. Answer concisely and use the supplied editor context. Never claim to have changed the document.",
-            &user_content,
+            &turn_refs,
         );
         let (tx, rx) = std::sync::mpsc::channel();
         self.ai_rx = Some(rx);
-        self.ai_status = "Requesting response…".to_string();
-        std::thread::spawn(move || {
-            let mut cmd = std::process::Command::new("curl");
-            cmd.args(["-sS", "--max-time", "90", "-X", "POST", &request.url]);
-            for (name, value) in &request.headers {
-                cmd.args(["-H", &format!("{name}: {value}")]);
-            }
-            cmd.args(["--data-raw", &request.body]);
-            #[cfg(target_os = "windows")]
-            {
-                use std::os::windows::process::CommandExt;
-                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-                cmd.creation_flags(CREATE_NO_WINDOW);
-            }
-            let result = match cmd.output() {
-                Ok(out) => {
-                    let body = String::from_utf8_lossy(&out.stdout).to_string();
-                    if out.status.success() {
-                        match crate::ai_models::extract_reply(style, &body) {
-                            Some(text) if !text.trim().is_empty() => Ok(text),
-                            _ => Err(format!(
-                                "Provider returned no assistant message. Response: {}",
-                                body.trim()
-                            )),
-                        }
-                    } else {
-                        let err = String::from_utf8_lossy(&out.stderr);
-                        Err(format!(
-                            "Request failed ({}). {}{}",
-                            out.status,
-                            err.trim(),
-                            if body.trim().is_empty() {
-                                String::new()
-                            } else {
-                                format!(" Body: {}", body.trim())
-                            }
-                        ))
-                    }
+        self.ai_status = format!("Requesting response from {model}…");
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            let ctx = self.ctx.clone();
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = match crate::browser_fetch_text(
+                    &request.url,
+                    "POST",
+                    &request.headers,
+                    Some(&request.body),
+                )
+                .await
+                {
+                    Ok(body) => match crate::ai_models::extract_reply(style, &body) {
+                        Some(text) if !text.trim().is_empty() => Ok(text),
+                        _ => Err(format!(
+                            "Provider returned no assistant message. Response: {}",
+                            body.trim()
+                        )),
+                    },
+                    Err(e) => Err(e),
+                };
+                let _ = tx.send(result);
+                ctx.request_repaint();
+            });
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let ctx = self.ctx.clone();
+            std::thread::spawn(move || {
+                let mut cmd = std::process::Command::new("curl");
+                cmd.args(["-sS", "--max-time", "90", "-X", "POST", &request.url]);
+                for (name, value) in &request.headers {
+                    cmd.args(["-H", &format!("{name}: {value}")]);
                 }
-                Err(e) => Err(format!("Could not run curl: {e}")),
-            };
-            let _ = tx.send(result);
-        });
+                cmd.args(["--data-raw", &request.body]);
+                #[cfg(target_os = "windows")]
+                {
+                    use std::os::windows::process::CommandExt;
+                    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                    cmd.creation_flags(CREATE_NO_WINDOW);
+                }
+                let result = match cmd.output() {
+                    Ok(out) => {
+                        let body = String::from_utf8_lossy(&out.stdout).to_string();
+                        if out.status.success() {
+                            match crate::ai_models::extract_reply(style, &body) {
+                                Some(text) if !text.trim().is_empty() => Ok(text),
+                                _ => Err(format!(
+                                    "Provider returned no assistant message. Response: {}",
+                                    body.trim()
+                                )),
+                            }
+                        } else {
+                            let err = String::from_utf8_lossy(&out.stderr);
+                            Err(format!(
+                                "Request failed ({}). {}{}",
+                                out.status,
+                                err.trim(),
+                                if body.trim().is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(" Body: {}", body.trim())
+                                }
+                            ))
+                        }
+                    }
+                    Err(e) => Err(format!("Could not run curl: {e}")),
+                };
+                let _ = tx.send(result);
+                ctx.request_repaint();
+            });
+        }
     }
 
     pub fn clear_ai_chat(&mut self) {
