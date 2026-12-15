@@ -69,6 +69,7 @@ bearer-token-url	./app/src/ai_models.rs	c3e9a1c985d603e4bc23fa721dbcf4cd1de662e3
 bearer-token-url	./app/src/api_server.rs	0063f0d1147604f6ef4939d76884d546fb4d0d94c48f9e92f6b2b38296f1432c	1
 bearer-token-url	./app/src/api_server.rs	105f8fe557fe2389fe0dff2d3560edba872bcc95044ca7d3f1f8900dbbc2bdd6	1
 bearer-token-url	./app/src/api_server.rs	b22ac30e61f624d5d9ecfaec62edc932976e15d2f1599809297f5422ed3b396b	2
+bearer-token-url	./app/src/dialogs/mcp_cli.rs	b22ac30e61f624d5d9ecfaec62edc932976e15d2f1599809297f5422ed3b396b	2
 bearer-token-url	./app/src/panels/bodies_intelligence.rs	b22ac30e61f624d5d9ecfaec62edc932976e15d2f1599809297f5422ed3b396b	2
 bearer-token-url	./docs/archive/legacy-plans/NEXT.md	e2c69d19c5b81831c31fa61fe8fd0b18ce2c7ae21cf1062aadcb8e67b49daf34	1
 bearer-token-url	./docs/audits/hill-climb-2026-12-12/00-CONSOLIDATED-AUDIT.md	eeff72104c0172f8834927867afa4f2cf0ce615f85c53cbc5e9001c2593cfeb8	1
@@ -210,6 +211,7 @@ pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./app/src/layout.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
+pci-cardholder-data	./app/src/panels/code_workspace.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
 pci-cardholder-data	./crates/app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./crates/app/src/editor.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
@@ -325,6 +327,9 @@ ssn-no-dashes	./xtask/src/aegis.rs	1004a585bc60d363038c5889d022bd6f58278338fe66f
 # this repository fetches is the pinned scanner release, whose SHA-256
 # the installer checks before it runs; no URL is user-controlled and
 # nothing here serves a request on anyone's behalf.
+ssrf	./app/src/lib.rs	81094b2e8dc2e03133f82e52c8c21203fc344e7713bb70dccbb07e6681dd9a27	1
+ssrf	./app/src/lib.rs	9bf3b3a912427583a9d866872c1e61d0c1002a518df54b4c8286091a3c9bb0fa	1
+ssrf	./app/src/lib.rs	a47cefc5bf349d0dc712d0dcac671dd6400f3a1f064155676d8384d17fec947f	1
 ssrf	./docs/audits/hill-climb-2026-12-12/05-ai-endpoint-settings-design.md	017b06cab9cd3af14153c043e6049067612d01f39a91754f5337b0d7fb5895d4	1
 ssrf	./docs/audits/hill-climb-2026-12-12/05-ai-endpoint-settings-design.md	342e6cd13a0321838eba60d894fc7be97e9396fbc6f5f185e18f1f4afdc45b5c	1
 ssrf	./docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md	fd120f0eb67622c8e916f52a1600854cf0a37bd77f8e867fc7ea240869cc021a	1
@@ -344,8 +349,12 @@ ssrf	./xtask/src/aegis.rs	02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5a
 # dependency.
 ssrf-localhost	./.agents/skills/app-integration-architecture/SKILL.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./app/src/ai_models.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
-ssrf-localhost	./app/src/ai_models.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	7
+ssrf-localhost	./app/src/ai_models.rs	19e36255972107d42b8cecb77ef5622e842e8a50778a6ed8dd1ce94732daca9e	2
+ssrf-localhost	./app/src/ai_models.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	11
 ssrf-localhost	./app/src/api_server.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	4
+ssrf-localhost	./app/src/dialogs/ai.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
+ssrf-localhost	./app/src/dialogs/mcp_cli.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
+ssrf-localhost	./app/src/dialogs/mcp_cli.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
 ssrf-localhost	./app/src/panels/bodies_intelligence.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/persistence.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
@@ -429,14 +438,16 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # arm64 assessment and by the decision and ticket that record the Aegis
 # scan defect (19041, 22621, 26100, 37710) are build identifiers, not
 # postal data. This repository holds no postal data.
-zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
+zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	2
 zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	2
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
-zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	1
+zip-code	./app/src/dialogs/ai.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	1
+zip-code	./app/src/dialogs/setup.rs	39e5b4830d4d9c14db7368a95b65d5463ea3d09520373723430c03a5a453b5df	3
 zip-code	./app/src/dialogs/setup.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
 zip-code	./app/src/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc5599efefe184	1
 zip-code	./app/src/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1
+zip-code	./app/src/panels/bodies.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/panels/bodies_intelligence.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
 zip-code	./app/src/panels/properties.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/persistence.rs	d05e8ff14e2462fd192884d8815661cdc07e355459a8480d3bc1e4f421d1154e	2
