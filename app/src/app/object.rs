@@ -1462,6 +1462,10 @@ impl FireCraft {
         }
     }
 
+    /// Runs one saved command by name.
+    ///
+    /// An unknown name is reported in the status line: replaying the last
+    /// action instead would do something the user never asked for.
     pub fn execute_saved_command(&mut self, cmd: &str) {
         match cmd {
             "Add Drop Shadow Card" => self.command_add_shadow_card(),
@@ -1469,7 +1473,7 @@ impl FireCraft {
             "Distribute 3×3 Guides" => self.command_add_thirds_guides(),
             "Convert Selection to Grayscale" => self.apply_color_command("grayscale"),
             "Create Slice from Selection" => self.create_slice_from_selection(),
-            _ => self.replay_last_action(),
+            other => self.status = format!("Unknown saved command: {other}"),
         }
     }
 

@@ -3038,3 +3038,63 @@ fn at10_reorder_brings_the_selection_to_the_front() {
         "the reordered object is now on top"
     );
 }
+
+#[test]
+fn at10_unknown_saved_command_reports_instead_of_replaying() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    let objects = harness.app.doc().total_objects_on_page();
+    harness.app.execute_saved_command("Delete Everything");
+    assert_eq!(
+        harness.app.status, "Unknown saved command: Delete Everything",
+        "an unknown name is reported, not silently replayed"
+    );
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        objects,
+        "nothing ran and nothing was deleted"
+    );
+}
+
+#[test]
+fn at10_saved_commands_manager_deletes_and_refuses_duplicates() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    harness.app.dialogs.show_commands_dialog = true;
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let before = harness.app.commands.saved.len();
+    let delete = harness
+        .widget_rect("Delete")
+        .expect("each saved command row has a Delete button");
+    harness.click(W, H, delete.center());
+    assert_eq!(
+        harness.app.commands.saved.len(),
+        before - 1,
+        "Delete removes that row's command"
+    );
+    let name = harness.app.commands.saved[0].clone();
+    harness.app.commands.new_name = name.clone();
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let save = harness
+        .widget_rect("Save Step")
+        .expect("the manager has a Save Step button");
+    harness.click(W, H, save.center());
+    assert_eq!(
+        harness
+            .app
+            .commands
+            .saved
+            .iter()
+            .filter(|saved| **saved == name)
+            .count(),
+        1,
+        "an already saved name is not added twice"
+    );
+}
