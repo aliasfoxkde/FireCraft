@@ -8,7 +8,7 @@ pub fn update_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_update_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Check for Updates")
         .open(&mut open)
         .collapsible(false)
@@ -16,7 +16,7 @@ pub fn update_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(470.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -84,7 +84,7 @@ pub fn update_dialog(app: &mut FireCraft) {
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
                 if ui.button("Copy Version Info").clicked() {
-                    app.ctx.copy_text(format!(
+                    app.host.ctx.copy_text(format!(
                         "FireCraft v{} ({})",
                         env!("CARGO_PKG_VERSION"),
                         std::env::consts::OS
@@ -106,7 +106,7 @@ pub fn about_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_about_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("About FireCraft")
         .open(&mut open)
         .collapsible(false)
@@ -118,7 +118,7 @@ pub fn about_dialog(app: &mut FireCraft) {
         .min_height(360.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             ui.horizontal(|ui| {
                 if let Some(tex) = &app.canvas.logo_tex {
                     let (rect, _) = ui.allocate_exact_size(Vec2::splat(64.0), egui::Sense::hover());
@@ -238,7 +238,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_shortcuts_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Keyboard Shortcuts")
         .open(&mut open)
         .collapsible(false)
@@ -247,7 +247,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
         .default_width(560.0)
         .default_height(420.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,

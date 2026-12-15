@@ -120,6 +120,10 @@ show_custom_theme_dialog show_command_palette palette_filter show_mcp_dialog mcp
   `HostContext`'s 6 (`ctx`, `file_io`, `theme_mode`, `custom_palette`, `palette`,
   `font_catalog`), `status`, and `bitmap_selection` (which belongs with the
   interaction group).
+- 2026-12-15: `HostContext` (6 fields, including `file_io`) extracted; `bitmap_selection`
+  moved into `InteractionState`. `FireCraft` now holds 21 fields: the 20 facade fields
+  plus `status`, which stays as cross-cutting feedback by design. Every group in the
+  table above is extracted.
 
 ## Extraction order
 

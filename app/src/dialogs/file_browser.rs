@@ -24,8 +24,8 @@ pub fn file_dialog(app: &mut FireCraft) {
         app.file_dialog.address = app.file_dialog.dir.display().to_string();
     }
     let mut open = app.file_dialog.show;
-    let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
-    let viewport = app.ctx.content_rect();
+    let mut close_now = app.host.ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let viewport = app.host.ctx.content_rect();
     let available = viewport.size();
     let browser_save_form = cfg!(target_arch = "wasm32")
         && matches!(app.file_dialog.mode, FileMode::Save | FileMode::Export);
@@ -81,7 +81,7 @@ pub fn file_dialog(app: &mut FireCraft) {
         // Use a fixed position for this sizing/resize frame, then restore movability next frame.
         dialog = dialog.fixed_pos(center);
     }
-    dialog.show(&app.ctx.clone(), |ui| {
+    dialog.show(&app.host.ctx.clone(), |ui| {
         ui.set_min_width(dialog_size.x);
         file_dialog_body(ui, app, &mut close_now);
     });
@@ -97,7 +97,7 @@ pub fn file_dialog(app: &mut FireCraft) {
 }
 
 fn file_dialog_body(ui: &mut egui::Ui, app: &mut FireCraft, close_now: &mut bool) {
-    let p = app.palette;
+    let p = app.host.palette;
     let is_read = matches!(app.file_dialog.mode, FileMode::Open | FileMode::Import);
     let mut confirm_now = false;
 
@@ -946,7 +946,7 @@ mod tests {
     }
 
     fn render_body(app: &mut FireCraft) -> usize {
-        let ctx = app.ctx.clone();
+        let ctx = app.host.ctx.clone();
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -964,7 +964,7 @@ mod tests {
         app: &mut FireCraft,
         events: Vec<egui::Event>,
     ) -> (Vec<egui::epaint::ClippedShape>, bool) {
-        let ctx = app.ctx.clone();
+        let ctx = app.host.ctx.clone();
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -1077,7 +1077,7 @@ mod tests {
                     screen_rect: Some(screen),
                     ..Default::default()
                 };
-                let ctx = app.ctx.clone();
+                let ctx = app.host.ctx.clone();
                 let mut output = None;
                 for _ in 0..3 {
                     let mut frame = ctx.run_pass(input.clone(), |_| file_dialog(&mut app));
@@ -1121,7 +1121,7 @@ mod tests {
         app.file_dialog.mode = FileMode::Export;
         app.file_dialog.name = "image.png".into();
         app.file_dialog.show = true;
-        let ctx = app.ctx.clone();
+        let ctx = app.host.ctx.clone();
 
         for (width, height) in [(1360.0, 860.0), (800.0, 600.0)] {
             if width == 800.0 {
@@ -1152,14 +1152,14 @@ mod tests {
                 screen.contains_rect(state.rect()),
                 "file dialog is outside the {width}×{height} viewport: {:?}; content {:?}; last {:?}",
                 state.rect(),
-                app.ctx.content_rect(),
+                app.host.ctx.content_rect(),
                 app.file_dialog.last_viewport_size
             );
             assert!(
                 (state.rect().center().x - screen.center().x).abs() <= 6.0,
                 "file dialog should be horizontally centered after opening or resizing: {:?}; content {:?}; last {:?}; pivot {:?}",
                 state.rect(),
-                app.ctx.content_rect(),
+                app.host.ctx.content_rect(),
                 app.file_dialog.last_viewport_size,
                 state.pivot_pos
             );
@@ -1219,7 +1219,7 @@ mod tests {
         let mut app = app();
         app.set_file_dialog_dir(dir.clone());
         app.file_dialog.show = true;
-        let ctx = app.ctx.clone();
+        let ctx = app.host.ctx.clone();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(1024.0, 700.0));
         let input = egui::RawInput {
             screen_rect: Some(screen),
@@ -1293,7 +1293,7 @@ mod tests {
             }],
             ..Default::default()
         };
-        let ctx = app.ctx.clone();
+        let ctx = app.host.ctx.clone();
         let mut output = ctx.run_ui(input, |_| file_dialog(&mut app));
         output.textures_delta.clear();
         assert!(!app.file_dialog.show);

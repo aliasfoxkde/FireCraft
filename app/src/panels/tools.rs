@@ -329,7 +329,7 @@ fn tool_has_vector_options(tool: Tool) -> bool {
 }
 
 fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
-    let p = app.palette;
+    let p = app.host.palette;
     ui.add_space(if compact { 1.0 } else { 2.0 });
     let mut sides = app.tool_options.polygon_sides;
     let mut percent = app.tool_options.star_ratio * 100.0;
@@ -398,7 +398,7 @@ fn vector_options(ui: &mut Ui, app: &mut FireCraft, compact: bool) {
 }
 
 pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let width = ui.available_width();
     let narrow = tool_categories_are_abbreviated(width);
     let compact = width < 58.0;
@@ -517,7 +517,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
                         let col = if active {
                             Color32::WHITE
                         } else {
-                            app.palette.text_dim
+                            app.host.palette.text_dim
                         };
                         icons::draw(painter, rect.shrink(3.0), icon, col);
                     }
@@ -609,7 +609,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
         app.interaction.tool_flyout = None;
         return;
     };
-    let p = app.palette;
+    let p = app.host.palette;
     let mut chosen = None;
     let mut close = false;
     let area = egui::Area::new(ui.make_persistent_id("tool_group_flyout"))
@@ -660,7 +660,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
 /// CS6's pinned color well: a fill-over-stroke swatch pair with swap/default/no-fill and
 /// full-screen mini controls beside it. One row, icon-sized, so the rail never loses space.
 pub fn tools_panel_footer(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     ui.painter().line_segment(
         [
             ui.available_rect_before_wrap().left_top(),

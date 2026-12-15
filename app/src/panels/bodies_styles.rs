@@ -2,7 +2,7 @@ use super::*;
 
 /// The Styles panel (`screenshots/Fireworks_Layout_Design.jpg`): sharp CS6 style cards + Current Document header.
 pub(in crate::panels) fn styles_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
         let icon_r = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover()).0;

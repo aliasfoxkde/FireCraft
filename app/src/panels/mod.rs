@@ -745,7 +745,7 @@ fn cs6_color_button(
 }
 
 pub fn color_mixer_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     egui::ScrollArea::vertical()
         .id_salt("color_mixer_scroll")
         .auto_shrink([false, false])
@@ -832,7 +832,7 @@ fn color_mixer_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Pa
 }
 
 pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let Some(obj) = app.selected_object() else {
         ui.label(
             RichText::new("Select an Auto Shape (Rect, Polygon, Star) to edit live geometry.")
@@ -905,7 +905,7 @@ pub fn auto_shape_props_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     ui.label(
         RichText::new("Click a UI component to insert onto canvas:")
             .small()
@@ -1146,7 +1146,7 @@ fn draw_common_library_preview(
 }
 
 pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     ui.horizontal(|ui| {
         ui.label(RichText::new("URL:").small().color(p.text_dim));
         ui.add(
@@ -1185,7 +1185,7 @@ pub fn url_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 pub fn behaviors_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let selected_slice_behaviors = app
         .selection
         .selected
@@ -1281,7 +1281,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
     if group.tabs.is_empty() {
         return;
     }
-    let p = app.palette;
+    let p = app.host.palette;
     let active_idx = group.active_tab.min(group.tabs.len() - 1);
     let active_panel = group.tabs[active_idx];
     let other_groups: Vec<(u64, String)> = app

@@ -111,7 +111,9 @@ impl FireCraft {
                     self.request_quit();
                     FileOutcome::WaitingForQuitConfirmation
                 } else {
-                    self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    self.host
+                        .ctx
+                        .send_viewport_cmd(egui::ViewportCommand::Close);
                     FileOutcome::Closing
                 }
             }
@@ -130,7 +132,7 @@ impl FireCraft {
     }
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), String> {
-        self.file_io.save(self.doc(), path)?;
+        self.host.file_io.save(self.doc(), path)?;
         let pb = path.to_path_buf();
         self.tabs.current_path = Some(pb.clone());
         self.doc_mut().file_path = Some(pb.clone());
@@ -192,13 +194,13 @@ impl FireCraft {
             scale_pct.clamp(1, 400),
             Some(&self.dialogs.html_setup),
         )?;
-        self.file_io.save_bytes_to_path(path, &bytes)?;
+        self.host.file_io.save_bytes_to_path(path, &bytes)?;
         self.status = format!("Exported {}", path.display());
         Ok(())
     }
 
     pub fn open_path(&mut self, path: &Path) -> Result<(), String> {
-        match self.file_io.open(path) {
+        match self.host.file_io.open(path) {
             Ok(mut doc) => {
                 doc.file_path = Some(path.to_path_buf());
                 let id = self.allocate_session_id();
@@ -235,7 +237,7 @@ impl FireCraft {
             self.status = "Document has not been saved yet".to_string();
             return;
         };
-        match self.file_io.open(&path) {
+        match self.host.file_io.open(&path) {
             Ok(mut doc) => {
                 doc.file_path = Some(path.clone());
                 doc.dirty = false;
@@ -395,7 +397,7 @@ impl FireCraft {
     }
 
     pub fn import_path(&mut self, path: &Path) -> Result<(), String> {
-        let imported = self.file_io.open(path)?;
+        let imported = self.host.file_io.open(path)?;
         self.push_undo("Import");
         for layer in imported.page().layers.clone() {
             if layer.is_web_layer {
@@ -425,7 +427,7 @@ impl FireCraft {
                     session.doc.name
                 ));
             };
-            self.file_io.save(&session.doc, &path)?;
+            self.host.file_io.save(&session.doc, &path)?;
             session.mark_clean();
         }
         self.tabs.current_path = self.doc().file_path.clone();
@@ -438,7 +440,9 @@ impl FireCraft {
             self.tabs.allow_close = false;
         } else {
             self.tabs.allow_close = true;
-            self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            self.host
+                .ctx
+                .send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
 
@@ -642,7 +646,7 @@ mod tests {
         let stored = Document::new(64.0, 64.0);
         let path = PathBuf::from("/fake/scene.fire");
         fake.docs.borrow_mut().insert(path.clone(), stored);
-        app.file_io = Box::new(FakeHandle(fake.clone()));
+        app.host.file_io = Box::new(FakeHandle(fake.clone()));
 
         assert_eq!(
             app.run_file_intent(FileIntent::Open(path.clone())),
@@ -683,7 +687,7 @@ mod tests {
     #[test]
     fn a_failing_file_service_surfaces_errors_without_touching_disk() {
         let mut app = FireCraft::new(None);
-        app.file_io = Box::new(FakeFiles::empty());
+        app.host.file_io = Box::new(FakeFiles::empty());
         match app.run_file_intent(FileIntent::Open(PathBuf::from("/fake/absent.fire"))) {
             FileOutcome::Failed(err) => assert!(err.contains("no such file")),
             other => panic!("expected failure, got {other:?}"),
@@ -848,7 +852,7 @@ mod tests {
     fn save_all_and_quit_waits_for_untitled_save_as_then_saves_named_dirty_documents() {
         let mut app = FireCraft::new(None);
         let fake = std::rc::Rc::new(FakeFiles::empty());
-        app.file_io = Box::new(FakeHandle(fake.clone()));
+        app.host.file_io = Box::new(FakeHandle(fake.clone()));
 
         let named_path = PathBuf::from("/fake/named.fire");
         let mut named = Document::new(32.0, 32.0);

@@ -32,7 +32,7 @@ pub(super) fn compact_tab_label(name: &str, max_chars: usize) -> String {
 }
 
 pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Frame::new()
         .fill(p.panel_alt)
         .inner_margin(egui::Margin::symmetric(4, 2))
@@ -535,7 +535,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
     const TABS: &[&str] = &["◊ Properties", "Symbol Properties", "✦ Intelligence"];
     let mut tab = app.workspace.bottom_tab.min(TABS.len() - 1);
     let active_tab = tab;
-    let palette = app.palette;
+    let palette = app.host.palette;
     let collapsed = app.workspace.bottom_collapsed;
 
     if !collapsed {
@@ -597,7 +597,7 @@ pub(super) fn bottom_properties_dock(ui: &mut Ui, app: &mut FireCraft) {
 /// 3. Styles | Color Palette | Swatches | Info (145 px)
 /// 4. Chars | Image Edit | Auto Shapes | Library | CSS (115 px)
 pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let compact = canvas_footer_is_compact(ui.available_width());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);

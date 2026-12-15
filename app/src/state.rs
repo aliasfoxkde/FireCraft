@@ -495,6 +495,8 @@ pub struct InteractionState {
     /// Ask the canvas to take keyboard focus after a tab/view activation.
     pub focus_canvas: bool,
     pub cursor_doc_pos: Option<Vec2>,
+    /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
+    pub bitmap_selection: Option<crate::app::BitmapSelection>,
 }
 
 /// The internal clipboard and the last image written to the system clipboard.
@@ -697,4 +699,14 @@ impl WorkspaceLayout {
             workspace_preset: "Expanded Mode",
         }
     }
+}
+
+/// The egui context, document I/O boundary, theme and font catalog.
+pub struct HostContext {
+    pub ctx: eframe::egui::Context,
+    pub file_io: Box<dyn crate::app::FileService>,
+    pub theme_mode: crate::theme::ThemeMode,
+    pub custom_palette: crate::theme::Palette,
+    pub palette: crate::theme::Palette,
+    pub font_catalog: crate::fonts::FontCatalog,
 }

@@ -10,7 +10,7 @@ impl FireCraft {
     pub fn undo_action(&mut self) {
         if let Some(label) = self.session_mut().step_undo() {
             self.canvas.textures.clear();
-            self.bitmap_selection = None;
+            self.interaction.bitmap_selection = None;
             let count = self
                 .doc()
                 .page()
@@ -37,7 +37,7 @@ impl FireCraft {
     pub fn redo_action(&mut self) {
         if let Some(label) = self.session_mut().step_redo() {
             self.canvas.textures.clear();
-            self.bitmap_selection = None;
+            self.interaction.bitmap_selection = None;
             let count = self
                 .doc()
                 .page()
@@ -74,7 +74,9 @@ impl FireCraft {
     }
 
     pub fn delete_selected(&mut self) {
-        if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Delete Pixels") {
+        if self.interaction.bitmap_selection.is_some()
+            && self.clear_bitmap_selection_pixels("Delete Pixels")
+        {
             self.status = "Deleted selected pixels".to_string();
             return;
         }
@@ -363,7 +365,7 @@ impl FireCraft {
     }
 
     fn clear_bitmap_selection_pixels(&mut self, undo_label: &str) -> bool {
-        let Some(sel) = self.bitmap_selection.take() else {
+        let Some(sel) = self.interaction.bitmap_selection.take() else {
             return false;
         };
         let valid = self
@@ -468,7 +470,7 @@ impl FireCraft {
         self.clipboard.object = self.clipboard.set.last().cloned();
         self.selection.selected = new_indices.last().copied();
         self.selection.set = new_indices;
-        self.bitmap_selection = None;
+        self.interaction.bitmap_selection = None;
         self.canvas.textures.clear();
         self.status = format!(
             "Pasted {} object(s) from clipboard",
@@ -477,7 +479,7 @@ impl FireCraft {
     }
 
     pub fn copy_selected(&mut self) {
-        let copied = if let Some(sel) = &self.bitmap_selection {
+        let copied = if let Some(sel) = &self.interaction.bitmap_selection {
             self.extract_bitmap_selection_obj(sel).into_iter().collect()
         } else {
             let mut indices = self.selection.set.clone();
@@ -537,7 +539,9 @@ impl FireCraft {
     pub fn cut_selected(&mut self) {
         self.copy_selected();
         if !self.clipboard.set.is_empty() {
-            if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Cut Pixels") {
+            if self.interaction.bitmap_selection.is_some()
+                && self.clear_bitmap_selection_pixels("Cut Pixels")
+            {
                 self.status = "Cut selected pixels to clipboard".to_string();
             } else {
                 self.delete_selected();
@@ -1352,10 +1356,10 @@ mod tests {
         app.on_pointer_down(Vec2::new(0.0, 0.0), Vec2::ZERO, false, false, false);
         app.on_pointer_drag(Vec2::new(20.0, 20.0), false);
         app.on_pointer_up(Vec2::new(20.0, 20.0), false);
-        assert!(app.bitmap_selection.is_some());
+        assert!(app.interaction.bitmap_selection.is_some());
 
         app.cut_selected();
-        assert!(app.bitmap_selection.is_none());
+        assert!(app.interaction.bitmap_selection.is_none());
         assert_eq!(app.doc().page().layers[0].objects.len(), 1);
         match &app.doc().page().layers[0].objects[bmp_idx].kind {
             Shape::Bitmap { pixels, .. } => {
@@ -1379,7 +1383,11 @@ mod tests {
         // Magic Wand on a blue pixel at (35, 35) selects the remaining blue L-shape and Delete clears it.
         app.tools.current = Tool::Wand;
         app.on_pointer_down(Vec2::new(35.0, 35.0), Vec2::ZERO, false, false, false);
-        let bsel = app.bitmap_selection.as_ref().expect("wand pixel selection");
+        let bsel = app
+            .interaction
+            .bitmap_selection
+            .as_ref()
+            .expect("wand pixel selection");
         assert_eq!(bsel.mask.iter().filter(|&&b| b).count(), 12);
         app.delete_selected();
         match &app.doc().page().layers[0].objects[bmp_idx].kind {

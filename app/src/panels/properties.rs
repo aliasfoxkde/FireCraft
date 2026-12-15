@@ -15,7 +15,7 @@ pub fn properties_panel(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     if app.selection.set.len() + app.selection.extra_layers.len() >= 2 {
         let primary = app.selected_object();
         ui.horizontal(|ui| {
@@ -506,7 +506,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                     app.set_selected_text_size(sz);
                                 }
                                 let mut family = font_family.clone();
-                                let all_families = app.font_catalog.family_names();
+                                let all_families = app.host.font_catalog.family_names();
                                 egui::ComboBox::from_id_salt("prop_text_font")
                                     .width(116.0)
                                     .selected_text(family.as_str())
@@ -514,7 +514,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         ui.horizontal(|ui| {
                                             ui.add(
                                                 TextEdit::singleline(
-                                                    &mut app.font_catalog.search_query,
+                                                    &mut app.host.font_catalog.search_query,
                                                 )
                                                 .hint_text("Filter fonts…")
                                                 .desired_width(110.0),
@@ -528,7 +528,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                             }
                                         });
                                         ui.separator();
-                                        let q = app.font_catalog.search_query.to_ascii_lowercase();
+                                        let q =
+                                            app.host.font_catalog.search_query.to_ascii_lowercase();
                                         egui::ScrollArea::vertical().max_height(240.0).show(
                                             ui,
                                             |ui| {
@@ -539,6 +540,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         continue;
                                                     }
                                                     let tag = app
+                                                        .host
                                                         .font_catalog
                                                         .entries
                                                         .get(fam)
@@ -563,8 +565,8 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                         ui.label(
                                             RichText::new(format!(
                                                 "{} loaded · {} OS fonts",
-                                                app.font_catalog.loaded_count(),
-                                                app.font_catalog.system_count()
+                                                app.host.font_catalog.loaded_count(),
+                                                app.host.font_catalog.system_count()
                                             ))
                                             .small()
                                             .color(p.text_dim),
@@ -1584,7 +1586,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
 /// CS6 Symbol Properties tab in the bottom inspector dock.
 pub fn symbol_properties_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     if let Some(obj) = app.selected_object()
         && let Shape::SymbolInstance { symbol_id, .. } = obj.kind
     {

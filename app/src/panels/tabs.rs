@@ -5,7 +5,7 @@ use super::*;
 
 /// Pages, States (Animation frames), and Hierarchical Layers + Objects panel (`screenshots/Fireworks-All_Window_Panels.jpg`).
 pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     match app.workspace.layers_tab {
         0 => {
             // Pages tab with CS6 page preview thumbnail box + bottom status/action bar

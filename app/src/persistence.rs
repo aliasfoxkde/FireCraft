@@ -104,9 +104,9 @@ fn normalized_documents(docs: &[Document], active_doc: usize) -> (Vec<Document>,
 /// discarded in full (version mismatch); partial application is never
 /// attempted.
 fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
-    app.theme_mode = snap.theme_mode;
-    app.custom_palette = snap.custom_palette;
-    app.palette = crate::theme::resolve(snap.theme_mode, &snap.custom_palette);
+    app.host.theme_mode = snap.theme_mode;
+    app.host.custom_palette = snap.custom_palette;
+    app.host.palette = crate::theme::resolve(snap.theme_mode, &snap.custom_palette);
     app.dialogs.shortcut_overrides.import(&snap.shortcuts);
     app.workspace.panel_groups = snap.panels.clone();
     app.workspace.next_panel_group_id = snap.next_panel_group_id;
@@ -155,8 +155,8 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
 fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
     let workspace_json = serde_json::to_string(&WorkspaceSnapshot {
         version: SNAPSHOT_VERSION,
-        theme_mode: app.theme_mode,
-        custom_palette: app.custom_palette,
+        theme_mode: app.host.theme_mode,
+        custom_palette: app.host.custom_palette,
         panels: app.workspace.panel_groups.clone(),
         next_panel_group_id: app.workspace.next_panel_group_id,
         tools_zone: app.workspace.tools_zone,
@@ -182,8 +182,8 @@ fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
     let (documents, active_doc) = normalized_documents(&docs, app.tabs.active_session);
     let full_json = serde_json::to_string(&WorkspaceSnapshot {
         version: SNAPSHOT_VERSION,
-        theme_mode: app.theme_mode,
-        custom_palette: app.custom_palette,
+        theme_mode: app.host.theme_mode,
+        custom_palette: app.host.custom_palette,
         panels: app.workspace.panel_groups.clone(),
         next_panel_group_id: app.workspace.next_panel_group_id,
         tools_zone: app.workspace.tools_zone,
@@ -217,8 +217,8 @@ pub fn workspace_sig(app: &FireCraft) -> u64 {
     use std::hash::{Hash, Hasher};
     let workspace_json = serde_json::to_string(&WorkspaceSnapshot {
         version: SNAPSHOT_VERSION,
-        theme_mode: app.theme_mode,
-        custom_palette: app.custom_palette,
+        theme_mode: app.host.theme_mode,
+        custom_palette: app.host.custom_palette,
         panels: app.workspace.panel_groups.clone(),
         next_panel_group_id: app.workspace.next_panel_group_id,
         tools_zone: app.workspace.tools_zone,
@@ -581,7 +581,7 @@ mod tests {
         let mut restored = FireCraft::new(None);
         apply(&mut restored, &snap);
 
-        assert_eq!(restored.theme_mode, ThemeMode::Light);
+        assert_eq!(restored.host.theme_mode, ThemeMode::Light);
         assert!(restored.canvas.show_grid);
         assert_eq!(restored.workspace.panel_groups[0].tabs.len(), 2);
         assert_eq!(restored.workspace.panel_groups[0].active_tab, 1);

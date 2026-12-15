@@ -45,7 +45,7 @@ fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Obj {
 }
 
 fn render_bitmap_ids(app: &mut FireCraft) -> Vec<(Rect, egui::TextureId)> {
-    let ctx = app.ctx.clone();
+    let ctx = app.host.ctx.clone();
     let objects = app.doc().page().layers[0].objects.clone();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
         for (index, object) in objects.iter().enumerate() {
@@ -90,7 +90,7 @@ fn mesh_covers_point(mesh: &egui::Mesh, point: Pos2) -> bool {
 
 fn rendered_path_fill_mesh(object: Obj) -> egui::Mesh {
     let mut app = app_with_objects(vec![object.clone()]);
-    let ctx = app.ctx.clone();
+    let ctx = app.host.ctx.clone();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
         draw_obj(
             ui.painter(),
@@ -477,7 +477,7 @@ fn bitmap_texture_identity_survives_duplicate_undo_redo_and_delete_add() {
             .expect("new green bitmap should render")
             .1,
         FireCraft::bitmap_texture(
-            &app.ctx,
+            &app.host.ctx,
             &mut app.canvas.textures,
             &[0, 255, 0, 255],
             Vec2::splat(1.0),
@@ -528,7 +528,7 @@ fn flattening_bitmaps_creates_a_new_rendered_texture_for_the_composite_pixels() 
     assert_eq!(flattened_texture.len(), 1, "composite bitmap should render");
     assert_eq!(flattened_texture[0].0.min.x, at.x);
     let expected_texture =
-        FireCraft::bitmap_texture(&app.ctx, &mut app.canvas.textures, &pixels, pixel_size)
+        FireCraft::bitmap_texture(&app.host.ctx, &mut app.canvas.textures, &pixels, pixel_size)
             .expect("flattened pixel data should produce a texture")
             .id();
     assert_eq!(
@@ -782,7 +782,7 @@ fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
             rect,
             Vec2::ZERO,
             1.0,
-            app.palette,
+            app.host.palette,
             crate::app::RulerUnit::Pixels,
             96.0,
         );

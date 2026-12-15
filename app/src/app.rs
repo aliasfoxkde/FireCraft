@@ -29,6 +29,7 @@ mod object;
 pub use files::FileIntent;
 #[cfg(test)]
 pub use files::FileOutcome;
+pub use files::FileService;
 
 /// What the file dialog is being used for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -525,15 +526,10 @@ pub enum BrushShape {
 }
 
 pub struct FireCraft {
-    pub ctx: Context,
-    /// Document I/O boundary; defaults to `FormatFileService` (real disk I/O).
-    pub file_io: Box<dyn files::FileService>,
     /// Sessions, tabs and the close/quit flow (see [`crate::state`]).
     pub tabs: crate::state::TabState,
-    pub theme_mode: ThemeMode,
-    /// User-tweaked palette used when `theme_mode == ThemeMode::Custom`.
-    pub custom_palette: Palette,
-    pub palette: Palette,
+    /// The egui context, I/O boundary, theme and fonts (see [`crate::state`]).
+    pub host: crate::state::HostContext,
     /// The active tool and the last distinct one (see [`crate::state`]).
     pub tools: crate::state::ToolState,
     /// Active fill/stroke colors and swatches (see [`crate::state`]).
@@ -559,7 +555,6 @@ pub struct FireCraft {
     pub inspector: crate::state::InspectorState,
     /// Inline text-entry targets (see [`crate::state`]).
     pub inline_edit: crate::state::InlineEditState,
-    pub font_catalog: crate::fonts::FontCatalog,
     /// Brush and eraser settings (see [`crate::state`]).
     pub brush: crate::state::BrushState,
     /// AI, memory, MCP servers and the HTTP API (see [`crate::state`]).
@@ -572,8 +567,6 @@ pub struct FireCraft {
     pub new_document: crate::state::NewDocumentState,
     /// File open/save/import/export dialog state (see [`crate::state`]).
     pub file_dialog: crate::state::FileDialogState,
-    /// Active pixel-level marquee/lasso/wand selection targeting a `Shape::Bitmap`.
-    pub bitmap_selection: Option<BitmapSelection>,
 }
 
 impl FireCraft {
@@ -586,12 +579,19 @@ impl FireCraft {
         // canvas rect via `pending_fit` (set below), so this is only seen for one frame.
         initial_doc.zoom = 0.50;
         let mut app = Self {
-            ctx: Context::default(),
-            file_io: Box::new(files::FormatFileService),
             tabs: crate::state::TabState::with_document(initial_doc),
-            theme_mode,
-            custom_palette,
-            palette,
+            host: crate::state::HostContext {
+                ctx: Context::default(),
+                file_io: Box::new(files::FormatFileService),
+                theme_mode,
+                custom_palette,
+                palette,
+                font_catalog: {
+                    let mut fc = crate::fonts::FontCatalog::new();
+                    fc.discover_system_fonts();
+                    fc
+                },
+            },
             tools: crate::state::ToolState::default(),
             paint: crate::state::PaintState::default(),
             workspace: crate::state::WorkspaceLayout::new(Self::default_panel_groups()),
@@ -607,18 +607,12 @@ impl FireCraft {
             animation: crate::state::AnimationState::default(),
             inspector: crate::state::InspectorState::default(),
             inline_edit: crate::state::InlineEditState::default(),
-            font_catalog: {
-                let mut fc = crate::fonts::FontCatalog::new();
-                fc.discover_system_fonts();
-                fc
-            },
             brush: crate::state::BrushState::default(),
             services: crate::state::ServicesState::new(),
             find_replace: crate::state::FindReplaceState::new(),
             commands: crate::state::CommandsState::with_defaults(),
             new_document: crate::state::NewDocumentState::default(),
             file_dialog: crate::state::FileDialogState::new(),
-            bitmap_selection: None,
         };
         app.create_default_button_symbol();
         app
@@ -1450,7 +1444,7 @@ impl FireCraft {
         self.selection.set = idx.into_iter().collect();
         self.selection.path_nodes.clear();
         self.selection.extra_layers.clear();
-        self.bitmap_selection = None;
+        self.interaction.bitmap_selection = None;
     }
 
     pub fn toggle_select(&mut self, idx: usize) {
@@ -1468,7 +1462,7 @@ impl FireCraft {
         self.selection.set.clear();
         self.selection.path_nodes.clear();
         self.selection.extra_layers.clear();
-        self.bitmap_selection = None;
+        self.interaction.bitmap_selection = None;
     }
 
     /// True when any modal/popup dialog is currently open and should own keyboard navigation.
@@ -1533,7 +1527,7 @@ impl FireCraft {
 
     fn commit_bitmap_selection(&mut self, mut sel: BitmapSelection, union: bool) -> bool {
         if union
-            && let Some(prev) = &self.bitmap_selection
+            && let Some(prev) = &self.interaction.bitmap_selection
             && prev.layer == sel.layer
             && prev.object == sel.object
             && prev.width == sel.width
@@ -1561,7 +1555,7 @@ impl FireCraft {
         let object = sel.object;
         self.selection.layer = layer;
         self.select_single(Some(object));
-        self.bitmap_selection = Some(sel);
+        self.interaction.bitmap_selection = Some(sel);
         let name = self
             .doc()
             .page()
@@ -2121,7 +2115,7 @@ impl FireCraft {
     }
 
     pub fn set_selected_font_family(&mut self, family: &str) {
-        self.font_catalog.activate_family(family);
+        self.host.font_catalog.activate_family(family);
         let fam = family.to_string();
         self.with_selected_mut(|obj| {
             if let Shape::Text { font_family, .. } = &mut obj.kind {
@@ -2132,17 +2126,17 @@ impl FireCraft {
     }
 
     pub fn reload_system_fonts(&mut self) -> usize {
-        let count = self.font_catalog.discover_system_fonts();
+        let count = self.host.font_catalog.discover_system_fonts();
         self.status = format!(
             "Loaded {count} system font(s) ({} total in catalog)",
-            self.font_catalog.entries.len()
+            self.host.font_catalog.entries.len()
         );
         count
     }
 
     #[allow(dead_code)]
     pub fn load_font_from_path(&mut self, path: &std::path::Path) -> Result<String, String> {
-        let fam = self.font_catalog.load_font_file(path)?;
+        let fam = self.host.font_catalog.load_font_file(path)?;
         self.status = format!("Dynamically loaded font \"{fam}\"");
         Ok(fam)
     }
@@ -4625,7 +4619,7 @@ impl FireCraft {
     }
 
     pub fn open_preferences_dialog(&mut self) {
-        self.dialogs.prefs_draft_theme = self.theme_mode;
+        self.dialogs.prefs_draft_theme = self.host.theme_mode;
         self.dialogs.prefs_draft_grid = self.canvas.grid_size;
         self.dialogs.prefs_draft_snap_grid = self.canvas.snap_to_grid;
         self.dialogs.prefs_draft_snap_guides = self.canvas.snap_to_guides;
@@ -4784,6 +4778,7 @@ impl FireCraft {
             }
             if let Some(path) = self.tabs.sessions[idx].doc.file_path.clone() {
                 if self
+                    .host
                     .file_io
                     .save(&self.tabs.sessions[idx].doc, &path)
                     .is_ok()
@@ -5410,7 +5405,10 @@ impl FireCraft {
                 self.tabs.pending_quit_after_save = false;
                 match self.save_all_and_quit_step() {
                     Ok(true) => {}
-                    Ok(false) => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                    Ok(false) => self
+                        .host
+                        .ctx
+                        .send_viewport_cmd(egui::ViewportCommand::Close),
                     Err(err) => self.status = err,
                 }
             }
@@ -5431,19 +5429,23 @@ impl FireCraft {
                 egui::Order::Foreground,
                 egui::Id::from(egui::ViewportId::from_hash_of("firecraft_drop_overlay")),
             ));
-            p.rect_filled(screen, 0.0, self.palette.selection.gamma_multiply(0.10));
+            p.rect_filled(
+                screen,
+                0.0,
+                self.host.palette.selection.gamma_multiply(0.10),
+            );
             p.rect_stroke(
                 screen.shrink(4.0),
                 4.0,
-                egui::Stroke::new(2.0, self.palette.accent),
+                egui::Stroke::new(2.0, self.host.palette.accent),
                 egui::StrokeKind::Inside,
             );
             let hint_r = egui::Rect::from_center_size(screen.center(), Vec2::new(340.0, 44.0));
-            p.rect_filled(hint_r, 4.0, self.palette.panel.gamma_multiply(0.95));
+            p.rect_filled(hint_r, 4.0, self.host.palette.panel.gamma_multiply(0.95));
             p.rect_stroke(
                 hint_r,
                 4.0,
-                egui::Stroke::new(1.0, self.palette.accent),
+                egui::Stroke::new(1.0, self.host.palette.accent),
                 egui::StrokeKind::Middle,
             );
             p.text(
@@ -5451,7 +5453,7 @@ impl FireCraft {
                 egui::Align2::CENTER_CENTER,
                 "Drop Image / SVG to Import onto Canvas (Shift: Open Tab)",
                 egui::FontId::proportional(12.5),
-                self.palette.text,
+                self.host.palette.text,
             );
         }
         if dropped.is_empty() {
@@ -5943,7 +5945,8 @@ impl FireCraft {
 
     pub fn toggle_window_fullscreen(&mut self) {
         self.workspace.window_fullscreen = !self.workspace.window_fullscreen;
-        self.ctx
+        self.host
+            .ctx
             .send_viewport_cmd(egui::ViewportCommand::Fullscreen(
                 self.workspace.window_fullscreen,
             ));
@@ -6191,7 +6194,8 @@ impl FireCraft {
                 self.services.ai_rx = None;
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => {
-                self.ctx
+                self.host
+                    .ctx
                     .request_repaint_after(std::time::Duration::from_millis(120));
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
@@ -6273,7 +6277,7 @@ impl FireCraft {
     pub fn open_external_url(&self, url: &str) {
         // egui's host integration opens this on every platform (native
         // and web) and the command stays inspectable in the frame output.
-        self.ctx.open_url(egui::OpenUrl::new_tab(url));
+        self.host.ctx.open_url(egui::OpenUrl::new_tab(url));
     }
 
     pub fn toggle_fullscreen(&mut self) {
@@ -6335,23 +6339,23 @@ impl FireCraft {
     }
 
     pub fn set_theme(&mut self, mode: ThemeMode) {
-        self.theme_mode = mode;
-        self.palette = theme::resolve(mode, &self.custom_palette);
+        self.host.theme_mode = mode;
+        self.host.palette = theme::resolve(mode, &self.host.custom_palette);
         self.status = format!("Theme: {}", mode.label());
     }
 
     /// Apply a tweaked custom palette to the app and switch to Custom mode.
     pub fn apply_custom_palette(&mut self, palette: Palette) {
-        self.custom_palette = palette;
-        self.theme_mode = ThemeMode::Custom;
-        self.palette = palette;
+        self.host.custom_palette = palette;
+        self.host.theme_mode = ThemeMode::Custom;
+        self.host.palette = palette;
         self.status = "Theme: Custom".to_string();
     }
 }
 
 impl eframe::App for FireCraft {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        self.font_catalog.sync_to_egui(ui.ctx());
+        self.host.font_catalog.sync_to_egui(ui.ctx());
         crate::layout::show(ui, self);
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);
@@ -6370,7 +6374,7 @@ impl eframe::App for FireCraft {
     /// light clear color can appear for a frame on Windows when the window is resized (entering or
     /// leaving full-screen) or when DWM re-composites after an app switch.
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        let p = self.palette.bg;
+        let p = self.host.palette.bg;
         [
             p.r() as f32 / 255.0,
             p.g() as f32 / 255.0,

@@ -207,7 +207,7 @@ impl MenuNav {
 
 /// Draw the full 10-menu Fireworks CS6 application menu bar plus header controls.
 pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let compact_header = is_compact_header(ui.available_width());
     let alt_held = ui.input(|i| i.modifiers.alt);
     let mut menu_anchors: [Pos2; 10] = [Pos2::ZERO; 10];
@@ -447,7 +447,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     ui.label(
                         egui::RichText::new("Zoom Level")
                             .small()
-                            .color(app.palette.text_dim),
+                            .color(app.host.palette.text_dim),
                     );
                     ui.separator();
                     for &preset in constants::ZOOM_PRESETS {
@@ -568,7 +568,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             // Layout is right-to-left: added before Palette, so it sits to its right.
             egui::ComboBox::from_id_salt("header_theme_combo")
                 .width(if compact_header { 56.0 } else { 108.0 })
-                .selected_text(app.theme_mode.label())
+                .selected_text(app.host.theme_mode.label())
                 .show_ui(ui, |ui| {
                     for mode in [
                         ThemeMode::Dark,
@@ -577,7 +577,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                         ThemeMode::Custom,
                     ] {
                         if ui
-                            .selectable_label(app.theme_mode == mode, mode.label())
+                            .selectable_label(app.host.theme_mode == mode, mode.label())
                             .clicked()
                         {
                             app.set_theme(mode);
@@ -696,7 +696,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         let area_resp = egui::Area::new(ui.make_persistent_id(("cs6_top_menu_popup", menu_idx)))
             .order(Order::Foreground)
             .fixed_pos(pos2(anchor.x, anchor.y + 2.0))
-            .show(&app.ctx.clone(), |ui| {
+            .show(&app.host.ctx.clone(), |ui| {
                 egui::Frame::new()
                     .fill(p.panel)
                     .stroke(Stroke::new(1.0, p.stroke))
@@ -743,7 +743,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
 }
 
 fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     if nav.row(ui, p, true, "New…", "Ctrl+N") {
         app.open_new_document_dialog();
     }
@@ -887,7 +887,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     let can_undo = !app.session().undo.is_empty();
     let can_redo = !app.session().redo.is_empty();
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
@@ -985,7 +985,7 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     if nav.row(ui, p, true, "Zoom In", "Ctrl++") {
         app.zoom_by(constants::ZOOM_STEP);
     }
@@ -1071,7 +1071,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
         app.select_all();
@@ -1109,7 +1109,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     let multi_sel = app.selection.set.len() >= 2;
     let is_group = app
@@ -1300,7 +1300,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     let current = app.selected_text_style();
     let families = app.text_font_families();
     let sizes = app.text_sizes();
@@ -1372,7 +1372,7 @@ fn text_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     if nav.row(ui, p, true, "Command Palette…", "Ctrl+K") {
         app.dialogs.show_command_palette = true;
     }
@@ -1421,7 +1421,7 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     let effects = app
         .selected_object()
@@ -1580,7 +1580,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     let mut hide_panels = app.workspace.full_screen_canvas;
     if nav.check_row(ui, p, &mut hide_panels, "Hide Panels", "F4 / Tab") {
         app.toggle_full_screen_canvas();
@@ -1625,7 +1625,7 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ThemeMode::System,
         ThemeMode::Custom,
     ] {
-        if nav.radio_row(ui, p, app.theme_mode == mode, mode.label(), "") {
+        if nav.radio_row(ui, p, app.host.theme_mode == mode, mode.label(), "") {
             app.set_theme(mode);
         }
     }
@@ -1647,7 +1647,7 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
 }
 
 fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
-    let p = app.palette;
+    let p = app.host.palette;
     if nav.row(ui, p, true, "FireCraft Help & Keyboard Shortcuts…", "F1") {
         app.open_shortcuts_dialog();
     }

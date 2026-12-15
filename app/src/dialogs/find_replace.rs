@@ -8,13 +8,13 @@ pub fn find_replace_dialog(app: &mut FireCraft) {
     if !app.dialogs.show_find_replace {
         return;
     }
-    let p = app.palette;
+    let p = app.host.palette;
     let mut open = app.dialogs.show_find_replace;
     let mut close_now = false;
     let selected_colors = collect_selection_colors(app);
     modal_window("Find and Replace", 500.0)
         .open(&mut open)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,

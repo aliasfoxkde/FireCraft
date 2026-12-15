@@ -10,7 +10,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_commands_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Manage Saved Commands")
         .open(&mut open)
         .collapsible(false)
@@ -19,7 +19,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
         .default_width(470.0)
         .default_height(330.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -98,7 +98,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
 
     let mut open = app.dialogs.show_command_palette;
     let mut close_now = false;
-    let screen = app.ctx.content_rect();
+    let screen = app.host.ctx.content_rect();
     egui::Window::new("Command Palette")
         .open(&mut open)
         .collapsible(false)
@@ -108,8 +108,8 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
         .default_height(410.0)
         .min_width(480.0)
         .default_pos(egui::pos2(screen.center().x - 300.0, screen.top() + 54.0))
-        .show(&app.ctx.clone(), |ui| {
-            let p = app.palette;
+        .show(&app.host.ctx.clone(), |ui| {
+            let p = app.host.palette;
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Search:").strong());
                 let resp = ui.add(
@@ -475,7 +475,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                 });
             });
         });
-    if app.ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if app.host.ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         close_now = true;
     }
     app.dialogs.show_command_palette = open && !close_now;
@@ -503,7 +503,7 @@ mod tests {
             }],
             ..Default::default()
         };
-        let ctx = app.ctx.clone();
+        let ctx = app.host.ctx.clone();
         let mut output = ctx.run_ui(input, |_| command_palette_dialog(app));
         output.textures_delta.clear();
     }

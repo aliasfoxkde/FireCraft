@@ -20,7 +20,7 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
         .is_some_and(|s| s.doc.file_path.is_some());
     let mut open = true;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Save Changes?")
         .open(&mut open)
         .collapsible(false)
@@ -29,7 +29,7 @@ pub fn unsaved_changes_dialog(app: &mut FireCraft) {
         .default_width(432.0)
         .min_width(400.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -109,7 +109,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
     if !app.tabs.show_quit_confirm {
         return;
     }
-    let p = app.palette;
+    let p = app.host.palette;
     let dirty = app
         .tabs
         .sessions
@@ -128,7 +128,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
         .default_width(460.0)
         .min_width(420.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -196,7 +196,7 @@ pub fn quit_confirm_dialog(app: &mut FireCraft) {
         // The user already made the close decision; do not let the unsaved-work interceptor
         // cancel the command on the next frame.
         app.tabs.allow_close = true;
-        app.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        app.host.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
     if !open {
         app.tabs.show_quit_confirm = false;

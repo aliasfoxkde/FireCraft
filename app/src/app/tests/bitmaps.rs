@@ -121,24 +121,37 @@ fn bitmap_texture_cache_uses_content_and_reuses_across_clones() {
     let mut app = FireCraft::new(None);
     let red = vec![255, 0, 0, 255];
     let blue = vec![0, 0, 255, 255];
-    let red_texture =
-        FireCraft::bitmap_texture(&app.ctx, &mut app.canvas.textures, &red, Vec2::splat(1.0))
-            .unwrap();
-    let blue_texture =
-        FireCraft::bitmap_texture(&app.ctx, &mut app.canvas.textures, &blue, Vec2::splat(1.0))
-            .unwrap();
+    let red_texture = FireCraft::bitmap_texture(
+        &app.host.ctx,
+        &mut app.canvas.textures,
+        &red,
+        Vec2::splat(1.0),
+    )
+    .unwrap();
+    let blue_texture = FireCraft::bitmap_texture(
+        &app.host.ctx,
+        &mut app.canvas.textures,
+        &blue,
+        Vec2::splat(1.0),
+    )
+    .unwrap();
     assert_ne!(red_texture.id(), blue_texture.id());
     assert_eq!(
-        FireCraft::bitmap_texture(&app.ctx, &mut app.canvas.textures, &red, Vec2::splat(1.0))
-            .unwrap()
-            .id(),
+        FireCraft::bitmap_texture(
+            &app.host.ctx,
+            &mut app.canvas.textures,
+            &red,
+            Vec2::splat(1.0)
+        )
+        .unwrap()
+        .id(),
         red_texture.id(),
         "repainting the same image should reuse its texture"
     );
     let cloned_red = red.clone();
     assert_eq!(
         FireCraft::bitmap_texture(
-            &app.ctx,
+            &app.host.ctx,
             &mut app.canvas.textures,
             &cloned_red,
             Vec2::splat(1.0)
@@ -151,7 +164,7 @@ fn bitmap_texture_cache_uses_content_and_reuses_across_clones() {
     let edited_red = vec![254, 0, 0, 255];
     assert_ne!(
         FireCraft::bitmap_texture(
-            &app.ctx,
+            &app.host.ctx,
             &mut app.canvas.textures,
             &edited_red,
             Vec2::splat(1.0)

@@ -40,7 +40,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         canvas_resp.request_focus();
     }
     let painter = ui.painter().clone();
-    painter.rect_filled(rect, 0.0, app.palette.canvas_pad);
+    painter.rect_filled(rect, 0.0, app.host.palette.canvas_pad);
 
     app.canvas.canvas_size = rect.size();
     app.canvas.canvas_rect = rect;
@@ -84,7 +84,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             painter.vline(
                 content_rect.min.x + half_w,
                 content_rect.top()..=content_rect.bottom(),
-                Stroke::new(2.0, app.palette.stroke),
+                Stroke::new(2.0, app.host.palette.stroke),
             );
         }
         CanvasViewMode::FourUp => {
@@ -118,12 +118,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             painter.vline(
                 content_rect.min.x + half_w,
                 content_rect.top()..=content_rect.bottom(),
-                Stroke::new(1.5, app.palette.stroke),
+                Stroke::new(1.5, app.host.palette.stroke),
             );
             painter.hline(
                 content_rect.left()..=content_rect.right(),
                 content_rect.min.y + half_h,
-                Stroke::new(1.5, app.palette.stroke),
+                Stroke::new(1.5, app.host.palette.stroke),
             );
         }
         CanvasViewMode::Original | CanvasViewMode::Preview => {
@@ -162,7 +162,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 origin,
                 zoom,
                 app.canvas.grid_size,
-                app.palette.stroke,
+                app.host.palette.stroke,
             );
         }
     }
@@ -181,7 +181,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             rect,
             origin,
             zoom,
-            app.palette,
+            app.host.palette,
             app.canvas.ruler_unit,
             app.doc().dpi as f32,
         );
@@ -594,19 +594,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     painter.add(egui::Shape::ellipse_filled(
                         sel.center(),
                         sel.size() * 0.5,
-                        app.palette.selection.gamma_multiply(0.15),
+                        app.host.palette.selection.gamma_multiply(0.15),
                     ));
                     painter.add(egui::Shape::ellipse_stroke(
                         sel.center(),
                         sel.size() * 0.5,
-                        Stroke::new(1.0, app.palette.selection),
+                        Stroke::new(1.0, app.host.palette.selection),
                     ));
                 } else {
-                    painter.rect_filled(sel, 0.0, app.palette.selection.gamma_multiply(0.15));
+                    painter.rect_filled(sel, 0.0, app.host.palette.selection.gamma_multiply(0.15));
                     painter.rect_stroke(
                         sel,
                         0.0,
-                        Stroke::new(1.0, app.palette.selection),
+                        Stroke::new(1.0, app.host.palette.selection),
                         egui::StrokeKind::Middle,
                     );
                 }
@@ -620,13 +620,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 if pts.len() >= 3 {
                     painter.add(egui::Shape::convex_polygon(
                         pts.clone(),
-                        app.palette.selection.gamma_multiply(0.14),
+                        app.host.palette.selection.gamma_multiply(0.14),
                         Stroke::NONE,
                     ));
                 }
                 painter.add(egui::Shape::closed_line(
                     pts,
-                    Stroke::new(1.2, app.palette.selection),
+                    Stroke::new(1.2, app.host.palette.selection),
                 ));
             }
             DragKind::Create => {
@@ -643,7 +643,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         painter.rect_stroke(
                             sel,
                             cr,
-                            Stroke::new(1.2, app.palette.selection),
+                            Stroke::new(1.2, app.host.palette.selection),
                             egui::StrokeKind::Middle,
                         );
                     }
@@ -651,11 +651,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         painter.add(egui::Shape::ellipse_stroke(
                             sel.center(),
                             sel.size() * 0.5,
-                            Stroke::new(1.2, app.palette.selection),
+                            Stroke::new(1.2, app.host.palette.selection),
                         ));
                     }
                     Tool::Line => {
-                        painter.line_segment([a, b], Stroke::new(1.5, app.palette.selection));
+                        painter.line_segment([a, b], Stroke::new(1.5, app.host.palette.selection));
                     }
                     Tool::Polygon | Tool::Star => {
                         let center = (drag.start + drag.current) * 0.5;
@@ -677,14 +677,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                         .collect();
                         painter.add(egui::Shape::closed_line(
                             pts,
-                            Stroke::new(1.2, app.palette.selection),
+                            Stroke::new(1.2, app.host.palette.selection),
                         ));
                     }
                     Tool::Slice | Tool::Hotspot => {
                         let (col, border) = if app.tools.current == Tool::Slice {
-                            (app.palette.slice_overlay, Color32::from_rgb(0, 230, 120))
+                            (
+                                app.host.palette.slice_overlay,
+                                Color32::from_rgb(0, 230, 120),
+                            )
                         } else {
-                            (app.palette.hotspot_overlay, Color32::from_rgb(0, 195, 255))
+                            (
+                                app.host.palette.hotspot_overlay,
+                                Color32::from_rgb(0, 195, 255),
+                            )
                         };
                         painter.rect_filled(sel, 0.0, col);
                         painter.rect_stroke(
@@ -769,12 +775,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .iter()
                 .map(|p| to_screen(origin, zoom, *p))
                 .collect();
-            painter.add(egui::Shape::line(pts, Stroke::new(1.2, app.palette.accent)));
+            painter.add(egui::Shape::line(
+                pts,
+                Stroke::new(1.2, app.host.palette.accent),
+            ));
         }
         for (i, point) in app.tool_options.pen_nodes.iter().enumerate() {
             let sp = to_screen(origin, zoom, *point);
             let r = Rect::from_center_size(sp, Vec2::splat(if i == 0 { 7.0 } else { 5.0 }));
-            painter.rect_filled(r, 1.0, app.palette.accent);
+            painter.rect_filled(r, 1.0, app.host.palette.accent);
             painter.rect_stroke(
                 r,
                 1.0,
@@ -793,20 +802,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             let control_screen = to_screen(origin, zoom, *anchor + handle.outgoing);
             painter.line_segment(
                 [anchor_screen, control_screen],
-                Stroke::new(1.0, app.palette.selection),
+                Stroke::new(1.0, app.host.palette.selection),
             );
             let handle_rect = Rect::from_center_size(control_screen, Vec2::splat(6.0));
-            painter.rect_filled(handle_rect, 0.0, app.palette.panel);
+            painter.rect_filled(handle_rect, 0.0, app.host.palette.panel);
             painter.rect_stroke(
                 handle_rect,
                 0.0,
-                Stroke::new(1.0, app.palette.selection),
+                Stroke::new(1.0, app.host.palette.selection),
                 egui::StrokeKind::Middle,
             );
         }
     }
 
-    if let Some(bsel) = &app.bitmap_selection {
+    if let Some(bsel) = &app.interaction.bitmap_selection {
         let dark = Stroke::new(2.0, Color32::from_rgba_unmultiplied(15, 23, 42, 210));
         let light = Stroke::new(1.2, Color32::WHITE);
         match &bsel.outline {
@@ -932,7 +941,10 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
                 .fill(Color32::TRANSPARENT)
-                .stroke(Stroke::new(1.0, app.palette.accent.gamma_multiply(0.8)))
+                .stroke(Stroke::new(
+                    1.0,
+                    app.host.palette.accent.gamma_multiply(0.8),
+                ))
                 .inner_margin(egui::Margin::same(0))
                 .show(ui, |ui| {
                     let te = egui::TextEdit::multiline(&mut text)
@@ -1082,7 +1094,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
         .is_some_and(|o| matches!(o.kind, Shape::Path { .. }));
     let is_locked = sel_obj.as_ref().is_some_and(|o| o.locked);
 
-    let p = app.palette;
+    let p = app.host.palette;
     let screen = ui.ctx().content_rect();
     let est_h = if has_sel { 520.0 } else { 440.0 };
     let clamped_pos = pos2(
@@ -1706,7 +1718,7 @@ fn render_viewport(
         draw_dotted_rect(
             &clip_vp,
             page_rect,
-            Stroke::new(1.4, app.palette.accent),
+            Stroke::new(1.4, app.host.palette.accent),
             7.0,
             4.0,
         );
@@ -1717,7 +1729,7 @@ fn render_viewport(
                 Align2::LEFT_BOTTOM,
                 "PAGE BOUNDS · flat exports crop here",
                 FontId::proportional(10.0),
-                app.palette.accent,
+                app.host.palette.accent,
             );
         }
         let hidden = app.hidden_object_count();
@@ -1734,7 +1746,7 @@ fn render_viewport(
         clip_vp.rect_stroke(
             legend_rect,
             3.0,
-            Stroke::new(1.0, app.palette.accent.gamma_multiply(0.8)),
+            Stroke::new(1.0, app.host.palette.accent.gamma_multiply(0.8)),
             egui::StrokeKind::Inside,
         );
         clip_vp.text(
@@ -1742,13 +1754,13 @@ fn render_viewport(
             Align2::CENTER_CENTER,
             legend,
             FontId::proportional(10.0),
-            app.palette.text,
+            app.host.palette.text,
         );
     } else {
         clip_vp.rect_stroke(
             page_rect,
             0.0,
-            Stroke::new(1.0, app.palette.stroke),
+            Stroke::new(1.0, app.host.palette.stroke),
             egui::StrokeKind::Middle,
         );
     }
@@ -1834,7 +1846,7 @@ fn paint_bitmap_alpha_shadow(
         shadow_rgba[base + 3] = out_a;
     }
     if let Some(tex) = FireCraft::bitmap_texture(
-        &app.ctx,
+        &app.host.ctx,
         &mut app.canvas.textures,
         &shadow_rgba,
         Vec2::new(sw as f32, sh as f32),
@@ -1949,6 +1961,7 @@ fn paint_silhouette(
         } => {
             let p = to_screen(origin, zoom, *at) + offset;
             let family = if app
+                .host
                 .font_catalog
                 .custom_bytes
                 .contains_key(font_family.as_str())
@@ -2212,7 +2225,7 @@ fn draw_page(
         let rgba = crate::formats::rasterize(&comp_doc);
         let (w, h) = rgba.dimensions();
         if let Some(tex) = FireCraft::bitmap_texture(
-            &app.ctx,
+            &app.host.ctx,
             &mut app.canvas.textures,
             rgba.as_raw(),
             Vec2::new(w as f32, h as f32),
@@ -2610,6 +2623,7 @@ fn draw_obj(
         } => {
             let p = to_screen(origin, zoom, *at);
             let family = if app
+                .host
                 .font_catalog
                 .custom_bytes
                 .contains_key(font_family.as_str())
@@ -2727,8 +2741,12 @@ fn draw_obj(
             } else {
                 *size
             };
-            let tex =
-                FireCraft::bitmap_texture(&app.ctx, &mut app.canvas.textures, pixels, dimensions);
+            let tex = FireCraft::bitmap_texture(
+                &app.host.ctx,
+                &mut app.canvas.textures,
+                pixels,
+                dimensions,
+            );
             if let Some(tex) = tex {
                 let rect = Rect::from_min_size(
                     to_screen(origin, zoom, *at),
@@ -2754,9 +2772,9 @@ fn draw_obj(
                 let b = to_screen(origin, zoom, *max);
                 let r = Rect::from_min_max(a.min(b), a.max(b));
                 let overlay = if *is_hotspot {
-                    app.palette.hotspot_overlay
+                    app.host.palette.hotspot_overlay
                 } else {
-                    app.palette.slice_overlay
+                    app.host.palette.slice_overlay
                 };
                 let border = if *is_hotspot {
                     Color32::from_rgb(0, 195, 255)
@@ -2823,7 +2841,7 @@ fn draw_obj(
             painter.rect_stroke(
                 r,
                 2.0,
-                Stroke::new(1.5, app.palette.accent),
+                Stroke::new(1.5, app.host.palette.accent),
                 egui::StrokeKind::Middle,
             );
             painter.text(
@@ -3083,7 +3101,7 @@ fn draw_obj(
             painter.rect_stroke(
                 sel,
                 0.0,
-                Stroke::new(1.0, app.palette.selection),
+                Stroke::new(1.0, app.host.palette.selection),
                 egui::StrokeKind::Middle,
             );
             for handle in selection_handles(sel) {
@@ -3092,7 +3110,7 @@ fn draw_obj(
                 painter.rect_stroke(
                     h_rect,
                     0.0,
-                    Stroke::new(1.2, app.palette.selection),
+                    Stroke::new(1.2, app.host.palette.selection),
                     egui::StrokeKind::Middle,
                 );
             }
@@ -3135,12 +3153,12 @@ fn draw_obj(
                     if *closed {
                         painter.add(egui::Shape::closed_line(
                             screen_pts,
-                            Stroke::new(1.2, app.palette.selection),
+                            Stroke::new(1.2, app.host.palette.selection),
                         ));
                     } else {
                         painter.add(egui::Shape::line(
                             screen_pts,
-                            Stroke::new(1.2, app.palette.selection),
+                            Stroke::new(1.2, app.host.palette.selection),
                         ));
                     }
                 }
@@ -3155,21 +3173,21 @@ fn draw_obj(
                             let control = to_screen(origin, zoom, *p + offset);
                             painter.line_segment(
                                 [sp, control],
-                                Stroke::new(1.0, app.palette.selection),
+                                Stroke::new(1.0, app.host.palette.selection),
                             );
                             let hr = Rect::from_center_size(control, Vec2::splat(6.0));
-                            painter.rect_filled(hr, 0.0, app.palette.panel);
+                            painter.rect_filled(hr, 0.0, app.host.palette.panel);
                             painter.rect_stroke(
                                 hr,
                                 0.0,
-                                Stroke::new(1.0, app.palette.selection),
+                                Stroke::new(1.0, app.host.palette.selection),
                                 egui::StrokeKind::Middle,
                             );
                         }
                     }
                     let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
                     let color = if app.selection.path_nodes.contains(&node_idx) {
-                        app.palette.selection
+                        app.host.palette.selection
                     } else {
                         Color32::WHITE
                     };
@@ -3177,7 +3195,7 @@ fn draw_obj(
                     painter.rect_stroke(
                         nr,
                         1.0,
-                        Stroke::new(1.2, app.palette.selection),
+                        Stroke::new(1.2, app.host.palette.selection),
                         egui::StrokeKind::Middle,
                     );
                 }
@@ -3185,11 +3203,11 @@ fn draw_obj(
             Shape::Line { a, b } => {
                 let sa = to_screen(origin, zoom, *a);
                 let sb = to_screen(origin, zoom, *b);
-                painter.line_segment([sa, sb], Stroke::new(1.2, app.palette.selection));
+                painter.line_segment([sa, sb], Stroke::new(1.2, app.host.palette.selection));
                 for (node_idx, sp) in [(0usize, sa), (1usize, sb)] {
                     let nr = Rect::from_center_size(sp, Vec2::splat(6.0));
                     let color = if app.selection.path_nodes.contains(&node_idx) {
-                        app.palette.selection
+                        app.host.palette.selection
                     } else {
                         Color32::WHITE
                     };
@@ -3197,7 +3215,7 @@ fn draw_obj(
                     painter.rect_stroke(
                         nr,
                         1.0,
-                        Stroke::new(1.2, app.palette.selection),
+                        Stroke::new(1.2, app.host.palette.selection),
                         egui::StrokeKind::Middle,
                     );
                 }
@@ -3210,7 +3228,7 @@ fn draw_obj(
                     painter.rect_stroke(
                         sel,
                         0.0,
-                        Stroke::new(1.0, app.palette.selection),
+                        Stroke::new(1.0, app.host.palette.selection),
                         egui::StrokeKind::Middle,
                     );
                 }
@@ -3236,7 +3254,7 @@ fn draw_obj(
         );
         painter.line_segment(
             [start_screen, end_screen],
-            Stroke::new(1.5, app.palette.accent),
+            Stroke::new(1.5, app.host.palette.accent),
         );
         let stop_count = gradient.active_stop_count();
         for si in 1..stop_count.saturating_sub(1) {
@@ -3248,7 +3266,7 @@ fn draw_obj(
         for (point, color) in [(start_screen, gradient.start), (end_screen, gradient.end)] {
             painter.circle_filled(point, 6.0, Color32::WHITE);
             painter.circle_filled(point, 4.0, color);
-            painter.circle_stroke(point, 6.0, Stroke::new(1.0, app.palette.text));
+            painter.circle_stroke(point, 6.0, Stroke::new(1.0, app.host.palette.text));
         }
     }
 }

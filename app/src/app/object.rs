@@ -1456,7 +1456,7 @@ impl FireCraft {
     pub fn copy_selected_css(&mut self) {
         if let Some(obj) = self.selected_object() {
             let css = crate::formats::generate_css_for_object(&obj);
-            self.ctx.copy_text(css);
+            self.host.ctx.copy_text(css);
             self.workspace.library_tab = 4; // Focus CSS tab
             self.status = "Copied CSS3 rules to clipboard".to_string();
         }

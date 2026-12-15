@@ -2,7 +2,7 @@ use super::*;
 
 fn render_body(app: &mut FireCraft, mut body: impl FnMut(&mut Ui, &mut FireCraft)) -> usize {
     let ctx = egui::Context::default();
-    app.ctx = ctx.clone();
+    app.host.ctx = ctx.clone();
     let mut output = ctx.run_ui(
         egui::RawInput {
             screen_rect: Some(Rect::from_min_size(

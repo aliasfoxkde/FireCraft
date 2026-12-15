@@ -80,7 +80,7 @@ pub fn welcome_overlay(app: &mut FireCraft) {
     if !app.dialogs.show_welcome {
         return;
     }
-    let ctx = app.ctx.clone();
+    let ctx = app.host.ctx.clone();
     egui::Window::new(crate::product_copy::WELCOME_WINDOW_TITLE)
         .title_bar(false)
         .collapsible(false)
@@ -90,8 +90,8 @@ pub fn welcome_overlay(app: &mut FireCraft) {
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .frame(
             egui::Frame::new()
-                .fill(app.palette.welcome)
-                .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                .fill(app.host.palette.welcome)
+                .stroke(egui::Stroke::new(1.0, app.host.palette.stroke))
                 .inner_margin(egui::Margin::same(4)),
         )
         .show(&ctx, |ui| {

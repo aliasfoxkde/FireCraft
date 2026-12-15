@@ -868,7 +868,7 @@ mod tests {
         app.push_object(bitmap([255, 0, 0, 255]));
         app.push_object(bitmap([0, 0, 255, 255]));
         let (red_before, blue_before) = {
-            let ctx = &app.ctx;
+            let ctx = &app.host.ctx;
             let cache = &mut app.canvas.textures;
             let objects = &app.tabs.sessions[app.tabs.active_session].doc.page().layers
                 [app.selection.layer]
@@ -901,7 +901,7 @@ mod tests {
         app.select_single(Some(0));
         app.reorder_selected_step(true);
         {
-            let ctx = &app.ctx;
+            let ctx = &app.host.ctx;
             let cache = &mut app.canvas.textures;
             let objects = &app.tabs.sessions[app.tabs.active_session].doc.page().layers
                 [app.selection.layer]

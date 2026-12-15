@@ -552,7 +552,7 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             let n = app.reload_system_fonts();
             Ok(format!("Reloaded {n} system font(s)"))
         }
-        "fonts.list" => Ok(app.font_catalog.family_names().join(", ")),
+        "fonts.list" => Ok(app.host.font_catalog.family_names().join(", ")),
         "api.status" => Ok(format!(
             "enabled={}, url={}",
             app.services.api_config.enabled,

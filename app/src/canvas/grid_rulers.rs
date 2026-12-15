@@ -31,7 +31,7 @@ pub(super) fn draw_grid(
 }
 
 pub(super) fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
-    let stroke = Stroke::new(1.0, app.palette.guide);
+    let stroke = Stroke::new(1.0, app.host.palette.guide);
     for &gy in &app.doc().page().guides_h {
         let y = origin.y + gy * zoom;
         if y >= rect.top() && y <= rect.bottom() {

@@ -4,7 +4,7 @@ use super::*;
 /// (with interactive `/docs` webhook explorer), and SDK Documentation/Reference.
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
-    let p = app.palette;
+    let p = app.host.palette;
     let configured = app.ai_key_present() && !app.services.ai_model.trim().is_empty();
     let scope = app.services.ai_context_scope;
 
@@ -66,7 +66,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     ui.close();
                 }
                 if ui.button("Copy MCP client config").clicked() {
-                    app.ctx.copy_text(
+                    app.host.ctx.copy_text(
                         r#"{"mcpServers":{"firecraft":{"command":"firecraft","args":["mcp"]}}}"#
                             .to_string(),
                     );
@@ -165,7 +165,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 }
                 if app.services.api_config.enabled && ui.small_button("Copy /docs URL").clicked() {
                     let url = app.services.api_config.docs_url();
-                    app.ctx.copy_text(url.clone());
+                    app.host.ctx.copy_text(url.clone());
                     app.status = format!("Copied API docs URL: {url}");
                 }
             });
@@ -213,11 +213,11 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                         app.services.api_config.base_url(),
                         app.services.api_config.bearer_token
                     );
-                    app.ctx.copy_text(snippet);
+                    app.host.ctx.copy_text(snippet);
                     app.status = "Copied curl webhook test snippet".to_string();
                 }
                 if ui.small_button("Copy Rust Engine Snippet").clicked() {
-                    app.ctx.copy_text(
+                    app.host.ctx.copy_text(
                         "let mut session = engine::Session::new(doc);\nlet mut reg = engine::CommandRegistry::new();\nengine::catalog::install(&mut reg);"
                             .to_string(),
                     );

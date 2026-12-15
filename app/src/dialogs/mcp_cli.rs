@@ -10,7 +10,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_mcp_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("MCP & Headless CLI Console")
         .open(&mut open)
         .collapsible(false)
@@ -20,7 +20,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
         .default_height(480.0)
         .min_width(520.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -84,7 +84,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
                         .unwrap_or_else(|| "(notification - no reply)".to_string());
                 }
                 if ui.button("Copy Reply").clicked() {
-                    app.ctx.copy_text(app.dialogs.mcp_output.clone());
+                    app.host.ctx.copy_text(app.dialogs.mcp_output.clone());
                 }
             });
             if !app.dialogs.mcp_output.is_empty() {

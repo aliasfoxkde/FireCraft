@@ -146,7 +146,7 @@ pub(super) fn draw(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: 
     let Some(draft) = app.canvas.guide_drag else {
         return;
     };
-    let stroke = Stroke::new(1.0, app.palette.guide);
+    let stroke = Stroke::new(1.0, app.host.palette.guide);
     if draft.vertical {
         painter.vline(origin.x + draft.pos * zoom, rect.y_range(), stroke);
     } else {

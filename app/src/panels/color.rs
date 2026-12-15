@@ -4,7 +4,7 @@ use super::bodies::slider_row;
 use super::*;
 
 pub fn color_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
     egui::ScrollArea::vertical()
         .id_salt("color_palette_scroll")

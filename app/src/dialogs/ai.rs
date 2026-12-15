@@ -9,12 +9,13 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_custom_theme_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     let draft_id = egui::Id::unique("custom_theme_draft");
     let mut custom = app
+        .host
         .ctx
         .data(|d| d.get_temp::<crate::theme::Palette>(draft_id))
-        .unwrap_or(app.custom_palette);
+        .unwrap_or(app.host.custom_palette);
     egui::Window::new("Custom Theme")
         .open(&mut open)
         .collapsible(false)
@@ -23,7 +24,7 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
         .default_width(430.0)
         .default_height(480.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -80,10 +81,11 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
             });
         });
     if !open || close_now {
-        app.ctx
+        app.host
+            .ctx
             .data_mut(|d| d.remove::<crate::theme::Palette>(draft_id));
     } else {
-        app.ctx.data_mut(|d| d.insert_temp(draft_id, custom));
+        app.host.ctx.data_mut(|d| d.insert_temp(draft_id, custom));
     }
     app.dialogs.show_custom_theme_dialog = open && !close_now;
 }
@@ -96,8 +98,8 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
         return;
     }
     let mut open = app.services.ai_chat_open;
-    let p = app.palette;
-    let screen = app.ctx.content_rect();
+    let p = app.host.palette;
+    let screen = app.host.ctx.content_rect();
     let center = screen.center();
     let win_h = (screen.height() - 80.0).clamp(300.0, 500.0);
     let scroll_h = (win_h - 210.0).clamp(120.0, 260.0);
@@ -126,7 +128,7 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
         .min_height(300.0)
         .max_height(win_h)
         .default_pos(default_pos)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             // Options row: endpoint settings, live MCP console, MCP config copy.
             ui.horizontal(|ui| {
                 if ui
@@ -148,7 +150,7 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
                     .on_hover_text("Copy the FireCraft MCP client configuration to the clipboard")
                     .clicked()
                 {
-                    app.ctx.copy_text(
+                    app.host.ctx.copy_text(
                         r#"{"mcpServers":{"firecraft":{"command":"firecraft","args":["mcp"]}}}"#
                             .to_string(),
                     );
@@ -271,10 +273,11 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         return;
     }
     let mut open = app.services.show_ai_settings;
-    let p = app.palette;
+    let p = app.host.palette;
     let mut close_now = false;
     let draft_id = egui::Id::unique("ai_settings_draft");
     let (mut url_draft, mut model_draft, mut key_draft) = app
+        .host
         .ctx
         .data(|d| d.get_temp::<(String, String, String)>(draft_id))
         .unwrap_or_else(|| {
@@ -291,7 +294,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(430.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -353,10 +356,12 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
             });
         });
     if !open || close_now {
-        app.ctx
+        app.host
+            .ctx
             .data_mut(|d| d.remove::<(String, String, String)>(draft_id));
     } else {
-        app.ctx
+        app.host
+            .ctx
             .data_mut(|d| d.insert_temp(draft_id, (url_draft, model_draft, key_draft)));
     }
     app.services.show_ai_settings = open && !close_now;

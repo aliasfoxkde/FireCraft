@@ -6,7 +6,7 @@ use super::*;
 
 /// Optimize panel (CS6 top-right tab 0): export format, palette, quality, dither, matte, size estimate.
 pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let before_opt = app.doc().optimize.clone();
     Grid::new("optimize_grid")
         .num_columns(2)
@@ -250,7 +250,7 @@ pub(super) fn optimize_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 /// History panel (CS6 top-right tab 1): interactive Undo/Redo command list + Replay.
 pub(super) fn history_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     if app.session().undo.is_empty() && app.session().redo.is_empty() {
         ui.label(
             RichText::new("No history steps recorded yet.")
@@ -395,7 +395,7 @@ pub(super) fn path_icon_btn(
 
 /// Align panel (CS6 top-right tab 2): exact Fireworks CS6 icon layout (`screenshots/Fireworks_Layout_Design.jpg`).
 pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
@@ -619,7 +619,7 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 /// Path panel (CS6 top-right tab 3): exact Fireworks CS6 4-group icon grid (`screenshots/Fireworks_Layout_Design.jpg`).
 pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
@@ -1008,7 +1008,7 @@ pub(super) fn paths_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 /// Colour swatches, laid out as Fireworks CS6's 21×12 Color Cubes ramp.
 pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let cols = constants::SWATCH_COLS;
     let cell = (ui.available_width() / cols as f32)
         .floor()
@@ -1084,7 +1084,7 @@ pub(super) fn slider_row(
 
 /// Info panel (CS6 middle-right tab 3): live cursor coordinates, RGBA readout, selection bounds.
 pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     Grid::new("info_panel_grid")
         .num_columns(4)
         .spacing([10.0, 4.0])
@@ -1158,7 +1158,7 @@ pub use bodies_intelligence::intelligence_panel;
 
 /// Bottom-right dock group: Special Characters | Image Editing | Auto Shapes | Document Library | CSS/URL.
 pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     match app.workspace.library_tab {
         0 => {
             // Special Characters — uniform 9-column CS6 character matrix (`screenshots/Fireworks-All_Window_Panels.jpg`)
@@ -1383,7 +1383,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     ui.label(RichText::new("CSS3").small().strong().color(p.text_dim));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button("Copy CSS to Clipboard").clicked() {
-                            app.ctx.copy_text(css.clone());
+                            app.host.ctx.copy_text(css.clone());
                             app.status = "CSS properties copied to system clipboard".to_string();
                         }
                     });
@@ -1407,7 +1407,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
 
 /// The Fireworks CS6 Welcome Splash Screen card (`screenshots/Fireworks-Tab_View.jpg`).
 pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let width = 610.0;
     let height = 365.0;
     let (panel_rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());

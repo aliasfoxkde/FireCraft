@@ -12,7 +12,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_new_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("New Document")
         .open(&mut open)
         .collapsible(false)
@@ -20,7 +20,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(430.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -33,7 +33,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                         "Pre-sized to clipboard image ({cw:.0}×{ch:.0} px) — the canvas will fit to it when created."
                     ))
                     .small()
-                    .color(app.palette.accent),
+                    .color(app.host.palette.accent),
                 );
                 ui.add_space(4.0);
             }
@@ -44,7 +44,7 @@ pub fn new_document_dialog(app: &mut FireCraft) {
                     app.new_document.width, app.new_document.height, app.new_document.dpi
                 ))
                 .small()
-                .color(app.palette.text_dim),
+                .color(app.host.palette.text_dim),
             );
             ui.add_space(4.0);
             egui::Grid::new("new_doc_grid")
@@ -199,7 +199,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_canvas_size_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Canvas Size & Resolution")
         .open(&mut open)
         .collapsible(false)
@@ -207,7 +207,7 @@ pub fn canvas_size_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(560.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -397,9 +397,9 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
         return;
     }
     let mut open = app.dialogs.show_html_setup_dialog;
-    let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
-    let p = app.palette;
-    let max_w = (app.ctx.content_rect().width() - 24.0).clamp(240.0, 440.0);
+    let mut close_now = app.host.ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let p = app.host.palette;
+    let max_w = (app.host.ctx.content_rect().width() - 24.0).clamp(240.0, 440.0);
     egui::Window::new("HTML Setup")
         .open(&mut open)
         .collapsible(false)
@@ -408,7 +408,7 @@ pub fn html_setup_dialog(app: &mut FireCraft) {
         .default_width(max_w)
         .max_width(max_w)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -512,8 +512,8 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
         return;
     }
     let mut open = app.dialogs.show_page_setup_dialog;
-    let mut close_now = app.ctx.input(|i| i.key_pressed(egui::Key::Escape));
-    let p = app.palette;
+    let mut close_now = app.host.ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let p = app.host.palette;
     egui::Window::new("Page Setup")
         .open(&mut open)
         .collapsible(false)
@@ -521,7 +521,7 @@ pub fn page_setup_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(440.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -624,7 +624,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_image_size_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Image Size")
         .open(&mut open)
         .collapsible(false)
@@ -632,7 +632,7 @@ pub fn image_size_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(480.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -728,7 +728,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_preferences_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Preferences")
         .open(&mut open)
         .collapsible(false)
@@ -736,7 +736,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(500.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -823,7 +823,7 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
     }
     let mut open = app.dialogs.show_image_preview_dialog;
     let mut close_now = false;
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Window::new("Image Preview")
         .open(&mut open)
         .collapsible(false)
@@ -831,7 +831,7 @@ pub fn image_preview_dialog(app: &mut FireCraft) {
         .movable(true)
         .default_width(500.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .show(&app.ctx.clone(), |ui| {
+        .show(&app.host.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
@@ -933,7 +933,7 @@ mod tests {
             }],
             ..Default::default()
         };
-        let ctx = app.ctx.clone();
+        let ctx = app.host.ctx.clone();
         let mut output = ctx.run_ui(input, |_| match key {
             egui::Key::Escape if app.dialogs.show_html_setup_dialog => html_setup_dialog(app),
             egui::Key::Escape if app.dialogs.show_page_setup_dialog => page_setup_dialog(app),

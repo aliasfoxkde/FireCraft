@@ -1102,10 +1102,13 @@ fn at10_saved_command_creates_a_slice() {
 fn at10_custom_theme_applies_the_palette() {
     let mut harness = Harness::new();
     blank(&mut harness);
-    let mut palette = harness.app.palette;
+    let mut palette = harness.app.host.palette;
     palette.accent = egui::Color32::from_rgb(1, 2, 3);
     harness.app.apply_custom_palette(palette);
-    assert_eq!(harness.app.palette.accent, egui::Color32::from_rgb(1, 2, 3));
+    assert_eq!(
+        harness.app.host.palette.accent,
+        egui::Color32::from_rgb(1, 2, 3)
+    );
 }
 
 #[test]

@@ -22,7 +22,7 @@ const DOCKED_TOOLS_OUTER_WIDTH: f32 = 76.0;
 /// Draw the whole editor for one frame.
 pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     let ctx = ui.ctx().clone();
-    app.ctx = ctx.clone();
+    app.host.ctx = ctx.clone();
     app.canvas.frames = app.canvas.frames.saturating_add(1);
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {
@@ -73,9 +73,9 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     }
     let theme_id = ui.make_persistent_id("applied_theme_mode");
     let last_theme = ctx.data(|d| d.get_temp::<crate::theme::ThemeMode>(theme_id));
-    if last_theme != Some(app.theme_mode) {
-        theme::apply_cs6_style(&ctx, &app.palette, app.palette.is_dark());
-        ctx.data_mut(|d| d.insert_temp(theme_id, app.theme_mode));
+    if last_theme != Some(app.host.theme_mode) {
+        theme::apply_cs6_style(&ctx, &app.host.palette, app.host.palette.is_dark());
+        ctx.data_mut(|d| d.insert_temp(theme_id, app.host.theme_mode));
     }
 
     dialogs::startup_splash(ui, app);
@@ -95,7 +95,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         .exact_size(26.0)
         .frame(
             egui::Frame::new()
-                .fill(app.palette.panel)
+                .fill(app.host.palette.panel)
                 .inner_margin(egui::Margin::symmetric(6, 2)),
         )
         .show(ui, |ui| menus::menu_bar(ui, app));
@@ -106,7 +106,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             .exact_size(28.0)
             .frame(
                 egui::Frame::new()
-                    .fill(app.palette.panel_alt)
+                    .fill(app.host.palette.panel_alt)
                     .inner_margin(egui::Margin::symmetric(6, 2)),
             )
             .show(ui, |ui| main_toolbar(ui, app));
@@ -117,7 +117,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         .exact_size(22.0)
         .frame(
             egui::Frame::new()
-                .fill(app.palette.panel_alt)
+                .fill(app.host.palette.panel_alt)
                 .inner_margin(egui::Margin::symmetric(6, 2)),
         )
         .show(ui, |ui| status_bar(ui, app));
@@ -126,13 +126,12 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     // Height is owned by the app (not egui panel memory) so a drag cannot snap back when the
     // nested panel re-measures its content.
     if app.workspace.show_bottom_inspector {
-        let frame =
-            egui::Frame::new()
-                .fill(app.palette.panel)
-                .inner_margin(egui::Margin::symmetric(
-                    8,
-                    if app.workspace.bottom_collapsed { 2 } else { 5 },
-                ));
+        let frame = egui::Frame::new()
+            .fill(app.host.palette.panel)
+            .inner_margin(egui::Margin::symmetric(
+                8,
+                if app.workspace.bottom_collapsed { 2 } else { 5 },
+            ));
         let dock_h = if app.workspace.bottom_collapsed {
             30.0
         } else {
@@ -159,7 +158,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .resizable(false)
                     .frame(
                         egui::Frame::new()
-                            .fill(app.palette.panel)
+                            .fill(app.host.palette.panel)
                             .inner_margin(egui::Margin::symmetric(4, 2)),
                     )
                     .show(ui, |ui| {
@@ -173,7 +172,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .resizable(false)
                     .frame(
                         egui::Frame::new()
-                            .fill(app.palette.panel)
+                            .fill(app.host.palette.panel)
                             .inner_margin(egui::Margin::symmetric(4, 2)),
                     )
                     .show(ui, |ui| {
@@ -202,7 +201,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             .resizable(true)
             .frame(
                 egui::Frame::new()
-                    .fill(app.palette.panel)
+                    .fill(app.host.palette.panel)
                     .inner_margin(egui::Margin::same(3)),
             )
             .show(ui, |ui| {
@@ -227,7 +226,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .resizable(false)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel)
+                                .fill(app.host.palette.panel)
                                 .inner_margin(egui::Margin::same(3)),
                         )
                         .show(ui, |ui| right_dock(ui, app))
@@ -239,7 +238,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel)
+                                .fill(app.host.palette.panel)
                                 .inner_margin(egui::Margin::same(3)),
                         )
                         .show(ui, |ui| right_dock(ui, app))
@@ -268,7 +267,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .resizable(false)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel)
+                                .fill(app.host.palette.panel)
                                 .inner_margin(egui::Margin::same(3)),
                         )
                         .show(ui, |ui| right_dock(ui, app))
@@ -280,7 +279,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .resizable(true)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel)
+                                .fill(app.host.palette.panel)
                                 .inner_margin(egui::Margin::same(3)),
                         )
                         .show(ui, |ui| right_dock(ui, app))
@@ -316,8 +315,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .constrain(true)
                     .show(ui.ctx(), |ui| {
                         egui::Frame::new()
-                            .fill(app.palette.panel)
-                            .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                            .fill(app.host.palette.panel)
+                            .stroke(egui::Stroke::new(1.0, app.host.palette.stroke))
                             .shadow(egui::Shadow {
                                 offset: [2, 3],
                                 blur: 8,
@@ -350,7 +349,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .resizable(true)
                 .frame(
                     egui::Frame::new()
-                        .fill(app.palette.panel)
+                        .fill(app.host.palette.panel)
                         .inner_margin(egui::Margin::same(3)),
                 )
                 .show(ui, |ui| {
@@ -378,7 +377,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         .floating_doc_tabs
         .contains(&app.tabs.active_session);
     egui::CentralPanel::default()
-        .frame(egui::Frame::new().fill(app.palette.bg))
+        .frame(egui::Frame::new().fill(app.host.palette.bg))
         .show(ui, |ui| {
             chrome::document_tab_strip(ui, app);
             // The placeholder only applies to native multi-monitor mode, where the canvas is
@@ -393,7 +392,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         ui.label(
                             RichText::new("Canvas floated to external window (Multi-Monitor Mode)")
                                 .size(14.0)
-                                .color(app.palette.text),
+                                .color(app.host.palette.text),
                         );
                         ui.add_space(8.0);
                         if ui.button("Dock All Canvases Back to Main Window").clicked() {
@@ -408,8 +407,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                     .exact_size(24.0)
                     .frame(
                         egui::Frame::new()
-                            .fill(app.palette.panel)
-                            .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                            .fill(app.host.palette.panel)
+                            .stroke(egui::Stroke::new(1.0, app.host.palette.stroke))
                             .inner_margin(egui::Margin::symmetric(8, 2)),
                     )
                     .show(ui, |ui| chrome::canvas_footer_bar(ui, app));
@@ -440,8 +439,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             .constrain(true)
             .show(ui.ctx(), |ui| {
                 egui::Frame::new()
-                    .fill(app.palette.panel)
-                    .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                    .fill(app.host.palette.panel)
+                    .stroke(egui::Stroke::new(1.0, app.host.palette.stroke))
                     .shadow(egui::Shadow {
                         offset: [2, 3],
                         blur: 8,
@@ -875,7 +874,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .show_viewport_immediate(vp_id, builder, |vui, _class| {
                     // Route focused-window commands through the child viewport context so
                     // editor shortcuts and clipboard writes are not sent to the main window.
-                    app.ctx = vui.ctx().clone();
+                    app.host.ctx = vui.ctx().clone();
                     close_tab = shortcuts::shortcuts_with_deferred_close(vui, app, true);
                     if vui.ctx().input(|i| i.viewport().close_requested()) {
                         dock_back = true;
@@ -884,8 +883,8 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .exact_size(24.0)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel_alt)
-                                .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                                .fill(app.host.palette.panel_alt)
+                                .stroke(egui::Stroke::new(1.0, app.host.palette.stroke))
                                 .inner_margin(egui::Margin::symmetric(6, 2)),
                         )
                         .show(vui, |ui| {
@@ -894,7 +893,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                                     RichText::new(&app.doc().name)
                                         .small()
                                         .strong()
-                                        .color(app.palette.text),
+                                        .color(app.host.palette.text),
                                 );
                                 ui.separator();
                                 if ui
@@ -941,7 +940,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .resizable(false)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel)
+                                .fill(app.host.palette.panel)
                                 .inner_margin(egui::Margin::symmetric(4, 2)),
                         )
                         .show(vui, |ui| {
@@ -962,7 +961,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .resizable(false)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel)
+                                .fill(app.host.palette.panel)
                                 .inner_margin(egui::Margin::symmetric(8, 2)),
                         )
                         .show(vui, |ui| chrome::bottom_properties_dock(ui, app));
@@ -970,16 +969,16 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .exact_size(24.0)
                         .frame(
                             egui::Frame::new()
-                                .fill(app.palette.panel)
-                                .stroke(egui::Stroke::new(1.0, app.palette.stroke))
+                                .fill(app.host.palette.panel)
+                                .stroke(egui::Stroke::new(1.0, app.host.palette.stroke))
                                 .inner_margin(egui::Margin::symmetric(8, 2)),
                         )
                         .show(vui, |ui| chrome::canvas_footer_bar(ui, app));
                     egui::CentralPanel::default()
-                        .frame(egui::Frame::new().fill(app.palette.bg))
+                        .frame(egui::Frame::new().fill(app.host.palette.bg))
                         .show(vui, |ui| canvas::show(ui, app));
                 });
-            app.ctx = ctx.clone();
+            app.host.ctx = ctx.clone();
             let docs_before_close = app.tabs.sessions.len();
             let floating_before_close = app.tabs.floating_doc_tabs.len();
             if close_tab {
@@ -1050,7 +1049,7 @@ fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {
 }
 
 fn main_toolbar(ui: &mut Ui, app: &mut FireCraft) {
-    let sep_color = app.palette.stroke;
+    let sep_color = app.host.palette.stroke;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(3.0, 2.0);
         if canvas::tool_button(ui, icons::Icon::New, false, "New Document (Ctrl+N)").clicked() {
@@ -1253,7 +1252,7 @@ fn draw_widget_drag_ghost(
     titles: &[String],
     active_panel: crate::app::PanelId,
 ) {
-    let p = app.palette;
+    let p = app.host.palette;
     egui::Area::new(ui.make_persistent_id("widget_drag_live_preview"))
         .interactable(false)
         .order(egui::Order::Tooltip)
@@ -1345,7 +1344,7 @@ fn panel_mini_icon(id: crate::app::PanelId) -> icons::Icon {
 }
 
 fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
-    let p = app.palette;
+    let p = app.host.palette;
     let w = ui.available_width().max(26.0);
     let (bar_r, _) = ui.allocate_exact_size(Vec2::new(w, 15.0), egui::Sense::hover());
     let painter = ui.painter();
@@ -1470,7 +1469,7 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
 }
 
 fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
-    let p = app.palette;
+    let p = app.host.palette;
     let is_right_outer = zone == crate::app::DockZone::RightOuter;
     let collapsed_iconic = is_right_outer && app.workspace.right_dock_collapsed;
 
@@ -1949,14 +1948,14 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
         ui.label(
             RichText::new(format!("Tool: {}", app.tools.current.name()))
                 .small()
-                .color(app.palette.text_dim),
+                .color(app.host.palette.text_dim),
         );
         if !app.selection.set.is_empty() {
             ui.separator();
             ui.label(
                 RichText::new(format!("Selected: {}", app.selection.set.len()))
                     .small()
-                    .color(app.palette.selection),
+                    .color(app.host.palette.selection),
             );
         }
         if let Some(pos) = app.interaction.cursor_doc_pos {
@@ -1964,7 +1963,7 @@ fn status_bar(ui: &mut Ui, app: &mut FireCraft) {
             ui.label(
                 RichText::new(format!("X: {:.0}, Y: {:.0}", pos.x, pos.y))
                     .small()
-                    .color(app.palette.text_dim),
+                    .color(app.host.palette.text_dim),
             );
         }
 
