@@ -2531,7 +2531,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             app.rotate_canvas_180();
         }
         if nav.row(ui, p, true, "Rotate Canvas 90° CW", "") {
-            app.rotate_canvas_90();
+            dispatch(app, "document.rotateCanvas90");
         }
         if nav.row(ui, p, true, "Rotate Canvas 90° CCW", "") {
             app.rotate_canvas_ccw_90();
@@ -2657,7 +2657,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
-        app.convert_selected_to_path();
+        dispatch(app, "object.convertToPath");
     }
     nav.submenu(ui, p, app.frames as u64, "Alter Path", |ui, nav| {
         if nav.row(ui, p, has_sel, "Simplify Path", "") {
@@ -2684,7 +2684,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.toggle_lock_selection();
     }
     if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-        app.flatten_selected_to_bitmap();
+        dispatch(app, "object.flattenToBitmap");
     }
     {
         let layers = &app.doc().page().layers;
@@ -2704,10 +2704,10 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     }
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
-        app.group_selected();
+        dispatch(app, "object.group");
     }
     if nav.row(ui, p, is_group, "Ungroup", "Ctrl+Shift+G") {
-        app.ungroup_selected();
+        dispatch(app, "object.ungroup");
     }
     if nav.row(ui, p, multi_sel, "Group as Mask", "") {
         app.group_selected_as_mask();
