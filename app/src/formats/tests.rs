@@ -1127,3 +1127,32 @@ fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
         "the app has no shared layers, so the export must not write any"
     );
 }
+
+#[test]
+fn the_adapter_round_trip_keeps_a_rects_primitive() {
+    let mut doc = Document::new(200.0, 120.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(4.0, 6.0),
+            max: Vec2::new(40.0, 30.0),
+            corner_radius: 5.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(10, 20, 30)),
+        None,
+    ));
+    let core = super::fw_adapter::to_core_document(&doc);
+    let back = super::fw_adapter::from_core_document(&core, Path::new("rect.fw.png"));
+    match back.pages[0].layers[0].objects[0].kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
+            assert_eq!((min.x, min.y, max.x, max.y), (4.0, 6.0, 40.0, 30.0));
+            assert_eq!(corner_radius, 5.0);
+        }
+        ref other => panic!("the rect is restored as a rect, got {other:?}"),
+    }
+}
