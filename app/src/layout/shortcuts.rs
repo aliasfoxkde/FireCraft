@@ -617,8 +617,8 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),
         Some(Shortcut::Preferences) => app.open_preferences_dialog(),
-        Some(Shortcut::Undo) => app.undo_action(),
-        Some(Shortcut::Redo) => app.redo_action(),
+        Some(Shortcut::Undo) => crate::commands::CommandRegistry::run(app, "edit.undo"),
+        Some(Shortcut::Redo) => crate::commands::CommandRegistry::run(app, "edit.redo"),
         Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
         Some(Shortcut::RepeatFilter) => app.repeat_last_filter(),
         Some(Shortcut::RotateCw) => app.rotate_90(),
@@ -653,7 +653,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ImagePreview) => {
             app.open_image_preview_dialog();
         }
-        Some(Shortcut::SelectAll) => app.select_all(),
+        Some(Shortcut::SelectAll) => crate::commands::CommandRegistry::run(app, "edit.selectAll"),
         Some(Shortcut::Deselect) => {
             app.show_welcome = false;
             app.context_menu_pos = None;

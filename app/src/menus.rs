@@ -2441,10 +2441,10 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.palette;
     let has_sel = app.selected.is_some() || !app.selected_set.is_empty();
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
-        dispatch(app, "edit.selectAll");
+        crate::commands::CommandRegistry::run(app, "edit.selectAll");
     }
     if nav.row(ui, p, has_sel, "Deselect", "Ctrl+D") {
-        dispatch(app, "edit.deselect");
+        crate::commands::CommandRegistry::run(app, "edit.deselect");
     }
     if nav.row(ui, p, true, "Superselect / Next Object", "Ctrl+Right") {
         app.cycle_selection(true);
@@ -2457,7 +2457,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.select_similar();
     }
     if nav.row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
-        dispatch(app, "edit.selectInverse");
+        crate::commands::CommandRegistry::run(app, "edit.selectInverse");
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
@@ -2657,7 +2657,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     });
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
-        dispatch(app, "object.convertToPath");
+        crate::commands::CommandRegistry::run(app, "object.convertToPath");
     }
     nav.submenu(ui, p, app.frames as u64, "Alter Path", |ui, nav| {
         if nav.row(ui, p, has_sel, "Simplify Path", "") {
@@ -2684,7 +2684,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.toggle_lock_selection();
     }
     if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-        dispatch(app, "object.flattenToBitmap");
+        crate::commands::CommandRegistry::run(app, "object.flattenToBitmap");
     }
     {
         let layers = &app.doc().page().layers;
@@ -2704,10 +2704,10 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         }
     }
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
-        dispatch(app, "object.group");
+        crate::commands::CommandRegistry::run(app, "object.group");
     }
     if nav.row(ui, p, is_group, "Ungroup", "Ctrl+Shift+G") {
-        dispatch(app, "object.ungroup");
+        crate::commands::CommandRegistry::run(app, "object.ungroup");
     }
     if nav.row(ui, p, multi_sel, "Group as Mask", "") {
         app.group_selected_as_mask();
@@ -2905,7 +2905,7 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         "Repeat Last Command / Replay Steps",
         "Ctrl+Shift+Y",
     ) {
-        app.replay_last_action();
+        crate::commands::CommandRegistry::run(app, "commands.repeatLast");
     }
     nav.submenu(ui, p, app.frames as u64, "Creative", |ui, nav| {
         if nav.row(ui, p, true, "Add Picture Frame", "") {
@@ -3277,7 +3277,7 @@ mod tests {
     #[test]
     fn dispatch_reports_an_unknown_command_in_the_status_line() {
         let mut app = FireCraft::new(None);
-        dispatch(&mut app, "not.aCommand");
+        crate::commands::CommandRegistry::run(&mut app, "not.aCommand");
         assert!(app.status.contains("Unknown command"));
     }
 }
