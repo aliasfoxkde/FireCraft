@@ -2005,6 +2005,24 @@ impl FireCraft {
             .cloned()
     }
 
+    /// Every selected object on the active layer, in selection order
+    /// (the primary object when only it is selected).
+    pub fn selected_objects(&self) -> Vec<Obj> {
+        let Some(layer) = self.doc().page().layers.get(self.selection.layer) else {
+            return Vec::new();
+        };
+        let mut indices = self.selection.set.clone();
+        if let Some(primary) = self.selection.selected
+            && !indices.contains(&primary)
+        {
+            indices.push(primary);
+        }
+        indices
+            .into_iter()
+            .filter_map(|idx| layer.objects.get(idx).cloned())
+            .collect()
+    }
+
     pub fn is_selected(&self, idx: usize) -> bool {
         self.selected == Some(idx) || self.selected_set.contains(&idx)
     }
