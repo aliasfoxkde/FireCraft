@@ -331,6 +331,36 @@ fn convert_path(p: &PathObject) -> Obj {
         },
     };
     let mut obj = Obj::new(shape, fill, stroke);
+    if let Some(gradient) = p
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .and_then(|fill_def| fill_def.gradient.as_ref())
+        && let (Some(first), Some(last)) = (gradient.rgb.first(), gradient.rgb.last())
+    {
+        let mut restored = crate::doc::GradientFill::new(
+            abgr_to_color32(first.color_raw),
+            abgr_to_color32(last.color_raw),
+        );
+        restored.kind = match p
+            .paint
+            .as_ref()
+            .and_then(|paint| paint.fill.as_ref())
+            .map(|fill_def| fill_def.shape)
+        {
+            Some(doc::model::FillShape::Radial) => crate::doc::GradientKind::Radial,
+            _ => crate::doc::GradientKind::Linear,
+        };
+        let count = gradient.rgb.len().min(6);
+        for (slot, stop) in restored.stops.iter_mut().zip(&gradient.rgb) {
+            *slot = crate::doc::GradientStop {
+                offset: stop.position as f32,
+                color: abgr_to_color32(stop.color_raw),
+            };
+        }
+        restored.stop_count = count as u8;
+        obj.gradient = Some(restored);
+    }
     apply_common_meta(
         &mut obj,
         p.name.as_deref(),
@@ -907,7 +937,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -945,7 +975,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             if let Some(radius) = primitive {
                 // `PRIv`: the live primitive the path was drawn as, so an
@@ -1031,7 +1061,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1063,7 +1093,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: 0,
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1096,7 +1126,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1107,6 +1137,54 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
         }
     };
     Some(core.registry.insert(data))
+}
+
+/// The crate fill for the app's two-stop gradient.
+///
+/// The app models a gradient as a start and an end colour plus an axis;
+/// the crate carries rgb and alpha ramps. The stops are written at 0 and
+/// 1, so the ramp keeps the colours even though intermediate stops (the
+/// app has none) could not be expressed.
+fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
+    let ramp: Vec<(f32, Color32)> = if g.stop_count == 0 {
+        vec![(0.0, g.start), (1.0, g.end)]
+    } else {
+        let count = usize::from(g.stop_count.clamp(2, 6));
+        g.stops[..count]
+            .iter()
+            .map(|stop| (stop.offset, stop.color))
+            .collect()
+    };
+    let stops: Vec<doc::model::GradientStop> = ramp
+        .into_iter()
+        .map(|(position, color)| doc::model::GradientStop {
+            position: f64::from(position),
+            color_raw: color32_to_abgr(color),
+        })
+        .collect();
+    let shape = match g.kind {
+        crate::doc::GradientKind::Linear | crate::doc::GradientKind::Reflected => {
+            doc::model::FillShape::Linear
+        }
+        crate::doc::GradientKind::Radial | crate::doc::GradientKind::Diamond => {
+            doc::model::FillShape::Radial
+        }
+    };
+    doc::model::Fill {
+        shape,
+        shape_extended: true,
+        texture_blend: 0,
+        feather: 0,
+        stamping: None,
+        hard_edge: false,
+        gradient: Some(doc::model::Gradient {
+            vertices: Vec::new(),
+            rgb: stops.clone(),
+            alpha: stops,
+        }),
+        dither: None,
+        pattern: None,
+    }
 }
 
 /// Splices Adobe Fireworks CS6 `mkTS`/`mkBT` chunks generated from `doc` right before
