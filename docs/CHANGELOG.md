@@ -1456,6 +1456,12 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **plan**: resolve the mapping's open audit rows (686b789f)
+- **plan**: map the two object unions (054573e1)
+- **plan**: map the two Layer models and the state storage (3fb3087b)
+- **plan**: map the two Page models (1f5c03fb)
+- **plan**: map the two document models' top-level fields (9a782139)
+- regenerate the changelog after the a11y batch (ca5ac077)
 - **at10**: record why PANEL-INFO stays unit-tested (9d569083)
 - regenerate the changelog after the undo and parity batch (6d66fe53)
 - **parity**: record the app's per-verb shortcut editor (84e01169)
