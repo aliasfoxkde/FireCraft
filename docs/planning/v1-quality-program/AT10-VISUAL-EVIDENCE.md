@@ -74,6 +74,10 @@ are still outstanding.
 - Reachable through the tree: the Color Palette space tabs, Swatches cells,
   Blender ramp cells, Image Editing actions, the Auto Shapes gallery, and every
   native dialog control tested above.
+- The Info panel shows plain text labels only (colour, cursor, width, height);
+  egui exposes no accesskit node for static text, so PANEL-INFO stays covered by
+  the panel unit tests rather than a harness test (probed 2026-12-15: the tree
+  carries only interactive widgets).
 - Tool palette buttons were icon-only allocations exposed under role `Unknown`
   (their tooltip was the label). Since 2026-12-15 they declare `Role::Button` with
   the tooltip as the accessible name, so CHROME-TOOL-PALETTE-SPACING is asserted
