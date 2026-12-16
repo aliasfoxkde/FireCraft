@@ -268,6 +268,17 @@ state mirror is read by onion skinning, so M4 needs that path rewritten
 first; the adapter is the only bridge during M2-M5 and must keep both
 directions tested at every step.
 
+Attempted M3 first on 2026-12-15 and found it entangled with M4: the state
+mirror stores the same objects twice (`Page.layers` and
+`Page.states[i].layers`), so a uniqueness pass over ids has to either walk
+both copies and keep them consistent - which the mirror's copy-on-switch
+semantics do not guarantee - or the mirror goes first. Revised order: M4
+(reduce the mirror to one canonical list, rewriting onion skinning) before
+M3 (stable ids), because ids assigned over duplicated content would
+diverge on the next state switch. Duplicated objects (paste, duplicate)
+also need fresh ids, so the minting rule belongs with the id work, not
+`Obj::new`.
+
 ### 6.2 Format strategy
 
 Maintain at least two adapters until the migration is proven:
