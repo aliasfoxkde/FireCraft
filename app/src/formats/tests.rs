@@ -1169,3 +1169,56 @@ fn the_adapter_round_trip_keeps_bitmap_pixels() {
     };
     assert_eq!(&pixels[..rgba.len()], &rgba[..], "every pixel survives");
 }
+
+#[test]
+fn the_adapter_round_trip_keeps_symbols_and_instances() {
+    let mut doc = Document::new(100.0, 100.0);
+    let badge = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(10.0, 10.0),
+            radius: Vec2::new(6.0, 6.0),
+            filled: true,
+        },
+        Some(Color32::from_rgb(1, 2, 3)),
+        None,
+    );
+    doc.symbols.push(crate::doc::SymbolDef {
+        id: 1,
+        name: "Badge".to_string(),
+        kind: "Graphic".to_string(),
+        objects: vec![badge],
+    });
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::SymbolInstance {
+            symbol_id: 0,
+            at: Vec2::new(30.0, 40.0),
+            scale: Vec2::new(1.0, 1.0),
+        },
+        None,
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    assert_eq!(core.symbols.len(), 1);
+    assert_eq!(core.symbols[0].name, "Badge");
+    let back = fw_adapter::from_core_document(&core, Path::new("symbols.fw.png"));
+    assert_eq!(back.symbols.len(), 1);
+    assert_eq!(back.symbols[0].name, "Badge");
+    assert_eq!(
+        back.symbols[0].objects.len(),
+        1,
+        "the definition keeps its artwork"
+    );
+    let Shape::SymbolInstance { symbol_id, at, .. } = back.pages[0].layers[0].objects[0].kind
+    else {
+        panic!(
+            "the instance is restored, got {:?}",
+            back.pages[0].layers[0].objects[0].kind
+        );
+    };
+    assert_eq!(symbol_id, 0, "the instance still points at the symbol");
+    assert_eq!(
+        (at.x, at.y),
+        (30.0, 40.0),
+        "the instance keeps its position"
+    );
+}

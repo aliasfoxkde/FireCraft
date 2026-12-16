@@ -739,6 +739,44 @@ pub fn to_core_document(src: &Document) -> doc::Document {
             export: None,
         });
     }
+    for symbol in &src.symbols {
+        let mut elements: Vec<doc::ObjectId> = Vec::new();
+        for obj in &symbol.objects {
+            if let Some(id) = insert_core_object(&mut core, obj, 1) {
+                elements.push(id);
+            }
+        }
+        let layer = doc::model::Layer {
+            name: symbol.name.clone(),
+            cells: vec![doc::model::Cell {
+                locked: false,
+                visible: true,
+                elements,
+            }],
+            ..doc::model::Layer::default()
+        };
+        core.symbols.push(doc::model::SymbolDefinition {
+            name: symbol.name.clone(),
+            symbol_number: symbol.id as i64,
+            origin: geom::Point::new(0.0, 0.0),
+            frame_count: 1,
+            layers: doc::model::LayerList {
+                layers: vec![layer],
+            },
+            background_raw: 0,
+            symbol_type: match symbol.kind.as_str() {
+                "Button" => doc::model::SymbolType::Button,
+                "Animation" => doc::model::SymbolType::Animation,
+                _ => doc::model::SymbolType::Graphic,
+            },
+            nine_slice: None,
+            auto_slice: None,
+            include_down_state: None,
+            show_down_on_load: None,
+            include_over_while_down: None,
+            op_code: None,
+        });
+    }
     // `shared_layers` stays empty on export: the app has no shared-layer
     // concept, and copying the first page's layers into the shared-layer
     // chunk wrote the same content twice into the file.
@@ -1110,7 +1148,18 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             };
             doc::ObjectData::Image(image)
         }
-        Shape::Polygon { .. } | Shape::SymbolInstance { .. } => {
+        Shape::SymbolInstance { symbol_id, at, .. } => {
+            doc::ObjectData::SymbolInstance(doc::model::SymbolInstanceObject {
+                symbol_number: *symbol_id as i64 + 1,
+                transform: geom::Affine::translate((f64::from(at.x), f64::from(at.y))),
+                locked: obj.locked,
+                name: Some(obj.name.clone()),
+                animation: None,
+                custom_data: std::collections::BTreeMap::new(),
+                effects: Vec::new(),
+            })
+        }
+        Shape::Polygon { .. } => {
             let (lo, hi) = obj.bounds()?;
             let pts = [
                 Vec2::new(lo.x, lo.y),
