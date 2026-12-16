@@ -1260,7 +1260,7 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
         Shape::SymbolInstance {
             symbol_id: 0,
             at: Vec2::new(30.0, 40.0),
-            scale: Vec2::new(1.0, 1.0),
+            scale: Vec2::new(2.0, 3.0),
         },
         None,
         None,
@@ -1276,7 +1276,12 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
         1,
         "the definition keeps its artwork"
     );
-    let Shape::SymbolInstance { symbol_id, at, .. } = back.pages[0].layers[0].objects[0].kind
+    let Shape::SymbolInstance {
+        symbol_id,
+        at,
+        scale,
+        ..
+    } = back.pages[0].layers[0].objects[0].kind
     else {
         panic!(
             "the instance is restored, got {:?}",
@@ -1288,5 +1293,10 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
         (at.x, at.y),
         (30.0, 40.0),
         "the instance keeps its position"
+    );
+    assert_eq!(
+        (scale.x, scale.y),
+        (2.0, 3.0),
+        "the instance keeps its scale"
     );
 }
