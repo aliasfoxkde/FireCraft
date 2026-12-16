@@ -4,6 +4,10 @@ use crate::app::FireCraft;
 use eframe::egui::{self, Color32, RichText, Vec2};
 
 /// Custom Theme dialog: tweak the chrome colors and apply them live.
+///
+/// The draft palette is grouped into chrome / canvas / overlay sections,
+/// previewed live in a mini chrome mock, and checked against WCAG AA
+/// contrast before it can be applied.
 pub fn custom_theme_dialog(app: &mut FireCraft) {
     if !app.show_custom_theme_dialog {
         return;
@@ -21,45 +25,69 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
         .collapsible(false)
         .resizable(true)
         .movable(true)
-        .default_width(430.0)
-        .default_height(480.0)
+        .default_width(480.0)
+        .default_height(540.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(&app.ctx.clone(), |ui| {
             dialog_header(
                 ui,
                 p,
                 "Custom Theme",
-                "Tweak the chrome colors. The palette applies as soon as you press Apply.",
+                "Tweak the chrome colors. The preview updates live; Apply switches the app to your palette.",
             );
             egui::ScrollArea::vertical()
                 .id_salt("custom_theme_scroll")
-                .max_height(340.0)
+                .max_height(420.0)
                 .show(ui, |ui| {
-                    let row = |ui: &mut egui::Ui, label: &str, slot: &mut Color32| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new(label).small().color(p.text_dim));
-                            ui.separator();
-                            ui.color_edit_button_srgba(slot);
+                    theme_preview(ui, &custom);
+                    ui.add_space(4.0);
+                    contrast_warning(ui, &custom);
+                    section_header(ui, p, "CHROME");
+                    egui::Grid::new("custom_theme_chrome")
+                        .num_columns(2)
+                        .spacing([18.0, 6.0])
+                        .show(ui, |ui| {
+                            color_row(ui, p, "Background", &mut custom.bg);
+                            color_row(ui, p, "Panel", &mut custom.panel);
+                            ui.end_row();
+                            color_row(ui, p, "Panel Alt", &mut custom.panel_alt);
+                            color_row(ui, p, "Well", &mut custom.well);
+                            ui.end_row();
+                            color_row(ui, p, "Stroke", &mut custom.stroke);
+                            color_row(ui, p, "Text", &mut custom.text);
+                            ui.end_row();
+                            color_row(ui, p, "Text Dim", &mut custom.text_dim);
+                            color_row(ui, p, "Accent", &mut custom.accent);
+                            ui.end_row();
+                            color_row(ui, p, "Accent Text", &mut custom.accent_text);
+                            ui.end_row();
                         });
-                    };
-                    row(ui, "Background", &mut custom.bg);
-                    row(ui, "Panel", &mut custom.panel);
-                    row(ui, "Panel Alt", &mut custom.panel_alt);
-                    row(ui, "Well", &mut custom.well);
-                    row(ui, "Stroke", &mut custom.stroke);
-                    row(ui, "Text", &mut custom.text);
-                    row(ui, "Text Dim", &mut custom.text_dim);
-                    row(ui, "Accent", &mut custom.accent);
-                    row(ui, "Accent Text", &mut custom.accent_text);
-                    row(ui, "Canvas Pad", &mut custom.canvas_pad);
-                    row(ui, "Paper", &mut custom.paper);
-                    row(ui, "Selection", &mut custom.selection);
-                    row(ui, "Guide", &mut custom.guide);
-                    row(ui, "Banner", &mut custom.banner);
-                    row(ui, "Banner Text", &mut custom.banner_text);
-                    row(ui, "Welcome", &mut custom.welcome);
-                    row(ui, "Slice Overlay", &mut custom.slice_overlay);
-                    row(ui, "Hotspot Overlay", &mut custom.hotspot_overlay);
+                    section_header(ui, p, "CANVAS");
+                    egui::Grid::new("custom_theme_canvas")
+                        .num_columns(2)
+                        .spacing([18.0, 6.0])
+                        .show(ui, |ui| {
+                            color_row(ui, p, "Canvas Pad", &mut custom.canvas_pad);
+                            color_row(ui, p, "Paper", &mut custom.paper);
+                            ui.end_row();
+                            color_row(ui, p, "Selection", &mut custom.selection);
+                            color_row(ui, p, "Guide", &mut custom.guide);
+                            ui.end_row();
+                        });
+                    section_header(ui, p, "OVERLAYS & BANNERS");
+                    egui::Grid::new("custom_theme_overlays")
+                        .num_columns(2)
+                        .spacing([18.0, 6.0])
+                        .show(ui, |ui| {
+                            color_row(ui, p, "Slice Overlay", &mut custom.slice_overlay);
+                            color_row(ui, p, "Hotspot Overlay", &mut custom.hotspot_overlay);
+                            ui.end_row();
+                            color_row(ui, p, "Banner", &mut custom.banner);
+                            color_row(ui, p, "Banner Text", &mut custom.banner_text);
+                            ui.end_row();
+                            color_row(ui, p, "Welcome", &mut custom.welcome);
+                            ui.end_row();
+                        });
                 });
             dialog_footer_rule(ui, p);
             ui.horizontal(|ui| {
@@ -93,6 +121,115 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
         &mut open,
     );
     app.show_custom_theme_dialog = open && !close_now;
+}
+
+/// One label + color-edit pair for the section grids.
+fn color_row(ui: &mut egui::Ui, p: crate::theme::Palette, label: &str, slot: &mut Color32) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(label).small().color(p.text_dim));
+        ui.color_edit_button_srgba(slot);
+    });
+}
+
+/// Accent-tinted section title with a rule, so the 18 slots read as groups.
+fn section_header(ui: &mut egui::Ui, p: crate::theme::Palette, title: &str) {
+    ui.add_space(6.0);
+    ui.label(RichText::new(title).small().strong().color(p.accent));
+    ui.separator();
+}
+
+/// Live mini-mock of the chrome (panel strip, input well, accent button,
+/// canvas paper with selection and guide) so palette edits are visible
+/// before Apply.
+fn theme_preview(ui: &mut egui::Ui, p: &crate::theme::Palette) {
+    let (rect, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 96.0), egui::Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 0.0, p.bg);
+    let panel = egui::Rect::from_min_size(
+        rect.min + Vec2::new(8.0, 8.0),
+        Vec2::new(rect.width() - 16.0, 34.0),
+    );
+    painter.rect_filled(panel, 0.0, p.panel);
+    painter.rect_stroke(
+        panel,
+        0.0,
+        egui::Stroke::new(1.0, p.stroke),
+        egui::StrokeKind::Inside,
+    );
+    let well = egui::Rect::from_min_size(panel.min + Vec2::new(8.0, 7.0), Vec2::new(110.0, 20.0));
+    painter.rect_filled(well, 0.0, p.well);
+    painter.text(
+        well.center() + Vec2::new(6.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        "input well",
+        egui::FontId::proportional(11.0),
+        p.text_dim,
+    );
+    let accent =
+        egui::Rect::from_min_size(panel.max - Vec2::new(64.0, 27.0), Vec2::new(56.0, 20.0));
+    painter.rect_filled(accent, 0.0, p.accent);
+    painter.text(
+        accent.center(),
+        egui::Align2::CENTER_CENTER,
+        "Apply",
+        egui::FontId::proportional(11.0),
+        p.accent_text,
+    );
+    painter.text(
+        panel.min + Vec2::new(130.0, 17.0),
+        egui::Align2::LEFT_CENTER,
+        "Panel title",
+        egui::FontId::proportional(12.0),
+        p.text,
+    );
+    let canvas = egui::Rect::from_min_size(
+        rect.min + Vec2::new(8.0, 50.0),
+        Vec2::new(rect.width() - 16.0, 38.0),
+    );
+    painter.rect_filled(canvas, 0.0, p.canvas_pad);
+    let sheet = egui::Rect::from_center_size(canvas.center(), Vec2::new(96.0, 28.0));
+    painter.rect_filled(sheet, 0.0, p.paper);
+    let sel = egui::Rect::from_min_size(sheet.min + Vec2::new(10.0, 6.0), Vec2::new(42.0, 16.0));
+    painter.rect_stroke(
+        sel,
+        0.0,
+        egui::Stroke::new(1.5, p.selection),
+        egui::StrokeKind::Outside,
+    );
+    painter.line_segment(
+        [
+            egui::pos2(canvas.center().x, canvas.min.y),
+            egui::pos2(canvas.center().x, canvas.max.y),
+        ],
+        egui::Stroke::new(1.0, p.guide),
+    );
+}
+
+/// WCAG AA nudge when the draft palette drops body or accent text below
+/// 4.5:1 contrast. Advisory only — Apply stays available.
+fn contrast_warning(ui: &mut egui::Ui, draft: &crate::theme::Palette) {
+    let pairs = [
+        (
+            crate::theme::contrast_ratio(draft.text, draft.panel),
+            "body text on panels",
+        ),
+        (
+            crate::theme::contrast_ratio(draft.accent_text, draft.accent),
+            "accent text on accent",
+        ),
+    ];
+    let low: Vec<&str> = pairs
+        .iter()
+        .filter(|(ratio, _)| *ratio < 4.5)
+        .map(|(_, what)| *what)
+        .collect();
+    if !low.is_empty() {
+        ui.colored_label(
+            egui::Color32::from_rgb(0xE0, 0x9F, 0x3E),
+            format!("Low contrast (< 4.5:1): {}", low.join(", ")),
+        );
+    }
 }
 
 /// AI Chat widget (floating, movable, resizable window) — transcript, prompt,

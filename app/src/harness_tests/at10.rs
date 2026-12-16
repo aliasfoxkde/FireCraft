@@ -2122,14 +2122,11 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     let color = harness.app.swatches[0];
-    let hex = crate::colors::hex_of(color);
-    let rect = harness.widget_rect(&hex).unwrap_or_else(|| {
-        panic!(
-            "the first swatch is labelled {hex}; got {:?}",
-            harness.widget_labels()
-        )
+    // The swatches panel is one big clickable grid; click the first cell (top-left).
+    let grid = harness.widget_rect("Swatches").unwrap_or_else(|| {
+        panic!("the swatches panel is labelled; got {:?}", harness.widget_labels())
     });
-    harness.click(W, H, rect.center());
+    harness.click(W, H, grid.min + Vec2::splat(2.0));
     assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
 }
 

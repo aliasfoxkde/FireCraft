@@ -849,6 +849,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     dialogs::saved_commands_dialog(app);
     dialogs::quit_confirm_dialog(app);
     dialogs::custom_theme_dialog(app);
+    dialogs::color_management_dialog(app);
     dialogs::ai_chat_widget(app);
     dialogs::ai_settings_dialog(app);
     // 10. Detached Floating Canvas Windows (Embedded Workspace Windows on WASM)

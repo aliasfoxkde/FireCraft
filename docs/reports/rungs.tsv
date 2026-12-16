@@ -1,0 +1,174 @@
+C0.01	Climbing gear: confirm the toolchain `	open	—	`[HOST:linux]` · **Size:** XS	XS
+C0.02	Fix PR #143's red test and land it `	open	C0.01	`[HOST:linux]` `[MAINTAINER]` (merge) ·	S
+C0.03	Land PR #113 (mask stack) `	open	C0.02	`[HOST:linux]` `[HOST:browser]`	S
+C0.04	Land PR #142 with corrected numbers `	open	C0.03	`[DOCS]` `[MAINTAINER]` · **Size:** XS	XS
+C0.05	Land PR #144 (approved artwork) `	open	C0.02	`[HOST:browser]` `[MAINTAINER]` · **Size:** XS	XS
+C0.06	Salvage `fix/web-ux-round1` `	open	C0.02	`[HOST:linux]` · **Size:** S	S
+C0.07	`xtask reachability --list` `	open	C0.01	`[HOST:linux]` · **Size:** XS	XS
+C0.08	Build the altimeter: `xtask climb` `	open	C0.07	`[HOST:linux]` · **Size:** M	M
+C0.09	Prune stale branches and stray tags `	open	C0.02–C0.05	`[MAINTAINER]` · **Size:** XS	XS
+C0.10	Issue hygiene `	open	C0.02–C0.05	`[MAINTAINER]` · **Size:** S	S
+C0.11	Marketing-site deploy: fix it or switch it off `	open	—	`[MAINTAINER]` (secrets) · **Size:** XS	XS
+C0.12	Run the GitForge `release` job only on tags (#126) `	open	C0.01	`[HOST:linux]` · **Size:** S	S
+C1.01	Point every entry doc at the climb `	open	C0.08		XS
+C1.02	Freeze the superseded plan documents `	open	C1.01		XS
+C1.03	Fix the stale facts `	open	C0.02		S
+C1.04	De-duplicate decision numbers `	x	C0.04		XS
+C1.05	Correct CLAUDE.md's status paragraph `	open	C1.03	`[MAINTAINER]` (CLAUDE.md is protected) ·	XS
+C1.06	Get a verdict on the release scope (decision 0075) `	open	—	`[MAINTAINER]` · **Size:** S	S
+C1.07	Slim TASKS.md to a status board `	open	C1.03		S
+C10.01	Summit readiness review `	open	P0–P9 exit checks	`[DOCS]` · **Size:** S	S
+C10.02	Stamp the version `	open	C10.01	`[HOST:linux]` · **Size:** XS	XS
+C10.03	Release candidate on a disposable tag `	open	C10.02	`[MAINTAINER]` (tag) · **Size:** S	S
+C10.04	Exploratory parity pass `	open	C10.03	`[HOST:browser]` · **Size:** M	M
+C10.05	Publish 1.0.0 `	open	C10.04	`[MAINTAINER]` · **Size:** XS	XS
+C10.06	Deploy the web app from the tag `	open	C10.05, C3.03	`[MAINTAINER]` · **Size:** XS	XS
+C10.07	Certification (RP-08, #34) `	open	C10.06	`[MAINTAINER]` `[DOCS]` · **Size:** S	S
+C2.01	Pin the toolchain `	open	C0.01	`[HOST:linux]` · **Size:** XS	XS
+C2.02	Move `shell/mod.rs` tests out of line `	open	C0.03	`[HOST:linux]` · **Size:** S	S
+C2.03	Move `editor.rs` tests out of line `	open	C2.02	`[HOST:linux]` · **Size:** S	S
+C2.04	Split `run_sel` by command family `	open	C2.02	`[HOST:linux]` · **Size:** M	M
+C2.05	Split `run_shell` the same way `	open	C2.04	`[HOST:linux]` · **Size:** M	M
+C2.06	Split `menus.rs` by top-level menu `	open	C2.02	`[HOST:linux]` · **Size:** M	M
+C2.07	Scope `io`'s unsafe code to the FFI module `	open	C0.01	`[HOST:linux]` · **Size:** XS	XS
+C2.08	Remove phantom crates from the layer table `	open	C0.01	`[HOST:linux]` · **Size:** XS	XS
+C2.09	Record the split in a decision `	open	C2.02–C2.06	`[DOCS]` · **Size:** XS	XS
+C3.01	Serve `version.json` (build provenance) `	open	C0.08	`[HOST:linux]` `[HOST:browser]` · **Size:** S	S
+C3.02	Make missing assets return 404 instead of index.html `	open	C3.01	`[HOST:browser]` · **Size:** XS	XS
+C3.03	CI web deploy job (preview on PR, production on tag) `	open	C3.01, C0.11 (secrets)	`[MAINTAINER]` (secrets) ·	M
+C3.04	Production redeploy from a tag (closes #30 / T18) `	open	C3.03	`[MAINTAINER]` (approves the production	XS
+C3.05	Bridge: reply only to the sender's origin `	open	C0.02	`[HOST:browser]` · **Size:** S	S
+C3.06	Bridge: inbound origin allowlist `	open	C3.05	`[HOST:browser]` · **Size:** S	S
+C3.07	Bridge v1 protocol: version, request IDs, capabilities `	open	C3.06	`[HOST:browser]` · **Size:** M	M
+C3.08	Bridge: payload caps `	open	C3.07	`[HOST:browser]` · **Size:** XS	XS
+C3.09	Document bridge v1 `	open	C3.08	`[DOCS]` · **Size:** S	S
+C3.10	Ship the appinfo icons `	open	C0.05	`[HOST:browser]` · **Size:** XS	XS
+C3.11	Loading screen with progress `	open	C3.01	`[HOST:browser]` · **Size:** S	S
+C3.12	Web app manifest (installable) `	open	C3.02, C3.10	`[HOST:browser]` · **Size:** XS	XS
+C3.13	Service worker: offline launch `	open	C3.12	`[HOST:browser]` · **Size:** S	S
+C3.14	Move autosave from localStorage to IndexedDB `	open	C0.02	`[HOST:browser]` · **Size:** M	M
+C3.15	File System Access API for Open and Save `	open	C3.14	`[HOST:browser]` · **Size:** M	M
+C3.16	OS clipboard image paste and copy `	open	C0.02	`[HOST:browser]` · **Size:** M	M
+C3.17	Cross-browser smoke `	open	C3.03	`[HOST:browser]` · **Size:** S	S
+C3.18	Drag a file onto the tab strip to open it `	open	C3.15	`[HOST:browser]` · **Size:** XS	XS
+C4.01	Pin the PNG bit-depth encoding in `EXPv` `	open	C0.01	`[EVIDENCE]` `[DOCS]` · **Size:** S	S
+C4.02	Extract the palette quantizer into `io::palette` `	open	C2.01	`[HOST:linux]` · **Size:** S	S
+C4.03	PNG8 encoder (indexed + tRNS) `	open	C4.02	`[HOST:linux]` · **Size:** M	M
+C4.04	PNG24 encoder `	open	C4.03	`[HOST:linux]` · **Size:** XS	XS
+C4.05	Map `EXPv` to the PNG depth `	open	C4.01, C4.04	`[HOST:linux]` · **Size:** S	S
+C4.06	The Optimize panel offers PNG8, PNG24 and PNG32 `	open	C4.05, C2.05	`[HOST:browser]` · **Size:** S	S
+C4.07	Adam7 interlaced PNG `	open	C4.03	`[HOST:linux]` · **Size:** M	M
+C4.08	Selective JPEG quality `	open	C0.01	`[EVIDENCE]` `[HOST:linux]` · **Size:** M	M
+C4.09	Export at scale (@1x/@2x/@3x) `	open	C4.05	`[HOST:linux]` `[HOST:browser]` · **Size:** M	M
+C4.10	Saved export presets `	open	C4.06	`[HOST:browser]` · **Size:** S	S
+C4.11	Export Area tool `	open	C4.06	`[HOST:browser]` · **Size:** M	M
+C4.12	Lossy WebP on web, or a recorded refusal `	open	C0.01	`[DOCS]`/`[HOST:linux]` · **Size:** S	S
+C4.13	AVIF decode (#95) `	open	C0.01	`[HOST:linux]` · **Size:** M	M
+C4.14	PDF export: decision and first slice `	open	C0.01	`[HOST:linux]` · **Size:** M	M
+C4.15	PDF export: bitmaps, text, gradients, pages `	open	C4.14	`[HOST:linux]` · **Size:** M	M
+C4.16	HTML Setup dialog `	open	C0.01	`[EVIDENCE]` `[HOST:browser]` · **Size:** M	M
+C4.17	Update HTML `	open	C4.16	`[EVIDENCE]` `[HOST:linux]` · **Size:** M	M
+C4.18	Table-free HTML/CSS export mode `	open	C4.16	`[HOST:linux]` · **Size:** M	M
+C4.19	Batch Process wizard (GUI) `	open	C4.10	`[HOST:browser]` · **Size:** M	M
+C4.20	Animated GIF document loop count `	open	C0.01	`[HOST:browser]` · **Size:** S	S
+C5.00	Script-only allowlist for the reachability gate `	open	C0.07	`[HOST:linux]` · **Size:** S	S
+C5.01	Text character and font markup (#136, 4) `	open	C0.02	`[HOST:browser]` · **Size:** M	M
+C5.02	Button text replace (#136, 2) `	open	C5.03	`[HOST:browser]` · **Size:** S	S
+C5.03	Button symbol options (#137, 5) `	open	C2.04	`[HOST:browser]` · **Size:** M	M
+C5.04	Animated symbol instance properties (#137, 6) `	open	C2.04	`[HOST:browser]` · **Size:** M	M
+C5.05	Symbol library operations (#137, 3) `	open	C2.04	`[HOST:browser]` · **Size:** S	S
+C5.06	Symbol custom data and params (#137, 2) `	open	C5.00	`[EVIDENCE]` · **Size:** S	S
+C5.07	Filter selection and rename (#138, 4) `	open	C2.04	`[HOST:browser]` · **Size:** S	S
+C5.08	Convolve and motion blur on the selection (#138, 2) `	open	C2.04	`[HOST:browser]` · **Size:** S	S
+C5.09	Master pages (#139, 3) `	open	C2.04	`[HOST:browser]` · **Size:** M	M
+C5.10	Delete all in document (#139, 1) `	open	C2.05	`[EVIDENCE]` · **Size:** XS	XS
+C5.11	Mask commands (#140, 4) `	open		`[HOST:browser]` · **Size:** S	S
+C5.12	Pixel mask (#140, 2) `	open	C5.11	`[HOST:browser]` · **Size:** S	S
+C5.13	Shared layers (#140, 3) `	open	C5.09	`[HOST:browser]` · **Size:** M	M
+C5.14	Object resize and Group as Mask (#140, 2) `	open	C5.11	`[HOST:browser]` · **Size:** S	S
+C5.15	Path crop, warp and pattern fill (#140, 3) `	open	C2.04	`[HOST:browser]` · **Size:** M	M
+C5.16	Redefine a style (#140, 1) `	open	C2.04	`[HOST:browser]` · **Size:** XS	XS
+C5.17	Auto Shape rectangle (#141, 2) `	open	C2.04	`[HOST:browser]` · **Size:** S	S
+C5.18	Rectangle primitive properties (#141, 2) `	open	C5.17	`[HOST:browser]` · **Size:** XS	XS
+C5.19	Hotspot and slice editing (#141, 5) `	open	C2.04	`[HOST:browser]` · **Size:** M	M
+C5.20	Paste between channels (#141, 1) `	open	C5.00	`[EVIDENCE]` · **Size:** XS	XS
+C5.21	Close out P5 `	open	C5.01–C5.20	`[DOCS]` `[MAINTAINER]` (closing issues) ·	XS
+C6.01	Path Scrubber tools (additive/subtractive) `	open	—	`[HOST:browser]` · **Size:** M	M
+C6.02	Crop Selected Bitmap `	open	—	`[HOST:linux]` · **Size:** S	S
+C6.03	Path panel `	open	—	`[HOST:browser]` · **Size:** M	M
+C6.04	Image Editing panel `	open	—	`[HOST:browser]` · **Size:** S	S
+C6.05	Special Characters panel `	open	—	`[HOST:browser]` · **Size:** S	S
+C6.06	Info panel pixel statistics `	open	—	`[HOST:browser]` · **Size:** S	S
+C6.07	Editable CSS Properties panel `	open	C4.16	`[HOST:browser]` · **Size:** M	M
+C6.08	Common Library: FireCraft-original symbols `	open	—	`[HOST:browser]` `[DOCS]` · **Size:** M	M
+C6.09	CS6 tab-group dock as the default (#27 part) `	open	C2.09	`[HOST:browser]` · **Size:** L	L
+C6.10	Main toolbar contents (#27) `	open	C6.09	`[HOST:browser]` · **Size:** S	S
+C6.11	Properties panel in the bottom dock `	open	C6.09	`[HOST:browser]` · **Size:** S	S
+C6.12	Inspector remainder (#88) `	open	—	`[EVIDENCE]` `[HOST:browser]` · **Size:** M	M
+C6.13	Open Recent `	open	—	`[HOST:browser]` · **Size:** S	S
+C6.14	Templates (New from Template / Save as Template) `	open	C6.13	`[HOST:browser]` · **Size:** S	S
+C6.15	Keyboard shortcut editor (#92) `	open	C2.06	`[HOST:browser]` · **Size:** L	L
+C6.16	Alternative keymap sets (#92) `	open	C6.15	`[EVIDENCE]` · **Size:** M	M
+C6.17	Manage Saved Commands `	open	—	`[HOST:browser]` · **Size:** S	S
+C6.18	Preferences dialog: CS6 tabs `	open	—	`[HOST:browser]` · **Size:** M	M
+C6.19	Edit Guides dialog + Snap To Pixel `	open	—	`[HOST:browser]` · **Size:** S	S
+C6.20	Selection history (Previous/Next Selection) `	open	—	`[HOST:linux]` · **Size:** S	S
+C6.21	Paste Attributes and Copy as Vectors / Copy HTML Code `	open	—	`[HOST:browser]` · **Size:** M	M
+C6.22	Swap Symbol `	open	C5.05	`[HOST:browser]` · **Size:** S	S
+C6.23	Pop-up menu editor (#93 part) `	open	C4.16	`[EVIDENCE]` `[HOST:browser]` · **Size:** L	L
+C6.24	Slice behaviours (#93) `	open	C6.23	`[HOST:browser]` · **Size:** M	M
+C6.25	Spell check `	open	—	`[HOST:linux]` · **Size:** M	M
+C6.26	Text: custom size dialog + vertical alignment `	open	—	`[EVIDENCE]` · **Size:** S	S
+C6.27	Print and Page Setup `	open	—	`[HOST:browser]` · **Size:** S	S
+C6.28	Preview browser selection `	open	—	`[HOST:linux]` · **Size:** XS	XS
+C6.29	Animation and mask residuals (#24, #114) `	open	C5.04, C5.11, C5.14	`[HOST:browser]` `[MAINTAINER]`	S
+C6.30	Out-of-scope decision for the remaining refusals `	open	C6.13–C6.28	`[DOCS]` · **Size:** XS	XS
+C7.01	Light theme and "follow system" `	open	C2.09	`[HOST:browser]` · **Size:** M	M
+C7.02	Screen-reader support (AccessKit) `	open	C2.09	`[HOST:browser]` · **Size:** L	L
+C7.03	Keyboard-only operation `	open	C7.02	`[HOST:browser]` · **Size:** M	M
+C7.04	Coalesce rapid edits into one undo step `	open	—	`[HOST:linux]` · **Size:** S	S
+C7.05	Translatable UI strings `	open	C2.06	`[HOST:linux]` · **Size:** L	L
+C7.06	Colour management (ICC) `	open	C0.01	`[HOST:linux]` · **Size:** L	L
+C7.07	OpenType shaping and variable fonts `	open	C0.01	`[HOST:linux]` · **Size:** L	L
+C7.08	Web fonts in the browser build `	open	C7.07	`[HOST:browser]` · **Size:** S	S
+C7.09	Touch and trackpad gestures `	open	—	`[HOST:browser]` · **Size:** M	M
+C7.10	Design-token export `	open	C4.16	`[HOST:linux]` · **Size:** S	S
+C7.11	Document the scripting API `	open	C5.21	`[DOCS]` `[HOST:linux]` · **Size:** M	M
+C7.12	WebOS host file service (bridge v1 extension) `	open	C3.09	`[HOST:browser]` · **Size:** M	M
+C7.13	GPU renderer: research decision `	open	C8.07	`[DOCS]` · **Size:** S	S
+C7.14	SVG fidelity floor `	open	C0.01	`[HOST:linux]` · **Size:** S	S
+C7.15	PDF and AI import (Illustrator ≥ 9 is PDF-based) `	open	C4.15	`[HOST:linux]` · **Size:** L	L
+C7.16	Cloud-free collaboration groundwork: document diff `	open	C7.04	`[DOCS]` · **Size:** S	S
+C8.01	Re-measure coverage on the pinned toolchain `	open	C2.01, C0.04	`[HOST:linux]` · **Size:** XS	XS
+C8.02	Per-crate coverage floors `	open	C8.01	`[HOST:linux]` · **Size:** S	S
+C8.05	Pixel panel snapshots in CI (decision 0087) `	open	C2.01	`[HOST:linux]` · **Size:** M	M
+C8.06	Dependency audit in the gate `	open	C0.01	`[HOST:linux]` · **Size:** S	S
+C8.07	Perf scenario: large document `	open	C0.01	`[HOST:linux]` · **Size:** S	S
+C8.08	Wasm size: measure where the bytes go `	open	C0.01	`[HOST:linux]` `[DOCS]` · **Size:** S	S
+C8.10	Web load-time budget `	open	C3.11, C3.17	`[HOST:browser]` · **Size:** S	S
+C8.11	Fuzz anchors for every decoder `	open	C0.01	`[HOST:linux]` · **Size:** S	S
+C8.12	Run `panic-hunt` to zero `	open	C0.01	`[HOST:linux]` · **Size:** S–M	S
+C8.13	Clippy lint parity across crates `	open	C2.07	`[HOST:linux]` · **Size:** S	S
+C8.14	Quality-phase summary `	open	C8.01–C8.13	`[DOCS]` · **Size:** XS	XS
+C9.01	Bring ARTIFACT-MATRIX up to date `	open	—	`[DOCS]` · **Size:** XS	XS
+C9.02	Disposable-tag release rehearsal (#99, #33) `	open	C0.12	`[HOST:linux]` `[MAINTAINER]` (pushes a tag) ·	S
+C9.03	Release permissions: draft, then publish (#110) `	open	C9.02	`[HOST:linux]` · **Size:** S	S
+C9.04	Attested build provenance `	open	C9.03, C1.06	`[HOST:linux]` · **Size:** S	S
+C9.05	Checksums naming and the SHA-256 list (#71) `	open	C9.02	`[HOST:linux]` · **Size:** XS	XS
+C9.06	SBOM completeness (#32) `	open	C8.06	`[HOST:linux]` · **Size:** S	S
+C9.07	DEB verified on Debian 12 and Ubuntu 24.04 (#38/#39/#45) `	open	C9.02	`[HOST:linux]` · **Size:** S	S
+C9.08	Linux tar.gz and CLI smoke (#69) `	open	C9.07	`[HOST:linux]` · **Size:** XS	XS
+C9.09	AppImage in CI (#49–#51) `	open	C9.02, C1.06	`[HOST:linux]` · **Size:** M	M
+C9.10	Linux compatibility table (#57) `	open	C9.07–C9.09	`[DOCS]` · **Size:** XS	XS
+C9.11	Windows MSVC zip on `windows-latest` (#96, #3) `	open	C9.02, C1.06	`[HOST:gha-win]` · **Size:** M	M
+C9.12	Windows zip smoke `	open	C9.11	`[HOST:gha-win]` · **Size:** S	S
+C9.13	Inno Setup installer, plus install, upgrade and uninstall smoke (#58–#60) `	open	C9.12	`[HOST:gha-win]` · **Size:** M	M
+C9.14	macOS universal app and DMG on `macos-14` (#62–#64) `	open	C9.02, C1.06	`[HOST:gha-mac]` · **Size:** M	M
+C9.15	macOS smoke `	open	C9.14	`[HOST:gha-mac]` · **Size:** S	S
+C9.16	Web bundle smoke from the release asset `	open	C3.17	`[HOST:browser]` · **Size:** XS	XS
+C9.17	Code signing `	open	C9.13, C9.15	`[MAINTAINER]` (identities and	M
+C9.18	Source archive builds clean (#70) `	open	C9.02	`[HOST:linux]` · **Size:** XS	XS
+C9.19	Flatpak (#52/#53) — scope-dependent `	open	C1.06	`[HOST:linux]` · **Size:** M	M
+C9.20	ARM assessments (#55, #61) `	open	C1.06	`[DOCS]` · **Size:** S	S
+C9.21	Android and RPM stay deferred (#65/#66, #54) `	open	C1.06	`[DOCS]` · **Size:** XS	XS
+C9.22	Release certification checklist (RP-07) `	open	C9.04–C9.21	`[DOCS]` · **Size:** S	S

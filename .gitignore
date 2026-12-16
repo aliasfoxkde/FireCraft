@@ -226,3 +226,4 @@ config.local.toml
 /checks/**/screenshot.png
 *.session.jsonl
 agent-session.jsonl
+CLAUDE.md

@@ -1791,11 +1791,13 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                                 .width(180.0)
                                 .selected_text(app.prefs_draft_theme.label())
                                 .show_ui(ui, |ui| {
+                                    // Custom is not a picker option: it is
+                                    // reached by applying a tweaked palette in
+                                    // the Customize Theme dialog.
                                     for mode in [
                                         crate::theme::ThemeMode::Dark,
                                         crate::theme::ThemeMode::Light,
                                         crate::theme::ThemeMode::System,
-                                        crate::theme::ThemeMode::Custom,
                                     ] {
                                         if ui
                                             .selectable_label(

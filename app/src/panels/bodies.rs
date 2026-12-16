@@ -1076,6 +1076,7 @@ pub(super) fn swatches_panel(ui: &mut Ui, app: &mut FireCraft) {
         Vec2::new(cols as f32 * cell, rows as f32 * cell),
         Sense::click(),
     );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Swatches"));
     let painter = ui.painter();
     for (index, &color) in swatches.iter().enumerate() {
         let x = index % cols;
@@ -1477,7 +1478,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         ui,
                         "transform_cmds",
                         "TRANSFORM COMMANDS",
-                        false,
+                        true,
                         &mut |ui| {
                             ui.horizontal_wrapped(|ui| {
                                 if ui.small_button("Rotate 90° CW").clicked() {

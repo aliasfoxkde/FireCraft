@@ -23,6 +23,7 @@ mod jobs;
 mod layout;
 mod mcp;
 mod menus;
+mod ocio;
 mod page;
 mod panels;
 mod persistence;
