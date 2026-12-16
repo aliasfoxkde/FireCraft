@@ -634,18 +634,28 @@ fn run_bitmap_filter_pushes_undo_on_bitmap() {
     ));
     app.select_single(Some(idx));
     app.run_bitmap_filter(Tool::Blur);
-    let blurred = match &app.doc().page().layers[0].objects[idx].kind {
+    // Bitmap filters are now non-destructive live effects: they appear in the filter
+    // list, can be toggled/removed, and are reversible via undo.
+    let obj = &app.doc().page().layers[0].objects[idx];
+    assert!(
+        obj.effects
+            .iter()
+            .any(|e| matches!(e, LiveEffect::GaussianBlur { .. })),
+        "Blur filter should add a GaussianBlur live effect"
+    );
+    // Pixels are unchanged (non-destructive).
+    let unchanged = match &obj.kind {
         Shape::Bitmap { pixels, .. } => pixels.to_vec(),
         _ => panic!("expected bitmap"),
     };
-    assert_ne!(blurred, pixels);
+    assert_eq!(unchanged, pixels);
 
     app.undo_action();
-    let restored = match &app.doc().page().layers[0].objects[idx].kind {
-        Shape::Bitmap { pixels, .. } => pixels.to_vec(),
-        _ => panic!("expected bitmap"),
-    };
-    assert_eq!(restored, pixels);
+    let obj_after = &app.doc().page().layers[0].objects[idx];
+    assert!(
+        obj_after.effects.is_empty(),
+        "Undo should remove the live effect"
+    );
 }
 
 #[test]

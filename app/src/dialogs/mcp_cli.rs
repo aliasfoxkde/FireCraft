@@ -24,7 +24,7 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
     let mut active_tab: usize = app.ctx.data(|d| d.get_temp(tab_id).unwrap_or(0));
     let mut tool_filter: String = app.ctx.data(|d| d.get_temp(filter_id).unwrap_or_default());
 
-    egui::Window::new("MCP Console & Integration Reference")
+    let response = egui::Window::new("MCP Console & Integration Reference")
         .open(&mut open)
         .order(egui::Order::Foreground)
         .collapsible(false)
@@ -517,5 +517,11 @@ pub fn mcp_cli_dialog(app: &mut FireCraft) {
         d.insert_temp(tab_id, active_tab);
         d.insert_temp(filter_id, tool_filter);
     });
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "mcp_dialog_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.show_mcp_dialog = open && !close_now;
 }

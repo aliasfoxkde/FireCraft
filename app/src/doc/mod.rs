@@ -559,7 +559,15 @@ impl Obj {
             }
             Shape::Text { at, size, .. } => {
                 *at = Vec2::new(lo.x, hi.y);
-                *size = (new_size.y / 1.2).clamp(6.0, 240.0);
+                // Scale the font by the axis that changed most, so horizontal
+                // handle drags scale the text too (not just vertical ones).
+                if let Some((old_lo, old_hi)) = prev_bounds {
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    let scale = (new_size.x / old_size.x).max(new_size.y / old_size.y);
+                    *size = (*size * scale).clamp(6.0, 240.0);
+                } else {
+                    *size = (new_size.y / 1.2).clamp(6.0, 240.0);
+                }
             }
             Shape::Bitmap {
                 at,

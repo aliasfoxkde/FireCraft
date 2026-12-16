@@ -11,7 +11,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
     let mut open = app.show_commands_dialog;
     let mut close_now = false;
     let p = app.palette;
-    egui::Window::new("Manage Saved Commands")
+    let response = egui::Window::new("Manage Saved Commands")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -76,6 +76,12 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
                 });
             });
         });
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "saved_commands_dialog_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.show_commands_dialog = open && !close_now;
 }
 
@@ -106,7 +112,7 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
     let mut open = app.show_command_palette;
     let mut close_now = false;
     let screen = app.ctx.content_rect();
-    egui::Window::new("Command Palette")
+    let response = egui::Window::new("Command Palette")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -459,10 +465,10 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                     }
                     PaletteAction::AddFilter(fkey) => match fkey {
                         "drop_shadow" => app.add_live_effect(crate::doc::LiveEffect::DropShadow {
-                            distance: 6.0,
+                            distance: 5.0,
                             angle_deg: 45.0,
-                            blur: 8.0,
-                            color: Color32::from_black_alpha(128),
+                            blur: 5.0,
+                            color: Color32::from_black_alpha(150),
                             enabled: true,
                         }),
                         "inner_shadow" => {
@@ -569,6 +575,12 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                 });
             });
         });
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "command_palette_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     if app.ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         close_now = true;
     }

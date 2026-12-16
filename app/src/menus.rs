@@ -593,7 +593,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         .ctx()
         .data(|d| d.get_temp::<bool>(bridge_id).unwrap_or(false));
     if show_bridge {
-        egui::Window::new("Application Bridge")
+        let response = egui::Window::new("Application Bridge")
             .open(&mut show_bridge)
             .collapsible(false)
             .resizable(false)
@@ -604,6 +604,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                      libraries across the supported apps and integrations.",
                 );
             });
+        crate::dialogs::popup_outside_click_closes(
+            &app.ctx,
+            "app_bridge_popup",
+            response.unwrap().response.rect,
+            &mut show_bridge,
+        );
         ui.ctx().data_mut(|d| d.insert_temp(bridge_id, show_bridge));
     }
     let snap_id = egui::Id::unique("app_snap_settings_popup");
@@ -611,7 +617,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
         .ctx()
         .data(|d| d.get_temp::<bool>(snap_id).unwrap_or(false));
     if show_snap {
-        egui::Window::new("Snap Settings")
+        let response = egui::Window::new("Snap Settings")
             .open(&mut show_snap)
             .collapsible(false)
             .resizable(false)
@@ -650,6 +656,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     );
                 });
             });
+        crate::dialogs::popup_outside_click_closes(
+            &app.ctx,
+            "app_snap_settings_popup",
+            response.unwrap().response.rect,
+            &mut show_snap,
+        );
         ui.ctx().data_mut(|d| d.insert_temp(snap_id, show_snap));
     }
     if app.show_file_info {
@@ -705,7 +717,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 },
             ),
         ];
-        egui::Window::new("File Info")
+        let response = egui::Window::new("File Info")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -726,6 +738,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     close_requested = true;
                 }
             });
+        crate::dialogs::popup_outside_click_closes(
+            &app.ctx,
+            "file_info_popup",
+            response.unwrap().response.rect,
+            &mut open,
+        );
         if close_requested {
             open = false;
         }
@@ -746,7 +764,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             .data(|d| d.get_temp::<String>(cat_id))
             .unwrap_or_else(|| "Bug".to_string());
         let ctx_clone = app.ctx.clone();
-        egui::Window::new("Support Ticket Manager")
+        let response = egui::Window::new("Support Ticket Manager")
             .open(&mut show_ticket)
             .collapsible(false)
             .resizable(true)
@@ -1031,13 +1049,19 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 }
             });
+        crate::dialogs::popup_outside_click_closes(
+            &app.ctx,
+            "support_ticket_popup",
+            response.unwrap().response.rect,
+            &mut show_ticket,
+        );
         app.show_support_ticket_dialog = show_ticket;
     }
     if app.show_save_workspace_dialog {
         let mut open = app.show_save_workspace_dialog;
         let mut close_now = false;
         let ctx = app.ctx.clone();
-        egui::Window::new("Save Workspace Layout")
+        let response = egui::Window::new("Save Workspace Layout")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -1061,6 +1085,12 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                     }
                 });
             });
+        crate::dialogs::popup_outside_click_closes(
+            &app.ctx,
+            "save_workspace_popup",
+            response.unwrap().response.rect,
+            &mut open,
+        );
         app.show_save_workspace_dialog = open && !close_now;
     }
     let mut menu_anchors: [Pos2; 10] = [Pos2::ZERO; 10];
