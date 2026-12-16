@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.4**.
+Current version: **0.4.5**.
 
 ## 0.3.0
 
@@ -1328,11 +1328,11 @@ Current version: **0.4.4**.
 ### Chores
 
 - regenerate icon survey, scripts report, fuzz lockfile (8379cdd8)
-
-## Unreleased
+## 0.4.5
 
 ### Features
 
+- integrate hill-climb branch onto main (editor consolidation, AT-10 harness, release checks) (#260) (43553693)
 - **css**: show CSS3 rules for every selected object (74e85ca1)
 - **grid**: configurable subdivisions and the palette's grid colour (eb67cc30)
 - **formats**: version the embedded document and refuse a newer schema (7486fb94)
@@ -1568,3 +1568,5 @@ Current version: **0.4.4**.
 - The last eight verbs reach their named surfaces #150 (23f872e)
 - brand: use the approved flame artwork consistently (#144) (ad3fc65)
 - brand: retire the fox motif from the published artwork (#132) (96444dc)
+
+## Unreleased
