@@ -190,6 +190,27 @@ as cell *i* of every layer. A migration must pick one representation
 (the crate's) and drop the mirror; until then, any code that reads
 `Page.layers` and `Page.states[i].layers` can disagree.
 
+Fourth slice: the object union.
+
+| `doc::ObjectData` | `app::doc::Shape` | Classification |
+|---|---|---|
+| `Path(PathObject)` | `Path` | convertible; the payloads differ |
+| `Text(TextObject)` | `Text` | convertible |
+| `Group(GroupObject)` | `Group` | convertible |
+| `Image(ImageObject)` | `Bitmap` | convertible; the crate references `mkBT` tiles |
+| `Slice(SliceObject)` | `Slice` | convertible |
+| `SymbolInstance(SymbolInstanceObject)` | `SymbolInstance` | convertible |
+| - | `Rect`, `Ellipse`, `Line`, `Polygon` | convertible: the crate has one `Path` variant "with optional primitive source", so primitives become a path plus `PrimitiveSource` |
+| - | `Gradient` | convertible: a gradient is a paint (fill) on a crate object, not an object kind |
+
+`Obj`'s shared attributes (`fill`, `stroke`, `width`, `opacity`,
+`blend_mode`, `name`, `visible`, `locked`, `effects`, `smart_shape`,
+`text_style`) have no single counterpart field: the crate distributes
+them across each variant's payload and the paint types, while the app
+keeps them uniform on the wrapper. That is a converter's job, not a
+schema gap - but it means every variant needs its own attribute mapping,
+not one generic one.
+
 ### 6.2 Format strategy
 
 Maintain at least two adapters until the migration is proven:
