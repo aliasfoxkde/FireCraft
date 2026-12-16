@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **css**: show CSS3 rules for every selected object (e2d5f9f6)
 - **formats**: version the embedded document and refuse a newer schema (2fa15a1b)
 - **grid**: honour the grid colour and add subdivisions (af271bad)
 - **canvas**: drag guides out of the rulers, move and delete them (9d947be6)
@@ -1464,6 +1465,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **parity**: record the app's grouped dock structure (48e32bf7)
+- regenerate the changelog at the head (df5a0e87)
 - **plan**: reorder the migration after attempting it (e120f58a)
 - **plan**: mark styles and export settings as unconverted (89bd32c0)
 - **plan**: write the document-model migration path (8ca34b35)
