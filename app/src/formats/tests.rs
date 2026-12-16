@@ -969,3 +969,15 @@ fn svg_import_parses_compound_paths_transforms_and_nameless_svg_bytes() {
     }
     assert!(matches!(objs[1].kind, Shape::Text { .. }));
 }
+
+#[test]
+fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
+    let doc = golden_doc();
+    assert!(!doc.pages.is_empty(), "the fixture has pages");
+    let core = super::fw_adapter::to_core_document(&doc);
+    assert_eq!(core.pages.len(), doc.pages.len());
+    assert!(
+        core.shared_layers.layers.is_empty(),
+        "the app has no shared layers, so the export must not write any"
+    );
+}
