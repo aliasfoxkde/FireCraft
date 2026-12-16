@@ -773,9 +773,9 @@ fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
         let rect = ui.max_rect();
         let painter = ui.painter().clone();
         draw_checkerboard(&painter, rect);
-        draw_grid(&painter, rect, Vec2::ZERO, 1.0, 20.0, Color32::GRAY);
+        draw_grid(&painter, rect, Vec2::ZERO, 1.0, 20.0, 4, Color32::GRAY);
         // A sub-8px screen grid is intentionally suppressed.
-        draw_grid(&painter, rect, Vec2::ZERO, 0.1, 20.0, Color32::GRAY);
+        draw_grid(&painter, rect, Vec2::ZERO, 0.1, 20.0, 4, Color32::GRAY);
         draw_guides(&painter, rect, Vec2::ZERO, 1.0, &app);
         draw_rulers(
             &painter,

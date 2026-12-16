@@ -4621,6 +4621,7 @@ impl FireCraft {
     pub fn open_preferences_dialog(&mut self) {
         self.dialogs.prefs_draft_theme = self.host.theme_mode;
         self.dialogs.prefs_draft_grid = self.canvas.grid_size;
+        self.dialogs.prefs_draft_grid_subdiv = self.canvas.grid_subdivisions;
         self.dialogs.prefs_draft_snap_grid = self.canvas.snap_to_grid;
         self.dialogs.prefs_draft_snap_guides = self.canvas.snap_to_guides;
         self.dialogs.prefs_draft_snap_objects = self.canvas.snap_to_objects;

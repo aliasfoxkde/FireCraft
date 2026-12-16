@@ -162,6 +162,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 origin,
                 zoom,
                 app.canvas.grid_size,
+                app.canvas.grid_subdivisions,
                 app.host.palette.stroke,
             );
         }

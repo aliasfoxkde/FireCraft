@@ -9,25 +9,68 @@ pub(super) fn draw_grid(
     origin: Vec2,
     zoom: f32,
     step: f32,
-    _stroke: Color32,
+    subdivisions: u32,
+    stroke: Color32,
 ) {
     let mut screen_step = step.max(4.0) * zoom.max(0.01);
     while screen_step < 10.0 {
         screen_step *= 2.0;
     }
-    let first_x = ((rect.left() - origin.x) / screen_step).floor() as i64;
-    let last_x = ((rect.right() - origin.x) / screen_step).ceil() as i64;
-    let first_y = ((rect.top() - origin.y) / screen_step).floor() as i64;
-    let last_y = ((rect.bottom() - origin.y) / screen_step).ceil() as i64;
-    let line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 68));
-    for i in first_x..=last_x {
-        let x = origin.x + i as f32 * screen_step;
-        painter.vline(x, rect.top()..=rect.bottom(), line);
+    let subdivisions = subdivisions.max(1);
+    let minor_step = screen_step / subdivisions as f32;
+    let major = Stroke::new(1.0, stroke.gamma_multiply(0.8));
+    let minor = Stroke::new(1.0, stroke.gamma_multiply(0.25));
+    for (x, is_major) in grid_lines(
+        rect.left(),
+        rect.right(),
+        origin.x,
+        minor_step,
+        subdivisions,
+    ) {
+        painter.vline(
+            x,
+            rect.top()..=rect.bottom(),
+            if is_major { major } else { minor },
+        );
     }
-    for i in first_y..=last_y {
-        let y = origin.y + i as f32 * screen_step;
-        painter.hline(rect.left()..=rect.right(), y, line);
+    for (y, is_major) in grid_lines(
+        rect.top(),
+        rect.bottom(),
+        origin.y,
+        minor_step,
+        subdivisions,
+    ) {
+        painter.hline(
+            rect.left()..=rect.right(),
+            y,
+            if is_major { major } else { minor },
+        );
     }
+}
+
+/// The grid lines crossing `[min, max]` on one axis: their screen position and
+/// whether the line is a cell boundary (every `subdivisions`-th line).
+fn grid_lines(
+    min: f32,
+    max: f32,
+    origin: f32,
+    minor_step: f32,
+    subdivisions: u32,
+) -> Vec<(f32, bool)> {
+    if !minor_step.is_finite() || minor_step <= 0.0 {
+        return Vec::new();
+    }
+    let subdivisions = i64::from(subdivisions.max(1));
+    let first = ((min - origin) / minor_step).floor() as i64;
+    let last = ((max - origin) / minor_step).ceil() as i64;
+    (first..=last)
+        .map(|i| {
+            (
+                origin + i as f32 * minor_step,
+                i.rem_euclid(subdivisions) == 0,
+            )
+        })
+        .collect()
 }
 
 pub(super) fn draw_guides(painter: &Painter, rect: Rect, origin: Vec2, zoom: f32, app: &FireCraft) {
@@ -187,4 +230,36 @@ pub(super) fn draw_rulers(
         FontId::proportional(8.5),
         palette.accent,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grid_lines_marks_every_subdivided_boundary_as_major() {
+        let lines = grid_lines(0.0, 20.0, 0.0, 5.0, 4);
+        let xs: Vec<f32> = lines.iter().map(|(x, _)| *x).collect();
+        assert_eq!(xs, vec![0.0, 5.0, 10.0, 15.0, 20.0]);
+        let majors: Vec<bool> = lines.iter().map(|(_, major)| *major).collect();
+        assert_eq!(majors, vec![true, false, false, false, true]);
+    }
+
+    #[test]
+    fn grid_lines_follow_the_origin_offset() {
+        // Origin 3 with a 5 px minor step: lines at 3 + 5i, so 8, 13, 18, 23.
+        let lines = grid_lines(10.0, 21.0, 3.0, 5.0, 2);
+        let xs: Vec<f32> = lines.iter().map(|(x, _)| *x).collect();
+        assert_eq!(xs, vec![8.0, 13.0, 18.0, 23.0]);
+        // The range covers the line before and after the visible span so that
+        // clipping never loses one; i = -1 is a minor line, i = 0 a boundary.
+        let majors: Vec<bool> = lines.iter().map(|(_, major)| *major).collect();
+        assert_eq!(majors, vec![false, true, false, true]);
+    }
+
+    #[test]
+    fn grid_lines_is_empty_for_a_degenerate_step() {
+        assert!(grid_lines(0.0, 10.0, 0.0, 0.0, 4).is_empty());
+        assert!(grid_lines(0.0, 10.0, 0.0, f32::NAN, 4).is_empty());
+    }
 }

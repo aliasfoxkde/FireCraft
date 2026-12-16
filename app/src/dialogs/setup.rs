@@ -778,6 +778,13 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                             .suffix(" px"),
                     );
                     ui.end_row();
+                    ui.label("Grid Subdivisions:");
+                    ui.add(
+                        egui::DragValue::new(&mut app.dialogs.prefs_draft_grid_subdiv)
+                            .speed(1.0)
+                            .range(1..=16),
+                    );
+                    ui.end_row();
                 });
             ui.add_space(6.0);
             ui.checkbox(&mut app.dialogs.prefs_draft_snap_grid, "Snap to Grid");
@@ -803,6 +810,8 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     if primary_button(ui, p, "OK") {
                         app.set_theme(app.dialogs.prefs_draft_theme);
                         app.canvas.grid_size = app.dialogs.prefs_draft_grid.clamp(4.0, 256.0);
+                        app.canvas.grid_subdivisions =
+                            app.dialogs.prefs_draft_grid_subdiv.clamp(1, 16);
                         app.canvas.snap_to_grid = app.dialogs.prefs_draft_snap_grid;
                         app.canvas.snap_to_guides = app.dialogs.prefs_draft_snap_guides;
                         app.canvas.snap_to_objects = app.dialogs.prefs_draft_snap_objects;

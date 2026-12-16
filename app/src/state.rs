@@ -433,6 +433,8 @@ pub struct CanvasView {
     /// The guide being dragged out of a ruler or moved on the canvas, if any.
     pub guide_drag: Option<crate::app::GuideDrag>,
     pub grid_size: f32,
+    /// Minor lines drawn between two grid cells (the CS6 "subdivisions").
+    pub grid_subdivisions: u32,
 }
 
 impl CanvasView {
@@ -465,6 +467,7 @@ impl CanvasView {
             last_viewport_size: None,
             guide_drag: None,
             grid_size: 20.0,
+            grid_subdivisions: 4,
         }
     }
 }
@@ -529,6 +532,7 @@ pub struct DialogState {
     pub show_preferences_dialog: bool,
     pub prefs_draft_theme: crate::theme::ThemeMode,
     pub prefs_draft_grid: f32,
+    pub prefs_draft_grid_subdiv: u32,
     pub prefs_draft_snap_grid: bool,
     pub prefs_draft_snap_guides: bool,
     pub prefs_draft_snap_objects: bool,
@@ -575,6 +579,7 @@ impl DialogState {
             show_preferences_dialog: false,
             prefs_draft_theme: crate::theme::ThemeMode::Dark,
             prefs_draft_grid: 20.0,
+            prefs_draft_grid_subdiv: 4,
             prefs_draft_snap_grid: true,
             prefs_draft_snap_guides: true,
             prefs_draft_snap_objects: true,
