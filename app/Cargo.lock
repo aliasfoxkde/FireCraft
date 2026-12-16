@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "color"
-version = "0.4.4"
+version = "0.4.5"
 
 [[package]]
 name = "color_quant"
@@ -660,7 +660,7 @@ checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
 name = "compose"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "color 0.4.4",
  "doc",
@@ -824,7 +824,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "fwpng",
  "geom",
@@ -1039,7 +1039,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "base64 0.22.1",
  "compose",
@@ -1214,7 +1214,7 @@ dependencies = [
 
 [[package]]
 name = "filters"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "color 0.4.4",
 ]
@@ -1450,7 +1450,7 @@ dependencies = [
 
 [[package]]
 name = "fwpng"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -1502,7 +1502,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "kurbo 0.13.1",
 ]
@@ -1976,7 +1976,7 @@ dependencies = [
 
 [[package]]
 name = "io"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "base64 0.22.1",
  "color_quant",
@@ -3101,7 +3101,7 @@ checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
 
 [[package]]
 name = "raster"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "serde",
 ]
@@ -3753,7 +3753,7 @@ dependencies = [
 
 [[package]]
 name = "text"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "cosmic-text",
  "doc",
@@ -4126,7 +4126,7 @@ dependencies = [
 
 [[package]]
 name = "vector"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "doc",
  "geom",
