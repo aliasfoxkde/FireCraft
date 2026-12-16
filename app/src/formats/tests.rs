@@ -1088,3 +1088,32 @@ fn a_newer_document_schema_is_refused_not_flattened() {
         "the error names the cause: {error}"
     );
 }
+
+#[test]
+fn the_adapter_round_trip_keeps_a_gradient() {
+    let mut doc = Document::new(100.0, 100.0);
+    let mut obj = Obj::new(
+        Shape::Gradient {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(50.0, 50.0),
+            from: Color32::from_rgb(200, 0, 0),
+            to: Color32::from_rgb(0, 0, 200),
+            radial: false,
+        },
+        Some(Color32::from_rgb(200, 0, 0)),
+        None,
+    );
+    obj.gradient = Some(crate::doc::GradientFill::new(
+        Color32::from_rgb(200, 0, 0),
+        Color32::from_rgb(0, 0, 200),
+    ));
+    doc.page_mut().layers[0].objects.push(obj);
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("gradient.fw.png"));
+    let restored = back.pages[0].layers[0].objects[0]
+        .gradient
+        .expect("the gradient survives the round trip");
+    assert_eq!(restored.start, Color32::from_rgb(200, 0, 0));
+    assert_eq!(restored.end, Color32::from_rgb(0, 0, 200));
+    assert_eq!(restored.stop_count, 2);
+}
