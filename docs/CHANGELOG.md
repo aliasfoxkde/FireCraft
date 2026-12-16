@@ -1464,6 +1464,11 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **plan**: reorder the migration after attempting it (e120f58a)
+- **plan**: mark styles and export settings as unconverted (89bd32c0)
+- **plan**: write the document-model migration path (8ca34b35)
+- **plan**: show why the effects conversion is corpus-gated (9b782547)
+- regenerate the changelog after the round-trip tests (1c5f9abe)
 - **plan**: record that the adapter drops live effects (7f83af91)
 - mark the symbol and bitmap conversions as two-way (7d4a44ba)
 - **plan**: record the measured paint and object fidelity (67a10f4d)
@@ -1563,6 +1568,8 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **formats**: pin the document metadata that crosses the adapter (bb9c684e)
+- **formats**: assert the shared object metadata survives (a773c3e7)
 - **formats**: assert the whole text style survives (f4db83b8)
 - **formats**: pin text, group and slice round trips (bf5d59a4)
 - **formats**: assert the text object's kind survives the round trip (e751e1a8)
