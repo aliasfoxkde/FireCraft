@@ -1261,6 +1261,7 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
             symbol_id: 0,
             at: Vec2::new(30.0, 40.0),
             scale: Vec2::new(2.0, 3.0),
+            size: Vec2::splat(64.0),
         },
         None,
         None,

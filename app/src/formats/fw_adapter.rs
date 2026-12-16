@@ -1203,6 +1203,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             symbol_id,
             at,
             scale,
+            ..
         } => doc::ObjectData::SymbolInstance(doc::model::SymbolInstanceObject {
             symbol_number: *symbol_id as i64 + 1,
             transform: geom::Affine::new([
@@ -1217,7 +1218,6 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             name: Some(obj.name.clone()),
             animation: None,
             custom_data: std::collections::BTreeMap::new(),
-            effects: Vec::new(),
         }),
         Shape::Polygon { .. } => {
             let (lo, hi) = obj.bounds()?;
@@ -1280,12 +1280,12 @@ fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
         })
         .collect();
     let shape = match g.kind {
-        crate::doc::GradientKind::Linear | crate::doc::GradientKind::Reflected => {
-            doc::model::FillShape::Linear
-        }
         crate::doc::GradientKind::Radial | crate::doc::GradientKind::Diamond => {
             doc::model::FillShape::Radial
         }
+        // Every other app gradient kind (cone, contour, bars, ...) has no
+        // exact crate counterpart; it keeps its stop ramp as a linear fill.
+        _ => doc::model::FillShape::Linear,
     };
     doc::model::Fill {
         shape,
