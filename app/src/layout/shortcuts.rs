@@ -663,11 +663,11 @@ pub(super) fn shortcuts_with_deferred_close(
             crate::commands::CommandRegistry::run(app, "edit.selectInverse");
         }
         Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
-        Some(Shortcut::Group) => app.group_selected(),
-        Some(Shortcut::Ungroup) => app.ungroup_selected(),
+        Some(Shortcut::Group) => crate::commands::CommandRegistry::run(app, "object.group"),
+        Some(Shortcut::Ungroup) => crate::commands::CommandRegistry::run(app, "object.ungroup"),
         Some(Shortcut::CommandPalette) => app.show_command_palette = !app.show_command_palette,
         Some(Shortcut::Print) => app.print_document(),
-        Some(Shortcut::Copy) => app.copy_selected(),
+        Some(Shortcut::Copy) => crate::commands::CommandRegistry::run(app, "edit.copy"),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
         Some(Shortcut::Cut) => crate::commands::CommandRegistry::run(app, "edit.cut"),
         Some(Shortcut::Paste(txt)) => {
@@ -734,9 +734,15 @@ pub(super) fn shortcuts_with_deferred_close(
             };
         }
         Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
-        Some(Shortcut::ToggleRulers) => app.show_rulers = !app.show_rulers,
-        Some(Shortcut::ToggleGrid) => app.show_grid = !app.show_grid,
-        Some(Shortcut::ToggleGuides) => app.show_guides = !app.show_guides,
+        Some(Shortcut::ToggleRulers) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleRulers");
+        }
+        Some(Shortcut::ToggleGrid) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleGrid");
+        }
+        Some(Shortcut::ToggleGuides) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleGuides");
+        }
         Some(Shortcut::ToggleBold) => app.toggle_selected_text_bold(),
         Some(Shortcut::ToggleItalic) => app.toggle_selected_text_italic(),
         Some(Shortcut::PageStep(d)) => app.select_page_step(d),
