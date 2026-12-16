@@ -1902,12 +1902,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                 .height(320.0)
                 .selected_text("Theme")
                 .show_ui(ui, |ui| {
-                    for mode in [
-                        ThemeMode::Dark,
-                        ThemeMode::Light,
-                        ThemeMode::System,
-                        ThemeMode::Custom,
-                    ] {
+                    // Custom is not a picker option: it is reached by applying
+                    // a tweaked palette in the Customize Theme dialog.
+                    for mode in [ThemeMode::Dark, ThemeMode::Light, ThemeMode::System] {
                         if ui
                             .selectable_label(app.theme_mode == mode, mode.label())
                             .clicked()
@@ -3223,12 +3220,9 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.toggle_window_fullscreen();
     }
     ui.separator();
-    for mode in [
-        ThemeMode::Dark,
-        ThemeMode::Light,
-        ThemeMode::System,
-        ThemeMode::Custom,
-    ] {
+    // Custom is not a picker option: it is reached by applying
+    // a tweaked palette in the Customize Theme dialog.
+    for mode in [ThemeMode::Dark, ThemeMode::Light, ThemeMode::System] {
         if nav.radio_row(ui, p, app.theme_mode == mode, mode.label(), "") {
             app.set_theme(mode);
         }
