@@ -1391,6 +1391,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **undo**: fold a held gesture's repeated steps into one (434181fb)
 - **commands**: report unknown saved commands and let the manager delete (1dcc7be5)
 - **a11y**: name the tool palette buttons and assert their spacing (a4d0ece0)
 - **undo**: make clear-guides, third guides and canvas transparency undoable (ea4fd2a2)
@@ -1453,6 +1454,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **parity**: record the app's per-verb shortcut editor (84e01169)
+- regenerate the changelog after the documentation batch (7c65cca1)
 - enforce missing_docs across the library crates (683b95a2)
 - **doc**: document the last nine public items and enforce missing_docs (49c9748f)
 - regenerate the changelog after the grid and preset work (fb4be1c9)
