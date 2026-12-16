@@ -1102,7 +1102,56 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.blend = blend;
             doc::ObjectData::Path(p)
         }
-        Shape::Polygon { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
+        Shape::Bitmap { at, pixels, .. } => {
+            // The pixels ride the document's `mkBT` tile bank, row-major,
+            // exactly the order the import reads them back in.
+            let dims = obj.bitmap_pixel_size()?;
+            let w = (dims.x.max(1.0) as usize).min(i64::MAX as usize);
+            let h = (dims.y.max(1.0) as usize).min(i64::MAX as usize);
+            let src: &[u8] = pixels.as_slice();
+            if src.len() < w.saturating_mul(h).saturating_mul(4) {
+                return None;
+            }
+            let side = raster::tile::TILE_SIDE;
+            let cols = w.div_ceil(side);
+            let rows = h.div_ceil(side);
+            let mut next_id = core.tiles.ids().max().map_or(1, |id| id + 1);
+            let mut tiles = Vec::with_capacity(cols * rows);
+            for ty in 0..rows {
+                for tx in 0..cols {
+                    let mut buf = [0u8; raster::tile::TILE_BYTES];
+                    for row in 0..side {
+                        let y = ty * side + row;
+                        if y >= h {
+                            break;
+                        }
+                        let copy_w = side.min(w - tx * side);
+                        let src_start = (y * w + tx * side) * 4;
+                        let dst_start = row * side * 4;
+                        buf[dst_start..dst_start + copy_w * 4]
+                            .copy_from_slice(&src[src_start..src_start + copy_w * 4]);
+                    }
+                    core.tiles.insert(next_id, raster::Tile::from_rgba8(buf));
+                    tiles.push(doc::model::TileRef::Tile(next_id));
+                    next_id += 1;
+                }
+            }
+            let image = doc::model::ImageObject {
+                location: geom::Point::new(f64::from(at.x), f64::from(at.y)),
+                offset: geom::Point::new(0.0, 0.0),
+                pixels: (w as i64, h as i64),
+                tile_size: side as i64,
+                tiles,
+                name: Some(obj.name.clone()),
+                opacity,
+                blend,
+                visible: obj.visible,
+                locked: obj.locked,
+                effects: Vec::new(),
+            };
+            doc::ObjectData::Image(image)
+        }
+        Shape::Polygon { .. } | Shape::SymbolInstance { .. } => {
             let (lo, hi) = obj.bounds()?;
             let pts = [
                 Vec2::new(lo.x, lo.y),
