@@ -29,10 +29,18 @@ pub enum ExtractError {
     /// No definition carries the name.
     UnknownSymbol(String),
     /// A member id referenced by a definition is not in the registry.
-    DanglingMember { symbol: String, id: ObjectId },
+    DanglingMember {
+        /// The definition that references the missing id.
+        symbol: String,
+        /// The member id the definition names.
+        id: ObjectId,
+    },
     /// A member references a tile id the source bank does not carry
     /// (a corrupt source document).
-    MissingTile { tile: u32 },
+    MissingTile {
+        /// The tile id the source bank does not carry.
+        tile: u32,
+    },
 }
 
 impl std::fmt::Display for ExtractError {
