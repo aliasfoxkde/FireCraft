@@ -154,7 +154,7 @@ Second slice: `Page`.
 
 | `doc::Page` | `app::doc::Page` | Classification |
 |---|---|---|
-| `info: PageInfo` with `canvas: Canvas` | `width`, `height`, `bg_color`, `transparent_bg` | direct, flattened |
+| `info: PageInfo` with `canvas: Canvas` | `width`, `height`, `bg_color`, `transparent_bg` | direct, flattened, except `transparent_bg`: the canvas carries one background colour and no transparency flag, so the flag does not cross (measured by a round-trip test) |
 | `name: Option<String>` | `name: String` | convertible; an absent name is the empty string |
 | `layers: LayerList { layers }` | `layers: Vec<Layer>` | convertible; the wrapper carries only the list |
 | `guides: Guides` | `guides_h: Vec<f32>`, `guides_v: Vec<f32>` | convertible |

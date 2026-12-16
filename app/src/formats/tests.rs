@@ -1010,6 +1010,9 @@ fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
 fn the_adapter_round_trip_keeps_pages_guides_and_supported_objects() {
     let mut doc = Document::new(200.0, 120.0);
     doc.name = "Round Trip".to_string();
+    doc.dpi = 120;
+    doc.page_mut().bg_color = Color32::from_rgb(7, 8, 9);
+    doc.page_mut().transparent_bg = true;
     doc.page_mut().guides_h = vec![12.0];
     doc.page_mut().guides_v = vec![34.0];
     doc.page_mut().layers[0].objects.push(Obj::new(
@@ -1054,6 +1057,16 @@ fn the_adapter_round_trip_keeps_pages_guides_and_supported_objects() {
         vec![34.0],
         "vertical guides survive"
     );
+    // The name is the opened file's (from_core_document names it from the
+    // path), so the document's own name is not asserted here.
+    assert_eq!(back.dpi, 120, "the resolution survives");
+    assert_eq!(
+        back.pages[0].bg_color,
+        Color32::from_rgb(7, 8, 9),
+        "the page background survives"
+    );
+    // Transparency has no crate field: the canvas carries one background
+    // colour, so the flag is not restored (recorded in the mapping).
     let objects = &back.pages[0].layers[0].objects;
     assert_eq!(objects.len(), 2, "both objects survive: {objects:?}");
     // The rect keeps its kind through `PRIv`; other primitives return as
