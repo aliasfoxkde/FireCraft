@@ -5283,123 +5283,51 @@ impl FireCraft {
             return;
         };
         let layer = self.selected_layer;
-        let is_bitmap = self
+        let Some(obj) = self
             .doc()
             .page()
             .layers
             .get(layer)
             .and_then(|l| l.objects.get(index))
-            .is_some_and(|o| matches!(o.kind, Shape::Bitmap { .. }));
-        if is_bitmap {
-            self.push_undo(filter_tool.name());
-        }
-        let Some(obj) = self
-            .doc_mut()
-            .page_mut()
-            .layers
-            .get_mut(layer)
-            .and_then(|l| l.objects.get_mut(index))
         else {
             return;
         };
-        let pixel_size = obj.bitmap_pixel_size().unwrap_or(Vec2::ZERO);
-        let Shape::Bitmap { pixels, .. } = &mut obj.kind else {
-            // If it's a vector object, apply a non-destructive Live Filter or color adjustment instead
-            match filter_tool {
-                Tool::Blur => self.add_live_effect(LiveEffect::GaussianBlur {
-                    radius: 4.0,
-                    enabled: true,
-                }),
-                Tool::Dodge => self.apply_color_command("brighten"),
-                Tool::Burn => self.apply_color_command("darken"),
-                _ => {
-                    self.status = "Converted to Live Effect on vector object".to_string();
-                }
-            }
-            return;
-        };
-        let count = pixels.len() / 4;
-        let w = pixel_size.x as usize;
-        let rows = pixel_size.y as usize;
-        if w == 0 || rows == 0 {
+        // Check if the bitmap has valid pixel dimensions before applying the filter.
+        let pixel_size = obj.bitmap_pixel_size();
+        if pixel_size.is_none() {
+            self.status = format!(
+                "{}: bitmap has no valid pixel dimensions",
+                filter_tool.name()
+            );
             return;
         }
-        let original = pixels.clone();
-        let old_key = Self::bitmap_texture_key(&original, w, rows);
-        for i in 0..count {
-            match filter_tool {
-                Tool::Blur => {
-                    let x = (i % w) as i64;
-                    let y = (i / w) as i64;
-                    let mut r = 0u32;
-                    let mut g = 0u32;
-                    let mut b = 0u32;
-                    let mut n = 0u32;
-                    for dy in -1..=1 {
-                        for dx in -1..=1 {
-                            let nx = x + dx;
-                            let ny = y + dy;
-                            if nx < 0 || ny < 0 || nx as usize >= w || ny as usize >= rows {
-                                continue;
-                            }
-                            let ni = (ny as usize) * w + nx as usize;
-                            if ni >= count {
-                                continue;
-                            }
-                            r += original[ni * 4] as u32;
-                            g += original[ni * 4 + 1] as u32;
-                            b += original[ni * 4 + 2] as u32;
-                            n += 1;
-                        }
-                    }
-                    if let (Some(rn), Some(gn), Some(bn)) =
-                        (r.checked_div(n), g.checked_div(n), b.checked_div(n))
-                    {
-                        pixels[i * 4] = rn as u8;
-                        pixels[i * 4 + 1] = gn as u8;
-                        pixels[i * 4 + 2] = bn as u8;
-                    }
-                }
-                Tool::Sharpen => {
-                    let x = (i % w) as i64;
-                    let y = (i / w) as i64;
-                    if rows == 0 {
-                        continue;
-                    }
-                    let cx = x.clamp(0, w as i64 - 1).max(0);
-                    let cy = y.clamp(0, rows as i64 - 1).max(0);
-                    let at = |px: i64, py: i64, c: usize| -> i32 {
-                        let px = px.clamp(0, w as i64 - 1) as usize;
-                        let py = py.clamp(0, rows as i64 - 1) as usize;
-                        let idx = (py * w + px) * 4 + c;
-                        original.get(idx).copied().unwrap_or(0) as i32
-                    };
-                    for c in 0..3 {
-                        let centre = at(cx, cy, c);
-                        let value = centre * 5
-                            - at(cx - 1, cy, c)
-                            - at(cx + 1, cy, c)
-                            - at(cx, cy - 1, c)
-                            - at(cx, cy + 1, c);
-                        pixels[i * 4 + c] = value.clamp(0, 255) as u8;
-                    }
-                }
-                Tool::Dodge => {
-                    pixels[i * 4] = (original[i * 4] as f32 * 1.15).min(255.0) as u8;
-                    pixels[i * 4 + 1] = (original[i * 4 + 1] as f32 * 1.15).min(255.0) as u8;
-                    pixels[i * 4 + 2] = (original[i * 4 + 2] as f32 * 1.15).min(255.0) as u8;
-                }
-                Tool::Burn => {
-                    pixels[i * 4] = (original[i * 4] as f32 * 0.85) as u8;
-                    pixels[i * 4 + 1] = (original[i * 4 + 1] as f32 * 0.85) as u8;
-                    pixels[i * 4 + 2] = (original[i * 4 + 2] as f32 * 0.85) as u8;
-                }
-                _ => {}
+        // All bitmap filters are now non-destructive live effects. They appear in the
+        // filter list, can be toggled/removed, and are reversible via undo.
+        match filter_tool {
+            Tool::Blur => self.add_live_effect(LiveEffect::GaussianBlur {
+                radius: 4.0,
+                enabled: true,
+            }),
+            Tool::Sharpen => self.add_live_effect(LiveEffect::Sharpen {
+                amount: 1.0,
+                enabled: true,
+            }),
+            Tool::Dodge => self.add_live_effect(LiveEffect::ColorAdjust {
+                brightness: 0.15,
+                contrast: 0.0,
+                saturation: 0.0,
+                enabled: true,
+            }),
+            Tool::Burn => self.add_live_effect(LiveEffect::ColorAdjust {
+                brightness: -0.15,
+                contrast: 0.0,
+                saturation: 0.0,
+                enabled: true,
+            }),
+            _ => {
+                self.status = format!("{}: no live filter equivalent", filter_tool.name());
             }
         }
-        self.doc_mut().page_mut().sync_state();
-        self.textures.remove(&old_key);
-        self.status = format!("{} applied", filter_tool.name());
     }
 
     /// Real red-eye reduction for the selected bitmap: neutralizes strongly red-dominant pixels

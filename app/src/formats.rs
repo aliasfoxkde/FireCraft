@@ -930,122 +930,22 @@ pub fn rasterize(doc: &Document) -> image::RgbaImage {
             } else {
                 layer.blend_mode
             };
-            let has_color_adjust = obj.effects.iter().any(|e| {
-                matches!(
-                    e,
-                    LiveEffect::ColorAdjust { enabled: true, .. }
-                        | LiveEffect::Levels { enabled: true, .. }
-                        | LiveEffect::Curves { enabled: true, .. }
-                        | LiveEffect::AddNoise { enabled: true, .. }
-                        | LiveEffect::Median { enabled: true, .. }
-                        | LiveEffect::Sharpen { enabled: true, .. }
-                        | LiveEffect::FindEdges { enabled: true, .. }
-                        | LiveEffect::ConvertToAlpha { enabled: true, .. }
-                        | LiveEffect::MotionBlur { enabled: true, .. }
-                )
-            });
-            if eff_mode == crate::doc::BlendMode::Normal && !has_color_adjust {
+            let has_pixel_effect = obj
+                .effects
+                .iter()
+                .any(|e| e.is_enabled() && e.is_pixel_kernel());
+            if eff_mode == crate::doc::BlendMode::Normal && !has_pixel_effect {
                 draw_obj(&mut img, obj, combined_alpha, &doc.symbols);
             } else {
                 let mut temp = image::RgbaImage::from_pixel(w, h, image::Rgba([0, 0, 0, 0]));
                 let tw = temp.width();
                 draw_obj(&mut temp, obj, combined_alpha, &doc.symbols);
-                if has_color_adjust {
-                    for eff in &obj.effects {
-                        if let LiveEffect::ColorAdjust {
-                            brightness,
-                            contrast,
-                            saturation,
-                            enabled: true,
-                        } = eff
-                        {
-                            for px in temp.pixels_mut() {
-                                if px[3] == 0 {
-                                    continue;
-                                }
-                                let mut r = px[0] as f32 / 255.0;
-                                let mut g = px[1] as f32 / 255.0;
-                                let mut b = px[2] as f32 / 255.0;
-                                let lum = 0.299 * r + 0.587 * g + 0.114 * b;
-                                let sat = (1.0 + *saturation).max(0.0);
-                                r = lum + (r - lum) * sat;
-                                g = lum + (g - lum) * sat;
-                                b = lum + (b - lum) * sat;
-                                let con = (1.0 + *contrast).max(0.05);
-                                r = (r - 0.5) * con + 0.5 + *brightness;
-                                g = (g - 0.5) * con + 0.5 + *brightness;
-                                b = (b - 0.5) * con + 0.5 + *brightness;
-                                px[0] = (r.clamp(0.0, 1.0) * 255.0).round() as u8;
-                                px[1] = (g.clamp(0.0, 1.0) * 255.0).round() as u8;
-                                px[2] = (b.clamp(0.0, 1.0) * 255.0).round() as u8;
-                            }
-                        }
-                        if let LiveEffect::Levels {
-                            black,
-                            white,
-                            gamma,
-                            enabled: true,
-                        } = eff
-                        {
-                            for px in temp.pixels_mut() {
-                                if px[3] == 0 {
-                                    continue;
-                                }
-                                px[0] =
-                                    LiveEffect::apply_levels_channel(px[0], *black, *white, *gamma);
-                                px[1] =
-                                    LiveEffect::apply_levels_channel(px[1], *black, *white, *gamma);
-                                px[2] =
-                                    LiveEffect::apply_levels_channel(px[2], *black, *white, *gamma);
-                            }
-                        }
-                        if let LiveEffect::Curves {
-                            points,
-                            enabled: true,
-                        } = eff
-                        {
-                            let lut = LiveEffect::curves_lut(points);
-                            for px in temp.pixels_mut() {
-                                if px[3] == 0 {
-                                    continue;
-                                }
-                                px[0] = lut[px[0] as usize];
-                                px[1] = lut[px[1] as usize];
-                                px[2] = lut[px[2] as usize];
-                            }
-                        }
-                        if let LiveEffect::AddNoise {
-                            amount,
-                            enabled: true,
-                        } = eff
-                        {
-                            LiveEffect::apply_add_noise(&mut temp, tw, *amount);
-                        }
-                        if let LiveEffect::Median { enabled: true } = eff {
-                            LiveEffect::apply_median(&mut temp, tw);
-                        }
-                        if let LiveEffect::Sharpen {
-                            amount,
-                            enabled: true,
-                        } = eff
-                        {
-                            LiveEffect::apply_sharpen(&mut temp, tw, *amount);
-                        }
-                        if let LiveEffect::FindEdges { enabled: true } = eff {
-                            LiveEffect::apply_find_edges(&mut temp, tw);
-                        }
-                        if let LiveEffect::ConvertToAlpha { enabled: true } = eff {
-                            LiveEffect::apply_convert_to_alpha(&mut temp);
-                        }
-                        if let LiveEffect::MotionBlur {
-                            length,
-                            angle_deg,
-                            enabled: true,
-                        } = eff
-                        {
-                            LiveEffect::apply_motion_blur(&mut temp, tw, *length, *angle_deg);
-                        }
-                    }
+                if has_pixel_effect {
+                    let mut buf = temp.into_raw();
+                    LiveEffect::apply_pixel_effects(&mut buf, tw, &obj.effects);
+                    temp = image::RgbaImage::from_raw(w, h, buf).unwrap_or_else(|| {
+                        image::RgbaImage::from_pixel(w, h, image::Rgba([0, 0, 0, 0]))
+                    });
                 }
                 for (dst, src) in img.pixels_mut().zip(temp.pixels()) {
                     if src[3] == 0 {

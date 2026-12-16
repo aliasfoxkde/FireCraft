@@ -4111,7 +4111,27 @@ fn draw_obj(
             } else {
                 *size
             };
-            let tex = FireCraft::bitmap_texture(&app.ctx, &mut app.textures, pixels, dimensions);
+            // Apply pixel-kernel live effects (blur, sharpen, noise, etc.) to the bitmap
+            // before texture creation. The texture cache keys by pixel hash, so the
+            // kernel computation happens once per unique (pixels, effects) combination.
+            let has_pixel_effects = obj
+                .effects
+                .iter()
+                .any(|e| e.is_enabled() && e.is_pixel_kernel());
+            let effective_pixels = if has_pixel_effects {
+                let w = dimensions.x.max(1.0) as usize;
+                let mut buf = pixels.to_vec();
+                LiveEffect::apply_pixel_effects(&mut buf, w as u32, &obj.effects);
+                buf
+            } else {
+                pixels.to_vec()
+            };
+            let tex = FireCraft::bitmap_texture(
+                &app.ctx,
+                &mut app.textures,
+                &effective_pixels,
+                dimensions,
+            );
             if let Some(tex) = tex {
                 let rect = Rect::from_min_size(
                     to_screen(origin, zoom, *at),
