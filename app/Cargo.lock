@@ -662,7 +662,7 @@ checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 name = "compose"
 version = "0.4.5"
 dependencies = [
- "color 0.4.4",
+ "color 0.4.5",
  "doc",
  "filters",
  "geom",
@@ -1216,7 +1216,7 @@ dependencies = [
 name = "filters"
 version = "0.4.5"
 dependencies = [
- "color 0.4.4",
+ "color 0.4.5",
 ]
 
 [[package]]
