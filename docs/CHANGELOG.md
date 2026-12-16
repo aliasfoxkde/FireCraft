@@ -1392,6 +1392,10 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **formats**: export symbol definitions and instances (34c16b60)
+- **formats**: export bitmap pixels into the tile bank (22e3338c)
+- **formats**: import a symbol's artwork, not just its name (9a44edd3)
+- **formats**: carry the gradient through the adapter (05a725e6)
 - **formats**: restore a rectangle's primitive on import (1d6c3386)
 - **formats**: stop writing page layers as shared layers (42352ecc)
 - **a11y**: name the remaining hand-drawn panel widgets (d771c46a)
@@ -1459,6 +1463,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **plan**: record the measured paint and object fidelity (67a10f4d)
+- regenerate the changelog after the adapter and schema batch (72af8773)
 - **plan**: record the adapter's one-way primitive conversion (365713be)
 - **plan**: resolve the mapping's open audit rows (686b789f)
 - **plan**: map the two object unions (054573e1)
