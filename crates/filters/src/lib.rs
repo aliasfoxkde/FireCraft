@@ -16,6 +16,7 @@
 //! `docs/decisions/0004-filter-color-order.md`; the short version:
 //! convolutions run on premultiplied channels directly, point ops
 //! round-trip each pixel through [`color::unpremultiply`] first.
+#![deny(missing_docs)]
 
 mod bevel;
 mod clouds;
@@ -63,9 +64,19 @@ pub enum SurfaceError {
     /// A zero-sized image is never valid: the compositor cannot place it.
     ZeroDimension,
     /// `width * height * 4` does not fit the platform `usize`.
-    TooLarge { width: u32, height: u32 },
+    TooLarge {
+        /// The image width.
+        width: u32,
+        /// The image height.
+        height: u32,
+    },
     /// The pixel slice is not `width * height * 4` bytes.
-    PixelCountMismatch { expected: usize, actual: usize },
+    PixelCountMismatch {
+        /// The byte count the dimensions imply.
+        expected: usize,
+        /// The byte count the slice carries.
+        actual: usize,
+    },
 }
 
 impl std::fmt::Display for SurfaceError {
@@ -171,11 +182,13 @@ impl Surface {
         out
     }
 
+    /// The image width in pixels.
     #[must_use]
     pub fn width(&self) -> u32 {
         self.width
     }
 
+    /// The image height in pixels.
     #[must_use]
     pub fn height(&self) -> u32 {
         self.height

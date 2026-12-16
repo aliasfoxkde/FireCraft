@@ -37,6 +37,7 @@
 //!   renders in [`SANS_FAMILY`]. The name itself round-trips untouched
 //!   at the format layer; substitution behavior beyond this table waits
 //!   on corpus evidence.
+#![deny(missing_docs)]
 
 use cosmic_text::{
     Align, Attrs, Buffer, CacheKey, CacheKeyFlags, Family, FontSystem, Metrics, Shaping, Style,

@@ -19,6 +19,7 @@ use geom::Point;
 /// drag control onto this window; outside it `cot b ≤ 0` would stop
 /// the radius from ever reaching the limit.
 pub const MIN_TIGHTNESS_DEG: f64 = 50.0;
+/// Upper tightness bound (`k.maxB`).
 pub const MAX_TIGHTNESS_DEG: f64 = 89.0;
 
 /// `k.ppc` — nodes per full turn on the open spiral.

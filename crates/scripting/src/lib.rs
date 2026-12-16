@@ -13,6 +13,7 @@
 //!
 //! Layer position: L4 (may depend on `doc`/`engine`/`compose`; the
 //! engine never depends on this crate).
+#![deny(missing_docs)]
 
 use std::rc::Rc;
 
@@ -69,6 +70,7 @@ pub enum Outcome {
 /// here.
 #[derive(Clone, Debug, Default)]
 pub struct ScriptReport {
+    /// How the run ended.
     pub outcome: Outcome,
     /// Throw message or limit description, when not completed.
     pub message: Option<String>,

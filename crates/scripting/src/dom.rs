@@ -39,8 +39,11 @@ pub struct AttachView {
     /// wire has no node for them and CS6 keeps them in app
     /// preferences, not in the document.
     pub show_grid: bool,
+    /// Whether guides are drawn on the canvas.
     pub show_guides: bool,
+    /// Whether dragging snaps to grid lines.
     pub snap_to_grid: bool,
+    /// Whether dragging snaps to guides.
     pub snap_to_guides: bool,
 }
 
