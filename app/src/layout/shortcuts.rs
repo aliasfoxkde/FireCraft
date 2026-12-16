@@ -775,7 +775,9 @@ pub(super) fn shortcuts_with_deferred_close(
             app.interaction.context_menu_pos = None;
             app.clear_selection();
         }
-        Some(Shortcut::SelectInverse) => app.select_inverse(),
+        Some(Shortcut::SelectInverse) => {
+            crate::commands::CommandRegistry::run(app, "edit.selectInverse");
+        }
         Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
         Some(Shortcut::Group) => app.group_selected(),
         Some(Shortcut::Ungroup) => app.ungroup_selected(),
@@ -788,8 +790,8 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Paste(txt)) => app.paste_with_text(txt.as_deref()),
         Some(Shortcut::PasteAttributes) => app.paste_attributes(),
         Some(Shortcut::Duplicate) => crate::commands::CommandRegistry::run(app, "edit.duplicate"),
-        Some(Shortcut::Clone) => app.clone_selected(),
-        Some(Shortcut::Delete) => app.delete_selected(),
+        Some(Shortcut::Clone) => crate::commands::CommandRegistry::run(app, "edit.clone"),
+        Some(Shortcut::Delete) => crate::commands::CommandRegistry::run(app, "edit.delete"),
         Some(Shortcut::Find) => app.dialogs.show_find_replace = true,
         Some(Shortcut::CheckSpelling) => app.check_spelling(),
         Some(Shortcut::PreviewInBrowser) => app.preview_in_browser(),
