@@ -1141,3 +1141,31 @@ fn the_adapter_round_trip_keeps_a_gradient() {
     assert_eq!(restored.end, Color32::from_rgb(0, 0, 200));
     assert_eq!(restored.stop_count, 2);
 }
+
+#[test]
+fn the_adapter_round_trip_keeps_bitmap_pixels() {
+    let mut doc = Document::new(200.0, 200.0);
+    // 130x129 RGBA image: two tile columns and two tile rows, with a
+    // distinct value per byte to catch a row/column mix-up or a lost edge.
+    let (w, h) = (130usize, 129usize);
+    let rgba: Vec<u8> = (0..w * h * 4).map(|i| (i % 251) as u8).collect();
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(2.0, 3.0),
+            pixels: crate::doc::CowPixels::from(rgba.clone()),
+            size: Vec2::new(w as f32, h as f32),
+            pixel_size: Vec2::new(w as f32, h as f32),
+        },
+        None,
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("bitmap.fw.png"));
+    let Shape::Bitmap { pixels, .. } = &back.pages[0].layers[0].objects[0].kind else {
+        panic!(
+            "the bitmap is restored as a bitmap, got {:?}",
+            back.pages[0].layers[0].objects[0].kind
+        );
+    };
+    assert_eq!(&pixels[..rgba.len()], &rgba[..], "every pixel survives");
+}
