@@ -1242,7 +1242,7 @@ fn the_adapter_round_trip_keeps_text_groups_and_slices() {
             text: "Hello".to_string(),
             size: 14.0,
             bold: true,
-            italic: false,
+            italic: true,
             font_family: "Sans".to_string(),
         },
         Some(Color32::from_rgb(9, 8, 7)),
@@ -1284,7 +1284,12 @@ fn the_adapter_round_trip_keeps_text_groups_and_slices() {
     let objects = &back.pages[0].layers[0].objects;
     assert_eq!(objects.len(), 3, "all three objects survive: {objects:?}");
     let Shape::Text {
-        text, size, bold, ..
+        text,
+        size,
+        bold,
+        italic,
+        font_family,
+        ..
     } = &objects[0].kind
     else {
         panic!("the text is restored, got {:?}", objects[0].kind);
@@ -1292,6 +1297,8 @@ fn the_adapter_round_trip_keeps_text_groups_and_slices() {
     assert_eq!(text, "Hello");
     assert_eq!(*size, 14.0);
     assert!(*bold);
+    assert!(*italic);
+    assert_eq!(font_family, "Sans");
     let Shape::Group { children } = &objects[1].kind else {
         panic!("the group is restored, got {:?}", objects[1].kind);
     };
