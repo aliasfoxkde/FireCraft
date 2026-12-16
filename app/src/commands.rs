@@ -46,6 +46,18 @@ pub struct CommandSpec {
 pub struct CommandRegistry;
 
 impl CommandRegistry {
+    /// Executes `id` and reports the outcome in the status line.
+    ///
+    /// The one entry point the menus, the shortcut table and any other
+    /// UI surface use, so a command behaves the same wherever it is
+    /// triggered.
+    pub fn run(app: &mut FireCraft, id: &str) {
+        match Self::execute(app, id) {
+            Ok(status) => app.status = status,
+            Err(error) => app.status = error.to_string(),
+        }
+    }
+
     /// Returns the canonical `crates/engine` built-in command registry (`CT-31`).
     #[cfg(test)]
     pub fn core_builtins() -> ::engine::CommandRegistry {

@@ -31,13 +31,6 @@ pub const MENU_TITLES: [(&str, usize); 10] = [
 ];
 
 /// Runs a registered command and shows its result (or failure) in the status line.
-fn dispatch(app: &mut FireCraft, id: &str) {
-    match crate::commands::CommandRegistry::execute(app, id) {
-        Ok(status) => app.status = status,
-        Err(error) => app.status = error.to_string(),
-    }
-}
-
 fn is_compact_header(available_width: f32) -> bool {
     available_width < 1220.0
 }
@@ -888,7 +881,7 @@ fn file_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.dialogs.show_page_setup_dialog = true;
     }
     if nav.row(ui, p, true, "Print…", "") {
-        dispatch(app, "document.print");
+        crate::commands::CommandRegistry::run(app, "document.print");
     }
     ui.separator();
     if nav.row(ui, p, true, "Batch Process / MCP Console…", "") {
@@ -916,10 +909,10 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
 
     if nav.row(ui, p, can_undo, "Undo", "Ctrl+Z") {
-        dispatch(app, "edit.undo");
+        crate::commands::CommandRegistry::run(app, "edit.undo");
     }
     if nav.row(ui, p, can_redo, "Redo", "Ctrl+Y") {
-        dispatch(app, "edit.redo");
+        crate::commands::CommandRegistry::run(app, "edit.redo");
     }
     ui.separator();
     ui.menu_button("Insert", |ui| {
@@ -963,16 +956,16 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Cut", "Ctrl+X") {
-        dispatch(app, "edit.cut");
+        crate::commands::CommandRegistry::run(app, "edit.cut");
     }
     if nav.row(ui, p, has_sel, "Copy", "Ctrl+C") {
-        dispatch(app, "edit.copy");
+        crate::commands::CommandRegistry::run(app, "edit.copy");
     }
     if nav.row(ui, p, has_sel, "Copy HTML / CSS Code…", "Ctrl+Shift+C") {
-        dispatch(app, "web.copyCss");
+        crate::commands::CommandRegistry::run(app, "web.copyCss");
     }
     if nav.row(ui, p, true, "Paste", "Ctrl+V") {
-        dispatch(app, "edit.paste");
+        crate::commands::CommandRegistry::run(app, "edit.paste");
     }
     if nav.row(
         ui,
@@ -984,14 +977,14 @@ fn edit_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.paste_attributes();
     }
     if nav.row(ui, p, has_sel, "Clear", "Backspace") {
-        dispatch(app, "edit.delete");
+        crate::commands::CommandRegistry::run(app, "edit.delete");
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Duplicate", "Ctrl+Alt+D") {
-        dispatch(app, "edit.duplicate");
+        crate::commands::CommandRegistry::run(app, "edit.duplicate");
     }
     if nav.row(ui, p, has_sel, "Clone", "Ctrl+Shift+D") {
-        dispatch(app, "edit.clone");
+        crate::commands::CommandRegistry::run(app, "edit.clone");
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Crop Document to Selection", "")
@@ -1025,7 +1018,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.set_zoom(2.0);
     }
     if nav.row(ui, p, true, "Fit All in Window", "Ctrl+0") {
-        dispatch(app, "view.fitInWindow");
+        crate::commands::CommandRegistry::run(app, "view.fitInWindow");
     }
     if nav.row(ui, p, true, "Full Screen / Hide Panels", "Tab / F4") {
         app.toggle_full_screen_canvas();
@@ -1045,7 +1038,7 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     ui.separator();
     let mut rulers = app.canvas.show_rulers;
     if nav.check_row(ui, p, &mut rulers, "Rulers", "Ctrl+Alt+R") {
-        dispatch(app, "view.toggleRulers");
+        crate::commands::CommandRegistry::run(app, "view.toggleRulers");
     }
     for ru in crate::app::RulerUnit::ALL {
         if nav.radio_row(
@@ -1062,30 +1055,30 @@ fn view_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     let mut grid = app.canvas.show_grid;
     if nav.check_row(ui, p, &mut grid, "Grid", "Ctrl+Alt+G") {
-        dispatch(app, "view.toggleGrid");
+        crate::commands::CommandRegistry::run(app, "view.toggleGrid");
     }
     let mut snap = app.canvas.snap_to_grid;
     if nav.check_row(ui, p, &mut snap, "Snap to Grid", "Ctrl+Alt+Shift+G") {
-        dispatch(app, "view.toggleSnapGrid");
+        crate::commands::CommandRegistry::run(app, "view.toggleSnapGrid");
     }
     let mut snap_guides = app.canvas.snap_to_guides;
     if nav.check_row(ui, p, &mut snap_guides, "Snap to Guides & Canvas", "") {
-        dispatch(app, "view.toggleSnapGuides");
+        crate::commands::CommandRegistry::run(app, "view.toggleSnapGuides");
     }
     let mut snap_objs = app.canvas.snap_to_objects;
     if nav.check_row(ui, p, &mut snap_objs, "Snap to Objects (Smart Guides)", "") {
-        dispatch(app, "view.toggleSnapObjects");
+        crate::commands::CommandRegistry::run(app, "view.toggleSnapObjects");
     }
     let mut guides = app.canvas.show_guides;
     if nav.check_row(ui, p, &mut guides, "Guides", "Ctrl+;") {
-        dispatch(app, "view.toggleGuides");
+        crate::commands::CommandRegistry::run(app, "view.toggleGuides");
     }
     if nav.row(ui, p, true, "Clear Guides", "") {
-        dispatch(app, "document.clearGuides");
+        crate::commands::CommandRegistry::run(app, "document.clearGuides");
     }
     let mut slices = app.canvas.show_slices;
     if nav.check_row(ui, p, &mut slices, "Slice Guides & Overlay", "") {
-        dispatch(app, "web.toggleSlices");
+        crate::commands::CommandRegistry::run(app, "web.toggleSlices");
     }
     let mut onion = app.canvas.onion_skin;
     if nav.check_row(ui, p, &mut onion, "Onion Skinning", "") {
@@ -1097,10 +1090,10 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     let p = app.host.palette;
     let has_sel = app.selection.selected.is_some() || !app.selection.set.is_empty();
     if nav.row(ui, p, true, "Select All", "Ctrl+A") {
-        dispatch(app, "edit.selectAll");
+        crate::commands::CommandRegistry::run(app, "edit.selectAll");
     }
     if nav.row(ui, p, has_sel, "Deselect", "Ctrl+D") {
-        dispatch(app, "edit.deselect");
+        crate::commands::CommandRegistry::run(app, "edit.deselect");
     }
     if nav.row(ui, p, true, "Superselect / Next Object", "Ctrl+Right") {
         app.cycle_selection(true);
@@ -1113,7 +1106,7 @@ fn select_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.select_similar();
     }
     if nav.row(ui, p, true, "Select Inverse", "Ctrl+Shift+I") {
-        dispatch(app, "edit.selectInverse");
+        crate::commands::CommandRegistry::run(app, "edit.selectInverse");
     }
     if nav.row(ui, p, has_sel, "Feather Edge…", "Ctrl+Alt+Shift+D") {
         app.feather_selection_edge();
@@ -1150,12 +1143,12 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
         if ui.button("Trim Canvas (Ctrl+Alt+T)").clicked() {
-            dispatch(app, "document.trimCanvas");
+            crate::commands::CommandRegistry::run(app, "document.trimCanvas");
             nav.closed = true;
             ui.close();
         }
         if ui.button("Fit Canvas (Ctrl+Alt+F)").clicked() {
-            dispatch(app, "document.fitCanvas");
+            crate::commands::CommandRegistry::run(app, "document.fitCanvas");
             nav.closed = true;
             ui.close();
         }
@@ -1166,7 +1159,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ui.close();
         }
         if ui.button("Rotate Canvas 90° CW").clicked() {
-            dispatch(app, "document.rotateCanvas90");
+            crate::commands::CommandRegistry::run(app, "document.rotateCanvas90");
             nav.closed = true;
             ui.close();
         }
@@ -1181,7 +1174,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Convert to Symbol… (F8)"))
             .clicked()
         {
-            dispatch(app, "object.convertToSymbol");
+            crate::commands::CommandRegistry::run(app, "object.convertToSymbol");
             nav.closed = true;
             ui.close();
         }
@@ -1200,7 +1193,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Bring to Front (Ctrl+Shift+↑)"))
             .clicked()
         {
-            dispatch(app, "object.bringToFront");
+            crate::commands::CommandRegistry::run(app, "object.bringToFront");
             nav.closed = true;
             ui.close();
         }
@@ -1208,7 +1201,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Bring Forward (Ctrl+↑)"))
             .clicked()
         {
-            dispatch(app, "object.bringForward");
+            crate::commands::CommandRegistry::run(app, "object.bringForward");
             nav.closed = true;
             ui.close();
         }
@@ -1216,7 +1209,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Send Backward (Ctrl+↓)"))
             .clicked()
         {
-            dispatch(app, "object.sendBackward");
+            crate::commands::CommandRegistry::run(app, "object.sendBackward");
             nav.closed = true;
             ui.close();
         }
@@ -1224,7 +1217,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Send to Back (Ctrl+Shift+↓)"))
             .clicked()
         {
-            dispatch(app, "object.sendToBack");
+            crate::commands::CommandRegistry::run(app, "object.sendToBack");
             nav.closed = true;
             ui.close();
         }
@@ -1239,7 +1232,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             ("align.bottom", "Align Bottom"),
         ] {
             if ui.add_enabled(has_sel, egui::Button::new(lbl)).clicked() {
-                dispatch(app, id);
+                crate::commands::CommandRegistry::run(app, id);
                 nav.closed = true;
                 ui.close();
             }
@@ -1250,7 +1243,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Rotate 90° CW (Ctrl+9)"))
             .clicked()
         {
-            dispatch(app, "object.rotate90");
+            crate::commands::CommandRegistry::run(app, "object.rotate90");
             nav.closed = true;
             ui.close();
         }
@@ -1266,7 +1259,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Flip Horizontal"))
             .clicked()
         {
-            dispatch(app, "object.flipHorizontal");
+            crate::commands::CommandRegistry::run(app, "object.flipHorizontal");
             nav.closed = true;
             ui.close();
         }
@@ -1274,7 +1267,7 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
             .add_enabled(has_sel, egui::Button::new("Flip Vertical"))
             .clicked()
         {
-            dispatch(app, "object.flipVertical");
+            crate::commands::CommandRegistry::run(app, "object.flipVertical");
             nav.closed = true;
             ui.close();
         }
@@ -1291,33 +1284,33 @@ fn modify_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ] {
             let enabled = if needs_two { multi_sel } else { has_sel };
             if ui.add_enabled(enabled, egui::Button::new(lbl)).clicked() {
-                dispatch(app, id);
+                crate::commands::CommandRegistry::run(app, id);
                 nav.closed = true;
                 ui.close();
             }
         }
     });
     if nav.row(ui, p, has_sel, "Convert to Path", "Ctrl+Shift+P") {
-        dispatch(app, "object.convertToPath");
+        crate::commands::CommandRegistry::run(app, "object.convertToPath");
     }
     if nav.row(ui, p, has_sel, "Simplify Path", "") {
-        dispatch(app, "object.simplifyPath");
+        crate::commands::CommandRegistry::run(app, "object.simplifyPath");
     }
     if nav.row(ui, p, has_sel, "Snap To Pixel", "") {
         app.snap_selected_to_pixel();
     }
     ui.separator();
     if nav.row(ui, p, has_sel, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-        dispatch(app, "object.flattenToBitmap");
+        crate::commands::CommandRegistry::run(app, "object.flattenToBitmap");
     }
     if nav.row(ui, p, has_sel, "Lock / Unlock Selection", "Ctrl+Alt+L") {
-        dispatch(app, "object.toggleLock");
+        crate::commands::CommandRegistry::run(app, "object.toggleLock");
     }
     if nav.row(ui, p, multi_sel, "Group", "Ctrl+G") {
-        dispatch(app, "object.group");
+        crate::commands::CommandRegistry::run(app, "object.group");
     }
     if nav.row(ui, p, is_group, "Ungroup", "Ctrl+Shift+G") {
-        dispatch(app, "object.ungroup");
+        crate::commands::CommandRegistry::run(app, "object.ungroup");
     }
 }
 
@@ -1411,7 +1404,7 @@ fn commands_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         "Repeat Last Command / Replay Steps",
         "Ctrl+Shift+Y",
     ) {
-        dispatch(app, "commands.repeatLast");
+        crate::commands::CommandRegistry::run(app, "commands.repeatLast");
     }
     ui.separator();
     if nav.row(ui, p, true, "Creative ▸ Add Picture Frame", "") {
@@ -1504,22 +1497,22 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 .on_hover_text("Ctrl+Alt+Shift+I")
                 .clicked()
             {
-                dispatch(app, "filter.invert");
+                crate::commands::CommandRegistry::run(app, "filter.invert");
                 ui.close();
             }
             if ui.button("Grayscale").clicked() {
-                dispatch(app, "filter.grayscale");
+                crate::commands::CommandRegistry::run(app, "filter.grayscale");
                 ui.close();
             }
             if ui.button("Sepia Tone").clicked() {
-                dispatch(app, "filter.sepia");
+                crate::commands::CommandRegistry::run(app, "filter.sepia");
                 ui.close();
             }
         });
         ui.menu_button("Blur", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Gaussian Blur…").clicked() {
-                dispatch(app, "filter.gaussianBlur");
+                crate::commands::CommandRegistry::run(app, "filter.gaussianBlur");
                 ui.close();
             }
             if ui.button("Box Blur (Bitmap)").clicked() {
@@ -1537,11 +1530,11 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ui.menu_button("Shadow and Glow", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Drop Shadow").clicked() {
-                dispatch(app, "filter.dropShadow");
+                crate::commands::CommandRegistry::run(app, "filter.dropShadow");
                 ui.close();
             }
             if ui.button("Inner Shadow").clicked() {
-                dispatch(app, "filter.innerShadow");
+                crate::commands::CommandRegistry::run(app, "filter.innerShadow");
                 ui.close();
             }
             if ui.button("Outer Glow").clicked() {
@@ -1646,7 +1639,7 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.dialogs.show_mcp_dialog = true;
     }
     if nav.row(ui, p, true, "Load FireCraft Demo", "") {
-        dispatch(app, "document.demoShowcase");
+        crate::commands::CommandRegistry::run(app, "document.demoShowcase");
     }
     ui.separator();
     if nav.row(ui, p, true, "Check for Updates…", "") {
@@ -1676,14 +1669,14 @@ mod tests {
     fn dispatch_runs_the_registered_command() {
         let mut app = FireCraft::new(None);
         let before = app.canvas.show_grid;
-        dispatch(&mut app, "view.toggleGrid");
+        crate::commands::CommandRegistry::run(&mut app, "view.toggleGrid");
         assert_eq!(app.canvas.show_grid, !before);
     }
 
     #[test]
     fn dispatch_reports_an_unknown_command_in_the_status_line() {
         let mut app = FireCraft::new(None);
-        dispatch(&mut app, "not.aCommand");
+        crate::commands::CommandRegistry::run(&mut app, "not.aCommand");
         assert!(app.status.contains("Unknown command"));
     }
 }

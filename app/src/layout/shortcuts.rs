@@ -745,8 +745,8 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),
         Some(Shortcut::Preferences) => app.open_preferences_dialog(),
-        Some(Shortcut::Undo) => app.undo_action(),
-        Some(Shortcut::Redo) => app.redo_action(),
+        Some(Shortcut::Undo) => crate::commands::CommandRegistry::run(app, "edit.undo"),
+        Some(Shortcut::Redo) => crate::commands::CommandRegistry::run(app, "edit.redo"),
         Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
         Some(Shortcut::Save) => {
             app.run_file_intent(crate::app::FileIntent::SaveCurrent);
@@ -769,7 +769,7 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ImagePreview) => {
             app.open_image_preview_dialog();
         }
-        Some(Shortcut::SelectAll) => app.select_all(),
+        Some(Shortcut::SelectAll) => crate::commands::CommandRegistry::run(app, "edit.selectAll"),
         Some(Shortcut::Deselect) => {
             app.dialogs.show_welcome = false;
             app.interaction.context_menu_pos = None;
@@ -782,12 +782,12 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::CommandPalette) => {
             app.dialogs.show_command_palette = !app.dialogs.show_command_palette;
         }
-        Some(Shortcut::Copy) => app.copy_selected(),
+        Some(Shortcut::Copy) => crate::commands::CommandRegistry::run(app, "edit.copy"),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
-        Some(Shortcut::Cut) => app.cut_selected(),
+        Some(Shortcut::Cut) => crate::commands::CommandRegistry::run(app, "edit.cut"),
         Some(Shortcut::Paste(txt)) => app.paste_with_text(txt.as_deref()),
         Some(Shortcut::PasteAttributes) => app.paste_attributes(),
-        Some(Shortcut::Duplicate) => app.duplicate_selected(),
+        Some(Shortcut::Duplicate) => crate::commands::CommandRegistry::run(app, "edit.duplicate"),
         Some(Shortcut::Clone) => app.clone_selected(),
         Some(Shortcut::Delete) => app.delete_selected(),
         Some(Shortcut::Find) => app.dialogs.show_find_replace = true,
