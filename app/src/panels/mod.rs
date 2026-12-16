@@ -228,7 +228,7 @@ fn panel_impl(
                         Sense::click(),
                     );
                     response.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Show {t}"))
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Show {label}"))
                     });
                     let is_active = i == *tab_index;
                     if is_active {

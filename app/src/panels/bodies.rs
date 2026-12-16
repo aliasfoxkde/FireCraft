@@ -445,11 +445,11 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
                 egui::WidgetInfo::selected(
                     egui::Role::CheckBox,
                     true,
-                    app.canvas.align_to_canvas,
+                    app.align_to_canvas,
                     rel_label,
                 )
-                .clicked()
-            {
+            });
+            if rel_resp.clicked() {
                 app.align_to_canvas = !app.align_to_canvas;
             }
         });
@@ -1289,7 +1289,7 @@ pub(super) fn small_icon_cell(
     tooltip: &str,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tooltip));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tooltip));
     if resp.hovered() {
         ui.painter().rect_filled(rect, 0.0, palette.well);
     }

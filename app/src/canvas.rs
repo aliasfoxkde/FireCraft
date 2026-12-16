@@ -187,7 +187,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             ruler_size,
         );
         let corner = Rect::from_min_size(rect.min, Vec2::splat(ruler_size));
-        if ui
+        let corner_resp = ui
             .interact(
                 corner,
                 ui.make_persistent_id("ruler_unit_corner"),
