@@ -779,8 +779,8 @@ pub(super) fn shortcuts_with_deferred_close(
             crate::commands::CommandRegistry::run(app, "edit.selectInverse");
         }
         Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
-        Some(Shortcut::Group) => app.group_selected(),
-        Some(Shortcut::Ungroup) => app.ungroup_selected(),
+        Some(Shortcut::Group) => crate::commands::CommandRegistry::run(app, "object.group"),
+        Some(Shortcut::Ungroup) => crate::commands::CommandRegistry::run(app, "object.ungroup"),
         Some(Shortcut::CommandPalette) => {
             app.dialogs.show_command_palette = !app.dialogs.show_command_palette;
         }
@@ -846,10 +846,18 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::SplitPaths) => app.combine_paths_op("split"),
         Some(Shortcut::FlattenBitmap) => app.flatten_selected_to_bitmap(),
         Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
-        Some(Shortcut::ToggleRulers) => app.canvas.show_rulers = !app.canvas.show_rulers,
-        Some(Shortcut::ToggleGrid) => app.canvas.show_grid = !app.canvas.show_grid,
-        Some(Shortcut::ToggleSnapToGrid) => app.canvas.snap_to_grid = !app.canvas.snap_to_grid,
-        Some(Shortcut::ToggleGuides) => app.canvas.show_guides = !app.canvas.show_guides,
+        Some(Shortcut::ToggleRulers) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleRulers");
+        }
+        Some(Shortcut::ToggleGrid) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleGrid");
+        }
+        Some(Shortcut::ToggleSnapToGrid) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleSnapGrid");
+        }
+        Some(Shortcut::ToggleGuides) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleGuides");
+        }
         Some(Shortcut::ToggleBold) => app.toggle_selected_text_bold(),
         Some(Shortcut::ToggleItalic) => app.toggle_selected_text_italic(),
         Some(Shortcut::PageStep(d)) => app.select_page_step(d),
