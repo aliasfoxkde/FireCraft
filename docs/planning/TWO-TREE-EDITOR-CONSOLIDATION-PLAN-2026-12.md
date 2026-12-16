@@ -170,6 +170,26 @@ Second slice: `Page`.
 `request_id`) that the app does not model; it belongs with the
 unknown-payload retention rather than the domain schema.
 
+Third slice: `Layer` (and the state storage it exposes).
+
+| `doc::Layer` | `app::doc::Layer` | Classification |
+|---|---|---|
+| `name`, `visible`, `locked` | `name`, `visible`, `locked` | direct |
+| `elements: Vec<ObjectId>` | `objects: Vec<Obj>` | structural, like the document registry: ids versus inline values |
+| `cells: Vec<Cell>` (cell i is state i) | none on the layer | structural: the app keeps whole layer lists per state instead |
+| `is_background`, `is_special`, `frame_changing`, `display`, `nesting_level`, `visibility_per_frame`, `shared_link` | no counterpart found | needs audit; `is_web_layer` may be the app's expression of a special layer |
+| `has_url` | document-level `urls` | needs audit |
+| - | `opacity`, `blend_mode` | the crate carries no layer-level paint; either stays on objects or is unsupported |
+| - | `is_web_layer` | app-only marker for the Web Layer |
+
+The state storage is the sharpest divergence: the app's `Page.layers`
+is the live copy for `current_state`, and `sync_state`/`select_state`
+copy it into `states[current_state].layers` on every switch, so the
+same content exists twice. The crate stores each state exactly once,
+as cell *i* of every layer. A migration must pick one representation
+(the crate's) and drop the mirror; until then, any code that reads
+`Page.layers` and `Page.states[i].layers` can disagree.
+
 ### 6.2 Format strategy
 
 Maintain at least two adapters until the migration is proven:
