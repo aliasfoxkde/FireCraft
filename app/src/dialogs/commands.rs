@@ -40,7 +40,7 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
                                         app.execute_saved_command(&cmd);
                                     }
                                     if ui.small_button("Delete").clicked() {
-                                        app.commands.saved.retain(|saved| saved != &cmd);
+                                        app.saved_commands.retain(|saved| saved != &cmd);
                                     }
                                 },
                             );
@@ -68,7 +68,6 @@ pub fn saved_commands_dialog(app: &mut FireCraft) {
                         app.status = format!("Saved command: {name}");
                     }
                     app.new_command_name.clear();
-                }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Close").clicked() {

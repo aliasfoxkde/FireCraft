@@ -2008,11 +2008,11 @@ impl FireCraft {
     /// Every selected object on the active layer, in selection order
     /// (the primary object when only it is selected).
     pub fn selected_objects(&self) -> Vec<Obj> {
-        let Some(layer) = self.doc().page().layers.get(self.selection.layer) else {
+        let Some(layer) = self.doc().page().layers.get(self.selected_layer) else {
             return Vec::new();
         };
-        let mut indices = self.selection.set.clone();
-        if let Some(primary) = self.selection.selected
+        let mut indices = self.selected_set.clone();
+        if let Some(primary) = self.selected
             && !indices.contains(&primary)
         {
             indices.push(primary);

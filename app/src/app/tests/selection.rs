@@ -88,7 +88,7 @@ fn multi_selection_and_group_ungroup() {
 #[test]
 fn selected_objects_follows_the_selection_order() {
     let mut app = FireCraft::new(None);
-    let layer_idx = app.selection.layer;
+    let layer_idx = app.selected_layer;
     for (i, x) in [10.0f32, 50.0, 90.0].into_iter().enumerate() {
         let mut obj = Obj::new(
             Shape::Rect {
@@ -103,8 +103,8 @@ fn selected_objects_follows_the_selection_order() {
         obj.name = format!("obj{i}");
         app.doc_mut().page_mut().layers[layer_idx].objects.push(obj);
     }
-    app.selection.set = vec![2, 0];
-    app.selection.selected = Some(0);
+    app.selected_set = vec![2, 0];
+    app.selected = Some(0);
     let names: Vec<String> = app.selected_objects().into_iter().map(|o| o.name).collect();
     assert_eq!(
         names,
