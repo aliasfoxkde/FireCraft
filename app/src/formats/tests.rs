@@ -981,3 +981,68 @@ fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
         "the app has no shared layers, so the export must not write any"
     );
 }
+
+#[test]
+fn the_adapter_round_trip_keeps_pages_guides_and_supported_objects() {
+    let mut doc = Document::new(200.0, 120.0);
+    doc.name = "Round Trip".to_string();
+    doc.page_mut().guides_h = vec![12.0];
+    doc.page_mut().guides_v = vec![34.0];
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(4.0, 6.0),
+            max: Vec2::new(40.0, 30.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(10, 20, 30)),
+        None,
+    ));
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Text {
+            at: Vec2::new(8.0, 40.0),
+            text: "Hello".to_string(),
+            size: 12.0,
+            bold: false,
+            italic: false,
+            font_family: "Sans".to_string(),
+        },
+        Some(Color32::from_rgb(200, 10, 10)),
+        None,
+    ));
+    let mut second = doc.page().clone();
+    second.name = "Second".to_string();
+    second.layers[0].objects.clear();
+    doc.pages.push(second);
+
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("round-trip.fw.png"));
+    assert_eq!(back.pages.len(), 2, "both pages survive");
+    assert_eq!(back.width, 200.0);
+    assert_eq!(back.height, 120.0);
+    assert_eq!(
+        back.pages[0].guides_h,
+        vec![12.0],
+        "horizontal guides survive"
+    );
+    assert_eq!(
+        back.pages[0].guides_v,
+        vec![34.0],
+        "vertical guides survive"
+    );
+    let objects = &back.pages[0].layers[0].objects;
+    assert_eq!(objects.len(), 2, "both objects survive: {objects:?}");
+    // The interop path writes every object as a crate path (no primitive
+    // source), so the kind is not restored; the geometry is what it
+    // guarantees. Recorded in the consolidation plan's mapping.
+    let (lo, hi) = objects[0].bounds().expect("the restored rect has bounds");
+    assert_eq!(
+        (lo.x, lo.y, hi.x, hi.y),
+        (4.0, 6.0, 40.0, 30.0),
+        "the rect's geometry survives"
+    );
+    assert!(
+        objects[1].bounds().is_some(),
+        "the text object keeps bounds"
+    );
+}
