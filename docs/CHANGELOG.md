@@ -1392,6 +1392,7 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **formats**: carry a symbol instance's scale (9d46da59)
 - **formats**: export symbol definitions and instances (34c16b60)
 - **formats**: export bitmap pixels into the tile bank (22e3338c)
 - **formats**: import a symbol's artwork, not just its name (9a44edd3)
@@ -1463,6 +1464,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **plan**: record that the adapter drops live effects (7f83af91)
+- mark the symbol and bitmap conversions as two-way (7d4a44ba)
 - **plan**: record the measured paint and object fidelity (67a10f4d)
 - regenerate the changelog after the adapter and schema batch (72af8773)
 - **plan**: record the adapter's one-way primitive conversion (365713be)
@@ -1560,6 +1563,8 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **formats**: assert the whole text style survives (f4db83b8)
+- **formats**: pin text, group and slice round trips (bf5d59a4)
 - **formats**: assert the text object's kind survives the round trip (e751e1a8)
 - **formats**: pin the adapter round trip's guarantees (b9a52c18)
 - **canvas**: drop a redundant pan reset that tripped the Aegis PCI pattern (c1378ebf)
