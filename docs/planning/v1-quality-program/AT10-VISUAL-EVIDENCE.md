@@ -1,0 +1,84 @@
+# AT-10 visual evidence slice (2026-12-12)
+
+Native build of branch `climb/full-feature-audit-2026-12-12` at commit
+`b245016b7a`, captured with
+`firecraft --screenshot <file> --size 1200x740 <state>` under Xvfb
+(`DISPLAY=:95`, `WGPU_BACKEND=gl`, `LIBGL_ALWAYS_SOFTWARE=1`).
+
+![AT-10 contact sheet](evidence/at10-contact-sheet.png)
+
+| Cell | Command state | Feature families illustrated |
+|---|---|---|
+| workspace | `--new` | PANEL-* docked panels, CHROME-* |
+| menu | `--new --state menu` | MENU-* (File menu open) |
+| find-replace | `--new --state find-replace` | DIALOG-* |
+| tools-floating | `--new --state tools-floating` | TOOL-* palette, CHROME-* |
+| file-dialog | `--new --state file-dialog` | DIALOG-* |
+| flyout | `--new --state flyout` | PANEL-* iconic flyout |
+| demo | `--demo` | shape rendering (rect/ellipse/line/text/group) |
+| about | `--new --about` | DIALOG-ABOUT_DIALOG |
+| splash | `--splash` | DIALOG-STARTUP_SPLASH |
+
+The full-size captures stay in the untracked `capture/at10/` scratch
+area (the repository ignores screenshots).
+
+## Dialog captures
+
+Native build of the branch at `3c98b5fed5`, same environment, captured
+with `firecraft --screenshot <file> --size 1200x740 --new --state <state>`.
+
+![Dialog contact sheet](evidence/at10-dialog-contact-sheet.png)
+
+| State | Feature id |
+|---|---|
+| new-document | DIALOG-NEW_DOCUMENT_DIALOG |
+| canvas-size | DIALOG-CANVAS_SIZE_DIALOG |
+| html-setup | DIALOG-HTML_SETUP_DIALOG |
+| page-setup | DIALOG-PAGE_SETUP_DIALOG |
+| commands | DIALOG-SAVED_COMMANDS_DIALOG |
+| update | DIALOG-UPDATE_DIALOG |
+| quit-confirm | DIALOG-QUIT_CONFIRM_DIALOG |
+| ai-settings | DIALOG-AI_SETTINGS_DIALOG |
+| ai-chat | DIALOG-AI_CHAT_WIDGET |
+| custom-theme | DIALOG-CUSTOM_THEME_DIALOG |
+| unsaved-changes | DIALOG-UNSAVED_CHANGES_DIALOG |
+| welcome | DIALOG-WELCOME_OVERLAY |
+| about | DIALOG-ABOUT_DIALOG |
+| preferences, image-size, shortcuts, mcp, image-preview | UI surfaces without a feature id |
+
+## Not captured
+
+- **Mobile-width chrome** (`CHROME-MOBILE-VERSION-SWITCHER`): the native
+  root viewport enforces a 960×640 minimum (`app/src/main.rs`), so the
+  mobile layout only exists in the wasm/mobile embed. Requesting
+  `--size 420x860` clamps to the minimum and the headless capture did
+  not complete within 90 s, so there is no mobile screenshot yet; it
+  needs the wasm build driven in a browser.
+- **Startup splash** is captured with the standalone `splash` flag in
+  the first sheet.
+- **Tools in action** (drawing, dragging, painting) are not captured:
+  the screenshot states set up static UI states only.
+
+Functional evidence for the tool slice is
+`app/src/harness_tests/at10.rs` (106 passing tests, covering 93 of the
+99 feature ids so far). No receipt is marked `PASS`: the protocol
+requires build-matched functional **and** visual evidence for each of
+the 99 features, and per-feature captures for the remaining features
+are still outstanding.
+
+## Harness limits (measured 2026-12-14)
+
+- Right-outer dock panels (Info, Auto Shape Properties) execute their body with a
+  selected object, but their widgets never enter the accesskit tree, even as the
+  only dock group at 1200x2000. They cannot be driven headlessly this way.
+- Reachable through the tree: the Color Palette space tabs, Swatches cells,
+  Blender ramp cells, Image Editing actions, the Auto Shapes gallery, and every
+  native dialog control tested above.
+- The Info panel shows plain text labels only (colour, cursor, width, height);
+  egui exposes no accesskit node for static text, so PANEL-INFO stays covered by
+  the panel unit tests rather than a harness test (probed 2026-12-15: the tree
+  carries only interactive widgets).
+- Tool palette buttons were icon-only allocations exposed under role `Unknown`
+  (their tooltip was the label). Since 2026-12-15 they declare `Role::Button` with
+  the tooltip as the accessible name, so CHROME-TOOL-PALETTE-SPACING is asserted
+  through the tree in `app/src/harness_tests/at10.rs`.
