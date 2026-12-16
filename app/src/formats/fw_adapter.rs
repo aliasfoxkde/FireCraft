@@ -560,12 +560,12 @@ fn convert_slice(s: &SliceObject) -> Obj {
 
 fn convert_symbol_instance(sym: &SymbolInstanceObject) -> Obj {
     let symbol_id = usize::try_from(sym.symbol_number.saturating_sub(1)).unwrap_or(0);
-    let tr = sym.transform.translation();
+    let [sx, _, _, sy, tx, ty] = sym.transform.as_coeffs();
     let mut obj = Obj::new(
         Shape::SymbolInstance {
             symbol_id,
-            at: Vec2::new(tr.x as f32, tr.y as f32),
-            scale: Vec2::new(1.0, 1.0),
+            at: Vec2::new(tx as f32, ty as f32),
+            scale: Vec2::new(sx as f32, sy as f32),
         },
         None,
         None,
@@ -1148,17 +1148,26 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             };
             doc::ObjectData::Image(image)
         }
-        Shape::SymbolInstance { symbol_id, at, .. } => {
-            doc::ObjectData::SymbolInstance(doc::model::SymbolInstanceObject {
-                symbol_number: *symbol_id as i64 + 1,
-                transform: geom::Affine::translate((f64::from(at.x), f64::from(at.y))),
-                locked: obj.locked,
-                name: Some(obj.name.clone()),
-                animation: None,
-                custom_data: std::collections::BTreeMap::new(),
-                effects: Vec::new(),
-            })
-        }
+        Shape::SymbolInstance {
+            symbol_id,
+            at,
+            scale,
+        } => doc::ObjectData::SymbolInstance(doc::model::SymbolInstanceObject {
+            symbol_number: *symbol_id as i64 + 1,
+            transform: geom::Affine::new([
+                f64::from(scale.x),
+                0.0,
+                0.0,
+                f64::from(scale.y),
+                f64::from(at.x),
+                f64::from(at.y),
+            ]),
+            locked: obj.locked,
+            name: Some(obj.name.clone()),
+            animation: None,
+            custom_data: std::collections::BTreeMap::new(),
+            effects: Vec::new(),
+        }),
         Shape::Polygon { .. } => {
             let (lo, hi) = obj.bounds()?;
             let pts = [
