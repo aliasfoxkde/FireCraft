@@ -653,11 +653,28 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
         last_export_dir: None,
         last_export_file: None,
         layers: ::doc::model::LayerList {
-            layers: vec![layer],
+            layers: vec![layer.clone()],
         },
         grid: None,
         guides: ::doc::model::Guides::default(),
         export: None,
+    });
+    core.symbols.push(::doc::model::SymbolDefinition {
+        name: "Badge".to_string(),
+        symbol_number: 1,
+        origin: ::geom::Point::new(0.0, 0.0),
+        frame_count: 1,
+        layers: ::doc::model::LayerList {
+            layers: vec![layer.clone()],
+        },
+        background_raw: 0,
+        symbol_type: ::doc::model::SymbolType::Graphic,
+        nine_slice: None,
+        auto_slice: None,
+        include_down_state: None,
+        show_down_on_load: None,
+        include_over_while_down: None,
+        op_code: None,
     });
 
     let fw_bytes = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
@@ -672,6 +689,13 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
     assert_eq!(opened.width, 160.0);
     assert_eq!(opened.height, 120.0);
     assert_eq!(opened.pages.len(), 1);
+    assert_eq!(opened.symbols.len(), 1);
+    assert_eq!(opened.symbols[0].name, "Badge", "the symbol keeps its name");
+    assert_eq!(
+        opened.symbols[0].objects.len(),
+        1,
+        "the symbol carries its artwork"
+    );
     assert_eq!(opened.pages[0].name, "Home");
     assert_eq!(opened.pages[0].layers[0].name, "Vector Layer");
     assert_eq!(opened.pages[0].layers[0].objects.len(), 1);

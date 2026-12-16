@@ -155,7 +155,17 @@ pub fn from_core_document(core: &doc::Document, path: &Path) -> Document {
                 sym.name.clone()
             },
             kind: format!("{:?}", sym.symbol_type),
-            objects: Vec::new(),
+            // The definition's artwork: the objects of state 0, in layer
+            // order. Without them an imported symbol instance draws
+            // nothing.
+            objects: sym
+                .layers
+                .layers
+                .iter()
+                .filter_map(|layer| layer.cells.first())
+                .flat_map(|cell| cell.elements.iter())
+                .filter_map(|id| convert_object_by_id(core, *id, 0))
+                .collect(),
         })
         .collect();
 
