@@ -1453,6 +1453,9 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- enforce missing_docs across the library crates (683b95a2)
+- **doc**: document the last nine public items and enforce missing_docs (49c9748f)
+- regenerate the changelog after the grid and preset work (fb4be1c9)
 - record the cast-lint backlog baseline (944e25f6)
 - audit the live HTML preview gap (6ee11b86)
 - regenerate the changelog after the convergence batch (baf0c0fa)
