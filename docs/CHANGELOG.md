@@ -1445,6 +1445,8 @@ Current version: **0.4.4**.
 
 ### Documentation
 
+- **release**: add v0.4.4 release notes (#261) (839400f4)
+- regenerate the changelog on the integration branch (7fb7483e)
 - enforce missing_docs across the library crates (08ad3512)
 - **doc**: document the last nine public items and enforce missing_docs (6c51af18)
 - **t27**: make T27-33/T27-34 LINUX-COMPAT links byte-identical to EXECUTION-BOARD (183304f2)
