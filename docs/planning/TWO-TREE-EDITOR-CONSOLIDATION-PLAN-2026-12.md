@@ -130,12 +130,12 @@ app's model).
 | `info: DocumentInfo` (name, size, dpi, metadata) | `name`, `width`, `height`, `dpi` | direct, flattened |
 | `pages: Vec<Page>` | `pages: Vec<Page>` | convertible; the `Page` types differ |
 | `symbols: Vec<SymbolDefinition>` | `symbols: Vec<SymbolDef>` | convertible |
-| `styles: Vec<StyleEntry>` | `styles: Vec<StylePreset>` | convertible |
+| `styles: Vec<StyleEntry>` | `styles: Vec<StylePreset>` | convertible in principle; the adapter converts none of them today (audited 2026-12-15) |
 | `registry: Registry` (`ObjectId` to `ObjectData`) | objects inline in `Page.layers[..].objects: Vec<Obj>` | structural: identity is an index, so a migration must mint stable ids |
 | `tiles: TileBank` | raster pixels stored per object | unsupported in the app; needs the tile bank or a declared fidelity loss |
 | `guides: Guides` (document level) | `Page.guides_h/guides_v` | convertible, moved to the page |
 | `grid: Grid` | none (grid is view state in `app.canvas`) | transient UI state |
-| `export: Option<ExportOptions>` | `optimize: OptimizeSettings` | convertible |
+| `export: Option<ExportOptions>` | `optimize: OptimizeSettings` | convertible in principle; the adapter converts neither today (audited 2026-12-15) |
 | `selection`, `jpeg_mask` | `interaction.bitmap_selection` (app state) | transient |
 | `object_selection: Vec<ObjectId>` | `selection.set` (app state) | transient |
 | `clipboard: Option<Clipboard>` | `ClipboardState` (app state) | transient |
