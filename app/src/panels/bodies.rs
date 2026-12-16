@@ -1393,10 +1393,26 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
         _ => {
             // CSS Properties panel (isolated from URL panel links)
-            if let Some(obj) = app.selected_object() {
-                let css = crate::formats::generate_css_for_object(&obj);
+            let selected = app.selected_objects();
+            if selected.is_empty() {
+                ui.label(
+                    RichText::new("Select an object to inspect its live CSS3 rules.")
+                        .small()
+                        .color(p.text_dim),
+                );
+            } else {
+                let css = selected
+                    .iter()
+                    .map(crate::formats::generate_css_for_object)
+                    .collect::<Vec<_>>()
+                    .join("\n");
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("CSS3").small().strong().color(p.text_dim));
+                    let title = if selected.len() > 1 {
+                        format!("CSS3 · {} objects", selected.len())
+                    } else {
+                        "CSS3".to_string()
+                    };
+                    ui.label(RichText::new(title).small().strong().color(p.text_dim));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button("Copy CSS to Clipboard").clicked() {
                             app.host.ctx.copy_text(css.clone());
@@ -1410,12 +1426,6 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .show(ui, |ui| {
                         ui.code(&css);
                     });
-            } else {
-                ui.label(
-                    RichText::new("Select an object to inspect its live CSS3 rules.")
-                        .small()
-                        .color(p.text_dim),
-                );
             }
         }
     }
