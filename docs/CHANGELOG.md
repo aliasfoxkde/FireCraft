@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **formats**: version the embedded document and refuse a newer schema (2fa15a1b)
 - **grid**: honour the grid colour and add subdivisions (af271bad)
 - **canvas**: drag guides out of the rulers, move and delete them (9d947be6)
 - **app**: widen the rebindable shortcut catalog (7632364d)
@@ -1391,6 +1392,8 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **formats**: restore a rectangle's primitive on import (1d6c3386)
+- **formats**: stop writing page layers as shared layers (42352ecc)
 - **a11y**: name the remaining hand-drawn panel widgets (d771c46a)
 - **a11y**: name every custom-drawn control (42b13bc9)
 - **undo**: fold a held gesture's repeated steps into one (434181fb)
@@ -1456,6 +1459,7 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **plan**: record the adapter's one-way primitive conversion (365713be)
 - **plan**: resolve the mapping's open audit rows (686b789f)
 - **plan**: map the two object unions (054573e1)
 - **plan**: map the two Layer models and the state storage (3fb3087b)
@@ -1550,6 +1554,8 @@ Current version: **0.3.19**.
 
 ### Tests
 
+- **formats**: assert the text object's kind survives the round trip (e751e1a8)
+- **formats**: pin the adapter round trip's guarantees (b9a52c18)
 - **canvas**: drop a redundant pan reset that tripped the Aegis PCI pattern (c1378ebf)
 - **app**: pin bring-to-front ordering (11e745ed)
 - **app**: pin a brush stroke (f06fdc97)
@@ -1682,6 +1688,7 @@ Current version: **0.3.19**.
 
 ### Chores
 
+- baseline the pan false positive and regenerate the changelog (fb3bd906)
 - **aegis**: baseline the CS6 command ids flagged as zip codes (fd642a79)
 - **xtask**: ratchet the line-coverage threshold to the measured baseline (8f40c68a)
 - **app**: enforce the clean pedantic lint set (180a5749)
