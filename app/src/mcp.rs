@@ -21,7 +21,6 @@
 use crate::app::FireCraft;
 use crate::doc::{AutoShapeKind, Document, LiveEffect};
 use crate::formats;
-use eframe::egui::Color32;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
@@ -564,47 +563,23 @@ pub fn execute_catalog_command(app: &mut FireCraft, cmd: &str) -> Result<String,
             app.services.api_config.base_url()
         )),
         "filter.dropShadow" => {
-            app.add_live_effect(LiveEffect::DropShadow {
-                distance: 5.0,
-                angle_deg: 45.0,
-                blur: 5.0,
-                color: Color32::from_black_alpha(150),
-                enabled: true,
-            });
+            app.add_live_effect(LiveEffect::preset_drop_shadow());
             Ok(app.status.clone())
         }
         "filter.innerShadow" => {
-            app.add_live_effect(LiveEffect::InnerShadow {
-                distance: 3.0,
-                blur: 4.0,
-                color: Color32::from_black_alpha(140),
-                enabled: true,
-            });
+            app.add_live_effect(LiveEffect::preset_inner_shadow());
             Ok(app.status.clone())
         }
         "filter.outerGlow" => {
-            app.add_live_effect(LiveEffect::Glow {
-                radius: 6.0,
-                color: Color32::from_rgba_unmultiplied(232, 163, 61, 180),
-                inner: false,
-                enabled: true,
-            });
+            app.add_live_effect(LiveEffect::preset_outer_glow());
             Ok(app.status.clone())
         }
         "filter.innerBevel" => {
-            app.add_live_effect(LiveEffect::Bevel {
-                width: 2.0,
-                highlight: Color32::from_white_alpha(190),
-                shadow: Color32::from_black_alpha(160),
-                enabled: true,
-            });
+            app.add_live_effect(LiveEffect::preset_inner_bevel());
             Ok(app.status.clone())
         }
         "filter.gaussianBlur" => {
-            app.add_live_effect(LiveEffect::GaussianBlur {
-                radius: 4.0,
-                enabled: true,
-            });
+            app.add_live_effect(LiveEffect::preset_gaussian_blur());
             Ok(app.status.clone())
         }
         "filter.brighten" => {

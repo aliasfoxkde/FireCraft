@@ -1,7 +1,7 @@
 use super::{dialog_footer_rule, dialog_header, primary_button};
 use crate::app::FireCraft;
 use crate::mcp;
-use eframe::egui::{self, Color32, RichText, Vec2};
+use eframe::egui::{self, RichText, Vec2};
 
 /// Manage Saved Commands dialog (Commands > Manage Saved Commands).
 pub fn saved_commands_dialog(app: &mut FireCraft) {
@@ -413,55 +413,34 @@ pub fn command_palette_dialog(app: &mut FireCraft) {
                         app.run_find_and_replace();
                     }
                     PaletteAction::AddFilter(fkey) => match fkey {
-                        "drop_shadow" => app.add_live_effect(crate::doc::LiveEffect::DropShadow {
-                            distance: 6.0,
-                            angle_deg: 45.0,
-                            blur: 8.0,
-                            color: Color32::from_black_alpha(128),
-                            enabled: true,
-                        }),
+                        "drop_shadow" => {
+                            app.add_live_effect(crate::doc::LiveEffect::preset_drop_shadow());
+                        }
                         "inner_shadow" => {
-                            app.add_live_effect(crate::doc::LiveEffect::InnerShadow {
-                                distance: 4.0,
-                                blur: 6.0,
-                                color: Color32::from_black_alpha(110),
-                                enabled: true,
-                            });
+                            app.add_live_effect(crate::doc::LiveEffect::preset_inner_shadow());
                         }
-                        "outer_glow" => app.add_live_effect(crate::doc::LiveEffect::Glow {
-                            radius: 8.0,
-                            color: Color32::from_rgb(244, 185, 66),
-                            inner: false,
-                            enabled: true,
-                        }),
-                        "inner_glow" => app.add_live_effect(crate::doc::LiveEffect::Glow {
-                            radius: 6.0,
-                            color: Color32::from_rgb(255, 224, 140),
-                            inner: true,
-                            enabled: true,
-                        }),
-                        "inner_bevel" => app.add_live_effect(crate::doc::LiveEffect::Bevel {
-                            width: 4.0,
-                            highlight: Color32::from_white_alpha(180),
-                            shadow: Color32::from_black_alpha(140),
-                            enabled: true,
-                        }),
+                        "outer_glow" => {
+                            app.add_live_effect(crate::doc::LiveEffect::preset_outer_glow());
+                        }
+                        "inner_glow" => {
+                            app.add_live_effect(crate::doc::LiveEffect::preset_inner_glow());
+                        }
+                        "inner_bevel" => {
+                            app.add_live_effect(crate::doc::LiveEffect::preset_inner_bevel());
+                        }
                         "gaussian_blur" => {
-                            app.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
-                                radius: 4.0,
-                                enabled: true,
-                            });
+                            app.add_live_effect(crate::doc::LiveEffect::preset_gaussian_blur());
                         }
-                        "brightness" => app.add_live_effect(crate::doc::LiveEffect::ColorAdjust {
-                            brightness: 0.12,
-                            contrast: 0.10,
-                            saturation: 1.0,
-                            enabled: true,
-                        }),
+                        "brightness" => {
+                            app.add_live_effect(
+                                crate::doc::LiveEffect::preset_brightness_contrast(),
+                            );
+                        }
                         "sharpen" => app.run_bitmap_filter(crate::app::Tool::Sharpen),
                         "dodge" => app.run_bitmap_filter(crate::app::Tool::Dodge),
                         "burn" => app.run_bitmap_filter(crate::app::Tool::Burn),
-                        _ => app.clear_live_effects(),
+                        "clear" => app.clear_live_effects(),
+                        other => app.status = format!("Unknown filter: {other}"),
                     },
                     PaletteAction::InsertWidget(w) => app.insert_common_library_item(w),
                 }

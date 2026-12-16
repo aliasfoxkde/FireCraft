@@ -1481,12 +1481,7 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         ui.menu_button("Adjust Color", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Brightness / Contrast").clicked() {
-                app.add_live_effect(LiveEffect::ColorAdjust {
-                    brightness: 10.0,
-                    contrast: 15.0,
-                    saturation: 0.0,
-                    enabled: true,
-                });
+                app.add_live_effect(LiveEffect::preset_brightness_contrast());
                 ui.close();
             }
             if ui
@@ -1535,33 +1530,18 @@ fn filters_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
                 ui.close();
             }
             if ui.button("Outer Glow").clicked() {
-                app.add_live_effect(LiveEffect::Glow {
-                    radius: 6.0,
-                    color: Color32::from_rgba_unmultiplied(255, 190, 40, 180),
-                    inner: false,
-                    enabled: true,
-                });
+                app.add_live_effect(LiveEffect::preset_outer_glow());
                 ui.close();
             }
             if ui.button("Inner Glow").clicked() {
-                app.add_live_effect(LiveEffect::Glow {
-                    radius: 6.0,
-                    color: Color32::from_rgba_unmultiplied(255, 230, 120, 180),
-                    inner: true,
-                    enabled: true,
-                });
+                app.add_live_effect(LiveEffect::preset_inner_glow());
                 ui.close();
             }
         });
         ui.menu_button("Bevel and Emboss", |ui| {
             ui.set_min_width(180.0);
             if ui.button("Inner Bevel").clicked() {
-                app.add_live_effect(LiveEffect::Bevel {
-                    width: 2.0,
-                    highlight: Color32::from_white_alpha(190),
-                    shadow: Color32::from_black_alpha(160),
-                    enabled: true,
-                });
+                app.add_live_effect(LiveEffect::preset_inner_bevel());
                 ui.close();
             }
         });

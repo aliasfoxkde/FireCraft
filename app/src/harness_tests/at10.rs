@@ -3098,3 +3098,40 @@ fn at10_saved_commands_manager_deletes_and_refuses_duplicates() {
         "an already saved name is not added twice"
     );
 }
+
+#[test]
+fn at10_palette_and_registry_add_the_same_filter() {
+    let mut harness = Harness::new();
+    blank(&mut harness);
+    draw_rect(
+        &mut harness,
+        Pos2::new(520.0, 340.0),
+        Pos2::new(600.0, 420.0),
+    );
+    harness.app.dialogs.show_command_palette = true;
+    harness.app.dialogs.palette_filter = "Filter: Drop Shadow".to_string();
+    harness.frame(W, H, Vec::new());
+    harness.frame(W, H, Vec::new());
+    let row = harness
+        .widget_rect_containing("Filter: Drop Shadow")
+        .expect("the palette lists the drop shadow filter");
+    harness.click(W, H, row.center());
+    let palette_summary = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.effects.last().map(crate::doc::LiveEffect::summary))
+        .expect("the palette added an effect");
+    harness.app.clear_live_effects();
+    crate::commands::CommandRegistry::execute(&mut harness.app, "filter.dropShadow")
+        .expect("the registry id runs");
+    let registry_summary = harness
+        .app
+        .selected_object()
+        .and_then(|obj| obj.effects.last().map(crate::doc::LiveEffect::summary))
+        .expect("the registry added an effect");
+    assert_eq!(
+        palette_summary, registry_summary,
+        "the palette and the registry add one and the same preset"
+    );
+    assert_eq!(palette_summary, "5px · 45° · blur 5");
+}

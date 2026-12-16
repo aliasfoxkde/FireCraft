@@ -42,6 +42,79 @@ pub enum LiveEffect {
 }
 
 impl LiveEffect {
+    /// The default Drop Shadow the menu, the palette and the registry add.
+    ///
+    /// Every preset lives here once: the three call sites used to carry
+    /// their own copies and had drifted apart (the palette's drop shadow
+    /// was 6 px / blur 8 where the menu's was 5 px / blur 5).
+    pub fn preset_drop_shadow() -> Self {
+        LiveEffect::DropShadow {
+            distance: 5.0,
+            angle_deg: 45.0,
+            blur: 5.0,
+            color: Color32::from_black_alpha(150),
+            enabled: true,
+        }
+    }
+
+    /// The default Inner Shadow.
+    pub fn preset_inner_shadow() -> Self {
+        LiveEffect::InnerShadow {
+            distance: 3.0,
+            blur: 4.0,
+            color: Color32::from_black_alpha(140),
+            enabled: true,
+        }
+    }
+
+    /// The default Outer Glow; the registry's gold is the canonical one.
+    pub fn preset_outer_glow() -> Self {
+        LiveEffect::Glow {
+            radius: 6.0,
+            color: Color32::from_rgba_unmultiplied(232, 163, 61, 180),
+            inner: false,
+            enabled: true,
+        }
+    }
+
+    /// The default Inner Glow; the menu's warm yellow is the canonical one.
+    pub fn preset_inner_glow() -> Self {
+        LiveEffect::Glow {
+            radius: 6.0,
+            color: Color32::from_rgba_unmultiplied(255, 230, 120, 180),
+            inner: true,
+            enabled: true,
+        }
+    }
+
+    /// The default Inner Bevel.
+    pub fn preset_inner_bevel() -> Self {
+        LiveEffect::Bevel {
+            width: 2.0,
+            highlight: Color32::from_white_alpha(190),
+            shadow: Color32::from_black_alpha(160),
+            enabled: true,
+        }
+    }
+
+    /// The default Gaussian Blur.
+    pub fn preset_gaussian_blur() -> Self {
+        LiveEffect::GaussianBlur {
+            radius: 4.0,
+            enabled: true,
+        }
+    }
+
+    /// The default Brightness / Contrast adjustment.
+    pub fn preset_brightness_contrast() -> Self {
+        LiveEffect::ColorAdjust {
+            brightness: 10.0,
+            contrast: 15.0,
+            saturation: 0.0,
+            enabled: true,
+        }
+    }
+
     pub fn label(&self) -> &'static str {
         match self {
             LiveEffect::DropShadow { .. } => "Drop Shadow",
