@@ -1,0 +1,39 @@
+# FireCraft Desktop + CLI — native Linux build
+# Multi-stage: build the Rust binaries, copy into a minimal runtime.
+FROM --platform=linux/amd64 rust:1.100.0-bookworm@sha256:30a9c647e188457aac6e0bd3f9d73ae725dc3f36e57a2808ba3dde653c7c6db8 AS builder
+
+RUN apt-get update -qq \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        libssl-dev \
+        libxcb-render0-dev \
+        libxcb-shape0-dev \
+        libxcb-xfixes0-dev \
+        libxkbcommon-dev \
+        pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY app/ app/
+COPY crates/ crates/
+COPY Cargo.toml Cargo.lock ./
+COPY xtask/ xtask/
+
+RUN cargo build --release --locked -p app -p app-cli
+
+# --- runtime ---
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update -qq \
+    && apt-get install -y --no-install-recommends \
+        libssl3 \
+        libxcb-render0 \
+        libxcb-shape0 \
+        libxcb-xfixes0 \
+        libxkbcommon0 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /build/target/release/firecraft /usr/local/bin/
+COPY --from=builder /build/target/release/firecraft-cli /usr/local/bin/
+
+ENTRYPOINT ["firecraft"]
