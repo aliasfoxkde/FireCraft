@@ -1248,7 +1248,7 @@ fn the_adapter_round_trip_keeps_text_groups_and_slices() {
         Some(Color32::from_rgb(9, 8, 7)),
         None,
     ));
-    let child = Obj::new(
+    let mut child = Obj::new(
         Shape::Ellipse {
             center: Vec2::new(60.0, 60.0),
             radius: Vec2::new(10.0, 8.0),
@@ -1257,6 +1257,10 @@ fn the_adapter_round_trip_keeps_text_groups_and_slices() {
         Some(Color32::from_rgb(1, 2, 3)),
         None,
     );
+    child.name = "dot".to_string();
+    child.opacity = 0.5;
+    child.blend_mode = crate::doc::BlendMode::Multiply;
+    child.locked = true;
     doc.page_mut().layers[0].objects.push(Obj::new(
         Shape::Group {
             children: vec![child],
@@ -1303,6 +1307,14 @@ fn the_adapter_round_trip_keeps_text_groups_and_slices() {
         panic!("the group is restored, got {:?}", objects[1].kind);
     };
     assert_eq!(children.len(), 1, "the group keeps its child");
+    assert_eq!(children[0].name, "dot", "the child keeps its name");
+    assert!((children[0].opacity - 0.5).abs() < 0.01, "opacity survives");
+    assert_eq!(
+        children[0].blend_mode,
+        crate::doc::BlendMode::Multiply,
+        "the blend mode survives"
+    );
+    assert!(children[0].locked, "the lock survives");
     // The link survives; the target and behavior details do not (the
     // crate's SliceBehavior carries only a raw kind) - recorded in the
     // consolidation plan's mapping.
