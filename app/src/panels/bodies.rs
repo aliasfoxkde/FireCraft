@@ -333,6 +333,7 @@ pub(super) fn align_icon_btn(
     tooltip: &str,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tooltip));
     let painter = ui.painter();
     let bg = if active {
         palette.accent.gamma_multiply(0.32)
@@ -374,6 +375,7 @@ pub(super) fn path_icon_btn(
     tooltip: &str,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tooltip));
     let painter = ui.painter();
     let bg = if response.hovered() && enabled {
         palette.well
@@ -435,10 +437,16 @@ pub(super) fn align_panel(ui: &mut Ui, app: &mut FireCraft) {
             } else {
                 "Relative To Object"
             };
-            if ui
-                .add(
-                    egui::Label::new(RichText::new(rel_label).small().color(p.text))
-                        .sense(Sense::click()),
+            let rel_resp = ui.add(
+                egui::Label::new(RichText::new(rel_label).small().color(p.text))
+                    .sense(Sense::click()),
+            );
+            rel_resp.widget_info(|| {
+                egui::WidgetInfo::selected(
+                    egui::Role::CheckBox,
+                    true,
+                    app.canvas.align_to_canvas,
+                    rel_label,
                 )
                 .clicked()
             {
@@ -1281,6 +1289,7 @@ pub(super) fn small_icon_cell(
     tooltip: &str,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tooltip));
     if resp.hovered() {
         ui.painter().rect_filled(rect, 0.0, palette.well);
     }
@@ -1320,6 +1329,13 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                     for g in row {
                         let (r, resp) =
                             ui.allocate_exact_size(Vec2::new(glyph_w, 20.0), Sense::click());
+                        resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::Role::Button,
+                                true,
+                                format!("Insert '{g}'"),
+                            )
+                        });
                         ui.painter().rect_filled(
                             r,
                             0.0,
@@ -1809,6 +1825,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         ui.make_persistent_id("welcome-close"),
         Sense::click(),
     );
+    close_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close welcome"));
     painter.rect_filled(
         close_btn,
         0.0,
@@ -1885,6 +1902,9 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.make_persistent_id(("welcome-recent", idx)),
             Sense::click(),
         );
+        resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Open {label}"))
+        });
         if resp.hovered() {
             painter.rect_filled(r, 0.0, p.accent.gamma_multiply(0.22));
         }
@@ -1931,6 +1951,9 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.make_persistent_id(("welcome-create", idx)),
             Sense::click(),
         );
+        resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Create {label}"))
+        });
         if resp.hovered() {
             painter.rect_filled(r, 0.0, p.accent.gamma_multiply(0.22));
         }
@@ -1976,6 +1999,9 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.make_persistent_id(("welcome-extend", idx)),
             Sense::click(),
         );
+        resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Extend {label}"))
+        });
         if resp.hovered() {
             painter.rect_filled(r, 0.0, p.accent.gamma_multiply(0.22));
         }
@@ -2027,6 +2053,9 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             ui.make_persistent_id(("welcome-links", idx)),
             Sense::click(),
         );
+        resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Open {label}"))
+        });
         if resp.hovered() {
             painter.rect_filled(r, 0.0, p.accent.gamma_multiply(0.22));
         }
