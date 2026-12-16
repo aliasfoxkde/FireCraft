@@ -1041,7 +1041,8 @@ fn the_adapter_round_trip_keeps_pages_guides_and_supported_objects() {
         ref other => panic!("the rect is restored as a rect, got {other:?}"),
     }
     assert!(
-        objects[1].bounds().is_some(),
-        "the text object keeps bounds"
+        matches!(objects[1].kind, Shape::Text { .. }),
+        "the text object is restored as text, got {:?}",
+        objects[1].kind
     );
 }
