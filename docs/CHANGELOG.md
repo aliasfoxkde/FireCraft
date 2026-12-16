@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.3**.
+Current version: **0.4.4**.
 
 ## 0.3.0
 
@@ -1544,6 +1544,7 @@ Current version: **0.4.3**.
 ### Chores
 
 - **align**: adapt the ported adapter code to the 0.4.3 models (c1272fb5)
+- **release**: sync workspace Cargo.lock to v0.4.3 (#259) (3549f797)
 - **security**: refresh aegis content baseline after app rustfmt (7145177e)
 - **release**: consolidate v0.4.2 web deploy onto main (9ab5b250)
 - wasm dead-code cfg, aegis baseline path normalization (087dc3fa)
