@@ -6,7 +6,7 @@ git log order (newest first). The generation is additive: the
 entries already in this file are kept, because a squash merge
 leaves a branch's own commits unreachable from the log.
 
-Current version: **0.4.2**.
+Current version: **0.4.4**.
 
 ## 0.3.0
 
@@ -1333,6 +1333,8 @@ Current version: **0.4.2**.
 
 ### Features
 
+- **ui**: expand Filters + menu to full Fireworks CS6 categories and widen filter list (dcfde94c)
+- CS6 UI/UX polish, decoupled F11/Tab fullscreen, Windows UNC dialog, and v0.3.22 (#252) (7edced33)
 - **ui,svg,api**: dialog mnemonics/arrows, full SVG paths, 2-col panel grouping, command parity (49a0a0ec)
 - **gradient,wasm**: multi-stop gradient controls and mobile HTML preview fix (0b45e9de)
 - **snap,tools**: snap to canvas center/layers and add Mirror tool (e5d62765)
@@ -1375,6 +1377,7 @@ Current version: **0.4.2**.
 
 ### Fixes
 
+- **ci**: retry Cloudflare Pages BUILD-INFO.txt check for CDN propagation (fab00389)
 - **app**: gesture cancel leaves no undo step or dirty trace (2d98752c)
 - **web**: pin bridge reply origin to the inbound host origin (5cc16715)
 - **ui**: polish menus, context menu, rulers, panel scroll, and restore Intelligence tab (fa9ebc0f)
@@ -1424,6 +1427,11 @@ Current version: **0.4.2**.
 
 ### Documentation
 
+- **t27**: make T27-33/T27-34 LINUX-COMPAT links byte-identical to EXECUTION-BOARD (183304f2)
+- **t27**: align T27-34 evidence prefix with EXECUTION-BOARD for ledger gate (15b94614)
+- fix broken relative links across repo (cherry-pick ce2b72c4) (66d688d6)
+- **ct-53**: encode phase-split baselines and perf-tool blocker note (#251) (15f64385)
+- **architecture**: consolidate editor trees and standardize integrations (#244) (b45c9751)
 - **tasks**: CT-31 dispatch-map findings; unblock CT-52 migration order (78ca2159)
 - **tasks**: reopen CT-31/32 after ARCH-1 audit, add CT-52 (a0b1cf26)
 - **release**: v0.3.19 release notes (a0c14133)
@@ -1478,6 +1486,7 @@ Current version: **0.4.2**.
 
 ### Style
 
+- **app**: format standalone app crate with rustfmt (a552aa02)
 - **app**: rustfmt normalization after module splits (90a243a2)
 
 ### Continuous Integration
@@ -1488,6 +1497,8 @@ Current version: **0.4.2**.
 
 ### Build
 
+- **deps**: bump the graphics group across 1 directory with 3 updates (#202) (213d7ae4)
+- **deps**: bump serde from 1.0.229 to 1.0.230 in /app (#253) (d78889ae)
 - **deps**: bump windows from 0.62.2 to 0.101.0 in /app (#203) (51f481c2)
 - **deps**: bump cloudflare/wrangler-action from 3.15.0 to 4.1.3 (#201) (8743469e)
 - **deps**: bump actions/cache from 4.3.0 to 6.1.0 (#200) (b26f340f)
@@ -1504,6 +1515,9 @@ Current version: **0.4.2**.
 
 ### Chores
 
+- **release**: sync workspace Cargo.lock to v0.4.3 (#259) (3549f797)
+- **security**: refresh aegis content baseline after app rustfmt (7145177e)
+- **release**: consolidate v0.4.2 web deploy onto main (9ab5b250)
 - wasm dead-code cfg, aegis baseline path normalization (087dc3fa)
 - **release**: prepare v0.3.19 (4bce3c33)
 - **fmt**: rustfmt pass over app/ with pinned 1.99.1 toolchain (ef356349)
@@ -1515,6 +1529,8 @@ Current version: **0.4.2**.
 
 ### Other
 
+- Release v0.4.3: bug fixes, dependency updates, and documentation (#258) (6e1f754f)
+- Research: audit external editor references for tools and options (#242) (6f700fe7)
 - brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f3)
 - brand: re-render flame artwork from a clean SVG source and fix landing-page assets (7b2c84f)
 - release: 0.3.0 release prep — stamps, changelog, coverage gate (afaa863)
