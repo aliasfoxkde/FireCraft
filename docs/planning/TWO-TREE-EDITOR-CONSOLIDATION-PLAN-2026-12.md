@@ -139,10 +139,11 @@ app's model).
 | `selection`, `jpeg_mask` | `interaction.bitmap_selection` (app state) | transient |
 | `object_selection: Vec<ObjectId>` | `selection.set` (app state) | transient |
 | `clipboard: Option<Clipboard>` | `ClipboardState` (app state) | transient |
-| `saved_selections`, `shared_layer_defs`, `shared_layers` | no counterpart found | needs audit |
+| `saved_selections` | no counterpart found | unsupported (audited: not referenced in the app) |
+| `shared_layers`, `shared_layer_defs` | merged into the page layer list by `app/src/formats/fw_adapter.rs` (import uses them only when the source has no pages; export copies the first page's layers into `shared_layers`) | lossy; the adapter's merge is the current behaviour |
 | - | `current_page`, `zoom`, `pan` | transient view state |
 | - | `dirty` | derived (session revision) |
-| - | `urls: Vec<String>` | needs audit (library links?) |
+| - | `urls: Vec<String>` | app-only; the adapter does not map it |
 | - | `file_path` | transient (session identity) |
 | - | `unknown_fields: BTreeMap<String, serde_json::Value>` | direct: opaque retention, keep |
 
@@ -163,7 +164,7 @@ Second slice: `Page`.
 | `info.onion_before/after` | onion skin flags in app view state | transient |
 | `grid: Option<Grid>` | none (app view state) | transient UI state |
 | `export: Option<ExportOptions>` | none per page (document-level optimize) | needs audit |
-| `is_master`, `is_linked`, `page_id`, `last_export_dir`, `last_export_file` | no counterpart found | needs audit |
+| `is_master`, `is_linked`, `page_id`, `last_export_dir`, `last_export_file` | no counterpart found | unsupported: the adapter writes `false`/`None` on export |
 | - | `current_state` | transient (selection of state) |
 
 `PageInfo` also carries format bookkeeping (`version`, `revision`,
@@ -177,8 +178,8 @@ Third slice: `Layer` (and the state storage it exposes).
 | `name`, `visible`, `locked` | `name`, `visible`, `locked` | direct |
 | `elements: Vec<ObjectId>` | `objects: Vec<Obj>` | structural, like the document registry: ids versus inline values |
 | `cells: Vec<Cell>` (cell i is state i) | none on the layer | structural: the app keeps whole layer lists per state instead |
-| `is_background`, `is_special`, `frame_changing`, `display`, `nesting_level`, `visibility_per_frame`, `shared_link` | no counterpart found | needs audit; `is_web_layer` may be the app's expression of a special layer |
-| `has_url` | document-level `urls` | needs audit |
+| `is_background`, `is_special`, `frame_changing`, `display`, `nesting_level`, `visibility_per_frame`, `shared_link` | no counterpart found | unsupported (audited: the adapter maps none of them except `has_url`) |
+| `has_url` | `is_web_layer` | convertible: the adapter writes `has_url: layer.is_web_layer` |
 | - | `opacity`, `blend_mode` | the crate carries no layer-level paint; either stays on objects or is unsupported |
 | - | `is_web_layer` | app-only marker for the Web Layer |
 
@@ -189,6 +190,13 @@ same content exists twice. The crate stores each state exactly once,
 as cell *i* of every layer. A migration must pick one representation
 (the crate's) and drop the mirror; until then, any code that reads
 `Page.layers` and `Page.states[i].layers` can disagree.
+
+The app already ships a two-way adapter, `app/src/formats/fw_adapter.rs`,
+between its model and the crate's. The rows above name where it is
+direct, where it is lossy and where it drops data; the consolidation's
+first job is to decide, field by field, whether the adapter's current
+behaviour is the intended fidelity or a defect - not to write a
+converter from scratch.
 
 Fourth slice: the object union.
 
