@@ -38,7 +38,20 @@ code on each side is written against its own version, so the merge must also
 decide the target version and migrate the other side's code - a major-version
 UI migration on top of the structural merge.
 
-## Approach for the integration session
+## Chosen strategy (2026-12-15): port forward, do not resolve the merge
+
+Attempting the merge showed the conflicts are two divergent restructurings plus
+a UI dependency split (egui 0.37 here, 0.38 on main), so a big-bang resolution
+is both risky and hard to review. Instead the branch's changes are being
+re-applied onto `main` one verified commit at a time on
+`integrate/hill-climb-onto-main` (PR #260): each port is cherry-picked,
+adapted to main's models, gated with the app test suite, and pushed. The
+hill-climb PR stays open as the record of the original work.
+
+Ported so far: the adapter fidelity fixes (shared layers, rect primitive,
+gradient, bitmap tiles, symbols, instance scale, schema versioning).
+
+## Approach for the integration session (if the merge is ever needed)
 
 1. **Establish the canonical structure first.** Compare `app/src` layouts on
    both sides (main moved/renamed modules; this branch split `doc/mod.rs` into
