@@ -117,6 +117,38 @@ Classify each field as direct, convertible, lossy, unsupported, derived or trans
 
 The canonical schema needs a version policy. Unknown future fields should be retained opaquely or cause an explicit refusal to save destructively. Keep transient selection/gesture/dialog/window state separate from document content unless persistence is deliberate.
 
+### 6.1.1 First slice of the field mapping
+
+Top-level `Document` fields only; the nested types (`Page`, layer, object,
+text, path, fill, effect) follow the same method. Left: `crates/doc`
+(the canonical candidate, used by `engine`, `compose`, `webexport`,
+`scripting` and the legacy shell). Right: `app/src/doc` (the standalone
+app's model).
+
+| `doc::Document` | `app::doc::Document` | Classification |
+|---|---|---|
+| `info: DocumentInfo` (name, size, dpi, metadata) | `name`, `width`, `height`, `dpi` | direct, flattened |
+| `pages: Vec<Page>` | `pages: Vec<Page>` | convertible; the `Page` types differ |
+| `symbols: Vec<SymbolDefinition>` | `symbols: Vec<SymbolDef>` | convertible |
+| `styles: Vec<StyleEntry>` | `styles: Vec<StylePreset>` | convertible |
+| `registry: Registry` (`ObjectId` to `ObjectData`) | objects inline in `Page.layers[..].objects: Vec<Obj>` | structural: identity is an index, so a migration must mint stable ids |
+| `tiles: TileBank` | raster pixels stored per object | unsupported in the app; needs the tile bank or a declared fidelity loss |
+| `guides: Guides` (document level) | `Page.guides_h/guides_v` | convertible, moved to the page |
+| `grid: Grid` | none (grid is view state in `app.canvas`) | transient UI state |
+| `export: Option<ExportOptions>` | `optimize: OptimizeSettings` | convertible |
+| `selection`, `jpeg_mask` | `interaction.bitmap_selection` (app state) | transient |
+| `object_selection: Vec<ObjectId>` | `selection.set` (app state) | transient |
+| `clipboard: Option<Clipboard>` | `ClipboardState` (app state) | transient |
+| `saved_selections`, `shared_layer_defs`, `shared_layers` | no counterpart found | needs audit |
+| - | `current_page`, `zoom`, `pan` | transient view state |
+| - | `dirty` | derived (session revision) |
+| - | `urls: Vec<String>` | needs audit (library links?) |
+| - | `file_path` | transient (session identity) |
+| - | `unknown_fields: BTreeMap<String, serde_json::Value>` | direct: opaque retention, keep |
+
+No egui types appear in either model's document content, so the
+"remove egui-specific types from domain storage" guardrail already holds.
+
 ### 6.2 Format strategy
 
 Maintain at least two adapters until the migration is proven:
