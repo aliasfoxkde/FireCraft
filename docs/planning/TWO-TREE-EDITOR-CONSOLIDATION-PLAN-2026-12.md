@@ -234,6 +234,40 @@ effect, and it belongs to the tree retirement rather than a schema gap. That is 
 schema gap - but it means every variant needs its own attribute mapping,
 not one generic one.
 
+### 6.1.2 Migration path
+
+Derived from the slices above. Each phase ends at an exit criterion that can
+be checked, and no phase deletes the old model before its replacement is
+tested.
+
+- **M1 - Declare the canonical schema.** `crates/doc` is canonical; the
+  app's model becomes a view. Exit: this plan and the mapping table are
+  the agreed reference.
+- **M2 - Prove the adapter.** Every classified field has a round-trip test
+  or a recorded reason it cannot convert (corpus-gated effects are the
+  known case). Exit: the tests in `app/src/formats/tests.rs` cover each
+  object kind and each document-level field group.
+- **M3 - Stable identity.** The app's objects are addressed by index inside
+  a layer; the crate uses `ObjectId`s. Exit: every app object has an id that
+  survives undo, reorder and save, with tests for each.
+- **M4 - One state storage.** Remove the `Page.layers` mirror and read
+  state *i* from cell *i*, as the crate does. Exit: `sync_state` and
+  `select_state` no longer copy layer lists, and the state-switch tests
+  still pass.
+- **M5 - Cut the app over.** The app's state holds a `doc::Document`; the
+  views derive their data from it. Exit: the app runs its full test suite
+  against the crate model with no behaviour change in the harness tests.
+- **M6 - Delete the duplicates.** Remove the app's model and the legacy
+  shell, and with them the second dispatch table, the second HTML writer
+  and the second filter UI. Exit: one document model, one command
+  registry, one editor tree, and the coverage ratchet can climb.
+
+Risk register for the sequence: index identity is load-bearing in the app
+(selection, undo snapshots, per-object effects), so M3 lands before M5; the
+state mirror is read by onion skinning, so M4 needs that path rewritten
+first; the adapter is the only bridge during M2-M5 and must keep both
+directions tested at every step.
+
 ### 6.2 Format strategy
 
 Maintain at least two adapters until the migration is proven:
