@@ -1391,6 +1391,8 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **a11y**: name the remaining hand-drawn panel widgets (d771c46a)
+- **a11y**: name every custom-drawn control (42b13bc9)
 - **undo**: fold a held gesture's repeated steps into one (434181fb)
 - **commands**: report unknown saved commands and let the manager delete (1dcc7be5)
 - **a11y**: name the tool palette buttons and assert their spacing (a4d0ece0)
@@ -1454,6 +1456,8 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- **at10**: record why PANEL-INFO stays unit-tested (9d569083)
+- regenerate the changelog after the undo and parity batch (6d66fe53)
 - **parity**: record the app's per-verb shortcut editor (84e01169)
 - regenerate the changelog after the documentation batch (7c65cca1)
 - enforce missing_docs across the library crates (683b95a2)
@@ -1598,6 +1602,9 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **shortcuts**: route grouping and the view toggles through the registry (67884cf0)
+- **shortcuts**: route clone, delete and select inverse through the registry (401e0b2d)
+- **commands**: share one registry entry point with the shortcut table (21bfad67)
 - **effects**: define every live-filter preset once (e14c17e4)
 - **menus**: route print, repeat and demo through the registry (1a748bba)
 - **menus**: route the identical Filters rows through the registry (258290aa)
