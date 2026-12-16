@@ -16,7 +16,7 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
         .ctx
         .data(|d| d.get_temp::<crate::theme::Palette>(draft_id))
         .unwrap_or(app.custom_palette);
-    egui::Window::new("Custom Theme")
+    let response = egui::Window::new("Custom Theme")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -86,6 +86,12 @@ pub fn custom_theme_dialog(app: &mut FireCraft) {
     } else {
         app.ctx.data_mut(|d| d.insert_temp(draft_id, custom));
     }
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "custom_theme_dialog_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.show_custom_theme_dialog = open && !close_now;
 }
 
@@ -124,7 +130,7 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
         app.ai_status = format!("Auto-detected model: {}", app.ai_model);
     }
     let configured = app.ai_is_configured();
-    egui::Window::new("AI Chat")
+    let response = egui::Window::new("AI Chat")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -335,6 +341,12 @@ pub fn ai_chat_widget(app: &mut FireCraft) {
     if open_mcp {
         app.show_mcp_dialog = true;
     }
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "ai_chat_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.ai_chat_open = open;
 }
 
@@ -382,7 +394,7 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
     let mut trigger_fetch = false;
     let mut trigger_test = false;
     let mut save_and_close = false;
-    egui::Window::new("AI Assistant — Settings")
+    let response = egui::Window::new("AI Assistant — Settings")
         .open(&mut open)
         .order(egui::Order::Foreground)
         .collapsible(false)
@@ -758,5 +770,11 @@ pub fn ai_settings_dialog(app: &mut FireCraft) {
             d.insert_temp(draft_id, (url_draft, model_draft, key_draft, style_draft))
         });
     }
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "ai_settings_dialog_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.show_ai_settings = open && !close_now;
 }

@@ -2160,18 +2160,20 @@ fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
         .focus_or_open_panel(crate::app::PanelId::AutoShapes);
     harness.frame(1200.0, 2000.0, Vec::new());
     harness.frame(1200.0, 2000.0, Vec::new());
-    let rect = harness.widget_rect("Insert Star onto canvas").unwrap_or_else(|| {
+    // Star is at index 22 (row 8), below the 304px ScrollArea viewport.
+    // Use Arrow (index 0, first row) which is visible without scrolling.
+    let rect = harness.widget_rect("Insert Arrow onto canvas").unwrap_or_else(|| {
         panic!(
-            "the Star tile is labelled; got {:?}",
+            "the Arrow tile is labelled; got {:?}",
             harness.widget_labels()
         )
     });
     harness.click(1200.0, 2000.0, rect.center());
     assert_eq!(harness.app.doc().total_objects_on_page(), 1);
-    let obj = harness.app.selected_object().expect("the star is selected");
+    let obj = harness.app.selected_object().expect("the arrow is selected");
     assert!(
-        matches!(obj.kind, Shape::Polygon { .. }),
-        "a star inserts a polygon, got {:?}",
+        matches!(obj.kind, Shape::Path { .. }),
+        "an arrow inserts a path, got {:?}",
         obj.kind
     );
 }
