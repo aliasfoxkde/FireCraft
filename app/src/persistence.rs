@@ -13,9 +13,11 @@
 //!   `%APPDATA%\FireCraft\workspace.json` on Windows).
 //!
 //! The snapshot deliberately stores no transient UI state (menus, dialogs,
-//! drags, splash). Documents larger than [`MAX_DOC_BYTES`] degrade to a
-//! workspace-only snapshot: a refresh still restores the layout, and the
-//! app status line names what was skipped.
+//! drags, splash). On WASM, documents larger than [`MAX_DOC_BYTES`] degrade
+//! to a workspace-only snapshot to stay inside localStorage's ~5 MB quota:
+//! a refresh still restores the layout, and the app status line names what
+//! was skipped. Native snapshots are plain files with no quota, so they are
+//! always saved in full.
 
 use serde::{Deserialize, Serialize};
 
@@ -25,8 +27,9 @@ use crate::theme::{Palette, ThemeMode};
 
 /// Bump when the snapshot shape changes; older snapshots are discarded.
 pub const SNAPSHOT_VERSION: u32 = 1;
-/// Cap on the JSON size of the documents section before a save degrades to
-/// workspace-only. Keeps us under localStorage's ~5 MB budget with headroom.
+/// Cap on the JSON size of the documents section before a WASM save degrades
+/// to workspace-only. Keeps us under localStorage's ~5 MB budget with
+/// headroom. Native file storage has no quota and never applies this cap.
 pub const MAX_DOC_BYTES: usize = 4_500_000;
 #[cfg(target_arch = "wasm32")]
 const SNAPSHOT_KEY: &str = "firecraft:workspace";
@@ -236,22 +239,29 @@ fn build_workspace_snapshot(
     }
 }
 
-/// Serialized workspace JSON (workspace + documents). Documents are dropped
-/// when they exceed [`MAX_DOC_BYTES`] so the snapshot stays inside
+/// Serialized workspace JSON (workspace + documents). On WASM, documents are
+/// dropped when they exceed [`MAX_DOC_BYTES`] so the snapshot stays inside
 /// localStorage's budget; that mode returns `documents_skipped = true`.
+/// Native snapshots are files with no quota and are always saved in full.
 fn serialize_snapshot(app: &FireCraft) -> (String, bool) {
-    let workspace_json =
-        serde_json::to_string(&build_workspace_snapshot(app, Vec::new(), 0)).unwrap_or_default();
-
     let docs: Vec<Document> = app.sessions.iter().map(|s| s.doc.clone()).collect();
     let (documents, active_doc) = normalized_documents(&docs, app.active_session);
     let full_json = serde_json::to_string(&build_workspace_snapshot(app, documents, active_doc))
         .unwrap_or_default();
 
-    if full_json.len() <= MAX_DOC_BYTES {
-        return (full_json, false);
+    #[cfg(target_arch = "wasm32")]
+    {
+        if full_json.len() <= MAX_DOC_BYTES {
+            return (full_json, false);
+        }
+        let workspace_json = serde_json::to_string(&build_workspace_snapshot(app, Vec::new(), 0))
+            .unwrap_or_default();
+        (workspace_json, true)
     }
-    (workspace_json, true)
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        (full_json, false)
+    }
 }
 
 /// A cheap hash of the workspace-only fields (documents are excluded). Used to
@@ -652,6 +662,7 @@ mod tests {
         assert!(!restore_from(&path, &mut app));
     }
 
+    #[cfg(target_arch = "wasm32")]
     #[test]
     fn oversized_documents_degrade_to_workspace_only() {
         let mut app = FireCraft::new(None);
@@ -677,6 +688,38 @@ mod tests {
             "oversized documents must degrade to workspace-only"
         );
         assert!(json.len() <= MAX_DOC_BYTES);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn oversized_documents_are_saved_in_full_on_native() {
+        let mut app = FireCraft::new(None);
+        for _ in 0..300 {
+            app.sessions[0].doc.pages[0].layers[0]
+                .objects
+                .push(crate::doc::Obj::new(
+                    crate::doc::Shape::Text {
+                        at: egui::vec2(10.0, 10.0),
+                        text: "placeholder text that fills up the json ".repeat(400),
+                        size: 16.0,
+                        bold: false,
+                        italic: false,
+                        font_family: "Sans-Serif".to_string(),
+                    },
+                    None,
+                    None,
+                ));
+        }
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(
+            !skipped,
+            "native file storage has no quota; documents must never be skipped"
+        );
+        assert!(json.len() > MAX_DOC_BYTES, "test must exceed the wasm cap");
+        assert!(
+            json.contains("placeholder text"),
+            "document content must survive the native snapshot"
+        );
     }
 
     #[test]

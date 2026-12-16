@@ -163,6 +163,25 @@ impl LiveEffect {
         }
     }
 
+    /// True for effects that operate on the raw pixel buffer (as opposed to
+    /// compositing effects like drop shadows). Shared by the canvas preview
+    /// and the raster export so they always agree.
+    pub fn is_pixel_kernel(&self) -> bool {
+        matches!(
+            self,
+            LiveEffect::GaussianBlur { .. }
+                | LiveEffect::ColorAdjust { .. }
+                | LiveEffect::Levels { .. }
+                | LiveEffect::Curves { .. }
+                | LiveEffect::AddNoise { .. }
+                | LiveEffect::Median { .. }
+                | LiveEffect::Sharpen { .. }
+                | LiveEffect::FindEdges { .. }
+                | LiveEffect::ConvertToAlpha { .. }
+                | LiveEffect::MotionBlur { .. }
+        )
+    }
+
     /// Piecewise-linear tone curve as a 256-entry lookup table. Shared by the
     /// canvas preview and the raster export so they always agree.
     pub fn curves_lut(points: &[(f32, f32)]) -> [u8; 256] {
@@ -377,6 +396,108 @@ impl LiveEffect {
                 for c in 0..4 {
                     pixels[idx + c] = (acc[c] / steps as f32).round() as u8;
                 }
+            }
+        }
+    }
+
+    /// Gaussian blur via the `image` crate's fast box-blur approximation.
+    pub fn apply_gaussian_blur(pixels: &mut [u8], width: u32, radius: f32) {
+        let height = (pixels.len() / 4 / width.max(1) as usize) as u32;
+        if width == 0 || height == 0 {
+            return;
+        }
+        let img = image::RgbaImage::from_raw(width, height, pixels.to_vec());
+        if let Some(img) = img {
+            let blurred = image::imageops::blur(&img, radius.clamp(0.1, 64.0));
+            pixels.copy_from_slice(blurred.as_raw());
+        }
+    }
+
+    /// Applies all enabled pixel-kernel effects in order. Shared by the canvas
+    /// preview and the raster export so they always agree.
+    pub fn apply_pixel_effects(pixels: &mut [u8], width: u32, effects: &[LiveEffect]) {
+        for eff in effects {
+            if !eff.is_enabled() {
+                continue;
+            }
+            match eff {
+                LiveEffect::GaussianBlur { radius, .. } => {
+                    Self::apply_gaussian_blur(pixels, width, *radius);
+                }
+                LiveEffect::ColorAdjust {
+                    brightness,
+                    contrast,
+                    saturation,
+                    ..
+                } => {
+                    for px in pixels.chunks_mut(4) {
+                        if px[3] == 0 {
+                            continue;
+                        }
+                        let mut r = px[0] as f32 / 255.0;
+                        let mut g = px[1] as f32 / 255.0;
+                        let mut b = px[2] as f32 / 255.0;
+                        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                        let sat = (1.0 + *saturation).max(0.0);
+                        r = lum + (r - lum) * sat;
+                        g = lum + (g - lum) * sat;
+                        b = lum + (b - lum) * sat;
+                        let con = (1.0 + *contrast).max(0.05);
+                        r = (r - 0.5) * con + 0.5 + *brightness;
+                        g = (g - 0.5) * con + 0.5 + *brightness;
+                        b = (b - 0.5) * con + 0.5 + *brightness;
+                        px[0] = (r.clamp(0.0, 1.0) * 255.0).round() as u8;
+                        px[1] = (g.clamp(0.0, 1.0) * 255.0).round() as u8;
+                        px[2] = (b.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    }
+                }
+                LiveEffect::Levels {
+                    black,
+                    white,
+                    gamma,
+                    ..
+                } => {
+                    for px in pixels.chunks_mut(4) {
+                        if px[3] == 0 {
+                            continue;
+                        }
+                        px[0] = Self::apply_levels_channel(px[0], *black, *white, *gamma);
+                        px[1] = Self::apply_levels_channel(px[1], *black, *white, *gamma);
+                        px[2] = Self::apply_levels_channel(px[2], *black, *white, *gamma);
+                    }
+                }
+                LiveEffect::Curves { points, .. } => {
+                    let lut = Self::curves_lut(points);
+                    for px in pixels.chunks_mut(4) {
+                        if px[3] == 0 {
+                            continue;
+                        }
+                        px[0] = lut[px[0] as usize];
+                        px[1] = lut[px[1] as usize];
+                        px[2] = lut[px[2] as usize];
+                    }
+                }
+                LiveEffect::AddNoise { amount, .. } => {
+                    Self::apply_add_noise(pixels, width, *amount);
+                }
+                LiveEffect::Median { .. } => {
+                    Self::apply_median(pixels, width);
+                }
+                LiveEffect::Sharpen { amount, .. } => {
+                    Self::apply_sharpen(pixels, width, *amount);
+                }
+                LiveEffect::FindEdges { .. } => {
+                    Self::apply_find_edges(pixels, width);
+                }
+                LiveEffect::ConvertToAlpha { .. } => {
+                    Self::apply_convert_to_alpha(pixels);
+                }
+                LiveEffect::MotionBlur {
+                    length, angle_deg, ..
+                } => {
+                    Self::apply_motion_blur(pixels, width, *length, *angle_deg);
+                }
+                _ => {}
             }
         }
     }

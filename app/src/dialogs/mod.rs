@@ -31,6 +31,43 @@ pub use setup::{
 };
 pub use splash::{startup_splash, welcome_overlay};
 
+/// Closes a floating popup window when the user clicks outside of it.
+///
+/// The frame on which the popup first becomes visible is recorded in egui's
+/// temporary memory. The click that opened the popup (or the frame on which it
+/// first appears) is ignored, so the popup does not close immediately. On
+/// subsequent frames, a pointer click outside `win_rect` closes it.
+///
+/// Call this after `egui::Window::show` with the window's response rect.
+pub fn popup_outside_click_closes(
+    ctx: &egui::Context,
+    key: &str,
+    win_rect: egui::Rect,
+    open: &mut bool,
+) {
+    let id = egui::Id::unique(key);
+    if !*open {
+        ctx.data_mut(|d| d.remove_temp::<u64>(id));
+        return;
+    }
+    let frame = ctx.cumulative_frame_nr();
+    let prev = ctx.data_mut(|d| d.get_temp::<u64>(id));
+    ctx.data_mut(|d| d.insert_temp(id, frame));
+    if prev.is_none() {
+        // First frame the popup is visible: the opening click is still active.
+        return;
+    }
+    let clicked_outside = ctx.input(|i| {
+        i.pointer.any_click()
+            && i.pointer
+                .interact_pos()
+                .is_none_or(|p| !win_rect.contains(p))
+    });
+    if clicked_outside {
+        *open = false;
+    }
+}
+
 /// Shared modal window builder: keeps every popup centered, consistently sized,
 /// and immune to layout-jump across content mode changes.
 pub(crate) fn modal_window<'a>(title: &'a str, width: f32) -> egui::Window<'a> {

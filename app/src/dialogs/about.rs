@@ -14,7 +14,7 @@ pub fn update_dialog(app: &mut FireCraft) {
     let mut open = app.show_update_dialog;
     let mut close_now = false;
     let p = app.palette;
-    egui::Window::new("Check for Updates")
+    let response = egui::Window::new("Check for Updates")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -117,6 +117,12 @@ pub fn update_dialog(app: &mut FireCraft) {
                 });
             });
         });
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "update_dialog_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.show_update_dialog = open && !close_now;
 }
 
@@ -127,7 +133,7 @@ pub fn about_dialog(app: &mut FireCraft) {
     let mut open = app.show_about_dialog;
     let mut close_now = false;
     let p = app.palette;
-    egui::Window::new("About FireCraft")
+    let response = egui::Window::new("About FireCraft")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -248,6 +254,12 @@ pub fn about_dialog(app: &mut FireCraft) {
                 });
             });
         });
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "about_dialog_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.show_about_dialog = open && !close_now;
 }
 
@@ -259,7 +271,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
     let mut open = app.show_shortcuts_dialog;
     let mut close_now = false;
     let p = app.palette;
-    egui::Window::new("Keyboard Shortcuts")
+    let response = egui::Window::new("Keyboard Shortcuts")
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -363,5 +375,11 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                 }
             });
         });
+    crate::dialogs::popup_outside_click_closes(
+        &app.ctx,
+        "shortcuts_dialog_popup",
+        response.unwrap().response.rect,
+        &mut open,
+    );
     app.show_shortcuts_dialog = open && !close_now;
 }
