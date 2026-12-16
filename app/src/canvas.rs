@@ -463,6 +463,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     app.selected_layer = li;
                     app.select_single(Some(oi));
                     app.inline_text_edit_obj = Some(oi);
+                    app.inline_text_edit_just_opened = true;
                 }
             }
             if secondary_clicked || canvas_resp.secondary_clicked() {
@@ -1533,6 +1534,7 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
         }
     }
 
+    let just_opened = app.inline_text_edit_just_opened;
     let editor_rect = if inline_active {
         let area_resp = egui::Area::new(ui.make_persistent_id(("inline_text_edit", obj_idx)))
             .fixed_pos(area_pos)
@@ -1556,7 +1558,12 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                             .desired_width(260.0)
                             .desired_rows(1);
                         let resp = ui.add(te);
-                        if !resp.has_focus() && !ui.ctx().is_pointer_over_egui() {
+                        if just_opened && !resp.has_focus() {
+                            // Grab focus the moment the editor opens so typed
+                            // text lands immediately, even with the pointer
+                            // over the canvas.
+                            resp.request_focus();
+                        } else if !resp.has_focus() && !ui.ctx().is_pointer_over_egui() {
                             resp.request_focus();
                         }
                         resp
@@ -1567,6 +1574,9 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
     } else {
         None
     };
+    if just_opened {
+        app.inline_text_edit_just_opened = false;
+    }
 
     if let Some(obj) = app
         .doc_mut()

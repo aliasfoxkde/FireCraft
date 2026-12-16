@@ -639,6 +639,8 @@ pub struct FireCraft {
     pub rotate_pivot: Vec2,
     pub rotate_start_angle: f32,
     pub rotate_last_angle: f32,
+    /// Last URL the app asked the host to open (test-visible; set by `open_external_url`).
+    pub last_open_url: std::cell::Cell<Option<String>>,
     pub status: String,
 
     pub layers_tab: usize,
@@ -716,6 +718,10 @@ pub struct FireCraft {
     pub rename_page_buf: String,
     #[allow(dead_code)]
     pub inline_text_edit_obj: Option<usize>,
+    /// True on the frame the inline editor was opened, so it can grab focus
+    /// and receive typed text immediately (the canvas is an egui widget, so
+    /// the usual "pointer not over egui" guard would never fire).
+    pub inline_text_edit_just_opened: bool,
     pub smart_guides_lines: Vec<(Vec2, Vec2)>,
     pub textures: TextureCache,
     pub logo_tex: Option<egui::TextureHandle>,
@@ -984,6 +990,7 @@ impl FireCraft {
             rotate_pivot: Vec2::ZERO,
             rotate_start_angle: 0.0,
             rotate_last_angle: 0.0,
+            last_open_url: std::cell::Cell::new(None),
             status: "Ready — FireCraft".to_string(),
 
             layers_tab: 2,
@@ -1047,6 +1054,7 @@ impl FireCraft {
             rename_page_idx: None,
             rename_page_buf: String::new(),
             inline_text_edit_obj: None,
+            inline_text_edit_just_opened: false,
             smart_guides_lines: Vec::new(),
             textures: TextureCache::new(),
             logo_tex: None,
@@ -4225,6 +4233,7 @@ impl FireCraft {
                 let index = self.push_object(obj);
                 self.select_single(Some(index));
                 self.inline_text_edit_obj = Some(index);
+                self.inline_text_edit_just_opened = true;
                 self.textures.clear();
                 self.status =
                     "Type text directly on canvas (Esc or click outside to finish)".to_string();
@@ -9116,6 +9125,7 @@ impl FireCraft {
     }
 
     pub fn open_external_url(&self, url: &str) {
+        self.last_open_url.set(Some(url.to_string()));
         #[cfg(target_os = "windows")]
         {
             let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
