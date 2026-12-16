@@ -1232,3 +1232,75 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
         "the instance keeps its scale"
     );
 }
+
+#[test]
+fn the_adapter_round_trip_keeps_text_groups_and_slices() {
+    let mut doc = Document::new(200.0, 150.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Text {
+            at: Vec2::new(10.0, 20.0),
+            text: "Hello".to_string(),
+            size: 14.0,
+            bold: true,
+            italic: false,
+            font_family: "Sans".to_string(),
+        },
+        Some(Color32::from_rgb(9, 8, 7)),
+        None,
+    ));
+    let child = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(60.0, 60.0),
+            radius: Vec2::new(10.0, 8.0),
+            filled: true,
+        },
+        Some(Color32::from_rgb(1, 2, 3)),
+        None,
+    );
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Group {
+            children: vec![child],
+        },
+        None,
+        None,
+    ));
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Slice {
+            min: Vec2::new(100.0, 10.0),
+            max: Vec2::new(150.0, 60.0),
+            url: "https://example.com".to_string(),
+            alt: "target".to_string(),
+            target: "_blank".to_string(),
+            format: "PNG32".to_string(),
+            is_hotspot: false,
+            hotspot_shape: crate::doc::HotspotShape::Rectangle,
+            behaviors: Vec::new(),
+        },
+        None,
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("mixed.fw.png"));
+    let objects = &back.pages[0].layers[0].objects;
+    assert_eq!(objects.len(), 3, "all three objects survive: {objects:?}");
+    let Shape::Text {
+        text, size, bold, ..
+    } = &objects[0].kind
+    else {
+        panic!("the text is restored, got {:?}", objects[0].kind);
+    };
+    assert_eq!(text, "Hello");
+    assert_eq!(*size, 14.0);
+    assert!(*bold);
+    let Shape::Group { children } = &objects[1].kind else {
+        panic!("the group is restored, got {:?}", objects[1].kind);
+    };
+    assert_eq!(children.len(), 1, "the group keeps its child");
+    // The link survives; the target and behavior details do not (the
+    // crate's SliceBehavior carries only a raw kind) - recorded in the
+    // consolidation plan's mapping.
+    let Shape::Slice { url, .. } = &objects[2].kind else {
+        panic!("the slice is restored, got {:?}", objects[2].kind);
+    };
+    assert_eq!(url, "https://example.com");
+}

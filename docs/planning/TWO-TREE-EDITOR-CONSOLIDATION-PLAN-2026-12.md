@@ -206,7 +206,7 @@ Fourth slice: the object union.
 | `Text(TextObject)` | `Text` | convertible |
 | `Group(GroupObject)` | `Group` | convertible (both directions have dedicated handlers) |
 | `Image(ImageObject)` | `Bitmap` | convertible: the export writes the pixels into the `mkBT` tile bank and the import rebuilds them (round-trip test) |
-| `Slice(SliceObject)` | `Slice` | convertible |
+| `Slice(SliceObject)` | `Slice` | convertible with losses: the link and alt text cross, but the app's `target` has no crate field and the behavior details do not cross (the crate's `SliceBehavior` carries only a raw kind; the rest rides the unknown bag). Measured by a round-trip test. |
 | `SymbolInstance(SymbolInstanceObject)` | `SymbolInstance` | convertible: definitions and instances cross both ways (round-trip test); the instance transform carries only its translation |
 | - | `Rect`, `Ellipse`, `Line`, `Polygon` | convertible: the crate has one `Path` variant "with optional primitive source"; the rect now round-trips through `PRIv`, the others return as paths |
 | - | `Gradient` | convertible: a gradient is a paint (fill) on a crate object, not an object kind; the stop ramp now crosses both ways |
