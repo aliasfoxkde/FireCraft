@@ -2,12 +2,13 @@ use super::*;
 
 /// Returns `(major_step_px, optional_subdivision_step_px, show_1px_pixel_grid)`
 /// in canvas pixels for the given grid step and zoom factor.
-pub(super) fn grid_steps(step: f32, zoom: f32) -> (f32, Option<f32>, bool) {
+pub(super) fn grid_steps(step: f32, zoom: f32, subdivisions: u32) -> (f32, Option<f32>, bool) {
     let z = zoom.max(0.01);
     let major = crate::geometry::effective_grid_step(step, z);
     let major_screen = major * z;
-    let sub = if major_screen >= 64.0 && major >= 2.0 {
-        Some(major * 0.5)
+    let subdivisions = subdivisions.max(1);
+    let sub = if major_screen >= 64.0 && major >= 2.0 && subdivisions > 1 {
+        Some(major / subdivisions as f32)
     } else {
         None
     };
@@ -21,10 +22,11 @@ pub(super) fn draw_grid(
     origin: Vec2,
     zoom: f32,
     step: f32,
-    _stroke: Color32,
+    subdivisions: u32,
+    stroke: Color32,
 ) {
     let z = zoom.max(0.01);
-    let (major_step, sub_step, show_pixel_grid) = grid_steps(step, z);
+    let (major_step, sub_step, show_pixel_grid) = grid_steps(step, z, subdivisions);
     let clip = painter.with_clip_rect(rect);
 
     let draw_lines = |canvas_step: f32, stroke: Stroke, skip_every: Option<i64>| {
@@ -63,10 +65,11 @@ pub(super) fn draw_grid(
         draw_lines(1.0, px_line, None);
     }
     if let Some(sub) = sub_step {
-        let sub_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 48));
-        draw_lines(sub, sub_line, Some(2));
+        let sub_line = Stroke::new(1.0, stroke.gamma_multiply(0.18));
+        let subdivisions = i64::from(subdivisions.max(1));
+        draw_lines(sub, sub_line, Some(subdivisions));
     }
-    let major_line = Stroke::new(1.0, Color32::from_rgba_unmultiplied(120, 126, 138, 76));
+    let major_line = Stroke::new(1.0, stroke.gamma_multiply(0.3));
     draw_lines(major_step, major_line, None);
 }
 

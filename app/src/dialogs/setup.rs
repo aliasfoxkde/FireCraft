@@ -1620,6 +1620,12 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                                 .range(2.0..=256.0)
                                 .suffix(" px"),
                         );
+                        ui.label("Subdivisions:");
+                        ui.add(
+                            egui::DragValue::new(&mut app.prefs_draft_grid_subdiv)
+                                .speed(1.0)
+                                .range(1..=16),
+                        );
                     });
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new("Presets:").small().color(p.text_dim));
@@ -1833,6 +1839,7 @@ pub fn preferences_dialog(app: &mut FireCraft) {
                     if primary_button(ui, p, "OK") {
                         app.set_theme(app.prefs_draft_theme);
                         app.grid_size = app.prefs_draft_grid.clamp(2.0, 256.0);
+                        app.grid_subdivisions = app.prefs_draft_grid_subdiv.clamp(1, 16);
                         app.snap_to_grid = app.prefs_draft_snap_grid;
                         app.snap_to_guides = app.prefs_draft_snap_guides;
                         app.snap_to_objects = app.prefs_draft_snap_objects;

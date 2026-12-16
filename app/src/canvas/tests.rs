@@ -771,9 +771,9 @@ fn canvas_paint_primitives_cover_grid_guides_rulers_and_gradient_edges() {
         let rect = ui.max_rect();
         let painter = ui.painter().clone();
         draw_checkerboard(&painter, rect);
-        draw_grid(&painter, rect, Vec2::ZERO, 1.0, 20.0, Color32::GRAY);
+        draw_grid(&painter, rect, Vec2::ZERO, 1.0, 20.0, 4, Color32::GRAY);
         // A sub-8px screen grid is intentionally suppressed.
-        draw_grid(&painter, rect, Vec2::ZERO, 0.1, 20.0, Color32::GRAY);
+        draw_grid(&painter, rect, Vec2::ZERO, 0.1, 20.0, 4, Color32::GRAY);
         draw_guides(&painter, rect, Vec2::ZERO, 1.0, &app);
         draw_rulers(
             &painter,
@@ -912,11 +912,11 @@ fn mask_group_alpha_ignores_a_short_mask() {
 #[test]
 fn grid_steps_adds_subdivisions_and_pixel_grid_when_zoomed_in() {
     // At 100% zoom with a 20px grid: major=20, no subdivision, no pixel grid.
-    assert_eq!(grid_steps(20.0, 1.0), (20.0, None, false));
+    assert_eq!(grid_steps(20.0, 1.0, 4), (20.0, None, false));
     // At 400% zoom with a 20px grid (80 screen px): subdivision at 10px aligns with ruler ticks.
-    assert_eq!(grid_steps(20.0, 4.0), (20.0, Some(10.0), false));
+    assert_eq!(grid_steps(20.0, 4.0, 4), (20.0, Some(5.0), false));
     // At 1600% zoom: major=20, subdivision=10 (draws 310 between 300 and 320), plus 1px pixel grid.
-    assert_eq!(grid_steps(20.0, 16.0), (20.0, Some(10.0), true));
+    assert_eq!(grid_steps(20.0, 16.0, 4), (20.0, Some(5.0), true));
 }
 
 #[test]

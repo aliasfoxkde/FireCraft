@@ -779,6 +779,8 @@ pub struct FireCraft {
     /// Keep the Rubber Stamp source offset aligned across separate strokes (CS6 Source Aligned).
     pub stamp_aligned: bool,
     pub grid_size: f32,
+    /// Minor lines drawn between two grid cells (the CS6 subdivisions).
+    pub grid_subdivisions: u32,
     pub polygon_sides: u32,
     pub star_ratio: f32,
     /// Active shape variant for newly drawn Hotspots (Rectangle / Circle / Polygon).
@@ -800,6 +802,7 @@ pub struct FireCraft {
     pub prefs_import_json: String,
     pub prefs_draft_theme: ThemeMode,
     pub prefs_draft_grid: f32,
+    pub prefs_draft_grid_subdiv: u32,
     pub prefs_draft_snap_grid: bool,
     pub prefs_draft_snap_guides: bool,
     pub prefs_draft_snap_objects: bool,
@@ -1094,6 +1097,7 @@ impl FireCraft {
             stamp_offset: None,
             stamp_aligned: true,
             grid_size: 20.0,
+            grid_subdivisions: 4,
             polygon_sides: 5,
             star_ratio: 0.48,
             hotspot_shape: HotspotShape::Rectangle,
@@ -1112,6 +1116,7 @@ impl FireCraft {
             prefs_import_json: String::new(),
             prefs_draft_theme: ThemeMode::Dark,
             prefs_draft_grid: 20.0,
+            prefs_draft_grid_subdiv: 4,
             prefs_draft_snap_grid: true,
             prefs_draft_snap_guides: true,
             prefs_draft_snap_objects: true,
@@ -6861,6 +6866,7 @@ impl FireCraft {
         self.prefs_tab = tab.min(4);
         self.prefs_draft_theme = self.theme_mode;
         self.prefs_draft_grid = self.grid_size;
+        self.prefs_draft_grid_subdiv = self.grid_subdivisions;
         self.prefs_draft_snap_grid = self.snap_to_grid;
         self.prefs_draft_snap_guides = self.snap_to_guides;
         self.prefs_draft_snap_objects = self.snap_to_objects;
@@ -6882,6 +6888,7 @@ impl FireCraft {
             "show_rulers": self.show_rulers,
             "show_grid": self.show_grid,
             "grid_size": self.grid_size,
+            "grid_subdivisions": self.grid_subdivisions,
             "show_guides": self.show_guides,
             "snap_to_grid": self.snap_to_grid,
             "snap_to_guides": self.snap_to_guides,
@@ -6923,6 +6930,11 @@ impl FireCraft {
             let g = (v as f32).clamp(2.0, 256.0);
             self.grid_size = g;
             self.prefs_draft_grid = g;
+        }
+        if let Some(v) = obj.get("grid_subdivisions").and_then(|v| v.as_u64()) {
+            let n = u32::try_from(v).unwrap_or(4).clamp(1, 16);
+            self.grid_subdivisions = n;
+            self.prefs_draft_grid_subdiv = n;
         }
         if let Some(v) = obj.get("show_guides").and_then(|v| v.as_bool()) {
             self.show_guides = v;
