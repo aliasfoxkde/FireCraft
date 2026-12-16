@@ -1810,7 +1810,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
 
                 // ── Column 4: CS6 Opacity + Blend Mode (top) & Recessed Live Filters Box (bottom) ──
                 ui.vertical(|ui| {
-                    const COL4_W: f32 = 236.0;
+                    const COL4_W: f32 = 250.0;
                     ui.set_min_width(COL4_W);
                     ui.set_max_width(COL4_W);
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
@@ -1875,77 +1875,298 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                         ui.label(RichText::new("Filters:").small().strong().color(p.text));
                         ui.menu_button(" + ", |ui| {
-                            if ui.button("Drop Shadow").clicked() {
-                                app.add_live_effect(LiveEffect::DropShadow {
-                                    distance: 5.0,
-                                    angle_deg: 45.0,
-                                    blur: 5.0,
-                                    color: Color32::from_black_alpha(150),
-                                    enabled: true,
-                                });
+                            if ui.button("None").clicked() {
+                                while !obj.effects.is_empty() && app.selected_object().is_some_and(|o| !o.effects.is_empty()) {
+                                    app.remove_live_effect(0);
+                                }
                                 ui.close();
                             }
-                            if ui.button("Inner Shadow").clicked() {
-                                app.add_live_effect(LiveEffect::InnerShadow {
-                                    distance: 4.0,
-                                    blur: 4.0,
-                                    color: Color32::from_black_alpha(140),
-                                    enabled: true,
-                                });
-                                ui.close();
-                            }
-                            if ui.button("Outer Glow").clicked() {
-                                app.add_live_effect(LiveEffect::Glow {
-                                    radius: 6.0,
-                                    color: Color32::from_rgba_unmultiplied(232, 163, 61, 180),
-                                    inner: false,
-                                    enabled: true,
-                                });
-                                ui.close();
-                            }
-                            if ui.button("Inner Glow").clicked() {
-                                app.add_live_effect(LiveEffect::Glow {
-                                    radius: 6.0,
-                                    color: Color32::from_rgba_unmultiplied(255, 255, 255, 160),
-                                    inner: true,
-                                    enabled: true,
-                                });
-                                ui.close();
-                            }
-                            if ui.button("Inner Bevel").clicked() {
-                                app.add_live_effect(LiveEffect::Bevel {
-                                    width: 2.0,
-                                    highlight: Color32::from_white_alpha(190),
-                                    shadow: Color32::from_black_alpha(150),
-                                    enabled: true,
-                                });
-                                ui.close();
-                            }
-                            if ui.button("Gaussian Blur").clicked() {
-                                app.add_live_effect(LiveEffect::GaussianBlur {
-                                    radius: 4.0,
-                                    enabled: true,
-                                });
-                                ui.close();
-                            }
-                            if ui.button("Hue / Saturation / Brightness").clicked() {
-                                app.add_live_effect(LiveEffect::ColorAdjust {
-                                    brightness: 0.0,
-                                    contrast: 10.0,
-                                    saturation: 0.0,
-                                    enabled: true,
-                                });
-                                ui.close();
-                            }
-                            if ui.button("Levels").clicked() {
-                                app.add_live_effect(LiveEffect::Levels {
-                                    black: 0.0,
-                                    white: 255.0,
-                                    gamma: 1.0,
-                                    enabled: true,
-                                });
-                                ui.close();
-                            }
+                            ui.menu_button("Options", |ui| {
+                                if ui.button("Clear All Filters").clicked() {
+                                    while app.selected_object().is_some_and(|o| !o.effects.is_empty()) {
+                                        app.remove_live_effect(0);
+                                    }
+                                    ui.close();
+                                }
+                                if ui.button("Enable All Filters").clicked() {
+                                    for i in 0..obj.effects.len() {
+                                        app.toggle_live_effect(i, true);
+                                    }
+                                    ui.close();
+                                }
+                                if ui.button("Disable All Filters").clicked() {
+                                    for i in 0..obj.effects.len() {
+                                        app.toggle_live_effect(i, false);
+                                    }
+                                    ui.close();
+                                }
+                            });
+                            ui.separator();
+                            ui.menu_button("Adjust Color", |ui| {
+                                if ui.button("Auto Levels").clicked() {
+                                    app.add_live_effect(LiveEffect::Levels {
+                                        black: 12.0,
+                                        white: 242.0,
+                                        gamma: 1.05,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Brightness/Contrast").clicked() {
+                                    app.add_live_effect(LiveEffect::ColorAdjust {
+                                        brightness: 8.0,
+                                        contrast: 12.0,
+                                        saturation: 0.0,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Curves").clicked() {
+                                    app.add_live_effect(LiveEffect::Curves {
+                                        points: vec![(0.0, 0.0), (0.5, 0.58), (1.0, 1.0)],
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Hue/Saturation").clicked() {
+                                    app.add_live_effect(LiveEffect::ColorAdjust {
+                                        brightness: 0.0,
+                                        contrast: 0.0,
+                                        saturation: 25.0,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Invert").clicked() {
+                                    app.add_live_effect(LiveEffect::Curves {
+                                        points: vec![(0.0, 1.0), (1.0, 0.0)],
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Levels").clicked() {
+                                    app.add_live_effect(LiveEffect::Levels {
+                                        black: 0.0,
+                                        white: 255.0,
+                                        gamma: 1.0,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                            });
+                            ui.menu_button("Bevel and Emboss", |ui| {
+                                if ui.button("Inner Bevel").clicked() {
+                                    app.add_live_effect(LiveEffect::Bevel {
+                                        width: 3.0,
+                                        highlight: Color32::from_white_alpha(200),
+                                        shadow: Color32::from_black_alpha(150),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Outer Bevel").clicked() {
+                                    app.add_live_effect(LiveEffect::Bevel {
+                                        width: 4.0,
+                                        highlight: Color32::from_white_alpha(180),
+                                        shadow: Color32::from_black_alpha(165),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Raised Emboss").clicked() {
+                                    app.add_live_effect(LiveEffect::Bevel {
+                                        width: 2.5,
+                                        highlight: Color32::from_white_alpha(220),
+                                        shadow: Color32::from_black_alpha(140),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Inset Emboss").clicked() {
+                                    app.add_live_effect(LiveEffect::Bevel {
+                                        width: 2.5,
+                                        highlight: Color32::from_black_alpha(160),
+                                        shadow: Color32::from_white_alpha(190),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                            });
+                            ui.menu_button("Blur", |ui| {
+                                if ui.button("Blur").clicked() {
+                                    app.add_live_effect(LiveEffect::GaussianBlur {
+                                        radius: 1.5,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Blur More").clicked() {
+                                    app.add_live_effect(LiveEffect::GaussianBlur {
+                                        radius: 3.5,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Gaussian Blur").clicked() {
+                                    app.add_live_effect(LiveEffect::GaussianBlur {
+                                        radius: 4.0,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Motion Blur").clicked() {
+                                    app.add_live_effect(LiveEffect::MotionBlur {
+                                        length: 12.0,
+                                        angle_deg: 0.0,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                            });
+                            ui.menu_button("Noise", |ui| {
+                                if ui.button("Add Noise").clicked() {
+                                    app.add_live_effect(LiveEffect::AddNoise {
+                                        amount: 0.25,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Remove Noise (Median)").clicked() {
+                                    app.add_live_effect(LiveEffect::Median { enabled: true });
+                                    ui.close();
+                                }
+                            });
+                            ui.menu_button("Other", |ui| {
+                                if ui.button("Convert to Alpha").clicked() {
+                                    app.add_live_effect(LiveEffect::ConvertToAlpha { enabled: true });
+                                    ui.close();
+                                }
+                                if ui.button("Find Edges").clicked() {
+                                    app.add_live_effect(LiveEffect::FindEdges { enabled: true });
+                                    ui.close();
+                                }
+                            });
+                            ui.menu_button("Shadow and Glow", |ui| {
+                                if ui.button("Drop Shadow").clicked() {
+                                    app.add_live_effect(LiveEffect::DropShadow {
+                                        distance: 5.0,
+                                        angle_deg: 45.0,
+                                        blur: 5.0,
+                                        color: Color32::from_black_alpha(150),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Outer Glow").clicked() {
+                                    app.add_live_effect(LiveEffect::Glow {
+                                        radius: 6.0,
+                                        color: Color32::from_rgba_unmultiplied(232, 163, 61, 180),
+                                        inner: false,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Inner Glow").clicked() {
+                                    app.add_live_effect(LiveEffect::Glow {
+                                        radius: 6.0,
+                                        color: Color32::from_rgba_unmultiplied(255, 255, 255, 160),
+                                        inner: true,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Inner Shadow").clicked() {
+                                    app.add_live_effect(LiveEffect::InnerShadow {
+                                        distance: 4.0,
+                                        blur: 4.0,
+                                        color: Color32::from_black_alpha(140),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Solid Shadow").clicked() {
+                                    app.add_live_effect(LiveEffect::DropShadow {
+                                        distance: 6.0,
+                                        angle_deg: 45.0,
+                                        blur: 0.0,
+                                        color: Color32::from_black_alpha(200),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                            });
+                            ui.menu_button("Sharpen", |ui| {
+                                if ui.button("Sharpen").clicked() {
+                                    app.add_live_effect(LiveEffect::Sharpen {
+                                        amount: 0.75,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Sharpen More").clicked() {
+                                    app.add_live_effect(LiveEffect::Sharpen {
+                                        amount: 1.5,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Unsharp Mask").clicked() {
+                                    app.add_live_effect(LiveEffect::Sharpen {
+                                        amount: 2.2,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                            });
+                            ui.separator();
+                            ui.menu_button("Photoshop Live Effects", |ui| {
+                                if ui.button("Drop Shadow (PS)").clicked() {
+                                    app.add_live_effect(LiveEffect::DropShadow {
+                                        distance: 7.0,
+                                        angle_deg: 120.0,
+                                        blur: 8.0,
+                                        color: Color32::from_black_alpha(175),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Inner Shadow (PS)").clicked() {
+                                    app.add_live_effect(LiveEffect::InnerShadow {
+                                        distance: 5.0,
+                                        blur: 6.0,
+                                        color: Color32::from_black_alpha(165),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Outer Glow (PS)").clicked() {
+                                    app.add_live_effect(LiveEffect::Glow {
+                                        radius: 10.0,
+                                        color: Color32::from_rgba_unmultiplied(255, 232, 140, 190),
+                                        inner: false,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Inner Glow (PS)").clicked() {
+                                    app.add_live_effect(LiveEffect::Glow {
+                                        radius: 8.0,
+                                        color: Color32::from_rgba_unmultiplied(255, 255, 255, 175),
+                                        inner: true,
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                                if ui.button("Bevel & Emboss (PS)").clicked() {
+                                    app.add_live_effect(LiveEffect::Bevel {
+                                        width: 4.0,
+                                        highlight: Color32::from_white_alpha(210),
+                                        shadow: Color32::from_black_alpha(175),
+                                        enabled: true,
+                                    });
+                                    ui.close();
+                                }
+                            });
                         });
                         let target_remove = app
                             .selected_effect_idx
@@ -1966,7 +2187,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                         .corner_radius(3.0)
                         .inner_margin(egui::Margin::symmetric(4, 3))
                         .show(ui, |ui| {
-                            const FILTER_BOX_W: f32 = 228.0;
+                            const FILTER_BOX_W: f32 = 242.0;
                             ui.set_min_width(FILTER_BOX_W);
                             ui.set_max_width(FILTER_BOX_W);
                             egui::ScrollArea::vertical()
@@ -3832,6 +4053,7 @@ mod tests {
         );
 
         click_text(&ctx, &mut app, " + ");
+        click_text(&ctx, &mut app, "Blur");
         click_text(&ctx, &mut app, "Gaussian Blur");
         let selected = app.selected_object().unwrap();
         assert!(matches!(

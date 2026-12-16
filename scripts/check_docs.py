@@ -31,6 +31,9 @@ def main() -> int:
             if target.scheme or target.netloc or not target.path:
                 continue
             local = (source.parent / unquote(target.path)).resolve()
+            if not local.exists() and local.suffix == "":
+                # GitHub wiki pages link by bare page name: Foo -> Foo.md.
+                local = local.with_suffix(".md")
             if not local.exists():
                 line = text.count("\n", 0, match.start()) + 1
                 problems.append(f"{source.relative_to(ROOT)}:{line}: missing link target {raw}")

@@ -166,7 +166,7 @@ The target's three conditions are:
    receipts do not exist yet.
 2. **A Windows job in the workflows.** GitHub's `windows-11-arm` satisfies this for
    this public repository at no cost; the GitForge fleet cannot and does not need to.
-   The unresolved Authenticode story ([T27-40](T27-40-authenticode-signing.md)) is not
+   The unresolved Authenticode story (T27-40) is not
    ARM64-specific — no Windows target can be published unsigned.
 3. **An ARM64 Windows environment that can draw** — a physical ARM64 PC, or an ARM64
    host with a D3D12 driver and the OpenGL compatibility pack. The hosted runner has

@@ -4,7 +4,7 @@
 > release target is `CERTIFIED`; nothing is signed, so no artifact can
 > reach evidence-ladder rung 9.  
 > **Priority:** P0 release infrastructure  
-> **Plan:** [RELEASE-ENGINEERING-PLAN.md](../RELEASE-ENGINEERING-PLAN.md)  
+> **Plan:** [RELEASE-ENGINEERING-PLAN.md](../archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md)  
 > **Scope authority:** [decision 0075](../decisions/0075-release-scope-mvp.md)  
 > **Evidence baseline:** [PHASE-0-AUDIT.md](../release/PHASE-0-AUDIT.md) (PR #16 merged; dated 2026-11-09 historical baseline)
 
@@ -33,7 +33,7 @@ without pretending a web wrapper is a native app.
   **accepted** (Michael Kinney, 2026-11-17): the approved release scope
   is the MVP candidate scope in that record, and the plan's full target
   matrix remains the standing *campaign* matrix outside that cut.
-- [RELEASE-ENGINEERING-PLAN.md](../RELEASE-ENGINEERING-PLAN.md) — the
+- [RELEASE-ENGINEERING-PLAN.md](../archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md) — the
   **work order**: RP-00 through RP-08, the target matrix, and per-target
   acceptance criteria. Its §1.1 "MVP v1 candidate" is the scope the
   maintainer approved, but the plan is not the scope authority on its
@@ -48,8 +48,8 @@ without pretending a web wrapper is a native app.
 - [Releasing FireCraft](../RELEASING.md) — the operational release
   procedure.
 - [Toolchains](../TOOLCHAINS.md) — recipes and verification boundaries.
-- [HANDOFF.md](../HANDOFF.md) — project operating rules and deploy doors.
-- [PRODUCTION-READINESS-PLAN.md](../PRODUCTION-READINESS-PLAN.md) — application cleanup, WASM optimization, UI QA, agent roles, and integration sequence.
+- [HANDOFF.md](../archive/legacy-plans/HANDOFF.md) — project operating rules and deploy doors.
+- [PRODUCTION-READINESS-PLAN.md](../archive/legacy-plans/PRODUCTION-READINESS-PLAN.md) — application cleanup, WASM optimization, UI QA, agent roles, and integration sequence.
 - [TASKS.md](../TASKS.md) — live task status.
 - `docs/release/EXECUTION-BOARD.md` — the per-task execution board.
   **It is not present on this branch**; it arrives with PR #12
@@ -140,7 +140,7 @@ The MVP candidate lane inside that scope is defined — and *only* defined
 ## Verification
 
 Use the exact commands and target-native procedures defined in
-[RELEASE-ENGINEERING-PLAN.md](../RELEASE-ENGINEERING-PLAN.md). Every PR
+[RELEASE-ENGINEERING-PLAN.md](../archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md). Every PR
 must include build receipts, install/launch evidence, artifact
 names/sizes/digests, CI run links, and unverified gaps.
 

@@ -85,8 +85,8 @@ linker. Therefore:
 | Windows x86_64 (ZIP, installer) | **Unsupported** — the recipe needs a Windows host with MSVC; `pwsh` and `ISCC` are absent here |
 | macOS universal DMG | **Unsupported** — needs macOS + Xcode CLT |
 | Android arm64 | **Unsupported / experimental** — a feasibility report only; no native entrypoint, no SDK image, no device |
-| Linux aarch64 | **Assessed — feasible-later** ([T27-32](docs/tasks/T27-32-linux-aarch64-assessment.md)): a cross compile plus an architecture-parameterized packaging path, but no ARM64 host on the fleet, so the artifact could not be certified |
-| Windows ARM64 | **Assessed — feasible-later** ([T27-41](docs/tasks/T27-41-windows-arm64-assessment.md)): an ARM64 Windows runner exists (GitHub's hosted `windows-11-arm`, free for public repositories) and the dependency graph is architecture-agnostic, but the `glow` backend needs an OpenGL path that only a real ARM64 Windows machine can provide |
+| Linux aarch64 | **Assessed — feasible-later** ([T27-32](tasks/T27-32-linux-aarch64-assessment.md)): a cross compile plus an architecture-parameterized packaging path, but no ARM64 host on the fleet, so the artifact could not be certified |
+| Windows ARM64 | **Assessed — feasible-later** ([T27-41](tasks/T27-41-windows-arm64-assessment.md)): an ARM64 Windows runner exists (GitHub's hosted `windows-11-arm`, free for public repositories) and the dependency graph is architecture-agnostic, but the `glow` backend needs an OpenGL path that only a real ARM64 Windows machine can provide |
 | Linux RPM | **Deferred** by [decision 0070](decisions/0070-rpm-deferred.md) |
 
 A recipe is not a platform claim. "Supported" above means the fleet can
@@ -94,8 +94,8 @@ build the artifact and has a receipt for it.
 
 ## Planned release targets — not yet verified by this inventory
 
-The cross-cutting code cleanup, WASM optimization, product QA, and agent execution sequence live in [PRODUCTION-READINESS-PLAN.md](PRODUCTION-READINESS-PLAN.md). The comprehensive target matrix and execution criteria live in
-[`docs/RELEASE-ENGINEERING-PLAN.md`](RELEASE-ENGINEERING-PLAN.md)
+The cross-cutting code cleanup, WASM optimization, product QA, and agent execution sequence live in [PRODUCTION-READINESS-PLAN.md](archive/legacy-plans/PRODUCTION-READINESS-PLAN.md). The comprehensive target matrix and execution criteria live in
+[`docs/RELEASE-ENGINEERING-PLAN.md`](archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md)
 (ticket [T27](tasks/T27-cross-platform-release.md)). Which of them
 constitute an acceptable release cut is decided by
 [decision 0075](decisions/0075-release-scope-mvp.md).

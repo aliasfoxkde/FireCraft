@@ -2,7 +2,7 @@
 
 Inputs: [AUDIT.md](../audits/AUDIT-2026-11-30.md) (current measured state; findings F-01…F-18 below were captured in the 2026-11-25 baseline), [ROADMAP.md](ROADMAP.md)
 (completed polish pass and its open manual checks), [IMPROVEMENTS.md](IMPROVEMENTS.md)
-(untriaged user reports), [architecture.md](../architecture.md) (seams), [adr/](../adr) (decisions).
+(untriaged user reports), [architecture.md](../architecture.md) (seams), [adr/](../decisions) (decisions).
 The current architecture candidate ranking and dependency audit are in
 [ARCHITECTURE-REVIEW-2026-11-27.md](../audits/ARCHITECTURE-REVIEW-2026-11-27.md).
 
@@ -245,8 +245,8 @@ the older root FireCraft repository without replacing the current app architectu
 
 The owner-selected direction is recorded in
 [PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md](PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md),
-with ticket/branch/PR mapping in [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md)
-and the immediate operating sequence in [AGENT-HANDOFF-2026-11-26.md](../history/AGENT-HANDOFF-2026-11-26.md).
+with ticket/branch/PR mapping in [LEGACY-FIRECRAFT-MIGRATION-REGISTER.md](../archive/history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md)
+and the immediate operating sequence in [AGENT-HANDOFF-2026-11-26.md](../archive/history/AGENT-HANDOFF-2026-11-26.md).
 
 Required order:
 1. Preserve and inventory local worktrees, stashes, active sessions, branches, tags and active PRs.

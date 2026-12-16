@@ -64,7 +64,7 @@ final CLI/MCP or AI-native integration API. The longer-term target includes
 versioned command discovery, typed schemas, host-mediated CLI/MCP calls,
 per-app capabilities, agent approval/audit, shared platform components and
 domain libraries, and native host adapters. See
-[WEBOS-PLATFORM-INTEGRATION.md](WEBOS-PLATFORM-INTEGRATION.md) and the
+[WEBOS-PLATFORM-INTEGRATION.md](archive/legacy-plans/WEBOS-PLATFORM-INTEGRATION.md) and the
 [ArtCraft-WebOS platform architecture roadmap PR #36](https://github.com/aliasfoxkde/ArtCraft-WebOS/pull/36).
 
 Do not interpret this roadmap as permission to expose arbitrary JavaScript

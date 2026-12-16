@@ -157,4 +157,4 @@ frame.contentWindow.postMessage(
 - [`FEATURES.md`](FEATURES.md) — the full feature surface and its gates
 - [`WEBOS.md`](WEBOS.md) — the embedding contract
 - [`TOOLCHAINS.md`](TOOLCHAINS.md) — release artifacts and platforms
-- [`PLANNING.md`](PLANNING.md) — the master plan and the format spec
+- [`PLANNING.md`](archive/legacy-plans/PLANNING.md) — the master plan and the format spec
