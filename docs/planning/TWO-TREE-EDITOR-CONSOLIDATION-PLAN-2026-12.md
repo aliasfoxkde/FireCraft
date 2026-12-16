@@ -211,6 +211,12 @@ Fourth slice: the object union.
 | - | `Rect`, `Ellipse`, `Line`, `Polygon` | convertible: the crate has one `Path` variant "with optional primitive source", so primitives become a path plus `PrimitiveSource` |
 | - | `Gradient` | convertible: a gradient is a paint (fill) on a crate object, not an object kind |
 
+Measured 2026-12-15 by a round-trip test: the adapter writes every object as
+a plain crate path and sets no primitive source, so converting back yields
+generic paths - a rect returns as a path with the rect's geometry. Primitive
+kinds are therefore convertible app to crate but lossy crate to app; writing
+and reading `PrimitiveSource` is the fix when that fidelity is wanted.
+
 `Obj`'s shared attributes (`fill`, `stroke`, `width`, `opacity`,
 `blend_mode`, `name`, `visible`, `locked`, `effects`, `smart_shape`,
 `text_style`) have no single counterpart field: the crate distributes
