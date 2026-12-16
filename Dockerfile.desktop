@@ -15,6 +15,7 @@ RUN apt-get update -qq \
 
 WORKDIR /build
 COPY app/ app/
+COPY web/ web/
 COPY crates/ crates/
 COPY Cargo.toml Cargo.lock ./
 COPY xtask/ xtask/
