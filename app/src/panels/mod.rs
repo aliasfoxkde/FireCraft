@@ -87,11 +87,15 @@ fn panel_impl(
             // overlapping widgets by layer/order; registering this full-width target after the
             // chevron made the chevron paint and hover but never receive a single click.
             let bar_resp = if collapsed.is_some() {
-                Some(ui.interact(
+                let resp = ui.interact(
                     bar,
                     ui.make_persistent_id(("panel-double-click", title)),
                     Sense::click(),
-                ))
+                );
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Toggle {title}"))
+                });
+                Some(resp)
             } else {
                 None
             };
@@ -129,6 +133,17 @@ fn panel_impl(
                     ui.make_persistent_id(("panel-collapse-btn", title)),
                     Sense::click(),
                 );
+                chev_resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::Role::Button,
+                        true,
+                        if is_collapsed {
+                            format!("Expand {title}")
+                        } else {
+                            format!("Collapse {title}")
+                        },
+                    )
+                });
                 if chev_resp.hovered() {
                     painter.rect_filled(chev_r, 0.0, palette.well);
                 }
@@ -189,6 +204,9 @@ fn panel_impl(
                         ui.make_persistent_id(("panel-tab", title, i)),
                         Sense::click(),
                     );
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Show {t}"))
+                    });
                     let is_active = i == *tab_index;
                     if is_active {
                         painter.rect_filled(r, 0.0, palette.panel);
@@ -247,6 +265,9 @@ fn panel_impl(
                 ui.make_persistent_id(("panel-opt-btn", title)),
                 Sense::click(),
             );
+            opt_resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{title} options"))
+            });
             if opt_resp.hovered() {
                 painter.rect_filled(opt_r, 0.0, palette.well);
             }
@@ -451,6 +472,9 @@ fn cs6_color_button(
 ) -> bool {
     let is_none = has_color.as_ref().is_some_and(|h| !**h);
     let (well_r, well_resp) = ui.allocate_exact_size(Vec2::new(26.0, 18.0), Sense::click());
+    well_resp.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{id_salt} color"))
+    });
     let painter = ui.painter();
     if is_none || color.a() < 255 {
         // Checkerboard background
@@ -566,6 +590,9 @@ fn cs6_color_button(
                             Vec2::new(cols as f32 * cell, rows as f32 * cell),
                             Sense::click(),
                         );
+                        grid_resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::Button, true, "Color swatches")
+                        });
                         let gp = ui.painter();
                         gp.rect_filled(grid_r, 0.0, Color32::BLACK);
                         for (idx, &sc) in swatches.iter().enumerate() {
@@ -944,6 +971,13 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
                         for item in pair {
                             let (r, resp) =
                                 ui.allocate_exact_size(Vec2::new(132.0, 48.0), Sense::click());
+                            resp.widget_info(|| {
+                                egui::WidgetInfo::labeled(
+                                    egui::Role::Button,
+                                    true,
+                                    format!("Insert {item}"),
+                                )
+                            });
                             let painter = ui.painter();
                             painter.rect_filled(
                                 r,
@@ -1382,6 +1416,17 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 } else {
                     "Collapse Panel"
                 });
+            chev_resp.widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::Role::Button,
+                    true,
+                    if group.collapsed {
+                        "Expand panel group"
+                    } else {
+                        "Collapse panel group"
+                    },
+                )
+            });
             let chev_hover = chev_resp.hovered();
             ui.painter().text(
                 chev_r.center(),
@@ -1414,15 +1459,16 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 FontId::proportional(12.0),
                 p.text_dim,
             );
-            if ui
+            let close_resp = ui
                 .interact(
                     close_r,
                     ui.make_persistent_id(("pg_close", group.id)),
                     Sense::click(),
                 )
-                .on_hover_text("Close active tab")
-                .clicked()
-            {
+                .on_hover_text("Close active tab");
+            close_resp
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close panel"));
+            if close_resp.clicked() {
                 app.close_panel(active_panel);
             }
 

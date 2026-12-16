@@ -71,6 +71,7 @@ impl MenuNav {
             + if shortcut.is_empty() { 36.0 } else { 52.0 };
         let width = ui.available_width().max(needed_w).max(248.0);
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
         if let Some(i) = idx
             && resp.hovered()
             && ui.input(|inp| inp.pointer.delta().length_sq() > 0.01)
@@ -165,6 +166,7 @@ impl MenuNav {
             + if shortcut.is_empty() { 36.0 } else { 52.0 };
         let width = ui.available_width().max(needed_w).max(248.0);
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, cur, label));
         if resp.hovered() && ui.input(|i| i.pointer.delta().length_sq() > 0.01) {
             self.active_idx = idx;
         }
@@ -268,6 +270,16 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     ui.horizontal(|ui| {
         // Greyscale beveled CS6-inspired "Fc" brand tile with sculpted geometric monogram.
         let (fc_rect, fc_resp) = ui.allocate_exact_size(Vec2::new(24.0, 20.0), Sense::click());
+        fc_resp.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::Role::Button,
+                true,
+                format!(
+                    "FireCraft v{} — Welcome & Release Info",
+                    env!("CARGO_PKG_VERSION")
+                ),
+            )
+        });
         {
             let painter = ui.painter();
             let top = if fc_resp.hovered() {
@@ -371,6 +383,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             let is_open = app.dialogs.active_menu == Some(i);
             let w = 14.0 + title.len() as f32 * 6.4;
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 20.0), Sense::click());
+            resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Open {title} menu"))
+            });
             menu_anchors[i] = rect.left_bottom();
             menu_rects[i] = rect;
             let painter = ui.painter();

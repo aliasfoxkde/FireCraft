@@ -187,15 +187,16 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.doc().dpi as f32,
         );
         let corner = Rect::from_min_size(rect.min, Vec2::splat(RULER_THICKNESS));
-        if ui
+        let corner_resp = ui
             .interact(
                 corner,
                 ui.make_persistent_id("ruler_unit_corner"),
                 Sense::click(),
             )
-            .on_hover_text("Click to cycle Ruler Units (px / in / cm / mm)")
-            .clicked()
-        {
+            .on_hover_text("Click to cycle Ruler Units (px / in / cm / mm)");
+        corner_resp
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Ruler units"));
+        if corner_resp.clicked() {
             let all = crate::app::RulerUnit::ALL;
             let cur = all
                 .iter()
@@ -1033,6 +1034,7 @@ fn ctx_menu_row_sized(
 ) -> bool {
     let width = ui.available_width().max(min_width);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     if enabled && resp.hovered() {
         ui.painter()
             .rect_filled(rect, 0.0, p.selection.gamma_multiply(0.32));
@@ -3328,6 +3330,7 @@ pub fn tool_button(
 ) -> egui::Response {
     let size = egui::vec2(22.0, 22.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         if active {

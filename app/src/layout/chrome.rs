@@ -157,6 +157,13 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                         ui.make_persistent_id(("doc_tab_close", i)),
                         egui::Sense::click(),
                     );
+                    close_resp.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::Role::Button,
+                            true,
+                            format!("Close {name}"),
+                        )
+                    });
                     let painter = ui.painter();
                     let bg = if is_active {
                         p.panel
@@ -467,6 +474,13 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             let w = 24.0 + label.len() as f32 * 5.8;
                             let (r, resp) =
                                 ui.allocate_exact_size(Vec2::new(w, 19.0), egui::Sense::click());
+                            resp.widget_info(|| {
+                                egui::WidgetInfo::labeled(
+                                    egui::Role::Button,
+                                    true,
+                                    format!("{label} view"),
+                                )
+                            });
                             let painter = ui.painter();
                             if active {
                                 painter.rect_filled(r, 0.0, p.selection.gamma_multiply(0.28));
@@ -821,6 +835,7 @@ pub(super) fn canvas_footer_bar(ui: &mut Ui, app: &mut FireCraft) {
 /// visible (dimmed) so the available actions never reflow while stepping through states.
 pub(super) fn footer_icon_button(ui: &mut Ui, icon: icons::Icon, enabled: bool, tip: &str) -> bool {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tip));
     let hovered = enabled && resp.hovered();
     if hovered {
         ui.painter()
