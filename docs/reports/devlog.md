@@ -3899,7 +3899,7 @@ Landed:
   Pinned by a unit test and by adding the seed to `catalog_fuzz`.
 - **`xtask reachability --list`** prints the unbound registry ids on stderr
   with the summary (the workspace denies `print_stdout`), derived from the
-  same scan as the floor ([T28](docs/tasks/T28-reachability-list.md)).
+  same scan as the floor ([T28](../tasks/T28-reachability-list.md)).
 - **io lint table** now restates the four workspace denies it had dropped
   (`todo`, `doc_markdown`, `must_use_candidate`, `needless_pass_by_value`).
   `unsafe_code = "allow"` stays crate-wide: the workspace `forbid` cannot be

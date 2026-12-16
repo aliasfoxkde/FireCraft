@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_DIRS = {".git", ".worktrees", "target", "node_modules", "dist", "archive", "log"}
+SKIP_DIRS = {".git", ".worktrees", "target", "node_modules", "dist", "archive", "log", ".claude", ".scratch", "plan"}
 LINK = re.compile(r"!?\[[^\]]*\]\((?:<([^>]+)>|([^\s)]+))")
 
 

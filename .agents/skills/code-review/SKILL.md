@@ -19,7 +19,7 @@ Use this skill for a branch, PR or working-tree review. Review the changes from 
 
 ## 2. Standards axis
 
-Read every relevant repository standard before judging the diff: AGENTS.md, CLAUDE.md, Cargo lints, architecture/layer rules, security/license/clean-room rules, formatting and documentation conventions, current ADRs and applicable skills.
+Read every relevant repository standard before judging the diff: AGENTS.md, Cargo lints, architecture/layer rules, security/license/clean-room rules, formatting and documentation conventions, current ADRs and applicable skills.
 
 Review for:
 

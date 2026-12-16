@@ -23,7 +23,7 @@ WASM build.
 
 1. Fork / branch from `main`.
 2. Make your change. The architecture is a layered crate workspace —
-   see `docs/PLANNING.md` §7 and `CLAUDE.md` for the layout.
+   see `docs/PLANNING.md` §7 and `AGENTS.md` for the layout.
 3. Run the full gate before pushing:
 
    ```
