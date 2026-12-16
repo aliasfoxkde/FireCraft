@@ -48,8 +48,16 @@ re-applied onto `main` one verified commit at a time on
 adapted to main's models, gated with the app test suite, and pushed. The
 hill-climb PR stays open as the record of the original work.
 
-Ported so far: the adapter fidelity fixes (shared layers, rect primitive,
-gradient, bitmap tiles, symbols, instance scale, schema versioning).
+Ported so far (PR #260, each commit gated with the app test suite):
+the adapter fidelity fixes (shared layers, rect primitive, gradient, bitmap
+tiles, symbols, instance scale, schema versioning); `#![deny(missing_docs)]`
+in every library crate; the accessibility naming of the hand-drawn controls;
+configurable grid subdivisions and the palette's grid colour; the
+saved-command fixes; multi-selection CSS; and command-registry dispatch for
+the View/Edit/Modify rows and shortcut verbs whose registry arms are exact
+equivalents. Still to port: the god-struct partition and the remaining
+harness tests, both of which are app-internal and would be redone against
+main's flat structure rather than replayed.
 
 ## Approach for the integration session (if the merge is ever needed)
 
