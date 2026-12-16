@@ -21,14 +21,19 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [x] Most feature parity with Fireworks is in place
 - [x] Foundation for all modernized features
 
-### 🚧 v0.4.0 — Core *(Current)*
-- [ ] All features are in place, 80% feature parity with Fireworks
-- [ ] Modern features in the "spirit" of Adobe Fireworks CS6
-- [ ] Backend API, CLI, SDK, and MCP support validated
-- [ ] Flush out in-app Issue/Bug/Request Ticket Support
+### 🚧 v0.4.x — Core *(Current: v0.4.5)*
+- [x] All features are in place, 80% feature parity with Fireworks
+- [x] Modern features in the "spirit" of Adobe Fireworks CS6
+- [x] Backend API, CLI, SDK, and MCP support validated
+- [x] Flush out in-app Issue/Bug/Request Ticket Support
 - [ ] Flush out phased rollout to "Nightly" and "Experimental" users
 - [ ] Setup simi-Dark-Factory pipeline for building branches/PRs per issue
 - [ ] Setup Staging environment for auto-deployment/testing of AI patches
+- [x] Non-destructive bitmap filters with live effect stack
+- [x] Inline terminal with DOM/JS/API/MCP commands
+- [x] Popup window management (close on outside click)
+- [x] Repository structure cleanup and consolidation
+- [x] WASM build fixes and deployment pipeline stabilization
 
 ### v0.5.0 — AI Integration
 - [ ] Work out giving AI full control of API plane with auth (opt-in)
@@ -112,9 +117,14 @@ Integration with Adobe, ArtCraft, Blender, etc.:
 
 ## Current Status
 
-**Latest Release:** v0.4.2 (2026-12-15)
+**Latest Release:** v0.4.5 (2026-12-16)
 
-**Active Branch:** `plan/two-tree-editor-consolidation-2026-12`
+**Active Branch:** `main`
+
+**Recent Milestones:**
+- v0.4.5: Repository restructure, WASM fixes, dependency updates
+- v0.4.4: Hill-climb integration, non-destructive filters, inline terminal
+- v0.4.3: Bug fixes, dependency updates, documentation
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed release history and [TASKS.md](TASKS.md) for the live task ledger.
 
