@@ -197,10 +197,11 @@ path-traversal	./xtask/src/status.rs	d24059df4850652d14de7bcd5b2d806833567be8055
 # including the Android feasibility note's touch gesture and the climb
 # plan's modern-features gesture list, in the camera `pan` field of the
 # document state and its default constructors (app/src/app.rs,
-# app/src/doc/mod.rs), in the session log's prose about that
-# adjudication, and in decision 0074's table of adjudicated classes and
-# the rule identifiers quoted by the Aegis adjudication tickets; the
-# five credit-card-* rules stay armed.
+# app/src/doc/mod.rs), in the hand-tool harness test that reads that
+# field (app/src/harness_tests/at10.rs), in the session log's prose
+# about that adjudication, and in decision 0074's table of adjudicated
+# classes and the rule identifiers quoted by the Aegis adjudication
+# tickets; the five credit-card-* rules stay armed.
 pci-cardholder-data	./.github/CHANGELOG.md	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./.github/CHANGELOG.md	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/app.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
@@ -210,6 +211,7 @@ pci-cardholder-data	./app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723
 pci-cardholder-data	./app/src/canvas.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/dialogs/about.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./app/src/doc/mod.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
+pci-cardholder-data	./app/src/harness_tests/at10.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	3
 pci-cardholder-data	./app/src/layout.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./app/src/panels/code_workspace.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	1
 pci-cardholder-data	./crates/app/src/canvas.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	15
@@ -426,18 +428,20 @@ xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8
 # decision record that adjudicates it, CVE id suffixes, the civil-date
 # epoch constant (36524) in the SBOM timestamp builder, the poll
 # timeouts of the WebOS host integration test (web/test.spec.ts), plus
-# the headless-browser virtual-time budget (60000), decision 0074's
-# table of adjudicated classes and the rule identifiers quoted by the
-# Aegis adjudication tickets, and the coverage counters decision 0103
-# quotes verbatim from a gate run (measured/total line and function
-# counts, not postal data). The v1 MVP roadmap's RPC-emulation row names
-# the legacy Fireworks RPC TCP port — a protocol number, not postal
-# data. The seconds-per-day constant in the CI cache-refresh self-test's
-# timestamp arithmetic is a duration, not postal data. The Windows OS
-# build, SDK and Visual Studio version numbers quoted by the Windows
-# arm64 assessment and by the decision and ticket that record the Aegis
-# scan defect (19041, 22621, 26100, 37710) are build identifiers, not
-# postal data. This repository holds no postal data.
+# the headless-browser virtual-time budget (60000), the API port-range
+# bound 1024-65535 in the code workspace panel (a TCP port maximum, not
+# postal data), decision 0074's table of adjudicated classes and the
+# rule identifiers quoted by the Aegis adjudication tickets, and the
+# coverage counters decision 0103 quotes verbatim from a gate run
+# (measured/total line and function counts, not postal data). The v1
+# MVP roadmap's RPC-emulation row names the legacy Fireworks RPC TCP
+# port — a protocol number, not postal data. The seconds-per-day
+# constant in the CI cache-refresh self-test's timestamp arithmetic is a
+# duration, not postal data. The Windows OS build, SDK and Visual Studio
+# version numbers quoted by the Windows arm64 assessment and by the
+# decision and ticket that record the Aegis scan defect (19041, 22621,
+# 26100, 37710) are build identifiers, not postal data. This repository
+# holds no postal data.
 zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	2
 zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	2
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
@@ -449,6 +453,7 @@ zip-code	./app/src/mcp.rs	20d70708103e5223b6f2fb00f00947832fb93d12ebef11eb10bc55
 zip-code	./app/src/mcp.rs	5c812cd1578df0ae5bb0a76d1f1e68a81db12570ca3541b08771d0102758f8aa	1
 zip-code	./app/src/panels/bodies.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/panels/bodies_intelligence.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	1
+zip-code	./app/src/panels/code_workspace.rs	f2f89ede8e7d4b3d2243dea1ca96b8ece56f793811d9708b4a0181bf81a50011	3
 zip-code	./app/src/panels/properties.rs	ca902d4a8acbdea132ada81a004081f51c5c9279d409cee414de5a39a139fab6	2
 zip-code	./app/src/persistence.rs	d05e8ff14e2462fd192884d8815661cdc07e355459a8480d3bc1e4f421d1154e	2
 zip-code	./app/tests/mcp.rs	0e5c81ceee464db1c0cb9ed801d134fab0dd2a28c0dc62e35aa21a8e13ff0ebc	1
