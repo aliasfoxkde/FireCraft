@@ -3231,6 +3231,10 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
         app.show_custom_theme_dialog = true;
     }
     ui.separator();
+    if nav.row(ui, p, true, "Color Management…", "") {
+        app.show_color_management_dialog = true;
+    }
+    ui.separator();
     if nav.row(ui, p, true, "Reset Workspace Layout", "") {
         app.full_screen_canvas = false;
         app.show_main_toolbar = true;

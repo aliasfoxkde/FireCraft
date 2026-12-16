@@ -65,7 +65,7 @@
 #   job is still killed. A budget that a passing job can outrun is
 #   indistinguishable from a failure (issue #126).
 #
-# The image recipe is infrastructure/docker/ci-rust.Dockerfile; rebuild
+# The image recipe is ci/ci-rust.Dockerfile; rebuild
 # and re-ship it when a pinned tool version or the Rust minor moves. A
 # lockfile move does NOT require a rebuild — the sandbox may fetch a
 # crate its cache lacks (see the CARGO_NET_OFFLINE note above).

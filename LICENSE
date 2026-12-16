@@ -207,3 +207,34 @@ FireCraft is licensed under the Apache License, Version 2.0 (SPDX:
 
 Third-party assets and vendored research are attributed in
 `docs/ATTRIBUTION.md` with their own licenses.
+FireCraft
+Copyright 2026 FireCraft contributors
+
+This product includes software developed as part of the FireCraft project
+(https://github.com/aliasfoxkde/FireCraft), licensed under the Apache
+License 2.0 (SPDX-License-Identifier: Apache-2.0).
+
+Trademarks:
+
+  Adobe, Fireworks, Photoshop, Illustrator, and Macromedia are trademarks or
+  registered trademarks of Adobe Inc. in the United States and/or other
+  countries. FireCraft is an independent, open-source project and is not
+  affiliated with, sponsored by, or endorsed by Adobe Inc. These names are
+  used only to describe the workflows and file formats FireCraft is
+  compatible with.
+
+Vendored third-party material (with its own licenses) is recorded in
+docs/ATTRIBUTION.md.
+
+No content from the Adobe Fireworks CS6 application (source code, binaries,
+resources, scripts, or artwork) is included in, or distributed by, this
+project.
+# Third-party notices
+
+## Phosphor Icons
+
+FireCraft includes the Phosphor Regular icon font in `app/assets/fonts/Phosphor-Regular.ttf`.
+Phosphor Icons are licensed under the MIT License; the notice and license text are included at
+[`app/assets/fonts/LICENSE-MIT`](app/assets/fonts/LICENSE-MIT). The font was obtained from
+[`egui-phosphor` 0.14.0](https://github.com/amPerl/egui-phosphor), which packages the upstream
+Phosphor font for egui applications.

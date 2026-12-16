@@ -935,6 +935,10 @@ pub struct FireCraft {
     pub ai_include_context: bool,
     pub show_welcome: bool,
     pub dont_show_welcome_again: bool,
+    /// OpenColorIO color management state.
+    pub ocio: crate::ocio::OcioState,
+    /// Color management dialog visibility.
+    pub show_color_management_dialog: bool,
     /// Host protocol: the app has announced itself ready to the WebOS shell.
     #[cfg(target_arch = "wasm32")]
     pub host_ready_sent: bool,
@@ -1245,6 +1249,8 @@ impl FireCraft {
             ai_include_context: true,
             show_welcome: false,
             dont_show_welcome_again: false,
+            ocio: crate::ocio::OcioState::new(),
+            show_color_management_dialog: false,
             #[cfg(target_arch = "wasm32")]
             host_ready_sent: false,
         };
@@ -2074,6 +2080,7 @@ impl FireCraft {
             || self.show_html_setup_dialog
             || self.show_page_setup_dialog
             || self.show_custom_theme_dialog
+            || self.show_color_management_dialog
             || self.show_ai_settings
             || self.ai_chat_open
             || self.show_commands_dialog

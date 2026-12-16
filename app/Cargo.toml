@@ -30,6 +30,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 geo = { version = "0.34.0", default-features = false }
 base64 = "0.23"
 ttf-parser = "0.25"
+ocio = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 arboard = "3.7"

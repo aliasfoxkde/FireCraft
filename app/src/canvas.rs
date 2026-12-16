@@ -290,6 +290,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
+    // Releasing outside the canvas (over a dock, a dialog or another
+    // window) must still end an active gesture. Otherwise the stale drag is
+    // cancelled later, restoring the pre-drag snapshot as if the move or
+    // resize never happened.
+    if released && app.drag.is_some() && !over_canvas {
+        let pos = app.drag.as_ref().map(|d| d.current).unwrap_or_default();
+        if app.tool == Tool::Path {
+            app.pen_end_active_handle_drag();
+        } else {
+            app.on_pointer_up(pos, shift);
+        }
+    }
     if over_canvas {
         // Match render_viewport: always map pointer coordinates inside
         // `content_rect` (inset by the 22px rulers when shown), not outer `rect`,
@@ -4118,7 +4130,7 @@ fn draw_obj(
                 .effects
                 .iter()
                 .any(|e| e.is_enabled() && e.is_pixel_kernel());
-            let effective_pixels = if has_pixel_effects {
+            let mut effective_pixels = if has_pixel_effects {
                 let w = dimensions.x.max(1.0) as usize;
                 let mut buf = pixels.to_vec();
                 LiveEffect::apply_pixel_effects(&mut buf, w as u32, &obj.effects);
@@ -4126,6 +4138,11 @@ fn draw_obj(
             } else {
                 pixels.to_vec()
             };
+            // OCIO color management: map the working color space to the active
+            // display/view transform. Memoized inside OcioState, so unchanged
+            // bitmaps skip the CPU transform on subsequent frames.
+            let w = dimensions.x.max(1.0) as u32;
+            app.ocio.apply_display_transform(&mut effective_pixels, w);
             let tex = FireCraft::bitmap_texture(
                 &app.ctx,
                 &mut app.textures,
