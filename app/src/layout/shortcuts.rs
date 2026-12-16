@@ -659,7 +659,9 @@ pub(super) fn shortcuts_with_deferred_close(
             app.context_menu_pos = None;
             app.clear_selection();
         }
-        Some(Shortcut::SelectInverse) => app.select_inverse(),
+        Some(Shortcut::SelectInverse) => {
+            crate::commands::CommandRegistry::run(app, "edit.selectInverse");
+        }
         Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
         Some(Shortcut::Group) => app.group_selected(),
         Some(Shortcut::Ungroup) => app.ungroup_selected(),
@@ -667,13 +669,13 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::Print) => app.print_document(),
         Some(Shortcut::Copy) => app.copy_selected(),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
-        Some(Shortcut::Cut) => app.cut_selected(),
+        Some(Shortcut::Cut) => crate::commands::CommandRegistry::run(app, "edit.cut"),
         Some(Shortcut::Paste(txt)) => {
             paste_once(ui, app, txt.as_deref());
         }
-        Some(Shortcut::Duplicate) => app.duplicate_selected(),
-        Some(Shortcut::Clone) => app.clone_selected(),
-        Some(Shortcut::Delete) => app.delete_selected(),
+        Some(Shortcut::Duplicate) => crate::commands::CommandRegistry::run(app, "edit.duplicate"),
+        Some(Shortcut::Clone) => crate::commands::CommandRegistry::run(app, "edit.clone"),
+        Some(Shortcut::Delete) => crate::commands::CommandRegistry::run(app, "edit.delete"),
         Some(Shortcut::Find) => app.show_find_replace = true,
         Some(Shortcut::FitWindow) => app.fit_in_window(),
         Some(Shortcut::FitSelection) => app.fit_selection_in_window(),
