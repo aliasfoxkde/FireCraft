@@ -545,10 +545,7 @@ fn at10_picker_samples_and_fill_paints() {
     harness.app.fill = egui::Color32::from_rgb(30, 30, 220);
     harness.app.set_tool(crate::app::Tool::Picker);
     harness.click(W, H, Pos2::new(560.0, 380.0));
-    assert_eq!(
-        harness.app.fill, red,
-        "picker must sample the object fill"
-    );
+    assert_eq!(harness.app.fill, red, "picker must sample the object fill");
 
     let blue = egui::Color32::from_rgb(30, 30, 220);
     harness.app.fill = blue;
@@ -868,10 +865,7 @@ fn at10_freeform_draws_a_vector_path() {
             Pos2::new(600.0, 350.0),
         ],
     );
-    let obj = harness
-        .app
-        .selected_object()
-        .expect("vector path selected");
+    let obj = harness.app.selected_object().expect("vector path selected");
     let Shape::Path { points, closed, .. } = obj.kind else {
         panic!("VectorPath must draw a Path, got {:?}", obj.kind);
     };
@@ -1105,10 +1099,7 @@ fn at10_custom_theme_applies_the_palette() {
     let mut palette = harness.app.palette;
     palette.accent = egui::Color32::from_rgb(1, 2, 3);
     harness.app.apply_custom_palette(palette);
-    assert_eq!(
-        harness.app.palette.accent,
-        egui::Color32::from_rgb(1, 2, 3)
-    );
+    assert_eq!(harness.app.palette.accent, egui::Color32::from_rgb(1, 2, 3));
 }
 
 #[test]
@@ -1169,10 +1160,7 @@ fn at10_command_palette_opens_and_closes() {
     let mut harness = Harness::new();
     blank(&mut harness);
     press(&mut harness, W, H, Key::K, Modifiers::CTRL);
-    assert!(
-        harness.app.show_command_palette,
-        "Ctrl+K opens the palette"
-    );
+    assert!(harness.app.show_command_palette, "Ctrl+K opens the palette");
     press(&mut harness, W, H, Key::Escape, Modifiers::NONE);
     assert!(
         !harness.app.show_command_palette,
@@ -1195,10 +1183,7 @@ fn at10_css_properties_panel_generates_rules_and_copy() {
     assert!(css.contains("position: absolute"), "got {css}");
     assert!(css.contains("background-color: #"), "got {css}");
     harness.app.copy_selected_css();
-    assert_eq!(
-        harness.app.library_tab, 4,
-        "copy focuses the CSS tab"
-    );
+    assert_eq!(harness.app.library_tab, 4, "copy focuses the CSS tab");
     assert!(
         harness.app.status.contains("Copied CSS3"),
         "got {:?}",
@@ -1456,16 +1441,9 @@ fn at10_document_tabs_open_switch_and_close() {
     let added = harness.app.active_session;
     assert_eq!(harness.app.doc().page().width, 320.0);
     harness.app.switch_document_tab(0);
-    assert_eq!(
-        harness.app.active_session, 0,
-        "switching activates the tab"
-    );
+    assert_eq!(harness.app.active_session, 0, "switching activates the tab");
     harness.app.close_document_tab(added);
-    assert_eq!(
-        harness.app.sessions.len(),
-        before,
-        "closing drops the tab"
-    );
+    assert_eq!(harness.app.sessions.len(), before, "closing drops the tab");
 }
 
 #[test]
@@ -1547,7 +1525,17 @@ fn at10_menu_bar_actions_are_wired() {
         harness.app.doc().page().width,
         harness.app.doc().page().height,
     );
-    press(&mut harness, W, H, Key::Num9, Modifiers { ctrl: true, alt: true, ..Default::default() });
+    press(
+        &mut harness,
+        W,
+        H,
+        Key::Num9,
+        Modifiers {
+            ctrl: true,
+            alt: true,
+            ..Default::default()
+        },
+    );
     assert_eq!(
         (
             harness.app.doc().page().width,
@@ -1828,10 +1816,7 @@ fn at10_new_document_dialog_creates_through_the_ui() {
     assert_eq!(harness.app.doc().page().width, 640.0);
     assert_eq!(harness.app.doc().page().height, 480.0);
     assert_eq!(harness.app.doc().total_objects_on_page(), 0);
-    assert!(
-        !harness.app.show_new_dialog,
-        "Create closes the dialog"
-    );
+    assert!(!harness.app.show_new_dialog, "Create closes the dialog");
 }
 
 #[test]
@@ -1956,10 +1941,7 @@ fn at10_welcome_overlay_closes_through_the_ui() {
             )
         });
     harness.click(W, H, rect.center());
-    assert!(
-        !harness.app.show_welcome,
-        "the welcome overlay closes"
-    );
+    assert!(!harness.app.show_welcome, "the welcome overlay closes");
 }
 
 #[test]
@@ -1992,7 +1974,10 @@ fn at10_subselect_click_selects_a_path_node() {
     // Probe the screen-to-document mapping at a known point, then invert it.
     let probe = Pos2::new(600.0, 400.0);
     harness.frame(W, H, vec![egui::Event::PointerMoved(probe)]);
-    let doc_at_probe = harness.app.cursor_doc_pos.expect("the frame tracks the pointer over the canvas");
+    let doc_at_probe = harness
+        .app
+        .cursor_doc_pos
+        .expect("the frame tracks the pointer over the canvas");
     let zoom = harness.app.doc().zoom;
     let origin = probe.to_vec2() - doc_at_probe * zoom;
     let node = match &harness.app.selected_object().expect("path selected").kind {
@@ -2145,10 +2130,7 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
         )
     });
     harness.click(W, H, rect.center());
-    assert_eq!(
-        harness.app.fill, color,
-        "clicking a swatch sets the fill"
-    );
+    assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
 }
 
 #[test]
@@ -2162,15 +2144,20 @@ fn at10_auto_shape_gallery_click_inserts_through_the_ui() {
     harness.frame(1200.0, 2000.0, Vec::new());
     // Star is at index 22 (row 8), below the 304px ScrollArea viewport.
     // Use Arrow (index 0, first row) which is visible without scrolling.
-    let rect = harness.widget_rect("Insert Arrow onto canvas").unwrap_or_else(|| {
-        panic!(
-            "the Arrow tile is labelled; got {:?}",
-            harness.widget_labels()
-        )
-    });
+    let rect = harness
+        .widget_rect("Insert Arrow onto canvas")
+        .unwrap_or_else(|| {
+            panic!(
+                "the Arrow tile is labelled; got {:?}",
+                harness.widget_labels()
+            )
+        });
     harness.click(1200.0, 2000.0, rect.center());
     assert_eq!(harness.app.doc().total_objects_on_page(), 1);
-    let obj = harness.app.selected_object().expect("the arrow is selected");
+    let obj = harness
+        .app
+        .selected_object()
+        .expect("the arrow is selected");
     assert!(
         matches!(obj.kind, Shape::Path { .. }),
         "an arrow inserts a path, got {:?}",
@@ -2443,8 +2430,16 @@ fn at10_dragging_text_moves_it() {
     // Type content so the object is large enough that its center is not
     // swallowed by the resize-handle tolerance (empty text is ~13px wide).
     harness.frame(W, H, vec![egui::Event::Text("Hi".to_string())]);
-    harness.frame(W, H, vec![key_event(egui::Key::Escape, true, Modifiers::NONE)]);
-    harness.frame(W, H, vec![key_event(egui::Key::Escape, false, Modifiers::NONE)]);
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Escape, true, Modifiers::NONE)],
+    );
+    harness.frame(
+        W,
+        H,
+        vec![key_event(egui::Key::Escape, false, Modifiers::NONE)],
+    );
     harness.app.set_tool(crate::app::Tool::Select);
     let before = object_bounds(&harness);
     let center = (before.0 + before.1) * 0.5;
@@ -3101,7 +3096,10 @@ fn at10_saved_commands_manager_deletes_and_refuses_duplicates() {
         .expect("the manager has a Save Step button");
     harness.click(W, H, save.center());
     assert_eq!(
-        harness.app.saved_commands.iter()
+        harness
+            .app
+            .saved_commands
+            .iter()
             .filter(|saved| **saved == name)
             .count(),
         1,

@@ -310,6 +310,22 @@ pub const TERMINAL_COMMANDS: &[(&str, &str)] = &[
     ("redo", "Redo the last undone action"),
     ("notebook", "Open the split-screen Notebook editor"),
     ("markdown", "Open the split-screen Markdown editor"),
+    (
+        "js",
+        "js <code> — evaluate JavaScript in the page (web build)",
+    ),
+    (
+        "dom",
+        "dom <selector> — list DOM elements matching a CSS selector (web build)",
+    ),
+    (
+        "api",
+        "api <status|on|off|token|port> — control backend API access",
+    ),
+    (
+        "mcp",
+        "mcp <tools|command-id|jsonrpc> — list/run MCP catalog commands",
+    ),
     ("clear", "Clear terminal output"),
 ];
 
@@ -684,6 +700,105 @@ pub fn execute_command_line(app: &mut FireCraft, raw_line: &str) -> Result<Strin
             app.code_workspace.split_pane = CodeSplitPane::Markdown;
             Ok("Opened Markdown Editor split pane".to_string())
         }
+        "js" | "javascript" => {
+            let code = args.join(" ");
+            if code.trim().is_empty() {
+                return Err("Usage: js <javascript code>".to_string());
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                web_terminal_js(&code)
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let _ = code;
+                Err("js: JavaScript evaluation is only available in the web build".to_string())
+            }
+        }
+        "dom" => {
+            let selector = args.first().copied().unwrap_or("");
+            if selector.is_empty() {
+                return Err("Usage: dom <css selector>".to_string());
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                web_terminal_dom(selector)
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let _ = selector;
+                Err("dom: DOM access is only available in the web build".to_string())
+            }
+        }
+        "api" => match args.first().copied().unwrap_or("status") {
+            "status" => {
+                let c = &app.api_config;
+                Ok(format!(
+                    "API access: {} | port {} | base {} | docs {} | token {} | revoked {}",
+                    if c.enabled { "enabled" } else { "disabled" },
+                    c.port,
+                    c.base_url(),
+                    c.docs_url(),
+                    if c.bearer_token.is_empty() {
+                        "(none)"
+                    } else {
+                        "set"
+                    },
+                    c.revoked,
+                ))
+            }
+            "on" => {
+                app.api_config.enabled = true;
+                app.status = "API access enabled".to_string();
+                Ok("API access enabled".to_string())
+            }
+            "off" => {
+                app.api_config.enabled = false;
+                app.status = "API access disabled".to_string();
+                Ok("API access disabled".to_string())
+            }
+            "token" => {
+                let seed = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos() as u64)
+                    .unwrap_or(0);
+                app.api_config.regenerate_token(seed);
+                Ok(format!(
+                    "API token regenerated: {}",
+                    app.api_config.bearer_token
+                ))
+            }
+            "port" => {
+                let p: u16 = args
+                    .get(1)
+                    .copied()
+                    .unwrap_or("")
+                    .parse()
+                    .map_err(|_| "Usage: api port <1024-65535>")?;
+                if !(1024..=65535).contains(&p) {
+                    return Err("Port must be between 1024 and 65535".to_string());
+                }
+                app.api_config.port = p;
+                Ok(format!("API port set to {p}"))
+            }
+            _ => Err("Usage: api <status|on|off|token|port <n>>".to_string()),
+        },
+        "mcp" => {
+            let sub = args.first().copied().unwrap_or("tools");
+            if sub == "tools" || sub == "list" {
+                let mut out = String::from("MCP command catalog:\n");
+                for (id, desc) in crate::mcp::COMMAND_CATALOG {
+                    out.push_str(&format!("  {id} — {desc}\n"));
+                }
+                Ok(out)
+            } else if sub.starts_with('{') {
+                let line = args.join(" ");
+                crate::mcp::handle_mcp_jsonrpc(app, &line)
+                    .ok_or_else(|| "Invalid JSON-RPC request".to_string())
+            } else {
+                crate::mcp::execute_catalog_command(app, sub)
+            }
+        }
         "clear" => {
             app.code_workspace.terminal.lines.clear();
             Ok(String::new())
@@ -692,6 +807,109 @@ pub fn execute_command_line(app: &mut FireCraft, raw_line: &str) -> Result<Strin
             "Unknown command `{other}` — type `help` for commands"
         )),
     }
+}
+
+/// Evaluates JavaScript in the host page and renders the result as a terminal string.
+/// Web build only: the native terminal has no DOM, so `js` reports that instead.
+#[cfg(target_arch = "wasm32")]
+fn web_terminal_js(code: &str) -> Result<String, String> {
+    use wasm_bindgen::JsCast;
+    let window = web_sys::window().ok_or_else(|| "No browser window".to_string())?;
+    let eval_fn = js_sys::Reflect::get(&window, &"eval".into())
+        .map_err(|e| format!("window.eval unavailable: {e:?}"))?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| "window.eval is not a function".to_string())?;
+    let result = eval_fn
+        .call1(&window, &code.into())
+        .map_err(|e| format!("JavaScript error: {e:?}"))?;
+    Ok(js_value_to_display_string(&result))
+}
+
+/// Renders a `JsValue` as a readable terminal string: primitives directly,
+/// objects/arrays via `JSON.stringify`.
+#[cfg(target_arch = "wasm32")]
+fn js_value_to_display_string(v: &js_sys::JsValue) -> String {
+    use wasm_bindgen::JsCast;
+    if v.is_undefined() {
+        return "undefined".to_string();
+    }
+    if v.is_null() {
+        return "null".to_string();
+    }
+    if let Some(s) = v.as_string() {
+        return s;
+    }
+    if let Some(b) = v.as_bool() {
+        return b.to_string();
+    }
+    if let Some(n) = v.as_f64() {
+        return n.to_string();
+    }
+    if let Ok(window) = web_sys::window()
+        && let Ok(json) = js_sys::Reflect::get(&window, &"JSON".into())
+        && let Ok(stringify) = js_sys::Reflect::get(&json, &"stringify".into())
+        && let Ok(f) = stringify.dyn_into::<js_sys::Function>()
+        && let Ok(out) = f.call1(&json, v)
+        && let Some(s) = out.as_string()
+    {
+        return s;
+    }
+    format!("{v:?}")
+}
+
+/// Lists DOM elements matching a CSS selector (tag, id, class, text snippet).
+/// Web build only.
+#[cfg(target_arch = "wasm32")]
+fn web_terminal_dom(selector: &str) -> Result<String, String> {
+    use wasm_bindgen::JsCast;
+    let window = web_sys::window().ok_or_else(|| "No browser window".to_string())?;
+    let document = window.document().ok_or_else(|| "No document".to_string())?;
+    let qsa = js_sys::Reflect::get(&document, &"querySelectorAll".into())
+        .map_err(|e| format!("querySelectorAll unavailable: {e:?}"))?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| "document.querySelectorAll is not a function".to_string())?;
+    let list = qsa
+        .call1(&document, &selector.into())
+        .map_err(|e| format!("DOM query failed: {e:?}"))?;
+    let len = js_sys::Reflect::get(&list, &"length".into())
+        .ok()
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0) as usize;
+    let mut out = format!("{len} element(s) match `{selector}`\n");
+    for i in 0..len.min(8) {
+        let Ok(el) = js_sys::Reflect::get(&list, &(i as u32).into()) else {
+            continue;
+        };
+        let prop = |key: &str| -> String {
+            js_sys::Reflect::get(&el, &key.into())
+                .ok()
+                .and_then(|v| v.as_string())
+                .unwrap_or_default()
+        };
+        let tag = prop("tagName").to_lowercase();
+        let id = prop("id");
+        let class = prop("className");
+        let text = prop("textContent");
+        let text_snip: String = text.chars().take(40).collect();
+        out.push_str(&format!(
+            "  [{i}] <{tag}{}{}> \"{}\"\n",
+            if id.is_empty() {
+                String::new()
+            } else {
+                format!(" id=\"{id}\"")
+            },
+            if class.is_empty() {
+                String::new()
+            } else {
+                format!(" class=\"{class}\"")
+            },
+            text_snip.trim(),
+        ));
+    }
+    if len > 8 {
+        out.push_str(&format!("  … {} more\n", len - 8));
+    }
+    Ok(out)
 }
 
 /// Runs a multi-line Notebook code cell against the live canvas and records its output.
@@ -1657,14 +1875,15 @@ pub fn terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    let log_h = (ui.available_height() - 26.0).max(32.0);
+    // Inline REPL: log lines and the prompt share one scroll area, so the prompt
+    // is the last item in the flow and can never be clipped by the bottom bar.
     Frame::new()
         .fill(p.well)
         .inner_margin(egui::Margin::symmetric(6, 3))
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("bottom_terminal_scroll")
-                .max_height(log_h)
+                .max_height(ui.available_height())
                 .stick_to_bottom(true)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
@@ -1678,61 +1897,60 @@ pub fn terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
                         };
                         ui.label(RichText::new(&entry.text).monospace().small().color(color));
                     }
+                    // Inline prompt: Enter execute, Tab autocomplete, Up/Down history
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("fc>").monospace().strong().color(p.accent));
+                        let resp = ui.add(
+                            TextEdit::singleline(&mut app.code_workspace.terminal.input)
+                                .id_salt("firecraft_terminal_input")
+                                .font(FontId::monospace(11.5))
+                                .hint_text("Type a command (help, status, rect 40 40 120 80 #3B82F6, zoom fit)…")
+                                .desired_width((ui.available_width() - 56.0).max(120.0)),
+                        );
+                        if resp.has_focus() {
+                            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)) {
+                                let hints = autocomplete_commands(&app.code_workspace.terminal.input);
+                                if let Some((first, _)) = hints.first() {
+                                    app.code_workspace.terminal.input = format!("{first} ");
+                                }
+                            }
+                            if ui.input(|i| i.key_pressed(egui::Key::ArrowUp))
+                                && !app.code_workspace.terminal.history.is_empty()
+                            {
+                                let len = app.code_workspace.terminal.history.len();
+                                let next = match app.code_workspace.terminal.history_idx {
+                                    None => len - 1,
+                                    Some(i) => i.saturating_sub(1),
+                                };
+                                app.code_workspace.terminal.history_idx = Some(next);
+                                app.code_workspace.terminal.input =
+                                    app.code_workspace.terminal.history[next].clone();
+                            }
+                            if ui.input(|i| i.key_pressed(egui::Key::ArrowDown))
+                                && let Some(idx) = app.code_workspace.terminal.history_idx
+                            {
+                                if idx + 1 < app.code_workspace.terminal.history.len() {
+                                    app.code_workspace.terminal.history_idx = Some(idx + 1);
+                                    app.code_workspace.terminal.input =
+                                        app.code_workspace.terminal.history[idx + 1].clone();
+                                } else {
+                                    app.code_workspace.terminal.history_idx = None;
+                                    app.code_workspace.terminal.input.clear();
+                                }
+                            }
+                            if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                submit_cmd = Some(app.code_workspace.terminal.input.clone());
+                                app.code_workspace.terminal.input.clear();
+                                resp.request_focus();
+                            }
+                        }
+                        if ui.small_button("Run").clicked() {
+                            submit_cmd = Some(app.code_workspace.terminal.input.clone());
+                            app.code_workspace.terminal.input.clear();
+                        }
+                    });
                 });
         });
-
-    // Prompt row with Enter execute, Tab autocomplete, and Up/Down history
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("fc>").monospace().strong().color(p.accent));
-        let resp = ui.add(
-            TextEdit::singleline(&mut app.code_workspace.terminal.input)
-                .id_salt("firecraft_terminal_input")
-                .font(FontId::monospace(11.5))
-                .hint_text("Type a command (help, status, rect 40 40 120 80 #3B82F6, zoom fit)…")
-                .desired_width((ui.available_width() - 56.0).max(120.0)),
-        );
-        if resp.has_focus() {
-            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)) {
-                let hints = autocomplete_commands(&app.code_workspace.terminal.input);
-                if let Some((first, _)) = hints.first() {
-                    app.code_workspace.terminal.input = format!("{first} ");
-                }
-            }
-            if ui.input(|i| i.key_pressed(egui::Key::ArrowUp))
-                && !app.code_workspace.terminal.history.is_empty()
-            {
-                let len = app.code_workspace.terminal.history.len();
-                let next = match app.code_workspace.terminal.history_idx {
-                    None => len - 1,
-                    Some(i) => i.saturating_sub(1),
-                };
-                app.code_workspace.terminal.history_idx = Some(next);
-                app.code_workspace.terminal.input =
-                    app.code_workspace.terminal.history[next].clone();
-            }
-            if ui.input(|i| i.key_pressed(egui::Key::ArrowDown))
-                && let Some(idx) = app.code_workspace.terminal.history_idx
-            {
-                if idx + 1 < app.code_workspace.terminal.history.len() {
-                    app.code_workspace.terminal.history_idx = Some(idx + 1);
-                    app.code_workspace.terminal.input =
-                        app.code_workspace.terminal.history[idx + 1].clone();
-                } else {
-                    app.code_workspace.terminal.history_idx = None;
-                    app.code_workspace.terminal.input.clear();
-                }
-            }
-            if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                submit_cmd = Some(app.code_workspace.terminal.input.clone());
-                app.code_workspace.terminal.input.clear();
-                resp.request_focus();
-            }
-        }
-        if ui.small_button("Run").clicked() {
-            submit_cmd = Some(app.code_workspace.terminal.input.clone());
-            app.code_workspace.terminal.input.clear();
-        }
-    });
 
     if let Some(cmd) = submit_cmd {
         let trimmed = cmd.trim().to_string();
@@ -2044,14 +2262,15 @@ pub fn debug_terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
         }
     });
 
-    let log_h = (ui.available_height() - 26.0).max(32.0);
+    // Inline REPL: log lines and the prompt share one scroll area, so the prompt
+    // is the last item in the flow and can never be clipped by the bottom bar.
     Frame::new()
         .fill(p.well)
         .inner_margin(egui::Margin::symmetric(6, 3))
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("bottom_debug_terminal_scroll")
-                .max_height(log_h)
+                .max_height(ui.available_height())
                 .stick_to_bottom(true)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
@@ -2065,33 +2284,33 @@ pub fn debug_terminal_panel(ui: &mut Ui, app: &mut FireCraft) {
                         };
                         ui.label(RichText::new(&entry.text).monospace().small().color(color));
                     }
+                    // Inline prompt: Enter execute
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new("dbg>")
+                                .monospace()
+                                .strong()
+                                .color(Color32::from_rgb(245, 175, 55)),
+                        );
+                        let resp = ui.add(
+                            TextEdit::singleline(&mut app.code_workspace.debug_input)
+                                .id_salt("firecraft_debug_terminal_input")
+                                .font(FontId::monospace(11.5))
+                                .hint_text("Debug command (state, sel, validate, perf, help, or any fc> command)…")
+                                .desired_width((ui.available_width() - 56.0).max(120.0)),
+                        );
+                        if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                            submit_cmd = Some(app.code_workspace.debug_input.clone());
+                            app.code_workspace.debug_input.clear();
+                            resp.request_focus();
+                        }
+                        if ui.small_button("Run").clicked() {
+                            submit_cmd = Some(app.code_workspace.debug_input.clone());
+                            app.code_workspace.debug_input.clear();
+                        }
+                    });
                 });
         });
-
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new("dbg>")
-                .monospace()
-                .strong()
-                .color(Color32::from_rgb(245, 175, 55)),
-        );
-        let resp = ui.add(
-            TextEdit::singleline(&mut app.code_workspace.debug_input)
-                .id_salt("firecraft_debug_terminal_input")
-                .font(FontId::monospace(11.5))
-                .hint_text("Debug command (state, sel, validate, perf, help, or any fc> command)…")
-                .desired_width((ui.available_width() - 56.0).max(120.0)),
-        );
-        if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            submit_cmd = Some(app.code_workspace.debug_input.clone());
-            app.code_workspace.debug_input.clear();
-            resp.request_focus();
-        }
-        if ui.small_button("Run").clicked() {
-            submit_cmd = Some(app.code_workspace.debug_input.clone());
-            app.code_workspace.debug_input.clear();
-        }
-    });
 
     if let Some(cmd) = submit_cmd {
         let trimmed = cmd.trim().to_string();

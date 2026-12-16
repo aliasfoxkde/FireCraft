@@ -1568,7 +1568,13 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 let (r, resp) =
                                     ui.allocate_exact_size(Vec2::splat(card_sz), Sense::click());
                                 let label = kind.label();
-                                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Insert {} onto canvas", label)));
+                                resp.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::Role::Button,
+                                        true,
+                                        format!("Insert {} onto canvas", label),
+                                    )
+                                });
                                 let painter = ui.painter();
                                 painter.rect_filled(
                                     r,
