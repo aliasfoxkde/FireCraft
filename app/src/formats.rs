@@ -1869,7 +1869,18 @@ pub fn save_bytes_with_scale(
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| n.to_ascii_lowercase().ends_with(".fw.png"));
             if is_layered_png && format == Format::Png {
-                let json = serde_json::to_vec(doc)
+                // The schema version rides inside the document JSON as an
+                // extra key: older readers keep it in their unknown fields,
+                // and this build can refuse a file it cannot fully read.
+                let mut value = serde_json::to_value(doc)
+                    .map_err(|e| format!("Could not encode layered project: {e}"))?;
+                if let Some(object) = value.as_object_mut() {
+                    object.insert(
+                        DOCUMENT_SCHEMA_KEY.to_string(),
+                        serde_json::Value::from(DOCUMENT_SCHEMA_VERSION),
+                    );
+                }
+                let json = serde_json::to_vec(&value)
                     .map_err(|e| format!("Could not encode layered project: {e}"))?;
                 bytes = embed_firecraft_payload_bytes(&bytes, &json)?;
                 bytes = fw_adapter::embed_fireworks_chunks(&bytes, doc)?;
@@ -1880,6 +1891,12 @@ pub fn save_bytes_with_scale(
 }
 
 const FIRECRAFT_PNG_KEYWORD: &str = "FireCraft";
+
+/// Key carrying the embedded document's schema version.
+pub(crate) const DOCUMENT_SCHEMA_KEY: &str = "firecraft_schema";
+
+/// The schema version this build writes (0 = files without the key).
+pub(crate) const DOCUMENT_SCHEMA_VERSION: u32 = 1;
 
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
