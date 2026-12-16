@@ -828,7 +828,7 @@ fn web_terminal_js(code: &str) -> Result<String, String> {
 /// Renders a `JsValue` as a readable terminal string: primitives directly,
 /// objects/arrays via `JSON.stringify`.
 #[cfg(target_arch = "wasm32")]
-fn js_value_to_display_string(v: &js_sys::JsValue) -> String {
+fn js_value_to_display_string(v: &wasm_bindgen::JsValue) -> String {
     use wasm_bindgen::JsCast;
     if v.is_undefined() {
         return "undefined".to_string();
@@ -845,7 +845,7 @@ fn js_value_to_display_string(v: &js_sys::JsValue) -> String {
     if let Some(n) = v.as_f64() {
         return n.to_string();
     }
-    if let Ok(window) = web_sys::window()
+    if let Some(window) = web_sys::window()
         && let Ok(json) = js_sys::Reflect::get(&window, &"JSON".into())
         && let Ok(stringify) = js_sys::Reflect::get(&json, &"stringify".into())
         && let Ok(f) = stringify.dyn_into::<js_sys::Function>()
