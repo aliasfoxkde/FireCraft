@@ -149,6 +149,27 @@ app's model).
 No egui types appear in either model's document content, so the
 "remove egui-specific types from domain storage" guardrail already holds.
 
+Second slice: `Page`.
+
+| `doc::Page` | `app::doc::Page` | Classification |
+|---|---|---|
+| `info: PageInfo` with `canvas: Canvas` | `width`, `height`, `bg_color`, `transparent_bg` | direct, flattened |
+| `name: Option<String>` | `name: String` | convertible; an absent name is the empty string |
+| `layers: LayerList { layers }` | `layers: Vec<Layer>` | convertible; the wrapper carries only the list |
+| `guides: Guides` | `guides_h: Vec<f32>`, `guides_v: Vec<f32>` | convertible |
+| per-state content in `Layer::cells` (cell i is state i) | `states: Vec<AnimationState>`, `current_state` | structural: the app models states explicitly, the crate implicitly by cell index, so state count and ordering must be reconciled |
+| `info.frame_count`, `frame_count_duplicate` | `states.len()` | derived |
+| `info.frame_durations` (per state, hundredths) | per-state delay in `AnimationState` | convertible |
+| `info.onion_before/after` | onion skin flags in app view state | transient |
+| `grid: Option<Grid>` | none (app view state) | transient UI state |
+| `export: Option<ExportOptions>` | none per page (document-level optimize) | needs audit |
+| `is_master`, `is_linked`, `page_id`, `last_export_dir`, `last_export_file` | no counterpart found | needs audit |
+| - | `current_state` | transient (selection of state) |
+
+`PageInfo` also carries format bookkeeping (`version`, `revision`,
+`request_id`) that the app does not model; it belongs with the
+unknown-payload retention rather than the domain schema.
+
 ### 6.2 Format strategy
 
 Maintain at least two adapters until the migration is proven:
