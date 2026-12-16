@@ -3,8 +3,13 @@
 use super::*;
 
 impl FireCraft {
+    /// Captures an undo step for `label`.
+    ///
+    /// While the pointer is held (a slider or handle drag), repeated steps
+    /// with the same label fold into the first: one gesture is one undo.
     pub fn push_undo(&mut self, label: &str) {
-        self.session_mut().push_undo(label);
+        let held = self.host.ctx.input(|input| input.pointer.any_down());
+        self.session_mut().push_undo_coalesced(label, held);
     }
 
     pub fn undo_action(&mut self) {

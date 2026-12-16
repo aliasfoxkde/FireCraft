@@ -50,6 +50,19 @@ impl DocumentSession {
         self.revision = self.revision.saturating_add(1);
     }
 
+    /// Captures an undo step, or folds it into the previous one when
+    /// `coalesce` is set and the top step carries the same label.
+    ///
+    /// A slider drag emits a change every frame; without coalescing the
+    /// history fills with identical steps and one undo barely moves.
+    pub fn push_undo_coalesced(&mut self, label: &str, coalesce: bool) {
+        if coalesce && self.undo.last().is_some_and(|snap| snap.label == label) {
+            self.mark_dirty();
+            return;
+        }
+        self.push_undo(label);
+    }
+
     /// Captures the current page as an undo step, clearing redo history.
     pub fn push_undo(&mut self, label: &str) {
         let snap = self.doc.snapshot(label);
@@ -126,6 +139,19 @@ mod tests {
         session.mark_clean();
         assert!(!session.is_dirty());
         assert_eq!(session.saved_revision, session.revision);
+    }
+
+    #[test]
+    fn a_held_gesture_coalesces_repeated_undo_labels() {
+        let mut session = DocumentSession::new(SessionId(1), Document::new(100.0, 100.0));
+        session.push_undo_coalesced("Change Opacity", true);
+        session.push_undo_coalesced("Change Opacity", true);
+        session.push_undo_coalesced("Change Opacity", true);
+        assert_eq!(session.undo.len(), 1, "one drag is one undo step");
+        session.push_undo_coalesced("Change Opacity", false);
+        assert_eq!(session.undo.len(), 2, "a release starts a new step");
+        session.push_undo_coalesced("Change Width", true);
+        assert_eq!(session.undo.len(), 3, "a different label is its own step");
     }
 
     #[test]
