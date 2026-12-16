@@ -313,15 +313,20 @@ fn convert_path(p: &PathObject) -> Obj {
         ),
         None => (Some(Color32::from_rgb(120, 120, 140)), None),
     };
-    let mut obj = Obj::new(
-        Shape::Path {
+    let shape = match &p.primitive {
+        Some(prim) => Shape::Rect {
+            min: Vec2::new(prim.rect.x0 as f32, prim.rect.y0 as f32),
+            max: Vec2::new(prim.rect.x1 as f32, prim.rect.y1 as f32),
+            corner_radius: prim.radius as f32,
+            filled: p.paint.as_ref().is_some_and(|paint| paint.fill_raw != 0),
+        },
+        None => Shape::Path {
             points,
             closed,
             handles,
         },
-        fill,
-        stroke,
-    );
+    };
+    let mut obj = Obj::new(shape, fill, stroke);
     apply_common_meta(
         &mut obj,
         p.name.as_deref(),
@@ -861,6 +866,10 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             doc::ObjectData::Path(p)
         }
         Shape::Rect { min, max, .. } | Shape::Gradient { min, max, .. } => {
+            let primitive = match &obj.kind {
+                Shape::Rect { corner_radius, .. } => Some(f64::from(*corner_radius)),
+                _ => None,
+            };
             let lo = min.min(*max);
             let hi = min.max(*max);
             let pts = [
@@ -887,6 +896,21 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
                 fill_raw: obj.fill.map_or(0, color32_to_abgr),
                 fill: None,
             });
+            if let Some(radius) = primitive {
+                // `PRIv`: the live primitive the path was drawn as, so an
+                // imported rect is a rect again instead of a generic path.
+                p.primitive = Some(doc::model::PrimitiveSource {
+                    rect: geom::Rect::new(
+                        f64::from(lo.x),
+                        f64::from(lo.y),
+                        f64::from(hi.x),
+                        f64::from(hi.y),
+                    ),
+                    radius,
+                    transform: geom::Affine::IDENTITY,
+                    maintain_radius: true,
+                });
+            }
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
             p.locked = obj.locked;

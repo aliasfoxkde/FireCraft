@@ -1032,15 +1032,14 @@ fn the_adapter_round_trip_keeps_pages_guides_and_supported_objects() {
     );
     let objects = &back.pages[0].layers[0].objects;
     assert_eq!(objects.len(), 2, "both objects survive: {objects:?}");
-    // The interop path writes every object as a crate path (no primitive
-    // source), so the kind is not restored; the geometry is what it
-    // guarantees. Recorded in the consolidation plan's mapping.
-    let (lo, hi) = objects[0].bounds().expect("the restored rect has bounds");
-    assert_eq!(
-        (lo.x, lo.y, hi.x, hi.y),
-        (4.0, 6.0, 40.0, 30.0),
-        "the rect's geometry survives"
-    );
+    // The rect keeps its kind through `PRIv`; other primitives return as
+    // generic paths (recorded in the consolidation plan's mapping).
+    match objects[0].kind {
+        Shape::Rect { min, max, .. } => {
+            assert_eq!((min.x, min.y, max.x, max.y), (4.0, 6.0, 40.0, 30.0));
+        }
+        ref other => panic!("the rect is restored as a rect, got {other:?}"),
+    }
     assert!(
         objects[1].bounds().is_some(),
         "the text object keeps bounds"
