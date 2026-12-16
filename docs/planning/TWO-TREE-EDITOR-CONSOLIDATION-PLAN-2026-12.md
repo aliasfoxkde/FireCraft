@@ -223,10 +223,14 @@ and reading `PrimitiveSource` is the fix when that fidelity is wanted.
 them across each variant's payload and the paint types, while the app
 keeps them uniform on the wrapper. The adapter currently drops
 `effects` entirely in both directions; the crate models them as
-`Effect`/`EffectProperty` key/value records, and the key vocabulary
-needed to convert (`EffectMoaID`, `gaussian_blur_radius`, ...) lives in
-the legacy shell's `filters_ui.rs`, so the conversion is part of the
-tree retirement rather than a schema gap. That is a converter's job, not a
+`Effect`/`EffectProperty` key/value records. Audited 2026-12-15: the
+parameter keys (`ShadowColor`, `gaussian_blur_radius`, ...) are in the
+legacy shell's `filters_ui.rs`, but an effect's identity is its
+`EffectMoaID` GUID, and the repository records exactly one of those
+(the invert GUID, in `crates/engine/src/catalog/bake.rs`). Converting an
+effect without its GUID would write a record no reader could identify,
+so the conversion is corpus-gated: it needs real CS6 files carrying each
+effect, and it belongs to the tree retirement rather than a schema gap. That is a converter's job, not a
 schema gap - but it means every variant needs its own attribute mapping,
 not one generic one.
 
