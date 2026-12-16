@@ -144,7 +144,7 @@ See [`docs/USAGE.md`](docs/USAGE.md) for the complete CLI, shortcut, browser-bri
 | [Quality Program](docs/planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) | v1 9/10 per-feature quality bar |
 | [Releasing](docs/RELEASING.md) · [Toolchains](docs/TOOLCHAINS.md) | Packaging recipes and release procedures |
 | [WebOS Embedding](docs/WEBOS.md) | Browser `postMessage` bridge contract |
-| [Repository Rules](AGENTS.md) · [Claude Guide](CLAUDE.md) | Clean-room policy and contributor workflow |
+| [Repository Rules](AGENTS.md) | Clean-room policy and contributor workflow |
 | [Attribution](docs/ATTRIBUTION.md) | Third-party assets and license ledger |
 | [Roadmap](docs/ROADMAP.md) | Version milestones, planned features, and future scope |
 
