@@ -20,19 +20,39 @@ pub(super) fn open_raster_bytes(path: &Path, bytes: &[u8]) -> Result<Document, S
     }
     match fw_adapter::detect_format(path, bytes) {
         fw_adapter::DetectedFormat::FireCraftJsonPng => {
+            // A malformed payload falls back to the flattened raster (the
+            // documented behaviour); a well-formed payload from a newer
+            // schema is refused instead, because falling back would drop
+            // every layer.
             if let Some(payload) = extract_firecraft_payload(bytes)
-                && let Ok(mut doc) = serde_json::from_slice::<Document>(&payload)
+                && let Ok(mut value) = serde_json::from_slice::<serde_json::Value>(&payload)
             {
-                fw_adapter::validate_document_bounds(&doc)?;
-                doc.file_path = Some(path.to_path_buf());
-                doc.dirty = false;
-                doc.name = path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or(&doc.name)
-                    .to_string();
-                doc.current_page = doc.current_page.min(doc.pages.len().saturating_sub(1));
-                return Ok(doc);
+                let version = value
+                    .get(super::DOCUMENT_SCHEMA_KEY)
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0);
+                if version > u64::from(super::DOCUMENT_SCHEMA_VERSION) {
+                    return Err(format!(
+                        "This .fw.png was saved by a newer FireCraft (document schema {version}, \
+                         this build reads {}). Update FireCraft to open it.",
+                        super::DOCUMENT_SCHEMA_VERSION
+                    ));
+                }
+                if let Some(object) = value.as_object_mut() {
+                    object.remove(super::DOCUMENT_SCHEMA_KEY);
+                }
+                if let Ok(mut doc) = serde_json::from_value::<Document>(value) {
+                    fw_adapter::validate_document_bounds(&doc)?;
+                    doc.file_path = Some(path.to_path_buf());
+                    doc.dirty = false;
+                    doc.name = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or(&doc.name)
+                        .to_string();
+                    doc.current_page = doc.current_page.min(doc.pages.len().saturating_sub(1));
+                    return Ok(doc);
+                }
             }
         }
         fw_adapter::DetectedFormat::NativeFireworksPng => {

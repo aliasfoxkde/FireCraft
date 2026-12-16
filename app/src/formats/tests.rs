@@ -753,11 +753,28 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
         last_export_dir: None,
         last_export_file: None,
         layers: ::doc::model::LayerList {
-            layers: vec![layer],
+            layers: vec![layer.clone()],
         },
         grid: None,
         guides: ::doc::model::Guides::default(),
         export: None,
+    });
+    core.symbols.push(::doc::model::SymbolDefinition {
+        name: "Badge".to_string(),
+        symbol_number: 1,
+        origin: ::geom::Point::new(0.0, 0.0),
+        frame_count: 1,
+        layers: ::doc::model::LayerList {
+            layers: vec![layer.clone()],
+        },
+        background_raw: 0,
+        symbol_type: ::doc::model::SymbolType::Graphic,
+        nine_slice: None,
+        auto_slice: None,
+        include_down_state: None,
+        show_down_on_load: None,
+        include_over_while_down: None,
+        op_code: None,
     });
 
     let fw_bytes = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
@@ -772,6 +789,13 @@ fn fw_adapter_detect_and_native_fw_png_dual_read_and_opaque_preservation() {
     assert_eq!(opened.width, 160.0);
     assert_eq!(opened.height, 120.0);
     assert_eq!(opened.pages.len(), 1);
+    assert_eq!(opened.symbols.len(), 1);
+    assert_eq!(opened.symbols[0].name, "Badge", "the symbol keeps its name");
+    assert_eq!(
+        opened.symbols[0].objects.len(),
+        1,
+        "the symbol carries its artwork"
+    );
     assert_eq!(opened.pages[0].name, "Home");
     assert_eq!(opened.pages[0].layers[0].name, "Vector Layer");
     assert_eq!(opened.pages[0].layers[0].objects.len(), 1);
@@ -1113,5 +1137,209 @@ fn symbol_instance_expands_in_svg_and_raster() {
     assert!(
         px.0[1] < 80 && px.0[0] > 150,
         "instance rasterizes the red symbol body, got {px:?}"
+    );
+}
+
+#[test]
+fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
+    let doc = golden_doc();
+    assert!(!doc.pages.is_empty(), "the fixture has pages");
+    let core = super::fw_adapter::to_core_document(&doc);
+    assert_eq!(core.pages.len(), doc.pages.len());
+    assert!(
+        core.shared_layers.layers.is_empty(),
+        "the app has no shared layers, so the export must not write any"
+    );
+}
+
+#[test]
+fn the_adapter_round_trip_keeps_a_rects_primitive() {
+    let mut doc = Document::new(200.0, 120.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(4.0, 6.0),
+            max: Vec2::new(40.0, 30.0),
+            corner_radius: 5.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(10, 20, 30)),
+        None,
+    ));
+    let core = super::fw_adapter::to_core_document(&doc);
+    let back = super::fw_adapter::from_core_document(&core, Path::new("rect.fw.png"));
+    match back.pages[0].layers[0].objects[0].kind {
+        Shape::Rect {
+            min,
+            max,
+            corner_radius,
+            ..
+        } => {
+            assert_eq!((min.x, min.y, max.x, max.y), (4.0, 6.0, 40.0, 30.0));
+            assert_eq!(corner_radius, 5.0);
+        }
+        ref other => panic!("the rect is restored as a rect, got {other:?}"),
+    }
+}
+
+#[test]
+fn the_adapter_round_trip_keeps_a_gradient() {
+    let mut doc = Document::new(100.0, 100.0);
+    let mut obj = Obj::new(
+        Shape::Gradient {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(50.0, 50.0),
+            from: Color32::from_rgb(200, 0, 0),
+            to: Color32::from_rgb(0, 0, 200),
+            radial: false,
+        },
+        Some(Color32::from_rgb(200, 0, 0)),
+        None,
+    );
+    obj.gradient = Some(crate::doc::GradientFill::new(
+        Color32::from_rgb(200, 0, 0),
+        Color32::from_rgb(0, 0, 200),
+    ));
+    doc.page_mut().layers[0].objects.push(obj);
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("gradient.fw.png"));
+    let restored = back.pages[0].layers[0].objects[0]
+        .gradient
+        .expect("the gradient survives the round trip");
+    assert_eq!(restored.start, Color32::from_rgb(200, 0, 0));
+    assert_eq!(restored.end, Color32::from_rgb(0, 0, 200));
+    assert_eq!(restored.stop_count, 2);
+}
+
+#[test]
+fn the_adapter_round_trip_keeps_bitmap_pixels() {
+    let mut doc = Document::new(200.0, 200.0);
+    // 130x129 RGBA image: two tile columns and two tile rows, with a
+    // distinct value per byte to catch a row/column mix-up or a lost edge.
+    let (w, h) = (130usize, 129usize);
+    let rgba: Vec<u8> = (0..w * h * 4).map(|i| (i % 251) as u8).collect();
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Bitmap {
+            at: Vec2::new(2.0, 3.0),
+            pixels: crate::doc::CowPixels::from(rgba.clone()),
+            size: Vec2::new(w as f32, h as f32),
+            pixel_size: Vec2::new(w as f32, h as f32),
+        },
+        None,
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("bitmap.fw.png"));
+    let Shape::Bitmap { pixels, .. } = &back.pages[0].layers[0].objects[0].kind else {
+        panic!(
+            "the bitmap is restored as a bitmap, got {:?}",
+            back.pages[0].layers[0].objects[0].kind
+        );
+    };
+    assert_eq!(&pixels[..rgba.len()], &rgba[..], "every pixel survives");
+}
+
+#[test]
+fn the_adapter_round_trip_keeps_symbols_and_instances() {
+    let mut doc = Document::new(100.0, 100.0);
+    let badge = Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(10.0, 10.0),
+            radius: Vec2::new(6.0, 6.0),
+            filled: true,
+        },
+        Some(Color32::from_rgb(1, 2, 3)),
+        None,
+    );
+    doc.symbols.push(crate::doc::SymbolDef {
+        id: 1,
+        name: "Badge".to_string(),
+        kind: "Graphic".to_string(),
+        objects: vec![badge],
+    });
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::SymbolInstance {
+            symbol_id: 0,
+            at: Vec2::new(30.0, 40.0),
+            scale: Vec2::new(2.0, 3.0),
+            size: Vec2::splat(64.0),
+        },
+        None,
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    assert_eq!(core.symbols.len(), 1);
+    assert_eq!(core.symbols[0].name, "Badge");
+    let back = fw_adapter::from_core_document(&core, Path::new("symbols.fw.png"));
+    assert_eq!(back.symbols.len(), 1);
+    assert_eq!(back.symbols[0].name, "Badge");
+    assert_eq!(
+        back.symbols[0].objects.len(),
+        1,
+        "the definition keeps its artwork"
+    );
+    let Shape::SymbolInstance {
+        symbol_id,
+        at,
+        scale,
+        ..
+    } = back.pages[0].layers[0].objects[0].kind
+    else {
+        panic!(
+            "the instance is restored, got {:?}",
+            back.pages[0].layers[0].objects[0].kind
+        );
+    };
+    assert_eq!(symbol_id, 0, "the instance still points at the symbol");
+    assert_eq!(
+        (at.x, at.y),
+        (30.0, 40.0),
+        "the instance keeps its position"
+    );
+    assert_eq!(
+        (scale.x, scale.y),
+        (2.0, 3.0),
+        "the instance keeps its scale"
+    );
+}
+
+#[test]
+fn the_embedded_document_carries_its_schema_version() {
+    let doc = golden_doc();
+    let png = save_bytes(&doc, Path::new("versioned.fw.png")).expect("layered save");
+    let payload = super::extract_firecraft_payload(&png).expect("embedded payload");
+    let value: serde_json::Value = serde_json::from_slice(&payload).expect("payload is JSON");
+    assert_eq!(
+        value
+            .get(super::DOCUMENT_SCHEMA_KEY)
+            .and_then(serde_json::Value::as_u64),
+        Some(u64::from(super::DOCUMENT_SCHEMA_VERSION)),
+        "the writer stamps the schema version"
+    );
+    let opened =
+        open_bytes(Path::new("versioned.fw.png"), &png).expect("the same build reopens it");
+    assert!(
+        opened.unknown_fields.is_empty(),
+        "the stamp does not leak into the document"
+    );
+}
+
+#[test]
+fn a_newer_document_schema_is_refused_not_flattened() {
+    let doc = golden_doc();
+    let png = save_bytes(&doc, Path::new("future.fw.png")).expect("layered save");
+    let payload = super::extract_firecraft_payload(&png).expect("embedded payload");
+    let mut value: serde_json::Value = serde_json::from_slice(&payload).expect("payload is JSON");
+    value
+        .as_object_mut()
+        .expect("object")
+        .insert("firecraft_schema".to_string(), serde_json::Value::from(99));
+    let future = serde_json::to_vec(&value).expect("re-encode");
+    let flat = save_bytes(&doc, Path::new("flat.png")).expect("flat png");
+    let bytes = super::embed_firecraft_payload_bytes(&flat, &future).expect("embed future payload");
+    let error =
+        open_bytes(Path::new("future.fw.png"), &bytes).expect_err("a newer schema is refused");
+    assert!(
+        error.contains("newer FireCraft"),
+        "the error names the cause: {error}"
     );
 }

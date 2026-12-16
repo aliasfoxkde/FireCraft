@@ -1333,6 +1333,9 @@ Current version: **0.4.4**.
 
 ### Features
 
+- **css**: show CSS3 rules for every selected object (74e85ca1)
+- **grid**: configurable subdivisions and the palette's grid colour (eb67cc30)
+- **formats**: version the embedded document and refuse a newer schema (7486fb94)
 - **ui**: expand Filters + menu to full Fireworks CS6 categories and widen filter list (dcfde94c)
 - CS6 UI/UX polish, decoupled F11/Tab fullscreen, Windows UNC dialog, and v0.3.22 (#252) (7edced33)
 - **ui,svg,api**: dialog mnemonics/arrows, full SVG paths, 2-col panel grouping, command parity (49a0a0ec)
@@ -1377,6 +1380,21 @@ Current version: **0.4.4**.
 
 ### Fixes
 
+- **fwpng**: keep criterion out of the wasm builds (493176da)
+- **align**: finish the View menu port on main's structure (a73c2a93)
+- **align**: adapt the ported selection and saved-command code (35243dcb)
+- **commands**: report unknown saved commands and let the manager delete (053b6975)
+- **a11y**: repair the ported label placements (48e040dd)
+- **a11y**: name the remaining hand-drawn panel widgets (625315df)
+- **a11y**: name every custom-drawn control (a893a6dc)
+- **a11y**: name the tool palette buttons and assert their spacing (71e21087)
+- **formats**: carry a symbol instance's scale (0faae51c)
+- **formats**: import a symbol's artwork, not just its name (b95f4739)
+- **formats**: export symbol definitions and instances (ddc20138)
+- **formats**: export bitmap pixels into the tile bank (985517a5)
+- **formats**: carry the gradient through the adapter (39d4516d)
+- **formats**: restore a rectangle's primitive on import (8ee0f421)
+- **formats**: stop writing page layers as shared layers (b6bebba3)
 - **ci**: retry Cloudflare Pages BUILD-INFO.txt check for CDN propagation (fab00389)
 - **app**: gesture cancel leaves no undo step or dirty trace (2d98752c)
 - **web**: pin bridge reply origin to the inbound host origin (5cc16715)
@@ -1427,6 +1445,10 @@ Current version: **0.4.4**.
 
 ### Documentation
 
+- **release**: add v0.4.4 release notes (#261) (839400f4)
+- regenerate the changelog on the integration branch (7fb7483e)
+- enforce missing_docs across the library crates (08ad3512)
+- **doc**: document the last nine public items and enforce missing_docs (6c51af18)
 - **t27**: make T27-33/T27-34 LINUX-COMPAT links byte-identical to EXECUTION-BOARD (183304f2)
 - **t27**: align T27-34 evidence prefix with EXECUTION-BOARD for ledger gate (15b94614)
 - fix broken relative links across repo (cherry-pick ce2b72c4) (66d688d6)
@@ -1473,12 +1495,20 @@ Current version: **0.4.4**.
 
 ### Tests
 
+- **formats**: assert the rect primitive round-trips (92f15dca)
+- **formats**: pin the shared-layer export (c6f78bdd)
 - **formats**: add standalone iTXt corpus, field mapper, and overflow guard (CT-21..CT-23) (50305024)
 - **app**: the Optimize preview is the export, byte for byte (#156) (978215e)
 - **app**: the web panels dispatch their commands (#152) (02b9cec)
 
 ### Refactoring
 
+- **shortcuts**: route grouping and the view toggles through the registry (03b5341d)
+- **shortcuts**: route clone, delete and select inverse through the registry (c909ae9b)
+- **commands**: share one registry entry point with the shortcut table (beed830d)
+- **menus**: route Modify through the command registry (d9cd3662)
+- **menus**: route Edit and Select through the command registry (f0269564)
+- **menus**: route the View menu through the command registry (f9ada50f)
 - **app**: split SVG import path out of the formats module (15451514)
 - **app**: split doc module into per-concern child modules (38cdc50c)
 - **app**: split harness test module into per-area child modules (f22333fd)
@@ -1515,6 +1545,7 @@ Current version: **0.4.4**.
 
 ### Chores
 
+- **align**: adapt the ported adapter code to the 0.4.3 models (c1272fb5)
 - **release**: sync workspace Cargo.lock to v0.4.3 (#259) (3549f797)
 - **security**: refresh aegis content baseline after app rustfmt (7145177e)
 - **release**: consolidate v0.4.2 web deploy onto main (9ab5b250)

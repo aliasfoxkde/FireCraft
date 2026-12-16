@@ -1684,6 +1684,17 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
         ui.make_persistent_id("tools_collapse_btn"),
         egui::Sense::click(),
     );
+    collapse_resp.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Button,
+            true,
+            if app.tools_collapsed {
+                "Expand tools"
+            } else {
+                "Collapse tools"
+            },
+        )
+    });
     if collapse_resp.hovered() {
         painter.rect_filled(collapse_r, 0.0, p.well);
     }
@@ -2033,6 +2044,9 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                                 Vec2::new(ui.available_width(), 24.0),
                                 egui::Sense::click(),
                             );
+                            btn_resp.widget_info(|| {
+                                egui::WidgetInfo::labeled(egui::Role::Button, true, pid.title())
+                            });
                             let is_open = app.iconic_flyout_panel == Some(pid);
                             if is_open {
                                 flyout_anchor_y = Some(btn_r.top());
@@ -2072,6 +2086,9 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                                 Vec2::new(ui.available_width(), 20.0),
                                 egui::Sense::click(),
                             );
+                            row_resp.widget_info(|| {
+                                egui::WidgetInfo::labeled(egui::Role::Button, true, pid.title())
+                            });
                             if row_resp.hovered() {
                                 ui.painter().rect_filled(row_r, 0.0, p.well);
                             } else if ti == active_tab {

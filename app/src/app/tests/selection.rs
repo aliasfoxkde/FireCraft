@@ -84,3 +84,31 @@ fn multi_selection_and_group_ungroup() {
     assert_eq!(app.doc().total_objects_on_page(), 2);
     assert_eq!(app.selected_set.len(), 2);
 }
+
+#[test]
+fn selected_objects_follows_the_selection_order() {
+    let mut app = FireCraft::new(None);
+    let layer_idx = app.selected_layer;
+    for (i, x) in [10.0f32, 50.0, 90.0].into_iter().enumerate() {
+        let mut obj = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(x, 10.0),
+                max: Vec2::new(x + 20.0, 30.0),
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(10, 20, 30)),
+            None,
+        );
+        obj.name = format!("obj{i}");
+        app.doc_mut().page_mut().layers[layer_idx].objects.push(obj);
+    }
+    app.selected_set = vec![2, 0];
+    app.selected = Some(0);
+    let names: Vec<String> = app.selected_objects().into_iter().map(|o| o.name).collect();
+    assert_eq!(
+        names,
+        vec!["obj2", "obj0"],
+        "the set's order is kept and the primary is not repeated"
+    );
+}

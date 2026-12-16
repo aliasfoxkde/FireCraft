@@ -30,6 +30,7 @@ pub struct Effect {
 pub struct EffectProperty {
     /// `DCKs` key (e.g. "`EffectMoaID`", "`gaussian_blur_radius`").
     pub key: String,
+    /// The property's value.
     pub value: EffectValue,
 }
 
@@ -511,8 +512,11 @@ pub struct Guides {
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SymbolType {
+    /// A graphic symbol (the absent `MSYt`, stored as zero).
     Graphic,
+    /// A button symbol (`MSYt` 1).
     Button,
+    /// An animation symbol (`MSYt` 2).
     Animation,
     /// An `MSYi` value outside the observed set, preserved verbatim.
     Other(i64),

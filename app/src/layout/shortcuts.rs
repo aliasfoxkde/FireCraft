@@ -617,8 +617,8 @@ pub(super) fn shortcuts_with_deferred_close(
         }
         Some(Shortcut::HelpDialog) => app.open_shortcuts_dialog(),
         Some(Shortcut::Preferences) => app.open_preferences_dialog(),
-        Some(Shortcut::Undo) => app.undo_action(),
-        Some(Shortcut::Redo) => app.redo_action(),
+        Some(Shortcut::Undo) => crate::commands::CommandRegistry::run(app, "edit.undo"),
+        Some(Shortcut::Redo) => crate::commands::CommandRegistry::run(app, "edit.redo"),
         Some(Shortcut::RepeatLastAction) => app.replay_last_action(),
         Some(Shortcut::RepeatFilter) => app.repeat_last_filter(),
         Some(Shortcut::RotateCw) => app.rotate_90(),
@@ -653,27 +653,29 @@ pub(super) fn shortcuts_with_deferred_close(
         Some(Shortcut::ImagePreview) => {
             app.open_image_preview_dialog();
         }
-        Some(Shortcut::SelectAll) => app.select_all(),
+        Some(Shortcut::SelectAll) => crate::commands::CommandRegistry::run(app, "edit.selectAll"),
         Some(Shortcut::Deselect) => {
             app.show_welcome = false;
             app.context_menu_pos = None;
             app.clear_selection();
         }
-        Some(Shortcut::SelectInverse) => app.select_inverse(),
+        Some(Shortcut::SelectInverse) => {
+            crate::commands::CommandRegistry::run(app, "edit.selectInverse");
+        }
         Some(Shortcut::CycleSelect(fwd)) => app.cycle_selection(fwd),
-        Some(Shortcut::Group) => app.group_selected(),
-        Some(Shortcut::Ungroup) => app.ungroup_selected(),
+        Some(Shortcut::Group) => crate::commands::CommandRegistry::run(app, "object.group"),
+        Some(Shortcut::Ungroup) => crate::commands::CommandRegistry::run(app, "object.ungroup"),
         Some(Shortcut::CommandPalette) => app.show_command_palette = !app.show_command_palette,
         Some(Shortcut::Print) => app.print_document(),
-        Some(Shortcut::Copy) => app.copy_selected(),
+        Some(Shortcut::Copy) => crate::commands::CommandRegistry::run(app, "edit.copy"),
         Some(Shortcut::CopyCss) => app.copy_selected_css(),
-        Some(Shortcut::Cut) => app.cut_selected(),
+        Some(Shortcut::Cut) => crate::commands::CommandRegistry::run(app, "edit.cut"),
         Some(Shortcut::Paste(txt)) => {
             paste_once(ui, app, txt.as_deref());
         }
-        Some(Shortcut::Duplicate) => app.duplicate_selected(),
-        Some(Shortcut::Clone) => app.clone_selected(),
-        Some(Shortcut::Delete) => app.delete_selected(),
+        Some(Shortcut::Duplicate) => crate::commands::CommandRegistry::run(app, "edit.duplicate"),
+        Some(Shortcut::Clone) => crate::commands::CommandRegistry::run(app, "edit.clone"),
+        Some(Shortcut::Delete) => crate::commands::CommandRegistry::run(app, "edit.delete"),
         Some(Shortcut::Find) => app.show_find_replace = true,
         Some(Shortcut::FitWindow) => app.fit_in_window(),
         Some(Shortcut::FitSelection) => app.fit_selection_in_window(),
@@ -732,9 +734,15 @@ pub(super) fn shortcuts_with_deferred_close(
             };
         }
         Some(Shortcut::ToggleLockSelection) => app.toggle_lock_selection(),
-        Some(Shortcut::ToggleRulers) => app.show_rulers = !app.show_rulers,
-        Some(Shortcut::ToggleGrid) => app.show_grid = !app.show_grid,
-        Some(Shortcut::ToggleGuides) => app.show_guides = !app.show_guides,
+        Some(Shortcut::ToggleRulers) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleRulers");
+        }
+        Some(Shortcut::ToggleGrid) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleGrid");
+        }
+        Some(Shortcut::ToggleGuides) => {
+            crate::commands::CommandRegistry::run(app, "view.toggleGuides");
+        }
         Some(Shortcut::ToggleBold) => app.toggle_selected_text_bold(),
         Some(Shortcut::ToggleItalic) => app.toggle_selected_text_italic(),
         Some(Shortcut::PageStep(d)) => app.select_page_step(d),

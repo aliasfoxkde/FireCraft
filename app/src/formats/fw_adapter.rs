@@ -157,7 +157,17 @@ pub fn from_core_document(core: &doc::Document, path: &Path) -> Document {
                 sym.name.clone()
             },
             kind: format!("{:?}", sym.symbol_type),
-            objects: Vec::new(),
+            // The definition's artwork: the objects of state 0, in layer
+            // order. Without them an imported symbol instance draws
+            // nothing.
+            objects: sym
+                .layers
+                .layers
+                .iter()
+                .filter_map(|layer| layer.cells.first())
+                .flat_map(|cell| cell.elements.iter())
+                .filter_map(|id| convert_object_by_id(core, *id, 0))
+                .collect(),
         })
         .collect();
 
@@ -317,15 +327,50 @@ fn convert_path(p: &PathObject) -> Obj {
         ),
         None => (Some(Color32::from_rgb(120, 120, 140)), None),
     };
-    let mut obj = Obj::new(
-        Shape::Path {
+    let shape = match &p.primitive {
+        Some(prim) => Shape::Rect {
+            min: Vec2::new(prim.rect.x0 as f32, prim.rect.y0 as f32),
+            max: Vec2::new(prim.rect.x1 as f32, prim.rect.y1 as f32),
+            corner_radius: prim.radius as f32,
+            filled: p.paint.as_ref().is_some_and(|paint| paint.fill_raw != 0),
+        },
+        None => Shape::Path {
             points,
             closed,
             handles,
         },
-        fill,
-        stroke,
-    );
+    };
+    let mut obj = Obj::new(shape, fill, stroke);
+    if let Some(gradient) = p
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .and_then(|fill_def| fill_def.gradient.as_ref())
+        && let (Some(first), Some(last)) = (gradient.rgb.first(), gradient.rgb.last())
+    {
+        let mut restored = crate::doc::GradientFill::new(
+            abgr_to_color32(first.color_raw),
+            abgr_to_color32(last.color_raw),
+        );
+        restored.kind = match p
+            .paint
+            .as_ref()
+            .and_then(|paint| paint.fill.as_ref())
+            .map(|fill_def| fill_def.shape)
+        {
+            Some(doc::model::FillShape::Radial) => crate::doc::GradientKind::Radial,
+            _ => crate::doc::GradientKind::Linear,
+        };
+        let count = gradient.rgb.len().min(6);
+        for (slot, stop) in restored.stops.iter_mut().zip(&gradient.rgb) {
+            *slot = crate::doc::GradientStop {
+                offset: stop.position as f32,
+                color: abgr_to_color32(stop.color_raw),
+            };
+        }
+        restored.stop_count = count as u8;
+        obj.gradient = Some(restored);
+    }
     apply_common_meta(
         &mut obj,
         p.name.as_deref(),
@@ -519,12 +564,12 @@ fn convert_slice(s: &SliceObject) -> Obj {
 
 fn convert_symbol_instance(sym: &SymbolInstanceObject) -> Obj {
     let symbol_id = usize::try_from(sym.symbol_number.saturating_sub(1)).unwrap_or(0);
-    let tr = sym.transform.translation();
+    let [sx, _, _, sy, tx, ty] = sym.transform.as_coeffs();
     let mut obj = Obj::new(
         Shape::SymbolInstance {
             symbol_id,
-            at: Vec2::new(tr.x as f32, tr.y as f32),
-            scale: Vec2::new(1.0, 1.0),
+            at: Vec2::new(tx as f32, ty as f32),
+            scale: Vec2::new(sx as f32, sy as f32),
             size: Vec2::splat(64.0),
         },
         None,
@@ -722,9 +767,47 @@ pub fn to_core_document(src: &Document) -> doc::Document {
             export: None,
         });
     }
-    if let Some(first) = core.pages.first() {
-        core.shared_layers = first.layers.clone();
+    for symbol in &src.symbols {
+        let mut elements: Vec<doc::ObjectId> = Vec::new();
+        for obj in &symbol.objects {
+            if let Some(id) = insert_core_object(&mut core, obj, 1) {
+                elements.push(id);
+            }
+        }
+        let layer = doc::model::Layer {
+            name: symbol.name.clone(),
+            cells: vec![doc::model::Cell {
+                locked: false,
+                visible: true,
+                elements,
+            }],
+            ..doc::model::Layer::default()
+        };
+        core.symbols.push(doc::model::SymbolDefinition {
+            name: symbol.name.clone(),
+            symbol_number: symbol.id as i64,
+            origin: geom::Point::new(0.0, 0.0),
+            frame_count: 1,
+            layers: doc::model::LayerList {
+                layers: vec![layer],
+            },
+            background_raw: 0,
+            symbol_type: match symbol.kind.as_str() {
+                "Button" => doc::model::SymbolType::Button,
+                "Animation" => doc::model::SymbolType::Animation,
+                _ => doc::model::SymbolType::Graphic,
+            },
+            nine_slice: None,
+            auto_slice: None,
+            include_down_state: None,
+            show_down_on_load: None,
+            include_over_while_down: None,
+            op_code: None,
+        });
     }
+    // `shared_layers` stays empty on export: the app has no shared-layer
+    // concept, and copying the first page's layers into the shared-layer
+    // chunk wrote the same content twice into the file.
     core
 }
 
@@ -902,7 +985,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -912,6 +995,10 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             doc::ObjectData::Path(p)
         }
         Shape::Rect { min, max, .. } | Shape::Gradient { min, max, .. } => {
+            let primitive = match &obj.kind {
+                Shape::Rect { corner_radius, .. } => Some(f64::from(*corner_radius)),
+                _ => None,
+            };
             let lo = min.min(*max);
             let hi = min.max(*max);
             let pts = [
@@ -936,8 +1023,23 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
+            if let Some(radius) = primitive {
+                // `PRIv`: the live primitive the path was drawn as, so an
+                // imported rect is a rect again instead of a generic path.
+                p.primitive = Some(doc::model::PrimitiveSource {
+                    rect: geom::Rect::new(
+                        f64::from(lo.x),
+                        f64::from(lo.y),
+                        f64::from(hi.x),
+                        f64::from(hi.y),
+                    ),
+                    radius,
+                    transform: geom::Affine::IDENTITY,
+                    maintain_radius: true,
+                });
+            }
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
             p.locked = obj.locked;
@@ -1007,7 +1109,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1039,7 +1141,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: 0,
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1048,7 +1150,76 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.blend = blend;
             doc::ObjectData::Path(p)
         }
-        Shape::Polygon { .. } | Shape::Bitmap { .. } | Shape::SymbolInstance { .. } => {
+        Shape::Bitmap { at, pixels, .. } => {
+            // The pixels ride the document's `mkBT` tile bank, row-major,
+            // exactly the order the import reads them back in.
+            let dims = obj.bitmap_pixel_size()?;
+            let w = (dims.x.max(1.0) as usize).min(i64::MAX as usize);
+            let h = (dims.y.max(1.0) as usize).min(i64::MAX as usize);
+            let src: &[u8] = pixels.as_slice();
+            if src.len() < w.saturating_mul(h).saturating_mul(4) {
+                return None;
+            }
+            let side = raster::tile::TILE_SIDE;
+            let cols = w.div_ceil(side);
+            let rows = h.div_ceil(side);
+            let mut next_id = core.tiles.ids().max().map_or(1, |id| id + 1);
+            let mut tiles = Vec::with_capacity(cols * rows);
+            for ty in 0..rows {
+                for tx in 0..cols {
+                    let mut buf = [0u8; raster::tile::TILE_BYTES];
+                    for row in 0..side {
+                        let y = ty * side + row;
+                        if y >= h {
+                            break;
+                        }
+                        let copy_w = side.min(w - tx * side);
+                        let src_start = (y * w + tx * side) * 4;
+                        let dst_start = row * side * 4;
+                        buf[dst_start..dst_start + copy_w * 4]
+                            .copy_from_slice(&src[src_start..src_start + copy_w * 4]);
+                    }
+                    core.tiles.insert(next_id, raster::Tile::from_rgba8(buf));
+                    tiles.push(doc::model::TileRef::Tile(next_id));
+                    next_id += 1;
+                }
+            }
+            let image = doc::model::ImageObject {
+                location: geom::Point::new(f64::from(at.x), f64::from(at.y)),
+                offset: geom::Point::new(0.0, 0.0),
+                pixels: (w as i64, h as i64),
+                tile_size: side as i64,
+                tiles,
+                name: Some(obj.name.clone()),
+                opacity,
+                blend,
+                visible: obj.visible,
+                locked: obj.locked,
+                effects: Vec::new(),
+            };
+            doc::ObjectData::Image(image)
+        }
+        Shape::SymbolInstance {
+            symbol_id,
+            at,
+            scale,
+            ..
+        } => doc::ObjectData::SymbolInstance(doc::model::SymbolInstanceObject {
+            symbol_number: *symbol_id as i64 + 1,
+            transform: geom::Affine::new([
+                f64::from(scale.x),
+                0.0,
+                0.0,
+                f64::from(scale.y),
+                f64::from(at.x),
+                f64::from(at.y),
+            ]),
+            locked: obj.locked,
+            name: Some(obj.name.clone()),
+            animation: None,
+            custom_data: std::collections::BTreeMap::new(),
+        }),
+        Shape::Polygon { .. } => {
             let (lo, hi) = obj.bounds()?;
             let pts = [
                 Vec2::new(lo.x, lo.y),
@@ -1072,7 +1243,7 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
             p.paint = Some(doc::model::PaintStyle {
                 stroke_raw: obj.stroke.map(color32_to_abgr).unwrap_or(0),
                 fill_raw: obj.fill.map(color32_to_abgr).unwrap_or(0),
-                fill: None,
+                fill: obj.gradient.as_ref().map(gradient_fill),
             });
             p.name = Some(obj.name.clone());
             p.visible = obj.visible;
@@ -1083,6 +1254,54 @@ fn insert_core_object(core: &mut doc::Document, obj: &Obj, depth: usize) -> Opti
         }
     };
     Some(core.registry.insert(data))
+}
+
+/// The crate fill for the app's two-stop gradient.
+///
+/// The app models a gradient as a start and an end colour plus an axis;
+/// the crate carries rgb and alpha ramps. The stops are written at 0 and
+/// 1, so the ramp keeps the colours even though intermediate stops (the
+/// app has none) could not be expressed.
+fn gradient_fill(g: &crate::doc::GradientFill) -> doc::model::Fill {
+    let ramp: Vec<(f32, Color32)> = if g.stop_count == 0 {
+        vec![(0.0, g.start), (1.0, g.end)]
+    } else {
+        let count = usize::from(g.stop_count.clamp(2, 6));
+        g.stops[..count]
+            .iter()
+            .map(|stop| (stop.offset, stop.color))
+            .collect()
+    };
+    let stops: Vec<doc::model::GradientStop> = ramp
+        .into_iter()
+        .map(|(position, color)| doc::model::GradientStop {
+            position: f64::from(position),
+            color_raw: color32_to_abgr(color),
+        })
+        .collect();
+    let shape = match g.kind {
+        crate::doc::GradientKind::Radial | crate::doc::GradientKind::Diamond => {
+            doc::model::FillShape::Radial
+        }
+        // Every other app gradient kind (cone, contour, bars, ...) has no
+        // exact crate counterpart; it keeps its stop ramp as a linear fill.
+        _ => doc::model::FillShape::Linear,
+    };
+    doc::model::Fill {
+        shape,
+        shape_extended: true,
+        texture_blend: 0,
+        feather: 0,
+        stamping: None,
+        hard_edge: false,
+        gradient: Some(doc::model::Gradient {
+            vertices: Vec::new(),
+            rgb: stops.clone(),
+            alpha: stops,
+        }),
+        dither: None,
+        pattern: None,
+    }
 }
 
 /// Splices Adobe Fireworks CS6 `mkTS`/`mkBT` chunks generated from `doc` right before

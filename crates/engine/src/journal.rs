@@ -35,6 +35,7 @@ pub struct Journal {
 }
 
 impl Journal {
+    /// An empty journal.
     #[must_use]
     pub fn new() -> Self {
         Self {

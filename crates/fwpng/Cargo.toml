@@ -29,6 +29,10 @@ serde = ["dep:serde"]
 # also accept Ã¢â‚¬â€ the two suites coexist in one workspace lockfile).
 # Bump runner and this together.
 wasm-bindgen-test = "=0.3.80"
+
+# Criterion pulls rayon, which refuses to compile for the wasm targets the
+# smoke suite builds for; the benches only run natively.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 criterion = "0.7.0"
 
 [[bench]]
