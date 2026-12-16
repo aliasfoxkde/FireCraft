@@ -221,7 +221,12 @@ and reading `PrimitiveSource` is the fix when that fidelity is wanted.
 `blend_mode`, `name`, `visible`, `locked`, `effects`, `smart_shape`,
 `text_style`) have no single counterpart field: the crate distributes
 them across each variant's payload and the paint types, while the app
-keeps them uniform on the wrapper. That is a converter's job, not a
+keeps them uniform on the wrapper. The adapter currently drops
+`effects` entirely in both directions; the crate models them as
+`Effect`/`EffectProperty` key/value records, and the key vocabulary
+needed to convert (`EffectMoaID`, `gaussian_blur_radius`, ...) lives in
+the legacy shell's `filters_ui.rs`, so the conversion is part of the
+tree retirement rather than a schema gap. That is a converter's job, not a
 schema gap - but it means every variant needs its own attribute mapping,
 not one generic one.
 
