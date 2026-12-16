@@ -1603,7 +1603,6 @@ impl FireCraft {
     }
 
     #[allow(dead_code)]
-    #[allow(dead_code)]
     pub fn focus_or_open_panel(&mut self, id: PanelId) {
         self.full_screen_canvas = false;
         self.show_right_dock = true;
