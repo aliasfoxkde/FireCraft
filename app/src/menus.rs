@@ -110,6 +110,7 @@ fn ticket_field(ui: &mut Ui, key: &str, label: &str, multiline: bool) -> String 
     ui.ctx().data_mut(|d| d.insert_temp(id, value.clone()));
     ui.add_space(4.0);
     value
+}
 
 /// Runs a registered command and reports its outcome in the status line.
 fn dispatch(app: &mut FireCraft, id: &str) {
@@ -117,7 +118,6 @@ fn dispatch(app: &mut FireCraft, id: &str) {
         Ok(status) => app.status = status,
         Err(error) => app.status = error.to_string(),
     }
-}
 }
 
 fn is_compact_header(available_width: f32) -> bool {
@@ -3270,9 +3270,9 @@ mod tests {
     #[test]
     fn dispatch_runs_the_registered_command() {
         let mut app = FireCraft::new(None);
-        let before = app.canvas.show_grid;
+        let before = app.show_grid;
         dispatch(&mut app, "view.toggleGrid");
-        assert_eq!(app.canvas.show_grid, !before);
+        assert_eq!(app.show_grid, !before);
     }
 
     #[test]
