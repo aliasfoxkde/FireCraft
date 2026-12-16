@@ -722,9 +722,9 @@ pub fn to_core_document(src: &Document) -> doc::Document {
             export: None,
         });
     }
-    if let Some(first) = core.pages.first() {
-        core.shared_layers = first.layers.clone();
-    }
+    // `shared_layers` stays empty on export: the app has no shared-layer
+    // concept, and copying the first page's layers into the shared-layer
+    // chunk wrote the same content twice into the file.
     core
 }
 
