@@ -32,6 +32,12 @@ Both lines restructured the same tree independently:
 The conflicts are therefore semantic as well as stylistic: taking one side
 wholesale would either drop main's features or undo this branch's architecture.
 
+Dependencies add a second dimension: main is on **eframe/egui 0.38** (the app
+crate was migrated and released with it), this branch is on **0.37**. The app
+code on each side is written against its own version, so the merge must also
+decide the target version and migrate the other side's code - a major-version
+UI migration on top of the structural merge.
+
 ## Approach for the integration session
 
 1. **Establish the canonical structure first.** Compare `app/src` layouts on
