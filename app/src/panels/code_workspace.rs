@@ -1158,11 +1158,14 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                 .get(nb_idx)
                 .map(|n| n.cells.len())
                 .unwrap_or(0);
-            for ci in 0..cell_count {
-                let (cell_id, kind, run_count, had_error) = {
-                    let c = &app.code_workspace.notebooks[nb_idx].cells[ci];
-                    (c.id, c.kind, c.run_count, c.had_error)
-                };
+            for (ci, cell) in app.code_workspace.notebooks[nb_idx]
+                .cells
+                .iter_mut()
+                .enumerate()
+                .take(cell_count)
+            {
+                let (cell_id, kind, run_count, had_error) =
+                    (cell.id, cell.kind, cell.run_count, cell.had_error);
                 Frame::new()
                     .fill(p.panel_alt)
                     .stroke(Stroke::new(
@@ -1218,7 +1221,6 @@ fn notebook_split_pane(ui: &mut Ui, app: &mut FireCraft) {
                             );
                         });
 
-                        let cell = &mut app.code_workspace.notebooks[nb_idx].cells[ci];
                         if kind == CellKind::Code {
                             // Line-number gutter + syntax-highlighted Monaco-style code editor
                             let line_count = cell.source.lines().count().max(1);
