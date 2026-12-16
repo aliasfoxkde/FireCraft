@@ -1333,6 +1333,7 @@ Current version: **0.3.19**.
 
 ### Features
 
+- **grid**: honour the grid colour and add subdivisions (af271bad)
 - **canvas**: drag guides out of the rulers, move and delete them (9d947be6)
 - **app**: widen the rebindable shortcut catalog (7632364d)
 - **app**: persist rebound shortcuts (9cfbfea5)
@@ -1390,6 +1391,8 @@ Current version: **0.3.19**.
 
 ### Fixes
 
+- **commands**: report unknown saved commands and let the manager delete (1dcc7be5)
+- **a11y**: name the tool palette buttons and assert their spacing (a4d0ece0)
 - **undo**: make clear-guides, third guides and canvas transparency undoable (ea4fd2a2)
 - **app**: make canvas background edits undoable (53e97df4)
 - **app**: correct the in-app shortcut reference (f87f2ff6)
@@ -1450,6 +1453,9 @@ Current version: **0.3.19**.
 
 ### Documentation
 
+- record the cast-lint backlog baseline (944e25f6)
+- audit the live HTML preview gap (6ee11b86)
+- regenerate the changelog after the convergence batch (baf0c0fa)
 - phrase the id note without a literal id (3a181db4)
 - inventory the legacy tree's menu commands (b30edd18)
 - inventory the app tree's menu commands (deac765f)
@@ -1586,6 +1592,8 @@ Current version: **0.3.19**.
 
 ### Refactoring
 
+- **effects**: define every live-filter preset once (e14c17e4)
+- **menus**: route print, repeat and demo through the registry (1a748bba)
 - **menus**: route the identical Filters rows through the registry (258290aa)
 - **menus**: route Modify through the command registry (a9171eb5)
 - **menus**: route Edit and Select through the command registry (01c861bf)
