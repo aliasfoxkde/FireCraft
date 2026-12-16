@@ -24,7 +24,7 @@ FireCraft is a clean-room reimplementation of Adobe Fireworks CS6 in pure Rust, 
 - ✅ Clippy: passing (with warnings in web-sys dependencies)
 - ✅ Tests: passing (13 tests in webexport crate)
 - ✅ Docs link check: passing (442 files)
-- ⚠️ Coverage: floor exists but exact percentage not measured in this audit
+- ✅ Coverage: 30.95% lines (baseline measured 2026-12-16)
 
 ### Documentation
 - ✅ Comprehensive README with feature list
