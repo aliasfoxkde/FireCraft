@@ -205,11 +205,11 @@ Fourth slice: the object union.
 | `Path(PathObject)` | `Path` | convertible; the payloads differ |
 | `Text(TextObject)` | `Text` | convertible |
 | `Group(GroupObject)` | `Group` | convertible |
-| `Image(ImageObject)` | `Bitmap` | convertible; the crate references `mkBT` tiles |
+| `Image(ImageObject)` | `Bitmap` | lossy on export: the import restores a bitmap, but the export flattens it to a path over its bounds (pixels dropped); a real conversion needs the tile bank |
 | `Slice(SliceObject)` | `Slice` | convertible |
-| `SymbolInstance(SymbolInstanceObject)` | `SymbolInstance` | convertible |
-| - | `Rect`, `Ellipse`, `Line`, `Polygon` | convertible: the crate has one `Path` variant "with optional primitive source", so primitives become a path plus `PrimitiveSource` |
-| - | `Gradient` | convertible: a gradient is a paint (fill) on a crate object, not an object kind |
+| `SymbolInstance(SymbolInstanceObject)` | `SymbolInstance` | lossy on export: the import restores an instance, the export flattens it to a path |
+| - | `Rect`, `Ellipse`, `Line`, `Polygon` | convertible: the crate has one `Path` variant "with optional primitive source"; the rect now round-trips through `PRIv`, the others return as paths |
+| - | `Gradient` | convertible: a gradient is a paint (fill) on a crate object, not an object kind; the stop ramp now crosses both ways |
 
 Measured 2026-12-15 by a round-trip test: the adapter writes every object as
 a plain crate path and sets no primitive source, so converting back yields
