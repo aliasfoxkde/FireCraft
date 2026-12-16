@@ -31,6 +31,67 @@
 
 ---
 
+## Feature List
+
+<details>
+<summary><strong>FireCraft Feature Inventory</strong> — click to expand (vector, bitmap, text, effects, formats, scripting, automation)</summary>
+
+### Canvas & Editing
+- Transform handles: scale, rotate, skew, mirror with live preview + Numeric Transform dialog
+- Subselect path-node editing: anchors, bezier handles, contour editing
+- Gradient fill editing with on-canvas handles (linear, radial, conical, satin, pinch)
+- Guides + grid with drag-out from rulers, snapping, smart guides
+- Selection bounding box with CS6 handles; marquee, lasso, polygonal marquee, magic wand
+- Command palette (Ctrl+P) over the full command registry (257+ commands)
+- Undo/redo history, rewind, journal ("Save Steps As Command" + replay)
+
+### Vector Tools
+- Primitives: rect, ellipse, line, polygon, star, spiral, smart polygon (live source params)
+- Paths with contours and curve handles; simplify; boolean ops (union, intersect, punch, crop)
+- Stroke and fill: solid, gradients, pattern fills; align/arrange; z-order
+
+### Bitmap Tools
+- Paint family: brush, pencil, erase, fill; retouch tools
+- Pixel selection with add/subtract/intersect/replace modes
+- Bitmap filters: blur, sharpen, color correction, noise, and more (26 exposed via menus)
+- Non-destructive live effects: drop shadow, glow, bevel variants, emboss, inner shadow
+
+### Text
+- Text objects: font, size, style, color, alignment; text styles; rich text attributes
+- Text-on-path, text rectangles, multi-run markup model
+- In-canvas text editor (Phase 20.1)
+
+### Symbols & Layers
+- Symbol definitions/instances: graphic, button, movie clip; nested editing
+- Nine-slice guides with draggable insets; symbol instance transforms
+- Layers: opacity, blend, lock, visibility; pages with export presets
+- Animation states per layer with per-state fill
+
+### Import / Export
+- **Import:** PNG, JPEG, GIF (static/animated), BMP, TIFF, WebP, WBMP; `.fw.png` native; `.fw.stl` libraries
+- **Export:** PNG, JPEG (baseline/progressive, matte/quality), BMP, TIFF, WBMP, WebP, GIF (animated)
+- **Vector/other:** SVG (layered), PSD (layered/merged), GIF
+- **Web:** `export-web` workflows — images, HTML, CSS, sprites, pages, states, layers, animated GIF
+
+### Scripting & Automation
+- CS6 ExtendScript dialect runs headless (`.jsf` corpus); sandboxed by limits
+- CLI: inspect, convert, export, import, batch, replay, script, MCP server mode
+- Browser bridge: `postMessage` over wasm bundle; every mutation through the same registry
+- MCP (Model Context Protocol) server for AI/agent integration
+
+### Platforms
+- **Web (wasm32):** primary release target; PWA installable; <https://firecraft-web.pages.dev>
+- **Desktop:** native Linux/Windows/macOS shell (egui + wgpu)
+- **CLI:** headless automation + MCP server
+
+### Document Format
+- `.fw.png` read/write: `mkTS` node tree round-trips; `mkBT` tile rasters; unknown-chunk preservation
+- 128×128 ARGB and 256×256 grayscale tile banks; `TIDi`/`TMCi` references
+
+</details>
+
+---
+
 ## Navigation
 
 | Section | Document | Summary |
@@ -38,7 +99,7 @@
 | **Getting Started** | [Usage Guide](docs/USAGE.md) · [Tutorials](docs/tutorials/getting-started.md) | Launch, keyboard shortcuts, CLI, browser bridge, MCP |
 | **Wiki** | [FireCraft Wiki](https://github.com/aliasfoxkde/FireCraft/wiki) | Community guides, workflows, format notes, and troubleshooting |
 | **Features** | [Features](docs/FEATURES.md) | Vector, raster, live effects, formats, scripting, web export |
-| **Project Status** | [Tasks](docs/TASKS.md) · [Changelog](docs/CHANGELOG.md) | Active atomic work waves, release status, and history |
+| **Project Status** | [Tasks](docs/TASKS.md) · [Changelog](docs/CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) | Active atomic work waves, release status, history, and version milestones |
 | **UI &amp; Parity** | [Audit &amp; Atomic Tasks](docs/AUDIT-AND-ATOMIC-TASKS.md) · [CS6 Parity](docs/CS6-PARITY.md) | Source-backed CS6 audit, P0/P1/P2 defects, and 9/10 rubric |
 | **Architecture** | [Architecture](docs/architecture.md) · [Toolchains](docs/TOOLCHAINS.md) | 17-crate L0–L7 engine, `app/` shell, WASM &amp; native packaging |
 | **Brand &amp; Assets** | [Brand, Assets &amp; Marketing Kit](docs/BRAND-AND-ASSETS.md) | Flame mark, `Fc` tile, color tokens, and media guidelines |
