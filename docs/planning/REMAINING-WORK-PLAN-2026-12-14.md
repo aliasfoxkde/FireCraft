@@ -104,6 +104,12 @@ whether the shell keeps its keymap.
       70% of them cast lints (`cast_possible_truncation`, `cast_sign_loss`,
       `cast_precision_loss`, `cast_possible_wrap`). Tier 1 therefore allows the cast
       group and fixes the rest in batches; each batch lowers the allowlist.
+      Measured 2026-12-15 on `app/` after the pedantic batches: 321
+      `cast_possible_truncation` hits remain (plus 5 lossy-precision casts); every
+      other pedantic lint is at two hits or fewer. The cast backlog is the next
+      tier: each site needs a verified bound before it can become a checked or
+      saturating conversion, so it is worked file by file with the count as the
+      ratchet (321 -> ... -> 0).
 - [ ] D2. Coverage: the enforced gate is 80% lines / 77% funcs (ratcheted to
       80.5 in this branch). Measured 2026-12-14: lines 80.7%, functions 76.7%.
       The largest uncovered surfaces are tooling and the legacy shell, not the
