@@ -58,6 +58,7 @@ pub struct Registry {
 }
 
 impl Registry {
+    /// An empty registry.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
