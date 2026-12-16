@@ -1115,3 +1115,15 @@ fn symbol_instance_expands_in_svg_and_raster() {
         "instance rasterizes the red symbol body, got {px:?}"
     );
 }
+
+#[test]
+fn exporting_a_document_does_not_duplicate_its_layers_into_shared_layers() {
+    let doc = golden_doc();
+    assert!(!doc.pages.is_empty(), "the fixture has pages");
+    let core = super::fw_adapter::to_core_document(&doc);
+    assert_eq!(core.pages.len(), doc.pages.len());
+    assert!(
+        core.shared_layers.layers.is_empty(),
+        "the app has no shared layers, so the export must not write any"
+    );
+}
