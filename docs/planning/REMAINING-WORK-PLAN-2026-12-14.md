@@ -129,7 +129,11 @@ whether the shell keeps its keymap.
       formats clean, but its clippy/test steps call cargo directly, and this host
       refuses workspace-wide cargo outside the managed build queue (exit 75), so
       they cannot complete here by policy; `xtask ci` is the supported equivalent
-      and is green. GitForge pipelines themselves need a server.
+      and is green. The GitForge server is reachable (localhost:42780 answers),
+      but every stored credential is rejected: the mkinney password returns
+      401, and the operator and admin tokens are expired. Running a pipeline
+      needs a fresh `gitforge auth --login mkinney` first; until then the
+      pipelines cannot be validated here.
 
 ## Phase E - Release
 
