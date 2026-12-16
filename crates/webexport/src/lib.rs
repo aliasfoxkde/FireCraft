@@ -22,6 +22,7 @@
 //!   `<area>` coordinates are relative to that host image's origin.
 //!   A hotspot spanning several regions therefore emits one area, not
 //!   a per-region clip.
+#![deny(missing_docs)]
 
 pub mod batch;
 pub mod css;

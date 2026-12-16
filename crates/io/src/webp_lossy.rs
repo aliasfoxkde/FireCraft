@@ -12,7 +12,9 @@ use crate::{ExportError, Plane};
 
 /// WebP encoding quality. libwebp range 0..=100.
 pub const MIN_QUALITY: f32 = 0.0;
+/// The highest accepted quality.
 pub const MAX_QUALITY: f32 = 100.0;
+/// The quality used when the caller does not pick one.
 pub const DEFAULT_QUALITY: f32 = 75.0;
 
 /// Encodes a plane as lossy WebP (VP8).
