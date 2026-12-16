@@ -1046,3 +1046,45 @@ fn the_adapter_round_trip_keeps_pages_guides_and_supported_objects() {
         objects[1].kind
     );
 }
+
+#[test]
+fn the_embedded_document_carries_its_schema_version() {
+    let doc = golden_doc();
+    let png = save_bytes(&doc, Path::new("versioned.fw.png")).expect("layered save");
+    let payload = super::extract_firecraft_payload(&png).expect("embedded payload");
+    let value: serde_json::Value = serde_json::from_slice(&payload).expect("payload is JSON");
+    assert_eq!(
+        value
+            .get(super::DOCUMENT_SCHEMA_KEY)
+            .and_then(serde_json::Value::as_u64),
+        Some(u64::from(super::DOCUMENT_SCHEMA_VERSION)),
+        "the writer stamps the schema version"
+    );
+    let opened =
+        open_bytes(Path::new("versioned.fw.png"), &png).expect("the same build reopens it");
+    assert!(
+        opened.unknown_fields.is_empty(),
+        "the stamp does not leak into the document"
+    );
+}
+
+#[test]
+fn a_newer_document_schema_is_refused_not_flattened() {
+    let doc = golden_doc();
+    let png = save_bytes(&doc, Path::new("future.fw.png")).expect("layered save");
+    let payload = super::extract_firecraft_payload(&png).expect("embedded payload");
+    let mut value: serde_json::Value = serde_json::from_slice(&payload).expect("payload is JSON");
+    value
+        .as_object_mut()
+        .expect("object")
+        .insert("firecraft_schema".to_string(), serde_json::Value::from(99));
+    let future = serde_json::to_vec(&value).expect("re-encode");
+    let flat = save_bytes(&doc, Path::new("flat.png")).expect("flat png");
+    let bytes = super::embed_firecraft_payload_bytes(&flat, &future).expect("embed future payload");
+    let error =
+        open_bytes(Path::new("future.fw.png"), &bytes).expect_err("a newer schema is refused");
+    assert!(
+        error.contains("newer FireCraft"),
+        "the error names the cause: {error}"
+    );
+}
