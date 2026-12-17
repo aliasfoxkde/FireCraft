@@ -11,6 +11,8 @@
 - [Tooling Reference Audit](research/tooling-reference-audit/README.md) — source-backed comparison of andrewjp33/firecraft, Zignixx/firepixel and daijro/paint.rs.
 - [Agent handoff](research/tooling-reference-audit/AGENT-HANDOFF.md) — Phase 0-first instructions for reference-informed implementation.
 
+- [Advanced SVG Editing & Automation Plan](planning/ADVANCED-SVG-EDITING-AUTOMATION-PLAN-2026-12.md) — current-source audit, Unlimited-SVG/SVG-Edit assessment, and GUI/API/CLI/SDK/MCP/script parity handoff.
+
 ## Architecture, Format & Release Reference (CI-Linked)
 - [WEBOS.md](WEBOS.md) — WebOS host integration & `xtask` smoke page.
 - [CS6-PARITY.md](CS6-PARITY.md) & [climb/SCOREBOARD.tsv](climb/SCOREBOARD.tsv) — CS6 parity matrix.
