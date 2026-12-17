@@ -1459,7 +1459,7 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
         ui.add(
             egui::TextEdit::singleline(&mut filter_text)
-                .desired_width((ui.available_width() - 48.0).max(80.0))
+                .desired_width(120.0)
                 .hint_text("Filter assets & files…"),
         );
         if ui
@@ -2142,9 +2142,20 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 g.collapsed = !g.collapsed;
             }
             // Floating widgets move via the egui Area's own drag; the ghost/tear-off flow is
-            // reserved for docked widgets.
+            // reserved for docked widgets. Only start a group drag when the press landed
+            // OUTSIDE the tab strip (chevron→controls zone); presses inside that zone belong
+            // to individual tab drags.
             if !is_floating && header_resp.drag_started() {
-                app.dragging_group = Some(group.id);
+                let press_in_tab_zone = ui.input(|i| {
+                    i.pointer.press_origin().is_some_and(|origin| {
+                        origin.x > header_rect.left() + 18.0
+                            && origin.x < header_rect.right() - 40.0
+                            && header_rect.y_range().contains(origin.y)
+                    })
+                });
+                if !press_in_tab_zone {
+                    app.dragging_group = Some(group.id);
+                }
             }
             if header_resp.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
@@ -2232,7 +2243,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                             .top()
                             .clamp(64.0, (screen.bottom() - 200.0).max(64.0)),
                     );
-                    app.ungroup_panel_to_floating(active_panel, target);
+                    // Pop out the ENTIRE group (all tabs), not just the active tab.
+                    app.popout_group_to_floating(group.id, target);
                 }
             }
             let menu_r = Rect::from_min_size(
@@ -2265,8 +2277,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     ui.close();
                 }
                 if ui.button("Undock to Floating Window").clicked() {
-                    app.ungroup_panel_to_floating(
-                        active_panel,
+                    app.popout_group_to_floating(
+                        group.id,
                         header_rect.left_top() - Vec2::new(260.0, 0.0),
                     );
                     ui.close();
@@ -2384,9 +2396,27 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     );
                 if tab_resp.middle_clicked() {
                     close_tab_id = Some(tab_id);
+                } else if tab_resp.double_clicked() && !tab_resp.drag_stopped() {
+                    // Double-click toggles the panel back to the collapsed state it had
+                    // before the first click of this double-click (recorded below), so
+                    // double-click is a true open/close toggle in both directions.
+                    let mem_key = ui.make_persistent_id(("pg_tab_dbl_prev", group.id, ti));
+                    let prev = ui
+                        .ctx()
+                        .data(|d| d.get_temp::<bool>(mem_key))
+                        .unwrap_or(false);
+                    if let Some(g) = app.panel_groups.get_mut(group_idx) {
+                        g.active_tab = ti;
+                        g.collapsed = !prev;
+                    }
+                    app.focus_canvas = true;
                 } else if tab_click_without_drag(&tab_resp)
                     && let Some(g) = app.panel_groups.get_mut(group_idx)
                 {
+                    // First click of a potential double-click: remember the pre-click
+                    // collapsed state so the double-click branch can toggle from it.
+                    let mem_key = ui.make_persistent_id(("pg_tab_dbl_prev", group.id, ti));
+                    ui.ctx().data_mut(|d| d.insert_temp(mem_key, g.collapsed));
                     g.active_tab = ti;
                     g.collapsed = false;
                     app.focus_canvas = true;
@@ -2421,7 +2451,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 app.close_panel(cid);
                 return;
             }
-            if let Some(pid) = popout_tab_id {
+            if let Some(_pid) = popout_tab_id {
                 let screen = ui.ctx().content_rect();
                 let target = pos2(
                     (header_rect.left() - 270.0).clamp(48.0, (screen.right() - 280.0).max(48.0)),
@@ -2429,7 +2459,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         .top()
                         .clamp(64.0, (screen.bottom() - 200.0).max(64.0)),
                 );
-                app.ungroup_panel_to_floating(pid, target);
+                // Context-menu "Pop Out" also pops the entire group.
+                app.popout_group_to_floating(group.id, target);
                 return;
             }
             if let Some(aid) = add_panel_id {

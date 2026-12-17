@@ -1852,6 +1852,17 @@ impl FireCraft {
         }
     }
 
+    /// Pop out an entire panel group (all its tabs) into a floating window.
+    pub fn popout_group_to_floating(&mut self, group_id: u64, pos: egui::Pos2) {
+        if let Some(g) = self.panel_groups.iter_mut().find(|g| g.id == group_id) {
+            g.zone = DockZone::Floating;
+            g.floating_pos = pos;
+            g.collapsed = false;
+            g.stack_parent = None;
+            self.status = "Popped out panel group to floating window".to_string();
+        }
+    }
+
     pub fn all_panels_collapsed(&self) -> bool {
         let mut has_any = false;
         for g in &self.panel_groups {
