@@ -186,10 +186,10 @@ Eighteen have a Window-menu row; five do not.
 
 | Property | CS6 | FireCraft | Verdict | Evidence | Ticket |
 |---|---|---|---|---|---|
-| Right dock is **five stacked tab-groups** | yes | one flat column of 18 collapsible panels + the Web Layer panel (the inventory landed 2026-11-06; the *tab-group* structure did not) | **missing** | **R** (`Expanded Mode.xml`), `S/panel_windows.rs::dock` | 22.1 |
+| Right dock is **five stacked tab-groups** | yes | five stacked tab-groups (Optimize/History/Align, Layers/Pages/States/Behaviors, Color/Swatches/Styles, AutoShapes/Path/Info, Libraries/CSS/URL) with tab strips, collapse chevrons, drag-to-float, and overflow menus; bottom Properties dock carries Symbol Properties/Extensions/Intelligence/Notebook/Terminal/Debug tabs | **implemented** | `app/src/app.rs::default_panel_groups`, `app/src/layout.rs::dock_column`, `app/src/panels/mod.rs::panel_group_widget`, `app/src/layout/chrome.rs::bottom_properties_dock` | 22.1 |
 | Left dock holds the ToolPalette | yes | left tool panel, 34 px | **partial** — placement matches; the *toolbar* form does not | **R**, `S/mod.rs` (the left `Panel` arm) | 22.2 |
 | Top dock holds the Main toolbar (778×28) | yes | a main toolbar row exists | **partial** — the row exists; its *contents* are not the CS6 main toolbar | **R** | 22.5 |
-| Bottom dock holds the Properties tab-group | yes | properties live in the right dock instead | **partial** | **R** | 22.1 |
+| Bottom dock holds the Properties tab-group | yes | bottom Properties dock with tab strip (Properties, Symbol Properties, Extensions, Intelligence, Notebook, Terminal, Debug), resize grip, collapse chevron, and pop-out/dock button | **implemented** | `app/src/layout/chrome.rs::bottom_properties_dock`, `app/src/layout.rs` (bottom dock frame) | 22.1 |
 | Panels dockable left↔right, collapsible, resizable | yes | resizable + collapsible + reopenable from the Window menu; movable between the left and right columns by drag or by the `«`/`»` header arrow (landed 2026-11-11, PR #128) | **implemented** | `S/panel_windows.rs::move_panel_to_dock`, `S/mod.rs` (`a_moved_panel_lives_in_the_other_dock`) | 22.1 |
 | Dock geometry persists across restart | yes | eframe `persistence` + `ShellLayout` snapshot | **implemented** | `D` 0067/0069, `S/mod.rs` | — |
 | The dock **reserves** width so the canvas shrinks rather than being covered | yes (a dock) | yes — `egui::Panel::right`, 258 pt, scrolling column | **implemented** | `S/panel_windows.rs:154` | 22.5 |
