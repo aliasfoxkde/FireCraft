@@ -399,6 +399,14 @@ pub fn report() -> Result<(), String> {
 }
 
 /// Scans the workspace and returns the findings.
+///
+/// Findings in gitignored files are dropped: the gate audits the
+/// repository, not local scratch files (`.claude/`, `temp/`, build
+/// logs) that never reach it and were never adjudicated. Findings in
+/// the baseline file itself are dropped too: its rows and comments
+/// quote the very literals the rules match (rule names like
+/// `ssrf-localhost`, adjudication prose), so scanning it would make
+/// every bless grow the file and never reach a fixed point.
 fn scan() -> Result<Vec<Finding>, String> {
     let root = util::workspace_root();
     let (stdout, stderr) = util::capture_in(
@@ -412,7 +420,83 @@ fn scan() -> Result<Vec<Finding>, String> {
             stderr.trim()
         ));
     }
-    parse_scan(&stdout)
+    let findings = parse_scan(&stdout)?;
+    Ok(drop_baseline_findings(drop_gitignored(findings, &root)))
+}
+
+/// Drops findings recorded against the baseline file itself.
+///
+/// The scanner reports paths relative to the scan root with a `./`
+/// prefix, so both spellings are accepted.
+fn drop_baseline_findings(findings: Vec<Finding>) -> Vec<Finding> {
+    let baseline = normalize_path(BASELINE);
+    findings
+        .into_iter()
+        .filter(|finding| {
+            finding.file != baseline && finding.file != format!("./{baseline}")
+        })
+        .collect()
+}
+
+/// Removes findings whose file git ignores.
+///
+/// One `git check-ignore --stdin` call decides every distinct file in
+/// the finding set; the ignored paths come back one per line.
+fn drop_gitignored(findings: Vec<Finding>, root: &std::path::Path) -> Vec<Finding> {
+    let mut files: Vec<&str> = findings.iter().map(|f| f.file.as_str()).collect();
+    files.sort_unstable();
+    files.dedup();
+    let ignored = git_ignored_paths(&files, root);
+    filter_ignored(findings, &ignored)
+}
+
+/// The subset of `files` that git ignores, as a set.
+fn git_ignored_paths(files: &[&str], root: &std::path::Path) -> std::collections::HashSet<String> {
+    let mut ignored = std::collections::HashSet::new();
+    if files.is_empty() {
+        return ignored;
+    }
+    let mut input = String::new();
+    for file in files {
+        input.push_str(file);
+        input.push('\n');
+    }
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+    let Ok(mut child) = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .arg("check-ignore")
+        .arg("--stdin")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return ignored;
+    };
+    if let Some(stdin) = child.stdin.as_mut() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    if let Ok(output) = child.wait_with_output() {
+        for path in String::from_utf8_lossy(&output.stdout).lines() {
+            if !path.is_empty() {
+                ignored.insert(normalize_path(path));
+            }
+        }
+    }
+    ignored
+}
+
+/// The findings whose file is not in `ignored`.
+fn filter_ignored(
+    findings: Vec<Finding>,
+    ignored: &std::collections::HashSet<String>,
+) -> Vec<Finding> {
+    findings
+        .into_iter()
+        .filter(|finding| !ignored.contains(&finding.file))
+        .collect()
 }
 
 /// The Aegis scanner's CLI. An unrelated tool also ships under the
@@ -660,6 +744,19 @@ mod tests {
             );
         }
         counts
+    }
+
+    #[test]
+    fn gitignored_files_are_dropped_from_the_findings() {
+        let mut ignored = std::collections::HashSet::new();
+        ignored.insert("./.claude/scratch/notes.py".to_owned());
+        let fresh = vec![
+            finding("australian-tfn", "./.claude/scratch/notes.py", "aaa", 25),
+            finding("australian-tfn", "./docs/HANDOFF.md", "bbb", 3),
+        ];
+        let kept = filter_ignored(fresh, &ignored);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].file, "./docs/HANDOFF.md");
     }
 
     #[test]
