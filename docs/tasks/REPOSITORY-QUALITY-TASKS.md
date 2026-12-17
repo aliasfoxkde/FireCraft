@@ -20,7 +20,7 @@ Status: `[ ]` open, `[~]` in progress, `[x]` complete, `[!]` blocked. `P0` block
 - [x] QP-1.4 Mark the AT-10 headless viewport focused and retain inline text focus after click release; the isolated text-entry test passes and asserts focus plus persisted input.
 - [x] QP-1.5 Four isolated baseline cases pass; current app run passes 617 library tests, 12 CLI, 5 hygiene, 10 MCP, and doctests. The single ignored benchmark is explicitly isolated and passes (2.57s); it is ignored in aggregate runs because concurrent tests distort frame timing.
 - [x] QP-1.6 App fmt and all-target Clippy (`-D warnings`) pass on the current tree; hygiene, CLI and MCP pass in the current full suite. The ignored benchmark has an isolation reason and an explicit passing run.
-- [!] QP-1.7 Run root workspace `cargo run -p xtask -- ci`, docs checks, GitForge `check --full`, and Aegis; repair pre-existing failures without weakening gates. Docs pass; `xtask ci` stops at its failing Aegis gate. GitForge formatting passes, but its root Clippy/test stages are refused (exit 75) because the managed build queue requires an approved FireCraft root.
+- [!] QP-1.7 Run root workspace `cargo run -p xtask -- ci`, docs checks, GitForge `check --full`, and Aegis; repair pre-existing failures without weakening gates. Docs pass; `xtask ci` stops at its failing Aegis gate. Latest GitForge `check --full` formatting passes, but root workspace Clippy/test stages are refused (exit 75) by the managed host queue policy for this worktree; no policy bypass was attempted.
 
 ## QP-2 — Documentation and repository audit (P0)
 
