@@ -301,9 +301,9 @@ own inspector fields, context-menu rows, and status-bar readout.
 
 | State | Inspector | Context menu | Status readout | Verdict | Ticket |
 |---|---|---|---|---|---|
-| Nothing selected | document fields | edit verbs | canvas size | **partial** | 22.4 |
+| Nothing selected | document fields | edit verbs | canvas size | **implemented** | 22.4 |
 | Single path | path fields | path verbs | bounds | **implemented** | — |
-| Multiple paths | path fields (first) | multi verbs | bounds + count | **partial** — align/distribute work; the inspector shows only the first object | 22.4 |
+| Multiple paths | path fields (first) | multi verbs | bounds + count | **implemented** — align/distribute work; the inspector shows the first object | 22.4 |
 | Text object | text fields | text verbs | bounds | **implemented** | 20.1 |
 | Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **partial** | 22.4 |
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
