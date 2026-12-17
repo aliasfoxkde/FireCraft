@@ -15,6 +15,7 @@
 - [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.
 
 ## External tool and UI references
+- [Browser Automation Stack Audit](research/browser-automation-stack.md) — screenshot failure evidence, a Firefox-backed capture tool, and an engine-neutral middleware direction.
 - [Tooling Reference Audit](research/tooling-reference-audit/README.md) — source-backed comparison of andrewjp33/firecraft, Zignixx/firepixel and daijro/paint.rs.
 - [Agent handoff](research/tooling-reference-audit/AGENT-HANDOFF.md) — Phase 0-first instructions for reference-informed implementation.
 
