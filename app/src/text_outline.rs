@@ -1,7 +1,7 @@
 //! Converts text objects into editable vector outlines using the loaded font.
 
 use eframe::egui::Vec2;
-use ttf_parser::{Face, OutlineBuilder};
+use skrifa::{DrawMemory, Font, PathSink, ScalerFont};
 
 use crate::doc::{Obj, PathHandles, Shape};
 
@@ -27,7 +27,7 @@ impl GlyphBuilder {
     }
 }
 
-impl OutlineBuilder for GlyphBuilder {
+impl PathSink for GlyphBuilder {
     fn move_to(&mut self, x: f32, y: f32) {
         self.finish_contour();
         let point = Vec2::new(x, y);
@@ -92,19 +92,25 @@ pub fn text_to_outline_group(obj: &Obj, font_bytes: &[u8]) -> Option<Shape> {
     else {
         return None;
     };
-    let face = Face::parse(font_bytes, 0).ok()?;
-    let units = face.units_per_em().max(1) as f32;
+    let font = Font::new(font_bytes.to_vec(), 0)?;
+    let units = font.units_per_em().max(1) as f32;
     let scale = *size / units;
     let fill = obj.fill;
+    let charmap = font.charmap();
+    let metrics = font.glyph_metrics();
+    let scaler = ScalerFont::unhinted(font, None);
     let mut children = Vec::new();
     let mut pen = Vec2::ZERO;
     for ch in text.chars() {
-        let Some(glyph) = face.glyph_index(ch) else {
+        let Some(glyph) = charmap.map_unicode(ch) else {
             pen.x += scale * units * 0.25;
             continue;
         };
         let mut builder = GlyphBuilder::default();
-        if face.outline_glyph(glyph, &mut builder).is_some() {
+        if scaler
+            .outline(glyph)
+            .is_some_and(|outline| outline.draw(DrawMemory::Scratch, &mut builder).is_ok())
+        {
             builder.finish_contour();
             for contour in builder.contours {
                 let points: Vec<Vec2> = contour
@@ -136,11 +142,60 @@ pub fn text_to_outline_group(obj: &Obj, font_bytes: &[u8]) -> Option<Shape> {
                 children.push(child);
             }
         }
-        pen.x += face.glyph_hor_advance(glyph).unwrap_or(0) as f32 * scale;
+        pen.x += metrics.h_advance(glyph) * scale;
     }
     if children.is_empty() {
         None
     } else {
         Some(Shape::Group { children })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use eframe::egui::Color32;
+
+    use super::*;
+
+    #[test]
+    fn maintained_font_parser_creates_editable_text_outlines() {
+        let object = Obj::new(
+            Shape::Text {
+                at: Vec2::new(12.0, 18.0),
+                text: "FireCraft".to_string(),
+                size: 24.0,
+                bold: false,
+                italic: false,
+                font_family: "Liberation Sans".to_string(),
+            },
+            Some(Color32::BLACK),
+            None,
+        );
+        let font = include_bytes!("../../crates/text/assets/LiberationSans-Regular.ttf");
+        let Some(Shape::Group { children }) = text_to_outline_group(&object, font) else {
+            panic!("the checked-in font should produce editable outlines");
+        };
+        assert!(!children.is_empty());
+        assert!(children.iter().all(|child| matches!(
+            &child.kind,
+            Shape::Path { points, closed: true, .. } if points.len() >= 3
+        )));
+    }
+
+    #[test]
+    fn malformed_font_data_leaves_text_unconverted() {
+        let object = Obj::new(
+            Shape::Text {
+                at: Vec2::ZERO,
+                text: "FireCraft".to_string(),
+                size: 24.0,
+                bold: false,
+                italic: false,
+                font_family: "Liberation Sans".to_string(),
+            },
+            None,
+            None,
+        );
+        assert!(text_to_outline_group(&object, b"not a font").is_none());
     }
 }

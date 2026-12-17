@@ -9,8 +9,8 @@ Status: `[ ]` open, `[~]` in progress, `[x]` complete, `[!]` blocked. `P0` block
 - [x] QP-0.1 Preserve the existing checkout and create a dedicated worktree/branch from exact base SHA `532a98ef8a815b3a09e8c281ad563633ee84f303`.
 - [x] QP-0.2 Commit initial design work as `c700293` and push `work/ui-craft-consistency` to GitForge, then GitHub `origin`.
 - [x] QP-0.3 Record the initial app result: 610 passed, 4 failed, 1 ignored; preserve the four failures as tasks, not exclusions.
-- [ ] QP-0.4 Obtain an Aegis managed scan receipt for this exact branch commit. Admission rejected `/nas/Temp/worktrees/...`; use only an approved canonical-root worktree or request admission-policy support.
-- [ ] QP-0.5 Record exact toolchain, host/target, repository revision and command output for every gate in a durable verification receipt.
+- [!] QP-0.4 Obtain an Aegis managed scan receipt for this exact branch commit. The approved manager allowlist omits FireCraft and rejects its worktree. The repository `xtask` scan did run at `55c2cb9` but failed with 467 unadjudicated findings and one stale baseline key; do not re-bless without reviewing each new key.
+- [~] QP-0.5 Record exact toolchain, host/target, repository revision and command output for every gate in a durable verification receipt. The current Linux host, Rust/Cargo, llvm-cov, Aegis and target inventory are recorded in the plan; add receipts as remaining gates run.
 
 ## QP-1 — Remove baseline red gates (P0)
 
@@ -20,12 +20,12 @@ Status: `[ ]` open, `[~]` in progress, `[x]` complete, `[!]` blocked. `P0` block
 - [x] QP-1.4 Mark the AT-10 headless viewport focused and retain inline text focus after click release; the isolated text-entry test passes and asserts focus plus persisted input.
 - [x] QP-1.5 All four isolated cases pass; parallel and serial app runs pass 614 library tests, 12 CLI, 5 hygiene, 10 MCP, and doctests. The single ignored benchmark is explicitly isolated and passes (2.57s); it is ignored in aggregate runs because concurrent tests distort frame timing.
 - [x] QP-1.6 App fmt and Clippy (`-D warnings`) pass; hygiene, CLI and MCP tests pass in both full-suite modes. The ignored benchmark has an isolation reason and an explicit passing run.
-- [ ] QP-1.7 Run root workspace `cargo run -p xtask -- ci`, docs checks, GitForge `check --full`, and Aegis; repair pre-existing failures without weakening gates.
+- [!] QP-1.7 Run root workspace `cargo run -p xtask -- ci`, docs checks, GitForge `check --full`, and Aegis; repair pre-existing failures without weakening gates. Docs pass; `xtask ci` stops at its failing Aegis gate. GitForge formatting passes, but its root Clippy/test stages are refused (exit 75) because the managed build queue requires an approved FireCraft root.
 
 ## QP-2 — Documentation and repository audit (P0)
 
 - [ ] QP-2.1 Inventory all active docs, owners, last-reviewed source revisions, authoritative status and inbound links; distinguish immutable historical audits from live guidance.
-- [ ] QP-2.2 Reconcile `AGENTS.md`, `docs/TASKS.md`, `docs/README.md`, root `docs/architecture.md`, two-tree audit/consolidation docs and app modularization plan.
+- [~] QP-2.2 Reconcile `AGENTS.md`, `docs/TASKS.md`, `docs/README.md`, root `docs/architecture.md`, two-tree audit/consolidation docs and app modularization plan. Corrected task-ledger ownership/index wording; the two-tree source and release docs still need a full cross-check.
 - [ ] QP-2.3 Audit every active plan/ledger for stale status, invalid paths, malformed Markdown, contradictory commands, unowned tasks and claims unsupported by source or CI.
 - [ ] QP-2.4 Map all public user workflows, CLI flags, MCP tools, file formats, environment variables, security settings and release procedures to canonical docs and source/tests.
 - [ ] QP-2.5 Add and run Markdown lint, link checking, spelling/terminology and docs coverage-matrix checks; fix findings or track narrowly owned exceptions.
@@ -33,28 +33,28 @@ Status: `[ ]` open, `[~]` in progress, `[x]` complete, `[!]` blocked. `P0` block
 
 ## QP-3 — Test and coverage program (P0)
 
-- [ ] QP-3.1 Generate reproducible separate line/branch reports for root workspace, standalone app, and relevant `xtask`/script code. Record exact source denominator and exclusions.
+- [~] QP-3.1 Generate reproducible separate line/branch reports for root workspace, standalone app, and relevant `xtask`/script code. Record exact source denominator and exclusions. App baseline: 68.27% line, 71.71% branch, 67.26% region coverage (108,566 lines; 3,987 branches); root and script reports remain open.
 - [ ] QP-3.2 Map the active feature inventory to named unit/property/fuzz/integration/UI/E2E/visual tests; target at least 99% of applicable feature rows with current tests or explicit blocked status.
 - [ ] QP-3.3 Identify high-risk untested interfaces: codecs/imports, transactions/undo, multi-document/session authority, clipboard, CLI/MCP/WebOS, auth/path scope, errors/cancellation and persistence.
 - [ ] QP-3.4 Add interface-level tests for uncovered behavior, property tests for geometry/serialization invariants, and bounded fuzz targets for hostile parsers.
 - [ ] QP-3.5 Add mutation testing for selected high-risk modules and prove assertions fail when behavior is changed.
-- [ ] QP-3.6 Ratchet per-tree line coverage toward >=99%; require reviewed test exclusions and publish line plus branch coverage without conflating them.
+- [~] QP-3.6 Ratchet per-tree line coverage toward >=99%; require reviewed test exclusions and publish line plus branch coverage without conflating them. Current app line coverage is 68.27%; no threshold was lowered.
 - [ ] QP-3.7 Keep all tests deterministic and isolated; tag real timing benchmarks and host/browser tests with resource requirements instead of silently ignoring failures.
 
 ## QP-4 — GitForge and GitHub Actions (P0)
 
-- [ ] QP-4.1 Inventory all workflow triggers/jobs/secrets/permissions/runners/caches/artifacts/deploy targets and map required GitForge pipeline stages.
-- [ ] QP-4.2 Validate locally with GitForge fast, changed-scope and full checks; reconcile output with the exact GitHub Actions run on the same SHA.
-- [ ] QP-4.3 Check explicit least-privilege token permissions, full-SHA action pins, untrusted PR execution, shell interpolation, cache poisoning, artifact provenance, concurrency and cancellation.
+- [~] QP-4.1 Inventory all workflow triggers/jobs/secrets/permissions/runners/caches/artifacts/deploy targets and map required GitForge pipeline stages. Workflow set and coverage job were inspected; a complete stage/trigger matrix remains open.
+- [!] QP-4.2 Validate locally with GitForge fast, changed-scope and full checks; reconcile output with the exact GitHub Actions run on the same SHA. `check --full` ran formatting, then its root Clippy/test stages were refused by the managed-queue guard; fast/changed and matching Actions receipts remain open.
+- [~] QP-4.3 Check explicit least-privilege token permissions, full-SHA action pins, untrusted PR execution, shell interpolation, cache poisoning, artifact provenance, concurrency and cancellation. All 68 current action references now validate as full SHAs; the broader security review remains open.
 - [ ] QP-4.4 Verify matrices cover Linux, Windows, macOS and `wasm32-unknown-unknown` for the code each tree ships; use real browser smoke/E2E for the web build.
 - [ ] QP-4.5 Verify branch protection names match stable required checks and docs-only changes still run docs/security gates without leaving pending checks.
 - [ ] QP-4.6 Gate Pages/Cloudflare/native release jobs on protected refs, exact tested artifacts, SBOM/manifests and smoke checks; document rollback.
 
 ## QP-5 — Strict Rust, dependency and security checks (P1)
 
-- [ ] QP-5.1 Audit both Cargo workspaces for lint consistency, `unsafe_code = "forbid"`, rustdoc warnings, MSRV/toolchain and feature/target combinations.
+- [~] QP-5.1 Audit both Cargo workspaces for lint consistency, `unsafe_code = "forbid"`, rustdoc warnings, MSRV/toolchain and feature/target combinations. Every internal path dependency now declares version 0.4.5; replaced direct `ttf-parser` use with `skrifa` and added outline parser tests. Full app retest is pending host build admission.
 - [ ] QP-5.2 Add strict Clippy/rustdoc checks incrementally; eliminate findings instead of adding broad allowances.
-- [ ] QP-5.3 Run cargo-deny, cargo-audit, cargo-machete, license/provenance checks and Aegis on both trees; disposition every finding.
+- [~] QP-5.3 Run cargo-deny, cargo-audit, cargo-machete, license/provenance checks and Aegis on both trees; disposition every finding. App `cargo deny` now passes bans/advisories/sources after path-version and parser changes; its prior license failure is being resolved with a version-scoped IJG exception plus packaged attribution. Rerun all checks; root and Aegis disposition remain open.
 - [ ] QP-5.4 Audit parser bounds, decompression, file roots, HTTP origins/tokens, MCP/CLI scope parity, quotas, cancellation, secret redaction and error surfaces.
 - [ ] QP-5.5 Add dependency update policy, lockfile freshness checks and reviewed exceptions with owner and expiry.
 

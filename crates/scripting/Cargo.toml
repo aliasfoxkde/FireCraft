@@ -12,9 +12,9 @@ description = "FireCraft scripting host: boa_engine embedding, sandbox limits, a
 [dependencies]
 boa_engine = "0.20"
 boa_gc = "0.20"
-doc = { path = "../doc", features = ["serde"] }
-geom = { path = "../geom" }
-engine = { path = "../engine" }
+doc = { version = "0.4.5", path = "../doc", features = ["serde"] }
+geom = { version = "0.4.5", path = "../geom" }
+engine = { version = "0.4.5", path = "../engine" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 # wasm32-unknown-unknown needs getrandom's browser backend; boa pulls
