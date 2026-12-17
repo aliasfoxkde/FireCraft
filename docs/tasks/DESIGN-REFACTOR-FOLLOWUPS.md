@@ -4,10 +4,10 @@ The active visual-consistency phase is defined by [DESIGN_REFACTOR_PLAN.md](../p
 
 ## Editor interaction work
 
-- [ ] Add multi-object resize with a shared transform origin and proportional scaling options.
-- [ ] Make selected objects immediately identifiable in Layers across all visible layers.
+- [x] Add multi-object resize with a shared transform origin and proportional scaling options. Transform handles use the union bounds, and resizing maps every selected object in every selected layer through the same scale; the regression test verifies the gap and positions scale together.
+- [x] Make selected objects immediately identifiable in Layers across all visible layers. The panel now highlights primary and cross-layer selections; the cross-layer selection regression test passes.
 - [ ] Audit Pointer and Subselection behavior, cursor feedback, direct point selection, and point-selection contrast. Current branch adds distinct native cursor images and changes Subselection to switch to the path under the pointer; verify on Windows, Linux, macOS and WASM.
-- [ ] Fix group resize so every child uses one shared transform and preserves relative position without overlap.
+- [x] Fix group resize so every child uses one shared transform and preserves relative position without overlap. Shared selection bounds now drive the same transform across all selected children; the cross-layer regression test covers relative spacing.
 - [ ] Audit object geometry bounds versus visual shape and transform handles, including rotated paths and ellipses.
 - [ ] Research whether `.fw.png` dynamic objects can be exchanged with Fireworks while preserving editable structure; document where fidelity cannot be retained.
 - [ ] Fix the popped-out main tool palette so it can be moved and restored by Reset Workspace Layout.

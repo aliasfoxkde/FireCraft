@@ -2041,6 +2041,62 @@ impl FireCraft {
         self.selected == Some(idx) || self.selected_set.contains(&idx)
     }
 
+    pub fn is_layer_object_selected(&self, layer_idx: usize, object_idx: usize) -> bool {
+        if layer_idx == self.selected_layer {
+            self.is_selected(object_idx)
+        } else {
+            self.selected_extra_layers
+                .contains(&(layer_idx, object_idx))
+        }
+    }
+
+    pub fn selected_object_locations(&self) -> Vec<(usize, usize)> {
+        let mut locations = Vec::new();
+        for &index in &self.selected_set {
+            let location = (self.selected_layer, index);
+            if !locations.contains(&location) {
+                locations.push(location);
+            }
+        }
+        if let Some(index) = self.selected {
+            let location = (self.selected_layer, index);
+            if !locations.contains(&location) {
+                locations.push(location);
+            }
+        }
+        for &location in &self.selected_extra_layers {
+            if !locations.contains(&location) {
+                locations.push(location);
+            }
+        }
+        locations
+    }
+
+    pub fn selected_bounds(&self) -> Option<(Vec2, Vec2)> {
+        let mut bounds: Option<(Vec2, Vec2)> = None;
+        for (layer, index) in self.selected_object_locations() {
+            let Some((lo, hi)) = self
+                .doc()
+                .page()
+                .layers
+                .get(layer)
+                .and_then(|l| l.objects.get(index))
+                .and_then(Obj::bounds)
+            else {
+                continue;
+            };
+            bounds = Some(match bounds {
+                Some((current_lo, current_hi)) => (current_lo.min(lo), current_hi.max(hi)),
+                None => (lo, hi),
+            });
+        }
+        bounds
+    }
+
+    pub fn selected_object_count(&self) -> usize {
+        self.selected_object_locations().len()
+    }
+
     pub fn select_single(&mut self, idx: Option<usize>) {
         self.selected = idx;
         self.selected_set = idx.into_iter().collect();
@@ -2680,7 +2736,36 @@ impl FireCraft {
     }
 
     pub fn set_selected_bounds(&mut self, lo: Vec2, hi: Vec2) {
-        self.with_selected_mut(|obj| obj.set_bounds(lo, hi));
+        let locations = self.selected_object_locations();
+        if locations.len() < 2 {
+            self.with_selected_mut(|obj| obj.set_bounds(lo, hi));
+            return;
+        }
+        let Some((old_lo, old_hi)) = self.selected_bounds() else {
+            return;
+        };
+        let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+        let new_lo = lo.min(hi);
+        let new_hi = lo.max(hi);
+        let new_size = (new_hi - new_lo).max(Vec2::splat(1.0));
+        let page = self.doc_mut().page_mut();
+        for (layer, index) in locations {
+            let Some(obj) = page
+                .layers
+                .get_mut(layer)
+                .and_then(|l| l.objects.get_mut(index))
+            else {
+                continue;
+            };
+            let Some((obj_lo, obj_hi)) = obj.bounds() else {
+                continue;
+            };
+            let mapped_lo = new_lo + ((obj_lo - old_lo) / old_size) * new_size;
+            let mapped_hi = new_lo + ((obj_hi - old_lo) / old_size) * new_size;
+            obj.set_bounds(mapped_lo, mapped_hi);
+        }
+        page.sync_state();
+        self.doc_mut().dirty = true;
     }
 
     pub fn set_selected_corner_radius(&mut self, radius: f32) {
@@ -4009,7 +4094,7 @@ impl FireCraft {
                     return;
                 }
                 if canvas::hit_test_rotate_handle(self, raw_doc_pos)
-                    && let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds())
+                    && let Some((lo, hi)) = self.selected_bounds()
                 {
                     let center = (lo + hi) * 0.5;
                     let start_ang = (raw_doc_pos.y - center.y).atan2(raw_doc_pos.x - center.x);
@@ -4027,7 +4112,7 @@ impl FireCraft {
                     return;
                 }
                 if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
-                    let orig = self.selected_object().and_then(|o| o.bounds());
+                    let orig = self.selected_bounds();
                     self.push_undo("Resize");
                     self.drag = Some(Drag {
                         kind: DragKind::Resize(handle_idx),
@@ -5873,16 +5958,9 @@ impl FireCraft {
                 let delta = target_ang - self.rotate_last_angle;
                 if delta.abs() > 1e-5 {
                     self.rotate_last_angle = target_ang;
-                    let layer = self.selected_layer;
-                    let indices: Vec<usize> = if !self.selected_set.is_empty() {
-                        self.selected_set.clone()
-                    } else if let Some(s) = self.selected {
-                        vec![s]
-                    } else {
-                        vec![]
-                    };
+                    let locations = self.selected_object_locations();
                     let page = self.doc_mut().page_mut();
-                    for &idx in &indices {
+                    for (layer, idx) in locations {
                         if let Some(obj) = page
                             .layers
                             .get_mut(layer)

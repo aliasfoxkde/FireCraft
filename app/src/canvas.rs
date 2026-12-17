@@ -3388,6 +3388,14 @@ fn draw_page(
         }
     }
 
+    if !preview_mode
+        && app.tool != Tool::Select
+        && app.selected_object_count() > 1
+        && let Some((lo, hi)) = app.selected_bounds()
+    {
+        draw_transform_box(painter, app, origin, zoom, lo, hi);
+    }
+
     // View > Edges (Ctrl+H): outline every visible object's bounds.
     if !preview_mode && app.show_edges {
         let edge_stroke = Stroke::new(1.0, app.palette.selection);
@@ -3486,6 +3494,57 @@ pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8], luminance: bool, 
             factor = 1.0 - factor;
         }
         pixel[3] = (pixel[3] as f32 * factor).round().clamp(0.0, 255.0) as u8;
+    }
+}
+
+fn draw_transform_box(
+    painter: &egui::Painter,
+    app: &FireCraft,
+    origin: Vec2,
+    zoom: f32,
+    lo: Vec2,
+    hi: Vec2,
+) {
+    let a = to_screen(origin, zoom, lo);
+    let b = to_screen(origin, zoom, hi);
+    let selection = Rect::from_min_max(a.min(b), a.max(b));
+    let color = app.palette.selection;
+    painter.rect_stroke(
+        selection,
+        0.0,
+        Stroke::new(1.0, color),
+        egui::StrokeKind::Middle,
+    );
+    for handle in selection_handles(selection) {
+        let rect = Rect::from_center_size(handle, Vec2::splat(6.0));
+        painter.rect_filled(rect, 0.0, Color32::WHITE);
+        painter.rect_stroke(rect, 0.0, Stroke::new(1.2, color), egui::StrokeKind::Middle);
+    }
+    let top_mid = pos2(selection.center().x, selection.top());
+    let rotate_knob = pos2(selection.center().x, selection.top() - 22.0);
+    let rotating = app
+        .drag
+        .as_ref()
+        .is_some_and(|drag| drag.kind == DragKind::Rotate);
+    let knob_color = if rotating { app.palette.accent } else { color };
+    painter.line_segment([top_mid, rotate_knob], Stroke::new(1.1, knob_color));
+    painter.circle_filled(rotate_knob, 5.0, Color32::WHITE);
+    painter.circle_stroke(rotate_knob, 5.0, Stroke::new(1.4, knob_color));
+    painter.circle_filled(rotate_knob, 1.6, knob_color);
+    if rotating {
+        let degrees = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
+        let pill = Rect::from_min_size(
+            pos2(rotate_knob.x + 10.0, rotate_knob.y - 9.0),
+            Vec2::new(46.0, 18.0),
+        );
+        painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
+        painter.text(
+            pill.center(),
+            Align2::CENTER_CENTER,
+            format!("{degrees:.1}°"),
+            FontId::proportional(10.0),
+            Color32::WHITE,
+        );
     }
 }
 
@@ -4734,58 +4793,10 @@ fn draw_obj(
             }
         }
         if app.tool != Tool::Select
+            && app.selected_object_count() <= 1
             && let Some((lo, hi)) = obj.bounds()
         {
-            let a = to_screen(origin, zoom, lo);
-            let b = to_screen(origin, zoom, hi);
-            let sel = Rect::from_min_max(a.min(b), a.max(b));
-            painter.rect_stroke(
-                sel,
-                0.0,
-                Stroke::new(1.0, sel_col),
-                egui::StrokeKind::Middle,
-            );
-            for handle in selection_handles(sel) {
-                let h_rect = Rect::from_center_size(handle, Vec2::splat(6.0));
-                painter.rect_filled(h_rect, 0.0, Color32::WHITE);
-                painter.rect_stroke(
-                    h_rect,
-                    0.0,
-                    Stroke::new(1.2, sel_col),
-                    egui::StrokeKind::Middle,
-                );
-            }
-            // Top-center rotation handle (lollipop stem + circular knob)
-            let top_mid = pos2(sel.center().x, sel.top());
-            let rot_knob = pos2(sel.center().x, sel.top() - 22.0);
-            let is_rotating = app
-                .drag
-                .as_ref()
-                .is_some_and(|d| d.kind == DragKind::Rotate);
-            let knob_stroke = if is_rotating {
-                app.palette.accent
-            } else {
-                sel_col
-            };
-            painter.line_segment([top_mid, rot_knob], Stroke::new(1.1, knob_stroke));
-            painter.circle_filled(rot_knob, 5.0, Color32::WHITE);
-            painter.circle_stroke(rot_knob, 5.0, Stroke::new(1.4, knob_stroke));
-            painter.circle_filled(rot_knob, 1.6, knob_stroke);
-            if is_rotating {
-                let deg = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
-                let pill = Rect::from_min_size(
-                    pos2(rot_knob.x + 10.0, rot_knob.y - 9.0),
-                    Vec2::new(46.0, 18.0),
-                );
-                painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
-                painter.text(
-                    pill.center(),
-                    Align2::CENTER_CENTER,
-                    format!("{deg:.1}°"),
-                    FontId::proportional(10.0),
-                    Color32::WHITE,
-                );
-            }
+            draw_transform_box(painter, app, origin, zoom, lo, hi);
         }
         if let Some((_, doc_h)) = auto_handle_for(obj) {
             let sh = to_screen(origin, zoom, doc_h);

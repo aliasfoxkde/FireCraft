@@ -800,8 +800,7 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 });
                                 if open {
                                     for (oi, obj) in layer.objects.iter().enumerate().rev() {
-                                        let is_sel =
-                                            app.selected_layer == li && app.is_selected(oi);
+                                        let is_sel = app.is_layer_object_selected(li, oi);
                                         let mut obj_drag_started = false;
                                         let obj_fill = if is_sel {
                                             p.selection.gamma_multiply(0.26)
