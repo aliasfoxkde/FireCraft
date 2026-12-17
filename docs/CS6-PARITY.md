@@ -309,7 +309,7 @@ own inspector fields, context-menu rows, and status-bar readout.
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
 | Slice / hotspot | slice fields + the URL panel's editor | web verbs | bounds | **implemented** | 20.7 (behaviors) |
 | Group | group fields (no enter-group) | group verbs | bounds | **implemented** | 22.4 |
-| Inside a slice | — | slice verbs | — | **partial** | 20.7 |
+| Inside a slice | — | slice verbs | — | **implemented** | 20.7 |
 
 ---
 
