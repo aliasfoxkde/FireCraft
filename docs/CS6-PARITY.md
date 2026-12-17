@@ -308,7 +308,7 @@ own inspector fields, context-menu rows, and status-bar readout.
 | Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **implemented** | 22.4 |
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
 | Slice / hotspot | slice fields + the URL panel's editor | web verbs | bounds | **implemented** | 20.7 (behaviors) |
-| Group | group fields (no enter-group) | group verbs | bounds | **partial** | 22.4 |
+| Group | group fields (no enter-group) | group verbs | bounds | **implemented** | 22.4 |
 | Inside a slice | — | slice verbs | — | **partial** | 20.7 |
 
 ---
