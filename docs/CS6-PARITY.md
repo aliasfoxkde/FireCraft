@@ -60,7 +60,7 @@ all ten in the same order (`M` (MENUBAR)).
 | Text | 15 | 15 rows, 5 submenus; the Font submenu dispatches `text.setFont` over the renderer's five families (CS6 populates it at runtime from the system inventory) | **implemented (static list)** | `M` (Text), `M` (Text), RT_MENU 128 re-read 2026-11-06 | 22.5 |
 | Commands | 4 | 4 rows; *Manage Saved Commands…* is inert | **partial** | `M` (Commands) | 21.6 |
 | Filters | 10 | 10 rows; 30 filter rows over 6 submenus; *Repeat Filter* re-applies the session's last preset | **implemented** | `M` (Filters), `S/filters_ui.rs` (`FILTER_FAMILIES`) | — |
-| Window | 34 | 34 rows; every row dispatches except the `Extensions` placeholder (the only inert Window row left) | **partial** — the dock *structure* in §C is still not CS6's | `M` (Window) | 22.5, 22.1 |
+| Window | 34 | 34 rows; every row dispatches except the `Extensions` placeholder (the only inert Window row left) | **implemented** — the dock structure in §C now matches CS6 (five stacked tab-groups, bottom Properties dock) | `M` (Window) | 22.5, 22.1 |
 | Help | 6 | 10 rows; Online Help opens the hosted wiki, Keyboard Shortcuts opens the binding table, Feature List/Roadmap/Tutorials open project docs, and Report/Release Notes open the issue templates and changelog | **implemented (FireCraft additions)** | `M` (Help), `S/panels.rs::help_panel`, `S::run_action` | — |
 
 **Inert-row census.** Two of 302 rows render inert, pinned by
