@@ -271,7 +271,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | Gradient on-canvas editing | present (stops + handles) | **implemented** | 19.3 | — |
 | Grid, guides, drag-out guides, snap-to, Edit Grid dialog | present | **implemented** | 19.5, `S/guides_ui.rs` | — |
 | Context menu that changes with the selection class | present (empty / bitmap / path / text / instance / slice / group / multi) | **implemented** | `S/canvas_ui.rs` (22.3) | — |
-| Command palette over the whole registry (Ctrl+P) | present; every registry command is executable from the GUI | **implemented** | `S/palette.rs::run_palette_command`, 19.4 | 21.3 |
+| Command palette over the whole registry (Ctrl+K) | present; searchable palette with catalog commands, panel opens, workspace actions, object selection, text replace, filters, and widget insertion | **implemented** | `app/src/dialogs/commands.rs::command_palette_dialog` | 21.3 |
 | **In-canvas text editing** (type on canvas, caret, double-click to edit) | double-click a text object to edit it in place: an egui `TextEdit` overlay on the text frame, commit on Enter/defocus, cancel on Esc, focus routing that keeps the canvas from stealing the caret (**20.1, landed 2026-11-06**) | **implemented** | `S/mod.rs::begin_text_edit`, `S/mod.rs::commit_text_edit`, `S/mod.rs::text_edit_session_buffers_and_commits` | — |
 | Gradient / paint / pixel-selection canvas gestures | present | **implemented** | `E` (`Tool`) | — |
 | Multi-selection and multi-object transforms | present | **implemented** | `S/panels.rs::multi_selection_properties` (align/distribute) | — |
