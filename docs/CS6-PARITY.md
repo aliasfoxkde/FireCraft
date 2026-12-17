@@ -58,7 +58,7 @@ all ten in the same order (`M` (MENUBAR)).
 | Select | 19 | 19 rows; the four marquee modes and the bitmap-selection save/restore submenu dispatch | **implemented** | `M` (Select) | — |
 | Modify | 25 | 25 rows, 11 submenus; Canvas/Animation/Symbol/Pop-up Menu/Mask/Selective JPEG/Transform/Arrange/Align/Combine Paths/Alter Path all present | **partial** | `M` (Modify) | 22.4 |
 | Text | 15 | 15 rows, 5 submenus; the Font submenu dispatches `text.setFont` over the renderer's five families (CS6 populates it at runtime from the system inventory) | **implemented (static list)** | `M` (Text), `M` (Text), RT_MENU 128 re-read 2026-11-06 | 22.5 |
-| Commands | 4 | 4 rows; *Manage Saved Commands…* is inert | **partial** | `M` (Commands) | 21.6 |
+| Commands | 4 | 4 rows; *Manage Saved Commands…* opens the saved-commands dialog (add, delete, duplicate refusal, unknown-name reporting) | **implemented** | `M` (Commands), `app/src/dialogs/commands.rs::saved_commands_dialog` | 21.6 |
 | Filters | 10 | 10 rows; 30 filter rows over 6 submenus; *Repeat Filter* re-applies the session's last preset | **implemented** | `M` (Filters), `S/filters_ui.rs` (`FILTER_FAMILIES`) | — |
 | Window | 34 | 34 rows; every row dispatches except the `Extensions` placeholder (the only inert Window row left) | **implemented** — the dock structure in §C now matches CS6 (five stacked tab-groups, bottom Properties dock) | `M` (Window) | 22.5, 22.1 |
 | Help | 6 | 10 rows; Online Help opens the hosted wiki, Keyboard Shortcuts opens the binding table, Feature List/Roadmap/Tutorials open project docs, and Report/Release Notes open the issue templates and changelog | **implemented (FireCraft additions)** | `M` (Help), `S/panels.rs::help_panel`, `S::run_action` | — |
@@ -209,7 +209,7 @@ dispatches at `S/panels.rs::properties_panel`.
 
 | Selection | CS6 field set | FireCraft | Verdict | Evidence | Ticket |
 |---|---|---|---|---|---|
-| Nothing selected | document-level fields (canvas, page, zoom) | "nothing selected" | **partial** — no document-level fields in the inspector | `S/panels.rs::properties_panel` | 22.4 |
+| Nothing selected | document-level fields (canvas, page, zoom) | document-level fields: Canvas Size, Background Color, Fit Canvas, Export format, Resolution | **implemented** | `app/src/panels/properties.rs::properties_body` (document inspector branch) | 22.4 |
 | Vector path | X/Y/W/H, opacity, blend, visibility, lock, name, fill, stroke, stroke style, effects | X/Y/W/H, opacity, blend, visible, locked, name, fill/stroke + gradient editor, effects list | **implemented** | `S/panels.rs::path_properties`, `S/panels.rs::geometry_fields`, `S/panels.rs::display_controls` | — |
 | Text | the path set **plus** font, size, bold/italic/underline, alignment, text content | all present; characters apply on Enter | **implemented** | `S/panels.rs::text_properties` | 20.1 |
 | Bitmap / image | the path set, minus the fill/stroke the `IMGv` node does not carry; CS6's bitmap-specific tools live in the separate **Image Editing** command panel | name, opacity, blend, visible, locked, a pixel-size readout, and the effects list. X/Y/W/H is a readout: `object.setBounds` refuses images (decision 0019) | **partial** | `S/panels.rs::image_properties`, `R:fw-ui-evidence.md` | 22.4 |
