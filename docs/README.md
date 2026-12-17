@@ -2,7 +2,7 @@
 
 ## Active Core
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
-- [TASKS.md](TASKS.md) — Single live task ledger (atomic waves & open GitHub issues).
+- [TASKS.md](TASKS.md) — Single live task ledger (active waves & open GitHub issues).
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
@@ -27,6 +27,7 @@
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.
 - [planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md) — phased implementation plan with shell-selection and migration gates.
 - [planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — exact-SHA `app/src` audit, large-module analysis, cohesive target boundaries and atomic modularization work packages.
+- [planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md](planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md) — bundled-but-optional image processing and optimization extension; model-free CPU baseline, replaceable providers, restoration, resampling, export optimization, and phased IPX work packages.
 - [tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) — atomic CT and integration INT task ledger.
 - [research/two-tree-reference-project-audit-2026-12-07.md](research/two-tree-reference-project-audit-2026-12-07.md) — VectorCraft, PhotoCraft, OxyBrush and engineering skill audit.
 - [standards/APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md) — reusable API/backend, SDK, CLI, MCP, auth and security contract for current and future apps.
