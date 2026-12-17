@@ -8,6 +8,7 @@ mod canvas;
 mod colors;
 mod commands;
 mod constants;
+mod cursor;
 mod demo;
 mod dialogs;
 mod doc;
@@ -222,6 +223,14 @@ pub fn run_native() {
                     fc.show_welcome = false;
                     fc.tools_zone = crate::app::ToolsDockMode::Floating;
                 }
+                Some("transform") => {
+                    fc.show_welcome = false;
+                    fc.load_demo_showcase();
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(1));
+                }
+                Some("light") => fc.set_theme(theme::ThemeMode::Light),
+                Some("custom") => fc.set_theme(theme::ThemeMode::Custom),
                 Some("file-dialog") => {
                     fc.show_welcome = false;
                     fc.show_file_dialog = true;
@@ -234,7 +243,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }

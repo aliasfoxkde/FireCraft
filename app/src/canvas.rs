@@ -353,6 +353,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             (pointer_pane_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
         let doc_pos: Vec2 = (pointer_pos - pointer_origin.to_pos2()) / zoom;
         app.cursor_doc_pos = Some(doc_pos);
+        ui.ctx().set_cursor_image(None);
 
         let hand_mode_active =
             app.tool == Tool::Hand || middle_down || space_down || app.alt_hand_pan;
@@ -377,10 +378,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.tool,
             Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
         ) && hit_test_gradient_handle(app, doc_pos).is_some())
-            || (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-                && hit_test_rotate_handle(app, doc_pos))
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && hit_test_rotate_handle(app, doc_pos)
+        {
+            ui.ctx()
+                .set_cursor_image(Some(crate::cursor::rotation_image()));
         } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && let Some(h) = hit_test_handle(app, doc_pos)
         {
@@ -390,6 +394,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             || hit_test_slice_behavior_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        } else if matches!(app.tool, Tool::Select | Tool::Subselect) {
+            ui.ctx().set_cursor_image(crate::cursor::image(app.tool));
         } else if matches!(
             app.tool,
             Tool::Path
@@ -4597,10 +4603,7 @@ fn draw_obj(
     }
 
     // Selection highlight:
-    // - In Pointer (`Tool::Select`): CS6 contour-hugging blue outline along the actual shape
-    //   geometry with crisp blue vertex squares (matching Fireworks CS6).
-    // - In Scale / Mirror (`Tool::Scale | Tool::Mirror`): 8-handle transform box + top-center
-    //   rotation handle.
+    // Pointer uses a contour-hugging outline. Scale and Mirror use a transform box.
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
@@ -4719,7 +4722,10 @@ fn draw_obj(
                     }
                 }
             }
-        } else if let Some((lo, hi)) = obj.bounds() {
+        }
+        if app.tool != Tool::Select
+            && let Some((lo, hi)) = obj.bounds()
+        {
             let a = to_screen(origin, zoom, lo);
             let b = to_screen(origin, zoom, hi);
             let sel = Rect::from_min_max(a.min(b), a.max(b));

@@ -1,12 +1,68 @@
 {
-  "version": 2,
   "skills": {
+    "baseline-ui": {
+      "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+      "computedHash": "a7336b9eab7479fb012abc59030fcd9736a31fc6c7cffc0dd9f90b36e34861aa",
+      "installMode": "copy",
+      "skillPath": "skills/baseline-ui/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "component-canvas": {
+      "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+      "computedHash": "295ef184796925b55f9ae72508c614ce3e352468d1d121c43cfbfe7a5c224f7d",
+      "installMode": "copy",
+      "skillPath": "skills/component-canvas/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "create-design-md": {
+      "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+      "computedHash": "2fd65eb377fb0081ae1eb9217856f1dbe5de0f0b5607c6df8f3349708a664ecb",
+      "installMode": "copy",
+      "skillPath": "skills/create-design-md/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "extract-taste": {
+      "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+      "computedHash": "239a6b5347f2bbd9cfb3525e92303f7332b0040d5a5356572a70ce99a6f09338",
+      "installMode": "copy",
+      "skillPath": "skills/extract-taste/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "fixing-accessibility": {
+      "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+      "computedHash": "50fe52aae0661c5aef2d1ed868bbfcda877ce96a6ec16ffa1c8a77dc83ea9695",
+      "installMode": "copy",
+      "skillPath": "skills/fixing-accessibility/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "fixing-motion-performance": {
+      "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+      "computedHash": "f9d9c68f117fdf33701fc8b103bfefda48903aa68bef70e157ae8f455c954daa",
+      "installMode": "copy",
+      "skillPath": "skills/fixing-motion-performance/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
     "improve-codebase-architecture": {
-      "source": "mattpocock/skills",
       "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e",
-      "sourceType": "github",
+      "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "refine-taste": {
+      "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+      "computedHash": "8ca5e81c1623ced32cbd81e5b7704c895044592f54275497cd3d18da2f1806be",
+      "installMode": "copy",
+      "skillPath": "skills/refine-taste/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

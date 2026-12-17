@@ -6,6 +6,10 @@
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
+- [planning/DESIGN_REFACTOR_PLAN.md](planning/DESIGN_REFACTOR_PLAN.md) — Visual consistency and design-system workstream.
+- [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
+- [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
+- [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.
 
 ## External tool and UI references
 - [Tooling Reference Audit](research/tooling-reference-audit/README.md) — source-backed comparison of andrewjp33/firecraft, Zignixx/firepixel and daijro/paint.rs.

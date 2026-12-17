@@ -3891,9 +3891,17 @@ impl FireCraft {
                     return;
                 }
                 if self.tool == Tool::Subselect {
-                    // Only pick a clicked object when nothing is selected yet (or after checking
-                    // handles on the currently selected path).
-                    let _ = self.ensure_selection_at(raw_doc_pos);
+                    // Keep the current path when a point or handle was hit above. Otherwise
+                    // let Subselection switch to the path under the pointer before resolving
+                    // its anchor points.
+                    if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                        if layer != self.selected_layer || !self.is_selected(index) {
+                            self.selected_layer = layer;
+                            self.select_single(Some(index));
+                        }
+                    } else if self.selected_object().is_none() {
+                        let _ = self.ensure_selection_at(raw_doc_pos);
+                    }
                 }
                 if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()

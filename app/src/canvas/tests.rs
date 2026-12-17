@@ -1008,6 +1008,40 @@ fn subselect_marquee_selects_path_anchor_points_without_clearing_path() {
 }
 
 #[test]
+fn subselect_switches_to_the_path_under_the_pointer_and_highlights_its_anchor() {
+    let path = |offset: f32| {
+        Obj::new(
+            Shape::Path {
+                points: vec![
+                    Vec2::new(20.0 + offset, 20.0),
+                    Vec2::new(80.0 + offset, 20.0),
+                    Vec2::new(80.0 + offset, 80.0),
+                    Vec2::new(20.0 + offset, 80.0),
+                ],
+                closed: true,
+                handles: vec![],
+            },
+            Some(Color32::WHITE),
+            None,
+        )
+    };
+    let mut app = app_with_objects(vec![path(0.0), path(90.0)]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Subselect);
+
+    app.on_pointer_down(
+        Vec2::new(110.0, 20.0),
+        Vec2::new(110.0, 20.0),
+        false,
+        false,
+        false,
+    );
+
+    assert_eq!(app.selected, Some(1));
+    assert_eq!(app.selected_path_nodes, vec![0]);
+}
+
+#[test]
 fn pointer_selection_draws_contour_hugging_outline_for_rotated_path() {
     let quad = Obj::new(
         Shape::Path {
