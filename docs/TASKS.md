@@ -26,4 +26,5 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 
 ## Proposed Architecture Program (Draft)
 - [ ] **Two-tree editor consolidation and official integrations** — proposed branch plan only; not yet merged or approved for destructive implementation. See [audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md), [plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md), [atomic tasks](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) and [agent handoff](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md).
-- The plan includes mandatory API/SDK/CLI/MCP parity, explicit opt-in local API, remote OAuth/OIDC authorization and contract tests. Current Wave C task AT-10 remains separately open.
+- [ ] **Image Processing & Optimization extension** — implementation branch `feat/image-processing-extension`; bundled in official releases but user-disableable, with a model-free CPU baseline and replaceable providers. Execute dependency-ordered IPX-00–IPX-08 work packages in the [extension plan](planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md). Implementation has not started; begin with IPX-00 source audit and baselines.
+- The consolidation plan includes mandatory API/SDK/CLI/MCP parity, explicit opt-in local API, remote OAuth/OIDC authorization and contract tests. Current Wave C task AT-10 remains separately open.
