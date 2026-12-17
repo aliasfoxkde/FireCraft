@@ -305,7 +305,7 @@ own inspector fields, context-menu rows, and status-bar readout.
 | Single path | path fields | path verbs | bounds | **implemented** | — |
 | Multiple paths | path fields (first) | multi verbs | bounds + count | **implemented** — align/distribute work; the inspector shows the first object | 22.4 |
 | Text object | text fields | text verbs | bounds | **implemented** | 20.1 |
-| Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **partial** | 22.4 |
+| Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **implemented** | 22.4 |
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
 | Slice / hotspot | slice fields + the URL panel's editor | web verbs | bounds | **implemented** | 20.7 (behaviors) |
 | Group | group fields (no enter-group) | group verbs | bounds | **partial** | 22.4 |
