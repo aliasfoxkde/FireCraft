@@ -3389,11 +3389,11 @@ fn draw_page(
     }
 
     if !preview_mode
-        && app.tool != Tool::Select
+        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && app.selected_object_count() > 1
         && let Some((lo, hi)) = app.selected_bounds()
     {
-        draw_transform_box(painter, app, origin, zoom, lo, hi);
+        draw_transform_box(painter, app, origin, zoom, lo, hi, true);
     }
 
     // View > Edges (Ctrl+H): outline every visible object's bounds.
@@ -3504,17 +3504,20 @@ fn draw_transform_box(
     zoom: f32,
     lo: Vec2,
     hi: Vec2,
+    draw_bounds_outline: bool,
 ) {
     let a = to_screen(origin, zoom, lo);
     let b = to_screen(origin, zoom, hi);
     let selection = Rect::from_min_max(a.min(b), a.max(b));
     let color = app.palette.selection;
-    painter.rect_stroke(
-        selection,
-        0.0,
-        Stroke::new(1.0, color),
-        egui::StrokeKind::Middle,
-    );
+    if draw_bounds_outline {
+        painter.rect_stroke(
+            selection,
+            0.0,
+            Stroke::new(1.0, color),
+            egui::StrokeKind::Middle,
+        );
+    }
     for handle in selection_handles(selection) {
         let rect = Rect::from_center_size(handle, Vec2::splat(6.0));
         painter.rect_filled(rect, 0.0, Color32::WHITE);
@@ -4792,11 +4795,10 @@ fn draw_obj(
                 }
             }
         }
-        if app.tool != Tool::Select
-            && app.selected_object_count() <= 1
+        if app.selected_object_count() <= 1
             && let Some((lo, hi)) = obj.bounds()
         {
-            draw_transform_box(painter, app, origin, zoom, lo, hi);
+            draw_transform_box(painter, app, origin, zoom, lo, hi, app.tool != Tool::Select);
         }
         if let Some((_, doc_h)) = auto_handle_for(obj) {
             let sh = to_screen(origin, zoom, doc_h);

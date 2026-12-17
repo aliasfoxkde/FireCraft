@@ -126,6 +126,61 @@ fn resizing_a_multi_layer_selection_scales_every_object_as_one_region() {
 }
 
 #[test]
+fn dragging_a_cross_layer_selection_moves_every_selected_object() {
+    let mut app = FireCraft::new(None);
+    app.snap_to_grid = false;
+    app.snap_to_guides = false;
+    app.snap_to_canvas_center = false;
+    app.snap_to_objects = false;
+    let rect = |min: Vec2, max: Vec2| {
+        Obj::new(
+            Shape::Path {
+                points: vec![min, Vec2::new(max.x, min.y), max, Vec2::new(min.x, max.y)],
+                closed: true,
+                handles: vec![],
+            },
+            Some(Color32::from_rgb(40, 120, 220)),
+            None,
+        )
+    };
+    let first_layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[first_layer]
+        .objects
+        .push(rect(Vec2::new(10.0, 10.0), Vec2::new(20.0, 20.0)));
+    app.add_layer();
+    let second_layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[second_layer]
+        .objects
+        .push(rect(Vec2::new(30.0, 30.0), Vec2::new(60.0, 60.0)));
+    app.select_all();
+    assert!(app.selected_object_locations().contains(&(first_layer, 0)));
+    assert!(app.selected_object_locations().contains(&(second_layer, 0)));
+
+    app.on_pointer_down(
+        Vec2::new(45.0, 45.0),
+        Vec2::new(45.0, 45.0),
+        false,
+        false,
+        false,
+    );
+    assert_eq!(
+        app.drag.as_ref().map(|drag| drag.kind),
+        Some(DragKind::Move)
+    );
+    app.on_pointer_drag(Vec2::new(55.0, 50.0), false);
+    app.on_pointer_up(Vec2::new(55.0, 50.0), false);
+
+    assert_eq!(
+        app.doc().page().layers[first_layer].objects[0].bounds(),
+        Some((Vec2::new(20.0, 15.0), Vec2::new(30.0, 25.0)))
+    );
+    assert_eq!(
+        app.doc().page().layers[second_layer].objects[0].bounds(),
+        Some((Vec2::new(40.0, 35.0), Vec2::new(70.0, 65.0)))
+    );
+}
+
+#[test]
 fn multi_selection_and_group_ungroup() {
     let mut app = FireCraft::new(None);
     app.insert_auto_shape(AutoShapeKind::RoundedRect);

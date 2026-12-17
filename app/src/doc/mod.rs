@@ -43,6 +43,41 @@ impl PathHandles {
     }
 }
 
+fn cubic_extrema_parameters(
+    p0: Vec2,
+    p1: Vec2,
+    p2: Vec2,
+    p3: Vec2,
+    axis: usize,
+) -> [Option<f32>; 2] {
+    let component = |point: Vec2| if axis == 0 { point.x } else { point.y };
+    let (p0, p1, p2, p3) = (component(p0), component(p1), component(p2), component(p3));
+    let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
+    let b = 2.0 * (p0 - 2.0 * p1 + p2);
+    let c = p1 - p0;
+    if a.abs() <= f32::EPSILON {
+        return if b.abs() <= f32::EPSILON {
+            [None, None]
+        } else {
+            [Some(-c / b), None]
+        };
+    }
+    let discriminant = b * b - 4.0 * a * c;
+    if discriminant < 0.0 {
+        return [None, None];
+    }
+    let root = discriminant.sqrt();
+    [Some((-b - root) / (2.0 * a)), Some((-b + root) / (2.0 * a))]
+}
+
+fn cubic_point(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: f32) -> Vec2 {
+    let one_minus_t = 1.0 - t;
+    p0 * one_minus_t.powi(3)
+        + p1 * (3.0 * one_minus_t.powi(2) * t)
+        + p2 * (3.0 * one_minus_t * t.powi(2))
+        + p3 * t.powi(3)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum FillEdge {
     Hard,
@@ -391,20 +426,48 @@ impl Obj {
                 Some((lo, hi))
             }
             Shape::Path {
-                points, handles, ..
+                points,
+                closed,
+                handles,
             } => {
                 if points.is_empty() {
                     return None;
                 }
                 let mut lo = points[0];
                 let mut hi = points[0];
-                for (index, p) in points.iter().enumerate() {
-                    lo = lo.min(*p);
-                    hi = hi.max(*p);
-                    if let Some(handle) = handles.get(index) {
-                        for control in [*p + handle.incoming, *p + handle.outgoing] {
-                            lo = lo.min(control);
-                            hi = hi.max(control);
+                let segment_count = if *closed {
+                    points.len()
+                } else {
+                    points.len().saturating_sub(1)
+                };
+                for &point in points {
+                    lo = lo.min(point);
+                    hi = hi.max(point);
+                }
+                for index in 0..segment_count {
+                    let next = (index + 1) % points.len();
+                    let start = points[index];
+                    let end = points[next];
+                    let control_start = start
+                        + handles
+                            .get(index)
+                            .map(|handle| handle.outgoing)
+                            .unwrap_or(Vec2::ZERO);
+                    let control_end = end
+                        + handles
+                            .get(next)
+                            .map(|handle| handle.incoming)
+                            .unwrap_or(Vec2::ZERO);
+                    for axis in 0..2 {
+                        for t in
+                            cubic_extrema_parameters(start, control_start, control_end, end, axis)
+                                .into_iter()
+                                .flatten()
+                                .filter(|t| *t > 0.0 && *t < 1.0)
+                        {
+                            let point = cubic_point(start, control_start, control_end, end, t);
+                            lo = lo.min(point);
+                            hi = hi.max(point);
                         }
                     }
                 }

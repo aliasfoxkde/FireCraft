@@ -227,7 +227,9 @@ pub fn run_native() {
                     fc.show_welcome = false;
                     fc.load_demo_showcase();
                     fc.set_tool(crate::app::Tool::Select);
-                    fc.select_single(Some(1));
+                    // Select the multi-point flame path so visual captures verify
+                    // contour selection, bounds handles, and the rotation handle.
+                    fc.select_single(Some(2));
                 }
                 Some("light") => fc.set_theme(theme::ThemeMode::Light),
                 Some("custom") => fc.set_theme(theme::ThemeMode::Custom),

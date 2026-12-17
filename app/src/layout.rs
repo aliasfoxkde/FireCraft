@@ -222,10 +222,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                 .ctx()
                 .data(|d| d.get_temp::<egui::Pos2>(tb_pos_id))
                 .unwrap_or(egui::pos2(90.0, 68.0));
-            let area_resp = egui::Area::new(egui::Id::unique("main_toolbar_floating_area"))
+            egui::Area::new(egui::Id::unique("main_toolbar_floating_area"))
                 .order(egui::Order::Middle)
-                .movable(true)
-                .default_pos(default_pos)
+                .fixed_pos(default_pos)
+                .constrain(true)
                 .show(ui.ctx(), |ui| {
                     egui::Frame::new()
                         .fill(app.palette.panel_alt)
@@ -240,11 +240,6 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
                         .inner_margin(egui::Margin::symmetric(6, 3))
                         .show(ui, |ui| main_toolbar(ui, app, true));
                 });
-            let cur_pos = area_resp.response.rect.min;
-            ui.ctx().data_mut(|d| d.insert_temp(tb_pos_id, cur_pos));
-            if area_resp.response.drag_stopped() && cur_pos.y <= 44.0 {
-                ui.ctx().data_mut(|d| d.insert_temp(tb_float_id, false));
-            }
         } else {
             egui::Panel::top("main_toolbar")
                 .exact_size(32.0)
@@ -1271,6 +1266,11 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
         // Fireworks CS6 left vertical dotted grip bar for tearing off / moving / redocking Main Toolbar
         let (grip_r, grip_resp) =
             ui.allocate_exact_size(Vec2::new(10.0, 22.0), egui::Sense::click_and_drag());
+        #[cfg(test)]
+        {
+            app.main_toolbar_grip_rect = Some(grip_r);
+            app.main_toolbar_grip_drag_seen |= grip_resp.dragged();
+        }
         let gp = ui.painter();
         let dot_col = if grip_resp.hovered() || grip_resp.dragged() {
             p.accent
@@ -1306,6 +1306,33 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
                     );
                 }
             });
+        } else if is_floating && grip_resp.dragged() {
+            let delta = grip_resp.drag_delta();
+            let screen = ui.ctx().content_rect();
+            ui.ctx().data_mut(|data| {
+                let current = data
+                    .get_temp::<egui::Pos2>(tb_pos_id)
+                    .unwrap_or(egui::pos2(90.0, 68.0));
+                let next = current + delta;
+                data.insert_temp(
+                    tb_pos_id,
+                    egui::pos2(
+                        next.x
+                            .clamp(screen.left(), (screen.right() - 24.0).max(screen.left())),
+                        next.y
+                            .clamp(screen.top(), (screen.bottom() - 20.0).max(screen.top())),
+                    ),
+                );
+            });
+        } else if is_floating && grip_resp.drag_stopped() {
+            let pos = ui
+                .ctx()
+                .data(|data| data.get_temp::<egui::Pos2>(tb_pos_id))
+                .unwrap_or(egui::pos2(90.0, 68.0));
+            if pos.y <= 44.0 {
+                ui.ctx()
+                    .data_mut(|data| data.insert_temp(tb_float_id, false));
+            }
         } else if !is_floating
             && grip_resp.dragged()
             && let Some(ptr) = ui.ctx().pointer_latest_pos()
@@ -1784,6 +1811,10 @@ fn tools_top_bar(ui: &mut Ui, app: &mut FireCraft) {
         egui::pos2(collapse_r.right(), bar_r.top()),
         egui::pos2(pop_left.max(collapse_r.right() + 2.0), bar_r.bottom()),
     );
+    #[cfg(test)]
+    {
+        app.tools_drag_grip_rect = Some(grip_r);
+    }
     let grip_resp = ui.interact(
         grip_r,
         ui.make_persistent_id("tools_drag_grip"),

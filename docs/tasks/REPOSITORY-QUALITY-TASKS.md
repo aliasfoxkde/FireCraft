@@ -18,7 +18,7 @@ Status: `[ ]` open, `[~]` in progress, `[x]` complete, `[!]` blocked. `P0` block
 - [x] QP-1.2 Give the compact version selector an explicit `Version v…` accessibility label and base compaction on viewport width; isolated 800px test passed.
 - [x] QP-1.3 Expose searchable shortcut-reference rows to AccessKit; isolated `at10_shortcut_reference_is_searchable_and_closable` passes.
 - [x] QP-1.4 Mark the AT-10 headless viewport focused and retain inline text focus after click release; the isolated text-entry test passes and asserts focus plus persisted input.
-- [x] QP-1.5 Four isolated baseline cases pass; current app run passes 617 library tests, 12 CLI, 5 hygiene, 10 MCP, and doctests. The single ignored benchmark is explicitly isolated and passes (2.57s); it is ignored in aggregate runs because concurrent tests distort frame timing.
+- [x] QP-1.5 Four isolated baseline cases pass; current app run passes 626 library tests, 12 CLI, 5 hygiene, 10 MCP, and doctests. The single ignored benchmark is explicitly isolated and passes (2.57s); it is ignored in aggregate runs because concurrent tests distort frame timing.
 - [x] QP-1.6 App fmt and all-target Clippy (`-D warnings`) pass on the current tree; hygiene, CLI and MCP pass in the current full suite. The ignored benchmark has an isolation reason and an explicit passing run.
 - [!] QP-1.7 Run root workspace `cargo run -p xtask -- ci`, docs checks, GitForge `check --full`, and Aegis; repair pre-existing failures without weakening gates. Docs pass; `xtask ci` stops at its failing Aegis gate. Latest GitForge `check --full` formatting passes, but root workspace Clippy/test stages are refused (exit 75) by the managed host queue policy for this worktree; no policy bypass was attempted.
 
@@ -83,9 +83,9 @@ Status: `[ ]` open, `[~]` in progress, `[x]` complete, `[!]` blocked. `P0` block
 
 ## QP-9 — Product and extension requests (P2)
 
-- [~] QP-9.1 Complete the editor requests in [DESIGN-REFACTOR-FOLLOWUPS.md](DESIGN-REFACTOR-FOLLOWUPS.md), each with an observable spec and regression evidence. Cross-layer Layers highlighting and shared multi-object resizing now pass focused regressions; geometry for rotated objects, pointer/point affordances, editable clipboard, and floating-palette reset remain open.
-- [ ] QP-9.2 Define extension manifest/capabilities, disabled-by-default lifecycle, user consent, revoke, compatibility, offline install, update/rollback and threat model before implementation.
-- [ ] QP-9.3 Stage Intelligence, Terminal, Debugging, Notebook, Markdown/Document Editor, Sculta and Blender Connect as independent capability tasks with standardized listings and screenshots.
+- [~] QP-9.1 Complete the editor requests in [DESIGN-REFACTOR-FOLLOWUPS.md](DESIGN-REFACTOR-FOLLOWUPS.md), each with an observable spec and regression evidence. Cross-layer Layers highlighting, shared multi-object resize/move, pointer transform affordances, cubic path bounds and both floating toolbar move/reset flows now have regressions; cross-platform cursor checks, rotated geometry, editable clipboard and complete feature screenshots remain open.
+- [~] QP-9.2 Define extension manifest/capabilities, disabled-by-default lifecycle, user consent, revoke, compatibility, offline install, update/rollback and threat model before implementation. A phased contract and acceptance plan now lives in [EXTENSION_MARKETPLACE_PLAN.md](../planning/EXTENSION_MARKETPLACE_PLAN.md); only the first opt-in behavior for existing utility entries is implemented.
+- [~] QP-9.3 Stage Intelligence, Terminal, Debugging, Notebook, Markdown/Document Editor, Sculta and Blender Connect as independent capability tasks with standardized listings and screenshots. The plan records current implementation versus required extraction; no unimplemented integration is listed as available.
 - [~] QP-9.4 Revalidate historical Fireworks extension research against current user workflows; do not treat historical downloads/catalogs as current demand evidence. Added historical command/panel and catalog evidence plus recent 2021–2026 Fireworks forum workflow signals in [the extension research](../research/FIREWORKS-EXTENSION-OPPORTUNITIES.md); a current-user ranking/interview remains required before setting product priority.
 
 ## QP-10 — Release and closeout (P1)

@@ -17,12 +17,12 @@ Status below is based on checkpoint `c700293`; it is not a completion claim. The
 | Plan area | Status | Evidence / remaining gap |
 |---|---|---|
 | Worktree, skill installation and compatibility guidance | Complete | Dedicated branch, pinned skill copies and FireCraft-specific guidance exist. |
-| Fresh visual baseline | Partial | Six native captures exist; menus/submenus, dialogs, input states, custom/system themes and WASM/browser mobile evidence are incomplete. |
+| Fresh visual baseline | Partial | Existing captures are supplemented by a current-build Pointer transform capture; menus/submenus, dialogs, input states, custom/system themes and WASM/browser mobile evidence are incomplete. |
 | Taste canvas | Partial | Eleven pieces and current source image exist; measured/estimated values and platform/theme coverage need a documented audit. |
 | `DESIGN.md` and token lint/export | Partial | DTCG export and lint were run. Lint has one intentional-or-unresolved `missing-primary` warning and should be resolved/documented, not ignored. |
-| Shared UI baseline implementation | Not complete | Cursor/point selection and small theme comment fixes exist; menu, tool rail, panels, inspector, dialogs and cross-theme consistency have not had a full evidence-led pass. |
+| Shared UI baseline implementation | In progress | Pointer mode now shows resize/rotation controls at the hit-tested bounds while retaining contour outlines; multi-object transforms, Layers selection, palette drag/reset, and a focused screenshot are covered. Menu, tool rail, panels, inspector, dialogs and cross-theme consistency still need the complete evidence-led pass. |
 | Accessibility and platform compatibility | Not complete | No WCAG/AccessKit matrix, manual screen-reader review or complete native/WASM matrix is recorded. Native bitmap cursors are not honored by the current WASM backend. |
-| Before/after verification | Partial | Captures exist, but no full matching contact sheet, browser evidence, per-change comparison or complete verification receipt exists. |
+| Before/after verification | Partial | A build-matched Pointer transform capture and regression receipt exist for the current fix. No full matching contact sheet, browser evidence, per-change comparison or complete verification receipt exists. |
 
 The broader quality gate and every remaining design task are tracked in [REPOSITORY-QUALITY-TASKS.md](../tasks/REPOSITORY-QUALITY-TASKS.md). Do not mark this design workstream complete until its own deliverables and screenshot requirements pass.
 

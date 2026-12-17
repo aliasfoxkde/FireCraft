@@ -6,16 +6,18 @@ The active visual-consistency phase is defined by [DESIGN_REFACTOR_PLAN.md](../p
 
 - [x] Add multi-object resize with a shared transform origin and proportional scaling options. Transform handles use the union bounds, and resizing maps every selected object in every selected layer through the same scale; the regression test verifies the gap and positions scale together.
 - [x] Make selected objects immediately identifiable in Layers across all visible layers. The panel now highlights primary and cross-layer selections; the cross-layer selection regression test passes.
-- [ ] Audit Pointer and Subselection behavior, cursor feedback, direct point selection, and point-selection contrast. Current branch adds distinct native cursor images and changes Subselection to switch to the path under the pointer; verify on Windows, Linux, macOS and WASM.
+- [~] Audit Pointer and Subselection behavior, cursor feedback, direct point selection, and point-selection contrast. Native Pointer/Subselection cursors use distinct high-contrast fills; path-under-pointer and anchor-selection tests pass. Pointer mode now draws visible resize and rotation handles at the same bounds used by hit testing; a rendering regression failed before the fix and passes. Windows, Linux, macOS and WASM cursor/input verification remains open.
 - [x] Fix group resize so every child uses one shared transform and preserves relative position without overlap. Shared selection bounds now drive the same transform across all selected children; the cross-layer regression test covers relative spacing.
-- [ ] Audit object geometry bounds versus visual shape and transform handles, including rotated paths and ellipses.
+- [~] Audit object geometry bounds versus visual shape and transform handles, including rotated paths and ellipses. Pointer selection outlines follow path, polygon, ellipse, line and rectangle contours; resize/rotation controls use the matching transform bounds. Path bounds now use cubic extrema rather than control-point hulls, covered by a regression test. Current build-matched visual capture is recorded in the quality-program evidence. Rotated paths, ellipses and other supported object types still need a complete geometry review.
 - [ ] Research whether `.fw.png` dynamic objects can be exchanged with Fireworks while preserving editable structure; document where fidelity cannot be retained.
-- [ ] Fix the popped-out main tool palette so it can be moved and restored by Reset Workspace Layout.
+- [x] Fix the popped-out main tool palette so it can be moved and restored by Reset Workspace Layout. A headless UI regression drags from the actual header grip and checks the pointer delta; Reset Workspace Layout now restores the left dock and default position, with a focused reset regression.
+- [x] Fix the floating main toolbar drag and reset behavior. Dragging from its grip now moves the toolbar, and Expanded Mode restores the default position and clears floating state; focused regressions cover both behaviors.
+- [x] Move cross-layer multi-selection as one group. Pointer drag now applies the same movement and snapping to every selected object; a regression checks their relative spacing.
 
 ## Optional extension marketplace
 
-- [ ] Design a central extension manager and a Welcome-screen entry point. All bundled extensions stay disabled until enabled by the user.
-- [ ] Standardize each listing: name, concise description, platform/compatibility, data and permission summary, screenshots/examples, version, enable/disable, and reset behavior.
+- [~] Design a central extension manager and a Welcome-screen entry point. The existing manager's six utility entries default to disabled, disabled actions are blocked, and Welcome opens the manager. Lifecycle, manifest and capability work remains open; see the [phased marketplace plan](../planning/EXTENSION_MARKETPLACE_PLAN.md).
+- [~] Standardize each listing: name, concise description, platform/compatibility, data and permission summary, screenshots/examples, version, enable/disable, and reset behavior. Current cards have a clearer description hierarchy, but compatibility, permissions, screenshots and persisted lifecycle are not implemented.
 - [ ] Intelligence: BYOK AI and advanced features.
 - [ ] Terminal: DOM, JavaScript and CLI control, with explicit capabilities for sensitive operations.
 - [ ] Debugging: diagnostics, verbose logging and change tracking with redaction.

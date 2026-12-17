@@ -668,6 +668,12 @@ pub struct FireCraft {
     pub bottom_height: f32,
     #[cfg(test)]
     pub properties_collapse_rect: Option<egui::Rect>,
+    #[cfg(test)]
+    pub tools_drag_grip_rect: Option<egui::Rect>,
+    #[cfg(test)]
+    pub main_toolbar_grip_rect: Option<egui::Rect>,
+    #[cfg(test)]
+    pub main_toolbar_grip_drag_seen: bool,
     pub full_screen_canvas: bool,
     pub window_fullscreen: bool,
     pub panel_groups: Vec<PanelGroup>,
@@ -1022,6 +1028,12 @@ impl FireCraft {
             bottom_height: 104.0,
             #[cfg(test)]
             properties_collapse_rect: None,
+            #[cfg(test)]
+            tools_drag_grip_rect: None,
+            #[cfg(test)]
+            main_toolbar_grip_rect: None,
+            #[cfg(test)]
+            main_toolbar_grip_drag_seen: false,
             full_screen_canvas: false,
             window_fullscreen: false,
             // Expanded Mode is the default workspace: one right dock with five
@@ -1480,10 +1492,18 @@ impl FireCraft {
         self.workspace_preset = preset;
         match preset {
             "Expanded Mode" => {
+                let toolbar_floating = egui::Id::unique("main_toolbar_floating");
+                let toolbar_position = egui::Id::unique("main_toolbar_floating_pos");
+                self.ctx.data_mut(|data| {
+                    data.insert_temp(toolbar_floating, false);
+                    data.insert_temp(toolbar_position, egui::pos2(90.0, 68.0));
+                });
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
                 self.tools_collapsed = false;
+                self.tools_zone = ToolsDockMode::Left;
+                self.tools_floating_pos = egui::pos2(12.0, 96.0);
                 self.show_right_dock = true;
                 self.right_dock_collapsed = false;
                 self.right_dock_zone = ToolsDockMode::Right;
@@ -5558,6 +5578,7 @@ impl FireCraft {
             self.status = "Gradient direction updated".to_string();
             return;
         }
+        let selected_locations = self.selected_object_locations();
         let Some(drag) = self.drag.as_mut() else {
             return;
         };
@@ -5816,42 +5837,42 @@ impl FireCraft {
             DragKind::Move => {
                 let delta = doc_pos - drag.current;
                 drag.current = doc_pos;
-                let mut indices = self.selected_set.clone();
-                if let Some(s) = self.selected
-                    && !indices.contains(&s)
+                let locations = selected_locations;
                 {
-                    indices.push(s);
-                }
-                let layer = self.selected_layer;
-                let page = self.sessions[self.active_session].doc.page_mut();
-                for &idx in &indices {
-                    if let Some(obj) = page
-                        .layers
-                        .get_mut(layer)
-                        .and_then(|l| l.objects.get_mut(idx))
-                    {
-                        obj.translate(delta);
-                    }
-                }
-                page.sync_state();
-                self.smart_guides_lines.clear();
-                if self.snap_to_guides || self.snap_to_objects {
-                    let mut lo = Vec2::splat(f32::INFINITY);
-                    let mut hi = Vec2::splat(f32::NEG_INFINITY);
-                    if let Some(l) = self.sessions[self.active_session]
-                        .doc
-                        .page()
-                        .layers
-                        .get(layer)
-                    {
-                        for &idx in &indices {
-                            if let Some((a, b)) = l.objects.get(idx).and_then(|o| o.bounds()) {
-                                lo = lo.min(a);
-                                hi = hi.max(b);
-                            }
+                    let page = self.sessions[self.active_session].doc.page_mut();
+                    for &(layer, index) in &locations {
+                        if let Some(obj) = page
+                            .layers
+                            .get_mut(layer)
+                            .and_then(|l| l.objects.get_mut(index))
+                        {
+                            obj.translate(delta);
                         }
                     }
-                    if lo.x.is_finite() && hi.x.is_finite() {
+                    page.sync_state();
+                }
+                self.smart_guides_lines.clear();
+                if self.snap_to_guides || self.snap_to_objects {
+                    let selected_bounds: Option<(Vec2, Vec2)> = {
+                        let page = self.sessions[self.active_session].doc.page();
+                        locations
+                            .iter()
+                            .filter_map(|&(layer, index)| {
+                                page.layers
+                                    .get(layer)
+                                    .and_then(|l| l.objects.get(index))
+                                    .and_then(Obj::bounds)
+                            })
+                            .fold(None, |bounds, (lo, hi)| {
+                                Some(match bounds {
+                                    Some((current_lo, current_hi)) => {
+                                        (current_lo.min(lo), current_hi.max(hi))
+                                    }
+                                    None => (lo, hi),
+                                })
+                            })
+                    };
+                    if let Some((lo, hi)) = selected_bounds {
                         let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
                             .clamp(5.0, 16.0);
                         let page_ref = self.sessions[self.active_session].doc.page();
@@ -5869,7 +5890,7 @@ impl FireCraft {
                                     continue;
                                 }
                                 for (oi, other) in l.objects.iter().enumerate() {
-                                    if (li == layer && indices.contains(&oi)) || !other.visible {
+                                    if locations.contains(&(li, oi)) || !other.visible {
                                         continue;
                                     }
                                     if let Some((oa, ob)) = other.bounds() {
@@ -5923,11 +5944,11 @@ impl FireCraft {
                         if snap_delta != Vec2::ZERO {
                             drag.current += snap_delta;
                             let page = self.doc_mut().page_mut();
-                            for &idx in &indices {
+                            for &(layer, index) in &locations {
                                 if let Some(obj) = page
                                     .layers
                                     .get_mut(layer)
-                                    .and_then(|l| l.objects.get_mut(idx))
+                                    .and_then(|l| l.objects.get_mut(index))
                                 {
                                     obj.translate(snap_delta);
                                 }
