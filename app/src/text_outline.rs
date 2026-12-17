@@ -96,9 +96,9 @@ pub fn text_to_outline_group(obj: &Obj, font_bytes: &[u8]) -> Option<Shape> {
     let units = font.units_per_em().max(1) as f32;
     let scale = *size / units;
     let fill = obj.fill;
-    let charmap = font.charmap();
-    let metrics = font.glyph_metrics();
     let scaler = ScalerFont::unhinted(font, None);
+    let charmap = scaler.font().charmap();
+    let metrics = scaler.font().glyph_metrics();
     let mut children = Vec::new();
     let mut pen = Vec2::ZERO;
     for ch in text.chars() {

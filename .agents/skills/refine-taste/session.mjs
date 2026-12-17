@@ -5,7 +5,8 @@
 //   node session.mjs reply <taste-dir>/<slug> <text>   answer on the page (a question, not a version)
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, statSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, statSync, realpathSync, lstatSync } from 'node:fs'
 import { join, resolve, extname, dirname, sep, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,6 +21,15 @@ if (cmd && !existsSync(arg)) {
 }
 const isCanvas = existsSync(join(arg, 'index.html')) || existsSync(join(arg, 'canvas.js'))
 const root = isCanvas ? dirname(arg) : arg // the taste dir
+const rootReal = realpathSync(root)
+const realPathInsideRoot = (path) => {
+  try {
+    const real = realpathSync(path)
+    return real === rootReal || real.startsWith(rootReal + sep) ? real : null
+  } catch {
+    return null
+  }
+}
 
 // published versions = the `versions` list in the viewer; a vN file alone is not published yet
 function state(slug) {
@@ -37,8 +47,22 @@ function state(slug) {
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' }
 // the queue holds the user's comments: kept out of git in any repo
-const queue = (dir) => (mkdirSync(dir, { recursive: true }), writeFileSync(join(dir, '.gitignore'), '*\n'), dir)
-const slugOk = (s) => /^[^/\\]+$/.test(s || '') && s !== '..' && existsSync(join(root, s, 'index.html')) // any folder name, never a path
+const queue = (dir) => {
+  mkdirSync(dir, { recursive: true })
+  const safeDir = realPathInsideRoot(dir)
+  if (!safeDir) throw new Error('feedback directory escapes taste root')
+  const ignore = join(safeDir, '.gitignore')
+  try {
+    if (!lstatSync(ignore).isFile() || !realPathInsideRoot(ignore)) throw new Error('feedback ignore file is not a regular in-root file')
+    const contents = readFileSync(ignore, 'utf8')
+    if (!contents.split(/\r?\n/).includes('*')) writeFileSync(ignore, `${contents}${contents.endsWith('\n') || !contents ? '' : '\n'}*\n`)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    writeFileSync(ignore, '*\n', { flag: 'wx', mode: 0o600 })
+  }
+  return safeDir
+}
+const slugOk = (s) => /^[^/\\]+$/.test(s || '') && s !== '..' && !!realPathInsideRoot(join(root, s, 'index.html')) // any folder name, never a path or symlink outside root
 
 // serve: reuse this dir's server, else start one detached on the first free port from 4848 (a
 // server for another dir keeps its port); prints the URL and exits, so it never blocks the agent
@@ -82,8 +106,13 @@ function listen() {
         let f
         try { f = JSON.parse(body) } catch { return json(400, {}) }
         if (!String(f.text || '').trim()) return json(400, {})
-        const dir = queue(join(root, slug, 'feedback'))
-        writeFileSync(join(dir, `${Date.now()}.json`), JSON.stringify({ slug, file: String(f.file), at: state(slug).count, text: String(f.text) }, null, 2))
+        let dir
+        try {
+          dir = queue(join(root, slug, 'feedback'))
+          writeFileSync(join(dir, `${Date.now()}-${randomUUID()}.json`), JSON.stringify({ slug, file: String(f.file), at: state(slug).count, text: String(f.text) }, null, 2), { flag: 'wx', mode: 0o600 })
+        } catch {
+          return json(403, {})
+        }
         json(200, state(slug))
       })
       return
@@ -96,7 +125,8 @@ function listen() {
     let file = resolve(root, '.' + decodeURIComponent(url.pathname))
     if (file !== root && !file.startsWith(root + sep)) return json(403, {})
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
-    if (!existsSync(file)) return json(404, {})
+    file = realPathInsideRoot(file)
+    if (!file) return json(404, {})
     const type = TYPES[extname(file)] || 'application/octet-stream'
     let data = readFileSync(file)
     if (type === 'text/html') data = String(data).replace(/<\/head>/i, '<script src="/__session.js" defer></script></head>')
@@ -110,14 +140,22 @@ async function wait() {
   const dirs = isCanvas ? [join(arg, 'feedback')] : readdirSync(root).map((s) => join(root, s, 'feedback'))
   for (;;) {
     for (const d of dirs) {
-      if (!existsSync(d)) continue
-      const next = readdirSync(d).filter((f) => /^\d+\.json$/.test(f)).sort()[0]
+      const safeDir = realPathInsideRoot(d)
+      if (!safeDir || !existsSync(safeDir)) continue
+      const next = readdirSync(safeDir).filter((f) => /^[\w-]+\.json$/.test(f)).sort()[0]
       if (!next) continue
       // claimed by renaming it: with two waits running, exactly one gets each feedback
-      const seen = join(d, next.replace('.json', '.seen.json'))
-      try { renameSync(join(d, next), seen) } catch { continue }
+      const source = join(safeDir, next)
+      try {
+        if (!lstatSync(source).isFile() || !realPathInsideRoot(source)) continue
+      } catch { continue }
+      const seen = join(safeDir, next.replace('.json', '.seen.json'))
+      try { renameSync(source, seen) } catch { continue }
       let f
-      try { f = JSON.parse(readFileSync(seen, 'utf8')) } catch { continue }
+      try {
+        if (!lstatSync(seen).isFile() || !realPathInsideRoot(seen)) continue
+        f = JSON.parse(readFileSync(seen, 'utf8'))
+      } catch { continue }
       const s = state(f.slug)
       console.log(`Feedback on ${join(root, f.slug, f.file)} (latest: ${s.latest}, ${s.count} versions)\n\n${f.text}`)
       return
