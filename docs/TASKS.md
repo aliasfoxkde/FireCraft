@@ -1,6 +1,6 @@
 # FireCraft Live Task Ledger
 
-All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md).
+This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md); large workstreams keep their scoped atomic ledgers linked below and from [docs/README.md](README.md).
 
 ## Active Waves
 
@@ -31,3 +31,4 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 ## Design Refactor and User Follow-Ups
 - [ ] **Design language and shared UI consistency** — active work on `work/ui-craft-consistency`; follow [design refactor plan](planning/DESIGN_REFACTOR_PLAN.md).
 - Additional editor interaction and optional extension requests are tracked in [DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md). Historical Fireworks extension patterns and request signals are summarized in [FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md).
+- [ ] **Repository quality program** — work through the phased [quality plan](planning/REPOSITORY_QUALITY_PROGRAM.md) and its [atomic task ledger](tasks/REPOSITORY-QUALITY-TASKS.md). Keep AT-10 and the two-tree/app modularization ledgers as the source of record for their scopes.

@@ -274,6 +274,7 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
     let response = egui::Window::new("Keyboard Shortcuts")
         .open(&mut open)
         .collapsible(false)
+        .default_open(true)
         .resizable(true)
         .movable(true)
         .default_width(560.0)
@@ -363,7 +364,8 @@ pub fn keyboard_shortcuts_dialog(app: &mut FireCraft) {
                                 }
                                 ui.label(RichText::new(cat).small().color(p.text_dim));
                                 ui.label(RichText::new(key).monospace().color(p.selection));
-                                ui.label(RichText::new(desc).color(p.text));
+                                ui.label(RichText::new(desc).color(p.text))
+                                    .accessible_name(desc);
                                 ui.end_row();
                             }
                         });

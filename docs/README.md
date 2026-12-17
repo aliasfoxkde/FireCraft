@@ -2,11 +2,13 @@
 
 ## Active Core
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
-- [TASKS.md](TASKS.md) — Single live task ledger (atomic waves & open GitHub issues).
+- [TASKS.md](TASKS.md) — Repository-wide task index, atomic waves and open GitHub issues; scoped programs link their own ledgers.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
 - [planning/DESIGN_REFACTOR_PLAN.md](planning/DESIGN_REFACTOR_PLAN.md) — Visual consistency and design-system workstream.
+- [planning/REPOSITORY_QUALITY_PROGRAM.md](planning/REPOSITORY_QUALITY_PROGRAM.md) — Audited, phased quality program spanning both trees, coverage, CI/CD, docs, accessibility and release gates.
+- [tasks/REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) — Atomic quality tasks, status and verification requirements.
 - [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
 - [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.

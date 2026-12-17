@@ -10,6 +10,22 @@ Preserve the Fireworks CS6-inspired desktop graphics-editor identity, existing a
 
 The goal is to make the existing application feel like one deliberately designed, professionally finished product instead of a collection of individually implemented UI components.
 
+## Audited status at the initial branch checkpoint
+
+Status below is based on checkpoint `c700293`; it is not a completion claim. The branch now has additional fixes in progress. Track exact outcomes in the [repository quality plan](REPOSITORY_QUALITY_PROGRAM.md) and [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
+
+| Plan area | Status | Evidence / remaining gap |
+|---|---|---|
+| Worktree, skill installation and compatibility guidance | Complete | Dedicated branch, pinned skill copies and FireCraft-specific guidance exist. |
+| Fresh visual baseline | Partial | Six native captures exist; menus/submenus, dialogs, input states, custom/system themes and WASM/browser mobile evidence are incomplete. |
+| Taste canvas | Partial | Eleven pieces and current source image exist; measured/estimated values and platform/theme coverage need a documented audit. |
+| `DESIGN.md` and token lint/export | Partial | DTCG export and lint were run. Lint has one intentional-or-unresolved `missing-primary` warning and should be resolved/documented, not ignored. |
+| Shared UI baseline implementation | Not complete | Cursor/point selection and small theme comment fixes exist; menu, tool rail, panels, inspector, dialogs and cross-theme consistency have not had a full evidence-led pass. |
+| Accessibility and platform compatibility | Not complete | No WCAG/AccessKit matrix, manual screen-reader review or complete native/WASM matrix is recorded. Native bitmap cursors are not honored by the current WASM backend. |
+| Before/after verification | Partial | Captures exist, but no full matching contact sheet, browser evidence, per-change comparison or complete verification receipt exists. |
+
+The broader quality gate and every remaining design task are tracked in [REPOSITORY-QUALITY-TASKS.md](../tasks/REPOSITORY-QUALITY-TASKS.md). Do not mark this design workstream complete until its own deliverables and screenshot requirements pass.
+
 Begin implementation now. Do not wait for future user-created mockups. Future mockups will become additional design references and refinement inputs.
 
 ## Phase 0 — Establish the worktree and install skills
@@ -60,13 +76,13 @@ Use the current application build, not screenshots from an unrelated historical 
 
 Inspect existing assets:
 
-\- `docs/media/screenshots/`
+- `docs/media/screenshots/`
 
-\- `docs/planning/v1-quality-program/evidence/`
+- `docs/planning/v1-quality-program/evidence/`
 
-\- `docs/planning/v1-quality-program/receipts/`
+- `docs/planning/v1-quality-program/receipts/`
 
-\- `docs/img/`
+- `docs/img/`
 
 The AT-10 contact sheets are useful historical references, but their original build SHAs must not be mistaken for current-build verification.
 
@@ -74,33 +90,33 @@ Generate fresh visual evidence from the current branch.
 
 Capture representative states covering:
 
-\- Main workspace and application chrome.
+- Main workspace and application chrome.
 
-\- Top menu bar and open menus.
+- Top menu bar and open menus.
 
-\- Menu submenus and context menus.
+- Menu submenus and context menus.
 
-\- Toolbar and left tool rail.
+- Toolbar and left tool rail.
 
-\- Tool flyouts.
+- Tool flyouts.
 
-\- Right-side dock headers and panels.
+- Right-side dock headers and panels.
 
-\- Bottom properties dock.
+- Bottom properties dock.
 
-\- Input fields, dropdowns, selectors, checkboxes, and numeric controls.
+- Input fields, dropdowns, selectors, checkboxes, and numeric controls.
 
-\- Dialogs and popups.
+- Dialogs and popups.
 
-\- Active, selected, hover, disabled, and focus states.
+- Active, selected, hover, disabled, and focus states.
 
-\- Light theme and dark theme.
+- Light theme and dark theme.
 
-\- System theme.
+- System theme.
 
-\- Custom theme.
+- Custom theme.
 
-\- WASM desktop and mobile-width presentation.
+- WASM desktop and mobile-width presentation.
 
 Use the existing native screenshot harness where appropriate and browser-driven screenshots for WASM.
 
@@ -158,19 +174,19 @@ Use the existing source code and documented design decisions as governing eviden
 
 Inspect:
 
-\- `app/src/theme.rs`
+- `app/src/theme.rs`
 
-\- Shared styling and component helpers.
+- Shared styling and component helpers.
 
-\- Menu and toolbar implementations.
+- Menu and toolbar implementations.
 
-\- Panel headers and dock implementations.
+- Panel headers and dock implementations.
 
-\- Dialog implementations.
+- Dialog implementations.
 
-\- Font and icon usage.
+- Font and icon usage.
 
-\- Dark, light, system, and custom theme behavior.
+- Dark, light, system, and custom theme behavior.
 
 Reconcile the documented brand palette and actual runtime palette.
 
@@ -192,85 +208,85 @@ Begin with the highest-reach shared UI components.
 
 ### A. Application chrome
 
-\- Improve alignment and spacing consistency.
+- Improve alignment and spacing consistency.
 
-\- Unify menu and toolbar geometry.
+- Unify menu and toolbar geometry.
 
-\- Standardize icon sizing and optical alignment.
+- Standardize icon sizing and optical alignment.
 
-\- Review separators, borders, and grouping.
+- Review separators, borders, and grouping.
 
-\- Ensure top-level controls have consistent visual weight.
+- Ensure top-level controls have consistent visual weight.
 
-\- Maintain appropriate density for a professional graphics editor.
+- Maintain appropriate density for a professional graphics editor.
 
 ### B. Tool rail
 
-\- Standardize tool button sizes and alignment.
+- Standardize tool button sizes and alignment.
 
-\- Make selected, hovered, and disabled states consistent.
+- Make selected, hovered, and disabled states consistent.
 
-\- Improve icon stroke and visual balance.
+- Improve icon stroke and visual balance.
 
-\- Review group headings and spacing.
+- Review group headings and spacing.
 
-\- Preserve access to every existing tool.
+- Preserve access to every existing tool.
 
-\- Ensure accessible names and tooltips are meaningful.
+- Ensure accessible names and tooltips are meaningful.
 
 ### C. Panels and docks
 
-\- Standardize panel headers and tab styling.
+- Standardize panel headers and tab styling.
 
-\- Normalize tab padding, heights, borders, and active states.
+- Normalize tab padding, heights, borders, and active states.
 
-\- Unify section heading treatments.
+- Unify section heading treatments.
 
-\- Improve spacing between related controls.
+- Improve spacing between related controls.
 
-\- Ensure panel content does not feel cramped or inconsistently distributed.
+- Ensure panel content does not feel cramped or inconsistently distributed.
 
-\- Preserve scrolling and resizing behavior.
+- Preserve scrolling and resizing behavior.
 
 ### D. Properties and inspector controls
 
-\- Standardize labels, inputs, numeric controls, dropdowns, and checkboxes.
+- Standardize labels, inputs, numeric controls, dropdowns, and checkboxes.
 
-\- Align labels and values consistently.
+- Align labels and values consistently.
 
-\- Use consistent field heights and internal padding.
+- Use consistent field heights and internal padding.
 
-\- Improve disabled and read-only presentation.
+- Improve disabled and read-only presentation.
 
-\- Ensure numeric values remain easy to scan.
+- Ensure numeric values remain easy to scan.
 
 ### E. Menus, popups, and dialogs
 
-\- Unify menu-row geometry.
+- Unify menu-row geometry.
 
-\- Standardize shortcut alignment.
+- Standardize shortcut alignment.
 
-\- Improve submenu positioning and indicators.
+- Improve submenu positioning and indicators.
 
-\- Normalize popup borders and visual hierarchy.
+- Normalize popup borders and visual hierarchy.
 
-\- Align dialog titles, contents, buttons, spacing, and margins.
+- Align dialog titles, contents, buttons, spacing, and margins.
 
-\- Preserve native keyboard navigation and dismissal behavior.
+- Preserve native keyboard navigation and dismissal behavior.
 
 ### F. Visual details
 
-\- Review tooltip timing and appearance.
+- Review tooltip timing and appearance.
 
-\- Review icon stroke consistency.
+- Review icon stroke consistency.
 
-\- Correct optical alignment.
+- Correct optical alignment.
 
-\- Improve muted text readability.
+- Improve muted text readability.
 
-\- Eliminate inconsistent borders and accidental spacing.
+- Eliminate inconsistent borders and accidental spacing.
 
-\- Avoid unnecessary visual clutter.
+- Avoid unnecessary visual clutter.
 
 Use shared styling helpers and established components where appropriate. Do not introduce a competing component system.
 
@@ -280,23 +296,23 @@ Invoke `fixing-accessibility` and `fixing-motion-performance` where relevant.
 
 Explicitly verify:
 
-\- Dark and Light theme presentation.
+- Dark and Light theme presentation.
 
-\- System theme detection on Windows, Linux, macOS, and WASM where supported.
+- System theme detection on Windows, Linux, macOS, and WASM where supported.
 
-\- Custom theme persistence and application.
+- Custom theme persistence and application.
 
-\- Accessible names for icon-only controls.
+- Accessible names for icon-only controls.
 
-\- Keyboard focus visibility.
+- Keyboard focus visibility.
 
-\- Keyboard navigation through menus and dialogs.
+- Keyboard navigation through menus and dialogs.
 
-\- Contrast of secondary and disabled text.
+- Contrast of secondary and disabled text.
 
-\- Consistent state presentation.
+- Consistent state presentation.
 
-\- Reduced-motion behavior where applicable.
+- Reduced-motion behavior where applicable.
 
 The default System Theme must remain available and follow the operating system's preference where supported.
 
@@ -306,43 +322,43 @@ Do not regress existing keyboard shortcuts or accessibility functionality.
 
 Preserve:
 
-\- Fireworks CS6-inspired dense desktop-editor layout.
+- Fireworks CS6-inspired dense desktop-editor layout.
 
-\- Professional, compact controls.
+- Professional, compact controls.
 
-\- Existing tool and panel organization.
+- Existing tool and panel organization.
 
-\- Existing canvas workspace proportions and behavior.
+- Existing canvas workspace proportions and behavior.
 
-\- Crisp surfaces and low-radius geometry.
+- Crisp surfaces and low-radius geometry.
 
-\- Existing brand identity and approved FireCraft marks.
+- Existing brand identity and approved FireCraft marks.
 
-\- Separate semantic treatment for brand amber and selection blue.
+- Separate semantic treatment for brand amber and selection blue.
 
-\- Dark, light, system, and custom themes.
+- Dark, light, system, and custom themes.
 
 Avoid:
 
-\- Generic SaaS dashboard aesthetics.
+- Generic SaaS dashboard aesthetics.
 
-\- Excessive cards and nested containers.
+- Excessive cards and nested containers.
 
-\- Large rounded corners.
+- Large rounded corners.
 
-\- Purple or multicolor gradients.
+- Purple or multicolor gradients.
 
-\- Glassmorphism.
+- Glassmorphism.
 
-\- Gratuitous shadows and glows.
+- Gratuitous shadows and glows.
 
-\- Oversized typography.
+- Oversized typography.
 
-\- Excessive whitespace that compromises editor density.
+- Excessive whitespace that compromises editor density.
 
-\- Decorative animation.
+- Decorative animation.
 
-\- Inconsistent icon libraries or Unicode substitutes for proper icons.
+- Inconsistent icon libraries or Unicode substitutes for proper icons.
 
 Terminal, Notebooks, Markdown/Rich Text editing, and Debugging Console are optional future capabilities. Do not make them part of the baseline workspace or expand their surface during this pass.
 
@@ -374,27 +390,27 @@ Use `improve-ui` for a read-only, evidence-backed audit of a selected surface wh
 
 After each implementation batch:
 
-\- Rebuild the native application.
+- Rebuild the native application.
 
-\- Run relevant application tests.
+- Run relevant application tests.
 
-\- Run formatting and Clippy checks.
+- Run formatting and Clippy checks.
 
-\- Build the WASM application.
+- Build the WASM application.
 
-\- Run browser smoke tests.
+- Run browser smoke tests.
 
-\- Capture fresh screenshots matching the original baseline dimensions.
+- Capture fresh screenshots matching the original baseline dimensions.
 
-\- Compare before/after contact sheets.
+- Compare before/after contact sheets.
 
-\- Inspect both dark and light appearances.
+- Inspect both dark and light appearances.
 
-\- Check that no panels, menus, labels, or controls have become clipped.
+- Check that no panels, menus, labels, or controls have become clipped.
 
-\- Check that icon and text alignment has not regressed.
+- Check that icon and text alignment has not regressed.
 
-\- Verify keyboard interactions and focus states.
+- Verify keyboard interactions and focus states.
 
 Run the repository-prescribed checks without weakening existing CI gates.
 
@@ -438,4 +454,4 @@ Do not claim a visual improvement was verified solely because compilation succee
 
 Do not stop after creating the design canvas or DESIGN.md. Complete an initial implementation wave in this same workstream.
 
-Keep the changes reviewable and do not merge or deploy without approval.
+Keep changes reviewable. Follow current authorization for branch pushes; merge only through the repository's required review and protection gates. A feature branch is not a release/deployment source unless the protected release workflow explicitly accepts it.

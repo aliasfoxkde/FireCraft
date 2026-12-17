@@ -1576,12 +1576,22 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                             .desired_width(260.0)
                             .desired_rows(1);
                         let resp = ui.add(te);
+                        resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Canvas text")
+                        });
                         if just_opened && !resp.has_focus() {
                             // Grab focus the moment the editor opens so typed
                             // text lands immediately, even with the pointer
                             // over the canvas.
                             resp.request_focus();
-                        } else if !resp.has_focus() && !ui.ctx().is_pointer_over_egui() {
+                        } else if !resp.has_focus()
+                            && !egui::Popup::is_any_open(ui.ctx())
+                            && !ui.input(|input| {
+                                input.pointer.hover_pos().is_some_and(|pointer| {
+                                    toolbar_resp.response.rect.expand(10.0).contains(pointer)
+                                })
+                            })
+                        {
                             resp.request_focus();
                         }
                         resp

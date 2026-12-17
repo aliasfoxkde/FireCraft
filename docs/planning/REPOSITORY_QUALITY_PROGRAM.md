@@ -1,0 +1,115 @@
+# FireCraft Repository Quality Program
+
+## Purpose
+
+This program turns the repository-wide quality request into evidence-based, dependency-ordered work. It covers the standalone `app/` product, the separate root Cargo workspace, docs, browser delivery, native releases, and the local GitForge pipeline. It does not authorize retiring either editor tree or bypassing the owner and migration gates in the two-tree consolidation plan.
+
+The active visual language work remains governed by [DESIGN_REFACTOR_PLAN.md](DESIGN_REFACTOR_PLAN.md). Feature behavior already has the source-backed requirements in [AUDIT-AND-ATOMIC-TASKS.md](../AUDIT-AND-ATOMIC-TASKS.md) and AT-10 evidence rules. This program coordinates those sources instead of creating a competing product roadmap.
+
+## Audit checkpoint and honest baseline
+
+The initial branch checkpoint is `c700293` (`feat(ui): establish FireCraft design consistency baseline`), based on `532a98ef8a815b3a09e8c281ad563633ee84f303`. The working branch has since started fixing the baseline failures listed below. Evidence is specific to this checkpoint; rerun gates after any further source change.
+
+| Area | Observed state | Gap / decision |
+|---|---|---|
+| Architecture | Root workspace and standalone `app/` are independent editor implementations with separate locks and release roles. | Keep both owners explicit. Consolidation is gated by the existing audited plan; don't infer ownership from the root architecture overview. |
+| App tests | Initial serialized run: 610 passed, 4 failed, 1 ignored out of 615. Failures: canvas-rotation test chord, compact version selector accessibility/query, shortcut-reference row discoverability, inline-text keyboard focus. | Fix every failure and rerun each case plus the full app suite before raising coverage. The rotation failure is a test/spec mismatch; the other three need UI/harness fixes verified at the interface. |
+| Root tests | Not run in this workstream yet. | Separate root workspace, `xtask`, and browser checks must be measured. |
+| Docs | `python3 scripts/check_docs.py` passed at the design checkpoint (418 Markdown files). | Link health alone is not completeness, accuracy, ownership, or freshness. Audit canonical plans, archived material, command docs and build topology. |
+| Design tokens | `npx @google/design.md lint DESIGN.md`: 0 errors, one `missing-primary` warning; 10 colors, 5 type sizes, 1 radius, 7 spacing tokens. | Keep semantic accent and selection roles; document the deliberate warning or add a primary role only if the source system supports it. |
+| Visual evidence | Native captures exist for workspace, menu, canvas size, floating tools, transform, and light theme. OS cursor is absent from captures; no complete WASM/browser or cross-platform matrix is recorded. | Expand captures and record exact build, viewport, platform, theme, method and known capture limits. |
+| CI and security | GitHub workflows pin third-party actions to full SHAs and `ci.yml` validates pins. A local GitForge remote and CLI are configured. | No branch-scoped GitForge pipeline receipt yet. Audit release/deploy permissions, trigger coverage, cancellation, cache trust, artifacts, and required checks. |
+| Aegis | CLI exists. Managed scan submission rejected this worktree because the admission service only allows canonical repository roots. | Establish an approved way to scan an exact branch commit; never run around admission policy or report an unscanned branch as clean. |
+| Accessibility | App uses egui AccessKit in its headless harness; no current WCAG conformance report was found. | Inventory web-supported criteria, then combine automated and manual testing. WCAG applies to the WASM/web surface, not as a blanket claim about native OS chrome. |
+
+This is an initial evidence snapshot, not a repository-wide pass/fail score. Work items and receipts live in the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
+
+## Quality targets and measurement rules
+
+1. **Tested behavior:** at least 99% of applicable rows in the active feature inventory have a current, named functional test or an approved, explicit blocker. Each test must exercise the production interface or adapter used by the feature. AT-10 still requires build-matched screenshot evidence for visual claims.
+2. **Code coverage:** independently measure line and branch coverage for root workspace production Rust and `app/` production Rust. Work toward at least 99% line coverage for in-scope code. Publish denominators, excluded generated/platform-specific code and uncovered lines; no broad exclusions or inflated denominators. Branch coverage is reported and improved, not silently represented by line coverage.
+3. **Documentation coverage:** 100% of active public workflows, commands, file formats, integration surfaces, build/release paths, security-sensitive settings, and architectural owners must map to a maintained canonical document and a source/test owner. Track that matrix; Markdown link success is a separate gate.
+4. **Accessibility:** target WCAG 2.1 AAA as requested where the web surface can meaningfully conform, while using WCAG 2.2 as the forward-looking audit baseline because W3C recommends the latest version. Record criterion IDs, applicability, automated/manual method, and evidence; don't claim blanket AAA from a contrast script. Preserve keyboard, screen-reader, zoom/reflow, focus, reduced-motion, and non-color cues.
+5. **CI:** every merge candidate gets formatting, strict lints, tests, docs checks, dependency/security checks, WASM compile/smoke, and evidence-required UI tests. Release/deploy jobs require their own protected conditions and exact-source artifact receipts.
+6. **No false-green policy:** baseline failures remain visible until fixed or a verified, scoped reason is recorded. Do not lower thresholds, skip tests, loosen linting, or relabel incomplete behavior to obtain green CI.
+
+## Phased execution
+
+Phases are ordered by dependency. The current task ledger marks individual acceptance checks. A phase closes only when its exit evidence is recorded, not when its code lands.
+
+### Phase 0 — Baseline and governance
+
+Preserve user changes; pin the branch, commit, both repository trees and all tool versions. Maintain starting and ending pushed checkpoints. Verify GitForge and GitHub remote state. Run Aegis through approved admission, record unavailable gates precisely, and never treat a failed admission as a clean scan. Establish a single evidence directory policy: committed receipts for durable evidence, ignored scratch captures for local comparison.
+
+**Exit:** clean, attributable starting checkpoint; tree ownership recorded; approved scan route and exact baseline gate results documented.
+
+### Phase 1 — Remove current red gates
+
+Fix the four app test failures found at `c700293`; rerun the four isolated tests, all app tests (parallel and serial if ordering differs), and Clippy. Then run root formatting, `xtask ci`, GitForge fast/full checks, docs checks, and Aegis. Repair pre-existing defects rather than excluding them. Investigate hangs, ignored tests, warnings and nondeterminism.
+
+**Exit:** app and root baseline gates pass; every remaining ignored test has an owner, reason and activation condition; no untriaged known failure.
+
+### Phase 2 — Repository and documentation audit
+
+Inventory active Markdown, architecture decisions, issue ledgers, workflow references, examples, scripts, manifests, and generated/archived docs. Resolve contradictions across `AGENTS.md`, `docs/TASKS.md`, `docs/README.md`, architecture and release plans. Verify source-backed claims against both trees. Repair malformed Markdown, stale paths, duplicate instructions, unowned plans and unsupported completeness claims. Keep historical audit snapshots immutable where their exact-SHA provenance matters; add a current correction instead of rewriting history.
+
+**Exit:** every active document has an owner, purpose, source links and review trigger; link check and markdownlint pass; the documentation coverage matrix is complete.
+
+### Phase 3 — Coverage instrumentation and test design
+
+Generate separate llvm-cov reports for root workspace and standalone app. Establish line/branch baselines and identify untested production modules. Map the feature inventory to unit, property/fuzz, integration, UI harness, browser E2E and visual screenshot tests. Add meaningful tests at module interfaces, not tests that merely execute lines. Add mutation testing to validate that high-value assertions detect behavior changes. Ratchet coverage by crate/module until the stated line target is reached without broad exclusions.
+
+**Exit:** reproducible reports, exact denominator and exclusion rationale, inventory-to-test matrix, threshold ratchet in CI, and no unowned uncovered high-risk behavior.
+
+### Phase 4 — CI/CD and supply-chain audit
+
+Audit GitHub Actions and local GitForge as one release system: triggers, required checks, toolchain/lockfile reproducibility, least-privilege tokens, pinned actions, untrusted PR paths, cache keys and trust, artifacts/SBOM provenance, concurrency/cancellation, runner labels and timeouts. Run each applicable pipeline locally with GitForge and compare outputs/receipts with Actions. Add matrix coverage for native Linux/Windows/macOS and `wasm32-unknown-unknown`; test deploy workflows from protected refs only. Do not run production deploys from this feature branch.
+
+**Exit:** documented gate map with owners, branch-protection check names, local and GitHub results, security review and a rollback path for each deploy target.
+
+### Phase 5 — Strict Rust, dependency and security quality
+
+Audit workspace and app manifests for consistent `unsafe_code = "forbid"`, panic/unwrap policy, rustdoc warnings, Clippy groups, formatting, MSRV and feature combinations. Run `cargo deny`, `cargo audit`, `cargo machete`, license/source checks and Aegis; classify findings before remediation. Enable stricter lint groups incrementally with narrowly scoped documented exceptions. Check WASM-specific dependency leakage and feature flags. Review parsers, decompression, filesystem scope, HTTP/API auth, CLI/MCP parity, resource quotas, logging redaction and clean-room provenance.
+
+**Exit:** all configured security/dependency/lint checks pass; exceptions are minimal, owned and expiring; no unresolved critical/high finding or unsupported security claim.
+
+### Phase 6 — Web accessibility, responsive UI and visual system
+
+Complete the design plan's missing baseline and before/after evidence. Audit every shared chrome, tool, menu, dock, inspector, form, dialog, popup, selection and focus state in light/dark/system/custom themes and desktop/mobile widths. Use semantic AccessKit labels and keyboard behavior; measure text/non-text contrast and focus visibility; manually check screen-reader flow, zoom/reflow, pointer target sizing, color-only meaning and reduced motion. Use browser automation for WASM and compare screenshots at identical dimensions. Keep the Fireworks editor density and do not broaden this phase into product redesign.
+
+**Exit:** WCAG applicability/criterion matrix reviewed, all applicable critical paths pass automated and manual checks, screenshots match current build receipts, no clipping/keyboard trap, and remaining exceptions have explicit rationale.
+
+### Phase 7 — E2E and platform confidence
+
+Build and exercise native app, CLI, MCP, WebOS host bridge, WASM browser, install packages and import/export paths. Cover open/edit/undo/save/export/reopen, clipboard fallback, malformed inputs, cancellation, auth and permission boundaries, large documents, offline behavior and theme/workspace persistence. Use real browsers/platform runners; simulated adapters are allowed only for isolated unit boundaries and must not be presented as E2E. Add Windows, macOS, Linux, Chromium and mobile viewport receipts where the feature claims support.
+
+**Exit:** required end-to-end suite passes on the supported matrix; each skipped target is a documented external blocker, not a green substitute.
+
+### Phase 8 — Architecture and repository structure
+
+Execute the audited two-tree ownership decision and `APP-SOURCE-MODULARIZATION-PLAN` as their own gated work. Prioritize cohesive responsibilities with observable interfaces and deletion tests; preserve document/session/command ownership, format fidelity and GUI/CLI/MCP parity. Remove duplicate code/docs only after callers and receipts have migrated. Clean generated, stale, orphaned and ignored build material only after provenance and user data are checked. Do not split crates or add framework layers for line-count aesthetics.
+
+**Exit:** each structural change improves locality/leverage, passes layer and interface tests, preserves both release paths until migration gates pass, and leaves no undocumented owner.
+
+### Phase 9 — Product follow-ups and extension architecture
+
+After quality gates stabilize, handle editor requests in the follow-up ledger: multi-select/group transforms, bounds and point affordances, Layers selection feedback, editable Fireworks clipboard exchange, floating toolbar reset. For optional extensions, design capability manifests, disabled-by-default lifecycle, permission/consent/revocation, version/dependency policy, offline bundled packages, screenshots, compatibility and rollback before implementing marketplace UI. Keep Intelligence, Terminal, Debugging, Notebook, Rich Text/Document Editor, Sculta and Blender isolated behind documented operations and least privilege.
+
+**Exit:** each capability has an accepted workflow/spec, security review, test matrix, opt-in boundary and staged implementation tasks; no extension is enabled by default.
+
+### Phase 10 — Release readiness and deploy
+
+Reconcile release board, version, changelog, compatibility, source/tag, SBOM, native packages, WASM bundle, docs and screenshots. Run GitForge full pipeline and GitHub required checks on the exact release commit. Create a release only from a verified protected tag and deploy only after the applicable CI environment and rollback check pass. This feature branch is not a release candidate by itself.
+
+**Exit:** exact-SHA build/release/deploy receipts, clean signed/protected provenance where configured, successful smoke test of deployed URLs and verified rollback instructions.
+
+## Research basis
+
+- GitHub recommends explicit least-privilege workflow permissions and pinning third-party Actions to full commit SHAs: [GitHub Actions security hardening](https://docs.github.com/en/code-security/tutorials/secure-your-organization/protect-against-threats) and [secure use reference](https://docs.github.com/en/actions/reference/security/secure-use).
+- W3C recommends using the latest WCAG version; 2.2 is the current Recommendation and preserves 2.1 criteria while adding criteria: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) and [WCAG overview](https://www.w3.org/WAI/standards-guidelines/wcag/).
+- The upstream [egui CI workflow](https://github.com/emilk/egui/blob/main/.github/workflows/rust.yml) demonstrates separate formatting, lint, rustdoc, feature-configuration and WASM checks. Reuse the verification pattern, not its exact matrix or action pins.
+- Cargo's default test target set includes unit, binary, integration, example build and library doctests; the two FireCraft trees still need separate invocations and reports: [Cargo test target selection](https://doc.rust-lang.org/cargo/commands/cargo-test.html#target-selection).
+
+## Change and release policy
+
+Use small conventional commits, push GitForge before `origin`, and keep this ledger current in each checkpoint. A task is complete only with code/doc diff, relevant test and lint output, and updated task state. Pushes are authorized for this task. Do not merge the branch or create a release from it unless its phase gates and repository release controls allow that operation.
