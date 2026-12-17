@@ -52,11 +52,11 @@ all ten in the same order (`M` (MENUBAR)).
 
 | CS6 menu | CS6 rows | FireCraft | Verdict | Evidence | Ticket |
 |---|---|---|---|---|---|
-| File | 32 | 32 rows, same order; 14 rows dispatch to a documented "not available in this build" report | **partial** | `M` (File) | — |
-| Edit | 25 | 25 rows; Insert submenu carries 11 of CS6's entries | **partial** | `M` (Edit) | — |
+| File | 32 | 32 rows, same order; all rows dispatch (file ops, templates, Bridge, page/state management, export, print) | **implemented** | `M` (File), `app/src/menus.rs::file_menu` | — |
+| Edit | 25 | 25 rows; Insert submenu carries 11 of CS6's entries (Layer, Page, State, Symbol, Slice, Hotspot, Path, Text, Bitmap, Empty Line, Deselect) | **implemented** | `M` (Edit), `app/src/menus.rs::edit_menu` | — |
 | View | 22 | 22 rows; Magnification 6%–6400%, Grid/Guides/Smart Guides submenus all dispatch | **implemented** | `M` (View) | — |
 | Select | 19 | 19 rows; the four marquee modes and the bitmap-selection save/restore submenu dispatch | **implemented** | `M` (Select) | — |
-| Modify | 25 | 25 rows, 11 submenus; Canvas/Animation/Symbol/Pop-up Menu/Mask/Selective JPEG/Transform/Arrange/Align/Combine Paths/Alter Path all present | **partial** | `M` (Modify) | 22.4 |
+| Modify | 25 | 25 rows, 11 submenus; Canvas/Animation/Symbol/Pop-up Menu/Mask/Selective JPEG/Transform/Arrange/Align/Combine Paths/Alter Path all present and dispatch | **implemented** | `M` (Modify), `app/src/menus.rs::modify_menu` | 22.4 |
 | Text | 15 | 15 rows, 5 submenus; the Font submenu dispatches `text.setFont` over the renderer's five families (CS6 populates it at runtime from the system inventory) | **implemented (static list)** | `M` (Text), `M` (Text), RT_MENU 128 re-read 2026-11-06 | 22.5 |
 | Commands | 4 | 4 rows; *Manage Saved Commands…* opens the saved-commands dialog (add, delete, duplicate refusal, unknown-name reporting) | **implemented** | `M` (Commands), `app/src/dialogs/commands.rs::saved_commands_dialog` | 21.6 |
 | Filters | 10 | 10 rows; 30 filter rows over 6 submenus; *Repeat Filter* re-applies the session's last preset | **implemented** | `M` (Filters), `S/filters_ui.rs` (`FILTER_FAMILIES`) | — |
