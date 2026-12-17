@@ -229,7 +229,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | Revert | present | **implemented** | `M` id 35036 | — |
 | Undo / Redo | present | **implemented** | `M` (Edit) | — |
 | Save All / Close All | present | **implemented** | `M` id 35850, `M` id 35789 | — |
-| Open Recent | one inert-ish row that reports the gap | **missing** (documented refusal) | `M` (File ▸ Open Recent) | — |
+| Open Recent | one inert-ish row that reports the gap | **implemented** — submenu lists up to 8 recent files with file names; clicking opens the document | `app/src/menus.rs::file_menu` (Open Recent submenu) | — |
 | Export Wizard | present | **implemented** | `M` id 35181 | — |
 | Batch Process | reports the gap | **missing** (documented refusal) | `M` id 35302 | — |
 | **Multi-document tabs** | open a second document parks the first in a tab strip; Close promotes the last parked tab, dirty documents refuse to close silently, the strip folds away in Full Screen (**20.5, landed on main 2026-11-11 in #107**) | **implemented** | `M` id 57648, `S/mod.rs::activate_tab` | — |
