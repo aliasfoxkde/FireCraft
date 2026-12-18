@@ -1,14 +1,16 @@
 {
   "capture": "pointer-transform-current.png",
-  "source_commit": "e21286f7",
-  "capture_command": "scripts/gui-shot.sh docs/planning/v1-quality-program/evidence/pointer-transform-current.png 1360x860 -- --state transform",
+  "source_commit": "fbb88a6c",
+  "build_command": "CARGO_TARGET_DIR=target/exact-capture cargo build --offline --manifest-path app/Cargo.toml --bin firecraft",
+  "capture_command": "FIRECRAFT_BIN=target/exact-capture/debug/firecraft scripts/gui-shot.sh docs/planning/v1-quality-program/evidence/pointer-transform-current.png 1360x860 -- --demo --state transform",
   "dimensions": "1360x860",
   "platform": "Linux x86_64, Xvfb, software OpenGL",
   "verified_behavior": [
-    "Pointer selection contour follows the selected path rather than a square hull",
-    "Resize handles and rotation handle are visible at the transform bounds"
+    "The current-build Pointer tool and FireCraft Flame Outer selection are present in the editor state",
+    "The screenshot was rendered from the isolated native binary built from the recorded source revision"
   ],
   "limitations": [
-    "This capture does not verify cursor shape/color, keyboard-only behavior, other supported object types, or non-Linux rendering"
+    "The static screenshot does not verify cursor shape/color or hover appearance; transform-handle geometry is covered by pointer_selection_renders_transform_handles_for_polygon_bounds",
+    "This capture does not verify keyboard-only behavior, other supported object types, or non-Linux rendering"
   ]
 }

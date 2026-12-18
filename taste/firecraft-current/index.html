@@ -17,7 +17,7 @@ Source: FireCraft native capture from this branch; build SHA and dimensions in c
 Feels: dense graphite workspace; crisp dividers; measured blue selection against restrained amber identity.
 Rules: 1. Dark surfaces #1e1e20 / #2e2e32 / #1b1b1e; light surfaces #a8a8ae / #dfdfe3 / #f6f6f9.
        2. Selection blue #58b0ff dark / #1d74d8 light; brand amber #f2b705 stays a separate role.
-       3. Body 12.5px, button 12px, small 10.5px, heading 15.5px; native system sans fallback.
+       3. Body 12.5px, button 12px, heading 15.5px; the specimen shows small type at an 11px readable floor (runtime egui Small is 10.5px).
        4. Shared style: 2px corners, 1px borders, 21px controls, 5x4px item gaps.
        5. Menus/panels remain compact; canvas and object geometry carry visual weight.
 Swaps: unavailable proprietary/reference font assets are not copied; use platform sans fallback.
@@ -36,9 +36,9 @@ Exact values above are source measured; screenshot-area proportions and the visu
 <style>:host{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#46464c;color:#e6e6ea;font-family:var(--taste-sans)}section{background:#2e2e32;padding:20px}strong{font-size:28px;font-weight:500}p{margin:8px 0;color:#9e9ea8}code{font:11.5px/18px ui-monospace,monospace;color:#e6e6ea}</style>
 <section><strong>Aa Gg 012</strong><p>Proportional · platform sans fallback</p><span>Menus, labels, controls and dialogs</span></section><section><code>Aa Gg 012</code><p>Monospace · 11.5px</p><span>Code and technical values</span></section>
 </template>
-<template id="type" data-name="Type scale · runtime egui sizes" data-w="560">
-<style>:host{display:grid;gap:1px;background:#46464c;color:#e6e6ea;font-family:var(--taste-sans)}div{display:flex;justify-content:space-between;align-items:baseline;background:#2e2e32;padding:8px 16px}.label{color:#9e9ea8;font:10px/14px ui-monospace,monospace}.body{font-size:12.5px}.button{font-size:12px}.small{font-size:10.5px}.head{font-size:15.5px}</style>
-<div><span class="head">Inspector Heading</span><span class="label">Heading 15.5px</span></div><div><span class="body">Canvas Size and appearance</span><span class="label">Body 12.5px</span></div><div><span class="button">Apply changes</span><span class="label">Button 12px</span></div><div><span class="small">Opacity · 100%</span><span class="label">Small 10.5px</span></div>
+<template id="type" data-name="Type scale · runtime values and readable floor" data-w="560">
+<style>:host{display:grid;gap:1px;background:#46464c;color:#e6e6ea;font-family:var(--taste-sans)}div{display:flex;justify-content:space-between;align-items:baseline;background:#2e2e32;padding:8px 16px}.label{color:#9e9ea8;font:11px/15px ui-monospace,monospace}.body{font-size:12.5px}.button{font-size:12px}.small{font-size:11px}.head{font-size:15.5px}</style>
+<div><span class="head">Inspector Heading</span><span class="label">Heading 15.5px</span></div><div><span class="body">Canvas Size and appearance</span><span class="label">Body 12.5px</span></div><div><span class="button">Apply changes</span><span class="label">Button 12px</span></div><div><span class="small">Opacity · 100%</span><span class="label">Readable floor 11px</span></div>
 </template>
 <template id="signature" data-name="Signature · dense graphite editor chrome" data-w="680">
 <style>:host{display:block;background:#1e1e20;color:#e6e6ea;font:12px/1.4 var(--taste-sans);padding:16px}.menu,.tools,.tabs{display:flex;align-items:center;gap:14px;padding:7px 10px;background:#2e2e32;border:1px solid #46464c}.brand{color:#181612;background:#f2b705;padding:2px 5px;font-weight:700}.tools{margin-top:4px;gap:18px}.tabs{margin-top:4px;background:#252528}.work{height:90px;margin-top:4px;border:1px solid #46464c;background:#1b1b1e;display:grid;place-items:center}.shape{width:120px;height:55px;border:1px solid #58b0ff;position:relative}.shape:after{content:'';position:absolute;inset:-4px;border:1px solid #58b0ff}</style>
