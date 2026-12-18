@@ -31,7 +31,7 @@
 - [planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — exact-SHA `app/src` audit, large-module analysis, cohesive target boundaries and atomic modularization work packages.
 - [tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) — atomic CT and integration INT task ledger.
 - [research/two-tree-reference-project-audit-2026-12-07.md](research/two-tree-reference-project-audit-2026-12-07.md) — VectorCraft, PhotoCraft, OxyBrush and engineering skill audit.
-- [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of ten supplied open-source projects, reference insights and FireCraft task mapping.
+- [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of eleven supplied open-source projects, reference insights and FireCraft task mapping.
 - [standards/APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md) — reusable API/backend, SDK, CLI, MCP, auth and security contract for current and future apps.
 - [history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md) — copy/paste execution contract for the assigned agent.
 - [.agents/skills/README.md](../.agents/skills/README.md) — available architecture, design, review and app-integration skills.

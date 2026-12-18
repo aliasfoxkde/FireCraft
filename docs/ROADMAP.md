@@ -107,6 +107,7 @@ Use other open-source projects as references for independently designed improvem
 - **SVG-Edit** — Powerful SVG editor for the browser ([github.com/SVG-Edit/svgedit](https://github.com/SVG-Edit/svgedit))
 - **GIMP** — Read-only mirror of [gitlab.gnome.org/GNOME/gimp](https://gitlab.gnome.org/GNOME/gimp)
 - **photocraft** — Clean-room photo editor ([github.com/storytold/photocraft](https://github.com/storytold/photocraft))
+- **KookaPictura** — Rust image editor with a spec-led, agent-aware development workflow ([github.com/KookaStudio/KookaPictura](https://github.com/KookaStudio/KookaPictura))
 - **vectorcraft** — Vector graphics engine ([github.com/storytold/vectorcraft](https://github.com/storytold/vectorcraft))
 - **designcraft** — Design tool architecture ([github.com/storytold/designcraft](https://github.com/storytold/designcraft))
 
