@@ -15,7 +15,7 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | VIS-02 | OPEN | Build fail-closed validation for all 99 feature receipts; keep each unverified until functional and visual evidence is reviewed. |
 | EDIT-01 | IN PROGRESS | Combined branch adds shared multi-selection transforms, selection contours/handles, cursor states, layer highlighting and toolbar reset regressions; finish cross-platform geometry and manual evidence review. |
 | INT-01 | OPEN | Specify and test editable Fireworks/FireCraft clipboard behavior, including explicit flattening/loss cases. |
-| EXT-01 | IN PROGRESS | Historical extension research is recorded; define the stable contract, trust model, permissions, lifecycle and Marketplace before implementing optional modules. |
+| EXT-01 | IN PROGRESS | Gather current-workflow demand and define the stable operation/SDK contract, trust model, permissions and local lifecycle; then complete `EM-1T` (`extensions/template/` plus one first-party pilot) before broader extraction or any remote Marketplace decision. See the [phased marketplace plan](planning/EXTENSION_MARKETPLACE_PLAN.md). |
 | INF-01 | IN PROGRESS | Aegis and browser wrapper improvements are integrated; finish exact-SHA GitForge receipts and engine/capability comparison. |
 | MKT-01 | IN PROGRESS | Site styling, links and screenshots are complete locally; pass current-head CI and integrate its verified result. |
 | QUAL-01 | IN PROGRESS | Run package baselines and strict gates; current evidence does not support a 99% coverage claim. Ratchet only after measured baselines. |
