@@ -22,7 +22,7 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 - [x] Foundation for all modernized features
 
 ### 🚧 v0.4.x — Core *(source version: 0.4.5)*
-- [ ] Publish or formally disposition the v0.4.5 tag; its artifact build passed, but the release workflow did not create a draft because tracked v0.4.5 release notes are missing.
+- [x] Publish v0.4.5 from the existing tag after verifying all 11 manifest assets; Linux x86_64 and WebAssembly packages are available.
 - [ ] Audit the CS6 parity matrix feature by feature; there is no verified overall parity percentage.
 - [ ] Validate API, CLI and MCP behavior against the shared integration contract; do not claim SDK parity until a supported SDK and its tests are documented.
 - [ ] Complete the v1 evidence program; all 99 current feature receipts remain unverified.
@@ -129,14 +129,14 @@ Integration with Adobe, ArtCraft, Blender, etc.:
 
 ## Current Status
 
-**Latest published release:** v0.4.4 (published 2026-12-18).
+**Latest published release:** v0.4.5 (published 2026-12-18).
 
-**Source version:** 0.4.5. The `v0.4.5` tag exists, but its release workflow failed before creating a draft; it is not a published release.
+**Source version:** 0.4.5. Release notes and validated assets are tracked at [v0.4.5](releases/v0.4.5.md).
 
 **Status verified:** 2026-12-18. See [the live task ledger](TASKS.md) for current execution and [the repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) for the release/CI evidence.
 
 **Recent Milestones:**
-- v0.4.5 tag: version bump and lockfile corrections; publication is blocked on tracked release notes and a successful draft-creation workflow.
+- v0.4.5: version bump and lockfile corrections; the validated Linux x86_64 and WebAssembly packages are published.
 - v0.4.4: Hill-climb integration, non-destructive filters, inline terminal
 - v0.4.3: Bug fixes, dependency updates, documentation
 

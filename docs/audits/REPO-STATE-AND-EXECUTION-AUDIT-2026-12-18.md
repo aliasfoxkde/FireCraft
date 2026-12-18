@@ -4,21 +4,20 @@
 
 Reviewed the FireCraft checkout at `64f3c8f35da494ea59226afd78710aa071411659` on `fix/panel-ux-improvements`, GitHub releases and pull requests, local and remote refs, worktrees, release workflows, the active task ledger, the design refactor plan, the v1 quality program, and the product roadmap. The checkout was clean before this audit's documentation edits. No application tests were run for this documentation and repository-state audit.
 
-The published release is v0.4.4. Source manifests and `docs/CHANGELOG.md` are already at v0.4.5. Three open pull requests (#279, #280, #281) have unstable check states. Four worktrees exist: the root checkout is PR #280's head; two correspond to #281 and `work/ui-craft-consistency`; the fourth is a detached, dirty marketing refresh with 11 modified tracked files and two untracked files. The marketing refresh has been preserved and inspected without rewriting its pending work.
+The published release is v0.4.5. Source manifests and `docs/CHANGELOG.md` are at v0.4.5. Three open pull requests (#279, #280, #281) still need check triage. Four worktrees exist: the root checkout is PR #280's head; two correspond to #281 and `work/ui-craft-consistency`; the marketing refresh now has a named local branch and contains its preserved site work plus accessibility and release-copy fixes.
 
 ## Findings
 
-### RLS-01 — v0.4.5 is tagged but has no release
+### RLS-01 — v0.4.5 release published and verified
 
-- **Severity/confidence:** P0 for release integrity; high.
-- **Evidence:** `Cargo.toml` and `app/Cargo.toml` say 0.4.5; `docs/CHANGELOG.md` says current version 0.4.5; the latest published GitHub release is v0.4.4. Workflow run [49775276509](https://github.com/aliasfoxkde/FireCraft/actions/runs/49775276509) built the artifacts successfully and passed aggregate validation, then failed at `Create draft release`. The tagged tree has no `docs/releases/v0.4.5.md`. The workflow explicitly requires that tracked file for production tags in `.github/workflows/release.yml`.
-- **Impact:** source version and highest release tag are ahead of the public release; consumers cannot download the tagged version from Releases.
-- **Acceptance:** decide the disposition without moving or reusing the existing tag; produce a tracked, truthful release note; bind published assets to the tag SHA and run; validate the full aggregate; publish only after that evidence is green. If the original workflow artifact is unavailable, rebuild from the same tag under the documented release process.
+- **Severity/confidence:** resolved; verified.
+- **Evidence:** the original workflow run [49775276509](https://github.com/aliasfoxkde/FireCraft/actions/runs/49775276509) built Linux, Windows, macOS and Web artifacts; its 11-file manifest aggregate passed before draft creation failed on the missing in-tag release note. The exact 11-file manifest set was downloaded and validated locally, attached to the existing v0.4.5 tag without moving the tag, downloaded again from the draft and revalidated, then published. The release is [v0.4.5](https://github.com/aliasfoxkde/FireCraft/releases/tag/v0.4.5) and is marked Latest. Windows/macOS outputs were excluded because they are not in the checksum manifest. The exact Web artifact was deployed to Cloudflare review and production; both served `FireCraft 0.4.5` with source SHA `0273c2c2a604bfdf0695eba625c2b52d4d159560`.
+- **Resolved:** tracked release notes are in [`docs/releases/v0.4.5.md`](../releases/v0.4.5.md); the immutable tag was neither moved nor reused.
 
 ### RLS-02 — v0.4.4 release page is now internally consistent
 
 - **Severity/confidence:** resolved; verified.
-- **Evidence:** v0.4.4 is published and marked Latest. Its 11 assets pass `scripts/validate_release_aggregate.sh` and the attached checksums. Three extras absent from the manifest/checksum set (macOS archive, Windows ZIP, MSI) were removed. The GitHub body no longer repeats the version/date heading, and the v0.4.2 Latest badge cleared automatically.
+- **Evidence:** v0.4.4 remains published with 11 assets that pass `scripts/validate_release_aggregate.sh` and the attached checksums; v0.4.5 now supersedes it as Latest. Three extras absent from the v0.4.4 manifest/checksum set (macOS archive, Windows ZIP, MSI) were removed. The GitHub body no longer repeats the version/date heading.
 - **Resolved in this audit:** the tracked [`docs/releases/v0.4.4.md`](../releases/v0.4.4.md) now matches the published body and does not repeat the version/date heading or claim unverified Windows/macOS assets.
 
 ### PR-01 — Three open PRs need check triage before merge or closure
@@ -84,9 +83,9 @@ The published release is v0.4.4. Source manifests and `docs/CHANGELOG.md` are al
 
 ### MKT-01 — The in-progress marketing site has stale release copy and visual accessibility defects
 
-- **Severity/confidence:** P1 for release accuracy and legibility; high.
-- **Evidence:** a full-page browser capture of the dirty detached `firecraft-marketing-refresh` worktree at `site/` shows its dynamic release card fetching the latest release from `FireCraft-CraftAnything-Experiment`, while adjacent static copy still says that stream's latest is v0.3.2. The capture displays v0.3.14, so the two claims conflict. Impeccable's detector reports 19 findings: two low-contrast orange foreground/background pairs; eleven functional labels or text instances below its 11px floor; three cramped section/footer paddings; two probable `overused-font` false positives because Space Grotesk is scoped to headings; and one release-card kicker above its heading. The Cloudflare workflow is configured for a preview branch, not production. The worktree remains detached and contains 11 modified tracked files plus two untracked files.
-- **Acceptance:** preserve and associate the worktree with its intended branch/PR before integration; reconcile release copy with both release streams and date-stamped API data; fix contrast and functional text size; review spacing and kicker findings in the actual layout; confirm preview deployment and asset links; rerun the detector and capture responsive screenshots. Suppress only the narrowly evidenced heading-font false positive if the supported ignore mechanism can be safely applied.
+- **Severity/confidence:** resolved locally; preview review pending integration.
+- **Evidence:** the preserved marketing changes were attached to `fix/marketing-refresh-a11y-copy`. The release feed now uses the official FireCraft repository and v0.4.5, and all 19 initial Impeccable findings were addressed: orange CTA text now uses a high-contrast dark foreground; functional labels are at least 11px; section/footer contents have explicit insets; kickers were removed; and display typography uses the existing DM Sans family. Impeccable detector now reports zero findings across `site/index.html`, `site/extensions.html` and `site/styles.css`. Desktop and 390px full-page browser captures show the published v0.4.5 release card and working links. No findings were suppressed.
+- **Acceptance:** run the site's CI validation, push the named branch, deploy its Cloudflare preview if checks pass, inspect that preview, then integrate the marketing work only through its reviewed PR.
 
 ### QUAL-01 — “99% coverage” is not currently a measured or staged quality target
 
@@ -102,22 +101,20 @@ The documentation link check passed after these edits: `python3 scripts/check_do
 
 ### Phase 0 — Stabilize release and repository state
 
-1. **RLS-01a:** preserve the successful v0.4.5 run's downloadable artifacts and manifest; confirm the failed step text and artifact retention period.
-2. **RLS-01b:** add reviewed `docs/releases/v0.4.5.md` without a duplicate top-level product/version heading; reconcile the notes against the v0.4.5 changelog and exact tag diff.
-3. **RLS-01c:** choose whether policy permits creating the release draft from the already validated run or requires rebuilding; publish only after asset names, hashes, source SHA and release notes agree. Do not move the existing tag.
+1. **RLS-01:** complete. Published the existing v0.4.5 tag with tracked notes and 11 validated assets; deployed the exact WASM artifact to review and production.
 4. **PR-01a:** triage and repair checks on #280 first because it contains the active canvas/panel work; then #281 and #279. Record blocker, owner and next action per failing check.
 5. **BR-01a:** generate a GitHub/GitForge/worktree/PR/tag/release ref inventory. Keep protected refs and unmerged work. Request a ruleset change only as a separately reviewed repository-policy task.
 6. **DOC-02a:** recover the ignored swap to a separate file and reconcile it with its target before deletion.
 
-**Exit:** one release state is unambiguous; no release is published from mismatched bytes; open PRs have explicit dispositions; no potentially useful local work is discarded.
+**Exit:** release state is unambiguous and published bytes match the tag manifest. PR disposition and protected-ref inventory remain open; no potentially useful local work was discarded.
 
 ### Phase 1 — Restore a single, truthful project record
 
-1. Update `docs/releases/v0.4.4.md` to match the published body.
-2. Update `docs/ROADMAP.md` with separate source version and latest published release; remove unsupported parity and platform completion claims.
-3. Expand `docs/TASKS.md` with the active queue below and link this audit; retain AT-01..AT-10 history without calling a feature verified solely because code exists.
-4. Mark old planning documents as historical or superseded after checking for unique tasks and evidence; update `docs/README.md` to identify the authoritative plan for each domain.
-5. Run `python scripts/check_docs.py`; fix links in the touched material and preserve unrelated archive content.
+1. Completed: updated v0.4.4 release notes and added verified v0.4.5 notes.
+2. Completed: separated source version from latest published release and removed unsupported parity/platform claims.
+3. Completed: added the live queue and linked this audit; AT-01..AT-10 history remains distinct from feature verification.
+4. In progress: map overlapping historical plans before marking or moving archive content.
+5. Completed: `python scripts/check_docs.py` passed after documentation edits; preserve unrelated archive content.
 
 **Exit:** a contributor can locate one live task ledger, one product roadmap, one release authority and one evidence authority without reconciling contradictory dates/statuses.
 
@@ -168,7 +165,7 @@ The documentation link check passed after these edits: `python3 scripts/check_do
 2. **INF-01b:** keep one stable browser wrapper contract and capability-based fallback; verify deterministic screenshot dimensions, cursor/state setup and artifact metadata.
 3. **INF-01c:** integrate the scanner/browser result schema with Aegis and GitForge jobs; run the local pipeline against a pinned commit and record each job result.
 4. **CI-01:** review workflows for permissions, action pinning, concurrency, artifact retention, cancellation, required status checks, release/tag permissions, secrets exposure and supply-chain attestations.
-5. **MKT-01:** reconcile release-source copy, correct the verified contrast/text issues and review the detached marketing refresh before preview publication.
+5. **MKT-01:** local fixes and screenshot review are complete; push the named branch, pass CI, and verify its preview before integration.
 
 **Exit:** the same command contracts work on the MiniPC/server and CI; failures point to a specific job and artifact; visual smoke uses a browser capable of the target rendering path.
 

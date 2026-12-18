@@ -6,7 +6,7 @@ The core UI fix specifications are in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOM
 
 | ID | Status | Next action |
 |---|---|---|
-| RLS-01 | OPEN | Resolve the tagged but unpublished v0.4.5 release; add tracked notes and bind release assets to the exact tag SHA. |
+| RLS-01 | RESOLVED | v0.4.5 is published from tag SHA `0273c2c2`; all 11 release assets pass the aggregate checksum and manifest validation. |
 | PR-01 | IN PROGRESS | Triage failing/cancelled checks on #279, #280 and #281; preserve all three until unique work and check state are understood. |
 | BR-01 | IN PROGRESS | Keep protected GitHub release refs; inventory the remaining GitForge refs and worktrees before proposing more deletion. |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; label superseded plans only after mapping unique work. |
@@ -17,7 +17,7 @@ The core UI fix specifications are in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOM
 | INT-01 | OPEN | Specify and test editable Fireworks/FireCraft clipboard behavior, including explicit flattening/loss cases. |
 | EXT-01 | OPEN | Research demand and define the bundled opt-in extension manifest, permissions, lifecycle and Marketplace experience before implementation. |
 | INF-01 | OPEN | Standardize the browser wrapper, Aegis pattern scanning and local GitForge pipeline around reproducible artifacts and exact SHAs. |
-| MKT-01 | OPEN | Review the preserved detached marketing refresh; reconcile release stream copy, fix contrast and undersized functional text, then verify preview screenshots. |
+| MKT-01 | IN PROGRESS | Push `fix/marketing-refresh-a11y-copy`, pass site CI, open its PR and verify the review deployment before integration. |
 | QUAL-01 | OPEN | Establish current coverage/lint/accessibility baselines and ratchet by package and critical workflow rather than claiming 99% prematurely. |
 
 See the dated audit for dependencies, detailed acceptance checks and phase exit criteria.
