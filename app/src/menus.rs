@@ -1928,7 +1928,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
 
             if compact_header {
-                egui::ComboBox::from_id_salt("mobile_version_switcher")
+                let combo_resp = egui::ComboBox::from_id_salt("mobile_version_switcher")
                     .width(66.0)
                     .height(320.0)
                     .selected_text(format!("v{}", env!("CARGO_PKG_VERSION")))
@@ -1961,6 +1961,9 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                             }
                         }
                     });
+                combo_resp.response.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Switch version")
+                });
             }
 
         });
@@ -3207,6 +3210,25 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "Find and Replace", "Ctrl+F") {
         app.show_find_replace = !app.show_find_replace;
+    }
+    let mut preview = app.show_canvas_preview;
+    if nav.check_row(ui, p, &mut preview, "Canvas Preview", "") {
+        app.show_canvas_preview = preview;
+    }
+    if app.show_canvas_preview {
+        for mode in [
+            crate::app::PreviewOverlayMode::Overview,
+            crate::app::PreviewOverlayMode::Reference,
+            crate::app::PreviewOverlayMode::Sketch,
+        ] {
+            if nav.radio_row(ui, p, app.preview_overlay_mode == mode, mode.label(), "") {
+                app.preview_overlay_mode = mode;
+            }
+        }
+        if nav.row(ui, p, true, "Set Reference Image…", "") {
+            app.preview_reference_pending = true;
+            app.begin_file_dialog(FileMode::Import);
+        }
     }
     if nav.row(ui, p, true, "Cascade", "") {
         app.cascade_floating_panels();

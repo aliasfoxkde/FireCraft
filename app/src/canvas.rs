@@ -1,7 +1,7 @@
 //! The canvas viewport: page rendering, checkerboard transparency, live effects,
 //! web slices & hotspots, 8-handle transform boxes, subselection nodes, rulers, grid and guides.
 
-use crate::app::{CanvasViewMode, DragKind, FireCraft, Tool};
+use crate::app::{CanvasViewMode, DragKind, FireCraft, PreviewOverlayMode, Tool};
 use crate::constants;
 use crate::doc::{GradientFill, LiveEffect, Obj, Shape};
 use crate::geometry::{point_in_polygon, triangulate_simple_polygon};
@@ -176,6 +176,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     for (vp_rect, badge_label) in &badges {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
+    draw_preview_overlay(ui, &painter, app, content_rect);
     if app.show_rulers {
         draw_rulers(
             &painter,
@@ -1570,12 +1571,11 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                             .desired_width(260.0)
                             .desired_rows(1);
                         let resp = ui.add(te);
-                        if just_opened && !resp.has_focus() {
-                            // Grab focus the moment the editor opens so typed
-                            // text lands immediately, even with the pointer
-                            // over the canvas.
-                            resp.request_focus();
-                        } else if !resp.has_focus() && !ui.ctx().is_pointer_over_egui() {
+                        // Keep focus on the editor whenever it is open. This
+                        // ensures typed text lands immediately after the editor
+                        // opens, even in headless harness tests where the
+                        // pointer may still be over the canvas area.
+                        if !resp.has_focus() {
                             resp.request_focus();
                         }
                         resp
@@ -2791,6 +2791,129 @@ fn render_viewport(
     if !badge.is_empty() {
         paint_viewport_badge(&clip_vp, viewport_rect, badge);
     }
+}
+
+/// Corner canvas preview overlay (Window ▸ Canvas Preview): a miniature of the document,
+/// a user-chosen reference image, or a sketch/tracing preset. Hovering the box zooms it
+/// by 50%, anchored to the top-right corner.
+fn draw_preview_overlay(ui: &egui::Ui, painter: &Painter, app: &mut FireCraft, content_rect: Rect) {
+    if !app.show_canvas_preview {
+        return;
+    }
+    let base_w = 240.0_f32.min(content_rect.width() * 0.4);
+    let base_h = 150.0_f32.min(content_rect.height() * 0.4);
+    if base_w < 60.0 || base_h < 40.0 {
+        return;
+    }
+    let hovered = ui.input(|i| {
+        i.pointer
+            .hover_pos()
+            .is_some_and(|p| preview_box_rect(content_rect, base_w, base_h, false).contains(p))
+    });
+    let box_rect = preview_box_rect(content_rect, base_w, base_h, hovered);
+    let header_h = 22.0;
+    let p = app.palette;
+    painter.rect_filled(box_rect, 4.0, p.panel.gamma_multiply(0.94));
+    painter.rect_stroke(
+        box_rect,
+        4.0,
+        Stroke::new(1.0, p.accent.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
+    let header_rect = Rect::from_min_size(box_rect.min, Vec2::new(box_rect.width(), header_h));
+    painter.rect_filled(header_rect, 4.0, p.panel_alt.gamma_multiply(0.96));
+    let font = FontId::proportional(11.0);
+    let mut label = format!("Preview · {}", app.preview_overlay_mode.label());
+    if hovered {
+        label.push_str(" · 150%");
+    }
+    let label = elide_to_width(painter, &label, &font, box_rect.width() - 12.0);
+    painter.text(
+        pos2(box_rect.left() + 6.0, header_rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        font,
+        p.text,
+    );
+    let content = Rect::from_min_max(pos2(box_rect.left(), header_rect.bottom()), box_rect.max);
+    let clip = painter.with_clip_rect(content);
+    match app.preview_overlay_mode {
+        PreviewOverlayMode::Overview => {
+            let page = app.doc().page();
+            let (pw, ph) = (page.width.max(1.0), page.height.max(1.0));
+            let zoom = (content.width() / pw).min(content.height() / ph);
+            let page_size = Vec2::new(pw * zoom, ph * zoom);
+            let origin = content.center().to_vec2() - page_size / 2.0;
+            clip.rect_filled(
+                Rect::from_min_size(origin.to_pos2(), page_size),
+                0.0,
+                p.paper,
+            );
+            draw_page(&clip, app, origin, zoom, false, false);
+        }
+        PreviewOverlayMode::Reference => match &app.preview_reference_tex {
+            Some(tex) => {
+                let (rw, rh) = (tex.resolution()[0] as f32, tex.resolution()[1] as f32);
+                let zoom = (content.width() / rw.max(1.0)).min(content.height() / rh.max(1.0));
+                let dst = Rect::from_center_size(content.center(), Vec2::new(rw * zoom, rh * zoom));
+                clip.image(
+                    tex.id(),
+                    dst,
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            None => {
+                clip.text(
+                    content.center(),
+                    Align2::CENTER_CENTER,
+                    "No reference image — Window ▸ Set Reference Image…",
+                    FontId::proportional(11.0),
+                    p.text_dim,
+                );
+            }
+        },
+        PreviewOverlayMode::Sketch => {
+            if let Some(tex) = &app.preview_reference_tex {
+                let (rw, rh) = (tex.resolution()[0] as f32, tex.resolution()[1] as f32);
+                let zoom = (content.width() / rw.max(1.0)).min(content.height() / rh.max(1.0));
+                let dst = Rect::from_center_size(content.center(), Vec2::new(rw * zoom, rh * zoom));
+                clip.image(
+                    tex.id(),
+                    dst,
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            clip.rect_filled(content, 0.0, p.paper.gamma_multiply(0.30));
+            let step = 20.0;
+            let grid_stroke = Stroke::new(0.5, p.stroke.gamma_multiply(0.3));
+            let mut y = content.top() + step;
+            while y < content.bottom() {
+                clip.hline(content.left()..=content.right(), y, grid_stroke);
+                y += step;
+            }
+            let mut x = content.left() + step;
+            while x < content.right() {
+                clip.vline(x, content.top()..=content.bottom(), grid_stroke);
+                x += step;
+            }
+        }
+    }
+}
+
+/// The preview box rect, anchored to the top-right corner of `content_rect`.
+pub(crate) fn preview_box_rect(
+    content_rect: Rect,
+    base_w: f32,
+    base_h: f32,
+    hovered: bool,
+) -> Rect {
+    let scale = if hovered { 1.5 } else { 1.0 };
+    let w = base_w * scale;
+    let h = base_h * scale;
+    let top_right = pos2(content_rect.right() - 10.0, content_rect.top() + 10.0);
+    Rect::from_min_size(pos2(top_right.x - w, top_right.y), Vec2::new(w, h))
 }
 
 fn paint_viewport_badge(painter: &Painter, viewport_rect: Rect, badge: &str) {

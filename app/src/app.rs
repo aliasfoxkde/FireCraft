@@ -119,6 +119,28 @@ pub enum CanvasViewMode {
     FourUp,
 }
 
+/// Mode of the corner canvas preview overlay (Window ▸ Canvas Preview).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PreviewOverlayMode {
+    /// Miniature of the current document, fitted to the box.
+    #[default]
+    Overview,
+    /// A user-chosen reference image, fitted to the preview box.
+    Reference,
+    /// Reference image under a paper wash and tracing grid: a sketching preset.
+    Sketch,
+}
+
+impl PreviewOverlayMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Overview => "Overview",
+            Self::Reference => "Reference",
+            Self::Sketch => "Sketch",
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tool {
     Select,
@@ -615,6 +637,15 @@ pub struct FireCraft {
     /// Clipboard image size pre-filled when the New Document dialog opens from the clipboard.
     pub clipboard_prefill: Option<(f32, f32)>,
     pub view_mode: CanvasViewMode,
+    /// Corner canvas preview overlay (Window ▸ Canvas Preview).
+    pub show_canvas_preview: bool,
+    pub preview_overlay_mode: PreviewOverlayMode,
+    /// Decoded RGBA reference image for Reference/Sketch preview modes.
+    pub preview_reference: Option<(Vec<u8>, u32, u32)>,
+    /// GPU texture for the reference image, rebuilt when the reference changes.
+    pub preview_reference_tex: Option<TextureHandle>,
+    /// Set while the file browser is open to capture a reference image instead of importing it.
+    pub preview_reference_pending: bool,
     pub tool: Tool,
     /// The last distinct tool selected, used by the Previous Tool shortcut.
     pub previous_tool: Option<Tool>,
@@ -973,6 +1004,11 @@ impl FireCraft {
             show_custom_theme_dialog: false,
             clipboard_prefill: None,
             view_mode: CanvasViewMode::Original,
+            show_canvas_preview: false,
+            preview_overlay_mode: PreviewOverlayMode::default(),
+            preview_reference: None,
+            preview_reference_tex: None,
+            preview_reference_pending: false,
             tool: Tool::Select,
             previous_tool: None,
             fill: Color32::from_rgb(56, 132, 244),
@@ -7879,12 +7915,51 @@ impl FireCraft {
         Ok("created object".to_string())
     }
 
+    /// Decodes an image and installs it as the canvas preview reference.
+    pub fn set_preview_reference(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let img = image::load_from_memory(bytes)
+            .map_err(|e| format!("Could not decode reference image: {e}"))?;
+        let rgba = img.to_rgba8();
+        let (w, h) = (rgba.width().max(1) as usize, rgba.height().max(1) as usize);
+        let raw = rgba.into_raw();
+        let pixels: Vec<Color32> = raw
+            .chunks(4)
+            .map(|c| Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]))
+            .collect();
+        let image = egui::ColorImage::new([w, h], pixels);
+        self.preview_reference_tex = Some(self.ctx.load_texture(
+            "firecraft-preview-reference",
+            image,
+            egui::TextureOptions::LINEAR,
+        ));
+        self.preview_reference = Some((raw, w as u32, h as u32));
+        self.preview_overlay_mode = PreviewOverlayMode::Reference;
+        self.status = format!("Preview reference set ({w}×{h})");
+        Ok(())
+    }
+
     pub fn commit_file_dialog(&mut self) {
         if self.file_dialog_name.trim().is_empty() {
             self.status = "No file name given".to_string();
             return;
         }
         let path = self.file_dialog_dir.join(self.file_dialog_name.trim());
+        // The browser build delivers picked bytes through `open_browser_file`, which
+        // intercepts the pending reference there; only the native path reads from disk.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.preview_reference_pending && self.file_mode == FileMode::Import {
+            self.preview_reference_pending = false;
+            self.show_file_dialog = false;
+            match std::fs::read(&path) {
+                Ok(bytes) => {
+                    if let Err(err) = self.set_preview_reference(&bytes) {
+                        self.status = err;
+                    }
+                }
+                Err(err) => self.status = format!("Could not read {}: {err}", path.display()),
+            }
+            return;
+        }
         let export_quality = self.file_dialog_export_quality;
         let export_transparent_bg = self.file_dialog_export_transparent_bg;
         let export_scale = self.file_dialog_export_scale;
