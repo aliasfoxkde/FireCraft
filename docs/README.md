@@ -5,6 +5,7 @@
 - [TASKS.md](TASKS.md) — Single live execution ledger and issue-tracker snapshot.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, visual-evidence and execution-plan audit.
+- [planning/PRODUCT_ROADMAP.md](planning/PRODUCT_ROADMAP.md) — Phased product direction, discoverability work and extension API/library design.
 - [planning/DESIGN_REFACTOR_PLAN.md](planning/DESIGN_REFACTOR_PLAN.md) — Active UI design-language and shared-component workstream.
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
