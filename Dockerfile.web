@@ -8,6 +8,7 @@ RUN rustup target add wasm32-unknown-unknown \
 WORKDIR /build
 COPY web/ web/
 COPY crates/ crates/
+COPY assets/ assets/
 COPY Cargo.toml Cargo.lock ./
 COPY xtask/ xtask/
 

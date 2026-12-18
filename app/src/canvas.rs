@@ -2340,9 +2340,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 });
-                if multi_sel
-                    && ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z")
-                {
+                if multi_sel && ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
                     app.flatten_selected_to_bitmap();
                     close_menu = true;
                 }
