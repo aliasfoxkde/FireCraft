@@ -67,8 +67,8 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          (0..141663582), the run of SVG path control coordinates in the brand \
          mark's bezier paths and in the brand study illustration's control \
          points, and the GitHub release, asset, run and check identifiers \
-         quoted in the release receipts; this repository holds no tax \
-         identifiers.",
+         quoted in the release receipts, and the CSS color `#161922` next to \
+         its `100%` gradient stop; this repository holds no tax identifiers.",
     ),
     (
         "bank-routing-number",
@@ -432,9 +432,7 @@ fn drop_baseline_findings(findings: Vec<Finding>) -> Vec<Finding> {
     let baseline = normalize_path(BASELINE);
     findings
         .into_iter()
-        .filter(|finding| {
-            finding.file != baseline && finding.file != format!("./{baseline}")
-        })
+        .filter(|finding| finding.file != baseline && finding.file != format!("./{baseline}"))
         .collect()
 }
 

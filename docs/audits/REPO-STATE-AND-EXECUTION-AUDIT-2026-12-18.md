@@ -6,6 +6,16 @@ Reviewed the FireCraft checkout at `64f3c8f35da494ea59226afd78710aa071411659` on
 
 The published release is v0.4.5. Source manifests and `docs/CHANGELOG.md` are at v0.4.5. Three open pull requests (#279, #280, #281) still need check triage. Four worktrees exist: the root checkout is PR #280's head; two correspond to #281 and `work/ui-craft-consistency`; the marketing refresh now has a named local branch and contains its preserved site work plus accessibility and release-copy fixes.
 
+## Follow-up execution update — 2026-12-18
+
+The initial audit has now driven implementation work on `fix/panel-ux-improvements`; the ledger above remains the source of outstanding work. This section records only verified results from this follow-up, not completion of the larger quality program.
+
+- Corrected both container build contexts to include the repository icon assets; the desktop context also includes `web/`, which the image build requires. Applied Rust formatting to the panel change and the Aegis gate fix.
+- Fixed the marketing and documentation links to point at the deployed web app, corrected stale roadmap links and release availability copy, and added regression coverage for the current site URLs. `node --test tests/site-release-loader.test.mjs` passes (6/6); `python3 scripts/check_docs.py` passes (414 files); `actionlint` and `scripts/validate_workflow_pins.py` pass (68 action references); the Impeccable scan reports zero findings after two evidence-backed, file-scoped false-positive suppressions. Desktop and mobile browser checks completed without console errors.
+- Updated the Aegis gate to filter Git-ignored scratch paths and the self-referential baseline, imported from the open nightly PR. The exact local command `cargo run --locked --package xtask -- aegis` passes under `host-build-lease`; the baseline dropped the obsolete keys and no new false-positive entry remains.
+- `gitforge` is not authenticated in this environment (`pipeline --list` returns 401 and `auth --status` reports no token). Pushes to its Git remote succeed, but pipeline receipts cannot yet be queried. GitHub Actions for the latest branch head are still the authoritative pending checks.
+- PRs #279, #280 and #281 remain open, and PR #282 overlaps site work. No PR has been merged or closed in this follow-up. The broad application audit remains incomplete: AT-10 screenshot receipts, editor selection/transform defects, interoperability behavior, extension architecture, recovered swap review, coverage ratchets, and 99-feature evidence are still open.
+
 ## Findings
 
 ### RLS-01 — v0.4.5 release published and verified

@@ -7,17 +7,17 @@ The core UI fix specifications are in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOM
 | ID | Status | Next action |
 |---|---|---|
 | RLS-01 | RESOLVED | v0.4.5 is published from tag SHA `0273c2c2`; all 11 release assets pass the aggregate checksum and manifest validation. |
-| PR-01 | IN PROGRESS | Triage failing/cancelled checks on #279, #280 and #281; preserve all three until unique work and check state are understood. |
+| PR-01 | IN PROGRESS | Repair and verify current checks on #280; inspect #279, #281 and overlapping #282, then integrate or close only after preserving unique work. |
 | BR-01 | IN PROGRESS | Keep protected GitHub release refs; inventory the remaining GitForge refs and worktrees before proposing more deletion. |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; label superseded plans only after mapping unique work. |
 | DOC-02 | OPEN | Recover and review the ignored 2026-12-17 Vim swap before deleting it. |
-| VIS-01 | OPEN | Capture a build-matched visual baseline, extract the design language, create `taste/firecraft-current/` and `DESIGN.md`. |
+| VIS-01 | IN PROGRESS | Reconcile the marketing-site design scan and screenshots; the application taste canvas, token audit and build-matched editor baseline remain. |
 | VIS-02 | OPEN | Build fail-closed validation for all 99 feature receipts; keep every feature unverified until functional and visual evidence is reviewed. |
 | EDIT-01 | OPEN | Reproduce and fix selection bounds, multi-object transforms, Pointer/Subselect/node states, selected-layer highlighting and toolbar reset/pop-out. |
 | INT-01 | OPEN | Specify and test editable Fireworks/FireCraft clipboard behavior, including explicit flattening/loss cases. |
 | EXT-01 | OPEN | Research demand and define the bundled opt-in extension manifest, permissions, lifecycle and Marketplace experience before implementation. |
-| INF-01 | OPEN | Standardize the browser wrapper, Aegis pattern scanning and local GitForge pipeline around reproducible artifacts and exact SHAs. |
-| MKT-01 | IN PROGRESS | Push `fix/marketing-refresh-a11y-copy`, pass site CI, open its PR and verify the review deployment before integration. |
+| INF-01 | IN PROGRESS | Aegis now filters Git-ignored paths and its baseline; workflow pin checks pass. Verify GitForge pipeline execution and document auth/receipt limitations. |
+| MKT-01 | IN PROGRESS | Site styling, links, responsive screenshots and local checks are complete on the active feature branch; reconcile overlapping PR #282 and pass current-head CI before integration. |
 | QUAL-01 | OPEN | Establish current coverage/lint/accessibility baselines and ratchet by package and critical workflow rather than claiming 99% prematurely. |
 
 See the dated audit for dependencies, detailed acceptance checks and phase exit criteria.
