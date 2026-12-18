@@ -158,11 +158,10 @@ eval-usage	./xtask/src/aegis.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d5
 gdpr-personal-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	3
 gdpr-personal-data	./xtask/src/aegis.rs	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
-# Matches the lowercase abbreviation in this table's own rule-class
-# name, in the personal-data rule's name, in decision 0074's table of
-# adjudicated classes, and in the rule identifiers quoted by the Aegis
-# adjudication tickets and the release execution board; the abbreviation
-# is a rule identifier, not a reference to anyone's data.
+# Matches the abbreviation in Aegis rule/adjudication names and in the
+# taste-measure consent-banner detector. It is a rule identifier, not
+# anyone's data.
+gdpr-reference	./.agents/skills/extract-taste/measure.mjs	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	1
 gdpr-reference	./docs/decisions/0074-aegis-content-keyed-baseline.md	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	3
 gdpr-reference	./docs/release/EXECUTION-BOARD.md	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	3
 gdpr-reference	./docs/tasks/T27-12-adjudicate-aegis-findings.md	8b16477e3abe1de345a6e82f360db77b5e238983ad685cec9fef0d0bc009aed3	7
@@ -186,6 +185,11 @@ hardcoded-username	./scripts/package-linux.sh	582af9a8045b784a673f7770bc9ada65f3
 hardcoded-username	./scripts/package-linux.sh	bf87fa85a2247162ec3d4dd256d9624fee5c3d0df1cfeff5c882ad091a7c377d	1
 # Individually adjudicated as a false positive; see decision 0074.
 indian-aadhaar	./docs/archive/progress/2026-11-27.md	17aecbbba9647a5a015b81f680732739ce6d3333fade1f8e9a9cd1fdae9e55bf	2
+# Vendored annotation code uses Math.random only for local UI comment
+# IDs. These are not credentials, session tokens or authorization
+# values; collision risk is limited to comment identity.
+insecure-random	./.agents/skills/extract-taste/canvas/annotate.js	70e9d248688717df77bfb739b2384e84959ac43eb35ff5df19415eb1ca72c7be	1
+insecure-random	./taste/firecraft-current/annotate.js	70e9d248688717df77bfb739b2384e84959ac43eb35ff5df19415eb1ca72c7be	1
 # Matches the build metadata of a Cargo.lock version string
 # (0.6.0+11769913).
 international-phone	./Cargo.lock	af21a1bff1718128c96522dc5f3a4136e66feeb8aee345e9676fda1199e5378e	1
@@ -194,11 +198,18 @@ international-phone	./xtask/src/aegis.rs	af21a1bff1718128c96522dc5f3a4136e66feeb
 # Individually adjudicated as a false positive; see decision 0074.
 missing-security-headers	./site/_headers	8762581123975a661f9bbefd341f741e3fc8f09d4ff8e77f2b0ec15e42ca19f7	1
 missing-security-headers	./site/_headers	9697d0ac11f539825ff0975513363525068f1a1e21d226b6067f7cda6f84e8b1	1
-# The rule's regex is JavaScript-shaped (open / fs. / readFile, then
-# user / input / query) and fires on English prose; this repository has
-# no server-side file read.
+# Vendored annotation code builds and resolves CSS selectors against
+# the browser DOM, never filesystem paths. The taste server
+# canonicalizes served files and rejects paths outside its selected
+# taste root.
+path-traversal	./.agents/skills/extract-taste/canvas/annotate.js	cee38f44421a383906313bc46eb185ed43d6aa5381a26eea07454249f907cb7e	1
+path-traversal	./.agents/skills/extract-taste/canvas/annotate.js	fab195945836939b15cd8f1ec46e37e7beab422f61771ad35d4aaa2d6c8453d1	1
+path-traversal	./.agents/skills/extract-taste/canvas/annotate.js	ff671e585b57c61bfaee0c71ef5dae6188afd50bb987f0b733cfb15a2f697d37	1
 path-traversal	./docs/archive/legacy-plans/HANDOFF.md	8a69ab888f99a99e70366c051f330d9512cabc8d710f849e6eeb0de25711be66	1
 path-traversal	./docs/planning/generated/scorecard.md	d24059df4850652d14de7bcd5b2d806833567be8055cdc8f60cdc0005bd96de4	1
+path-traversal	./taste/firecraft-current/annotate.js	cee38f44421a383906313bc46eb185ed43d6aa5381a26eea07454249f907cb7e	1
+path-traversal	./taste/firecraft-current/annotate.js	fab195945836939b15cd8f1ec46e37e7beab422f61771ad35d4aaa2d6c8453d1	1
+path-traversal	./taste/firecraft-current/annotate.js	ff671e585b57c61bfaee0c71ef5dae6188afd50bb987f0b733cfb15a2f697d37	1
 path-traversal	./xtask/src/status.rs	d24059df4850652d14de7bcd5b2d806833567be8055cdc8f60cdc0005bd96de4	1
 # Matches the word "pan" in pan-zoom, hand-pan and two-finger pan
 # identifiers, in the Hand tool's "Pan the artboard" menu label,
@@ -267,9 +278,11 @@ pci-cardholder-data	./xtask/src/aegis.rs	fd92d952db92eff57586865ef7b6ae62897642d
 pci-cardholder-data	./xtask/src/perf.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	2
 pci-cardholder-data	./xtask/src/perf.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./xtask/src/status.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	5
-# Matches any 10-digit run: u32::MAX, the i32::MAX wrap constant the
-# retouch filter documents (2147484160), CRC and chunk values, observed
-# PNG value ranges.
+# Matches the annotation overlay's maximum z-index (2147483600) and
+# the taste canvas's intentional fake phone value (0123456789);
+# neither is contact data.
+phone-number	./.agents/skills/extract-taste/canvas/annotate.js	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
+phone-number	./.agents/skills/extract-taste/canvas/index.html	84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882	1
 phone-number	./app/src/doc/effects.rs	a6ac3400f05aa076c7e2e56c83f627a5a6b3adacfacbcfabcc4118ce21e0228c	1
 phone-number	./corpus/scripts-report.json	92cde64e800f79eb04387249c1abfd97724fc8fc8555f429ec17ea18a4969a85	1
 phone-number	./crates/doc/src/model.rs	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
@@ -296,8 +309,10 @@ phone-number	./docs/research/fireworks-png-nodes.md	ebebc7bc31b4fd88112f19c0e000
 phone-number	./docs/research/fireworks-png-nodes.md	f3e0457469e6aea7d9ba1b0d8851a4bee518b0163cb0e141a778bcda96f3742f	1
 phone-number	./docs/research/fireworks-png-nodes.md	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	3
 phone-number	./docs/research/fireworks-png-nodes.md	f83e39c0ea6003e6777a7c158434b5489b13ce5c0926b72f7743d0572779db85	2
+phone-number	./taste/firecraft-current/annotate.js	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
 phone-number	./xtask/schema/cyclonedx-bom-1.5.schema.json	669e3fa526ea7f5625d28bfaf40a753fb8937ed3acef7387d6184e3711ed8c18	1
-phone-number	./xtask/src/aegis.rs	748fed306ccd4b6085713b6163c116c0efe758606b9d6cca947d0b782975fd6f	1
+phone-number	./xtask/src/aegis.rs	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
+phone-number	./xtask/src/aegis.rs	84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882	1
 # The same JavaScript-shaped regex, seen by the hardening rule.
 security-hardening-path-traversal	./docs/archive/legacy-plans/PLANNING.md	8970fe80e5b5b5afefbcb8f72dbd3ec6561a516a7b9364ec2518217dd2fc7298	1
 # The same two fixtures, seen by the hardening rule.
@@ -357,14 +372,14 @@ ssrf	./scripts/reconcile_deployment.py	02080ee9df2029343f4a9ce242af5ea993a030cc7
 ssrf	./scripts/reconcile_deployment.py	c416978a40667a3e3ea44fa69257a535027b73bc902d74fe68d2eeb45e6455f1	2
 ssrf	./scripts/reconcile_deployment.py	d05e0f3dbb221796ceb128ab510efe70824de9a8aed222d87352bfc1ac2b278d	1
 ssrf	./xtask/src/aegis.rs	02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5ab207dd5d52	1
-# A loopback listener in the release smoke test, a localhost maintainer
-# address, prose naming the local GitForge API, the local preview URL in
-# the site deployment guide, the loopback fixture server the Aegis
-# installer's self-test binds to serve its tarball, the loopback origins
-# of the WebOS host integration test (web/test.spec.ts), and the
-# loopback bind adjudication tickets; the workspace has no HTTP client
-# dependency.
+# Matches fixed loopback health probes, allowed same-origin hosts, a
+# printed preview URL, and the loopback-only bind in the taste session
+# server, plus pre-existing local fixtures. Destinations are not user-
+# controlled or proxied.
 ssrf-localhost	./.agents/skills/app-integration-architecture/SKILL.md	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
+ssrf-localhost	./.agents/skills/refine-taste/SKILL.md	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	1
+ssrf-localhost	./.agents/skills/refine-taste/session.mjs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	3
+ssrf-localhost	./.agents/skills/refine-taste/session.mjs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./Dockerfile.web	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	1
 ssrf-localhost	./app/src/ai_models.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./app/src/ai_models.rs	19e36255972107d42b8cecb77ef5622e842e8a50778a6ed8dd1ce94732daca9e	2
@@ -434,8 +449,16 @@ stack-trace-exposure	./docs/reports/devlog.md	129b5021a64a418b6dab16aa0950807c4a
 stack-trace-exposure	./docs/reports/devlog.md	17ee41935f062dffb434b86c2a8d432567df47fc5988eb4cf2bbae1b690e4747	1
 stack-trace-exposure	./docs/reports/devlog.md	7ce0ea3b626748a40dd6c2fc405fef025f4ff5389ffaa6a08fa7de81d2f49655	1
 stack-trace-exposure	./docs/reports/devlog.md	d26fba73fb8604b0c99010d648d66379756ada54983b96b6dbffcf0626cf0b1a	2
-# Individually adjudicated as a false positive; see decision 0074.
+# The vendored annotation library escapes dynamic text and attributes
+# before composing comment markup; other matches are constant icon
+# markup. Taste canvas and session templates are fixed, and
+# notes/replies use textContent.
+stored-xss	./.agents/skills/extract-taste/canvas/annotate.js	627570698f960266d42f009fc33bf3dd3672fef9f4c2f19c39033d95e057a66e	2
+stored-xss	./.agents/skills/extract-taste/canvas/canvas.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c0b893c3a4bc002b	4
+stored-xss	./.agents/skills/refine-taste/session.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c0b893c3a4bc002b	1
 stored-xss	./docs/site/site.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c0b893c3a4bc002b	2
+stored-xss	./taste/firecraft-current/annotate.js	627570698f960266d42f009fc33bf3dd3672fef9f4c2f19c39033d95e057a66e	2
+stored-xss	./taste/firecraft-current/canvas.js	bfd3f0d180099bcd177c13118d4108d98077e5ca5ab9beb8c0b893c3a4bc002b	4
 # Individually adjudicated as a false positive; see decision 0074.
 x-content-type-options	./site/_headers	38f8b78857a9fa6dde973cb9fb80761b979264773e8c0d97b73aed9839a95ad4	1
 # The SVG importer's entity-expansion fixture, which must declare an
@@ -444,25 +467,11 @@ x-content-type-options	./site/_headers	38f8b78857a9fa6dde973cb9fb80761b979264773
 xml-external-entity	./app/assets/logo.svg	7b16906a7de9206c7488979eb86e8393ba62a45c0e769c79cf070a16c1858d49	1
 xml-external-entity	./crates/io/tests/svgimport.rs	f6cfc5faea5abe6ee5bd8667967edfc5cbe43d95f0f04d7a560afb01613823d5	2
 xml-external-entity	./packaging/build-macos-dmg.sh	7b16906a7de9206c7488979eb86e8393ba62a45c0e769c79cf070a16c1858d49	1
-# Matches any 5-digit run: CS6 command ids, the JPEG dimension ceiling
-# (65535), menu ids, CS6 palette-instance ids (the 48xxx family), a
-# canvas dimension in a render-scale test, the scale factor of the brand
-# mark's placement transform in the dark-mode mock-up and in the
-# decision record that adjudicates it, CVE id suffixes, the civil-date
-# epoch constant (36524) in the SBOM timestamp builder, the poll
-# timeouts of the WebOS host integration test (web/test.spec.ts), plus
-# the headless-browser virtual-time budget (60000), decision 0074's
-# table of adjudicated classes and the rule identifiers quoted by the
-# Aegis adjudication tickets, and the coverage counters decision 0103
-# quotes verbatim from a gate run (measured/total line and function
-# counts, not postal data). The v1 MVP roadmap's RPC-emulation row names
-# the legacy Fireworks RPC TCP port — a protocol number, not postal
-# data. The seconds-per-day constant in the CI cache-refresh self-test's
-# timestamp arithmetic is a duration, not postal data. The Windows OS
-# build, SDK and Visual Studio version numbers quoted by the Windows
-# arm64 assessment and by the decision and ticket that record the Aegis
-# scan defect (19041, 22621, 26100, 37710) are build identifiers, not
-# postal data. This repository holds no postal data.
+# The taste capture and canvas tools use 20000 as a scroll/canvas
+# bound, 8000 as an object width limit, and 20000 as an object height
+# limit; these are UI geometry bounds, not postal data.
+zip-code	./.agents/skills/extract-taste/canvas/canvas.js	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	1
+zip-code	./.agents/skills/extract-taste/measure.mjs	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	2
 zip-code	./app/src/ai_models.rs	6c370f5d4c81f6890cb7ed824f7dd2f95ba213642a532d2c080ad1fe6ba9c936	2
 zip-code	./app/src/api_server.rs	31ca35354082f3060183d0c3432a85c7cc3eea6b63d94c812676c8b15f01da27	2
 zip-code	./app/src/app.rs	8597f1e3043654da36e26467d59c6c6bbc9c44d498cc15ab2f91fc84440bbc35	1
@@ -1246,6 +1255,7 @@ zip-code	./playwright.config.js	891937cb335016e9c7074c3781dcb1364e0c660733a8889b
 zip-code	./scripts/capture_docs_media.py	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./scripts/ci_refresh_stale_crates-selftest.sh	b045dd9c18caa8be1e17a4b902152cc1fd292b242b7b9dd74ba8c40896239424	1
 zip-code	./site/assets/app-preview-dark.svg	16b024b09ebcb9d66f6a9968858d7e01081e51a14a4922edf3c8e3c2009c0000	1
+zip-code	./taste/firecraft-current/canvas.js	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	1
 zip-code	./web/test.spec.ts	891937cb335016e9c7074c3781dcb1364e0c660733a8889bbeae83e6aa759be6	2
 zip-code	./web/test.spec.ts	ac911e4a8f2b48c071ce0fbb434c039c48e60e8d96dff768f69daa740af0c3bb	1
 zip-code	./web/test.spec.ts	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
@@ -1255,6 +1265,7 @@ zip-code	./xtask/schema/cyclonedx-bom-1.5.schema.json	dc137b7c3d59a3512aa33b3913
 zip-code	./xtask/src/aegis.rs	36b212ef149cc79e63eb109177f831812969fa8e86f9c09b405448276b0ec76f	1
 zip-code	./xtask/src/aegis.rs	6a0d62bf9572742690225db40eb2eb3b89fd0574bcadf54e48f4f71b1b090977	1
 zip-code	./xtask/src/aegis.rs	6f21ec723dd82aa7bd36bc81cc4008e4f6359fe8ce68f793af23b7123bdbf3a6	1
+zip-code	./xtask/src/aegis.rs	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	2
 zip-code	./xtask/src/aegis.rs	8f0287fed25004a3261c7953e4c8286dd2f639c21b55323b7c931781c6f6abcb	1
 zip-code	./xtask/src/aegis.rs	b3cb7d030fce5d1824bae203e63a8455fbf0b817f8b5d9a2174c704179204471	1
 zip-code	./xtask/src/aegis.rs	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
