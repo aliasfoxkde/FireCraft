@@ -5920,8 +5920,35 @@ impl FireCraft {
                         _ => {}
                     }
                     if shift {
-                        let s = (hi.x - lo.x).abs().max((hi.y - lo.y).abs());
-                        hi = lo + Vec2::splat(s);
+                        // Preserve the original aspect ratio: scale the smaller
+                        // dimension to match the larger one proportionally.
+                        let orig_w = (drag.orig_bounds.map(|(l, h)| h.x - l.x).unwrap_or(1.0))
+                            .abs()
+                            .max(f32::EPSILON);
+                        let orig_h = (drag.orig_bounds.map(|(l, h)| h.y - l.y).unwrap_or(1.0))
+                            .abs()
+                            .max(f32::EPSILON);
+                        let cur_w = (hi.x - lo.x).abs();
+                        let cur_h = (hi.y - lo.y).abs();
+                        // Use whichever dimension has the larger proportional change
+                        // to drive the other, keeping the original w:h ratio.
+                        let ratio_x = cur_w / orig_w;
+                        let ratio_y = cur_h / orig_h;
+                        if ratio_x >= ratio_y {
+                            let new_h = orig_h * ratio_x;
+                            if hi.y >= lo.y {
+                                hi.y = lo.y + new_h;
+                            } else {
+                                lo.y = hi.y - new_h;
+                            }
+                        } else {
+                            let new_w = orig_w * ratio_y;
+                            if hi.x >= lo.x {
+                                hi.x = lo.x + new_w;
+                            } else {
+                                lo.x = hi.x - new_w;
+                            }
+                        }
                     }
                     self.set_selected_bounds(lo, hi);
                 }
