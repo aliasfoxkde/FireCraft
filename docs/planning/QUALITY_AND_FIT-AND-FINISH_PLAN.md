@@ -1,5 +1,7 @@
 # FireCraft — v1 Quality and Fit-and-Finish Program
 
+> **Status note (2026-12-18):** This handoff contains historical Phase-0 instructions and baselines. Do not restart from its old v0.3.14/v0.4.2 assumptions. The current repository baseline and sequenced next actions are recorded in the [2026-12-18 repository audit](../audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) and the [live task ledger](../TASKS.md). The underlying per-feature evidence bar remains active; all 99 receipts are currently unverified.
+
 You are taking over a comprehensive FireCraft v1 quality program.
 
 ## Correct repository

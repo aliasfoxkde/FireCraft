@@ -1,620 +1,443 @@
-\# FireCraft — UI Craft, Visual Consistency \& Design-System Improvement
+# FireCraft — UI Craft, Visual Consistency & Design-System Improvement
 
+> **Execution status (2026-12-18; reviewed at `64f3c8f3`).** This plan is in progress. The `work/ui-craft-consistency` worktree exists and contains committed UI work, but the required taste canvas and root `DESIGN.md` are absent. The available screenshots and AT-10 contact sheets are not build-matched evidence for this checkout. All 99 feature receipts remain `UNVERIFIED_NEEDS_AUDIT`. Track sequencing and acceptance in [the live task ledger](../TASKS.md) and [the dated repository audit](../audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md).
 
-
-\## Objective
-
-
+## Objective
 
 Improve the existing FireCraft interface's visual quality, consistency, professional finish, and interaction polish.
 
-
-
 This is a focused visual-quality workstream, not a redesign or architectural rewrite.
-
-
 
 Preserve the Fireworks CS6-inspired desktop graphics-editor identity, existing application architecture, current functionality, and native Rust/egui + WASM implementation.
 
-
-
 The goal is to make the existing application feel like one deliberately designed, professionally finished product instead of a collection of individually implemented UI components.
 
+Continue the initial implementation now. Do not wait for future mockups; add them as later refinement references.
 
+## Phase 0 — Establish the worktree and install skills
 
-Begin implementation now. Do not wait for future user-created mockups. Future mockups will become additional design references and refinement inputs.
+1. Preserve all existing user changes, branches, and worktrees.
 
+2. Establish the current FireCraft main HEAD and record its exact SHA.
 
+3. Create a dedicated worktree and branch:
 
-\## Phase 0 — Establish the worktree and install skills
+   `work/ui-craft-consistency`
 
+4. Read:
 
+   - `AGENTS.md`
 
-1\. Preserve all existing user changes, branches, and worktrees.
+   - `.agents/skills/README.md`
 
-2\. Establish the current FireCraft main HEAD and record its exact SHA.
+   - `docs/BRAND-AND-ASSETS.md`
 
-3\. Create a dedicated worktree and branch:
+   - `docs/AUDIT-AND-ATOMIC-TASKS.md`
 
+   - `docs/TASKS.md`
 
+   - `docs/planning/v1-quality-program/UI-FEATURE-AND-TASTE-CHECKLIST.md`
 
-&#x20;  `work/ui-craft-consistency`
+   - `docs/planning/v1-quality-program/AT10-VISUAL-EVIDENCE.md`
 
+   - `app/src/theme.rs`
 
+   - Relevant shared UI primitives and style implementations.
 
-4\. Read:
+5. Install the selected ibelick skills using the project-level `npx skills` installer.
 
-&#x20;  - `AGENTS.md`
+6. Preserve the existing locally authored skills and existing `skills-lock.json` entries. Do not overwrite existing skills.
 
-&#x20;  - `.agents/skills/README.md`
+7. Update `.agents/skills/README.md` with the new skill references.
 
-&#x20;  - `docs/BRAND-AND-ASSETS.md`
+8. Establish a FireCraft-specific compatibility rule:
 
-&#x20;  - `docs/AUDIT-AND-ATOMIC-TASKS.md`
+   FireCraft is a native Rust/egui application with a WASM interface. Tailwind, React, Framer Motion, Radix, Base UI, and other web-specific instructions are not authoritative implementation requirements.
 
-&#x20;  - `docs/TASKS.md`
+   Apply the general design principles from the skills using the existing Rust/egui architecture and actual platform capabilities.
 
-&#x20;  - `docs/planning/v1-quality-program/UI-FEATURE-AND-TASTE-CHECKLIST.md`
-
-&#x20;  - `docs/planning/v1-quality-program/AT10-VISUAL-EVIDENCE.md`
-
-&#x20;  - `app/src/theme.rs`
-
-&#x20;  - Relevant shared UI primitives and style implementations.
-
-
-
-5\. Install the selected ibelick skills using the project-level `npx skills` installer.
-
-
-
-6\. Preserve the existing locally authored skills and existing `skills-lock.json` entries. Do not overwrite existing skills.
-
-
-
-7\. Update `.agents/skills/README.md` with the new skill references.
-
-
-
-8\. Establish a FireCraft-specific compatibility rule:
-
-
-
-&#x20;  FireCraft is a native Rust/egui application with a WASM interface. Tailwind, React, Framer Motion, Radix, Base UI, and other web-specific instructions are not authoritative implementation requirements.
-
-
-
-&#x20;  Apply the general design principles from the skills using the existing Rust/egui architecture and actual platform capabilities.
-
-
-
-\## Phase 1 — Visual evidence and baseline
-
-
+## Phase 1 — Visual evidence and baseline
 
 Use the current application build, not screenshots from an unrelated historical build.
 
-
-
 Inspect existing assets:
 
+- `docs/media/screenshots/`
 
+- `docs/planning/v1-quality-program/evidence/`
 
-\- `docs/media/screenshots/`
+- `docs/planning/v1-quality-program/receipts/`
 
-\- `docs/planning/v1-quality-program/evidence/`
-
-\- `docs/planning/v1-quality-program/receipts/`
-
-\- `docs/img/`
-
-
+- `docs/img/`
 
 The AT-10 contact sheets are useful historical references, but their original build SHAs must not be mistaken for current-build verification.
 
-
-
 Generate fresh visual evidence from the current branch.
-
-
 
 Capture representative states covering:
 
+- Main workspace and application chrome.
 
+- Top menu bar and open menus.
 
-\- Main workspace and application chrome.
+- Menu submenus and context menus.
 
-\- Top menu bar and open menus.
+- Toolbar and left tool rail.
 
-\- Menu submenus and context menus.
+- Tool flyouts.
 
-\- Toolbar and left tool rail.
+- Right-side dock headers and panels.
 
-\- Tool flyouts.
+- Bottom properties dock.
 
-\- Right-side dock headers and panels.
+- Input fields, dropdowns, selectors, checkboxes, and numeric controls.
 
-\- Bottom properties dock.
+- Dialogs and popups.
 
-\- Input fields, dropdowns, selectors, checkboxes, and numeric controls.
+- Active, selected, hover, disabled, and focus states.
 
-\- Dialogs and popups.
+- Light theme and dark theme.
 
-\- Active, selected, hover, disabled, and focus states.
+- System theme.
 
-\- Light theme and dark theme.
+- Custom theme.
 
-\- System theme.
-
-\- Custom theme.
-
-\- WASM desktop and mobile-width presentation.
-
-
+- WASM desktop and mobile-width presentation.
 
 Use the existing native screenshot harness where appropriate and browser-driven screenshots for WASM.
 
-
-
 Record build SHA, dimensions, platform, and capture method.
-
-
 
 Do not mark an existing feature PASS based on visual evidence from a different build.
 
-
-
-\## Phase 2 — Extract FireCraft's visual language
-
-
+## Phase 2 — Extract FireCraft's visual language
 
 Invoke `extract-taste`.
 
-
-
 Create:
-
-
 
 `taste/firecraft-current/`
 
-
-
 Use real FireCraft screenshots as the source material.
-
-
 
 Build a measured, editable reference canvas containing 6–14 useful pieces:
 
+1. Palette — actual colors, their proportions, and semantic roles.
 
+2. Fonts — available font families and actual usage.
 
-1\. Palette — actual colors, their proportions, and semantic roles.
+3. Type scale — menu, toolbar, panel, section, and dialog typography.
 
-2\. Fonts — available font families and actual usage.
+4. Signature — overall FireCraft workspace visual identity.
 
-3\. Type scale — menu, toolbar, panel, section, and dialog typography.
+5. Menu components — standard rows, submenus, separators, shortcuts.
 
-4\. Signature — overall FireCraft workspace visual identity.
+6. Tool components — buttons, icons, grouping, selected/hover states.
 
-5\. Menu components — standard rows, submenus, separators, shortcuts.
+7. Panel components — tab headers, panel headers, section groups.
 
-6\. Tool components — buttons, icons, grouping, selected/hover states.
+8. Properties components — labels, controls, spacing, field sizing.
 
-7\. Panel components — tab headers, panel headers, section groups.
+9. Dialog components — common geometry, structure, and actions.
 
-8\. Properties components — labels, controls, spacing, field sizing.
+10. Interaction states — focus, disabled, active, and selected treatments.
 
-9\. Dialog components — common geometry, structure, and actions.
-
-10\. Interaction states — focus, disabled, active, and selected treatments.
-
-11\. Application — a representative new interface component using the established design language.
-
-
+11. Application — a representative new interface component using the established design language.
 
 Do not recreate entire screens repeatedly. Extract individual elements and their actual characteristics.
 
-
-
 Keep original screenshots in the designated Source reference piece only. Follow the skill's instructions for ignored source assets and comparison.
-
-
 
 Mark measured versus visually estimated values accurately.
 
-
-
-\## Phase 3 — Establish DESIGN.md
-
-
+## Phase 3 — Establish DESIGN.md
 
 Invoke `create-design-md` in repository mode.
 
-
-
 Create a root-level `DESIGN.md` describing the actual FireCraft application design system.
-
-
 
 Use the existing source code and documented design decisions as governing evidence.
 
-
-
 Inspect:
 
+- `app/src/theme.rs`
 
+- Shared styling and component helpers.
 
-\- `app/src/theme.rs`
+- Menu and toolbar implementations.
 
-\- Shared styling and component helpers.
+- Panel headers and dock implementations.
 
-\- Menu and toolbar implementations.
+- Dialog implementations.
 
-\- Panel headers and dock implementations.
+- Font and icon usage.
 
-\- Dialog implementations.
-
-\- Font and icon usage.
-
-\- Dark, light, system, and custom theme behavior.
-
-
+- Dark, light, system, and custom theme behavior.
 
 Reconcile the documented brand palette and actual runtime palette.
 
-
-
 Do not blindly replace one with the other. Distinguish brand color, selection color, semantic status colors, and interactive accents.
-
-
 
 Resolve the zero-radius versus 2 px radius discrepancy.
 
-
-
 Document the design rules, not every isolated hard-coded value.
-
-
 
 Use the DTCG export target because the application is not a Tailwind product.
 
-
-
 Run the required DESIGN.md specification, lint, and export checks. Do not retain generated export artifacts.
 
-
-
-\## Phase 4 — Immediate visual improvement
-
-
+## Phase 4 — Immediate visual improvement
 
 Invoke `baseline-ui`, using the extracted taste canvas and DESIGN.md as the primary reference.
 
-
-
 Begin with the highest-reach shared UI components.
 
+### A. Application chrome
 
+- Improve alignment and spacing consistency.
 
-\### A. Application chrome
+- Unify menu and toolbar geometry.
 
+- Standardize icon sizing and optical alignment.
 
+- Review separators, borders, and grouping.
 
-\- Improve alignment and spacing consistency.
+- Ensure top-level controls have consistent visual weight.
 
-\- Unify menu and toolbar geometry.
+- Maintain appropriate density for a professional graphics editor.
 
-\- Standardize icon sizing and optical alignment.
+### B. Tool rail
 
-\- Review separators, borders, and grouping.
+- Standardize tool button sizes and alignment.
 
-\- Ensure top-level controls have consistent visual weight.
+- Make selected, hovered, and disabled states consistent.
 
-\- Maintain appropriate density for a professional graphics editor.
+- Improve icon stroke and visual balance.
 
+- Review group headings and spacing.
 
+- Preserve access to every existing tool.
 
-\### B. Tool rail
+- Ensure accessible names and tooltips are meaningful.
 
+### C. Panels and docks
 
+- Standardize panel headers and tab styling.
 
-\- Standardize tool button sizes and alignment.
+- Normalize tab padding, heights, borders, and active states.
 
-\- Make selected, hovered, and disabled states consistent.
+- Unify section heading treatments.
 
-\- Improve icon stroke and visual balance.
+- Improve spacing between related controls.
 
-\- Review group headings and spacing.
+- Ensure panel content does not feel cramped or inconsistently distributed.
 
-\- Preserve access to every existing tool.
+- Preserve scrolling and resizing behavior.
 
-\- Ensure accessible names and tooltips are meaningful.
+### D. Properties and inspector controls
 
+- Standardize labels, inputs, numeric controls, dropdowns, and checkboxes.
 
+- Align labels and values consistently.
 
-\### C. Panels and docks
+- Use consistent field heights and internal padding.
 
+- Improve disabled and read-only presentation.
 
+- Ensure numeric values remain easy to scan.
 
-\- Standardize panel headers and tab styling.
+### E. Menus, popups, and dialogs
 
-\- Normalize tab padding, heights, borders, and active states.
+- Unify menu-row geometry.
 
-\- Unify section heading treatments.
+- Standardize shortcut alignment.
 
-\- Improve spacing between related controls.
+- Improve submenu positioning and indicators.
 
-\- Ensure panel content does not feel cramped or inconsistently distributed.
+- Normalize popup borders and visual hierarchy.
 
-\- Preserve scrolling and resizing behavior.
+- Align dialog titles, contents, buttons, spacing, and margins.
 
+- Preserve native keyboard navigation and dismissal behavior.
 
+### F. Visual details
 
-\### D. Properties and inspector controls
+- Review tooltip timing and appearance.
 
+- Review icon stroke consistency.
 
+- Correct optical alignment.
 
-\- Standardize labels, inputs, numeric controls, dropdowns, and checkboxes.
+- Improve muted text readability.
 
-\- Align labels and values consistently.
+- Eliminate inconsistent borders and accidental spacing.
 
-\- Use consistent field heights and internal padding.
-
-\- Improve disabled and read-only presentation.
-
-\- Ensure numeric values remain easy to scan.
-
-
-
-\### E. Menus, popups, and dialogs
-
-
-
-\- Unify menu-row geometry.
-
-\- Standardize shortcut alignment.
-
-\- Improve submenu positioning and indicators.
-
-\- Normalize popup borders and visual hierarchy.
-
-\- Align dialog titles, contents, buttons, spacing, and margins.
-
-\- Preserve native keyboard navigation and dismissal behavior.
-
-
-
-\### F. Visual details
-
-
-
-\- Review tooltip timing and appearance.
-
-\- Review icon stroke consistency.
-
-\- Correct optical alignment.
-
-\- Improve muted text readability.
-
-\- Eliminate inconsistent borders and accidental spacing.
-
-\- Avoid unnecessary visual clutter.
-
-
+- Avoid unnecessary visual clutter.
 
 Use shared styling helpers and established components where appropriate. Do not introduce a competing component system.
 
-
-
-\## Phase 5 — Theme and accessibility consistency
-
-
+## Phase 5 — Theme and accessibility consistency
 
 Invoke `fixing-accessibility` and `fixing-motion-performance` where relevant.
 
-
-
 Explicitly verify:
 
+- Dark and Light theme presentation.
 
+- System theme detection on Windows, Linux, macOS, and WASM where supported.
 
-\- Dark and Light theme presentation.
+- Custom theme persistence and application.
 
-\- System theme detection on Windows, Linux, macOS, and WASM where supported.
+- Accessible names for icon-only controls.
 
-\- Custom theme persistence and application.
+- Keyboard focus visibility.
 
-\- Accessible names for icon-only controls.
+- Keyboard navigation through menus and dialogs.
 
-\- Keyboard focus visibility.
+- Contrast of secondary and disabled text.
 
-\- Keyboard navigation through menus and dialogs.
+- Consistent state presentation.
 
-\- Contrast of secondary and disabled text.
-
-\- Consistent state presentation.
-
-\- Reduced-motion behavior where applicable.
-
-
+- Reduced-motion behavior where applicable.
 
 The default System Theme must remain available and follow the operating system's preference where supported.
 
-
-
 Do not regress existing keyboard shortcuts or accessibility functionality.
 
-
-
-\## Design constraints
-
-
+## Design constraints
 
 Preserve:
 
+- Fireworks CS6-inspired dense desktop-editor layout.
 
+- Professional, compact controls.
 
-\- Fireworks CS6-inspired dense desktop-editor layout.
+- Existing tool and panel organization.
 
-\- Professional, compact controls.
+- Existing canvas workspace proportions and behavior.
 
-\- Existing tool and panel organization.
+- Crisp surfaces and low-radius geometry.
 
-\- Existing canvas workspace proportions and behavior.
+- Existing brand identity and approved FireCraft marks.
 
-\- Crisp surfaces and low-radius geometry.
+- Separate semantic treatment for brand amber and selection blue.
 
-\- Existing brand identity and approved FireCraft marks.
-
-\- Separate semantic treatment for brand amber and selection blue.
-
-\- Dark, light, system, and custom themes.
-
-
+- Dark, light, system, and custom themes.
 
 Avoid:
 
+- Generic SaaS dashboard aesthetics.
 
+- Excessive cards and nested containers.
 
-\- Generic SaaS dashboard aesthetics.
+- Large rounded corners.
 
-\- Excessive cards and nested containers.
+- Purple or multicolor gradients.
 
-\- Large rounded corners.
+- Glassmorphism.
 
-\- Purple or multicolor gradients.
+- Gratuitous shadows and glows.
 
-\- Glassmorphism.
+- Oversized typography.
 
-\- Gratuitous shadows and glows.
+- Excessive whitespace that compromises editor density.
 
-\- Oversized typography.
+- Decorative animation.
 
-\- Excessive whitespace that compromises editor density.
-
-\- Decorative animation.
-
-\- Inconsistent icon libraries or Unicode substitutes for proper icons.
-
-
+- Inconsistent icon libraries or Unicode substitutes for proper icons.
 
 Terminal, Notebooks, Markdown/Rich Text editing, and Debugging Console are optional future capabilities. Do not make them part of the baseline workspace or expand their surface during this pass.
 
+## Phase 6 — Implementation rules
 
+1. Keep changes visually scoped and atomic.
 
-\## Phase 6 — Implementation rules
+2. Prefer correcting shared components over fixing identical defects individually.
 
+3. Preserve the existing Rust/egui architecture.
 
+4. Avoid unrelated engine changes.
 
-1\. Keep changes visually scoped and atomic.
+5. Do not introduce UI framework dependencies.
 
-2\. Prefer correcting shared components over fixing identical defects individually.
+6. Do not change actual editing behavior to achieve a visual effect.
 
-3\. Preserve the existing Rust/egui architecture.
+7. Do not remove existing functionality.
 
-4\. Avoid unrelated engine changes.
+8. Maintain native and WASM compatibility.
 
-5\. Do not introduce UI framework dependencies.
+9. Add regression tests for reusable styling changes where practical.
 
-6\. Do not change actual editing behavior to achieve a visual effect.
-
-7\. Do not remove existing functionality.
-
-8\. Maintain native and WASM compatibility.
-
-9\. Add regression tests for reusable styling changes where practical.
-
-10\. Keep each implementation batch small enough to review independently.
-
-
+10. Keep each implementation batch small enough to review independently.
 
 Use `improve-ui` for a read-only, evidence-backed audit of a selected surface when useful. Do not treat its findings as permission to invent new design rules.
 
-
-
-\## Phase 7 — Verification and visual comparison
-
-
+## Phase 7 — Verification and visual comparison
 
 After each implementation batch:
 
+- Rebuild the native application.
 
+- Run relevant application tests.
 
-\- Rebuild the native application.
+- Run formatting and Clippy checks.
 
-\- Run relevant application tests.
+- Build the WASM application.
 
-\- Run formatting and Clippy checks.
+- Run browser smoke tests.
 
-\- Build the WASM application.
+- Capture fresh screenshots matching the original baseline dimensions.
 
-\- Run browser smoke tests.
+- Compare before/after contact sheets.
 
-\- Capture fresh screenshots matching the original baseline dimensions.
+- Inspect both dark and light appearances.
 
-\- Compare before/after contact sheets.
+- Check that no panels, menus, labels, or controls have become clipped.
 
-\- Inspect both dark and light appearances.
+- Check that icon and text alignment has not regressed.
 
-\- Check that no panels, menus, labels, or controls have become clipped.
-
-\- Check that icon and text alignment has not regressed.
-
-\- Verify keyboard interactions and focus states.
-
-
+- Verify keyboard interactions and focus states.
 
 Run the repository-prescribed checks without weakening existing CI gates.
 
-
-
 Do not claim a visual improvement was verified solely because compilation succeeded.
 
+## Deliverables
 
+1. Installed project-local skills and updated skill index.
 
-\## Deliverables
+2. `taste/firecraft-current/` visual reference canvas.
 
+3. Root `DESIGN.md`.
 
+4. Baseline screenshot contact sheet.
 
-1\. Installed project-local skills and updated skill index.
+5. Before/after screenshot comparisons.
 
-2\. `taste/firecraft-current/` visual reference canvas.
+6. Documented design-token discrepancies and their resolution.
 
-3\. Root `DESIGN.md`.
+7. An atomic implementation task ledger.
 
-4\. Baseline screenshot contact sheet.
+8. Actual UI improvements committed to the work branch.
 
-5\. Before/after screenshot comparisons.
+9. Regression tests and verification receipts.
 
-6\. Documented design-token discrepancies and their resolution.
+10. Final report containing:
 
-7\. An atomic implementation task ledger.
+    - What changed.
 
-8\. Actual UI improvements committed to the work branch.
+    - Files modified.
 
-9\. Regression tests and verification receipts.
+    - Screenshots captured.
 
-10\. Final report containing:
+    - Tests and builds performed.
 
-&#x20;   - What changed.
+    - Issues discovered but not fixed.
 
-&#x20;   - Files modified.
+    - Remaining visual inconsistencies.
 
-&#x20;   - Screenshots captured.
-
-&#x20;   - Tests and builds performed.
-
-&#x20;   - Issues discovered but not fixed.
-
-&#x20;   - Remaining visual inconsistencies.
-
-&#x20;   - Untested platform limitations.
-
-
+    - Untested platform limitations.
 
 Do not stop after creating the design canvas or DESIGN.md. Complete an initial implementation wave in this same workstream.
 
-
-
 Keep the changes reviewable and do not merge or deploy without approval.
-
