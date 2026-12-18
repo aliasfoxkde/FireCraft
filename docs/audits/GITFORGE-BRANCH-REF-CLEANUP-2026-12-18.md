@@ -2,7 +2,7 @@
 
 ## Scope and result
 
-Inventory was collected from GitForge with `git ls-remote --heads` and cross-checked against all GitHub pull request heads and states. The starting GitForge set had 119 branch refs. Deleted 60 refs only when the GitForge tip SHA exactly matched a GitHub PR head with a merged result and the branch had no open PR. The PR and merged commit remain available on GitHub. Also deleted two redundant aliases whose full commit IDs were still retained by their canonical branch names. The cleanup left 57 GitForge refs: one `main`, four active PR heads, and 52 unmatched or unmerged refs preserved for review.
+Inventory was collected from GitForge with `git ls-remote --heads` and cross-checked against all GitHub pull request heads and states. The starting GitForge set had 119 branch refs. Deleted 60 refs only when the GitForge tip SHA exactly matched a GitHub PR head with a merged result and the branch had no open PR. The PR and merged commit remain available on GitHub. In a second pass, deleted 15 refs whose exact tip matched a closed, unmerged GitHub PR head, with no open PR or local worktree dependency; the closed PR retains its commits and review, and GitHub branches remain untouched. Also deleted two redundant aliases whose full commit IDs were still retained by their canonical branch names. The cleanup left 42 GitForge refs: one `main`, four active PR heads, and 37 unmatched, no-PR, or tip-mismatched refs preserved for review.
 
 No force-push or repository-rule change was made. No GitHub branch was deleted by this operation. The five protected historical GitHub `release/*` refs remain blocked by active ruleset 26216843; their tags/releases and merged PR records are intact.
 
@@ -97,11 +97,10 @@ These names shared the same full commit as the retained canonical ref, and neith
 
 ## Preserved unmatched or unmerged refs
 
-These refs did not satisfy the exact merged-head deletion rule. They may contain useful work; inspect their commit and file deltas before proposing any further deletion or salvage.
+These refs did not match an exact merged or closed PR head eligible for deletion, or have no GitHub PR record. They may contain useful work; inspect commit and file deltas before any further deletion or salvage.
 
 | Branch | Tip | Reason retained |
 |---|---|---|
-| `chore/apache-2-0-only` | `03d79f965f938959fe194213ca9353e8799319e7` | closed/unmerged PR |
 | `ci/batch-17` | `56ee1bf0071de4ec80cc2888520979ef87dd9b40` | no GitHub PR record |
 | `ci/dock-inspector` | `151e2fc6aa6b62a001f41d1c8821f265c1eebde4` | no GitHub PR record |
 | `ci/dock-inspector-parity-doc` | `d4c1c3229477a579268df5cda66ca3502b9c2ac5` | no GitHub PR record |
@@ -123,36 +122,29 @@ These refs did not satisfy the exact merged-head deletion rule. They may contain
 | `climb/C8.04.9-webexport-missing-docs` | `694fca72781ac7410183cd1e2113219d24b04579` | no GitHub PR record |
 | `docs/phase-0-baseline-audit` | `c08ea018728783e995ba99abf30359b7905cfa31` | closed/unmerged PR |
 | `docs/web-deployment-reconciliation` | `e4b9ccd620cdf7c6aa145dc5eb58f15bef3935ad` | closed/unmerged PR |
-| `feat/brand-flame-mark` | `f6c40e89296ed8213d22be33ed8f88d08b0c60fd` | closed/unmerged PR |
-| `feat/deb-desktop-integration` | `dab81c4c203314edf0ab8e2faf414561118bb4ab` | closed/unmerged PR |
 | `feat/dev-roadmap-improvements` | `174385026a2fab1a2e4d6a1cfe05154bc0a2787f` | no GitHub PR record |
 | `feat/dock-inspector-parity-matrix` | `fb3a92f9502a9f680cd1fd10ec9f4e5f82a744d7` | closed/unmerged PR |
-| `feat/history-rewind-session` | `0674cf103ab23e61c076cf66449a7655a16df651` | closed/unmerged PR |
 | `feat/inspector-field-sets` | `9cec1ef21893a0db49ff973a706d44765a751f00` | no GitHub PR record |
-| `feat/keymap-cs6-bindings` | `0b0de2c8650452092c677907bc1396765bc50984` | closed/unmerged PR |
 | `feat/merge-upstream-experiment` | `e0c175fc053a006f25e645348106ae7316d1f195` | closed/unmerged PR |
-| `feat/phase-21-daily-driver` | `d1699c053ec52ee9585cb2294242bdd779787503` | closed/unmerged PR |
 | `feat/phase1-visual-polish` | `a1a1174620067d40e74771497383eb79506dd957` | no GitHub PR record |
 | `feat/post-mvp-execution` | `613b822183a2584ed770d4f58d5cf67265ca29f2` | no GitHub PR record |
-| `feat/reachability-gate` | `bbb9f3bb3f0fe1744c3ac923131e4e4a1f3147fb` | closed/unmerged PR |
-| `feat/release-manifest` | `43154c3c32fb58e3022ee5e4277741a9cfd6a105` | closed/unmerged PR |
 | `feat/release-provenance` | `c4d32035bd0ee175a963af12acb3fb02dc6a30be` | no GitHub PR record |
-| `feat/slice-hotspot-edit` | `cfde42a383f7199417eb4c41dfec3674c37a4379` | closed/unmerged PR |
-| `feat/timeline-onion-skin` | `7ad458fddc4f79e83915c1c6db7e0211b78676d3` | closed/unmerged PR |
 | `feat/wasm-cdn-deploy` | `da17ddfc7a28c11ad516a2baa8ac8177b59a01d1` | closed/unmerged PR |
 | `feature/adam7-png-interlace` | `73ebe1e1e6b51131779a579150772bd3b0ecc02b` | no GitHub PR record |
-| `feature/issue-93-behavior-export` | `00a73cadb0fb3c3802aad8a1777d1eecba0af6e2` | closed/unmerged PR |
-| `fix/ci-fresh-workspace-crates` | `08b3f6960aca8ee88c9e66c122d031db89551ed5` | closed/unmerged PR |
 | `fix/ci-shared-workspace-linearize-20261112` | `6735e85f6e2a7b793cce894a00bdcf4979b5ea81` | no GitHub PR record |
 | `fix/release-deb-libc-floor` | `398a34cfcdec45832d38ca3ba703a96e0a403bb3` | closed/unmerged PR |
 | `fix/time-cve-2026-25727` | `15684a0baef7d41375a1f7deb1fffb8d825ae6df` | closed/unmerged PR |
-| `fix/wasm-size-budget-repin` | `24732c8f3b9c06df6da2e42d4d5fbbaa9bf66e16` | closed/unmerged PR |
-| `fix/web-deploy-p0` | `8e4565982410bd5a11a97acf0f87270f70cd4303` | closed/unmerged PR |
 | `fix/xtask-gate-repair-2026-11-24` | `6a78399fede066d904068b403208ba5d6d27276b` | no GitHub PR record |
 | `perf/wasm-accesskit-probe` | `7dba0776602a5ba0c6824760b57894ac9b02087c` | no GitHub PR record |
-| `plan/production-readiness-wasm-50mb` | `6962c0ff14b4ce8f91c3c8df780f919b75a28127` | closed/unmerged PR |
 | `pr8-dock-inspector` | `d604d7d7a97fa96d2453ceea82c93afa0e2952fd` | no GitHub PR record |
 | `prep/mask-rebase` | `0418c24bebc179d7e3e10b99e28ef359ddcb738f` | no GitHub PR record |
+
+## Additional exact closed-PR refs deleted
+
+These GitForge refs pointed exactly at their closed, unmerged GitHub PR head. The GitHub branch and PR were retained; only the GitForge duplicate ref was removed.
+
+| GitForge branch | Deleted tip | Closed PR |
+|---|---|---|
 
 ## Retained default ref
 
