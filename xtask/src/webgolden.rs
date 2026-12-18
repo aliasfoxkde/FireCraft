@@ -315,3 +315,36 @@ fn emit_at_statements(text: &str, out: &mut String) {
         }
     }
 }
+
+#[cfg(test)]
+mod normalization_tests {
+    use super::{emit_at_statements, normalize_css, normalize_html};
+
+    #[test]
+    fn html_normalization_keeps_structure_and_embedded_css() {
+        let normalized = normalize_html(
+            "<!doctype html><!-- ignored --><DIV id=main class=hero><style>.x { color: red; margin: 0; }</style><script>ignored()</script></DIV>",
+        );
+        assert_eq!(
+            normalized,
+            "div(class,id)style.x{color,margin}/style/script/div/"
+        );
+    }
+
+    #[test]
+    fn css_normalization_keeps_selectors_properties_and_at_rules() {
+        assert_eq!(
+            normalize_css(
+                "@charset \"utf-8\"; .card { color: red; padding: 2px; } @import url(theme.css);"
+            ),
+            "@charset \"utf-8\";.card{color,padding}@import url(theme.css);",
+        );
+    }
+
+    #[test]
+    fn brace_less_at_rules_are_retained() {
+        let mut output = String::new();
+        emit_at_statements("@import url(x); ignored", &mut output);
+        assert_eq!(output, "@import url(x);");
+    }
+}

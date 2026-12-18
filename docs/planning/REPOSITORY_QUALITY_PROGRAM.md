@@ -24,7 +24,7 @@ The initial branch checkpoint is `c700293` (`feat(ui): establish FireCraft desig
 
 This is an initial evidence snapshot, not a repository-wide pass/fail score. Work items and receipts live in the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
 
-## Verification update — pushed checkpoint `52840ee` and current worktree
+## Historical verification snapshot — checkpoint `52840ee`
 
 Verification host: Debian 13, `x86_64-unknown-linux-gnu`; rustc 1.99.1 (LLVM 23.1.1), Cargo 1.99.1, cargo-llvm-cov 0.9.1, and Aegis 0.6.3. Installed Rust targets include x86_64 Linux, wasm32 unknown-unknown, and Windows GNU/MSVC. Installed targets are inventory only; they are not evidence that those targets passed.
 
@@ -37,6 +37,20 @@ Verification host: Debian 13, `x86_64-unknown-linux-gnu`; rustc 1.99.1 (LLVM 23.
 - The standalone app's first `cargo deny check all` identified wildcard internal path dependencies, direct use of unmaintained `ttf-parser`, and an IJG attribution/license requirement from `jpeg-encoder`. All internal path dependencies now carry their matching workspace version. Text outline conversion now uses maintained `skrifa`. After adding a crate-and-version scoped IJG exception, root notice, and native package inclusion, `cargo deny check all` passes advisories, bans, licenses, and sources. It still reports duplicate-version warnings that need ownership and compatibility review. The updated public-API outline implementation passes its two focused outline tests and the full app test suite.
 
 The focused UI changes are validated. The repository-wide quality program remains open: the Aegis findings require adjudication, root gates require an approved queue route, and app coverage is well below the stated target.
+
+## Verification update — pushed checkpoint `511753e9`
+
+All results below are for feature branch `fix/panel-ux-improvements` at exact source SHA `511753e9c7dd8c763cad355a21b372022a9b7c20`, unless called historical or in progress. Host: Debian 13, x86_64 Linux; rustc/Cargo 1.99.1. The branch is pushed to GitForge and GitHub. This is a working checkpoint, not a release candidate.
+
+- `cargo fmt --all -- --check` and `cargo fmt --manifest-path app/Cargo.toml --all -- --check` pass. App all-target Clippy passes with `-D warnings` through `host-build-lease`.
+- `cargo test --offline --manifest-path app/Cargo.toml` passes 636 library tests, 12 CLI tests, 5 hygiene tests, 10 MCP tests and doctests; one timing benchmark is ignored in the aggregate and remains an explicit isolated run. The full library suite took 103.78 seconds on this shared host.
+- `target/debug/xtask aegis` passes: the content-keyed baseline covers every finding. The managed Aegis job still cannot run because the approved queue rejects the canonical FireCraft path; see QP-0.4. All 35 newly reported occurrences were reviewed before the baseline update, and each rule remains enabled.
+- `python3 scripts/check_docs.py` passes for 431 Markdown files; `node --test tests/site-release-loader.test.mjs` passes all 6 tests. `actionlint .github/workflows/docker.yml`, `python3 scripts/validate_workflow_pins.py .github/workflows` (68 full-SHA action references), and `python3 scripts/validate_gitforge_pipeline.py .gitforge.yml` pass.
+- Local `gitforge check --fast` formats successfully, then returns exit 75 when its managed host queue rejects workspace Clippy/tests. `gitforge pipeline --list` returns 401 because this host has no GitForge CLI login; only the offline pipeline structure was verified locally.
+- GitHub coverage run `50382471700` passes and stores `rust-cobertura`; the exact artifact reports 44,076 of 64,870 app lines covered (67.95%). Cobertura does not include branch counters. GitHub Code Quality ingestion gets an HTTP 404, but the workflow treats upload as optional and preserves the artifact. The 99% target remains open.
+- GitHub cross-platform run `50382471800` and Docker run `50382471871` completed successfully. Backup CI run `50382471693` still fails in `xtask ci-no-fmt`: root function coverage measured 76.6%, narrowly below the enforced 76.7% floor, while line coverage passed at 80.6% against 80%. This is a real gate failure; coverage thresholds are unchanged. Focused behavioral tests for web-golden normalization and status-report generation have been added locally and await host-build admission and measured confirmation.
+- Build-matched transform screenshots remain open for this exact SHA. Existing pointer evidence is from ancestor `e21286f7`; visual assets from earlier refinement waves are not represented as current-build proof. An attempted capture revealed the shared target binary was stale (it embeds a deleted worktree path); it was discarded. Rebuild and recapture remain open.
+- The design detector's last committed-site scan had zero findings after fixing the site issues, with one file-scoped `cramped-padding` suppression for the full-bleed page whose content is inset by 24px. The installed Impeccable binary does not implement the skill-documented `audit` command; the earlier successful detector scan and its narrow suppression remain the available evidence. `DESIGN.md` still has the separately documented `missing-primary` lint warning; no primary token was invented without source evidence.
 
 ## Quality targets and measurement rules
 
