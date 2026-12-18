@@ -1532,7 +1532,7 @@ fn at10_menu_bar_actions_are_wired() {
         Key::Num9,
         Modifiers {
             ctrl: true,
-            alt: true,
+            shift: true,
             ..Default::default()
         },
     );
@@ -2124,7 +2124,10 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
     let color = harness.app.swatches[0];
     // The swatches panel is one big clickable grid; click the first cell (top-left).
     let grid = harness.widget_rect("Swatches").unwrap_or_else(|| {
-        panic!("the swatches panel is labelled; got {:?}", harness.widget_labels())
+        panic!(
+            "the swatches panel is labelled; got {:?}",
+            harness.widget_labels()
+        )
     });
     harness.click(W, H, grid.min + Vec2::splat(2.0));
     assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
@@ -2824,14 +2827,14 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     assert!(
-        harness.widget_rect("Undo / Redo").is_some(),
+        harness.widget_rect_containing("Undo / Redo").is_some(),
         "the reference table renders the Undo/Redo row; got {:?}",
         harness.widget_labels()
     );
     harness.app.shortcuts_filter = "zzz-no-match".to_string();
     harness.frame(W, H, Vec::new());
     assert!(
-        harness.widget_rect("Undo / Redo").is_none(),
+        harness.widget_rect_containing("Undo / Redo").is_none(),
         "the filter narrows the rendered reference table"
     );
     harness.app.shortcuts_filter.clear();
