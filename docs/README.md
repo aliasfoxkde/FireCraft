@@ -5,6 +5,7 @@
 - [TASKS.md](TASKS.md) — Single live execution ledger and issue-tracker snapshot.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, visual-evidence and execution-plan audit.
+- [planning/PRODUCT_ROADMAP.md](planning/PRODUCT_ROADMAP.md) — Phased product direction, discoverability work and extension API/library design.
 - [planning/DESIGN_REFACTOR_PLAN.md](planning/DESIGN_REFACTOR_PLAN.md) — Active UI design-language and shared-component workstream.
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
@@ -31,6 +32,7 @@
 - [planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md) — exact-SHA `app/src` audit, large-module analysis, cohesive target boundaries and atomic modularization work packages.
 - [tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) — atomic CT and integration INT task ledger.
 - [research/two-tree-reference-project-audit-2026-12-07.md](research/two-tree-reference-project-audit-2026-12-07.md) — VectorCraft, PhotoCraft, OxyBrush and engineering skill audit.
+- [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of eleven supplied open-source projects, reference insights and FireCraft task mapping.
 - [standards/APP-INTEGRATION-CONTRACT.md](standards/APP-INTEGRATION-CONTRACT.md) — reusable API/backend, SDK, CLI, MCP, auth and security contract for current and future apps.
 - [history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md) — copy/paste execution contract for the assigned agent.
 - [.agents/skills/README.md](../.agents/skills/README.md) — available architecture, design, review and app-integration skills.

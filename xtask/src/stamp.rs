@@ -517,11 +517,14 @@ pub fn toolchain() -> Result<(), String> {
         let file = path.display().to_string();
         drifts.extend(pin_drifts(&file, &workflow_toolchain_pins(&body), &channel));
     }
-    for path in suffixed(&root.join("infrastructure/docker"), &[".Dockerfile"])? {
-        let body = read(&path)?;
-        let file = path.display().to_string();
-        drifts.extend(pin_drifts(&file, &dockerfile_rust_pins(&body), &channel));
-    }
+    // The repository's Rust CI image moved from `infrastructure/docker`
+    // to `ci/`; the similarly named `firecraft-ci.Dockerfile` is a
+    // separate application image with its own toolchain. Check the
+    // source image this gate actually documents and builds.
+    let ci_image = root.join("ci/ci-rust.Dockerfile");
+    let body = read(&ci_image)?;
+    let file = ci_image.display().to_string();
+    drifts.extend(pin_drifts(&file, &dockerfile_rust_pins(&body), &channel));
 
     if !drifts.is_empty() {
         return Err(format!(
@@ -574,7 +577,7 @@ fn workflow_toolchain_pins(text: &str) -> Vec<(usize, String)> {
 /// line each is written on (1-based).
 ///
 /// The CI image is the third place the compiler is pinned
-/// (`infrastructure/docker/ci-rust.Dockerfile`): the version is the
+/// (`ci/ci-rust.Dockerfile`): the version is the
 /// first token of the tag, so `FROM rust:1.99.1-slim-bookworm AS
 /// fetch` names the same compiler as the bare stage.
 fn dockerfile_rust_pins(text: &str) -> Vec<(usize, String)> {

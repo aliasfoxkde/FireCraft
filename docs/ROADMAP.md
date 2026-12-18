@@ -98,13 +98,16 @@ The first extension cohort is planned to ship with FireCraft but remain disabled
 
 The marketplace, lifecycle, security model and compatibility rules are design work, not completed features; see the [repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) under EXT-01.
 
+EXT-01 also includes a checked-in `extensions/template/` package for developers and AI agents. It will include a validated manifest, capability declarations, a small working example, `README.md` and `AGENTS.md` authoring instructions, and local packaging/verification commands. Build the template against the stable extension contract, then use it for a first-party optional extension and maintain it as the SDK evolves. Third-party packages must not add default UI or weaken the core editing workflow.
+
 ### Open Source Collaboration
-Extract features/insights from other open source projects:
+Use other open-source projects as references for independently designed improvements to FireCraft's features, workflows and quality:
 - **Krita** — Mobile, touch, and paint brush support
 - **InkStudio** — Various features and approaches ([github.com/praisesora/inkstudio](https://github.com/praisesora/inkstudio))
 - **SVG-Edit** — Powerful SVG editor for the browser ([github.com/SVG-Edit/svgedit](https://github.com/SVG-Edit/svgedit))
 - **GIMP** — Read-only mirror of [gitlab.gnome.org/GNOME/gimp](https://gitlab.gnome.org/GNOME/gimp)
 - **photocraft** — Clean-room photo editor ([github.com/storytold/photocraft](https://github.com/storytold/photocraft))
+- **KookaPictura** — Rust image editor with a spec-led, agent-aware development workflow ([github.com/KookaStudio/KookaPictura](https://github.com/KookaStudio/KookaPictura))
 - **vectorcraft** — Vector graphics engine ([github.com/storytold/vectorcraft](https://github.com/storytold/vectorcraft))
 - **designcraft** — Design tool architecture ([github.com/storytold/designcraft](https://github.com/storytold/designcraft))
 
