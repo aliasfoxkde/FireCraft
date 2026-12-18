@@ -1,6 +1,6 @@
 # FireCraft — UI Craft, Visual Consistency & Design-System Improvement
 
-> **Execution status (2026-12-18; reviewed at `64f3c8f3`).** This plan is in progress. The `work/ui-craft-consistency` worktree exists and contains committed UI work, but the required taste canvas and root `DESIGN.md` are absent. The available screenshots and AT-10 contact sheets are not build-matched evidence for this checkout. All 99 feature receipts remain `UNVERIFIED_NEEDS_AUDIT`. Track sequencing and acceptance in [the live task ledger](../TASKS.md) and [the dated repository audit](../audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md).
+> **Integrated status — 2026-12-18.** The `work/ui-craft-consistency` implementation is being integrated into the active feature branch. `DESIGN.md`, `taste/firecraft-current/`, project-local design skills, a phased extension plan and focused selection/toolbar regression captures now exist. The integration SHA still requires full verification and fresh matching screenshots; branch captures are supporting evidence only. The design-token lint previously reported one unresolved `missing-primary` warning. All 99 feature receipts remain `UNVERIFIED_NEEDS_AUDIT`; the interactive component catalog and full cross-platform/theme/accessibility pass are still open. Track completion in [TASKS.md](../TASKS.md) and the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
 
 ## Objective
 
@@ -12,7 +12,23 @@ Preserve the Fireworks CS6-inspired desktop graphics-editor identity, existing a
 
 The goal is to make the existing application feel like one deliberately designed, professionally finished product instead of a collection of individually implemented UI components.
 
-Continue the initial implementation now. Do not wait for future mockups; add them as later refinement references.
+## Audited status at the initial branch checkpoint
+
+Status below is based on checkpoint `c700293`; it is not a completion claim. The branch now has additional fixes in progress. Track exact outcomes in the [repository quality plan](REPOSITORY_QUALITY_PROGRAM.md) and [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
+
+| Plan area | Status | Evidence / remaining gap |
+|---|---|---|
+| Worktree, skill installation and compatibility guidance | Complete | Dedicated branch, pinned skill copies and FireCraft-specific guidance exist. |
+| Fresh visual baseline | Partial | Existing captures are supplemented by a current-build Pointer transform capture; menus/submenus, dialogs, input states, custom/system themes and WASM/browser mobile evidence are incomplete. |
+| Taste canvas | Partial | Eleven pieces and current source image exist; measured/estimated values and platform/theme coverage need a documented audit. |
+| `DESIGN.md` and token lint/export | Partial | DTCG export and lint were run. Lint has one intentional-or-unresolved `missing-primary` warning and should be resolved/documented, not ignored. |
+| Shared UI baseline implementation | In progress | Pointer mode now shows resize/rotation controls at the hit-tested bounds while retaining contour outlines; multi-object transforms, Layers selection, palette drag/reset, and a focused screenshot are covered. Menu, tool rail, panels, inspector, dialogs and cross-theme consistency still need the complete evidence-led pass. |
+| Accessibility and platform compatibility | Not complete | No WCAG/AccessKit matrix, manual screen-reader review or complete native/WASM matrix is recorded. Native bitmap cursors are not honored by the current WASM backend. |
+| Before/after verification | Partial | A build-matched Pointer transform capture and regression receipt exist for the current fix. No full matching contact sheet, browser evidence, per-change comparison or complete verification receipt exists. |
+
+The broader quality gate and every remaining design task are tracked in [REPOSITORY-QUALITY-TASKS.md](../tasks/REPOSITORY-QUALITY-TASKS.md). Do not mark this design workstream complete until its own deliverables and screenshot requirements pass.
+
+Begin implementation now. Do not wait for future user-created mockups. Future mockups will become additional design references and refinement inputs.
 
 ## Phase 0 — Establish the worktree and install skills
 
@@ -440,4 +456,4 @@ Do not claim a visual improvement was verified solely because compilation succee
 
 Do not stop after creating the design canvas or DESIGN.md. Complete an initial implementation wave in this same workstream.
 
-Keep the changes reviewable and do not merge or deploy without approval.
+Keep changes reviewable. Follow current authorization for branch pushes; merge only through the repository's required review and protection gates. A feature branch is not a release/deployment source unless the protected release workflow explicitly accepts it.

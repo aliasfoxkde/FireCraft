@@ -354,6 +354,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             (pointer_pane_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
         let doc_pos: Vec2 = (pointer_pos - pointer_origin.to_pos2()) / zoom;
         app.cursor_doc_pos = Some(doc_pos);
+        ui.ctx().set_cursor_image(None);
 
         let hand_mode_active =
             app.tool == Tool::Hand || middle_down || space_down || app.alt_hand_pan;
@@ -378,10 +379,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.tool,
             Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
         ) && hit_test_gradient_handle(app, doc_pos).is_some())
-            || (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-                && hit_test_rotate_handle(app, doc_pos))
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && hit_test_rotate_handle(app, doc_pos)
+        {
+            ui.ctx()
+                .set_cursor_image(Some(crate::cursor::rotation_image()));
         } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && let Some(h) = hit_test_handle(app, doc_pos)
         {
@@ -391,6 +395,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             || hit_test_slice_behavior_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        } else if matches!(app.tool, Tool::Select | Tool::Subselect) {
+            ui.ctx().set_cursor_image(crate::cursor::image(app.tool));
         } else if matches!(
             app.tool,
             Tool::Path
@@ -1571,11 +1577,22 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                             .desired_width(260.0)
                             .desired_rows(1);
                         let resp = ui.add(te);
-                        // Keep focus on the editor whenever it is open. This
-                        // ensures typed text lands immediately after the editor
-                        // opens, even in headless harness tests where the
-                        // pointer may still be over the canvas area.
-                        if !resp.has_focus() {
+                        resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Canvas text")
+                        });
+                        if just_opened && !resp.has_focus() {
+                            // Grab focus the moment the editor opens so typed
+                            // text lands immediately, even with the pointer
+                            // over the canvas.
+                            resp.request_focus();
+                        } else if !resp.has_focus()
+                            && !egui::Popup::is_any_open(ui.ctx())
+                            && !ui.input(|input| {
+                                input.pointer.hover_pos().is_some_and(|pointer| {
+                                    toolbar_resp.response.rect.expand(10.0).contains(pointer)
+                                })
+                            })
+                        {
                             resp.request_focus();
                         }
                         resp
@@ -2340,10 +2357,6 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 });
-                if multi_sel && ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
-                    app.flatten_selected_to_bitmap();
-                    close_menu = true;
-                }
                 ui.menu_button("  More Actions", |ui| {
                     if app.clipboard.is_some()
                         && ctx_submenu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
@@ -2362,9 +2375,7 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         close_menu = true;
                         ui.close();
                     }
-                    if !multi_sel
-                        && ctx_submenu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z")
-                    {
+                    if ctx_submenu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
                         app.flatten_selected_to_bitmap();
                         close_menu = true;
                         ui.close();
@@ -3425,6 +3436,42 @@ fn draw_page(
         }
     }
 
+    let has_blend = !god_view
+        && doc.page().layers.iter().any(|l| {
+            l.visible
+                && !l.is_web_layer
+                && (l.blend_mode != crate::doc::BlendMode::Normal
+                    || l.objects
+                        .iter()
+                        .any(|o| o.visible && o.blend_mode != crate::doc::BlendMode::Normal))
+        });
+    if has_blend {
+        let mut comp_doc = doc.clone();
+        if !comp_doc.page().transparent_bg && preview_mode && !comp_doc.optimize.transparency {
+            let matte = comp_doc.optimize.matte;
+            comp_doc.page_mut().bg_color = matte;
+        }
+        let rgba = crate::formats::rasterize(&comp_doc);
+        let (w, h) = rgba.dimensions();
+        if let Some(tex) = FireCraft::bitmap_texture(
+            &app.ctx,
+            &mut app.textures,
+            rgba.as_raw(),
+            Vec2::new(w as f32, h as f32),
+        ) {
+            let page_rect = Rect::from_min_size(
+                origin.to_pos2(),
+                Vec2::new(doc.page().width * zoom, doc.page().height * zoom),
+            );
+            painter.image(
+                tex.id(),
+                page_rect,
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+    }
+
     for (li, layer) in doc.page().layers.iter().enumerate() {
         // A sublayer inherits its ancestors' visibility.
         let effective_visible = crate::doc::layer_effective_visible(&doc.page().layers, li);
@@ -3439,6 +3486,12 @@ fn draw_page(
         let layer_alpha = layer.opacity * if effective_visible { 1.0 } else { 0.28 };
         for (oi, obj) in layer.objects.iter().enumerate() {
             if !obj.visible && !god_view {
+                continue;
+            }
+            if has_blend && !layer.is_web_layer {
+                if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
+                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode);
+                }
                 continue;
             }
             if app.inline_text_edit_obj == Some(oi) && li == app.selected_layer {
@@ -3457,6 +3510,14 @@ fn draw_page(
                 preview_mode,
             );
         }
+    }
+
+    if !preview_mode
+        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+        && app.selected_object_count() > 1
+        && let Some((lo, hi)) = app.selected_bounds()
+    {
+        draw_transform_box(painter, app, origin, zoom, lo, hi, true);
     }
 
     // View > Edges (Ctrl+H): outline every visible object's bounds.
@@ -3557,6 +3618,60 @@ pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8], luminance: bool, 
             factor = 1.0 - factor;
         }
         pixel[3] = (pixel[3] as f32 * factor).round().clamp(0.0, 255.0) as u8;
+    }
+}
+
+fn draw_transform_box(
+    painter: &egui::Painter,
+    app: &FireCraft,
+    origin: Vec2,
+    zoom: f32,
+    lo: Vec2,
+    hi: Vec2,
+    draw_bounds_outline: bool,
+) {
+    let a = to_screen(origin, zoom, lo);
+    let b = to_screen(origin, zoom, hi);
+    let selection = Rect::from_min_max(a.min(b), a.max(b));
+    let color = app.palette.selection;
+    if draw_bounds_outline {
+        painter.rect_stroke(
+            selection,
+            0.0,
+            Stroke::new(1.0, color),
+            egui::StrokeKind::Middle,
+        );
+    }
+    for handle in selection_handles(selection) {
+        let rect = Rect::from_center_size(handle, Vec2::splat(6.0));
+        painter.rect_filled(rect, 0.0, Color32::WHITE);
+        painter.rect_stroke(rect, 0.0, Stroke::new(1.2, color), egui::StrokeKind::Middle);
+    }
+    let top_mid = pos2(selection.center().x, selection.top());
+    let rotate_knob = pos2(selection.center().x, selection.top() - 22.0);
+    let rotating = app
+        .drag
+        .as_ref()
+        .is_some_and(|drag| drag.kind == DragKind::Rotate);
+    let knob_color = if rotating { app.palette.accent } else { color };
+    painter.line_segment([top_mid, rotate_knob], Stroke::new(1.1, knob_color));
+    painter.circle_filled(rotate_knob, 5.0, Color32::WHITE);
+    painter.circle_stroke(rotate_knob, 5.0, Stroke::new(1.4, knob_color));
+    painter.circle_filled(rotate_knob, 1.6, knob_color);
+    if rotating {
+        let degrees = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
+        let pill = Rect::from_min_size(
+            pos2(rotate_knob.x + 10.0, rotate_knob.y - 9.0),
+            Vec2::new(46.0, 18.0),
+        );
+        painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
+        painter.text(
+            pill.center(),
+            Align2::CENTER_CENTER,
+            format!("{degrees:.1}°"),
+            FontId::proportional(10.0),
+            Color32::WHITE,
+        );
     }
 }
 
@@ -4684,10 +4799,7 @@ fn draw_obj(
     }
 
     // Selection highlight:
-    // - In Pointer (`Tool::Select`): CS6 contour-hugging blue outline along the actual shape
-    //   geometry with crisp blue vertex squares (matching Fireworks CS6).
-    // - In Scale / Mirror (`Tool::Scale | Tool::Mirror`): 8-handle transform box + top-center
-    //   rotation handle.
+    // Pointer uses a contour-hugging outline. Scale and Mirror use a transform box.
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
@@ -4806,57 +4918,11 @@ fn draw_obj(
                     }
                 }
             }
-        } else if let Some((lo, hi)) = obj.bounds() {
-            let a = to_screen(origin, zoom, lo);
-            let b = to_screen(origin, zoom, hi);
-            let sel = Rect::from_min_max(a.min(b), a.max(b));
-            painter.rect_stroke(
-                sel,
-                0.0,
-                Stroke::new(1.0, sel_col),
-                egui::StrokeKind::Middle,
-            );
-            for handle in selection_handles(sel) {
-                let h_rect = Rect::from_center_size(handle, Vec2::splat(6.0));
-                painter.rect_filled(h_rect, 0.0, Color32::WHITE);
-                painter.rect_stroke(
-                    h_rect,
-                    0.0,
-                    Stroke::new(1.2, sel_col),
-                    egui::StrokeKind::Middle,
-                );
-            }
-            // Top-center rotation handle (lollipop stem + circular knob)
-            let top_mid = pos2(sel.center().x, sel.top());
-            let rot_knob = pos2(sel.center().x, sel.top() - 22.0);
-            let is_rotating = app
-                .drag
-                .as_ref()
-                .is_some_and(|d| d.kind == DragKind::Rotate);
-            let knob_stroke = if is_rotating {
-                app.palette.accent
-            } else {
-                sel_col
-            };
-            painter.line_segment([top_mid, rot_knob], Stroke::new(1.1, knob_stroke));
-            painter.circle_filled(rot_knob, 5.0, Color32::WHITE);
-            painter.circle_stroke(rot_knob, 5.0, Stroke::new(1.4, knob_stroke));
-            painter.circle_filled(rot_knob, 1.6, knob_stroke);
-            if is_rotating {
-                let deg = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
-                let pill = Rect::from_min_size(
-                    pos2(rot_knob.x + 10.0, rot_knob.y - 9.0),
-                    Vec2::new(46.0, 18.0),
-                );
-                painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
-                painter.text(
-                    pill.center(),
-                    Align2::CENTER_CENTER,
-                    format!("{deg:.1}°"),
-                    FontId::proportional(10.0),
-                    Color32::WHITE,
-                );
-            }
+        }
+        if app.selected_object_count() <= 1
+            && let Some((lo, hi)) = obj.bounds()
+        {
+            draw_transform_box(painter, app, origin, zoom, lo, hi, app.tool != Tool::Select);
         }
         if let Some((_, doc_h)) = auto_handle_for(obj) {
             let sh = to_screen(origin, zoom, doc_h);

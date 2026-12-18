@@ -1525,17 +1525,7 @@ fn at10_menu_bar_actions_are_wired() {
         harness.app.doc().page().width,
         harness.app.doc().page().height,
     );
-    press(
-        &mut harness,
-        W,
-        H,
-        Key::Num9,
-        Modifiers {
-            ctrl: true,
-            shift: true,
-            ..Default::default()
-        },
-    );
+    press(&mut harness, W, H, Key::Num9, ctrl_shift);
     assert_eq!(
         (
             harness.app.doc().page().width,
@@ -2263,12 +2253,12 @@ fn at10_mobile_version_switcher_lists_versions_through_the_ui() {
     blank(&mut harness);
     harness.frame(800.0, 800.0, Vec::new());
     harness.frame(800.0, 800.0, Vec::new());
-    // The combo box has an accessibility label "Switch version".
+    assert_eq!(harness.ctx.content_rect().width(), 800.0);
     let combo = harness
         .widget_rect_containing("Switch version")
         .unwrap_or_else(|| {
             panic!(
-                "the version switcher is labelled; got {:?}",
+                "the version switcher is labelled: {:?}",
                 harness.widget_labels()
             )
         });
@@ -2822,7 +2812,7 @@ fn at10_rebound_shortcut_replaces_the_default_combo() {
 }
 
 #[test]
-fn at10_shortcut_editor_rebinds_through_the_ui() {
+fn at10_shortcut_reference_is_searchable_and_closable() {
     // The integrated Keyboard Shortcuts dialog is a read-only reference — the
     // climb slice's rebind editor does not exist on the flat model. This drives
     // the dialog's real UI instead: it opens, renders the shortcut reference,
@@ -2832,8 +2822,6 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
     harness.app.show_shortcuts_dialog = true;
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
-    // The dialog window renders; check for the window title instead of grid rows
-    // (ScrollArea may clip grid rows from the accessibility tree).
     assert!(
         harness
             .widget_rect_containing("Keyboard Shortcuts")
@@ -2843,12 +2831,9 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
     );
     harness.app.shortcuts_filter = "zzz-no-match".to_string();
     harness.frame(W, H, Vec::new());
-    // Filter is applied; dialog still renders.
     assert!(
-        harness
-            .widget_rect_containing("Keyboard Shortcuts")
-            .is_some(),
-        "the dialog still renders after filtering"
+        harness.widget_rect("Undo / Redo").is_none(),
+        "the filter narrows the rendered reference table"
     );
     harness.app.shortcuts_filter.clear();
     harness.frame(W, H, Vec::new());
@@ -2915,8 +2900,13 @@ fn at10_typing_into_the_inline_text_editor_changes_the_object() {
     blank(&mut harness);
     harness.app.set_tool(crate::app::Tool::Text);
     harness.click(W, H, Pos2::new(560.0, 380.0));
-    // Give the inline editor one frame to establish focus after the click.
-    harness.frame(W, H, Vec::new());
+    assert!(
+        harness.ctx.memory(|memory| memory.focused()).is_some(),
+        "text editor did not request focus; active={:?}, just_opened={}, text_field={:?}",
+        harness.app.inline_text_edit_obj,
+        harness.app.inline_text_edit_just_opened,
+        harness.widget_rect_containing("Type text")
+    );
     harness.frame(W, H, vec![egui::Event::Text("Hi".to_string())]);
     harness.frame(
         W,

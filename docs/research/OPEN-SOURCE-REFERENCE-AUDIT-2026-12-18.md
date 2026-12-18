@@ -119,23 +119,6 @@ Krita's resource library can prompt a later discussion about whether FireCraft s
 
 No external implementation, algorithm or asset is proposed for reuse. Any future feature should start from FireCraft user needs, its own specification and independently written code. This audit clarifies `EXT-01` to include the in-repository template and a first-party example; other feature candidates need product priority and owner selection before implementation.
 
-## Fireworks extension and user-request research (2026-12-18)
-
-This supplementary review checks public Fireworks extension catalogs and Adobe community discussions for workflow signals. These pages are historical and user-generated; view counts, votes and requests are not representative market research. Treat them as candidate discovery inputs only.
-
-### Observed extension workflows
-
-- The [Fireworks Guru catalog](https://fireworks.abeall.com/extensions/) describes a Path panel for combining and altering multiple paths, editing selected points, and selecting points with the Subselection tool. This directly supports keeping point-selection and batch path operations visible in FireCraft's `EDIT-01` verification matrix.
-- [John Dunning's extension catalog](https://www.johndunning.com/fireworks/) describes page commands that resize multiple pages and distribute layers to pages, group commands that preserve effects, and a Linked Images extension that helps replace an imported bitmap after its source changes. His [request page](https://www.johndunning.com/fireworks/requests/) lists user-inspired commands including export selection, grids, text variables, copy merged, dynamic symbols, page/document commands and a Fireworks Console. This is one developer's catalog and request history, not a ranked demand survey.
-- An Adobe Community thread asks for [WebP, SVG and newer vector-format support](https://community.adobe.com/questions-635/support-the-webp-svg-and-other-new-vectorel-extensions-686302); replies point to existing third-party SVG extensions while describing Fireworks as legacy software. This is a small, dated request signal, not evidence for prioritizing all new formats.
-- Other Adobe Community posts report [disabled CS6 panels](https://community.adobe.com/questions-635/fireworks-cs6-disabled-panels-signed-cert-expired-686150) and ask for Fireworks to [return or be replaced](https://community.adobe.com/feature-requests-603/bring-back-fireworks-or-actually-make-a-program-have-the-same-functions-or-at-least-help-with-it-1218607). These support reliability, compatibility and an active extension ecosystem as user concerns; comments about Adobe's maintenance status are community statements, not official policy.
-
-### Architectural implications for FireCraft
-
-Adobe's [Extension Manager documentation](https://www.adobe.com/exchange/help/about_exchange.html) describes installing and tracking extensions in MXP/ZXP packages for older products, including Fireworks. FireCraft should preserve the useful lifecycle concepts—catalog, inspect, install/enable, update, disable and diagnose—without inheriting legacy package formats or silently running third-party code. The user's requested first-party modules should remain bundled but disabled by default; any later third-party package requires a separately reviewed trust, signature, permission, compatibility and rollback model.
-
-Use these research signals to sharpen existing tasks rather than add a parallel feature queue: selected-point and group editing belongs in `EDIT-01`; linked-source and loss-aware interchange belongs in `INT-01`/`INT-02`; export and automation commands can be evaluated within `EXT-01` after its stable operation contract. Do not prioritize WebP/SVG additions, a general console or any individual catalog item without FireCraft-specific user evidence, acceptance criteria and a maintenance owner.
-
 ## Provenance and limits
 
 The eleven reviewed repository HEAD revisions were resolved on 2026-12-18 and are pinned in the links above. README and manual claims are attributed as project claims, not independently reproduced results. This review did not build or run external projects, inspect every file, adjudicate license compatibility, or audit full dependency trees. This report is not a source-level implementation review or license clearance. If a future proposal considers an external dependency or asset, review its source, license and provenance separately. The clean-room rule remains in force.

@@ -586,7 +586,7 @@ impl MenuNav {
 /// Draw the full 10-menu Fireworks CS6 application menu bar plus header controls.
 pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     let p = app.palette;
-    let compact_header = is_compact_header(ui.available_width());
+    let compact_header = is_compact_header(ui.ctx().content_rect().width());
     let alt_held = ui.input(|i| i.modifiers.alt);
     let bridge_id = egui::Id::unique("app_bridge_popup");
     let mut show_bridge = ui
@@ -1928,10 +1928,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
 
             if compact_header {
-                let combo_resp = egui::ComboBox::from_id_salt("mobile_version_switcher")
+                let version = env!("CARGO_PKG_VERSION");
+                egui::ComboBox::from_id_salt("mobile_version_switcher")
                     .width(66.0)
                     .height(320.0)
-                    .selected_text(format!("v{}", env!("CARGO_PKG_VERSION")))
+                    .selected_text(format!("v{version}"))
                     .show_ui(ui, |ui| {
                         ui.label(
                             egui::RichText::new("SWITCH VERSION")
@@ -1960,10 +1961,15 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 ui.close();
                             }
                         }
+                    })
+                    .response
+                    .widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::Role::ComboBox,
+                            true,
+                            format!("Switch version (current version v{version})"),
+                        )
                     });
-                combo_resp.response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Switch version")
-                });
             }
 
         });

@@ -2,8 +2,8 @@
 //! and can be switched to the measured Fireworks CS6 Classic Light theme (`#D6D6D6` / `#EDEDED` / `#999999`)
 //! from the top header bar or the Window menu.
 //!
-//! All widgets, panels, menus, and windows use `CornerRadius::ZERO` and tight CS6 spacing
-//! (extracted from `C:\Repos\FireCraft\crates\app\src\shell\glyphs.rs`) so nothing looks "bubbly".
+//! Shared widgets, menus, and windows use a crisp 2 px radius with tight editor spacing;
+//! individually drawn canvas geometry remains square.
 
 use eframe::egui::{self, Color32, CornerRadius, Visuals};
 

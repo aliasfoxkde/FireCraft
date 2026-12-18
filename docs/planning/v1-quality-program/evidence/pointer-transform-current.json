@@ -1,0 +1,14 @@
+{
+  "capture": "pointer-transform-current.png",
+  "source_commit": "e21286f7",
+  "capture_command": "scripts/gui-shot.sh docs/planning/v1-quality-program/evidence/pointer-transform-current.png 1360x860 -- --state transform",
+  "dimensions": "1360x860",
+  "platform": "Linux x86_64, Xvfb, software OpenGL",
+  "verified_behavior": [
+    "Pointer selection contour follows the selected path rather than a square hull",
+    "Resize handles and rotation handle are visible at the transform bounds"
+  ],
+  "limitations": [
+    "This capture does not verify cursor shape/color, keyboard-only behavior, other supported object types, or non-Linux rendering"
+  ]
+}

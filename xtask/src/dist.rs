@@ -960,6 +960,8 @@ fn stage_archive(
     std::fs::create_dir_all(&licenses).map_err(|e| format!("mkdir {licenses:?}: {e}"))?;
     std::fs::copy(workspace_root().join("LICENSE"), licenses.join("LICENSE"))
         .map_err(|e| format!("copy LICENSE: {e}"))?;
+    std::fs::copy(workspace_root().join("NOTICE"), licenses.join("NOTICE"))
+        .map_err(|e| format!("copy NOTICE: {e}"))?;
     for (rel, source) in files {
         let target = root.join(rel);
         std::fs::copy(source, &target).map_err(|e| format!("stage {rel}: {e}"))?;
@@ -1330,6 +1332,11 @@ fn build_deb(
     copyright.push_str(
         &std::fs::read_to_string(workspace_root().join("LICENSE"))
             .map_err(|e| format!("read LICENSE: {e}"))?,
+    );
+    copyright.push_str("\n----- notices -----\n");
+    copyright.push_str(
+        &std::fs::read_to_string(workspace_root().join("NOTICE"))
+            .map_err(|e| format!("read NOTICE: {e}"))?,
     );
     std::fs::write(doc.join("copyright"), copyright)
         .map_err(|e| format!("write copyright: {e}"))?;

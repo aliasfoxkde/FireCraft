@@ -699,6 +699,12 @@ pub struct FireCraft {
     pub bottom_height: f32,
     #[cfg(test)]
     pub properties_collapse_rect: Option<egui::Rect>,
+    #[cfg(test)]
+    pub tools_drag_grip_rect: Option<egui::Rect>,
+    #[cfg(test)]
+    pub main_toolbar_grip_rect: Option<egui::Rect>,
+    #[cfg(test)]
+    pub main_toolbar_grip_drag_seen: bool,
     pub full_screen_canvas: bool,
     pub window_fullscreen: bool,
     pub panel_groups: Vec<PanelGroup>,
@@ -1058,6 +1064,12 @@ impl FireCraft {
             bottom_height: 104.0,
             #[cfg(test)]
             properties_collapse_rect: None,
+            #[cfg(test)]
+            tools_drag_grip_rect: None,
+            #[cfg(test)]
+            main_toolbar_grip_rect: None,
+            #[cfg(test)]
+            main_toolbar_grip_drag_seen: false,
             full_screen_canvas: false,
             window_fullscreen: false,
             // Expanded Mode is the default workspace: one right dock with five
@@ -1516,10 +1528,18 @@ impl FireCraft {
         self.workspace_preset = preset;
         match preset {
             "Expanded Mode" => {
+                let toolbar_floating = egui::Id::unique("main_toolbar_floating");
+                let toolbar_position = egui::Id::unique("main_toolbar_floating_pos");
+                self.ctx.data_mut(|data| {
+                    data.insert_temp(toolbar_floating, false);
+                    data.insert_temp(toolbar_position, egui::pos2(90.0, 68.0));
+                });
                 self.full_screen_canvas = false;
                 self.show_main_toolbar = true;
                 self.show_tools_dock = true;
                 self.tools_collapsed = false;
+                self.tools_zone = ToolsDockMode::Left;
+                self.tools_floating_pos = egui::pos2(12.0, 96.0);
                 self.show_right_dock = true;
                 self.right_dock_collapsed = false;
                 self.right_dock_zone = ToolsDockMode::Right;
@@ -2086,6 +2106,62 @@ impl FireCraft {
 
     pub fn is_selected(&self, idx: usize) -> bool {
         self.selected == Some(idx) || self.selected_set.contains(&idx)
+    }
+
+    pub fn is_layer_object_selected(&self, layer_idx: usize, object_idx: usize) -> bool {
+        if layer_idx == self.selected_layer {
+            self.is_selected(object_idx)
+        } else {
+            self.selected_extra_layers
+                .contains(&(layer_idx, object_idx))
+        }
+    }
+
+    pub fn selected_object_locations(&self) -> Vec<(usize, usize)> {
+        let mut locations = Vec::new();
+        for &index in &self.selected_set {
+            let location = (self.selected_layer, index);
+            if !locations.contains(&location) {
+                locations.push(location);
+            }
+        }
+        if let Some(index) = self.selected {
+            let location = (self.selected_layer, index);
+            if !locations.contains(&location) {
+                locations.push(location);
+            }
+        }
+        for &location in &self.selected_extra_layers {
+            if !locations.contains(&location) {
+                locations.push(location);
+            }
+        }
+        locations
+    }
+
+    pub fn selected_bounds(&self) -> Option<(Vec2, Vec2)> {
+        let mut bounds: Option<(Vec2, Vec2)> = None;
+        for (layer, index) in self.selected_object_locations() {
+            let Some((lo, hi)) = self
+                .doc()
+                .page()
+                .layers
+                .get(layer)
+                .and_then(|l| l.objects.get(index))
+                .and_then(Obj::bounds)
+            else {
+                continue;
+            };
+            bounds = Some(match bounds {
+                Some((current_lo, current_hi)) => (current_lo.min(lo), current_hi.max(hi)),
+                None => (lo, hi),
+            });
+        }
+        bounds
+    }
+
+    pub fn selected_object_count(&self) -> usize {
+        self.selected_object_locations().len()
     }
 
     pub fn select_single(&mut self, idx: Option<usize>) {
@@ -2727,7 +2803,36 @@ impl FireCraft {
     }
 
     pub fn set_selected_bounds(&mut self, lo: Vec2, hi: Vec2) {
-        self.with_selected_mut(|obj| obj.set_bounds(lo, hi));
+        let locations = self.selected_object_locations();
+        if locations.len() < 2 {
+            self.with_selected_mut(|obj| obj.set_bounds(lo, hi));
+            return;
+        }
+        let Some((old_lo, old_hi)) = self.selected_bounds() else {
+            return;
+        };
+        let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+        let new_lo = lo.min(hi);
+        let new_hi = lo.max(hi);
+        let new_size = (new_hi - new_lo).max(Vec2::splat(1.0));
+        let page = self.doc_mut().page_mut();
+        for (layer, index) in locations {
+            let Some(obj) = page
+                .layers
+                .get_mut(layer)
+                .and_then(|l| l.objects.get_mut(index))
+            else {
+                continue;
+            };
+            let Some((obj_lo, obj_hi)) = obj.bounds() else {
+                continue;
+            };
+            let mapped_lo = new_lo + ((obj_lo - old_lo) / old_size) * new_size;
+            let mapped_hi = new_lo + ((obj_hi - old_lo) / old_size) * new_size;
+            obj.set_bounds(mapped_lo, mapped_hi);
+        }
+        page.sync_state();
+        self.doc_mut().dirty = true;
     }
 
     pub fn set_selected_corner_radius(&mut self, radius: f32) {
@@ -3938,9 +4043,17 @@ impl FireCraft {
                     return;
                 }
                 if self.tool == Tool::Subselect {
-                    // Only pick a clicked object when nothing is selected yet (or after checking
-                    // handles on the currently selected path).
-                    let _ = self.ensure_selection_at(raw_doc_pos);
+                    // Keep the current path when a point or handle was hit above. Otherwise
+                    // let Subselection switch to the path under the pointer before resolving
+                    // its anchor points.
+                    if let Some((layer, index)) = canvas::hit_test(self, raw_doc_pos) {
+                        if layer != self.selected_layer || !self.is_selected(index) {
+                            self.selected_layer = layer;
+                            self.select_single(Some(index));
+                        }
+                    } else if self.selected_object().is_none() {
+                        let _ = self.ensure_selection_at(raw_doc_pos);
+                    }
                 }
                 if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
@@ -4048,7 +4161,7 @@ impl FireCraft {
                     return;
                 }
                 if canvas::hit_test_rotate_handle(self, raw_doc_pos)
-                    && let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds())
+                    && let Some((lo, hi)) = self.selected_bounds()
                 {
                     let center = (lo + hi) * 0.5;
                     let start_ang = (raw_doc_pos.y - center.y).atan2(raw_doc_pos.x - center.x);
@@ -4066,7 +4179,7 @@ impl FireCraft {
                     return;
                 }
                 if let Some(handle_idx) = canvas::hit_test_handle(self, raw_doc_pos) {
-                    let orig = self.selected_object().and_then(|o| o.bounds());
+                    let orig = self.selected_bounds();
                     self.push_undo("Resize");
                     self.drag = Some(Drag {
                         kind: DragKind::Resize(handle_idx),
@@ -5512,6 +5625,7 @@ impl FireCraft {
             self.status = "Gradient direction updated".to_string();
             return;
         }
+        let selected_locations = self.selected_object_locations();
         let Some(drag) = self.drag.as_mut() else {
             return;
         };
@@ -5770,42 +5884,42 @@ impl FireCraft {
             DragKind::Move => {
                 let delta = doc_pos - drag.current;
                 drag.current = doc_pos;
-                let mut indices = self.selected_set.clone();
-                if let Some(s) = self.selected
-                    && !indices.contains(&s)
+                let locations = selected_locations;
                 {
-                    indices.push(s);
-                }
-                let layer = self.selected_layer;
-                let page = self.sessions[self.active_session].doc.page_mut();
-                for &idx in &indices {
-                    if let Some(obj) = page
-                        .layers
-                        .get_mut(layer)
-                        .and_then(|l| l.objects.get_mut(idx))
-                    {
-                        obj.translate(delta);
-                    }
-                }
-                page.sync_state();
-                self.smart_guides_lines.clear();
-                if self.snap_to_guides || self.snap_to_objects {
-                    let mut lo = Vec2::splat(f32::INFINITY);
-                    let mut hi = Vec2::splat(f32::NEG_INFINITY);
-                    if let Some(l) = self.sessions[self.active_session]
-                        .doc
-                        .page()
-                        .layers
-                        .get(layer)
-                    {
-                        for &idx in &indices {
-                            if let Some((a, b)) = l.objects.get(idx).and_then(|o| o.bounds()) {
-                                lo = lo.min(a);
-                                hi = hi.max(b);
-                            }
+                    let page = self.sessions[self.active_session].doc.page_mut();
+                    for &(layer, index) in &locations {
+                        if let Some(obj) = page
+                            .layers
+                            .get_mut(layer)
+                            .and_then(|l| l.objects.get_mut(index))
+                        {
+                            obj.translate(delta);
                         }
                     }
-                    if lo.x.is_finite() && hi.x.is_finite() {
+                    page.sync_state();
+                }
+                self.smart_guides_lines.clear();
+                if self.snap_to_guides || self.snap_to_objects {
+                    let selected_bounds: Option<(Vec2, Vec2)> = {
+                        let page = self.sessions[self.active_session].doc.page();
+                        locations
+                            .iter()
+                            .filter_map(|&(layer, index)| {
+                                page.layers
+                                    .get(layer)
+                                    .and_then(|l| l.objects.get(index))
+                                    .and_then(Obj::bounds)
+                            })
+                            .fold(None, |bounds, (lo, hi)| {
+                                Some(match bounds {
+                                    Some((current_lo, current_hi)) => {
+                                        (current_lo.min(lo), current_hi.max(hi))
+                                    }
+                                    None => (lo, hi),
+                                })
+                            })
+                    };
+                    if let Some((lo, hi)) = selected_bounds {
                         let tol = (8.0 / self.sessions[self.active_session].doc.zoom.max(0.25))
                             .clamp(5.0, 16.0);
                         let page_ref = self.sessions[self.active_session].doc.page();
@@ -5823,7 +5937,7 @@ impl FireCraft {
                                     continue;
                                 }
                                 for (oi, other) in l.objects.iter().enumerate() {
-                                    if (li == layer && indices.contains(&oi)) || !other.visible {
+                                    if locations.contains(&(li, oi)) || !other.visible {
                                         continue;
                                     }
                                     if let Some((oa, ob)) = other.bounds() {
@@ -5877,11 +5991,11 @@ impl FireCraft {
                         if snap_delta != Vec2::ZERO {
                             drag.current += snap_delta;
                             let page = self.doc_mut().page_mut();
-                            for &idx in &indices {
+                            for &(layer, index) in &locations {
                                 if let Some(obj) = page
                                     .layers
                                     .get_mut(layer)
-                                    .and_then(|l| l.objects.get_mut(idx))
+                                    .and_then(|l| l.objects.get_mut(index))
                                 {
                                     obj.translate(snap_delta);
                                 }
@@ -5912,16 +6026,9 @@ impl FireCraft {
                 let delta = target_ang - self.rotate_last_angle;
                 if delta.abs() > 1e-5 {
                     self.rotate_last_angle = target_ang;
-                    let layer = self.selected_layer;
-                    let indices: Vec<usize> = if !self.selected_set.is_empty() {
-                        self.selected_set.clone()
-                    } else if let Some(s) = self.selected {
-                        vec![s]
-                    } else {
-                        vec![]
-                    };
+                    let locations = self.selected_object_locations();
                     let page = self.doc_mut().page_mut();
-                    for &idx in &indices {
+                    for (layer, idx) in locations {
                         if let Some(obj) = page
                             .layers
                             .get_mut(layer)

@@ -2005,6 +2005,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
     for (idx, label) in [
         "FireCraft Exchange (MCP / CLI) »",
         "Command Palette (Ctrl+K) »",
+        "Extensions & Plugins Marketplace »",
     ]
     .iter()
     .enumerate()
@@ -2037,8 +2038,12 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.show_welcome = false;
             if idx == 0 {
                 app.show_mcp_dialog = true;
-            } else {
+            } else if idx == 1 {
                 app.show_command_palette = true;
+            } else {
+                app.show_bottom_inspector = true;
+                app.bottom_collapsed = false;
+                app.bottom_tab = 2;
             }
         }
     }
