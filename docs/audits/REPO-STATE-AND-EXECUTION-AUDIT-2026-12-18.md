@@ -73,7 +73,7 @@ The published release is v0.4.5. Source manifests and `docs/CHANGELOG.md` are at
 
 - **Severity/confidence:** P1 architecture decision; high.
 - **Evidence:** the requested Intelligence, Terminal, Debugging, Notebook, Rich Text/Document Editor, Sculta and Blender integrations span UI, native code, WASM, CLI/MCP and external processes. The current integration contract covers app APIs, but there is no extension manifest, permission model, lifecycle, update source, compatibility policy or Marketplace record contract.
-- **Acceptance:** research Fireworks extension ecosystems and current open-source editor patterns; decide whether extensions are bundled feature modules or third-party code (the first requested cohort is bundled and disabled by default); define activation, permissions, version compatibility, capability grants, failure isolation, settings migration, accessibility, offline behavior and screenshot/description metadata before implementing extensions.
+- **Acceptance:** research Fireworks extension ecosystems and current open-source editor references; decide whether extensions are bundled feature modules or third-party code (the first requested cohort is bundled and disabled by default); define activation, permissions, version compatibility, capability grants, failure isolation, settings migration, accessibility, offline behavior and screenshot/description metadata before implementing extensions. Include a checked-in `extensions/template/` package with agent instructions, validation, and a minimal first-party example against the stable extension SDK; maintain the template as the SDK evolves. The core editing workflow remains complete and uncluttered when optional extensions are absent or disabled.
 
 ### INF-01 — Browser and local CI tools exist, but are not yet a maintained project contract
 
@@ -154,8 +154,9 @@ The documentation link check passed after these edits: `python3 scripts/check_do
 1. **EXT-01a:** inventory Fireworks extensions and user requests from primary community sources; add citations, license/maintenance notes and demand signals.
 2. **EXT-01b:** specify bundled-but-disabled modules, marketplace metadata, version/capability compatibility, settings and enable/disable lifecycle.
 3. **EXT-01c:** threat-model code execution, network, filesystem, clipboard and document access; separate trusted built-ins from third-party extensions; make permissions visible and revocable.
-4. Implement one narrow pilot (Debugging or Intelligence BYOK) only after the contract is tested in native and WASM.
-5. Split Terminal, Notebook, Rich Text/Document Editor, Sculta and Blender integration into independent acceptance plans with screenshots and failure/permission behavior.
+4. **EXT-01d:** create `extensions/template/` with agent-facing instructions, a minimal example, manifest/capability declarations and reproducible local verification; start only after the public operation/SDK contract is stable.
+5. Implement one narrow first-party optional pilot from the template (Debugging or Intelligence BYOK) only after the contract is tested in native and WASM; feed improvements back into the template.
+6. Split Terminal, Notebook, Rich Text/Document Editor, Sculta and Blender integration into independent acceptance plans with screenshots and failure/permission behavior.
 
 **Exit:** the extension manager can describe, preview, enable, disable, update and diagnose a bundled extension without loading any optional surface by default.
 

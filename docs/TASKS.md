@@ -15,7 +15,7 @@ The core UI fix specifications are in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOM
 | VIS-02 | OPEN | Build fail-closed validation for all 99 feature receipts; keep every feature unverified until functional and visual evidence is reviewed. |
 | EDIT-01 | OPEN | Reproduce and fix selection bounds, multi-object transforms, Pointer/Subselect/node states, selected-layer highlighting and toolbar reset/pop-out. |
 | INT-01 | OPEN | Specify and test editable Fireworks/FireCraft clipboard behavior, including explicit flattening/loss cases. |
-| EXT-01 | OPEN | Research demand and define the bundled opt-in extension manifest, permissions, lifecycle and Marketplace experience before implementation. |
+| EXT-01 | OPEN | Define the opt-in extension contract, trust model, permissions, lifecycle and Marketplace; then build `extensions/template/` with agent instructions, validation and a first-party example before wider rollout. |
 | INF-01 | OPEN | Standardize the browser wrapper, Aegis pattern scanning and local GitForge pipeline around reproducible artifacts and exact SHAs. |
 | MKT-01 | IN PROGRESS | Push `fix/marketing-refresh-a11y-copy`, pass site CI, open its PR and verify the review deployment before integration. |
 | QUAL-01 | OPEN | Establish current coverage/lint/accessibility baselines and ratchet by package and critical workflow rather than claiming 99% prematurely. |
