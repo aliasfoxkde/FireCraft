@@ -8975,6 +8975,7 @@ impl FireCraft {
 
     pub fn check_for_updates(&mut self) {
         let cur = env!("CARGO_PKG_VERSION");
+        let display = crate::product_copy::display_version();
         #[cfg(not(target_arch = "wasm32"))]
         {
             let mut cmd = std::process::Command::new("curl");
@@ -9005,18 +9006,26 @@ impl FireCraft {
                         self.update_release_url = Some(url);
                         if Self::parse_semver_tuple(clean_tag) > Self::parse_semver_tuple(cur) {
                             self.update_status =
-                                format!("Update available: {tag} (installed: v{cur})");
+                                format!("Update available: {tag} (installed: v{display})");
+                        } else if Self::parse_semver_tuple(clean_tag)
+                            == Self::parse_semver_tuple(cur)
+                        {
+                            self.update_status = format!("You are up to date (v{display}).");
                         } else {
-                            self.update_status = format!("You are up to date (v{cur}).");
+                            // Local build is ahead of the latest release (dev/nightly).
+                            self.update_status = format!(
+                                "You are ahead of latest release {tag} (dev build v{display})."
+                            );
                         }
                     } else {
-                        self.update_status =
-                            format!("Current: v{cur} — check GitHub Releases for latest builds.");
+                        self.update_status = format!(
+                            "Current: v{display} — check GitHub Releases for latest builds."
+                        );
                     }
                 }
                 _ => {
                     self.update_status =
-                        format!("Offline or API rate-limited (installed: v{cur}).");
+                        format!("Offline or API rate-limited (installed: v{display}).");
                 }
             }
         }
@@ -9024,7 +9033,7 @@ impl FireCraft {
         {
             use wasm_bindgen::JsCast;
             self.update_status =
-                format!("Checking GitHub Releases & PWA Service Worker (installed: v{cur})…");
+                format!("Checking GitHub Releases & PWA Service Worker (installed: v{display})…");
             if let Some(w) = web_sys::window()
                 && let Ok(f) = js_sys::Reflect::get(
                     &w,
