@@ -327,7 +327,7 @@ mod normalization_tests {
         );
         assert_eq!(
             normalized,
-            "div(class,id)style.x{color,margin}/style/script/div/"
+            "div(class,id)style().x{color,margin}/style/script()/script//div/"
         );
     }
 
