@@ -11,6 +11,8 @@
 - [tasks/REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) — Atomic quality tasks, status and verification requirements.
 - [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
 - [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — Current manager state, security/capability contract and phased work for bundled and remote extensions.
+- [planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md](planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md) — ordered, gated work plan connecting reference research to the live FireCraft task ledger.
+- [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — pinned review of supplied editor projects, including Inkscape, with clean-room recommendations.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
 - [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.
 
