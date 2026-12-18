@@ -2340,6 +2340,12 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         }
                     }
                 });
+                if multi_sel
+                    && ctx_menu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z")
+                {
+                    app.flatten_selected_to_bitmap();
+                    close_menu = true;
+                }
                 ui.menu_button("  More Actions", |ui| {
                     if app.clipboard.is_some()
                         && ctx_submenu_row(ui, p, true, "Paste Attributes", "Ctrl+Alt+Shift+V")
@@ -2358,7 +2364,9 @@ fn canvas_context_menu(ui: &mut egui::Ui, app: &mut FireCraft) {
                         close_menu = true;
                         ui.close();
                     }
-                    if ctx_submenu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z") {
+                    if !multi_sel
+                        && ctx_submenu_row(ui, p, true, "Flatten Selection", "Ctrl+Alt+Shift+Z")
+                    {
                         app.flatten_selected_to_bitmap();
                         close_menu = true;
                         ui.close();
@@ -3419,42 +3427,6 @@ fn draw_page(
         }
     }
 
-    let has_blend = !god_view
-        && doc.page().layers.iter().any(|l| {
-            l.visible
-                && !l.is_web_layer
-                && (l.blend_mode != crate::doc::BlendMode::Normal
-                    || l.objects
-                        .iter()
-                        .any(|o| o.visible && o.blend_mode != crate::doc::BlendMode::Normal))
-        });
-    if has_blend {
-        let mut comp_doc = doc.clone();
-        if !comp_doc.page().transparent_bg && preview_mode && !comp_doc.optimize.transparency {
-            let matte = comp_doc.optimize.matte;
-            comp_doc.page_mut().bg_color = matte;
-        }
-        let rgba = crate::formats::rasterize(&comp_doc);
-        let (w, h) = rgba.dimensions();
-        if let Some(tex) = FireCraft::bitmap_texture(
-            &app.ctx,
-            &mut app.textures,
-            rgba.as_raw(),
-            Vec2::new(w as f32, h as f32),
-        ) {
-            let page_rect = Rect::from_min_size(
-                origin.to_pos2(),
-                Vec2::new(doc.page().width * zoom, doc.page().height * zoom),
-            );
-            painter.image(
-                tex.id(),
-                page_rect,
-                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                Color32::WHITE,
-            );
-        }
-    }
-
     for (li, layer) in doc.page().layers.iter().enumerate() {
         // A sublayer inherits its ancestors' visibility.
         let effective_visible = crate::doc::layer_effective_visible(&doc.page().layers, li);
@@ -3469,12 +3441,6 @@ fn draw_page(
         let layer_alpha = layer.opacity * if effective_visible { 1.0 } else { 0.28 };
         for (oi, obj) in layer.objects.iter().enumerate() {
             if !obj.visible && !god_view {
-                continue;
-            }
-            if has_blend && !layer.is_web_layer {
-                if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
-                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode);
-                }
                 continue;
             }
             if app.inline_text_edit_obj == Some(oi) && li == app.selected_layer {

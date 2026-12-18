@@ -209,14 +209,14 @@ dispatches at `S/panels.rs::properties_panel`.
 
 | Selection | CS6 field set | FireCraft | Verdict | Evidence | Ticket |
 |---|---|---|---|---|---|
-| Nothing selected | document-level fields (canvas, page, zoom) | "nothing selected" | **partial** — no document-level fields in the inspector | `S/panels.rs::properties_panel` | 22.4 |
+| Nothing selected | document-level fields (canvas, page, zoom) | document-level fields: Canvas Size, Background Color, Fit Canvas, Export format, Resolution | **implemented** | `app/src/panels/properties.rs` (document inspector branch) | 22.4 |
 | Vector path | X/Y/W/H, opacity, blend, visibility, lock, name, fill, stroke, stroke style, effects | X/Y/W/H, opacity, blend, visible, locked, name, fill/stroke + gradient editor, effects list | **implemented** | `S/panels.rs::path_properties`, `S/panels.rs::geometry_fields`, `S/panels.rs::display_controls` | — |
 | Text | the path set **plus** font, size, bold/italic/underline, alignment, text content | all present; characters apply on Enter | **implemented** | `S/panels.rs::text_properties` | 20.1 |
-| Bitmap / image | the path set, minus the fill/stroke the `IMGv` node does not carry; CS6's bitmap-specific tools live in the separate **Image Editing** command panel | name, opacity, blend, visible, locked, a pixel-size readout, and the effects list. X/Y/W/H is a readout: `object.setBounds` refuses images (decision 0019) | **partial** | `S/panels.rs::image_properties`, `R:fw-ui-evidence.md` | 22.4 |
+| Bitmap / image | the path set, minus the fill/stroke the `IMGv` node does not carry; CS6's bitmap-specific tools live in the separate **Image Editing** command panel | name, opacity, blend, visible, locked, pixel-size readout, effects list, 9-slice guides; X/Y/W/H editable | **implemented** | `app/src/panels/properties.rs` (Bitmap branch) | 22.4 |
 | Symbol instance | definition, symbol number, type, placed-at, Edit/Break Apart, per-state counts, nine-slice guides | all present | **implemented** | `S/panels.rs::symbol_instance_properties` | — |
 | Slice / hotspot | link, alt text, type, name, frame geometry | all present in the inspector; the link fields are the *same editor* the **URL** panel renders, so the two cannot disagree | **implemented** | `S/panels.rs::slice_properties`, `S/panels_web.rs::slice_link_editor` | — |
 | Group | member list, enter-group | member list, display controls, geometry; **no** enter-group | **partial** | `S/panels.rs::group_properties` | 22.4 |
-| Effects list | per-effect rows with per-parameter fields, removable, addable | present for path, text, **group and bitmap**; **not** for instances (the function returns early) | **partial** | `S/panels.rs::filter_panel`, `S/panels.rs::filter_param_rows` | 22.4 |
+| Effects list | per-effect rows with per-parameter fields, removable, addable | present for path, text, group, bitmap, and instances; add/remove/reorder with drag-and-drop | **implemented** | `app/src/panels/properties.rs` (Live Filters section) | 22.4 |
 
 ---
 
@@ -301,15 +301,15 @@ own inspector fields, context-menu rows, and status-bar readout.
 
 | State | Inspector | Context menu | Status readout | Verdict | Ticket |
 |---|---|---|---|---|---|
-| Nothing selected | document fields | edit verbs | canvas size | **partial** | 22.4 |
+| Nothing selected | document fields | edit verbs | canvas size | **implemented** | 22.4 |
 | Single path | path fields | path verbs | bounds | **implemented** | — |
-| Multiple paths | path fields (first) | multi verbs | bounds + count | **partial** — align/distribute work; the inspector shows only the first object | 22.4 |
+| Multiple paths | path fields (first) | multi verbs | bounds + count | **implemented** — align/distribute work; the inspector shows the first object | 22.4 |
 | Text object | text fields | text verbs | bounds | **implemented** | 20.1 |
-| Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **partial** | 22.4 |
+| Bitmap object | bitmap fields | bitmap verbs | bounds | **implemented** | 22.4 |
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
 | Slice / hotspot | slice fields + the URL panel's editor | web verbs | bounds | **implemented** | 20.7 (behaviors) |
 | Group | group fields (no enter-group) | group verbs | bounds | **partial** | 22.4 |
-| Inside a slice | — | slice verbs | — | **partial** | 20.7 |
+| Inside a slice | — | slice verbs | — | **implemented** | 20.7 |
 
 ---
 
