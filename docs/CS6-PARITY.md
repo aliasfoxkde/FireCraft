@@ -215,7 +215,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | Bitmap / image | the path set, minus the fill/stroke the `IMGv` node does not carry; CS6's bitmap-specific tools live in the separate **Image Editing** command panel | name, opacity, blend, visible, locked, pixel-size readout, effects list, 9-slice guides; X/Y/W/H is a readout (decision 0019) | **implemented** | `app/src/panels/properties.rs` (Bitmap branch) | 22.4 |
 | Symbol instance | definition, symbol number, type, placed-at, Edit/Break Apart, per-state counts, nine-slice guides | all present | **implemented** | `S/panels.rs::symbol_instance_properties` | — |
 | Slice / hotspot | link, alt text, type, name, frame geometry | all present in the inspector; the link fields are the *same editor* the **URL** panel renders, so the two cannot disagree | **implemented** | `S/panels.rs::slice_properties`, `S/panels_web.rs::slice_link_editor` | — |
-| Group | member list, enter-group | member count, Ungroup button; no enter-group (CS6 legacy feature not carried) | **implemented** | `app/src/panels/properties.rs` (Group branch) | 22.4 |
+| Group | member list, enter-group | member count, Ungroup button; no enter-group (CS6 legacy feature not carried) | **partial** | `app/src/panels/properties.rs` (Group branch) | 22.4 |
 | Effects list | per-effect rows with per-parameter fields, removable, addable | present for path, text, group, bitmap, and instances; add/remove/reorder with drag-and-drop | **implemented** | `app/src/panels/properties.rs` (Live Filters section) | 22.4 |
 
 ---
@@ -308,7 +308,7 @@ own inspector fields, context-menu rows, and status-bar readout.
 | Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **implemented** | 22.4 |
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
 | Slice / hotspot | slice fields + the URL panel's editor | web verbs | bounds | **implemented** | 20.7 (behaviors) |
-| Group | group fields (no enter-group) | group verbs | bounds | **implemented** | 22.4 |
+| Group | group fields (no enter-group) | group verbs | bounds | **partial** | 22.4 |
 | Inside a slice | — | slice verbs | — | **implemented** | 20.7 |
 
 ---
