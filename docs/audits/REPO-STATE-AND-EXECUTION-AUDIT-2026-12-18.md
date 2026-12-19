@@ -77,7 +77,7 @@ The initial audit has now driven implementation work on `fix/panel-ux-improvemen
 ### INT-01 — Fireworks document and clipboard interoperability remains a research/format boundary
 
 - **Severity/confidence:** P1; high.
-- **Evidence:** product plans mention native Fireworks PNG and clipboard as separate concerns; the user asks that copy/paste preserve editable/dynamic objects in both directions. A bitmap-only path would lose structure, but compatibility depends on Fireworks' actual clipboard formats and supported object semantics.
+- **Evidence:** `app/src/app/edit.rs` keeps selected objects in an internal clipboard but publishes rasterized pixels through `arboard`; paste also accepts SVG text, raster images, text, and file paths. `.fw.png` file output carries a FireCraft JSON payload plus native Fireworks `mkTS`/`mkBT` chunks, with structural tests for layers/text. Adobe's CS6 guide lists PNG, Illustrator, DIB/BMP, EPS, text and RTF Clipboard inputs but does not specify a private editable-object Clipboard contract. The local reference executable stopped with Adobe configuration error 1 under Wine, before any copy/paste behavior could be tested. Detailed evidence and limits are in [Fireworks.md](../research/Fireworks.md).
 - **Acceptance:** inventory system clipboard MIME/registered formats on supported OSes; inspect clean-room fixtures and documented behavior; specify a versioned FireCraft internal representation plus SVG/PNG fallback; prove vector/text/group/effect roundtrips and explicitly report unsupported or flattened features. Never claim editable Fireworks roundtrip without cross-application evidence.
 
 ### EXT-01 — Extension requests lack a shared lifecycle and trust model
