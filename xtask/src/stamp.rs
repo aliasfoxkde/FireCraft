@@ -1,7 +1,7 @@
 //! The release version stamp: one verb that moves every stamp, and one
 //! gate that fails when any of them drifts.
 //!
-//! The stamp lives in six places, and they have to move together:
+//! The stamp lives in seven places, and they have to move together:
 //!
 //! 1. the workspace's `[workspace.package] version` (the source of
 //!    truth for every member that inherits it),
