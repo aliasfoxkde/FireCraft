@@ -3432,7 +3432,17 @@ fn draw_page(
                     if !obj.visible {
                         continue;
                     }
-                    draw_obj(painter, app, obj, origin, zoom, 0.22, (0, oi), true, single_selection);
+                    draw_obj(
+                        painter,
+                        app,
+                        obj,
+                        origin,
+                        zoom,
+                        0.22,
+                        (0, oi),
+                        true,
+                        single_selection,
+                    );
                 }
             }
         }
@@ -3492,7 +3502,17 @@ fn draw_page(
             }
             if has_blend && !layer.is_web_layer {
                 if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
-                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode, single_selection);
+                    draw_obj(
+                        painter,
+                        app,
+                        obj,
+                        origin,
+                        zoom,
+                        0.0,
+                        (li, oi),
+                        preview_mode,
+                        single_selection,
+                    );
                 }
                 continue;
             }
