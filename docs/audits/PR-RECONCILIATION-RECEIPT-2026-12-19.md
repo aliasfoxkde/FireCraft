@@ -1,5 +1,3 @@
-> **Historical snapshot:** This receipt predates consolidation PR [#288](https://github.com/aliasfoxkde/FireCraft/pull/288) and records an earlier set of PR heads/checks. Its statuses are retained as historical evidence only. For current integration state, blockers and validation, use [CONSOLIDATION-AUDIT-2026-12-18.md](CONSOLIDATION-AUDIT-2026-12-18.md).
-
 # PR Reconciliation Receipt — 2026-12-19
 
 This receipt records the open-PR integration gate for **PR-01** in

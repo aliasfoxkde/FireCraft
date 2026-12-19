@@ -50,7 +50,7 @@ These are gaps in the plans at the source baseline, not claims that behavior is 
 
 ## Recommended sequence and gates
 
-Follow the repository's [consolidation audit](../audits/CONSOLIDATION-AUDIT-2026-12-18.md) and [live task ledger](../TASKS.md) as the current authorities. This sequence is the cross-reference for reference-driven work, not a replacement schedule.
+Follow the repository's [execution audit](../audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) and [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md) as the detailed authorities. This sequence is the cross-reference for reference-driven work, not a replacement schedule.
 
 | Order | Work lane | Next concrete outputs | Gate before progressing |
 |---|---|---|---|
@@ -96,9 +96,9 @@ Before adding a reference-inspired candidate to active scope, record user/task e
 - [Live task ledger](../TASKS.md)
 - [Product roadmap](FIRECRAFT-PRODUCT-ROADMAP-AND-EXPANSION.md)
 - [Extension marketplace plan](EXTENSION_MARKETPLACE_PLAN.md)
-- [UI feature and taste checklist](v1-quality-program/UI-FEATURE-AND-TASTE-CHECKLIST.md)
-- [Feature-parity atomic tasks](../AUDIT-AND-ATOMIC-TASKS.md)
+- [Design refactor follow-up ledger](../tasks/DESIGN-REFACTOR-FOLLOWUPS.md)
+- [Repository quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md)
 - [Public roadmap](ROADMAP.md)
 - [Open-source reference audit](../research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md)
-- [Consolidation audit](../audits/CONSOLIDATION-AUDIT-2026-12-18.md)
+- [Repository state and execution audit](../audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md)
 - [Application integration contract](../standards/APP-INTEGRATION-CONTRACT.md)

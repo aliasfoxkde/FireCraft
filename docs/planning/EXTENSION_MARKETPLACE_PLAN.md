@@ -4,6 +4,8 @@
 
 Move optional automation and integration features behind one explicit extension manager. Bundled extensions remain offline-capable and disabled until the user enables them. Each listing must describe its actual behavior, compatibility, data access and permissions, and include a screenshot captured from the built implementation.
 
+Extension work must leave the default Fireworks-style canvas workflow complete and uncluttered. A disabled extension contributes no commands, panels, startup work, document changes or background listeners. Build remote distribution only after the local contract, template and pilot prove useful and maintainable.
+
 The existing `Extensions & Plugins` bottom-dock panel is an early local manager. Its six runnable document utilities now default to disabled, disabled actions refuse to run, and the Welcome screen links to the manager. The listing model currently has only identity, version, author, category, description and enabled state. It does not yet have capability declarations, compatibility metadata, permission grants, screenshots, persistence or rollback.
 
 The first implementation foundation is now `crates/extensions`: a side-effect-free, strict JSON manifest parser with bounded metadata, unique target/capability declarations, and a typed capability vocabulary. `extensions/template/` shows how to declare a package and gives agents explicit clean-room and safety constraints. This is a metadata contract only: it deliberately does not load code, grant permissions, or dispatch operations. The production app still has an app-local document/session/command path, so executable extensions remain blocked until the canonical-engine convergence task is complete and the SDK contract is reviewed.
@@ -91,6 +93,8 @@ The current small document utilities in the manager are separate built-ins. Keep
 - [ ] Record the current app API and canonical command/operation surface an extension may call.
 - [ ] Decide which existing utility extensions remain bundled; do not decide Sculta/Blender priority from upstream marketing claims alone.
 - [ ] Define supported native/WASM capabilities and the user-visible trust boundary for each.
+- [ ] Gather current user workflow evidence from at least five users where available, across Fireworks/CS6 familiarity, current FireCraft editing and extension/automation interest. Ask about recent tasks, frequency, workarounds, failure cost and desired outcomes; do not pitch a list of features or use historical download counts as a demand ranking. If fewer users are reachable, record the sample limits and keep priority confidence low.
+- [ ] Rank candidate extensions by user value, security risk, native/WASM portability, testability and maintenance ownership; record rejected/deferred items and a revisit trigger.
 
 **Accept when:** every existing feature has an owner, lifecycle entry point, data boundary and tests or an explicit blocked dependency.
 
@@ -112,7 +116,18 @@ The current small document utilities in the manager are separate built-ins. Keep
 - [ ] Route extension operations through the canonical command/API surface and enforce capabilities at dispatch.
 - [ ] Add resource limits, cancellation, error isolation and redacted audit events.
 
-**Accept when:** malformed manifests, unknown capabilities, out-of-root resources, revoked grants and unsupported API versions fail closed; bundled default state remains disabled across restart.
+**Accept when:** malformed manifests, unknown capabilities, out-of-root resources, revoked grants and unsupported API versions fail closed; bundled default state remains disabled across restart; and automated checks prove disabled extensions add no commands, panels, startup tasks, document mutations or listeners. Native and WASM capability differences are explicit.
+
+### EM-1T — Agent-ready template and first-party pilot
+
+- [ ] Start only after the versioned public operation/SDK contract, package format and capability enforcement are accepted.
+- [ ] Add `extensions/template/` with `README.md`, `AGENTS.md`, a minimal runnable package, strict manifest, least-privilege capability declaration, compatibility and provenance guidance, and reproducible local build/package/validation commands.
+- [ ] Validate the template through the same package validation and runtime paths used by bundled extensions; reject private `app` implementation dependencies.
+- [ ] Include human and AI author workflow guidance: source-of-truth discovery, bounded change proposal, clean-room provenance, required checks, evidence reporting, accessibility expectations and mandatory human review for product/security choices.
+- [ ] Choose one narrow pilot from user evidence and implement it through the template/public SDK. Test enable, disable, revocation, persistence, offline startup, cancellation/failure, and zero effect on the default editor when disabled.
+- [ ] Feed usability gaps back into the template and version the author contract with the SDK.
+
+**Accept when:** an author can build, validate, package, enable, disable and remove the example using public interfaces only; permissions are enforced at dispatch; checks confirm the default editor is unchanged when the package is disabled; all claimed targets have evidence or are marked unsupported.
 
 **Blocking dependency:** complete CT-31/CT-32/CT-52 in the two-tree consolidation ledger, then review and publish the extension SDK/operation contract. The owner-approved canonical model is `crates/doc`; do not implement an app-local substitute or retire either application tree as part of this milestone.
 
@@ -147,6 +162,8 @@ The current small document utilities in the manager are separate built-ins. Keep
 **Accept when:** real end-to-end artifact exchange works on each claimed target, with reproducible builds, failure recovery and captured evidence.
 
 ### EM-5 — Remote marketplace, updates and release
+
+This phase is a separate go/no-go decision, not an automatic consequence of having an extension manager. Do not start until EM-0 through EM-3 have shipped with an owned local lifecycle, and a maintainer is assigned to catalog review, signing keys, updates and incident response.
 
 - [ ] Define signed catalog format, publisher identity, content-addressed packages and trust-root rotation.
 - [ ] Add origin restrictions, package size limits, dependency resolution, update prompts, rollback and uninstall cleanup.
