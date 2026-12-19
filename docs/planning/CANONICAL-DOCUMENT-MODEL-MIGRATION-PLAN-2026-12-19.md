@@ -79,6 +79,40 @@ CM-01 must expand and verify this table from every type/field and both
 conversion directions. No production ownership switch is allowed based on
 this initial list alone.
 
+## App-model type inventory
+
+The current app model's directly declared fields are enumerated here so the
+parity audit can close them one by one. This is an ownership inventory, not a
+claim that the shared model already represents the data.
+
+| Type | App fields / variants | Required owner or representation |
+|---|---|---|
+| `Document` | `name`, `width`, `height`, `dpi`, `pages`, `current_page`, `zoom`, `pan`, `dirty`, `symbols`, `styles`, `optimize`, `urls`, `file_path`, `unknown_fields` | Canvas/page content, symbols, styles, export defaults, URLs, and unknown data need document or persistence representation. File name/path, active page, zoom/pan, dirty/revision belong to session/workspace state, not duplicated document content. |
+| `Page` | `name`, `width`, `height`, `bg_color`, `transparent_bg`, `layers`, `states`, `current_state`, `guides_h`, `guides_v` | Page values and authored states/guides are document data; selected page/state is workspace state unless required as file metadata. |
+| `Layer` | `name`, `visible`, `locked`, `opacity`, `blend_mode`, `is_web_layer`, `objects`, `parent` | All except nested object values need explicit neutral layer fields; preserve hierarchy and state-specific content. |
+| `AnimationState` | `name`, `delay_cs`, `layers` | Preserve names, frame delays, order, and per-frame layer content. |
+| `Obj` common fields | `kind`, `fill`, `gradient`, `fill_edge`, `fill_feather`, `fill_texture`, `fill_texture_amount`, `fill_texture_transparent`, `stroke`, `width`, `stroke_position`, `stroke_style`, `stroke_edge`, `style_name`, `opacity`, `blend_mode`, `name`, `visible`, `locked`, `effects`, `smart_shape`, `text_style`, `nine_slice`, `path_holes`, `path_triangulation_cache` | All authored properties except `path_triangulation_cache` must survive; the cache is derived and rebuilt. Replace egui colors/vectors with neutral color/geometry types. |
+| `Shape` | `Rect(min,max,corner_radius,filled)`, `Ellipse(center,radius,filled)`, `Line(a,b)`, `Polygon(center,radius,sides,star_inner,angle_rad)`, `Path(points,closed,handles)`, `Text(at,text,size,bold,italic,font_family)`, `Gradient(min,max,from,to,radial)`, `Bitmap(at,pixels,size,pixel_size)`, `Slice(min,max,url,alt,target,format,is_hotspot,hotspot_shape,behaviors)`, `SymbolInstance(symbol_id,at,scale,size)`, `Group(children)` | Preserve each supported semantic shape, not merely its current raster/path approximation. Registry IDs must be stable across edits and group nesting. |
+| `LiveEffect` | `DropShadow`, `InnerShadow`, `Glow`, `Bevel`, `GaussianBlur`, `ColorAdjust`, `Levels`, `Curves`, `AddNoise`, `Median`, `Sharpen`, `FindEdges`, `ConvertToAlpha`, `MotionBlur`, `TextOnPath`, `MaskGroup` with their parameters/enabled flags | Typed effect parameters and enabled state must be stored in neutral model objects and retained for all object kinds that support them. |
+| `GradientFill` | start/end colors, normalized axis, 14 kinds, up to 12 color stops, up to 8 opacity stops and counts | Preserve kind, axis, independent color/opacity ramps, stop order and counts. |
+| `SmartShapeParams` | auto-shape kind, center, half-size, param1, param2 | Preserve parametric source and controls in addition to generated path geometry. |
+| `TextStyle` / `TextAlign` | alignment, underline; text shape also has font, size, bold, italic | Preserve paragraph and run-level formatting; avoid flattening multiple runs to one string. |
+| `WebBehavior` / `HotspotShape` | behavior event/action/info; rectangle/circle/polygon | Preserve behavior order, payloads, target/format and hotspot geometry. |
+| `SymbolDef` | id, name, kind, objects | Preserve stable identity, symbol kind, definitions, animation/down-state properties, and instances. |
+| `StylePreset` | name, fill, gradient end, stroke, stroke width, effects | Preserve full style semantics and library membership, not only built-in defaults. |
+| `OptimizeSettings` | format, palette, quality, dither, transparency, matte | Persist as document export defaults or an explicitly versioned per-workspace profile; document which is intended. |
+| `PathHandles`, gradient stops, opacity stops | relative cubic handles; stop offset/color; stop offset/opacity | Move to neutral geometry/color scalars and preserve exact ordering/values. |
+| `Snapshot` | label, page, layers, width, height, optional pages | Transitional app undo record; remove when canonical `engine::Session` owns deltas/history. |
+| `CowPixels` | copy-on-write RGBA bytes | Use shared raster tile/pixel representation without changing pixel values, display bounds, or copy-on-write behavior. |
+
+The app model also contains enums whose exact variants are part of the
+compatibility surface: `BlendMode` (30 values), `FillEdge`, `FillTexture`,
+`StrokePosition`, `StrokeStyle`, `GradientKind` (14 values), `HotspotShape`,
+`AutoShapeKind` (26 values), `EasingKind`, `AnimationLoopMode`, and the style
+library catalog. CM-01 must
+record the representation and round-trip status for every variant, including
+the cases currently collapsed to defaults.
+
 ## Execution sequence and exit criteria
 
 ### CM-01 — Build parity matrix and loss report
