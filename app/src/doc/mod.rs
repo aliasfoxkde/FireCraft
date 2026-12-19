@@ -52,22 +52,38 @@ fn cubic_extrema_parameters(
 ) -> [Option<f32>; 2] {
     let component = |point: Vec2| if axis == 0 { point.x } else { point.y };
     let (p0, p1, p2, p3) = (component(p0), component(p1), component(p2), component(p3));
-    let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
-    let b = 2.0 * (p0 - 2.0 * p1 + p2);
-    let c = p1 - p0;
-    if a.abs() <= f32::EPSILON {
-        return if b.abs() <= f32::EPSILON {
+    // Solve in f64 to avoid overflowing intermediate f32 products, then
+    // use the stable q-form to avoid cancellation for a small root when
+    // |b| is much larger than sqrt(discriminant).
+    let a = (-p0 + 3.0 * p1 - 3.0 * p2 + p3) as f64;
+    let b = (2.0 * (p0 - 2.0 * p1 + p2)) as f64;
+    let c = (p1 - p0) as f64;
+    let epsilon = f32::EPSILON as f64;
+    if a.abs() <= epsilon {
+        return if b.abs() <= epsilon {
             [None, None]
         } else {
-            [Some(-c / b), None]
+            let root = (-c / b) as f32;
+            root.is_finite().then_some(root).map_or([None, None], |t| [Some(t), None])
         };
     }
-    let discriminant = b * b - 4.0 * a * c;
-    if discriminant < 0.0 {
+
+    let discriminant = b.mul_add(b, -4.0 * a * c);
+    if !discriminant.is_finite() || discriminant < 0.0 {
         return [None, None];
     }
-    let root = discriminant.sqrt();
-    [Some((-b - root) / (2.0 * a)), Some((-b + root) / (2.0 * a))]
+    let sqrt = discriminant.sqrt();
+    let q = -0.5 * (b + sqrt.copysign(b));
+    if q.abs() <= f64::EPSILON {
+        let root = (-b / (2.0 * a)) as f32;
+        return root.is_finite().then_some(root).map_or([None, None], |t| [Some(t), None]);
+    }
+
+    let roots = [q / a, c / q];
+    roots.map(|root| {
+        let t = root as f32;
+        t.is_finite().then_some(t)
+    })
 }
 
 fn cubic_point(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: f32) -> Vec2 {
