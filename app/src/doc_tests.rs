@@ -1,6 +1,29 @@
 use super::*;
 
 #[test]
+fn cubic_extrema_solver_preserves_the_small_root_for_ill_conditioned_coefficients() {
+    // This maps to t² - 10,000t + 1 = 0. The direct (-b + sqrt(D))
+    // numerator loses the small root to cancellation in f32.
+    let p0 = 0.0;
+    let p1 = 1.0;
+    let p2 = -4_998.0;
+    let p3 = -14_996.0;
+    let roots = super::cubic_extrema_parameters(
+        Vec2::new(p0, 0.0),
+        Vec2::new(p1, 0.0),
+        Vec2::new(p2, 0.0),
+        Vec2::new(p3, 0.0),
+        0,
+    );
+    let roots: Vec<f32> = roots.into_iter().flatten().collect();
+    assert_eq!(roots.len(), 2);
+    let small = roots.iter().copied().fold(f32::INFINITY, f32::min);
+    let large = roots.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    assert!((small - 0.0001).abs() < 1.0e-7);
+    assert!((large - 10_000.0).abs() < 0.01);
+}
+
+#[test]
 fn path_bounds_follow_cubic_extrema_instead_of_control_point_hulls() {
     let path = Obj::new(
         Shape::Path {
