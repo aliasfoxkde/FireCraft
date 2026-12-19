@@ -123,7 +123,7 @@ a {
   inset: 0;
   background: radial-gradient(
     ellipse 80% 50% at 50% -20%,
-    #ff8b2415,
+    #ffffff08,
     transparent
   );
   pointer-events: none;
@@ -236,7 +236,7 @@ a {
   width: 380px;
   height: 380px;
   border-radius: 50%;
-  background: #ff7a2020;
+  background: #ffffff10;
   filter: blur(80px);
   z-index: -1;
 }
