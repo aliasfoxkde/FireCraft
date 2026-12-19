@@ -1,3 +1,7 @@
+> **Planning snapshot — not current branch status.** This document preserves design direction and historical context from the original UI workstream. Its branch SHA, commit count, CI findings, and worktree assumptions are historical. The active multi-agent integration is [PR #288](https://github.com/aliasfoxkde/FireCraft/pull/288); inspect the live branch/worktree state before assigning or creating work. Use the current [consolidation audit](../audits/CONSOLIDATION-AUDIT-2026-12-18.md) and [task ledger](../TASKS.md) for present status.
+>
+> Before/after evidence must keep viewport dimensions, theme, document/content, selected objects, and interaction state comparable. The captures may come from different builds; record the exact build SHA, platform, and dimensions separately for each image, and state what changed between builds. Never label cross-build screenshots as same-build proof.
+
 # FireCraft — UI Craft, Compact Widgets, Smart Shapes & Production Readiness
 
 **Repository:** `aliasfoxkde/FireCraft`\
@@ -265,7 +269,7 @@ Verify:
 - Correct settings persistence.
 - No accidental deletion or selection changes.
 
-Capture before/after screenshots using the same build and dimensions.
+Capture before/after screenshots with the same viewport dimensions, theme, document/content, selection, and UI state. They may come from different builds; record the exact build SHA separately for each capture and explain the intended difference. Never label cross-build images as same-build proof.
 
 ## 4. FC-WIDGET-002 — General compact-list interaction pattern
 
