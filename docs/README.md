@@ -9,6 +9,7 @@
 - [audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md](audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md) — Exact run IDs for superseded Actions runs canceled while retaining current-head and latest-source validation.
 - [audits/E2E-WASM-2026-12-19.md](audits/E2E-WASM-2026-12-19.md) — Current-source Firefox/Playwright WASM test receipt and explicit remaining editor E2E gaps.
 - [audits/WCAG-2.2-ACCESSIBILITY-MATRIX.md](audits/WCAG-2.2-ACCESSIBILITY-MATRIX.md) — criterion-level WCAG 2.2 register, scope separation, evidence method and unreviewed status.
+- [planning/v1-quality-program/evidence/type-readability-2026-12-19/README.md](planning/v1-quality-program/evidence/type-readability-2026-12-19/README.md) — exact-source short/default/tall native captures and verification for the compact 11px text floor.
 - [audits/SITE-A11Y-AUTOMATED-SUBSET-2026-12-19.md](audits/SITE-A11Y-AUTOMATED-SUBSET-2026-12-19.md) — limited seven-rule axe results across public site routes, themes and viewport sizes.
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
