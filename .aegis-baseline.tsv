@@ -155,6 +155,8 @@ eval-usage	./xtask/src/aegis.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d5
 # release-plan checklist item that excludes personal data from the
 # source archive, and the adjudication tables that name the category in
 # order to record that it is absent; the repository holds no such data.
+gdpr-personal-data	./.agents/skills/github-actions/references/actions-security.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
+gdpr-personal-data	./.agents/skills/github-repository/references/repository-files-and-community.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	3
 gdpr-personal-data	./xtask/src/aegis.rs	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
@@ -283,8 +285,8 @@ pci-cardholder-data	./xtask/src/perf.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723
 pci-cardholder-data	./xtask/src/perf.rs	fd92d952db92eff57586865ef7b6ae62897642d1abedbe203d56e2d4ced964ed	1
 pci-cardholder-data	./xtask/src/status.rs	00e37ffae0562ab6818d8f4f97457ac5f9679723c1b57f4b371b93f379f1c17a	5
 # Matches the accessibility overlay's maximum z-index (2147483600) and
-# the taste canvas's intentional fake phone number in its form fixture
-# (0123456789); neither is contact data.
+# the 0..9 glyph sequence in the font specimen; both are UI/sample text,
+# not contact data.
 phone-number	./.agents/skills/extract-taste/canvas/annotate.js	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
 phone-number	./.agents/skills/extract-taste/canvas/index.html	84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882	1
 phone-number	./app/src/doc/effects.rs	a6ac3400f05aa076c7e2e56c83f627a5a6b3adacfacbcfabcc4118ce21e0228c	1
@@ -315,7 +317,6 @@ phone-number	./docs/research/fireworks-png-nodes.md	f83e39c0ea6003e6777a7c158434
 phone-number	./taste/firecraft-current/annotate.js	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
 phone-number	./xtask/schema/cyclonedx-bom-1.5.schema.json	669e3fa526ea7f5625d28bfaf40a753fb8937ed3acef7387d6184e3711ed8c18	1
 phone-number	./xtask/src/aegis.rs	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
-phone-number	./xtask/src/aegis.rs	84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882	1
 # The same JavaScript-shaped regex, seen by the hardening rule.
 security-hardening-path-traversal	./docs/archive/legacy-plans/PLANNING.md	8970fe80e5b5b5afefbcb8f72dbd3ec6561a516a7b9364ec2518217dd2fc7298	1
 # The same two fixtures, seen by the hardening rule.

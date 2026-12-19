@@ -188,8 +188,8 @@ const CLASS_NOTES: &[(&str, &str)] = &[
     (
         "phone-number",
         "Matches the accessibility overlay's maximum z-index \
-         (2147483600) and the taste canvas's intentional fake phone \
-         number in its form fixture (0123456789); neither is contact data.",
+         (2147483600) and the 0..9 glyph sequence in the font specimen; \
+         both are UI/sample text, not contact data.",
     ),
     (
         "ssrf",
