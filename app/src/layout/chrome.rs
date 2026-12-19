@@ -208,7 +208,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             egui::pos2(tab_r.left() + pad, tab_r.center().y),
                             egui::Align2::LEFT_CENTER,
                             &label,
-                            egui::FontId::proportional(if compact { 10.5 } else { 11.0 }),
+                            egui::FontId::proportional(11.0),
                             if is_active { p.text } else { p.text_dim },
                         );
                     if close_resp.hovered() {
@@ -266,7 +266,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                             } else {
                                 name.clone()
                             },
-                            egui::FontId::proportional(10.5),
+                            egui::FontId::proportional(11.0),
                             p.text,
                         );
                         if pulling_out {
@@ -526,7 +526,7 @@ pub(super) fn document_tab_strip(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::pos2(ic_r.right() + 3.0, r.center().y),
                                 egui::Align2::LEFT_CENTER,
                                 label,
-                                egui::FontId::proportional(10.5),
+                                egui::FontId::proportional(11.0),
                                 if active { p.text } else { p.text_dim },
                             );
                             if resp.clicked() {

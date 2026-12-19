@@ -142,6 +142,7 @@ dmypy.json
 .coverage
 .coverage.*
 coverage.xml
+/coverage.json
 *.cover
 .hypothesis/
 .tox/

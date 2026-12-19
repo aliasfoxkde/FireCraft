@@ -1,6 +1,32 @@
 use super::*;
 
 #[test]
+fn path_bounds_follow_cubic_extrema_instead_of_control_point_hulls() {
+    let path = Obj::new(
+        Shape::Path {
+            points: vec![Vec2::new(0.0, 0.0), Vec2::new(100.0, 0.0)],
+            closed: false,
+            handles: vec![
+                PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(0.0, 100.0),
+                },
+                PathHandles {
+                    incoming: Vec2::new(0.0, 100.0),
+                    outgoing: Vec2::ZERO,
+                },
+            ],
+        },
+        None,
+        None,
+    );
+
+    let bounds = path.bounds().expect("a path with anchors has bounds");
+    assert!((bounds.0 - Vec2::new(0.0, 0.0)).length() < 0.001);
+    assert!((bounds.1 - Vec2::new(100.0, 75.0)).length() < 0.001);
+}
+
+#[test]
 fn gradient_projection_uses_normalized_direction_and_preserves_legacy_vertical_fill() {
     let legacy: GradientFill = serde_json::from_str(r#"{"start":[1,2,3,255],"end":[4,5,6,255]}"#)
         .expect("two-stop gradients from older documents remain readable");

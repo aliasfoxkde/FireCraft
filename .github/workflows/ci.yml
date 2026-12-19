@@ -3,12 +3,13 @@
 # run the full xtask gate, but they DO run the Aegis secret scan: the scan
 # covers `docs/`, so skipping it for a documentation-only diff let findings
 # land unblessed and fail the next code change's gate (decision 0132). The
-# workflow remains active for every PR/push so required checks are not
-# path-filtered into a permanently pending state.
+# workflow runs for every PR and for pushes to `main` or release tags.
+# Feature branch commits are validated by their PR; running the same full
+# suite again on each push duplicates compute and check contexts.
 name: CI (backup)
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -76,7 +77,7 @@ jobs:
           fi
           printf 'Changed files:\n%s\n' "$files"
       # Every action reference is pinned to a commit SHA. This runs in the
-      # `changes` job — which every push and pull request executes, and
+      # `changes` job — which every workflow run executes, and
       # which the `fmt` and `gate` jobs depend on — so an unpinned action
       # fails the workflow before any job builds or publishes anything.
       - name: Every action is pinned to a commit SHA
@@ -197,7 +198,7 @@ jobs:
   wasm32:
     name: wasm32
     runs-on: ubuntu-24.04
-    needs: [fmt]
+    needs: [changes, fmt]
     if: needs.changes.outputs.code_changed == 'true'
     steps:
       - name: Checkout
