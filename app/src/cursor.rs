@@ -2,6 +2,7 @@
 
 use crate::app::Tool;
 use eframe::egui::CustomCursorImage;
+#[cfg(any(target_arch = "wasm32", test))]
 use eframe::egui::{Color32, Painter, Pos2, Shape as EguiShape, Stroke, Vec2};
 use std::sync::{Arc, OnceLock};
 
@@ -50,6 +51,7 @@ pub fn rotation_image() -> CustomCursorImage {
     ROTATION.get_or_init(create_rotation).clone()
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 pub fn paint_overlay(painter: &Painter, position: Pos2, cursor: CursorOverlay) {
     match cursor {
         CursorOverlay::Pointer => paint_pointer(painter, position, false),
@@ -59,6 +61,7 @@ pub fn paint_overlay(painter: &Painter, position: Pos2, cursor: CursorOverlay) {
     }
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 fn paint_pointer(painter: &Painter, position: Pos2, is_subselect: bool) {
     let (outline, fill) = if is_subselect {
         (
@@ -76,6 +79,7 @@ fn paint_pointer(painter: &Painter, position: Pos2, is_subselect: bool) {
     fill_polygon(painter, position, &INNER, fill);
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 fn fill_polygon(painter: &Painter, origin: Pos2, polygon: &[(f32, f32)], color: Color32) {
     let local_points: Vec<_> = polygon.iter().map(|&(x, y)| Vec2::new(x, y)).collect();
     let screen_points: Vec<_> = polygon
@@ -94,6 +98,7 @@ fn fill_polygon(painter: &Painter, origin: Pos2, polygon: &[(f32, f32)], color: 
     }
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 fn stroke_polygon(
     painter: &Painter,
     origin: Pos2,
@@ -108,6 +113,7 @@ fn stroke_polygon(
     painter.add(EguiShape::closed_line(points, Stroke::new(width, color)));
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 fn paint_resize(painter: &Painter, center: Pos2, handle: usize) {
     let direction = match handle {
         0 | 4 => Vec2::new(1.0, 1.0),
@@ -135,6 +141,7 @@ fn paint_resize(painter: &Painter, center: Pos2, handle: usize) {
     }
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 fn paint_contrast_line(painter: &Painter, start: Pos2, end: Pos2) {
     painter.line_segment([start, end], Stroke::new(4.0, Color32::WHITE));
     painter.line_segment(
@@ -143,6 +150,7 @@ fn paint_contrast_line(painter: &Painter, start: Pos2, end: Pos2) {
     );
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 fn paint_arrow_head(painter: &Painter, tip: Pos2, direction: Vec2) {
     let perpendicular = Vec2::new(-direction.y, direction.x);
     let base = tip + direction * 4.5;
@@ -154,6 +162,7 @@ fn paint_arrow_head(painter: &Painter, tip: Pos2, direction: Vec2) {
     ));
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 fn paint_rotate(painter: &Painter, center: Pos2) {
     let radius = 7.0;
     let start_angle = 0.28;
