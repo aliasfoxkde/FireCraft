@@ -189,4 +189,3 @@ The documentation link check passed after these edits: `python3 scripts/check_do
 5. Audit module size and dependency direction against the source modularization plan; refactor by cohesive responsibility with compatibility tests.
 
 **Exit:** CI, GitForge and local gates agree on a pinned SHA; all deferred platforms are labeled honestly; release assets are built, tested and independently verified before publication.
-

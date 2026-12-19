@@ -1,11 +1,11 @@
 # FireCraft — UI Craft, Compact Widgets, Smart Shapes & Production Readiness
 
-**Repository:** `aliasfoxkde/FireCraft`  
-**Application:** `app/`  
-**Current main:** `532a98ef8a815b3a09e8c281ad563633ee84f303`  
-**Existing work branch:** `work/ui-craft-consistency`  
-**Current work-branch HEAD:** `f1dfb243d1a160c5049f3ea593086a2f7bf98b1d`  
-**Application version:** `0.4.5`  
+**Repository:** `aliasfoxkde/FireCraft`\
+**Application:** `app/`\
+**Current main:** `532a98ef8a815b3a09e8c281ad563633ee84f303`\
+**Existing work branch:** `work/ui-craft-consistency`\
+**Current work-branch HEAD:** `f1dfb243d1a160c5049f3ea593086a2f7bf98b1d`\
+**Application version:** `0.4.5`\
 **Branch state:** 14 commits ahead of main, no PR currently opened.
 
 ## Objective

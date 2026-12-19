@@ -1,7 +1,7 @@
 # Texture, Blend Mode, and Flatten Selection Fixes
 
-**Date:** 2026-12-18  
-**Priority:** Critical  
+**Date:** 2026-12-18\
+**Priority:** Critical\
 **Status:** In Progress
 
 ## Critical Bugs Identified
@@ -145,22 +145,22 @@ for (li, layer) in doc.page().layers.iter().enumerate() {
 ## Implementation Tasks
 
 ### Task 1: Fix Blend Mode Rendering (CRITICAL)
-**File:** `app/src/canvas.rs`  
-**Lines:** 3426-3480  
+**File:** `app/src/canvas.rs`\
+**Lines:** 3426-3480\
 **Action:** Remove rasterize-everything approach, apply blend modes per-object
 
 ### Task 2: Fix Flatten Selection Textures (HIGH)
-**File:** `app/src/formats.rs`  
-**Function:** `rasterize_selection`, `draw_obj_depth`  
+**File:** `app/src/formats.rs`\
+**Function:** `rasterize_selection`, `draw_obj_depth`\
 **Action:** Ensure textures are rendered during rasterization
 
 ### Task 3: Improve Flatten Selection UX (MEDIUM)
-**File:** `app/src/canvas.rs`  
-**Lines:** 2361  
+**File:** `app/src/canvas.rs`\
+**Lines:** 2361\
 **Action:** Move to main context menu when multiple objects selected
 
 ### Task 4: Expand Texture Library (Phase 2)
-**Files:** 
+**Files:**
 - `app/src/doc/mod.rs` - Add FillTexture variants
 - `app/src/formats.rs` - Add texture rendering
 - `app/src/panels/properties.rs` - Add texture controls UI
