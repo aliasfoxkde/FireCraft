@@ -196,7 +196,10 @@ neueface-annotate::part(list){left:auto;right:12px;bottom:52px;translate:none}
         !!value &&
         typeof value === 'object' &&
         !Array.isArray(value) &&
-        Object.values(value).some((p) => Array.isArray(p) && finite(p[0]) && finite(p[1]))
+        items.some((item) => {
+          const p = value[item.id]
+          return Array.isArray(p) && finite(p[0]) && finite(p[1])
+        })
       pos = JSON.parse(localStorage.getItem(posKey))
       const m = location.pathname.match(/^(.*\/v)(\d+)\.html$/)
       for (let n = m ? +m[2] : 0; !hasPositions(pos) && n > 1; ) {
@@ -717,7 +720,23 @@ neueface-annotate::part(list){left:auto;right:12px;bottom:52px;translate:none}
         requestAnimationFrame(() => {
           measure()
           pack()
-          if (!savedCam) fit()
+          // Another visible version may have changed the shared camera while this
+          // version was loading. Re-read immediately before announcing readiness so
+          // the newly swapped frame cannot restore an older zoom and overwrite it.
+          let latestCam = null
+          try {
+            const latest = JSON.parse(localStorage.getItem(key))
+            if (
+              latest?.v === 2 &&
+              latest.cam &&
+              finite(latest.cam.x) &&
+              finite(latest.cam.y) &&
+              finite(latest.cam.z, MAX_Z) &&
+              latest.cam.z >= MIN_Z
+            ) latestCam = latest.cam
+          } catch {}
+          if (latestCam) Object.assign(cam, latestCam)
+          else if (!savedCam) fit()
           write()
           world.style.visibility = ''
           if (window.parent !== window) parent.postMessage({ taste: 'ready', at: location.href }, '*')
