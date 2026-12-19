@@ -1702,7 +1702,7 @@ impl FireCraft {
     }
 
     pub fn expand_selected_bounds(&mut self, delta: f32) {
-        if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
+        if let Some((lo, hi)) = self.selected_bounds() {
             self.push_undo("Alter Path Bounds");
             self.set_selected_bounds(lo - Vec2::splat(delta), hi + Vec2::splat(delta));
             self.status = if delta >= 0.0 {
