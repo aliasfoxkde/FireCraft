@@ -40,6 +40,11 @@ if [[ "${1:-}" == "capture" ]]; then
   fi
   url="$1"
   output="$2"
+  # agent-browser treats some leading-dot paths as selectors unless they are
+  # explicitly relative. Normalize hidden relative capture paths before use.
+  if [[ "$output" == .* && "$output" != ./* && "$output" != ../* ]]; then
+    output="./$output"
+  fi
   width="${3:-1280}"
   height="${4:-900}"
   if [[ ! "$width" =~ ^[1-9][0-9]{0,4}$ || ! "$height" =~ ^[1-9][0-9]{0,4}$ ]]; then
