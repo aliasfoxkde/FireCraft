@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, statSync, realpathSync, lstatSync } from 'node:fs'
-import { join, resolve, extname, dirname, sep, isAbsolute, relative } from 'node:path'
+import { join, resolve, extname, dirname, basename, sep, isAbsolute, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -92,13 +92,21 @@ async function serve() {
   for (let p = 4848; p < 4868; p++) {
     let up = await ours(p)
     if (up === null) {
-      spawn(process.execPath, [fileURLToPath(import.meta.url), 'listen', root, String(p)], { detached: true, stdio: 'ignore' }).unref()
-      for (let i = 0; i < 30 && up === null; i++) await new Promise((r) => setTimeout(r, 100)), (up = await ours(p))
-      if (!up) return console.log(`Could not start the server on port ${p}.`)
+      let childExited = false
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'listen', root, String(p)], { detached: true, stdio: 'ignore' })
+      child.once('error', () => { childExited = true })
+      child.once('exit', () => { childExited = true })
+      child.unref()
+      for (let i = 0; i < 30 && up === null && !childExited; i++) {
+        await new Promise((r) => setTimeout(r, 100))
+        up = await ours(p)
+      }
+      if (!up) continue
     }
     if (up) return console.log(`http://localhost:${p}/`)
   }
-  console.log('No free port from 4848 to 4867.')
+  console.error('No session server could start on ports 4848–4867.')
+  process.exitCode = 1
 }
 
 function listen() {
@@ -186,28 +194,50 @@ function listen() {
 
 // wait: oldest unseen feedback under <dir> (a canvas, or every canvas in a taste dir)
 async function wait() {
-  const dirs = isCanvas ? [join(arg, 'feedback')] : readdirSync(root).map((s) => join(root, s, 'feedback'))
+  const dirs = isCanvas ? [join(arg, 'feedback')] : readdirSync(root).map((slug) => join(root, slug, 'feedback'))
   for (;;) {
-    for (const d of dirs) {
-      const safeDir = realPathInsideRoot(d)
+    const candidates = []
+    for (const dir of dirs) {
+      const safeDir = realPathInsideRoot(dir)
       if (!safeDir || !existsSync(safeDir)) continue
-      // Replies are for the canvas UI, not new user feedback for the waiting agent.
-      const next = readdirSync(safeDir).filter((f) => /^[\w-]+\.json$/.test(f) && !f.endsWith('.reply.json')).sort()[0]
-      if (!next) continue
-      // claimed by renaming it: with two waits running, exactly one gets each feedback
-      const source = join(safeDir, next)
-      try {
-        if (!lstatSync(source).isFile() || !realPathInsideRoot(source)) continue
-      } catch { continue }
-      const seen = join(safeDir, next.replace('.json', '.seen.json'))
-      try { renameSync(source, seen) } catch { continue }
-      let f
+      const slug = isCanvas ? basename(arg) : basename(dirname(dir))
+      for (const name of readdirSync(safeDir).filter((entry) => /^[\w-]+\.json$/.test(entry) && !entry.endsWith('.reply.json'))) {
+        const source = join(safeDir, name)
+        try {
+          const info = lstatSync(source)
+          if (!info.isFile() || !realPathInsideRoot(source)) continue
+          candidates.push({ safeDir, source, name, slug, mtime: info.mtimeMs })
+        } catch {}
+      }
+    }
+
+    // Choose the oldest message across every canvas before claiming it.
+    candidates.sort((a, b) => a.mtime - b.mtime || a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug))
+    for (const candidate of candidates) {
+      const seen = join(candidate.safeDir, candidate.name.replace('.json', '.seen.json'))
+      try { renameSync(candidate.source, seen) } catch { continue }
+
+      let feedback
       try {
         if (!lstatSync(seen).isFile() || !realPathInsideRoot(seen)) continue
-        f = JSON.parse(readFileSync(seen, 'utf8'))
+        feedback = JSON.parse(readFileSync(seen, 'utf8'))
       } catch { continue }
-      const s = state(f.slug)
-      console.log(`Feedback on ${join(root, f.slug, f.file)} (latest: ${s.latest}, ${s.count} versions)\n\n${f.text}`)
+      if (
+        !feedback ||
+        typeof feedback !== 'object' ||
+        feedback.slug !== candidate.slug ||
+        typeof feedback.text !== 'string' ||
+        typeof feedback.file !== 'string'
+      ) continue
+
+      const current = state(candidate.slug)
+      // Before v1 is published, the reviewed canvas is index.html. Once the
+      // viewer takes over that URL, retain the original target as v1.html.
+      const published = publishedFiles(candidate.slug)
+      const target = feedback.file === 'index.html' && feedback.at === 0 && published.includes('v1.html')
+        ? 'v1.html'
+        : feedback.file
+      console.log(`Feedback on ${join(root, candidate.slug, target)} (latest: ${current.latest}, ${current.count} versions)\n\n${feedback.text}`)
       return
     }
     await new Promise((r) => setTimeout(r, 1000))
