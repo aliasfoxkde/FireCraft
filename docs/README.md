@@ -23,6 +23,8 @@
 - [archive/](archive/) — Historical roadmaps, milestone tickets, session logs, and pre-merge reports moved out of `docs/` root to reduce context overhead.
 
 
+- [audits/CONSOLIDATION-AUDIT-2026-12-18.md](audits/CONSOLIDATION-AUDIT-2026-12-18.md) — current branch/PR inventory, verified CI blockers, architecture release gates and safe integration order.
+
 ## Architecture Consolidation & Integration Standards
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.
 - [planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md) — phased implementation plan with shell-selection and migration gates.
