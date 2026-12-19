@@ -13,7 +13,10 @@
 //! 5. `Cargo.lock` — the dependency *references* that carry a local
 //!    package's version,
 //! 6. the path dependencies that pin a local crate to a `version`
-//!    requirement.
+//!    requirement, including the standalone `app/` and `fuzz/`
+//!    workspaces;
+//! 7. the standalone app and fuzz lockfiles (the fuzz driver itself
+//!    remains at its intentionally unpublished `0.0.0` version).
 //!
 //! Moving one without the others is how the published source archive
 //! became unbuildable. The manifests said `0.2.6` while the lock
@@ -371,7 +374,6 @@ fn standalone_lock_packages(member: &Member, shared: &[String]) -> Vec<String> {
 
 /// Update manifests and lockfiles for the app and fuzz standalone workspaces.
 fn set_standalone_stamps(
-    root: &Path,
     standalone: &[Member],
     shared: &[String],
     local_map: &BTreeMap<String, PathBuf>,
@@ -399,7 +401,6 @@ fn set_standalone_stamps(
             write(&lock_path, &updated_lock)?;
         }
     }
-    let _ = root;
     Ok(())
 }
 
@@ -538,7 +539,7 @@ pub fn set(version: &str) -> Result<(), String> {
     let updated = rewrite_lock(&body, &local, version)?;
     write(&lock, &updated)?;
 
-    set_standalone_stamps(&root, &standalone, &local, &local_map, version)?;
+    set_standalone_stamps(&standalone, &local, &local_map, version)?;
 
     eprintln!(
         "[xtask] stamp: {version} -> workspace, {} member manifests, app/fuzz manifests and locks, {DEB_CONTROL}, Cargo.lock",
@@ -1095,7 +1096,8 @@ mod tests {
     use super::{
         check_version, dockerfile_rust_pins, field, lock_reference_drifts, path_requirements,
         pin_drifts, pinned_channel, replace_field, replace_quoted, rewrite_lock,
-        rewrite_path_requirements, section_value, workflow_toolchain_pins,
+        rewrite_path_requirements, section_value, standalone_lock_packages, workflow_toolchain_pins,
+        Member,
     };
 
     const MANIFEST: &str = "\
@@ -1152,6 +1154,28 @@ source = \"registry+https://github.com/rust-lang/crates.io-index\"
             rewrite_lock(lock, &["engine".to_owned()], "0.2.6").expect("rewrite the lock");
         assert!(updated.contains("name = \"engine\"\nversion = \"0.2.6\""));
         assert!(updated.contains("name = \"serde\"\nversion = \"1.0.0\""));
+    }
+
+    #[test]
+    fn standalone_app_lock_includes_the_app_and_shared_workspace_crates() {
+        let app = Member {
+            name: "firecraft".to_owned(),
+            manifest: PathBuf::from("app/Cargo.toml"),
+            dir: PathBuf::from("app"),
+        };
+        let local = standalone_lock_packages(&app, &["doc".to_owned(), "engine".to_owned()]);
+        assert_eq!(local, vec!["doc", "engine", "firecraft"]);
+    }
+
+    #[test]
+    fn standalone_fuzz_lock_stamps_shared_crates_without_releasing_the_driver() {
+        let fuzz = Member {
+            name: "firecraft-fuzz".to_owned(),
+            manifest: PathBuf::from("fuzz/Cargo.toml"),
+            dir: PathBuf::from("fuzz"),
+        };
+        let local = standalone_lock_packages(&fuzz, &["doc".to_owned(), "engine".to_owned()]);
+        assert_eq!(local, vec!["doc", "engine"]);
     }
 
     #[test]
