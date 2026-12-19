@@ -28,6 +28,36 @@ Use the narrowest skill that matches the task. Read the skill and its referenced
 
 The architecture-discovery skill is the existing pinned skill recorded in the repository's skills-lock.json. The local codebase-design and code-review skills adapt concepts and workflows from [mattpocock/skills](https://github.com/mattpocock/skills), which is MIT-licensed. The local app-integration-architecture skill is written for FireCraft's requirements.
 
+## AStack Skills
+
+The following skills are from [AStack](https://github.com/aliasfoxkde/AStack) (MIT-licensed) and provide quality assurance, repository hygiene, and GitHub governance workflows:
+
+| Skill | Use |
+|---|---|
+| [execution-first](execution-first/SKILL.md) | Strategic, deterministic execution; first-principles decisions; stable direction; verified completion |
+| [qa](qa/SKILL.md) | Project-specific risk-based QA planning, implementation checks, and evidence |
+| [doc-structure](doc-structure/SKILL.md) | Audit documentation, navigation, file placement, and lifecycle |
+| [baseline-audit](baseline-audit/SKILL.md) | Establish a measured project baseline and execute phased remediation |
+| [memory-curation](memory-curation/SKILL.md) | Turn verified recurring session lessons into durable project docs |
+| [repo-hygiene](repo-hygiene/SKILL.md) | Audit repository identity, layout, policies, lifecycle, and quality gates |
+| [context-routing](context-routing/SKILL.md) | Select only eligible skills and services for a task, with deterministic fallback |
+| [remote-ci](remote-ci/SKILL.md) | Run checks on configured remote CI runners and verify their evidence |
+| [pattern-scan](pattern-scan/SKILL.md) | Run and triage configured source pattern scanners safely |
+| [github-repository](github-repository/SKILL.md) | GitHub community files, collaboration, repository metadata, and governance |
+| [github-releases](github-releases/SKILL.md) | SemVer, release notes, changelogs, tags, and deployment provenance |
+| [github-actions](github-actions/SKILL.md) | Secure, deterministic GitHub Actions workflows and CI/CD |
+
+### AStack Integration
+
+AStack provides a risk-based quality gate for AI-assisted software work. Use these skills when:
+- Establishing or improving the project's QA process (`qa`)
+- Performing repository-wide audits and cleanup (`baseline-audit`, `repo-hygiene`)
+- Auditing documentation structure (`doc-structure`)
+- Managing GitHub releases, workflows, and repository governance (`github-releases`, `github-actions`, `github-repository`)
+- Running remote CI checks or pattern scanners (`remote-ci`, `pattern-scan`)
+
+The AStack skills complement the FireCraft-specific skills above and can be used together or separately.
+
 ## FireCraft compatibility
 
 FireCraft is a native Rust/egui application with a WASM interface. Tailwind, React, Framer Motion, Radix, Base UI and other web-specific instructions are not authoritative implementation requirements. Apply general design, accessibility and performance principles through the existing Rust/egui architecture and actual platform capabilities.
