@@ -151,3 +151,11 @@ fn document_guids(document: &Document) -> Vec<String> {
     }
     guids
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn pinned_corpus_effects_are_all_recognized() {
+        assert!(super::run().is_ok());
+    }
+}
