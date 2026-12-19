@@ -1566,7 +1566,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
 /// Pre-seed egui's area state for a window that just became floating. Without this the first
 /// frame after unpin runs as a sizing pass (invisible and non-interactive), which is why the new
 /// window never responds on its first grab.
-fn seed_floating_area_state(
+pub(crate) fn seed_floating_area_state(
     ctx: &egui::Context,
     ui: &egui::Ui,
     gid: u64,
