@@ -1399,6 +1399,46 @@ mod tests {
     }
 
     #[test]
+    fn additive_layer_selection_keeps_object_identity_and_toggles_extra_rows() {
+        let mut app = app_with_rects(1);
+        app.add_layer();
+        app.doc_mut().page_mut().layers[1].objects.push(rect(80.0));
+        app.selected_layer = 0;
+        app.toggle_select_layer_object(0, 0);
+        app.toggle_select_layer_object(1, 0);
+
+        assert_eq!(app.selected_layer, 0);
+        assert_eq!(app.selected, Some(0));
+        assert_eq!(app.selected_set, vec![0]);
+        assert_eq!(app.selected_extra_layers, vec![(1, 0)]);
+        assert!(app.is_layer_object_selected(1, 0));
+
+        app.toggle_select_layer_object(1, 0);
+        assert!(app.selected_extra_layers.is_empty());
+        assert_eq!(app.selected, Some(0));
+    }
+
+    #[test]
+    fn duplicate_selected_preserves_multi_layer_selection() {
+        let mut app = app_with_rects(1);
+        app.add_layer();
+        app.doc_mut().page_mut().layers[1].objects.push(rect(80.0));
+        app.selected_layer = 0;
+        app.select_single(Some(0));
+        app.selected_extra_layers = vec![(1, 0)];
+
+        app.duplicate_selected();
+
+        assert_eq!(app.doc().page().layers[0].objects.len(), 2);
+        assert_eq!(app.doc().page().layers[1].objects.len(), 2);
+        assert_eq!(app.selected_layer, 0);
+        assert_eq!(app.selected, Some(1));
+        assert_eq!(app.selected_set, vec![1]);
+        assert_eq!(app.selected_extra_layers, vec![(1, 1)]);
+        assert_eq!(app.status, "Duplicated 2 object(s)");
+    }
+
+    #[test]
     fn group_and_ungroup_round_trip_multiple_objects() {
         let mut app = app_with_rects(3);
         app.selected = Some(0);
