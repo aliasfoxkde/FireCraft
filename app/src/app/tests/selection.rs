@@ -58,9 +58,157 @@ fn select_all_and_delete_across_layers() {
     app.select_all();
     assert!(!app.selected_set.is_empty());
     assert!(!app.selected_extra_layers.is_empty());
+    assert!(
+        app.selected_set
+            .iter()
+            .all(|&oi| app.is_layer_object_selected(app.selected_layer, oi))
+    );
+    for &(li, oi) in &app.selected_extra_layers {
+        assert!(app.is_layer_object_selected(li, oi));
+        let first_unselected = app.doc().page().layers[li].objects.len();
+        assert!(!app.is_layer_object_selected(li, first_unselected));
+    }
 
     app.delete_selected();
     assert_eq!(app.doc().total_objects_on_page(), 0);
+}
+
+#[test]
+fn resizing_a_multi_layer_selection_scales_every_object_as_one_region() {
+    let mut app = FireCraft::new(None);
+    let rect = |min: Vec2, max: Vec2| {
+        Obj::new(
+            Shape::Rect {
+                min,
+                max,
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(40, 120, 220)),
+            None,
+        )
+    };
+    let first_layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[first_layer]
+        .objects
+        .push(rect(Vec2::new(10.0, 10.0), Vec2::new(20.0, 20.0)));
+    app.add_layer();
+    let second_layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[second_layer]
+        .objects
+        .push(rect(Vec2::new(30.0, 10.0), Vec2::new(40.0, 20.0)));
+    app.select_all();
+
+    let original_bounds = app.selected_bounds().unwrap();
+    assert_eq!(
+        original_bounds,
+        (Vec2::new(10.0, 10.0), Vec2::new(40.0, 20.0))
+    );
+    assert_eq!(app.selected_object_count(), 2);
+    let selection_rect =
+        eframe::egui::Rect::from_min_max(original_bounds.0.to_pos2(), original_bounds.1.to_pos2());
+    assert_eq!(
+        crate::canvas::hit_test_handle(&app, original_bounds.0),
+        Some(0)
+    );
+    let rotate_handle = crate::canvas::rotate_handle_pos(selection_rect, app.doc().zoom).to_vec2();
+    assert!(crate::canvas::hit_test_rotate_handle(&app, rotate_handle));
+    app.set_selected_bounds(Vec2::ZERO, Vec2::new(60.0, 20.0));
+
+    assert_eq!(
+        app.doc().page().layers[first_layer].objects[0].bounds(),
+        Some((Vec2::ZERO, Vec2::new(20.0, 20.0)))
+    );
+    assert_eq!(
+        app.doc().page().layers[second_layer].objects[0].bounds(),
+        Some((Vec2::new(40.0, 0.0), Vec2::new(60.0, 20.0)))
+    );
+}
+
+#[test]
+fn resizing_a_selected_polygon_to_a_non_square_bounds_keeps_the_transform_frame_aligned() {
+    let mut app = FireCraft::new(None);
+    let layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[layer]
+        .objects
+        .push(Obj::new(
+            Shape::Polygon {
+                center: Vec2::new(20.0, 20.0),
+                radius: 20.0,
+                sides: 4,
+                star_inner: 1.0,
+                angle_rad: 0.0,
+            },
+            Some(Color32::WHITE),
+            None,
+        ));
+    app.select_single(Some(0));
+
+    app.set_selected_bounds(Vec2::new(10.0, 20.0), Vec2::new(130.0, 60.0));
+
+    let resized = app.doc().page().layers[layer].objects[0]
+        .bounds()
+        .expect("resized object has bounds");
+    assert_eq!(resized, (Vec2::new(10.0, 20.0), Vec2::new(130.0, 60.0)));
+    assert!(matches!(
+        app.doc().page().layers[layer].objects[0].kind,
+        Shape::Path { .. }
+    ));
+}
+
+#[test]
+fn dragging_a_cross_layer_selection_moves_every_selected_object() {
+    let mut app = FireCraft::new(None);
+    app.snap_to_grid = false;
+    app.snap_to_guides = false;
+    app.snap_to_canvas_center = false;
+    app.snap_to_objects = false;
+    let rect = |min: Vec2, max: Vec2| {
+        Obj::new(
+            Shape::Path {
+                points: vec![min, Vec2::new(max.x, min.y), max, Vec2::new(min.x, max.y)],
+                closed: true,
+                handles: vec![],
+            },
+            Some(Color32::from_rgb(40, 120, 220)),
+            None,
+        )
+    };
+    let first_layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[first_layer]
+        .objects
+        .push(rect(Vec2::new(10.0, 10.0), Vec2::new(20.0, 20.0)));
+    app.add_layer();
+    let second_layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[second_layer]
+        .objects
+        .push(rect(Vec2::new(30.0, 30.0), Vec2::new(60.0, 60.0)));
+    app.select_all();
+    assert!(app.selected_object_locations().contains(&(first_layer, 0)));
+    assert!(app.selected_object_locations().contains(&(second_layer, 0)));
+
+    app.on_pointer_down(
+        Vec2::new(45.0, 45.0),
+        Vec2::new(45.0, 45.0),
+        false,
+        false,
+        false,
+    );
+    assert_eq!(
+        app.drag.as_ref().map(|drag| drag.kind),
+        Some(DragKind::Move)
+    );
+    app.on_pointer_drag(Vec2::new(55.0, 50.0), false);
+    app.on_pointer_up(Vec2::new(55.0, 50.0), false);
+
+    assert_eq!(
+        app.doc().page().layers[first_layer].objects[0].bounds(),
+        Some((Vec2::new(20.0, 15.0), Vec2::new(30.0, 25.0)))
+    );
+    assert_eq!(
+        app.doc().page().layers[second_layer].objects[0].bounds(),
+        Some((Vec2::new(40.0, 35.0), Vec2::new(70.0, 65.0)))
+    );
 }
 
 #[test]

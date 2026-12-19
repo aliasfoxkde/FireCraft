@@ -164,7 +164,7 @@ impl MenuNav {
             ui.painter()
                 .layout_no_wrap(
                     shortcut.to_string(),
-                    FontId::proportional(10.5),
+                    FontId::proportional(11.0),
                     Color32::WHITE,
                 )
                 .size()
@@ -245,7 +245,7 @@ impl MenuNav {
                 pos2(rect.right() - MENU_SHORTCUT_RIGHT, rect.center().y),
                 Align2::RIGHT_CENTER,
                 shortcut,
-                FontId::proportional(10.5),
+                FontId::proportional(11.0),
                 if enabled { palette.text_dim } else { fg },
             );
         }
@@ -278,7 +278,7 @@ impl MenuNav {
             .painter()
             .layout_no_wrap(
                 label.to_string(),
-                FontId::proportional(10.0),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             )
             .size()
@@ -291,7 +291,7 @@ impl MenuNav {
             pos2(rect.left() + MENU_LABEL_X, rect.center().y),
             Align2::LEFT_CENTER,
             label,
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             palette.text_dim.gamma_multiply(0.85),
         );
     }
@@ -570,7 +570,7 @@ impl MenuNav {
                 pos2(rect.right() - MENU_SHORTCUT_RIGHT, rect.center().y),
                 Align2::RIGHT_CENTER,
                 shortcut,
-                FontId::proportional(10.5),
+                FontId::proportional(11.0),
                 palette.text_dim,
             );
         }
@@ -586,7 +586,7 @@ impl MenuNav {
 /// Draw the full 10-menu Fireworks CS6 application menu bar plus header controls.
 pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
     let p = app.palette;
-    let compact_header = is_compact_header(ui.available_width());
+    let compact_header = is_compact_header(ui.ctx().content_rect().width());
     let alt_held = ui.input(|i| i.modifiers.alt);
     let bridge_id = egui::Id::unique("app_bridge_popup");
     let mut show_bridge = ui
@@ -1485,7 +1485,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                     pos2(ticket_rect.right() - 6.5, cy),
                                     Align2::CENTER_CENTER,
                                     format!("{queued}"),
-                                    FontId::proportional(9.5),
+                                    FontId::proportional(11.0),
                                     p.accent,
                                 );
                             }
@@ -1547,7 +1547,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                     pos2(bell_rect.right() - 6.5, cy),
                                     Align2::CENTER_CENTER,
                                     format!("{unread}"),
-                                    FontId::proportional(9.5),
+                                    FontId::proportional(11.0),
                                     p.accent,
                                 );
                             }
@@ -1928,10 +1928,11 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
             }
 
             if compact_header {
+                let version = env!("CARGO_PKG_VERSION");
                 egui::ComboBox::from_id_salt("mobile_version_switcher")
                     .width(66.0)
                     .height(320.0)
-                    .selected_text(format!("v{}", env!("CARGO_PKG_VERSION")))
+                    .selected_text(format!("v{version}"))
                     .show_ui(ui, |ui| {
                         ui.label(
                             egui::RichText::new("SWITCH VERSION")
@@ -1960,6 +1961,14 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                 ui.close();
                             }
                         }
+                    })
+                    .response
+                    .widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::Role::ComboBox,
+                            true,
+                            format!("Switch version (current version v{version})"),
+                        )
                     });
             }
 
@@ -3207,6 +3216,25 @@ fn window_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     }
     if nav.row(ui, p, true, "Find and Replace", "Ctrl+F") {
         app.show_find_replace = !app.show_find_replace;
+    }
+    let mut preview = app.show_canvas_preview;
+    if nav.check_row(ui, p, &mut preview, "Canvas Preview", "") {
+        app.show_canvas_preview = preview;
+    }
+    if app.show_canvas_preview {
+        for mode in [
+            crate::app::PreviewOverlayMode::Overview,
+            crate::app::PreviewOverlayMode::Reference,
+            crate::app::PreviewOverlayMode::Sketch,
+        ] {
+            if nav.radio_row(ui, p, app.preview_overlay_mode == mode, mode.label(), "") {
+                app.preview_overlay_mode = mode;
+            }
+        }
+        if nav.row(ui, p, true, "Set Reference Image…", "") {
+            app.preview_reference_pending = true;
+            app.begin_file_dialog(FileMode::Import);
+        }
     }
     if nav.row(ui, p, true, "Cascade", "") {
         app.cascade_floating_panels();

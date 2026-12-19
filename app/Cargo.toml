@@ -16,12 +16,11 @@ perf = "warn"
 style = "warn"
 
 [dependencies]
-doc = { path = "../crates/doc", features = ["serde"] }
-engine = { path = "../crates/engine" }
-fwpng = { path = "../crates/fwpng", features = ["serde"] }
-geom = { path = "../crates/geom", features = ["serde"] }
-io = { path = "../crates/io" }
-raster = { path = "../crates/raster", features = ["serde"] }
+doc = { version = "0.4.5", path = "../crates/doc", features = ["serde"] }
+fwpng = { version = "0.4.5", path = "../crates/fwpng", features = ["serde"] }
+geom = { version = "0.4.5", path = "../crates/geom", features = ["serde"] }
+io = { version = "0.4.5", path = "../crates/io" }
+raster = { version = "0.4.5", path = "../crates/raster", features = ["serde"] }
 eframe = { version = "0.38", features = ["glow", "persistence"] }
 egui = { version = "0.38", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
@@ -29,8 +28,11 @@ serde_json = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "tiff", "bmp", "ico"] }
 geo = { version = "0.34.0", default-features = false }
 base64 = "0.23"
-ttf-parser = "0.25"
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
 ocio = "0.3"
+
+[dev-dependencies]
+engine = { version = "0.4.5", path = "../crates/engine" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 arboard = "3.7"
@@ -55,6 +57,9 @@ web-sys = { version = "0.3", features = ["Blob", "ClipboardEvent", "DataTransfer
 
 [build-dependencies]
 embed-resource = "3"
+
+[package.metadata.cargo-machete]
+ignored = ["embed-resource"]
 
 [profile.release]
 # Ship a compact, symbol-free binary. Rust has no separate runtime "minify" pass, so size and

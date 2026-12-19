@@ -1,4 +1,19 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
+const execFileSync = require('child_process').execFileSync;
+
+const appBundle = path.join(__dirname, '..', 'app', 'dist', 'wasm');
+const HOST_RESPONSE_TIMEOUT_MS = 30 * 1000;
+
+const expectedVersion = execFileSync('bash', ['scripts/version.sh'], {
+  cwd: path.join(__dirname, '..'),
+  encoding: 'utf8',
+}).trim();
+const expectedAppTree = execFileSync('git', ['rev-parse', 'HEAD:app'], {
+  cwd: path.join(__dirname, '..'),
+  encoding: 'utf8',
+}).trim();
 
 test('Web bundle loads', async ({ page }) => {
   await page.goto('http://localhost:8999/', { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -7,26 +22,30 @@ test('Web bundle loads', async ({ page }) => {
   await page.waitForTimeout(8000);
 });
 
-test('version.json is accessible', async ({ request }) => {
-  const resp = await request.get('http://localhost:8999/version.json');
+test('release build metadata matches this source tree', async ({ request }) => {
+  const resp = await request.get('http://localhost:8999/BUILD-INFO.txt');
   expect(resp.status()).toBe(200);
-  const json = await resp.json();
-  expect(json.version).toBeTruthy();
+  const lines = (await resp.text()).trim().split(/\r?\n/);
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toBe(`FireCraft ${expectedVersion}`);
+  expect(lines[1]).toMatch(/^source: [0-9a-f]{40}$/);
+  const sourceAppTree = execFileSync(
+    'git', ['rev-parse', `${lines[1].slice('source: '.length)}:app`],
+    { cwd: path.join(__dirname, '..'), encoding: 'utf8' },
+  ).trim();
+  expect(sourceAppTree).toBe(expectedAppTree);
 });
 
-test('_redirects file is accessible', async ({ request }) => {
-  const resp = await request.get('http://localhost:8999/_redirects');
+test('release WASM bundle assets are accessible', async ({ request }) => {
+  const resp = await request.get('http://localhost:8999/firecraft_bg.wasm');
   expect(resp.status()).toBe(200);
-  const text = await resp.text();
-  expect(text).toContain('index.html');
+  expect((await resp.body()).byteLength).toBeGreaterThan(0);
 });
 
 // Issue #248: the deployed web bundle must answer the WebOS host bridge
 // when embedded cross-origin. Two static servers on distinct ports give
 // the host page and the iframe distinct origins.
 const http = require('http');
-const fs = require('fs');
-const path = require('path');
 
 const HOST_HTML = `<!doctype html><html><body>
 <iframe id="fc" src="http://127.0.0.1:8997/" style="width:800px;height:600px"></iframe>
@@ -56,7 +75,7 @@ function serve(root) {
 test('cross-origin WebOS embed gets ready, openDocument and ping replies', async ({ page, context }) => {
   // The dev wasm bundle is ~70 MB; boot plus the 90 s ready poll needs headroom.
   test.setTimeout(240_000);
-  const app = serve(path.join(__dirname, '..', 'app', 'dist', 'wasm'));
+  const app = serve(appBundle);
   const host = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(HOST_HTML);
@@ -99,6 +118,8 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
           type: r && r.type,
           requestId: r && r.requestId,
           ok: r && r.ok,
+          byteLength: r && r.bytes && r.bytes.byteLength,
+          signature: r && r.bytes && Array.from(new Uint8Array(r.bytes).slice(0, 8)),
         })),
       );
     // Startup ready notification.
@@ -114,7 +135,7 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
     await expect
       .poll(async () =>
         (await replies()).some((r) => r.requestId === 'req-1' && r.ok === true),
-        { timeout: 30000 })
+        { timeout: HOST_RESPONSE_TIMEOUT_MS })
       .toBe(true);
     // openDocument through the bridge.
     await page.evaluate(() => {
@@ -125,8 +146,46 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
         { source: 'webos-host', type: 'openDocument', bytes: bytes.buffer }, '*');
     });
     await expect
-      .poll(async () => (await replies()).some((r) => r.type === 'opened'), { timeout: 30000 })
+      .poll(async () => (await replies()).some((r) => r.type === 'opened'), { timeout: HOST_RESPONSE_TIMEOUT_MS })
       .toBe(true);
+
+    // Exercise a real edit through the canonical host command registry, then
+    // save the editable layered document and verify the returned PNG container.
+    await page.evaluate(() => {
+      document.getElementById('fc').contentWindow.postMessage({
+        source: 'webos-host', requestId: 'req-apply', type: 'apply',
+        name: 'object.createPath',
+        payload: { kind: 'rect', x: 10, y: 10, width: 40, height: 20, page: 0, layer: 0, cell: 0 },
+      }, '*');
+    });
+    await expect
+      .poll(async () => (await replies()).some((r) => r.type === 'applied' && r.ok === true), { timeout: HOST_RESPONSE_TIMEOUT_MS })
+      .toBe(true);
+    await expect
+      .poll(async () => (await replies()).some((r) => r.requestId === 'req-apply' && r.ok === true), { timeout: HOST_RESPONSE_TIMEOUT_MS })
+      .toBe(true);
+
+    for (const [requestId, name] of [['req-undo', 'edit.undo'], ['req-redo', 'edit.redo']]) {
+      await page.evaluate(({ requestId, name }) => {
+        document.getElementById('fc').contentWindow.postMessage({
+          source: 'webos-host', requestId, type: 'apply', name,
+        }, '*');
+      }, { requestId, name });
+      await expect
+        .poll(async () => (await replies()).some((r) => r.requestId === requestId && r.ok === true), { timeout: HOST_RESPONSE_TIMEOUT_MS })
+        .toBe(true);
+    }
+
+    await page.evaluate(() => {
+      document.getElementById('fc').contentWindow.postMessage({
+        source: 'webos-host', requestId: 'req-export', type: 'exportDocument',
+      }, '*');
+    });
+    await expect.poll(async () => {
+      const reply = (await replies()).find((r) => r.requestId === 'req-export');
+      return reply && reply.ok === true && reply.byteLength > 100 &&
+        JSON.stringify(reply.signature) === JSON.stringify([137, 80, 78, 71, 13, 10, 26, 10]);
+    }, { timeout: HOST_RESPONSE_TIMEOUT_MS }).toBe(true);
   } finally {
     app.close();
     host.close();

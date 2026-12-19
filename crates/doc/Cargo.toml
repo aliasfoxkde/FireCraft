@@ -6,13 +6,12 @@ license.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 description = "FireCraft typed document model and its Fireworks PNG node-tree mapping."
 
 [dependencies]
-fwpng = { path = "../fwpng" }
-geom = { path = "../geom" }
-raster = { path = "../raster" }
+fwpng = { version = "0.4.5", path = "../fwpng" }
+geom = { version = "0.4.5", path = "../geom" }
+raster = { version = "0.4.5", path = "../raster" }
 serde = { version = "1", features = ["derive"], optional = true }
 
 [features]

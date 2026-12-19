@@ -1437,7 +1437,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 pos2(hdr_r.left() + 8.0, hdr_r.center().y),
                                 Align2::LEFT_CENTER,
                                 title,
-                                FontId::proportional(10.0),
+                                FontId::proportional(11.0),
                                 p.text,
                             );
                             hp.text(
@@ -1614,7 +1614,7 @@ pub(super) fn library_panel(ui: &mut Ui, app: &mut FireCraft) {
                                     pos2(r.center().x, r.bottom() - 9.0),
                                     Align2::CENTER_CENTER,
                                     short_label,
-                                    FontId::proportional(9.5),
+                                    FontId::proportional(11.0),
                                     p.text,
                                 );
                                 if resp
@@ -1785,7 +1785,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
         ver_pill.center(),
         Align2::CENTER_CENTER,
         format!("v{}", env!("CARGO_PKG_VERSION")),
-        FontId::proportional(10.0),
+        FontId::proportional(11.0),
         Color32::from_rgb(0xfd, 0xba, 0x74),
     );
 
@@ -2005,6 +2005,7 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
     for (idx, label) in [
         "FireCraft Exchange (MCP / CLI) »",
         "Command Palette (Ctrl+K) »",
+        "Extensions & Plugins Marketplace »",
     ]
     .iter()
     .enumerate()
@@ -2037,8 +2038,12 @@ pub fn start_panel(ui: &mut Ui, app: &mut FireCraft) {
             app.show_welcome = false;
             if idx == 0 {
                 app.show_mcp_dialog = true;
-            } else {
+            } else if idx == 1 {
                 app.show_command_palette = true;
+            } else {
+                app.show_bottom_inspector = true;
+                app.bottom_collapsed = false;
+                app.bottom_tab = 2;
             }
         }
     }
