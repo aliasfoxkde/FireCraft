@@ -17,7 +17,6 @@ style = "warn"
 
 [dependencies]
 doc = { version = "0.4.5", path = "../crates/doc", features = ["serde"] }
-engine = { version = "0.4.5", path = "../crates/engine" }
 fwpng = { version = "0.4.5", path = "../crates/fwpng", features = ["serde"] }
 geom = { version = "0.4.5", path = "../crates/geom", features = ["serde"] }
 io = { version = "0.4.5", path = "../crates/io" }
@@ -31,6 +30,9 @@ geo = { version = "0.34.0", default-features = false }
 base64 = "0.23"
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
 ocio = "0.3"
+
+[dev-dependencies]
+engine = { version = "0.4.5", path = "../crates/engine" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 arboard = "3.7"
