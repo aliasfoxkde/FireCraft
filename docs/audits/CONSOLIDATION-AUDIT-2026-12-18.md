@@ -73,7 +73,14 @@ The observed coverage run for #279 reported 608 passed, 4 failed, 1 ignored. The
 - `at10_shortcut_editor_rebinds_through_the_ui`
 - `at10_typing_into_the_inline_text_editor_changes_the_object`
 
-These are test failures, not a flaky green signal. Resolve root causes or document a proven environment-specific cause; do not weaken or skip tests to obtain a green build.
+These are test failures, not a green signal. A source comparison against `fix/panel-ux-improvements` found that its version of `app/src/harness_tests/at10.rs` already reconciles the same tests:
+
+- canvas rotation now uses the documented `Ctrl+Shift+Num9/Num7` chords and checks the shortcut documentation;
+- the mobile version switcher test queries the accessible `Switch version` label rather than an exact, stale `Version` label;
+- the misleading `at10_shortcut_editor_rebinds_through_the_ui` reference-dialog test is renamed to `at10_shortcut_reference_is_searchable_and_closable`, while the separate `at10_rebound_shortcut_replaces_the_default_combo` test covers actual rebinding;
+- the inline text test asserts that the editor requests focus before sending text.
+
+The UI branch's exact recorded coverage run then completed 637 passed, 0 failed and 1 ignored; its CLI (12), hygiene (5) and MCP (10) suites also passed. This is strong evidence that the old nightly test snapshot is stale relative to the UI branch, not proof that the final combined tree is green. During integration, keep the corrected UI-branch tests, preserve any genuinely unique nightly tests, and rerun the full suite on the combined SHA. Do not drop coverage or skip assertions to obtain a green build.
 
 ### 3. Site PR CI has concrete packaging failures
 
