@@ -170,7 +170,7 @@ No refs were deleted in this recheck. PR #279 has no GitForge mirror; PR #281's 
 
 ## Follow-up
 
-## Latest recheck — after PR #288 lockfile repair — 2026-12-19
+## Inventory at lockfile repair commit `be91d284` — 2026-12-19
 
 `git ls-remote --heads` reports 47 GitForge heads and 16 GitHub heads. There are eight open PRs and ten local worktrees after removing the temporary Docker reproduction worktree created for the lockfile investigation. No refs were deleted: the ancestry check found no non-protected, non-open, non-worktree GitForge branch fully contained in GitForge `main`, and no such GitHub branch fully contained in GitHub `main`. Unmatched and tip-mismatched refs remain preserved.
 
@@ -186,6 +186,8 @@ No refs were deleted in this recheck. PR #279 has no GitForge mirror; PR #281's 
 | [#279](https://github.com/aliasfoxkde/FireCraft/pull/279) | `nightly` at `56abf20d` | exact match | Preserve active nightly work and worktree. |
 
 The GitForge `main`/GitHub `main` divergence and protected release-ref block remain as recorded above. The GitForge backup branch is an intentional additional preservation ref, not a cleanup candidate. Recheck after a PR merges or a ref owner closes its work.
+
+Since this inventory, the PR #288 head and its GitForge backup ref both advanced to `58d5cffd` for the Node 24 Docker action update. Branch counts and dispositions are otherwise unchanged at this checkpoint.
 
 - Review each preserved unmatched/unmerged ref against current source, open issue/PR records, and task ledgers.
 - Extract useful commits or documents into a current PR before removing a ref.
