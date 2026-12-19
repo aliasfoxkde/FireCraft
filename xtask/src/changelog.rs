@@ -520,8 +520,8 @@ fn generate_with(exclude_tip: bool) -> Result<(String, usize, usize), String> {
 
 /// The Apache-2.0 claim: `LICENSE` carries the license text and the
 /// SPDX identifier; the workspace manifest declares the same
-/// identifier. The MIT text must stay gone — `FireCraft` is licensed
-/// under Apache-2.0 alone.
+/// identifier. The full MIT license text must stay out of this file;
+/// third-party attribution may still name a separately licensed asset.
 fn verify_licenses() -> Result<(), String> {
     let root = workspace_root();
     let lic =
@@ -533,7 +533,11 @@ fn verify_licenses() -> Result<(), String> {
             ));
         }
     }
-    if lic.contains("MIT License") {
+    // The word "MIT" is valid in a third-party notice that points to a
+    // separate license file. Detect the distinctive grant sentence instead
+    // of rejecting that attribution.
+    if lic.contains("Permission is hereby granted, free of charge, to any person obtaining a copy")
+    {
         return Err("LICENSE still carries the MIT text; FireCraft is Apache-2.0 only".to_string());
     }
     let manifest = std::fs::read_to_string(root.join("Cargo.toml"))
