@@ -1,9 +1,9 @@
 # Cross-platform CI: builds native binaries on macOS and Windows runners.
 # Linux x86_64 is covered by ci.yml (ubuntu-latest).
 # This workflow runs on every PR/push to main and on tag pushes.
-
+---
 name: CI (cross-platform)
-on:
+"on":
   push:
     branches: [main]
     tags: ["v*"]

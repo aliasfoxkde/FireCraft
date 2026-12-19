@@ -6,7 +6,7 @@ in the evidence receipts described by
 
 | ID | Workflow file | Name | Trigger | Purpose |
 |---|---|---|---|---|
-| `ci` | `ci.yml` | CI (backup) | push | The repository gate on GitHub runners: fmt, clippy, tests, docs. |
+| `ci` | `ci.yml` | CI (backup) | pull_request, push to `main`, version tag | The repository gate on GitHub runners: fmt, clippy, tests, docs. |
 | `ci-cross` | `ci-cross.yml` | CI (cross-platform) | push | Builds and tests on the other supported platforms. |
 | `codeql` | `codeql.yml` | CodeQL | push | Static security analysis. |
 | `coverage` | `coverage.yml` | Code coverage | push, pull_request | Measures and reports coverage. |

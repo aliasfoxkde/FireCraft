@@ -39,6 +39,18 @@ fn floating_group_rects_reports_unpinned_group_without_published_rects() {
 }
 
 #[test]
+fn expanded_mode_reset_restores_the_tools_palette_to_its_default_dock() {
+    let mut app = FireCraft::new(None);
+    app.tools_zone = ToolsDockMode::Floating;
+    app.tools_floating_pos = egui::pos2(510.0, 340.0);
+
+    app.apply_workspace_preset("Expanded Mode");
+
+    assert_eq!(app.tools_zone, ToolsDockMode::Left);
+    assert_eq!(app.tools_floating_pos, egui::pos2(12.0, 96.0));
+}
+
+#[test]
 fn tablet_and_mobile_presets_configure_touch_friendly_docks() {
     let mut app = FireCraft::new(None);
     app.apply_workspace_preset("Tablet Mode");

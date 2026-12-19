@@ -50,3 +50,9 @@ AStack provides a risk-based quality gate for AI-assisted software work. Use the
 - Running remote CI checks or pattern scanners (`remote-ci`, `pattern-scan`)
 
 The AStack skills complement the FireCraft-specific skills above and can be used together or separately.
+
+## FireCraft compatibility
+
+FireCraft is a native Rust/egui application with a WASM interface. Tailwind, React, Framer Motion, Radix, Base UI and other web-specific instructions are not authoritative implementation requirements. Apply general design, accessibility and performance principles through the existing Rust/egui architecture and actual platform capabilities.
+
+The `ibelick/skills` copies are pinned in `skills-lock.json`. Their general guidance is adapted to FireCraft; the extracted taste canvas runtime also uses FireCraft's approved scroll terminology.

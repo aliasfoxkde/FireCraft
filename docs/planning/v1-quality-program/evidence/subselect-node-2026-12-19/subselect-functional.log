@@ -1,0 +1,9 @@
+host build lease acquired; output=/nas/Temp/repos/FireCraft/target
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.78s
+     Running unittests src/lib.rs (app/target/debug/deps/firecraft-aad6258e12e9fd07)
+
+running 1 test
+test harness::tests::at10::at10_subselect_click_selects_a_path_node ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 646 filtered out; finished in 1.51s
+

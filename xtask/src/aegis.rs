@@ -67,8 +67,8 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          (0..141663582), the run of SVG path control coordinates in the brand \
          mark's bezier paths and in the brand study illustration's control \
          points, and the GitHub release, asset, run and check identifiers \
-         quoted in the release receipts; this repository holds no tax \
-         identifiers.",
+         quoted in the release receipts, and the CSS color `#161922` next to \
+         its `100%` gradient stop; this repository holds no tax identifiers.",
     ),
     (
         "bank-routing-number",
@@ -125,8 +125,9 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          name, in the personal-data rule's name, in decision 0074's \
          table of adjudicated classes, and in the rule identifiers \
          quoted by the Aegis adjudication tickets and the release \
-         execution board; the abbreviation is a rule identifier, not a \
-         reference to anyone's data.",
+         execution board and the taste-measure script's consent-banner \
+         detector; the abbreviation is a rule identifier, not a reference \
+         to anyone's data.",
     ),
     (
         "gdpr-personal-data",
@@ -149,15 +150,23 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          build cache, not a query.",
     ),
     (
+        "insecure-random",
+        "The vendored annotation library uses Math.random only for local \
+         UI comment identifiers. These IDs are not credentials, session \
+         tokens, authorization values or security boundaries; collision \
+         risk is limited to comment identity in the local review canvas.",
+    ),
+    (
         "international-phone",
         "Matches the build metadata of a Cargo.lock version string \
          (0.6.0+11769913).",
     ),
     (
         "path-traversal",
-        "The rule's regex is JavaScript-shaped (open / fs. / readFile, \
-         then user / input / query) and fires on English prose; this \
-         repository has no server-side file read.",
+        "The vendored annotation library builds and resolves CSS selectors \
+         against the browser DOM; these selectors never reach filesystem \
+         APIs. The taste session server only serves canonical files whose \
+         resolved paths remain inside its selected taste root.",
     ),
     (
         "security-hardening-path-traversal",
@@ -178,9 +187,9 @@ const CLASS_NOTES: &[(&str, &str)] = &[
     ),
     (
         "phone-number",
-        "Matches any 10-digit run: u32::MAX, the i32::MAX wrap constant \
-         the retouch filter documents (2147484160), CRC and chunk values, \
-         observed PNG value ranges.",
+        "Matches the accessibility overlay's maximum z-index \
+         (2147483600) and the 0..9 glyph sequence in the font specimen; \
+         both are UI/sample text, not contact data.",
     ),
     (
         "ssrf",
@@ -199,9 +208,18 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          local preview URL in the site deployment guide, the loopback \
          fixture server the Aegis installer's self-test binds to serve \
          its tarball, the loopback origins of the WebOS host \
-         integration test (web/test.spec.ts), and the loopback bind \
-         adjudication tickets; the workspace has no HTTP client \
-         dependency.",
+         integration test (web/test.spec.ts), and the taste session's \
+         fixed loopback health probes, allowed same-origin hosts, printed \
+         preview URL, and loopback-only bind. No destination is supplied \
+         by a user and no request is proxied to another host.",
+    ),
+    (
+        "stored-xss",
+        "The vendored annotation library escapes dynamic text and attribute \
+         values before composing comment markup; its other matches are \
+         constant icon markup. The taste canvas and session helper write \
+         fixed SVG/HTML templates; user-provided notes and replies use \
+         textContent, not HTML insertion.",
     ),
     (
         "sql-query",
@@ -249,7 +267,10 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          counts, not postal data). The v1 MVP roadmap's RPC-emulation row names the legacy \
          Fireworks RPC TCP port — a protocol number, not postal data. \
          The seconds-per-day constant in the CI cache-refresh self-test's \
-         timestamp arithmetic is a duration, not postal data. \
+         timestamp arithmetic is a duration, not postal data. The taste \
+         capture and canvas tools use 20000 as a scroll/canvas bound, 8000 \
+         as an object width limit, and 20000 as an object height limit; \
+         these are UI geometry bounds, not postal data. \
          The Windows OS build, SDK and Visual Studio version numbers \
          quoted by the Windows arm64 assessment and by the decision and \
          ticket that record the Aegis scan defect (19041, 22621, 26100, \

@@ -1,7 +1,7 @@
 //! The canvas viewport: page rendering, checkerboard transparency, live effects,
 //! web slices & hotspots, 8-handle transform boxes, subselection nodes, rulers, grid and guides.
 
-use crate::app::{CanvasViewMode, DragKind, FireCraft, Tool};
+use crate::app::{CanvasViewMode, DragKind, FireCraft, PreviewOverlayMode, Tool};
 use crate::constants;
 use crate::doc::{GradientFill, LiveEffect, Obj, Shape};
 use crate::geometry::{point_in_polygon, triangulate_simple_polygon};
@@ -176,6 +176,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     for (vp_rect, badge_label) in &badges {
         paint_viewport_badge(&painter, *vp_rect, badge_label);
     }
+    draw_preview_overlay(ui, &painter, app, content_rect);
     if app.show_rulers {
         draw_rulers(
             &painter,
@@ -290,6 +291,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
+    let mut cursor_overlay = None;
     // Releasing outside the canvas (over a dock, a dialog or another
     // window) must still end an active gesture. Otherwise the stale drag is
     // cancelled later, restoring the pre-drag snapshot as if the move or
@@ -353,6 +355,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             (pointer_pane_rect.center() - page_size / 2.0 + viewport_offset).to_vec2();
         let doc_pos: Vec2 = (pointer_pos - pointer_origin.to_pos2()) / zoom;
         app.cursor_doc_pos = Some(doc_pos);
+        ui.ctx().set_cursor_image(None);
 
         let hand_mode_active =
             app.tool == Tool::Hand || middle_down || space_down || app.alt_hand_pan;
@@ -368,28 +371,48 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             )
         }) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            if app
+                .drag
+                .as_ref()
+                .is_some_and(|drag| drag.kind == DragKind::Rotate)
+            {
+                cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
+            }
         } else if let Some(h) = app.drag.as_ref().and_then(|d| match d.kind {
             DragKind::Resize(idx) => Some(idx),
             _ => None,
         }) {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Resize(h));
         } else if (matches!(
             app.tool,
             Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
         ) && hit_test_gradient_handle(app, doc_pos).is_some())
-            || (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-                && hit_test_rotate_handle(app, doc_pos))
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+            && hit_test_rotate_handle(app, doc_pos)
+        {
+            ui.ctx()
+                .set_cursor_image(Some(crate::cursor::rotation_image()));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
         } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && let Some(h) = hit_test_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Resize(h));
         } else if (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && hit_test_auto_handle(app, doc_pos).is_some())
             || hit_test_slice_behavior_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        } else if matches!(app.tool, Tool::Select | Tool::Subselect) {
+            ui.ctx().set_cursor_image(crate::cursor::image(app.tool));
+            cursor_overlay = Some(if app.tool == Tool::Select {
+                crate::cursor::CursorOverlay::Pointer
+            } else {
+                crate::cursor::CursorOverlay::Subselect
+            });
         } else if matches!(
             app.tool,
             Tool::Path
@@ -410,6 +433,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             } else {
                 egui::CursorIcon::Crosshair
             });
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        if cursor_overlay.is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         }
 
         // Direct 2D Hand panning via Middle-Mouse drag, Space+drag, Hand Tool drag, or Alt+Scroll Hand mode
@@ -699,7 +727,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     let badge_pos = pos2(sel.right() + 6.0, sel.bottom() + 4.0);
                     let text = format!("{:.0} × {:.0} px", dw, dh);
                     let galley =
-                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                        painter.layout_no_wrap(text, FontId::proportional(11.0), Color32::WHITE);
                     let bg = Rect::from_min_size(
                         badge_pos - Vec2::new(4.0, 2.0),
                         galley.size() + Vec2::new(8.0, 4.0),
@@ -731,7 +759,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     let badge_pos = pos2(last.x + 10.0, last.y + 8.0);
                     let text = format!("Lasso · {} pts", pts.len());
                     let galley =
-                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                        painter.layout_no_wrap(text, FontId::proportional(11.0), Color32::WHITE);
                     let bg = Rect::from_min_size(
                         badge_pos - Vec2::new(4.0, 2.0),
                         galley.size() + Vec2::new(8.0, 4.0),
@@ -973,7 +1001,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             let badge_pos = pos2(cp.x + 14.0, cp.y + 12.0);
             let galley = painter.layout_no_wrap(
                 format!("{hex}  (Shift = Stroke)"),
-                FontId::proportional(10.5),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             );
             let bg = Rect::from_min_size(
@@ -1072,7 +1100,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 format!("{} pt(s) · click to add", spts.len())
             };
             let badge_pos = pos2(cp.x + 12.0, cp.y + 10.0);
-            let galley = painter.layout_no_wrap(hint, FontId::proportional(10.5), Color32::WHITE);
+            let galley = painter.layout_no_wrap(hint, FontId::proportional(11.0), Color32::WHITE);
             let bg = Rect::from_min_size(
                 badge_pos - Vec2::new(4.0, 2.0),
                 galley.size() + Vec2::new(8.0, 4.0),
@@ -1233,6 +1261,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     inline_text_editor(ui, app, origin, zoom);
     canvas_context_menu(ui, app);
+
+    #[cfg(target_arch = "wasm32")]
+    if let Some(cursor) = cursor_overlay {
+        crate::cursor::paint_overlay(&painter.with_clip_rect(rect), pointer_pos, cursor);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = cursor_overlay;
 }
 
 fn pen_preview_points(
@@ -1570,12 +1606,22 @@ fn inline_text_editor(ui: &mut egui::Ui, app: &mut FireCraft, origin: Vec2, zoom
                             .desired_width(260.0)
                             .desired_rows(1);
                         let resp = ui.add(te);
+                        resp.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Canvas text")
+                        });
                         if just_opened && !resp.has_focus() {
                             // Grab focus the moment the editor opens so typed
                             // text lands immediately, even with the pointer
                             // over the canvas.
                             resp.request_focus();
-                        } else if !resp.has_focus() && !ui.ctx().is_pointer_over_egui() {
+                        } else if !resp.has_focus()
+                            && !egui::Popup::is_any_open(ui.ctx())
+                            && !ui.input(|input| {
+                                input.pointer.hover_pos().is_some_and(|pointer| {
+                                    toolbar_resp.response.rect.expand(10.0).contains(pointer)
+                                })
+                            })
+                        {
                             resp.request_focus();
                         }
                         resp
@@ -1722,7 +1768,7 @@ fn ctx_menu_row_sized(
             pos2(rect.right() - 10.0, rect.center().y),
             Align2::RIGHT_CENTER,
             shortcut,
-            FontId::proportional(10.5),
+            FontId::proportional(11.0),
             if enabled { p.text_dim } else { fg },
         );
     }
@@ -2751,7 +2797,7 @@ fn render_viewport(
                 label_pos,
                 Align2::LEFT_BOTTOM,
                 "PAGE BOUNDS · flat exports crop here",
-                FontId::proportional(10.0),
+                FontId::proportional(11.0),
                 app.palette.accent,
             );
         }
@@ -2776,7 +2822,7 @@ fn render_viewport(
             legend_rect.center(),
             Align2::CENTER_CENTER,
             legend,
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             app.palette.text,
         );
     } else {
@@ -2791,6 +2837,129 @@ fn render_viewport(
     if !badge.is_empty() {
         paint_viewport_badge(&clip_vp, viewport_rect, badge);
     }
+}
+
+/// Corner canvas preview overlay (Window ▸ Canvas Preview): a miniature of the document,
+/// a user-chosen reference image, or a sketch/tracing preset. Hovering the box zooms it
+/// by 50%, anchored to the top-right corner.
+fn draw_preview_overlay(ui: &egui::Ui, painter: &Painter, app: &mut FireCraft, content_rect: Rect) {
+    if !app.show_canvas_preview {
+        return;
+    }
+    let base_w = 240.0_f32.min(content_rect.width() * 0.4);
+    let base_h = 150.0_f32.min(content_rect.height() * 0.4);
+    if base_w < 60.0 || base_h < 40.0 {
+        return;
+    }
+    let hovered = ui.input(|i| {
+        i.pointer
+            .hover_pos()
+            .is_some_and(|p| preview_box_rect(content_rect, base_w, base_h, false).contains(p))
+    });
+    let box_rect = preview_box_rect(content_rect, base_w, base_h, hovered);
+    let header_h = 22.0;
+    let p = app.palette;
+    painter.rect_filled(box_rect, 4.0, p.panel.gamma_multiply(0.94));
+    painter.rect_stroke(
+        box_rect,
+        4.0,
+        Stroke::new(1.0, p.accent.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
+    let header_rect = Rect::from_min_size(box_rect.min, Vec2::new(box_rect.width(), header_h));
+    painter.rect_filled(header_rect, 4.0, p.panel_alt.gamma_multiply(0.96));
+    let font = FontId::proportional(11.0);
+    let mut label = format!("Preview · {}", app.preview_overlay_mode.label());
+    if hovered {
+        label.push_str(" · 150%");
+    }
+    let label = elide_to_width(painter, &label, &font, box_rect.width() - 12.0);
+    painter.text(
+        pos2(box_rect.left() + 6.0, header_rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        font,
+        p.text,
+    );
+    let content = Rect::from_min_max(pos2(box_rect.left(), header_rect.bottom()), box_rect.max);
+    let clip = painter.with_clip_rect(content);
+    match app.preview_overlay_mode {
+        PreviewOverlayMode::Overview => {
+            let page = app.doc().page();
+            let (pw, ph) = (page.width.max(1.0), page.height.max(1.0));
+            let zoom = (content.width() / pw).min(content.height() / ph);
+            let page_size = Vec2::new(pw * zoom, ph * zoom);
+            let origin = content.center().to_vec2() - page_size / 2.0;
+            clip.rect_filled(
+                Rect::from_min_size(origin.to_pos2(), page_size),
+                0.0,
+                p.paper,
+            );
+            draw_page(&clip, app, origin, zoom, false, false);
+        }
+        PreviewOverlayMode::Reference => match &app.preview_reference_tex {
+            Some(tex) => {
+                let (rw, rh) = (tex.resolution()[0] as f32, tex.resolution()[1] as f32);
+                let zoom = (content.width() / rw.max(1.0)).min(content.height() / rh.max(1.0));
+                let dst = Rect::from_center_size(content.center(), Vec2::new(rw * zoom, rh * zoom));
+                clip.image(
+                    tex.id(),
+                    dst,
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            None => {
+                clip.text(
+                    content.center(),
+                    Align2::CENTER_CENTER,
+                    "No reference image — Window ▸ Set Reference Image…",
+                    FontId::proportional(11.0),
+                    p.text_dim,
+                );
+            }
+        },
+        PreviewOverlayMode::Sketch => {
+            if let Some(tex) = &app.preview_reference_tex {
+                let (rw, rh) = (tex.resolution()[0] as f32, tex.resolution()[1] as f32);
+                let zoom = (content.width() / rw.max(1.0)).min(content.height() / rh.max(1.0));
+                let dst = Rect::from_center_size(content.center(), Vec2::new(rw * zoom, rh * zoom));
+                clip.image(
+                    tex.id(),
+                    dst,
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            clip.rect_filled(content, 0.0, p.paper.gamma_multiply(0.30));
+            let step = 20.0;
+            let grid_stroke = Stroke::new(0.5, p.stroke.gamma_multiply(0.3));
+            let mut y = content.top() + step;
+            while y < content.bottom() {
+                clip.hline(content.left()..=content.right(), y, grid_stroke);
+                y += step;
+            }
+            let mut x = content.left() + step;
+            while x < content.right() {
+                clip.vline(x, content.top()..=content.bottom(), grid_stroke);
+                x += step;
+            }
+        }
+    }
+}
+
+/// The preview box rect, anchored to the top-right corner of `content_rect`.
+pub(crate) fn preview_box_rect(
+    content_rect: Rect,
+    base_w: f32,
+    base_h: f32,
+    hovered: bool,
+) -> Rect {
+    let scale = if hovered { 1.5 } else { 1.0 };
+    let w = base_w * scale;
+    let h = base_h * scale;
+    let top_right = pos2(content_rect.right() - 10.0, content_rect.top() + 10.0);
+    Rect::from_min_size(pos2(top_right.x - w, top_right.y), Vec2::new(w, h))
 }
 
 fn paint_viewport_badge(painter: &Painter, viewport_rect: Rect, badge: &str) {
@@ -3372,6 +3541,14 @@ fn draw_page(
         }
     }
 
+    if !preview_mode
+        && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
+        && app.selected_object_count() > 1
+        && let Some((lo, hi)) = app.selected_bounds()
+    {
+        draw_transform_box(painter, app, origin, zoom, lo, hi, true);
+    }
+
     // View > Edges (Ctrl+H): outline every visible object's bounds.
     if !preview_mode && app.show_edges {
         let edge_stroke = Stroke::new(1.0, app.palette.selection);
@@ -3470,6 +3647,60 @@ pub(crate) fn mask_rgba_alpha(content: &mut [u8], mask: &[u8], luminance: bool, 
             factor = 1.0 - factor;
         }
         pixel[3] = (pixel[3] as f32 * factor).round().clamp(0.0, 255.0) as u8;
+    }
+}
+
+fn draw_transform_box(
+    painter: &egui::Painter,
+    app: &FireCraft,
+    origin: Vec2,
+    zoom: f32,
+    lo: Vec2,
+    hi: Vec2,
+    draw_bounds_outline: bool,
+) {
+    let a = to_screen(origin, zoom, lo);
+    let b = to_screen(origin, zoom, hi);
+    let selection = Rect::from_min_max(a.min(b), a.max(b));
+    let color = app.palette.selection;
+    if draw_bounds_outline {
+        painter.rect_stroke(
+            selection,
+            0.0,
+            Stroke::new(1.0, color),
+            egui::StrokeKind::Middle,
+        );
+    }
+    for handle in selection_handles(selection) {
+        let rect = Rect::from_center_size(handle, Vec2::splat(6.0));
+        painter.rect_filled(rect, 0.0, Color32::WHITE);
+        painter.rect_stroke(rect, 0.0, Stroke::new(1.2, color), egui::StrokeKind::Middle);
+    }
+    let top_mid = pos2(selection.center().x, selection.top());
+    let rotate_knob = pos2(selection.center().x, selection.top() - 22.0);
+    let rotating = app
+        .drag
+        .as_ref()
+        .is_some_and(|drag| drag.kind == DragKind::Rotate);
+    let knob_color = if rotating { app.palette.accent } else { color };
+    painter.line_segment([top_mid, rotate_knob], Stroke::new(1.1, knob_color));
+    painter.circle_filled(rotate_knob, 5.0, Color32::WHITE);
+    painter.circle_stroke(rotate_knob, 5.0, Stroke::new(1.4, knob_color));
+    painter.circle_filled(rotate_knob, 1.6, knob_color);
+    if rotating {
+        let degrees = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
+        let pill = Rect::from_min_size(
+            pos2(rotate_knob.x + 10.0, rotate_knob.y - 9.0),
+            Vec2::new(46.0, 18.0),
+        );
+        painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
+        painter.text(
+            pill.center(),
+            Align2::CENTER_CENTER,
+            format!("{degrees:.1}°"),
+            FontId::proportional(11.0),
+            Color32::WHITE,
+        );
     }
 }
 
@@ -4216,7 +4447,7 @@ fn draw_obj(
                     } else {
                         url.as_str()
                     };
-                    let tab_font = FontId::proportional(9.5);
+                    let tab_font = FontId::proportional(11.0);
                     let label =
                         elide_to_width(painter, label, &tab_font, (r.width() - 12.0).max(24.0));
                     let galley = painter.layout_no_wrap(
@@ -4227,7 +4458,7 @@ fn draw_obj(
                     let pill_w = (galley.size().x + 8.0).min(r.width() - 2.0);
                     let pill = Rect::from_min_size(
                         pos2(r.left() + 1.0, r.top() + 1.0),
-                        Vec2::new(pill_w, 13.0),
+                        Vec2::new(pill_w, 15.0),
                     );
                     let pill_bg = if *is_hotspot {
                         Color32::from_rgb(66, 184, 240)
@@ -4329,7 +4560,7 @@ fn draw_obj(
                     r.center(),
                     Align2::CENTER_CENTER,
                     format!("SYM #{}", symbol_id + 1),
-                    FontId::proportional(10.0),
+                    FontId::proportional(11.0),
                     Color32::WHITE,
                 );
             }
@@ -4597,10 +4828,7 @@ fn draw_obj(
     }
 
     // Selection highlight:
-    // - In Pointer (`Tool::Select`): CS6 contour-hugging blue outline along the actual shape
-    //   geometry with crisp blue vertex squares (matching Fireworks CS6).
-    // - In Scale / Mirror (`Tool::Scale | Tool::Mirror`): 8-handle transform box + top-center
-    //   rotation handle.
+    // Pointer uses a contour-hugging outline. Scale and Mirror use a transform box.
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
         && ((app.selected_layer == layer_index && app.is_selected(obj_index))
@@ -4719,57 +4947,11 @@ fn draw_obj(
                     }
                 }
             }
-        } else if let Some((lo, hi)) = obj.bounds() {
-            let a = to_screen(origin, zoom, lo);
-            let b = to_screen(origin, zoom, hi);
-            let sel = Rect::from_min_max(a.min(b), a.max(b));
-            painter.rect_stroke(
-                sel,
-                0.0,
-                Stroke::new(1.0, sel_col),
-                egui::StrokeKind::Middle,
-            );
-            for handle in selection_handles(sel) {
-                let h_rect = Rect::from_center_size(handle, Vec2::splat(6.0));
-                painter.rect_filled(h_rect, 0.0, Color32::WHITE);
-                painter.rect_stroke(
-                    h_rect,
-                    0.0,
-                    Stroke::new(1.2, sel_col),
-                    egui::StrokeKind::Middle,
-                );
-            }
-            // Top-center rotation handle (lollipop stem + circular knob)
-            let top_mid = pos2(sel.center().x, sel.top());
-            let rot_knob = pos2(sel.center().x, sel.top() - 22.0);
-            let is_rotating = app
-                .drag
-                .as_ref()
-                .is_some_and(|d| d.kind == DragKind::Rotate);
-            let knob_stroke = if is_rotating {
-                app.palette.accent
-            } else {
-                sel_col
-            };
-            painter.line_segment([top_mid, rot_knob], Stroke::new(1.1, knob_stroke));
-            painter.circle_filled(rot_knob, 5.0, Color32::WHITE);
-            painter.circle_stroke(rot_knob, 5.0, Stroke::new(1.4, knob_stroke));
-            painter.circle_filled(rot_knob, 1.6, knob_stroke);
-            if is_rotating {
-                let deg = (app.rotate_last_angle - app.rotate_start_angle).to_degrees();
-                let pill = Rect::from_min_size(
-                    pos2(rot_knob.x + 10.0, rot_knob.y - 9.0),
-                    Vec2::new(46.0, 18.0),
-                );
-                painter.rect_filled(pill, 3.0, Color32::from_black_alpha(190));
-                painter.text(
-                    pill.center(),
-                    Align2::CENTER_CENTER,
-                    format!("{deg:.1}°"),
-                    FontId::proportional(10.0),
-                    Color32::WHITE,
-                );
-            }
+        }
+        if app.selected_object_count() <= 1
+            && let Some((lo, hi)) = obj.bounds()
+        {
+            draw_transform_box(painter, app, origin, zoom, lo, hi, app.tool != Tool::Select);
         }
         if let Some((_, doc_h)) = auto_handle_for(obj) {
             let sh = to_screen(origin, zoom, doc_h);

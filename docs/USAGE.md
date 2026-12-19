@@ -136,6 +136,10 @@ keymap is the default; the Illustrator, Photoshop, FreeHand and Web
 Standard sets rebind the shared verbs those products bind
 differently, and every other verb keeps the CS6 binding.
 
+The standalone editor in `app/` has its own shortcut dispatcher. Its
+canvas-rotation chords are listed in [`APP-CANVAS-SHORTCUTS.md`](APP-CANVAS-SHORTCUTS.md),
+and F1 shows that editor's complete live binding map.
+
 ## The browser build
 
 The wasm bundle at <https://firecraft-web.pages.dev> is the same

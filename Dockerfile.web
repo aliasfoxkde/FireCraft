@@ -1,19 +1,24 @@
 # FireCraft Web Bundle — static WASM editor served by nginx
 # Multi-stage: build the trunk bundle, serve it with nginx.
-FROM --platform=linux/amd64 rust:1.100.0-bookworm@sha256:30a9c647e188457aac6e0bd3f9d73ae725dc3f36e57a2808ba3dde653c7c6db8 AS builder
+FROM rust:1.100.0-bookworm@sha256:30a9c647e188457aac6e0bd3f9d73ae725dc3f36e57a2808ba3dde653c7c6db8 AS builder
 
 RUN rustup target add wasm32-unknown-unknown \
-    && cargo install --locked trunk --version 0.21.14
+    && cargo install --locked trunk --version 0.21.14 \
+    && cargo install --locked wasm-bindgen-cli --version 0.2.130
 
 WORKDIR /build
 COPY web/ web/
 COPY assets/ assets/
 COPY crates/ crates/
+COPY assets/ assets/
 COPY Cargo.toml Cargo.lock ./
 COPY xtask/ xtask/
 
 WORKDIR /build/web
-RUN CARGO_PROFILE_RELEASE_OPT_LEVEL=z trunk build --release
+# Use the exact CLI version pinned by Cargo.lock. Installing it from the
+# crates.io sources keeps Trunk from downloading a release archive at build
+# time, which made this image depend on a separate GitHub asset connection.
+RUN CARGO_PROFILE_RELEASE_OPT_LEVEL=z TRUNK_TOOLS_WASM_BINDGEN=0.2.130 trunk build --release
 
 # --- runtime ---
 FROM nginx:1.27-alpine AS runtime

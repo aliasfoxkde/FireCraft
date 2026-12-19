@@ -41,6 +41,10 @@ jobs:
         run: cargo install wasm-bindgen-cli --locked --version 0.2.130
       - name: Build the editor WASM bundle
         working-directory: app
+        env:
+          # Keep wasm-bindgen's target-feature metadata; Binaryen optimizes the
+          # post-bindgen module in a separately pinned, checksum-verified step.
+          CARGO_PROFILE_RELEASE_STRIP: debuginfo
         run: |
           set -euo pipefail
           version="$(../scripts/version.sh)"
@@ -49,6 +53,7 @@ jobs:
           mkdir -p dist/wasm
           wasm-bindgen --out-dir dist/wasm --target web --no-typescript \
             target/wasm32-unknown-unknown/release/firecraft.wasm
+          ../scripts/optimize-wasm.sh dist/wasm/firecraft_bg.wasm
           cp favicon.png index.html manifest.webmanifest sw.js dist/wasm/
           printf 'FireCraft %s\nsource: %s\n' "$version" "$(git rev-parse HEAD)" > dist/wasm/BUILD-INFO.txt
           test -s dist/wasm/index.html

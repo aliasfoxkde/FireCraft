@@ -8,7 +8,7 @@ Clean-room reimplementation of Adobe Fireworks CS6 in pure Rust (Apache-2.0).
 
 ## Canonical Docs (Read in Order)
 1. **`AGENTS.md`** — Rules, build/test commands, clean-room policy.
-2. **`docs/TASKS.md`** — Single live task ledger (active waves & open issues).
+2. **`docs/TASKS.md`** — Repository-wide task index (active waves & open issues); scoped programs link their own atomic ledgers.
 3. **`docs/AUDIT-AND-ATOMIC-TASKS.md`** — Verified source-backed audit & atomic task specs (`AT-01`..`AT-10`).
 4. **`docs/README.md`** — Map of active docs vs `docs/archive/`.
 

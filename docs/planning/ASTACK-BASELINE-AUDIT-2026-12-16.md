@@ -1,10 +1,10 @@
 # AStack Baseline Audit — 2026-12-16
 
-**Repository**: aliasfoxkde/FireCraft  
-**Branch**: nightly  
-**HEAD**: 532a98ef8a815b3a09e8c281ad563633ee84f303  
-**Audit Date**: 2026-12-16  
-**Auditor**: AStack baseline-audit skill
+- Repository: `aliasfoxkde/FireCraft`
+- Branch: `nightly`
+- HEAD: `532a98ef8a815b3a09e8c281ad563633ee84f303`
+- Audit date: 2026-12-16
+- Auditor: AStack baseline-audit skill
 
 ## Executive Summary
 

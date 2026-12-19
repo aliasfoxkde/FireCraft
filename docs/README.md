@@ -2,12 +2,23 @@
 
 ## Active Core
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
-- [TASKS.md](TASKS.md) — Single live task ledger (atomic waves & open GitHub issues).
+- [TASKS.md](TASKS.md) — Repository-wide task index, atomic waves and open GitHub issues; scoped programs link their own ledgers.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
+- [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, evidence and execution audit.
+- [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.
+- [audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md](audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md) — Exact run IDs for superseded Actions runs canceled while retaining current-head and latest-source validation.
+- [audits/E2E-WASM-2026-12-19.md](audits/E2E-WASM-2026-12-19.md) — Current-source Firefox/Playwright WASM test receipt and explicit remaining editor E2E gaps.
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
+- [planning/REPOSITORY_QUALITY_PROGRAM.md](planning/REPOSITORY_QUALITY_PROGRAM.md) — Audited, phased quality program spanning both trees, coverage, CI/CD, docs, accessibility and release gates.
+- [tasks/REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) — Atomic quality tasks, status and verification requirements.
+- [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
+- [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — Current manager state, security/capability contract and phased work for bundled and remote extensions.
+- [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
+- [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.
 
 ## External tool and UI references
+- [Browser Automation Stack Audit](research/browser-automation-stack.md) — screenshot failure evidence, a Firefox-backed capture tool, and an engine-neutral middleware direction.
 - [Tooling Reference Audit](research/tooling-reference-audit/README.md) — source-backed comparison of andrewjp33/firecraft, Zignixx/firepixel and daijro/paint.rs.
 - [Agent handoff](research/tooling-reference-audit/AGENT-HANDOFF.md) — Phase 0-first instructions for reference-informed implementation.
 
@@ -15,7 +26,8 @@
 - [WEBOS.md](WEBOS.md) — WebOS host integration & `xtask` smoke page.
 - [CS6-PARITY.md](CS6-PARITY.md) & [climb/SCOREBOARD.tsv](climb/SCOREBOARD.tsv) — CS6 parity matrix.
 - [research/fireworks-png-nodes.md](research/fireworks-png-nodes.md) — Fireworks PNG node dictionary.
-- [TOOLCHAINS.md](TOOLCHAINS.md), [RELEASING.md](RELEASING.md), [SHORTCUTS.md](SHORTCUTS.md), [CHANGELOG.md](CHANGELOG.md), [ATTRIBUTION.md](ATTRIBUTION.md).
+- [research/Fireworks.md](research/Fireworks.md) — native document format, Clipboard interoperability findings and verified fidelity limits.
+- [TOOLCHAINS.md](TOOLCHAINS.md), [RELEASING.md](RELEASING.md), [SHORTCUTS.md](SHORTCUTS.md), [APP-CANVAS-SHORTCUTS.md](APP-CANVAS-SHORTCUTS.md), [CHANGELOG.md](CHANGELOG.md), [ATTRIBUTION.md](ATTRIBUTION.md).
 - [releases/](releases/) — Tracked release notes (`v0.4.2.md`, etc.).
 - [decisions/](decisions/) — Architecture Decision Records (ADRs).
 
