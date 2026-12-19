@@ -562,7 +562,7 @@ async function check(file, out) {
     await go(send, events, url + '?check')
     const r = await evaluate(send, CHECK)
     const shots = []
-    for (const it of r.items) {
+    for (const [index, it] of r.items.entries()) {
       await viewport(send, Math.max(it.w, 320), 900, false, 2)
       await go(send, events, `${url}?solo=${encodeURIComponent(it.id)}`)
       await sleep(900)
@@ -573,9 +573,12 @@ async function check(file, out) {
         await sleep(300)
         box = await evaluate(send, `(() => { const r = document.querySelector('.tc-frame').getBoundingClientRect(); return { x: r.x, y: r.y, width: Math.ceil(r.width), height: Math.ceil(r.height) } })()`)
       }
-      const f = join(out, `${it.id}.png`)
+      // Canvas IDs are data, not trusted filesystem names. Use a generated filename
+      // and retain the original ID only for the query and diagnostic output.
+      const filename = `piece-${String(index + 1).padStart(3, '0')}.png`
+      const f = join(out, filename)
       await screenshot(send, f, box)
-      shots.push(f)
+      shots.push(`${it.id}: ${f}`)
     }
     const errs = [...new Set(errors)]
     errs.forEach((e) => r.problems.push('Console: ' + e))
