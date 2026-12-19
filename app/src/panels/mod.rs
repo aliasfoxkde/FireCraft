@@ -2245,6 +2245,14 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     );
                     // Pop out the ENTIRE group (all tabs), not just the active tab.
                     app.popout_group_to_floating(group.id, target);
+                    crate::layout::seed_floating_area_state(
+                        ui.ctx(),
+                        ui,
+                        group.id,
+                        target,
+                        Vec2::new(group.floating_width, FireCraft::panel_group_height(&group)),
+                        true,
+                    );
                 }
             }
             let menu_r = Rect::from_min_size(
@@ -2277,9 +2285,15 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                     ui.close();
                 }
                 if ui.button("Undock to Floating Window").clicked() {
-                    app.popout_group_to_floating(
+                    let target = header_rect.left_top() - Vec2::new(260.0, 0.0);
+                    app.popout_group_to_floating(group.id, target);
+                    crate::layout::seed_floating_area_state(
+                        ui.ctx(),
+                        ui,
                         group.id,
-                        header_rect.left_top() - Vec2::new(260.0, 0.0),
+                        target,
+                        Vec2::new(group.floating_width, FireCraft::panel_group_height(&group)),
+                        true,
                     );
                     ui.close();
                 }
@@ -2461,6 +2475,14 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                 );
                 // Context-menu "Pop Out" also pops the entire group.
                 app.popout_group_to_floating(group.id, target);
+                crate::layout::seed_floating_area_state(
+                    ui.ctx(),
+                    ui,
+                    group.id,
+                    target,
+                    Vec2::new(group.floating_width, FireCraft::panel_group_height(&group)),
+                    true,
+                );
                 return;
             }
             if let Some(aid) = add_panel_id {
