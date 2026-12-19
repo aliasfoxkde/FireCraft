@@ -18,6 +18,19 @@ This repository is not yet in a verifiable production-release state. The open wo
 
 The correct strategy is a controlled, evidence-led integration. First preserve all work, then establish a canonical integration base, selectively integrate independent commits, repair CI and correctness failures, complete the document/session/command migration without data loss, and only then run release acceptance.
 
+
+### Consolidation branch changes made after the baseline snapshot
+
+The integration branch now also contains a narrow, independently reviewed infrastructure slice copied from the UI branch's tested Docker configuration:
+
+- `.github/workflows/docker.yml` — full-SHA GitHub Action pins and stable `sha-` metadata tags.
+- `Dockerfile.desktop` — copies the root workspace's `web/` and `assets/` inputs into the build stage, fixing the missing `/build/web/Cargo.toml` workspace member observed in #282.
+- `Dockerfile.web` — copies `assets/` and installs the lock-matched `wasm-bindgen-cli` version from Cargo sources before invoking Trunk, avoiding the independent GitHub release-asset download path.
+
+These exact source files are present on `fix/panel-ux-improvements` at the time of audit. The UI PR's observed Docker workflow completed successfully on its then-current head. That is supporting evidence for the source configuration, not a substitute for rerunning Docker on the consolidation branch after the port. The branch's latest CI result must be checked before merging.
+
+The branch also preserves ADR-0137, the canonical document migration plan and updated CT task ledger, plus the advanced SVG and image-processing plans. The main task index was reconciled to state that architecture decisions are approved while implementation remains open, and to remove the stale numbered open-issues list after a live repository issue search returned no open issues.
+
 ## Branch and pull-request inventory
 
 The following seven pull requests were open during this audit.
@@ -131,4 +144,4 @@ A production release is eligible only when all of the following are true on one 
 
 ## Current conclusion
 
-The consolidation branch is a clean integration workspace, not a release candidate yet. At this checkpoint no active PR has been merged, no agent branch has been rewritten or deleted, and no production release has been created. The immediate blockers are the PR topology, nightly's four functional failures, the site branch's formatting and Docker failures, the large unresolved UI review queue, and the uncompleted architecture/quality release gates.
+The consolidation branch is an integration workspace, not a release candidate yet. It now includes documentation consolidation and the three-file Docker/workflow fix described above. At this checkpoint no pre-existing active PR has been merged, no agent branch has been rewritten or deleted, and no production release has been created. The immediate blockers are the PR topology, nightly's four functional failures, the site branch's formatting and Docker failures, the large unresolved UI review queue, and the uncompleted architecture/quality release gates.
