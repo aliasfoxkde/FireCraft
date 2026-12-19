@@ -67,7 +67,7 @@ pub struct Manifest {
     pub author: String,
     /// Human-readable purpose.
     pub description: String,
-    /// Whether the package is part of the FireCraft distribution.
+    /// Whether the package is part of the `FireCraft` distribution.
     pub bundled: bool,
     /// Whether the package is enabled on first install. Must be false.
     pub default_enabled: bool,
@@ -117,7 +117,8 @@ impl Manifest {
             return Err(ManifestParseError::TooLarge);
         }
         let manifest: Self = serde_json::from_str(source).map_err(ManifestParseError::Json)?;
-        manifest.validate().map_err(ManifestParseError::Invalid)
+        manifest.validate().map_err(ManifestParseError::Invalid)?;
+        Ok(manifest)
     }
 
     /// Validates bounded user-facing metadata and declarations.

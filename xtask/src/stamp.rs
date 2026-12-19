@@ -1094,10 +1094,10 @@ fn rewrite_reference(
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::{
-        check_version, dockerfile_rust_pins, field, lock_reference_drifts, path_requirements,
-        pin_drifts, pinned_channel, replace_field, replace_quoted, rewrite_lock,
-        rewrite_path_requirements, section_value, standalone_lock_packages, workflow_toolchain_pins,
-        Member,
+        Member, check_version, dockerfile_rust_pins, field, lock_reference_drifts,
+        path_requirements, pin_drifts, pinned_channel, replace_field, replace_quoted, rewrite_lock,
+        rewrite_path_requirements, section_value, standalone_lock_packages,
+        workflow_toolchain_pins,
     };
 
     const MANIFEST: &str = "\
@@ -1164,7 +1164,14 @@ source = \"registry+https://github.com/rust-lang/crates.io-index\"
             dir: std::path::PathBuf::from("app"),
         };
         let local = standalone_lock_packages(&app, &["doc".to_owned(), "engine".to_owned()]);
-        assert_eq!(local, vec!["doc".to_owned(), "engine".to_owned(), "firecraft".to_owned()]);
+        assert_eq!(
+            local,
+            vec![
+                "doc".to_owned(),
+                "engine".to_owned(),
+                "firecraft".to_owned()
+            ]
+        );
     }
 
     #[test]

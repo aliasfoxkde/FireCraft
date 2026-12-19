@@ -1494,14 +1494,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "extensions"
-version = "0.4.5"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "event-listener"
 version = "5.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1519,6 +1511,14 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
+]
+
+[[package]]
+name = "extensions"
+version = "0.4.5"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
