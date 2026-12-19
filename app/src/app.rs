@@ -2194,6 +2194,13 @@ impl FireCraft {
         }
         if layer_idx == self.selected_layer {
             self.toggle_select(object_idx);
+            if self.selected.is_none() && !self.selected_extra_layers.is_empty() {
+                let mut remaining = std::mem::take(&mut self.selected_extra_layers);
+                let (next_layer, next_object) = remaining.remove(0);
+                self.selected_layer = next_layer;
+                self.select_single(Some(next_object));
+                self.selected_extra_layers = remaining;
+            }
             return;
         }
         if let Some(pos) = self
