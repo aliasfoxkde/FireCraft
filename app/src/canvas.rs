@@ -3419,6 +3419,8 @@ fn draw_page(
     god_view: bool,
 ) {
     let doc = app.doc().clone();
+    let selection_count = if preview_mode { 0 } else { app.selected_object_count() };
+    let single_selection = selection_count <= 1;
     if app.onion_skin && !preview_mode && doc.page().states.len() > 1 {
         let cur = doc.page().current_state;
         if cur > 0 {
@@ -3430,7 +3432,7 @@ fn draw_page(
                     if !obj.visible {
                         continue;
                     }
-                    draw_obj(painter, app, obj, origin, zoom, 0.22, (0, oi), true);
+                    draw_obj(painter, app, obj, origin, zoom, 0.22, (0, oi), true, single_selection);
                 }
             }
         }
@@ -3490,7 +3492,7 @@ fn draw_page(
             }
             if has_blend && !layer.is_web_layer {
                 if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
-                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode);
+                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode, single_selection);
                 }
                 continue;
             }
@@ -3508,13 +3510,14 @@ fn draw_page(
                 alpha,
                 (li, oi),
                 preview_mode,
+                single_selection,
             );
         }
     }
 
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-        && app.selected_object_count() > 1
+        && selection_count > 1
         && let Some((lo, hi)) = app.selected_bounds()
     {
         draw_transform_box(painter, app, origin, zoom, lo, hi, true);
@@ -3685,6 +3688,7 @@ fn draw_obj(
     alpha: f32,
     key: (usize, usize),
     preview_mode: bool,
+    single_selection: bool,
 ) {
     let (layer_index, obj_index) = key;
     let adjust_color = |mut c: Color32| -> Color32 {
@@ -4643,6 +4647,7 @@ fn draw_obj(
                     alpha,
                     (layer_index, obj_index * 1000 + ci + 1),
                     preview_mode,
+                    single_selection,
                 );
             }
         }
@@ -4665,6 +4670,9 @@ fn draw_obj(
                     ..
                 } => {
                     let max_band = base_rect.width().min(base_rect.height()) * 0.42;
+                    if max_band < 1.0 {
+                        continue;
+                    }
                     let total_band = ((*distance + *blur * 0.75) * zoom).clamp(1.0, max_band);
                     let steps = 12usize;
                     let weights: Vec<f32> = (0..steps)
@@ -4688,6 +4696,9 @@ fn draw_obj(
                     ..
                 } => {
                     let max_band = base_rect.width().min(base_rect.height()) * 0.35;
+                    if max_band < 1.0 {
+                        continue;
+                    }
                     let total_bw = (*radius * zoom * 0.85).clamp(1.0, max_band);
                     let steps = 10usize;
                     let weights: Vec<f32> = (0..steps)
@@ -4919,7 +4930,7 @@ fn draw_obj(
                 }
             }
         }
-        if app.selected_object_count() <= 1
+        if single_selection
             && let Some((lo, hi)) = obj.bounds()
         {
             draw_transform_box(painter, app, origin, zoom, lo, hi, app.tool != Tool::Select);
