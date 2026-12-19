@@ -2,7 +2,7 @@
 set -euo pipefail
 
 browser_data="${XDG_DATA_HOME:-$HOME/.local/share}/firecraft-browser"
-agent_browser="${browser_data}/agent-browser/node_modules/.bin/agent-browser"
+agent_browser="${FIRECRAFT_AGENT_BROWSER_BIN:-${browser_data}/agent-browser/node_modules/.bin/agent-browser}"
 engine="${FIRECRAFT_BROWSER_ENGINE:-firefox}"
 
 if [[ ! -x "$agent_browser" ]]; then
@@ -13,7 +13,7 @@ fi
 args=(--engine "$engine")
 if [[ "$engine" == "firefox" ]]; then
   browser_cache="${XDG_CACHE_HOME:-$HOME/.cache}/firecraft-browser"
-  firefox_bin="${FIRECRAFT_FIREFOX_BIN:-$browser_cache/firefox-1572/firefox/firefox}"
+  firefox_bin="${FIRECRAFT_FIREFOX_BIN:-${FIRECRAFT_REAL_FIREFOX_BIN:-$browser_cache/firefox-1572/firefox/firefox}}"
   if [[ ! -x "$firefox_bin" ]]; then
     echo "Firefox executable not found: $firefox_bin" >&2
     exit 1
@@ -30,34 +30,91 @@ fi
 
 if [[ "${1:-}" == "capture" ]]; then
   shift
-  if [[ "$engine" != "firefox" ]]; then
-    echo "Visual capture requires the Firefox rendering engine on this host." >&2
-    exit 2
-  fi
-  if [[ $# -lt 2 || $# -gt 4 ]]; then
-    echo "Usage: firecraft-browser capture <url> <output.png> [width] [height]" >&2
+  if [[ $# -lt 2 ]]; then
+    echo "Usage: firecraft-browser capture <url> <output.png> [width] [height] [--webgl --ready-selector <css>]" >&2
     exit 2
   fi
   url="$1"
   output="$2"
+  shift 2
+  width=1280
+  height=900
+  if [[ ${1:-} =~ ^[0-9]+$ ]]; then width="$1"; shift; fi
+  if [[ ${1:-} =~ ^[0-9]+$ ]]; then height="$1"; shift; fi
+  webgl=false
+  ready_selector=""
+  while (($#)); do
+    case "$1" in
+      --webgl) webgl=true; shift ;;
+      --ready-selector)
+        if (($# < 2)) || [[ -z "$2" ]]; then
+          echo "--ready-selector requires a CSS selector." >&2
+          exit 2
+        fi
+        ready_selector="$2"
+        shift 2
+        ;;
+      *) echo "Unknown capture option: $1" >&2; exit 2 ;;
+    esac
+  done
+  if [[ "$engine" != "firefox" ]]; then
+    echo "Visual capture requires the Firefox rendering engine on this host." >&2
+    exit 2
+  fi
+  if [[ "$webgl" == true && -z "$ready_selector" ]]; then
+    echo "WebGL capture requires --ready-selector so startup is verified before capture." >&2
+    exit 2
+  fi
   # agent-browser treats some leading-dot paths as selectors unless they are
   # explicitly relative. Normalize hidden relative capture paths before use.
   if [[ "$output" == .* && "$output" != ./* && "$output" != ../* ]]; then
     output="./$output"
   fi
-  width="${3:-1280}"
-  height="${4:-900}"
   if [[ ! "$width" =~ ^[1-9][0-9]{0,4}$ || ! "$height" =~ ^[1-9][0-9]{0,4}$ ]]; then
     echo "Viewport width and height must be positive integers." >&2
     exit 2
   fi
   session="firecraft-capture-${BASHPID}-${RANDOM}"
   mkdir -p "$(dirname -- "$output")"
-  close_session() {
+  xvfb_pid=""
+  cleanup_capture() {
     timeout --signal=TERM --kill-after=1s 3s \
       "$agent_browser" "${args[@]}" --session "$session" close >/dev/null 2>&1 || true
+    if [[ -n "$xvfb_pid" ]]; then
+      kill "$xvfb_pid" 2>/dev/null || true
+      wait "$xvfb_pid" 2>/dev/null || true
+    fi
   }
-  trap close_session EXIT
+  trap cleanup_capture EXIT
+  if [[ "$webgl" == true ]]; then
+    if ! command -v Xvfb >/dev/null 2>&1 || ! command -v xdpyinfo >/dev/null 2>&1; then
+      echo "WebGL capture requires Xvfb and xdpyinfo on Linux." >&2
+      exit 2
+    fi
+    display=:$((120 + RANDOM % 80))
+    screen_w=$((width + 120))
+    screen_h=$((height + 160))
+    Xvfb "$display" -screen 0 "${screen_w}x${screen_h}x24" -nolisten tcp >/dev/null 2>&1 &
+    xvfb_pid=$!
+    export DISPLAY="$display"
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export MOZ_WEBRENDER=1
+    export FIRECRAFT_REAL_FIREFOX_BIN="$firefox_bin"
+    display_ready=false
+    for _ in {1..30}; do
+      if xdpyinfo -display "$display" >/dev/null 2>&1; then
+        display_ready=true
+        break
+      fi
+      sleep 0.1
+    done
+    if [[ "$display_ready" != true ]]; then
+      echo "Xvfb did not become ready within 3 seconds." >&2
+      exit 1
+    fi
+    firefox_wrapper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/firecraft-firefox-webgl"
+    args=(--engine firefox --headed --executable-path "$firefox_wrapper")
+  fi
   run_capture_command() {
     timeout --signal=TERM --kill-after=2s 60s \
       "$agent_browser" "${args[@]}" --session "$session" "$@"
@@ -65,7 +122,14 @@ if [[ "${1:-}" == "capture" ]]; then
   run_capture_command open "$url"
   run_capture_command set viewport "$width" "$height"
   run_capture_command wait --load domcontentloaded
+  if [[ -n "$ready_selector" ]]; then
+    run_capture_command wait "$ready_selector"
+  fi
   run_capture_command screenshot "$output"
+  if [[ ! -s "$output" ]]; then
+    echo "Browser capture completed without writing a non-empty screenshot: $output" >&2
+    exit 1
+  fi
   exit 0
 fi
 

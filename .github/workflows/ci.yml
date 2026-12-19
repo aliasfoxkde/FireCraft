@@ -98,6 +98,8 @@ jobs:
           bash tests/release-assets-selftest.sh
           bash scripts/classify_release_mode-selftest.sh
           bash scripts/validate_release_aggregate-selftest.sh
+      - name: Browser capture wrapper contract
+        run: python3 scripts/test_firecraft_browser.py
       - name: Documentation links and feature receipt evidence contract
         run: |
           python3 scripts/check_docs.py

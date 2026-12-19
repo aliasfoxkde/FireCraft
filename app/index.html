@@ -177,6 +177,7 @@
     }
     import init from './firecraft.js';
     init({ module_or_path: './firecraft_bg.wasm' }).catch((error) => {
+        document.documentElement.setAttribute('data-firecraft-state', 'error');
         console.error('FireCraft WebAssembly failed to initialize', error);
         const message = document.getElementById('firecraft-startup-error');
         if (message) {
