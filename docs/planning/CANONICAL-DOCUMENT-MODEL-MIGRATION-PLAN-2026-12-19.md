@@ -66,6 +66,7 @@ list is an initial finding set, not a completed audit of every field.
 | `smart_shape`, nine-slice metadata, `path_holes` | No corresponding assignment in `insert_core_object`. | These values disappear on conversion; add explicit model representation or refuse conversion until supported. |
 | Fill texture, feather/edge, stroke width/position/style/edge, style reference | The adapter maps fill/stroke colors and selected gradients, but not these other object paint properties. | Add neutral paint fields and tests; do not substitute defaults silently. |
 | Gradient family, axis and independent opacity stops | Only linear/radial shape is selected; other kinds fall back to linear. The app's opacity stops and axis points are not mapped. | Extend the model/converter or surface precise unsupported behavior. |
+| Gradient stop capacity | Conversion clamps app gradient stops to six although `GradientFill` stores up to twelve; reverse conversion also reads at most six. | Preserve all authored stops or explicitly limit supported editing with user-visible loss handling. |
 | Polygon/star parametric geometry | The `Shape::Polygon` path is generated from object bounds as a four-corner rectangle. | Exact geometry is lost; represent primitive parameters or convert to the true path geometry. |
 | Bitmap display size vs source pixel size | App conversion writes pixel dimensions into the core image and does not preserve the distinct display `size`. | Scaled bitmap placement changes after conversion; model both intrinsic pixels and displayed bounds. |
 | Layer opacity, blend mode, and parent relationship | Core layer conversion writes basic name/visibility/lock/web metadata; the app-only opacity/blend/parent fields are not assigned. | Neutral layer model needs these semantics or an explicit workspace mapping. |
@@ -105,6 +106,24 @@ claim that the shared model already represents the data.
 | `Snapshot` | label, page, layers, width, height, optional pages | Transitional app undo record; remove when canonical `engine::Session` owns deltas/history. |
 | `CowPixels` | copy-on-write RGBA bytes | Use shared raster tile/pixel representation without changing pixel values, display bounds, or copy-on-write behavior. |
 
+### Core/native data that the reverse adapter also discards
+
+`from_core_document` is likewise a lossy view conversion. The core format model
+contains native information the app does not currently model. Unless the app
+retains this information as an opaque sidecar, merely opening and saving such
+a file can rewrite or omit it.
+
+| Core data | Current app conversion | Required decision |
+|---|---|---|
+| Document `shared_layers`, `grid`, `guides`, `export`, native metadata | Shared layers are used only when the document has no pages; document grid/export/native scalars are not represented in the app model. | Preserve through canonical ownership or a per-document native sidecar. |
+| Page `is_master`, `is_linked`, `page_id`, last export location/name, grid, export options | App `Page` has no corresponding fields; conversion builds pages from name/canvas/guides/cells only. | Add neutral fields or preserve opaquely; do not silently erase native semantics. |
+| Page info frame count duplicates, request id, onion-skin values, canvas origin/resolution unit | Only canvas dimensions, rounded DPI, background color, and frame durations are used. | Preserve typed metadata where edited or keep the original native node data. |
+| Layer background/special/frame-changing/display/nesting/visibility-per-frame/shared-link flags | Only web-layer, name, and cell visibility/lock are mapped. | Preserve layer behavior and shared-layer references without flattening. |
+| Text runs, paragraph layout, vertical/orientation flags, text-on-path and unrecognized text fields | Runs are concatenated; app text stores one font/size/bold/italic style and does not model all core text flags. | Keep richer core text authoritative and present a loss-aware editing projection. |
+| Image transform/offset, tile references, object effects and metadata | Pixels are flattened to RGBA; `offset` is ignored; app bitmap has only location/display size/pixels. | Preserve the canonical image payload and transform; avoid a flattening conversion for routine edits. |
+| Symbol definitions with multiple frames, animation, down-state/auto-slice settings and custom data | App stores one `kind` string and object list; conversion uses the first cell and creates default native symbol options on write. | Preserve full definitions/opaque properties or disable unsupported edits with explicit status. |
+| Object registry IDs and object data not expressible by app `Shape` | App rebuilds nested values and a new registry on each conversion; some native object payloads have no app variant. | Keep IDs and full `ObjectData` in the canonical model; UI should reference IDs and render adapters. |
+
 The app model also contains enums whose exact variants are part of the
 compatibility surface: `BlendMode` (30 values), `FillEdge`, `FillTexture`,
 `StrokePosition`, `StrokeStyle`, `GradientKind` (14 values), `HotspotShape`,
@@ -117,9 +136,12 @@ the cases currently collapsed to defaults.
 
 ### CM-01 — Build parity matrix and loss report
 
-- Record field/type/operation ownership with source references.
-- Exercise both adapter directions for every supported feature family.
-- Mark each mapping exact, intentionally view-only, lossless opaque payload,
+- [x] Enumerate app document/session types, fields, shape/effect variants and
+  initial confirmed lossy conversions in this plan.
+- [ ] Record field/type/operation ownership for every app and core/native
+  field, with source references and an explicit mapping status.
+- [ ] Exercise both adapter directions for every supported feature family.
+- [ ] Mark each mapping exact, intentionally view-only, lossless opaque payload,
   explicit unsupported result, or known lossy defect.
 - **Exit:** zero undocumented silent drops or default substitutions for
   supported workflows; unresolved cases have scoped task IDs.
