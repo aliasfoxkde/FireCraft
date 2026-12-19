@@ -15,6 +15,7 @@ mod doc;
 mod fonts;
 mod formats;
 mod geometry;
+mod geometry_ops;
 #[cfg(test)]
 mod harness;
 #[cfg(any(target_arch = "wasm32", test))]
