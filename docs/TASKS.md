@@ -7,8 +7,8 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | ID | Status | Next action |
 |---|---|---|
 | RLS-01 | RESOLVED | v0.4.5 is published from tag SHA `0273c2c2`; all 11 release assets pass checksum and manifest validation. |
-| PR-01 | IN PROGRESS | Verify combined branch checks, then reconcile #279, #281 and #282 without losing unique, validated work. |
-| BR-01 | IN PROGRESS | Preserve protected release refs; inventory and remove only merged or explicitly retired remote branches/worktrees. |
+| PR-01 | IN PROGRESS | Reconcile the eight open PRs by exact SHA; #280 at `ae9b4a11` passes the local app suite, strict app Clippy and WASM checks while its GitHub checks are queued; #279 has four recorded UI harness failures on its own head, #281's pinned-action checks fail, and #282's historical Docker/fmt/coverage checks fail. Preserve unique work until branch-specific checks and source claims are reviewed. |
+| BR-01 | IN PROGRESS | Current inventory: 46 GitForge heads, 15 GitHub heads, eight open PRs, nine local worktree branches; no closed-PR ref qualifies for safe deletion. Keep #281/#288 divergent refs and protected release refs; repeat the inventory after PR reconciliation. |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; archive only after mapping unique work. |
 | DOC-02 | RESOLVED | Recovered the ignored 2026-12-17 Vim swap to a separate file, compared it with the tracked plan, found no unique unsaved planning content, and removed the stale swap. |
 | VIS-01 | IN PROGRESS | Integrate design tokens, `DESIGN.md`, taste canvas and focused before/after evidence; complete the cross-theme/component audit. |
