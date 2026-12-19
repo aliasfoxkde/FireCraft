@@ -52,38 +52,96 @@ async function withPage(fn) {
   const errors = []
   let id = 0
   let buf = []
+  let closing = false
+  let closedError = null
+
+  const failAll = (error) => {
+    if (closedError) return
+    closedError = error instanceof Error ? error : new Error(String(error))
+    for (const request of pending.values()) request.fail(closedError)
+    pending.clear()
+    for (const listeners of waiters.values()) {
+      for (const listener of listeners) listener.fail(closedError)
+    }
+    waiters.clear()
+  }
+
+  browser.once('error', (error) => failAll(new Error(`Chrome process error: ${error.message}`)))
+  browser.once('exit', (code, signal) => {
+    if (!closing) failAll(new Error(`Chrome exited unexpectedly (code ${code ?? 'null'}, signal ${signal ?? 'none'}).`))
+  })
+  input.on('error', (error) => failAll(new Error(`Chrome CDP input failed: ${error.message}`)))
+  output.on('error', (error) => failAll(new Error(`Chrome CDP output failed: ${error.message}`)))
+  output.once('close', () => {
+    if (!closing) failAll(new Error('Chrome closed its CDP output pipe unexpectedly.'))
+  })
+
   output.on('data', (chunk) => {
     let from = 0
     for (let at = chunk.indexOf(0); at >= 0; at = chunk.indexOf(0, from)) {
       buf.push(chunk.subarray(from, at))
-      const msg = JSON.parse(Buffer.concat(buf).toString('utf8'))
+      let msg
+      try {
+        msg = JSON.parse(Buffer.concat(buf).toString('utf8'))
+      } catch (error) {
+        failAll(new Error(`Invalid Chrome CDP response: ${error.message}`))
+        return
+      }
       buf = []
       from = at + 1
       if (msg.method === 'Runtime.exceptionThrown') errors.push(String(msg.params?.exceptionDetails?.exception?.description ?? msg.params?.exceptionDetails?.text).split('\n')[0])
       if (msg.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(msg.params?.type)) errors.push((msg.params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300))
       if (msg.method) {
-        const w = waiters.get(msg.method)
-        if (w) {
+        const listeners = waiters.get(msg.method)
+        if (listeners) {
           waiters.delete(msg.method)
-          w.forEach((f) => f())
+          listeners.forEach((listener) => listener.ok(msg.params ?? {}))
         }
       }
-      const p = msg.id === undefined ? undefined : pending.get(msg.id)
-      if (!p) continue
+      const request = msg.id === undefined ? undefined : pending.get(msg.id)
+      if (!request) continue
       pending.delete(msg.id)
-      if (msg.error) p.fail(new Error(msg.error.message))
-      else p.ok(msg.result ?? {})
+      if (msg.error) request.fail(new Error(msg.error.message))
+      else request.ok(msg.result ?? {})
     }
-    buf.push(chunk.subarray(from))
+    if (from < chunk.length) buf.push(chunk.subarray(from))
   })
+
   let session
   const raw = (method, params = {}, sessionId) =>
     new Promise((ok, fail) => {
-      pending.set(++id, { ok, fail })
-      input.write(JSON.stringify({ id, method, params, sessionId }) + '\0')
+      if (closedError) return fail(closedError)
+      const requestId = ++id
+      pending.set(requestId, { ok, fail })
+      try {
+        input.write(JSON.stringify({ id: requestId, method, params, sessionId }) + '\0', (error) => {
+          if (!error) return
+          pending.delete(requestId)
+          fail(error)
+        })
+      } catch (error) {
+        pending.delete(requestId)
+        fail(error)
+      }
     })
   const send = (method, params = {}) => raw(method, params, session)
-  const events = (method) => new Promise((ok) => waiters.set(method, [...(waiters.get(method) ?? []), ok]))
+  const events = (method) => {
+    let listener
+    const promise = new Promise((ok, fail) => {
+      listener = { ok, fail }
+      waiters.set(method, [...(waiters.get(method) ?? []), listener])
+    })
+    return {
+      promise,
+      cancel() {
+        const listeners = waiters.get(method)
+        if (!listeners) return
+        const remaining = listeners.filter((entry) => entry !== listener)
+        if (remaining.length) waiters.set(method, remaining)
+        else waiters.delete(method)
+      },
+    }
+  }
   try {
     const { targetId } = await raw('Target.createTarget', { url: 'about:blank' })
     session = (await raw('Target.attachToTarget', { targetId, flatten: true })).sessionId
@@ -91,8 +149,9 @@ async function withPage(fn) {
     await send('Runtime.enable')
     return await fn(send, events, errors)
   } finally {
+    closing = true
     browser.kill()
-    await new Promise((r) => setTimeout(r, 300))
+    await new Promise((r) => setTimeout(r, 150))
     try {
       rmSync(profile, { recursive: true, force: true })
     } catch {}
@@ -100,12 +159,22 @@ async function withPage(fn) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const timeout =(p, ms) => Promise.race([p, sleep(ms).then(() => undefined)])
 
 async function go(send, events, url) {
   const loaded = events('Page.loadEventFired')
-  await send('Page.navigate', { url })
-  await timeout(loaded, 30_000)
+  let timer
+  try {
+    await send('Page.navigate', { url })
+    await Promise.race([
+      loaded.promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Page did not finish loading within 30 seconds: ${url}`)), 30_000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+    loaded.cancel()
+  }
 }
 
 async function evaluate(send, expression) {
