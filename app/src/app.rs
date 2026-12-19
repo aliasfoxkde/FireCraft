@@ -2874,12 +2874,11 @@ impl FireCraft {
                 let old_height = (obj_hi.y - obj_lo.y).abs().max(f32::EPSILON);
                 let scale_x = (mapped_hi.x - mapped_lo.x).abs() / old_width;
                 let scale_y = (mapped_hi.y - mapped_lo.y).abs() / old_height;
-                let new_center = (mapped_lo + mapped_hi) * 0.5;
                 if (scale_x - scale_y).abs() <= 1.0e-4 * scale_x.max(scale_y).max(1.0) {
                     // Uniform scaling keeps the polygon parametric and preserves its
                     // side count, star ratio, rotation and exact radius.
                     if let Shape::Polygon { center, radius, .. } = &mut obj.kind {
-                        *center = new_center;
+                        *center = new_lo + ((*center - old_lo) / old_size) * new_size;
                         *radius *= (scale_x + scale_y) * 0.5;
                     }
                 } else {
@@ -3736,6 +3735,52 @@ impl FireCraft {
         }
     }
 
+    fn selected_path_node_at(&self, pos: Vec2) -> Option<usize> {
+        let obj = self.selected_object()?;
+        let points = match &obj.kind {
+            Shape::Path { points, .. } => points.clone(),
+            Shape::Line { a, b } => vec![*a, *b],
+            _ => return None,
+        };
+        let tolerance = 14.0 / self.doc().zoom.max(0.1);
+        points
+            .iter()
+            .enumerate()
+            .filter(|(_, point)| (**point - pos).length() <= tolerance)
+            .min_by(|(_, left), (_, right)| {
+                (**left - pos)
+                    .length_sq()
+                    .total_cmp(&(**right - pos).length_sq())
+            })
+            .map(|(index, _)| index)
+    }
+
+    fn begin_path_node_drag(&mut self, node_idx: usize, doc_pos: Vec2, shift: bool) {
+        if shift {
+            if let Some(position) = self
+                .selected_path_nodes
+                .iter()
+                .position(|&selected| selected == node_idx)
+            {
+                self.selected_path_nodes.remove(position);
+                self.status = format!("Deselected anchor {}", node_idx + 1);
+                return;
+            }
+            self.selected_path_nodes.push(node_idx);
+        } else if !self.selected_path_nodes.contains(&node_idx) {
+            self.selected_path_nodes.clear();
+            self.selected_path_nodes.push(node_idx);
+        }
+        self.push_undo("Move Path Node");
+        self.drag = Some(Drag {
+            kind: DragKind::MoveNode(node_idx),
+            start: doc_pos,
+            current: doc_pos,
+            orig_bounds: None,
+            path: vec![],
+        });
+    }
+
     /// Ensures a vector object is selected (picking the hit object or nearest vector within
     /// `search_radius` if needed) and converts vector primitives in-place to `Shape::Path`
     /// without changing the active tool or pushing an extra undo entry.
@@ -4113,51 +4158,10 @@ impl FireCraft {
                     return;
                 }
                 if self.tool == Tool::Subselect
-                    && let Some(obj) = self.selected_object()
+                    && let Some(node_idx) = self.selected_path_node_at(raw_doc_pos)
                 {
-                    let pts: Option<Vec<Vec2>> = match &obj.kind {
-                        Shape::Path { points, .. } => Some(points.clone()),
-                        Shape::Line { a, b } => Some(vec![*a, *b]),
-                        _ => None,
-                    };
-                    let tol = 14.0 / self.doc().zoom.max(0.1);
-                    if let Some(points) = pts
-                        && let Some((node_idx, _)) = points
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, pt)| (**pt - raw_doc_pos).length() <= tol)
-                            .min_by(|(_, a), (_, b)| {
-                                (**a - raw_doc_pos)
-                                    .length_sq()
-                                    .total_cmp(&(**b - raw_doc_pos).length_sq())
-                            })
-                    {
-                        if shift {
-                            if let Some(pos) = self
-                                .selected_path_nodes
-                                .iter()
-                                .position(|&selected| selected == node_idx)
-                            {
-                                self.selected_path_nodes.remove(pos);
-                                self.status = format!("Deselected anchor {}", node_idx + 1);
-                                return;
-                            } else {
-                                self.selected_path_nodes.push(node_idx);
-                            }
-                        } else if !self.selected_path_nodes.contains(&node_idx) {
-                            self.selected_path_nodes.clear();
-                            self.selected_path_nodes.push(node_idx);
-                        }
-                        self.push_undo("Move Path Node");
-                        self.drag = Some(Drag {
-                            kind: DragKind::MoveNode(node_idx),
-                            start: doc_pos,
-                            current: doc_pos,
-                            orig_bounds: None,
-                            path: vec![],
-                        });
-                        return;
-                    }
+                    self.begin_path_node_drag(node_idx, doc_pos, shift);
+                    return;
                 }
                 if self.tool == Tool::Subselect {
                     // Keep the current path when a point or handle was hit above. Otherwise
@@ -4170,6 +4174,10 @@ impl FireCraft {
                         }
                     } else if self.selected_object().is_none() {
                         let _ = self.ensure_selection_at(raw_doc_pos);
+                    }
+                    if let Some(node_idx) = self.selected_path_node_at(raw_doc_pos) {
+                        self.begin_path_node_drag(node_idx, doc_pos, shift);
+                        return;
                     }
                 }
                 if self.tool == Tool::Subselect

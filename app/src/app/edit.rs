@@ -1427,7 +1427,7 @@ mod tests {
         assert!(app.selected_extra_layers.is_empty());
         assert_eq!(
             app.selected_object().and_then(|object| object.bounds()),
-            Some((Vec2::new(80.0, 0.0), Vec2::new(100.0, 20.0)))
+            Some((Vec2::new(80.0, 10.0), Vec2::new(100.0, 30.0)))
         );
     }
 

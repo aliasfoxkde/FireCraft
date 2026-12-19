@@ -593,7 +593,10 @@ impl Obj {
     pub fn set_bounds(&mut self, new_lo: Vec2, new_hi: Vec2) {
         let lo = new_lo.min(new_hi);
         let hi = new_lo.max(new_hi);
-        let new_size = (hi - lo).max(Vec2::splat(1.0));
+        // Preserve deliberate sub-pixel sizes. A one-unit floor makes an
+        // aggregate resize expand small objects independently, so they no
+        // longer scale with the rest of the selection.
+        let new_size = (hi - lo).max(Vec2::splat(f32::EPSILON));
         let prev_bounds = self.bounds();
         match &mut self.kind {
             Shape::Rect { min, max, .. }
@@ -622,7 +625,7 @@ impl Obj {
                 points, handles, ..
             } => {
                 if let Some((old_lo, old_hi)) = prev_bounds {
-                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(f32::EPSILON));
                     let scale = new_size / old_size;
                     for p in points.iter_mut() {
                         let norm = (*p - old_lo) / old_size;

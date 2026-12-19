@@ -285,10 +285,9 @@ impl FireCraft {
         if self.preview_reference_pending && mode == FileMode::Import {
             self.preview_reference_pending = false;
             self.show_file_dialog = false;
-            return self.set_preview_reference(bytes).map_err(|error| {
-                self.status = error.clone();
-                error
-            });
+            return self
+                .set_preview_reference(bytes)
+                .inspect_err(|error| self.status = error.clone());
         }
         let path = Path::new(name);
         let result = crate::formats::open_bytes(path, bytes);
