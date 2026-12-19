@@ -1233,6 +1233,23 @@ mod tests {
     }
 
     #[test]
+    fn expand_selected_bounds_uses_aggregate_bounds_for_multiple_objects() {
+        let mut app = FireCraft::new(None);
+        let first = rect(&mut app, Vec2::new(0.0, 0.0), Vec2::new(20.0, 20.0));
+        let second = rect(&mut app, Vec2::new(80.0, 0.0), Vec2::new(100.0, 20.0));
+        app.select_single(Some(first));
+        app.toggle_select(second);
+
+        app.expand_selected_bounds(4.0);
+
+        let (selection_lo, selection_hi) = app.selected_bounds().expect("selection bounds");
+        close(selection_lo.x, -4.0);
+        close(selection_lo.y, -4.0);
+        close(selection_hi.x, 104.0);
+        close(selection_hi.y, 24.0);
+    }
+
+    #[test]
     fn scaling_bitmap_changes_its_display_bounds_without_resampling_source_pixels() {
         let mut app = FireCraft::new(None);
         let index = app.push_object(Obj::new(
