@@ -94,7 +94,7 @@ Do not declare Docker images releasable until both images build from a clean che
 
 ### 4. The UI PR still requires source-level review
 
-At audit time PR #280 had 65 inline review threads, 4 resolved and 61 unresolved. These comments are review leads, not automatically accepted defects. However, they include high-impact candidates that must be checked in source and covered with regression tests, including:
+At audit time PR #280 had 65 inline review threads: 4 resolved and 61 unresolved (10 unresolved Major, 51 unresolved Minor). These comments are review leads, not automatically accepted defects. Source inspection confirmed several of the high-impact patterns in the branch; all must be checked and covered with regression tests or explicitly dispositioned before merge. The unresolved Major findings include:
 
 - aspect-ratio resizing for zero-width/zero-height objects and inward side-handle resizing;
 - floating panel group position and draggable blank header space;
@@ -104,6 +104,8 @@ At audit time PR #280 had 65 inline review threads, 4 resolved and 61 unresolved
 - feedback server UTF-8 chunk handling, invalid JSON validation, feedback target identity and ordering;
 - Aegis Git subprocess pipe deadlock and NUL-safe path handling;
 - tests that overwrite tracked generated reports instead of testing in a temporary directory.
+
+Other unresolved Major findings include a missing marketing-page test update, a formatting error, an unsafe miniature-scale effect clamp, a cancelled reference-picker state leak, and render-time repeated selection-count work. A local-tools security finding also flags screenshot output path traversal in the taste measurement script. Confirm exploitability and intended contracts before making changes; do not dismiss the finding solely because it is a developer tool.
 
 The PR's passing checks at an earlier checkpoint do not close these review findings or prove the final combined tree is correct.
 
