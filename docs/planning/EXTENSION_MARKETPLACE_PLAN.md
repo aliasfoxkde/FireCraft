@@ -22,26 +22,11 @@ Intelligence, Terminal, Debugging, Notebook and Markdown editing already have ap
 8. Do not publish screenshots for an extension until its represented behavior exists in a build and the image is captured from that build.
 9. Treat the `crates/extensions` manifest validator as metadata validation, not a security boundary. The declared capability list grants nothing until a host dispatcher checks user grants for each operation.
 
-## Proposed manifest contract
+## Manifest metadata contract
 
-The following is a planning example, not a package accepted by the current application:
+`crates/extensions` currently accepts a strict JSON metadata schema. The template at `extensions/template/manifest.json` is the canonical example. It covers package identity, SemVer, API major, name/author/description, bundled status, disabled-by-default behavior, targets, and typed capability declarations. It intentionally has no entry-point field because the executable SDK and host dispatcher are not yet approved. Do not treat this metadata as a package accepted for execution.
 
-```toml
-schema = 1
-id = "firecraft.palette-extractor"
-version = "1.0.0"
-api = "^1"
-kind = "bundled"
-entry = "builtin:palette-extractor"
-targets = ["native", "wasm"]
-default_enabled = false
-capabilities = ["document.read.visible", "document.write.active-layer"]
-permissions = []
-listing = "listing.toml"
-screenshots = ["media/palette-extractor-result.png"]
-```
-
-The implementation must validate a strict schema, reject unknown required fields and capabilities, bound all strings/arrays, and resolve package resources beneath the verified package root. Network packages need content hashes, signer identity, signature verification, version constraints, rollback metadata and a trustworthy update source before marketplace downloads are enabled.
+Before remote packages are enabled, the contract must also define verified package roots and resource paths, content hashes, signer identity, signature verification, supported version ranges, rollback metadata, and a trustworthy update source. Keep these out of the current schema until their host behavior and threat model are specified.
 
 ### Capability families
 
