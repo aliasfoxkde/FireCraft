@@ -225,7 +225,9 @@ pub fn run_native() {
                 }
                 Some("transform") => {
                     fc.show_welcome = false;
-                    fc.load_demo_showcase();
+                    if !load_demo {
+                        fc.load_demo_showcase();
+                    }
                     fc.set_tool(crate::app::Tool::Select);
                     // Select the multi-point flame path so visual captures verify
                     // contour selection, bounds handles, and the rotation handle.
