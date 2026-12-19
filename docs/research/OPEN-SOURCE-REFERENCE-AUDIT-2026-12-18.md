@@ -58,6 +58,16 @@ The short commit IDs below pin the repository state reviewed on 2026-12-18. Link
 
 ## Ideas FireCraft could explore independently
 
+### Inkscape (GitLab) reference review
+
+The Inkscape repository was also requested for review. Its GitLab HEAD was `5ee9fcf0cec5cceaaa3afb7cca162c3f10a2e964` on 2026-12-18. This was a documentation and project-level review, not a source-code audit. The official development guide describes a historical C/C++ and GTK codebase, an ongoing GTK4 migration at the time of review, and an aim to separate UI from backend behavior by moving commands to actions. The useful question for FireCraft is whether existing typed command/session authorities are used consistently across UI and integrations; FireCraft should not create a second action system.
+
+Inkscape maintains extensions in a separate repository with author documentation, declarative `.inx` descriptors, dependency guidance and extension tests. Its testing guide describes per-extension tests and output comparisons. These practices suggest useful questions for FireCraft's future manifest and agent-ready template: can packages be inspected before enablement, are parameters/defaults validated against behavior, and can each extension be tested independently? Inkscape's extension model includes scripts and external dependencies, so it is not evidence that FireCraft should host arbitrary scripts or that a descriptor provides isolation. FireCraft's own permissions, execution boundary, compatibility, failure handling and lifecycle must be designed and enforced before a community package ecosystem exists.
+
+The Inkscape 1.5 alpha announcement and unreleased notes describe configurable shortcuts, selection recoloring, duplicate pages, and extensions that can observe document updates asynchronously. These are exploratory product signals, not requirements. Error visibility and customization may inform FireCraft reviews; persistent extension observers should remain deferred until a concrete need, cancellation model, resource limits and trust boundary are specified. The alpha status and SVG-centric product focus limit direct feature transfer.
+
+Primary sources: [Inkscape project](https://gitlab.com/inkscape/inkscape), [development guide](https://inkscape.org/develop/getting-started/), [extensions repository](https://gitlab.com/inkscape/extensions), [extension test guidance](https://gitlab.com/inkscape/extensions/-/blob/master/TESTING.md), [1.5 alpha announcement](https://inkscape.org/news/2026/12/02/calling-for-testers-for-inkscape-15alpha/), and [unreleased 1.5 notes](https://wiki.inkscape.org/wiki/Release_notes/1.5). The detailed, phased FireCraft disposition is in the [reference-informed execution plan](../planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md).
+
 These are questions and possible quality improvements prompted by observing the references. They are not instructions to reproduce another project's feature set, architecture, algorithms, interface or implementation.
 
 ### KookaPictura roadmap review

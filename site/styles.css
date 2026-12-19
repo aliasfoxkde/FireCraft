@@ -1171,7 +1171,7 @@ html[data-color-scheme="light"] .ai-section {
     padding-left: 0;
   }
   .section {
-    padding: 60px 0;
+    padding: 60px 18px;
   }
   .section h2,
   .showcase h2 {
@@ -1202,11 +1202,12 @@ html[data-color-scheme="light"] .ai-section {
     display: none;
   }
   .community-section {
-    padding: 50px 0;
+    padding: 50px 18px;
   }
   .community-inner {
     grid-template-columns: 1fr;
     gap: 16px;
+    width: min(var(--max), 100%);
   }
   .community-inner > img {
     width: 80px;
