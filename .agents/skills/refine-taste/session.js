@@ -6,7 +6,11 @@
   const file = parts[1] || 'index.html'
   if (!slug) return
   const q = '?slug=' + encodeURIComponent(slug)
-  const get = () => fetch('/__state' + q).then((r) => r.json())
+  const get = async () => {
+    const response = await fetch('/__state' + q, { cache: 'no-store' })
+    if (!response.ok) throw new Error(`Session status request failed (${response.status})`)
+    return response.json()
+  }
   let send = null
   let box = null
   let start = null
@@ -28,13 +32,27 @@
   const post = async (text) => {
     send.disabled = true
     send.textContent = 'Sending…'
-    const r = await fetch('/__feedback' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file, text }) })
-    box.hidden = true
-    area().value = ''
-    box.querySelector('.tc-note-send').disabled = true
-    // sent comments are delivered: resolved, so the count and pins start over for the next round
-    if (r.ok) for (const t of open()) window.annotate.store.setStatus(t.id, 'resolved')
-    show(r.ok ? await r.json() : { working: false })
+    try {
+      const response = await fetch('/__feedback' + q, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ file, text }),
+      })
+      if (!response.ok) throw new Error(`Feedback request failed (${response.status})`)
+      const status = await response.json()
+      box.hidden = true
+      area().value = ''
+      box.querySelector('.tc-note-send').disabled = true
+      // Only clear annotations after the server confirms that it durably queued the message.
+      for (const t of open()) window.annotate.store.setStatus(t.id, 'resolved')
+      show(status)
+      return true
+    } catch (error) {
+      send.disabled = false
+      send.textContent = 'Send'
+      openBox(`Could not send feedback. Your note and pins are still here. ${error.message}`)
+      return false
+    }
   }
   const open = () => window.annotate?.getComments().filter((t) => t.status === 'open') || []
   // comments on elements and/or a typed note, in one message
@@ -56,7 +74,10 @@
     if (s.reply && s.reply !== shownReply) openBox(s.reply)
     shownReply = s.reply
   }
+  let polling = false
   const tick = async () => {
+    if (polling) return
+    polling = true
     try {
       const s = await get()
       if (start == null) start = s.count
@@ -65,7 +86,11 @@
         const shell = document.getElementById('view') || file === 'index.html'
         location.href = '/' + encodeURIComponent(slug) + '/' + (shell ? '' : s.latest)
       }
-    } catch {}
+    } catch {
+      // A transient poll failure must not disable the user's feedback controls.
+    } finally {
+      polling = false
+    }
   }
 
   const addSend = () => {
