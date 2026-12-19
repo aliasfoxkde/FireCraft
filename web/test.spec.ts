@@ -163,6 +163,17 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
       .poll(async () => (await replies()).some((r) => r.requestId === 'req-apply' && r.ok === true), { timeout: 30000 })
       .toBe(true);
 
+    for (const [requestId, name] of [['req-undo', 'edit.undo'], ['req-redo', 'edit.redo']]) {
+      await page.evaluate(({ requestId, name }) => {
+        document.getElementById('fc').contentWindow.postMessage({
+          source: 'webos-host', requestId, type: 'apply', name,
+        }, '*');
+      }, { requestId, name });
+      await expect
+        .poll(async () => (await replies()).some((r) => r.requestId === requestId && r.ok === true), { timeout: 30000 })
+        .toBe(true);
+    }
+
     await page.evaluate(() => {
       document.getElementById('fc').contentWindow.postMessage({
         source: 'webos-host', requestId: 'req-export', type: 'exportDocument',
