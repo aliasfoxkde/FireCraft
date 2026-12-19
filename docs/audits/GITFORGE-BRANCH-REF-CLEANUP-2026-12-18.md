@@ -189,6 +189,8 @@ The GitForge `main`/GitHub `main` divergence and protected release-ref block rem
 
 Since this inventory, the PR #288 head and its GitForge backup ref both advanced to `58d5cffd` for the Node 24 Docker action update. Branch counts and dispositions are otherwise unchanged at this checkpoint.
 
+At PR #288 head `11d17acd`, the remote counts remain 47 GitForge heads and 16 GitHub heads; the worktree count is now nine. Removed the clean, inactive `firecraft-pr288-fix` checkout after confirming its exact commits are already included in the open consolidation PR, but retained its local and GitForge branch refs. The temporary Docker reproduction checkout was also removed after its build completed. No additional remote ref deletion met the same-remote-main ancestry criterion.
+
 - Review each preserved unmatched/unmerged ref against current source, open issue/PR records, and task ledgers.
 - Extract useful commits or documents into a current PR before removing a ref.
 - Keep release tags and release records as the durable release history; do not weaken the repository ruleset solely to delete historical protected branch names.
