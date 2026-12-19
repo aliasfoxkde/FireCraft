@@ -231,6 +231,12 @@ pub fn run_native() {
                     // contour selection, bounds handles, and the rotation handle.
                     fc.select_single(Some(2));
                 }
+                Some("scale-handles") => {
+                    fc.show_welcome = false;
+                    fc.load_demo_showcase();
+                    fc.set_tool(crate::app::Tool::Scale);
+                    fc.select_single(Some(2));
+                }
                 Some("subselect-node") => {
                     fc.show_welcome = false;
                     fc.load_demo_showcase();
@@ -441,7 +447,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|subselect-node|polygon-resize|ellipse-rotation|path-rotation|rounded-rect-rotation|rounded-rect-resize|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|scale-handles|subselect-node|polygon-resize|ellipse-rotation|path-rotation|rounded-rect-rotation|rounded-rect-resize|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }
