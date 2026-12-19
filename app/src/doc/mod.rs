@@ -55,9 +55,10 @@ fn cubic_extrema_parameters(
     // Solve in f64 to avoid overflowing intermediate f32 products, then
     // use the stable q-form to avoid cancellation for a small root when
     // |b| is much larger than sqrt(discriminant).
-    let a = (-p0 + 3.0 * p1 - 3.0 * p2 + p3) as f64;
-    let b = (2.0 * (p0 - 2.0 * p1 + p2)) as f64;
-    let c = (p1 - p0) as f64;
+    let (p0, p1, p2, p3) = (p0 as f64, p1 as f64, p2 as f64, p3 as f64);
+    let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
+    let b = 2.0 * (p0 - 2.0 * p1 + p2);
+    let c = p1 - p0;
     let epsilon = f32::EPSILON as f64;
     if a.abs() <= epsilon {
         return if b.abs() <= epsilon {
