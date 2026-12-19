@@ -7789,6 +7789,9 @@ impl FireCraft {
             };
             self.status = format!("Choose a file to {label}");
             if let Err(error) = crate::open_browser_file_picker(mode) {
+                if mode == FileMode::Import && self.preview_reference_pending {
+                    self.preview_reference_pending = false;
+                }
                 self.status = format!("Could not open the browser file picker: {error}");
             }
             return;
