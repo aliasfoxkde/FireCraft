@@ -16,6 +16,14 @@
 > which scores **scripting** verbs. A verb can be fully carried in the
 > DOM and still have no UI path; several rows below are exactly that.
 
+> **Two-tree evidence warning (2026-12-19):** FireCraft now has a deployed
+> standalone editor in `app/` and a separate root engine/application tree in
+> `crates/`. A root-tree source citation does not prove the standalone editor
+> has the same workflow. The rows updated with `app/src/...` citations below
+> were checked against the standalone editor; untouched rows still carry the
+> historical root-tree evidence and must be re-audited before this matrix is
+> treated as a current whole-app parity claim.
+
 ## How to read this
 
 | class | meaning |
@@ -60,10 +68,10 @@ all ten in the same order (`M` (MENUBAR)).
 | Text | 15 | 15 rows, 5 submenus; the Font submenu dispatches `text.setFont` over the renderer's five families (CS6 populates it at runtime from the system inventory) | **implemented (static list)** | `M` (Text), `M` (Text), RT_MENU 128 re-read 2026-11-06 | 22.5 |
 | Commands | 4 | 4 rows; *Manage Saved Commands…* opens the saved-commands dialog (add, delete, duplicate refusal, unknown-name reporting) | **implemented** | `M` (Commands), `app/src/dialogs/commands.rs::saved_commands_dialog` | 21.6 |
 | Filters | 10 | 10 rows; 30 filter rows over 6 submenus; *Repeat Filter* re-applies the session's last preset | **implemented** | `M` (Filters), `S/filters_ui.rs` (`FILTER_FAMILIES`) | — |
-| Window | 34 | 34 rows; every row dispatches except the `Extensions` placeholder (the only inert Window row left) | **partial** — dock structure in §C now matches CS6, but Extensions remains a placeholder | `M` (Window), `app/src/app.rs::default_panel_groups` | 22.5, 22.1 |
+| Window | 34 | 34 rows; Extensions opens a placeholder panel; other rows dispatch | **partial** — dock structure in §C now matches CS6, but the extension workflow is not implemented | `M` (Window), `app/src/app.rs::default_panel_groups` | 22.5, 22.1 |
 | Help | 6 | 10 rows; Online Help opens the hosted wiki, Keyboard Shortcuts opens the binding table, Feature List/Roadmap/Tutorials open project docs, and Report/Release Notes open the issue templates and changelog | **implemented (FireCraft additions)** | `M` (Help), `S/panels.rs::help_panel`, `S::run_action` | — |
 
-**Inert-row census.** Two of 302 rows render inert, pinned by
+**Root-workspace inert-row census.** Two of 302 rows render inert, pinned by
 `menus::tests::inert_count_never_rises`. They are **Window ▸
 Extensions** (the CS6 extension-package submenu placeholder) and
 **Commands ▸ Manage Saved Commands…** (the scripting family, 21.6).
@@ -72,7 +80,11 @@ The Text ▸ Font placeholder and Filters ▸ Repeat Filter were wired
 Properties / Find and Replace / Common Library were wired the same
 day (22.1) — see §C.
 
-**Gap-reporting rows.** Thirty-five menu rows dispatch to
+This census is for the root-workspace menu model in `crates/app`; it is not
+a count of the standalone editor's menu rows. The standalone editor's
+*Manage Saved Commands…* opens its manager, as recorded in the table above.
+
+**Root-workspace gap-reporting rows.** Thirty-five menu rows dispatch to
 `ShellAction::ReportGap` — they *are* clickable and say plainly that
 the feature is absent (`M`). This is the honest middle state between
 "inert" and "implemented", and it is why the matrix does not read the
