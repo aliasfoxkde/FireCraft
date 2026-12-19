@@ -25,6 +25,11 @@ allow = [
 ]
 confidence-threshold = 0.93
 
+[[licenses.exceptions]]
+name = "jpeg-encoder"
+version = "=0.6.1"
+allow = ["IJG"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

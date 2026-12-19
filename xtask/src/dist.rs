@@ -241,78 +241,65 @@ pub fn sbom() -> Result<(), String> {
     }
     std::fs::create_dir_all(&out).map_err(|e| format!("mkdir {}: {e}", out.display()))?;
 
-    let raw = std::process::Command::new("cargo")
-        .args([
-            "metadata",
-            "--locked",
-            "--all-features",
-            "--format-version",
-            "1",
-        ])
-        .current_dir(workspace_root())
-        .output()
-        .map_err(|e| format!("spawn cargo metadata: {e}"))?;
-    if !raw.status.success() {
-        return Err(format!(
-            "cargo metadata failed:\n{}",
-            String::from_utf8_lossy(&raw.stderr).trim()
-        ));
-    }
-    let meta: serde_json::Value =
-        serde_json::from_slice(&raw.stdout).map_err(|e| format!("parse cargo metadata: {e}"))?;
     let version = workspace_version()?;
-
-    let packages = meta["packages"]
-        .as_array()
-        .ok_or("cargo metadata: no packages array")?;
-    let mut package_refs = BTreeMap::new();
-    let spdx_ids = spdx_license_ids()?;
-    let mut components = Vec::new();
-    for pkg in packages {
-        let name = pkg["name"]
-            .as_str()
-            .ok_or("cargo metadata: package without name")?;
-        let ver = pkg["version"]
-            .as_str()
-            .ok_or("cargo metadata: package without version")?;
-        let (bom_ref, purl) = package_bom_ref(pkg)?;
-        let id = pkg["id"]
-            .as_str()
-            .ok_or("cargo metadata: package without id")?;
-        package_refs.insert(id.to_owned(), bom_ref.clone());
-        let mut component = serde_json::json!({
-            "type": "library",
-            "name": name,
-            "version": ver,
-            "bom-ref": bom_ref,
-        });
-        if let Some(purl) = purl {
-            component["purl"] = serde_json::json!(purl);
-        }
-        if let Some(license) = pkg["license"].as_str() {
-            component["licenses"] = serde_json::json!([license_choice(license, &spdx_ids)]);
-        }
-        components.push(component);
+    // The root workspace graph plus the standalone `app/` graph. The
+    // Windows/macOS/browser release builds ship `app/`, which the root
+    // `cargo metadata` never sees because `app/` is workspace-excluded
+    // (root Cargo.toml `exclude = ["app"]`). Without the second graph
+    // the SBOM under-represents the dependencies that actually ship.
+    let mut graphs = vec![collect_graph(&workspace_root())?];
+    let app_dir = workspace_root().join("app");
+    if app_dir.join("Cargo.toml").is_file() {
+        graphs.push(collect_graph(&app_dir)?);
     }
+
+    let spdx_ids = spdx_license_ids()?;
+    let mut package_refs: BTreeMap<String, String> = BTreeMap::new();
+    let mut components: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+    let mut references: Vec<String> = Vec::new();
+    for graph in &graphs {
+        for pkg in &graph.packages {
+            let name = pkg["name"]
+                .as_str()
+                .ok_or("cargo metadata: package without name")?;
+            let ver = pkg["version"]
+                .as_str()
+                .ok_or("cargo metadata: package without version")?;
+            let (bom_ref, purl) = package_bom_ref(pkg)?;
+            let id = pkg["id"]
+                .as_str()
+                .ok_or("cargo metadata: package without id")?;
+            // A package shared by both graphs (the path crates `app/`
+            // depends on) resolves to one component; two graphs
+            // disagreeing on the same id's ref is a hard error.
+            match package_refs.insert(id.to_owned(), bom_ref.clone()) {
+                Some(previous) if previous != bom_ref => {
+                    return Err(format!(
+                        "cargo metadata: package {id} resolved to two bom-refs"
+                    ));
+                }
+                _ => {}
+            }
+            references.push(id.to_owned());
+            let mut component = serde_json::json!({
+                "type": "library",
+                "name": name,
+                "version": ver,
+                "bom-ref": bom_ref.clone(),
+            });
+            if let Some(purl) = purl {
+                component["purl"] = serde_json::json!(purl);
+            }
+            if let Some(license) = pkg["license"].as_str() {
+                component["licenses"] = serde_json::json!([license_choice(license, &spdx_ids)]);
+            }
+            components.entry(bom_ref).or_insert(component);
+        }
+    }
+    let components: Vec<serde_json::Value> = components.into_values().collect();
 
     let root_ref = format!("urn:firecraft:application:firecraft@{version}");
-    let references: Vec<String> = meta["packages"]
-        .as_array()
-        .ok_or("packages not array")?
-        .iter()
-        .map(|p| p["id"].as_str().unwrap_or("").to_owned())
-        .collect();
-    let pinned_only: Vec<String> = meta["packages"]
-        .as_array()
-        .ok_or("packages not array")?
-        .iter()
-        .filter(|p| {
-            let deps = p.get("dependencies").and_then(|d| d.as_array());
-            deps.is_some_and(Vec::is_empty)
-        })
-        .map(|p| p["id"].as_str().unwrap_or("").to_owned())
-        .collect();
-    let dependencies = cyclonedx_dependencies(&meta, &package_refs, &pinned_only, &root_ref)?;
+    let dependencies = cyclonedx_dependencies(&graphs, &package_refs, &root_ref)?;
     let serial = uuid_from_graph(&references)?;
     let bom = serde_json::json!({
         "bomFormat": "CycloneDX",
@@ -341,10 +328,7 @@ pub fn sbom() -> Result<(), String> {
     // anything (T27-55).  Both checks run before the file is written,
     // so a non-conforming artifact never reaches the release surface.
     validate_against_schema(&bom)?;
-    let locked = cargo_lock_packages(
-        &std::fs::read_to_string(workspace_root().join("Cargo.lock"))
-            .map_err(|e| format!("read Cargo.lock: {e}"))?,
-    );
+    let locked: Vec<(String, String)> = graphs.iter().flat_map(|g| g.lock.clone()).collect();
     compare_with_lock(&components, &locked)?;
 
     let path = out.join(format!("firecraft-{version}-sbom.cdx.json"));
@@ -563,69 +547,146 @@ fn package_bom_ref(package: &serde_json::Value) -> Result<(String, Option<String
     ))
 }
 
-/// Emits the `CycloneDX` dependency edges from Cargo's resolved graph,
-/// plus a `FireCraft` application root pointing at all workspace
-/// members.
+/// One cargo metadata graph: the resolved packages, dependency edges,
+/// workspace members, and lockfile pins for a single manifest
+/// directory. The root workspace and the standalone `app/` tree each
+/// produce one.
+struct Graph {
+    /// `meta["packages"]` entries.
+    packages: Vec<serde_json::Value>,
+    /// `meta["resolve"]["nodes"]` entries.
+    resolve_nodes: Vec<serde_json::Value>,
+    /// `meta["workspace_members"]` package ids.
+    workspace_members: Vec<String>,
+    /// (name, version) pairs the directory's `Cargo.lock` pins.
+    lock: Vec<(String, String)>,
+}
+
+/// Runs `cargo metadata --locked --all-features` in `dir` and reads its
+/// `Cargo.lock`. The standalone `app/` tree is excluded from the root
+/// workspace, so the graph it ships is only visible from its own
+/// manifest.
+fn collect_graph(dir: &Path) -> Result<Graph, String> {
+    let raw = std::process::Command::new("cargo")
+        .args([
+            "metadata",
+            "--locked",
+            "--all-features",
+            "--format-version",
+            "1",
+        ])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("spawn cargo metadata in {}: {e}", dir.display()))?;
+    if !raw.status.success() {
+        return Err(format!(
+            "cargo metadata failed in {}:\n{}",
+            dir.display(),
+            String::from_utf8_lossy(&raw.stderr).trim()
+        ));
+    }
+    let meta: serde_json::Value =
+        serde_json::from_slice(&raw.stdout).map_err(|e| format!("parse cargo metadata: {e}"))?;
+    let packages = meta["packages"]
+        .as_array()
+        .cloned()
+        .ok_or("cargo metadata: no packages array")?;
+    let resolve_nodes = meta["resolve"]["nodes"]
+        .as_array()
+        .cloned()
+        .ok_or("cargo metadata: resolve.nodes is missing")?;
+    let workspace_members = meta["workspace_members"]
+        .as_array()
+        .ok_or("cargo metadata: workspace_members is missing")?
+        .iter()
+        .map(|member| {
+            member
+                .as_str()
+                .ok_or_else(|| "cargo metadata: workspace member id is not a string".to_owned())
+                .map(str::to_owned)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let lock_path = dir.join("Cargo.lock");
+    let lock = cargo_lock_packages(
+        &std::fs::read_to_string(&lock_path)
+            .map_err(|e| format!("read {}: {e}", lock_path.display()))?,
+    );
+    Ok(Graph {
+        packages,
+        resolve_nodes,
+        workspace_members,
+        lock,
+    })
+}
+
+/// Emits the `CycloneDX` dependency edges from every cargo graph, plus
+/// a `FireCraft` application root pointing at all workspace members.
 ///
-/// A package the lockfile pins but the resolved graph does not contain
-/// has no resolved edge, and it is listed with an empty one: it is
-/// pinned, not linked, and saying so is more useful than leaving the
-/// component out of the graph entirely.
+/// Edges merge by bom-ref: a package shared by the root workspace and
+/// the standalone `app/` graph contributes one node whose `dependsOn`
+/// is the union of both graphs' edges. A package the lockfile pins but
+/// no resolved graph contains gets an empty edge, so it is listed as
+/// pinned rather than omitted.
 fn cyclonedx_dependencies(
-    metadata: &serde_json::Value,
+    graphs: &[Graph],
     package_refs: &BTreeMap<String, String>,
-    pinned_only: &[String],
     root_ref: &str,
 ) -> Result<Vec<serde_json::Value>, String> {
-    let nodes = metadata["resolve"]["nodes"]
-        .as_array()
-        .ok_or("cargo metadata: resolve.nodes is missing")?;
-    let mut dependencies = Vec::with_capacity(nodes.len() + 1);
-    for node in nodes {
-        let id = node["id"]
-            .as_str()
-            .ok_or("cargo metadata: resolve node without id")?;
-        let reference = package_refs
-            .get(id)
-            .ok_or_else(|| format!("cargo metadata: no bom-ref for resolved package {id}"))?;
-        let mut depends_on = BTreeSet::new();
-        if let Some(edges) = node["deps"].as_array() {
-            for edge in edges {
-                let package_id = edge["pkg"]
-                    .as_str()
-                    .ok_or("cargo metadata: dependency edge without package id")?;
-                let dependency_ref = package_refs.get(package_id).ok_or_else(|| {
-                    format!("cargo metadata: no bom-ref for dependency {package_id}")
-                })?;
-                depends_on.insert(dependency_ref.clone());
+    let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for graph in graphs {
+        for node in &graph.resolve_nodes {
+            let id = node["id"]
+                .as_str()
+                .ok_or("cargo metadata: resolve node without id")?;
+            let reference = package_refs
+                .get(id)
+                .ok_or_else(|| format!("cargo metadata: no bom-ref for resolved package {id}"))?
+                .clone();
+            let depends_on = edges.entry(reference).or_default();
+            if let Some(deps) = node["deps"].as_array() {
+                for edge in deps {
+                    let package_id = edge["pkg"]
+                        .as_str()
+                        .ok_or("cargo metadata: dependency edge without package id")?;
+                    let dependency_ref = package_refs.get(package_id).ok_or_else(|| {
+                        format!("cargo metadata: no bom-ref for dependency {package_id}")
+                    })?;
+                    depends_on.insert(dependency_ref.clone());
+                }
             }
         }
-        dependencies.push(serde_json::json!({
-            "ref": reference,
-            "dependsOn": depends_on.into_iter().collect::<Vec<_>>(),
-        }));
+        // A package with no resolved dependencies still gets an edge
+        // entry, so the pinned-but-unlinked packages are listed.
+        for pkg in &graph.packages {
+            let deps = pkg.get("dependencies").and_then(|d| d.as_array());
+            if deps.is_some_and(Vec::is_empty)
+                && let Some(id) = pkg["id"].as_str()
+                && let Some(reference) = package_refs.get(id)
+            {
+                edges.entry(reference.clone()).or_default();
+            }
+        }
     }
 
-    for reference in pinned_only {
-        dependencies.push(serde_json::json!({
-            "ref": reference,
-            "dependsOn": [],
-        }));
-    }
-
-    let members = metadata["workspace_members"]
-        .as_array()
-        .ok_or("cargo metadata: workspace_members is missing")?;
     let mut workspace_refs = BTreeSet::new();
-    for member in members {
-        let id = member
-            .as_str()
-            .ok_or("cargo metadata: workspace member id is not a string")?;
-        let reference = package_refs
-            .get(id)
-            .ok_or_else(|| format!("cargo metadata: no bom-ref for workspace member {id}"))?;
-        workspace_refs.insert(reference.clone());
+    for graph in graphs {
+        for member in &graph.workspace_members {
+            let reference = package_refs.get(member).ok_or_else(|| {
+                format!("cargo metadata: no bom-ref for workspace member {member}")
+            })?;
+            workspace_refs.insert(reference.clone());
+        }
     }
+
+    let mut dependencies: Vec<serde_json::Value> = edges
+        .into_iter()
+        .map(|(reference, depends_on)| {
+            serde_json::json!({
+                "ref": reference,
+                "dependsOn": depends_on.into_iter().collect::<Vec<_>>(),
+            })
+        })
+        .collect();
     dependencies.push(serde_json::json!({
         "ref": root_ref,
         "dependsOn": workspace_refs.into_iter().collect::<Vec<_>>(),
@@ -960,6 +1021,8 @@ fn stage_archive(
     std::fs::create_dir_all(&licenses).map_err(|e| format!("mkdir {licenses:?}: {e}"))?;
     std::fs::copy(workspace_root().join("LICENSE"), licenses.join("LICENSE"))
         .map_err(|e| format!("copy LICENSE: {e}"))?;
+    std::fs::copy(workspace_root().join("NOTICE"), licenses.join("NOTICE"))
+        .map_err(|e| format!("copy NOTICE: {e}"))?;
     for (rel, source) in files {
         let target = root.join(rel);
         std::fs::copy(source, &target).map_err(|e| format!("stage {rel}: {e}"))?;
@@ -1330,6 +1393,11 @@ fn build_deb(
     copyright.push_str(
         &std::fs::read_to_string(workspace_root().join("LICENSE"))
             .map_err(|e| format!("read LICENSE: {e}"))?,
+    );
+    copyright.push_str("\n----- notices -----\n");
+    copyright.push_str(
+        &std::fs::read_to_string(workspace_root().join("NOTICE"))
+            .map_err(|e| format!("read NOTICE: {e}"))?,
     );
     std::fs::write(doc.join("copyright"), copyright)
         .map_err(|e| format!("write copyright: {e}"))?;
@@ -2360,24 +2428,39 @@ mod sbom_tests {
     }
 
     #[test]
-    fn cyclonedx_dependencies_preserve_workspace_and_package_edges() {
+    fn cyclonedx_dependencies_merge_shared_packages_across_graphs() {
         let workspace_id = "path+file:///workspace/crates/app#app@0.1.0";
         let registry_id = "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.0";
-        let metadata = serde_json::json!({
-            "workspace_members": [workspace_id],
-            "resolve": { "nodes": [
-                { "id": workspace_id, "deps": [{ "pkg": registry_id }] },
-                { "id": registry_id, "deps": [] }
-            ]}
-        });
+        let app_id = "path+file:///workspace/app#firecraft@0.1.0";
         let refs = BTreeMap::from([
             (workspace_id.to_owned(), "urn:firecraft:app".to_owned()),
             (registry_id.to_owned(), "pkg:cargo/serde@1.0.0".to_owned()),
+            (app_id.to_owned(), "urn:firecraft:firecraft".to_owned()),
         ]);
+        // The root graph and the standalone app graph both depend on
+        // serde; the merge must yield one serde node, and the app
+        // package only in the second graph.
+        let root_graph = Graph {
+            packages: vec![serde_json::json!({ "id": workspace_id, "dependencies": [] })],
+            resolve_nodes: vec![
+                serde_json::json!({ "id": workspace_id, "deps": [{ "pkg": registry_id }] }),
+                serde_json::json!({ "id": registry_id, "deps": [] }),
+            ],
+            workspace_members: vec![workspace_id.to_owned()],
+            lock: vec![],
+        };
+        let app_graph = Graph {
+            packages: vec![serde_json::json!({ "id": app_id, "dependencies": [] })],
+            resolve_nodes: vec![
+                serde_json::json!({ "id": app_id, "deps": [{ "pkg": registry_id }] }),
+                serde_json::json!({ "id": registry_id, "deps": [] }),
+            ],
+            workspace_members: vec![app_id.to_owned()],
+            lock: vec![],
+        };
         let dependencies = cyclonedx_dependencies(
-            &metadata,
+            &[root_graph, app_graph],
             &refs,
-            &[],
             "urn:firecraft:application:firecraft@0.1.0",
         )
         .unwrap();
@@ -2386,8 +2469,26 @@ mod sbom_tests {
             .find(|entry| entry["ref"] == "urn:firecraft:app")
             .unwrap();
         assert_eq!(app["dependsOn"][0], "pkg:cargo/serde@1.0.0");
+        let firecraft = dependencies
+            .iter()
+            .find(|entry| entry["ref"] == "urn:firecraft:firecraft")
+            .unwrap();
+        assert_eq!(firecraft["dependsOn"][0], "pkg:cargo/serde@1.0.0");
+        // serde appears once, not once per graph.
+        let serde_count = dependencies
+            .iter()
+            .filter(|entry| entry["ref"] == "pkg:cargo/serde@1.0.0")
+            .count();
+        assert_eq!(serde_count, 1);
         let root = dependencies.last().unwrap();
-        assert_eq!(root["dependsOn"][0], "urn:firecraft:app");
+        let root_deps: Vec<&str> = root["dependsOn"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert!(root_deps.contains(&"urn:firecraft:app"));
+        assert!(root_deps.contains(&"urn:firecraft:firecraft"));
     }
 
     /// A lockfile with two real packages and one unused patch entry.

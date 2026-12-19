@@ -1570,3 +1570,119 @@ Current version: **0.4.5**.
 - brand: retire the fox motif from the published artwork (#132) (96444dc)
 
 ## Unreleased
+
+### Features
+
+- **canvas**: add corner preview overlay and fix inline text editor focus (64f3c8f3)
+- **site**: full-width landing refresh with feature showcase and screenshots (a4ade852)
+- **tooling**: add reliable browser capture wrapper (f3435619)
+- **ui**: establish FireCraft design consistency baseline (c7002937)
+
+### Fixes
+
+- **ci**: stabilize headless validation and corpus reports (2d7b5259)
+- **transform**: scale rounded rectangle corners with bounds (f689481d)
+- **transform**: preserve curved primitives during rotation (73947321)
+- **transform**: preserve smooth ellipses when rotating (a86f82e1)
+- **transform**: keep polygon bounds aligned on resize (e668efa5)
+- **site**: simplify hero labels and define site design tokens (262d583b)
+- **web**: make WebGL captures wait for renderer readiness (ae9b4a11)
+- **ui**: gate platform-specific state and cursor paint (e8397b5b)
+- **canvas**: render high-contrast wasm tool cursors (f29fdc94)
+- **ui**: fit collapsed view category label (99ea4f7c)
+- **ui**: raise compact content text to 11px (07bdc2d6)
+- **site**: soften hero lighting and record visual triage (4a201571)
+- **ci**: allow separate third-party license notices (5bdfe884)
+- **ci**: validate image tags and adjudicate design tooling (511753e9)
+- **docker**: exclude local artifacts from build contexts (56bb183b)
+- **site**: unify design details and verify CI inputs (7b7767ad)
+- **ci**: aegis gate honors .gitignore and skips the baseline file itself (9e6d692c)
+- **site**: point to current web app deployment (9ee55071)
+- **ci**: include required assets in container builds (d6d7eed3)
+- **canvas**: fix blend mode rendering bug and improve flatten selection UX (4505f0f2)
+- **ui**: refine panel list interactions (3d4c9141)
+- **updates**: show the product display version in update checks (3c4b5dd9)
+- **canvas**: shift-resize preserves the original aspect ratio (3514e5ed)
+- **site**: improve small text legibility (f1dfb243)
+- **site**: improve landing page hierarchy and legibility (c2fcf891)
+- **ui**: improve selection transforms and workspace controls (e21286f7)
+- **canvas**: transform multi-layer selections together (3bebf87e)
+- **security**: constrain taste server paths (52840eef)
+- **quality**: harden dependency and workflow policies (bea16b20)
+- **ui**: resolve baseline accessibility and focus failures (55c2cb95)
+- **panels**: double-click toggle, group popout, drag rearrange, Common width (be6fdc33)
+- **wasm**: correct JsValue type and window() pattern in code_workspace (#275) (1849bcff)
+- **release**: correct stale color dependency refs in app/Cargo.lock (#264) (0273c2c2)
+- **release**: sync app/Cargo.lock to v0.4.5 (#263) (f39a0e9a)
+
+### Documentation
+
+- **tasks**: refresh open PR execution state (c06784e1)
+- **quality**: record strict rustdoc validation (5869b38c)
+- **quality**: record stale Actions run cleanup (2e5e427e)
+- **ui**: record rounded rectangle resize evidence (47e2c94c)
+- **quality**: refresh exact source validation receipts (106dacf4)
+- **ui**: record rounded rectangle rotation evidence (f317d8e6)
+- **ui**: record smooth ellipse rotation evidence (3a55769e)
+- **research**: record Fireworks clipboard limits (ca32ff10)
+- **ui**: record polygon resize evidence (9dad4848)
+- **quality**: record coverage baseline and queued checks (cf6bc2bd)
+- **audit**: record site visual review and design findings (22d5e900)
+- **quality**: record current browser and cursor evidence (b434cf46)
+- review and remove stale planning swap (d91da82f)
+- **ui**: record cursor reference evidence (7d22a6e5)
+- **quality**: refresh exact-head and branch audit receipts (94125fdc)
+- record new extension PR and worktree (06386d87)
+- separate standalone canvas shortcuts from root keymap (e7e6ee54)
+- record second-pass GitForge branch pruning (8c7b1409)
+- **quality**: record protected release branch cleanup (a5497b83)
+- **research**: record Fireworks extension demand signals (9cfb1307)
+- remove obsolete CLAUDE harness references (9eb0f61e)
+- **research**: review KookaPictura roadmap (ba1e87f6)
+- **research**: add KookaPictura reference (90e0b91b)
+- **research**: audit open-source editor references (bba61e7d)
+- **release**: close v0.4.5 publication audit (d9dee62a)
+- **release**: add verified v0.4.5 release notes (ea194bee)
+- **ui**: record workspace refinement evidence (ebbe3ed0)
+- **audit**: map repository gaps and execution phases (f25e6038)
+- **planning**: add UI design-system refactor plan (f0fec12d)
+- **parity**: record the five stacked tab-groups as implemented (8b1bab5b)
+- **quality**: record Actions Aegis blocker (6c6bb2cb)
+- **quality**: record current workspace gate results (4be546e4)
+- **quality**: add pointer transform capture receipt (b46efacc)
+- **quality**: record GitForge workspace gate blocker (62a98d36)
+- **quality**: record current app verification (28758380)
+- **readme**: add collapsed feature list and roadmap link (#277) (5f38eb7a)
+
+### Tests
+
+- **web**: verify deployed WASM artifact provenance (96d847ad)
+- **ui**: match compact tool label bounds (f869646a)
+- **ci**: cover third-party license notice check (0fd4831d)
+- **quality**: improve xtask coverage and refresh evidence (f81f82ce)
+- **xtask**: align assertions with report output (fbb88a6c)
+- **xtask**: cover status reports and web normalization (69de90cd)
+- **harness**: align shortcut and swatch assertions with the panel UX fixes (099867b0)
+
+### Continuous Integration
+
+- enforce feature evidence and docs integrity (12c3c940)
+- avoid duplicate feature branch gate runs (0aafe32e)
+
+### Build
+
+- **app**: keep engine dependency test-only (be5fcc8c)
+
+### Chores
+
+- document branch cleanup and stabilize web build (1696f3a0)
+- **repo**: ignore the coverage.json artifact (108fec25)
+- **ci**: pin docker workflow actions to commit SHAs (13a8b6f7)
+- **docker**: add web and desktop container images (#278) (532a98ef)
+- salvage planning docs from stale branches (#276) (cdd02ebb)
+- **repo**: restructure repository layout (#274) (de680a8e)
+- **release**: v0.4.5 version bump and changelog cut (#262) (befb3c3d)
+
+### Other
+
+- Integrate hill-climb branch: non-destructive bitmap filters, inline terminal, popup fixes (#265) (7aba1c9c)

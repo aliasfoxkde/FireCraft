@@ -30,12 +30,18 @@ impl Harness {
     }
 
     fn raw_input(width: f32, height: f32, time: f64, events: Vec<egui::Event>) -> egui::RawInput {
-        egui::RawInput {
+        let mut input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(width, height))),
             events,
             time: Some(time),
             ..Default::default()
-        }
+        };
+        input
+            .viewports
+            .entry(input.viewport_id)
+            .or_default()
+            .focused = Some(true);
+        input
     }
 
     /// Run exactly one frame at `width`x`height`, returning the number of painted shapes.

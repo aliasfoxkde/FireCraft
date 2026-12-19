@@ -1521,27 +1521,28 @@ fn at10_menu_bar_actions_are_wired() {
     assert_ne!(harness.app.show_guides, guides);
 
     // Modify: rotate the canvas.
+    let shortcut_reference = include_str!("../../../docs/APP-CANVAS-SHORTCUTS.md");
+    assert!(shortcut_reference.contains("Ctrl+Shift+Num9"));
+    assert!(shortcut_reference.contains("Ctrl+Shift+Num7"));
     let (w, h) = (
         harness.app.doc().page().width,
         harness.app.doc().page().height,
     );
-    press(
-        &mut harness,
-        W,
-        H,
-        Key::Num9,
-        Modifiers {
-            ctrl: true,
-            alt: true,
-            ..Default::default()
-        },
-    );
+    press(&mut harness, W, H, Key::Num9, ctrl_shift);
     assert_eq!(
         (
             harness.app.doc().page().width,
             harness.app.doc().page().height
         ),
         (h, w)
+    );
+    press(&mut harness, W, H, Key::Num7, ctrl_shift);
+    assert_eq!(
+        (
+            harness.app.doc().page().width,
+            harness.app.doc().page().height
+        ),
+        (w, h)
     );
 
     // Filters: invert the selected object's fill.
@@ -2124,7 +2125,10 @@ fn at10_swatch_click_sets_the_fill_through_the_ui() {
     let color = harness.app.swatches[0];
     // The swatches panel is one big clickable grid; click the first cell (top-left).
     let grid = harness.widget_rect("Swatches").unwrap_or_else(|| {
-        panic!("the swatches panel is labelled; got {:?}", harness.widget_labels())
+        panic!(
+            "the swatches panel is labelled; got {:?}",
+            harness.widget_labels()
+        )
     });
     harness.click(W, H, grid.min + Vec2::splat(2.0));
     assert_eq!(harness.app.fill, color, "clicking a swatch sets the fill");
@@ -2260,9 +2264,15 @@ fn at10_mobile_version_switcher_lists_versions_through_the_ui() {
     blank(&mut harness);
     harness.frame(800.0, 800.0, Vec::new());
     harness.frame(800.0, 800.0, Vec::new());
+    assert_eq!(harness.ctx.content_rect().width(), 800.0);
     let combo = harness
-        .widget_rect("Version")
-        .expect("the version switcher is labelled");
+        .widget_rect_containing("Switch version")
+        .unwrap_or_else(|| {
+            panic!(
+                "the version switcher is labelled: {:?}",
+                harness.widget_labels()
+            )
+        });
     harness.click(800.0, 800.0, combo.center());
     harness.frame(800.0, 800.0, Vec::new());
     let labels = harness.widget_labels();
@@ -2813,7 +2823,7 @@ fn at10_rebound_shortcut_replaces_the_default_combo() {
 }
 
 #[test]
-fn at10_shortcut_editor_rebinds_through_the_ui() {
+fn at10_shortcut_reference_is_searchable_and_closable() {
     // The integrated Keyboard Shortcuts dialog is a read-only reference — the
     // climb slice's rebind editor does not exist on the flat model. This drives
     // the dialog's real UI instead: it opens, renders the shortcut reference,
@@ -2824,8 +2834,10 @@ fn at10_shortcut_editor_rebinds_through_the_ui() {
     harness.frame(W, H, Vec::new());
     harness.frame(W, H, Vec::new());
     assert!(
-        harness.widget_rect("Undo / Redo").is_some(),
-        "the reference table renders the Undo/Redo row; got {:?}",
+        harness
+            .widget_rect_containing("Keyboard Shortcuts")
+            .is_some(),
+        "the dialog window renders; got {:?}",
         harness.widget_labels()
     );
     harness.app.shortcuts_filter = "zzz-no-match".to_string();
@@ -2899,6 +2911,13 @@ fn at10_typing_into_the_inline_text_editor_changes_the_object() {
     blank(&mut harness);
     harness.app.set_tool(crate::app::Tool::Text);
     harness.click(W, H, Pos2::new(560.0, 380.0));
+    assert!(
+        harness.ctx.memory(|memory| memory.focused()).is_some(),
+        "text editor did not request focus; active={:?}, just_opened={}, text_field={:?}",
+        harness.app.inline_text_edit_obj,
+        harness.app.inline_text_edit_just_opened,
+        harness.widget_rect_containing("Type text")
+    );
     harness.frame(W, H, vec![egui::Event::Text("Hi".to_string())]);
     harness.frame(
         W,

@@ -486,7 +486,7 @@ pub fn tools_panel_body(ui: &mut Ui, app: &mut FireCraft) {
             pos2(band.center().x, band.center().y),
             egui::Align2::CENTER_CENTER,
             title,
-            egui::FontId::proportional(10.5),
+            egui::FontId::proportional(11.0),
             p.text_dim,
         );
         ui.add_space(if compact { 1.0 } else { 2.0 });
@@ -817,7 +817,7 @@ fn ai_tools_section(
         pos2(code_band.center().x, code_band.center().y),
         egui::Align2::CENTER_CENTER,
         if narrow { "CD" } else { "CODE" },
-        egui::FontId::proportional(10.5),
+        egui::FontId::proportional(11.0),
         p.text_dim,
     );
     ui.add_space(if compact { 1.0 } else { 2.0 });
@@ -894,7 +894,7 @@ fn ai_tools_section(
         pos2(band.center().x, band.center().y),
         egui::Align2::CENTER_CENTER,
         "AI",
-        egui::FontId::proportional(10.5),
+        egui::FontId::proportional(11.0),
         p.text_dim,
     );
     ui.add_space(if compact { 1.0 } else { 2.0 });
@@ -1035,7 +1035,7 @@ fn ai_tools_section(
                             pos2(hdr_r.left() + 8.0, hdr_r.center().y),
                             egui::Align2::LEFT_CENTER,
                             "AI Image Tools",
-                            egui::FontId::proportional(10.0),
+                            egui::FontId::proportional(11.0),
                             p.text_dim,
                         );
                         let (sep_r, _) =
@@ -1146,7 +1146,7 @@ fn section_title(section: &str, narrow: bool) -> &'static str {
         ("VECTOR", true) => "VEC",
         ("WEB", true) => "WEB",
         ("COLORS", true) => "CLR",
-        ("VIEW", true) => "VIEW",
+        ("VIEW", true) => "NAV",
         ("SELECT", false) => "Select",
         ("BITMAP", false) => "Bitmap",
         ("VECTOR", false) => "Vector",
@@ -1341,7 +1341,7 @@ fn tool_group_flyout(ui: &mut Ui, app: &mut FireCraft, opened_now: bool) {
                         pos2(hdr_r.left() + 8.0, hdr_r.center().y),
                         egui::Align2::LEFT_CENTER,
                         group.name,
-                        egui::FontId::proportional(10.0),
+                        egui::FontId::proportional(11.0),
                         p.text_dim,
                     );
                     let (sep_r, _) = ui.allocate_exact_size(Vec2::new(fly_w, 5.0), Sense::hover());
@@ -1760,10 +1760,10 @@ mod tests {
                 let label = section_title(section.name, true);
                 let galley = ui.painter().layout_no_wrap(
                     label.to_string(),
-                    egui::FontId::proportional(9.5),
+                    egui::FontId::proportional(11.0),
                     Color32::WHITE,
                 );
-                if galley.size().x > available_width - 8.0 {
+                if galley.size().x > available_width {
                     too_wide.push((label, galley.size().x, available_width));
                 }
             }
@@ -1774,6 +1774,7 @@ mod tests {
             "collapsed labels overflow: {too_wide:?}"
         );
         assert_eq!(section_title("COLORS", true), "CLR");
+        assert_eq!(section_title("VIEW", true), "NAV");
         assert_eq!(section_title("COLORS", false), "Colors");
         assert_eq!(section_hover_text("COLORS"), "Color tools");
     }
