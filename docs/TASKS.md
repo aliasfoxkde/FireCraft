@@ -1,6 +1,18 @@
 # FireCraft Live Task Ledger
 
-All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md).
+All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md). The repository-wide integration and release readiness state is recorded in the [consolidation audit](audits/CONSOLIDATION-AUDIT-2026-12-18.md).
+
+## Consolidation and Production Readiness
+
+The isolated integration branch `consolidation/production-readiness-2026-12-18` is based on `main` at `532a98ef8a815b3a09e8c281ad563633ee84f303`. [Consolidation PR #288](https://github.com/aliasfoxkde/FireCraft/pull/288) contains two-parent integrations of #280 UI/editor convergence, #279 unique nightly skills/governance work, and #281 dock-parity documentation, plus selected #285 extension metadata, site-test improvements from #282, research/architecture plans, and targeted correctness/release fixes. It is open for review and has not been merged to `main`; current-head CI is still required. PR #287 was closed as the superseded draft for the same branch.
+
+- [ ] **CON-01 — Preserve and reconcile all work.** Remote PR/branch inventory and selective integration are in progress; confirm local agent worktree owners/dirty states with their sessions before any cleanup. Keep original source branches and PRs until the consolidated PR reaches `main`.
+- [ ] **CON-02 — Clear integration gates.** The stale nightly AT-10 snapshot was superseded by corrected UI-branch tests; Docker files and immutable action pins were integrated; material UI review findings received targeted fixes; site loader tests were expanded. The original PR #280 inline review queue is fully dispositioned (65/65 threads replied to and resolved). At PR #288 base `a5c28c0f`, hosted fmt, WASM, coverage (80.9% lines / 77.0% functions), Clippy and tests passed; its aggregate gate failed only because `extensions` was missing from the layer registry. Added it at L0 and corrected the active architecture table; the full local `ci-no-fmt` gate then passed. The full gate exposed a standalone-app menu harness launching `xdg-open` and retaining the captured pipes; external URL launch is now suppressed in tests and stdio is detached in production. The standalone app suite passes 648 library tests, 12 CLI, 5 hygiene and 10 MCP tests (one timing test ignored). Exact-source CI must rerun after these changes; strict standalone-app Clippy is waiting for host build admission.
+- [ ] **CON-03 — Complete canonical architecture migration.** Follow [ADR-0137](decisions/0137-canonical-model-migration-order.md) and the [canonical document-model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md). The accepted decision defines order; it does not mean CT-40/41/52 implementation is complete.
+- [ ] **CON-04 — Complete v1 quality evidence.** Close AT-10 and the 99-feature receipt audit; remeasure test coverage and complete accessibility, security, platform, browser, recovery and release provenance checks.
+- [ ] **CON-05 — Freeze and certify a release candidate.** Run all build, test, security, dependency, documentation, packaging and artifact checks against one immutable SHA before tagging or publishing.
+
+Use [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) for architecture implementation details, [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) for feature-parity tasks, and [REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) for quality receipts. Do not mark any item complete without its defined evidence.
 
 ## Active Waves
 
@@ -21,9 +33,19 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [ ] **AT-10** — Execute genuine per-feature functional + visual screenshot audit for all 99 features in `docs/planning/v1-quality-program/`
 
 ## Open GitHub Issues (Tracked)
-- `#31`, `#50`–`#53`, `#59`–`#64`, `#80`, `#95`, `#96`, `#126` (cross-platform packaging/DMG/Flatpak/AVIF/CI throughput).
+A live repository issue search on 2026-12-18 returned no open issues. Older issue numbers in historical plans are not an active queue; recheck before assigning new work.
 
 
-## Proposed Architecture Program (Draft)
-- [ ] **Two-tree editor consolidation and official integrations** — proposed branch plan only; not yet merged or approved for destructive implementation. See [audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md), [plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md), [atomic tasks](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) and [agent handoff](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md).
-- The plan includes mandatory API/SDK/CLI/MCP parity, explicit opt-in local API, remote OAuth/OIDC authorization and contract tests. Current Wave C task AT-10 remains separately open.
+## Approved Architecture Program (Implementation In Progress)
+
+The architectural direction is approved in ADR-0133 through ADR-0137. In particular, `crates/doc` is the persistent document authority; field parity and loss-aware adapters come first, then canonical session/history, then production command dispatch. Approval of the architecture and migration order does **not** authorize deleting the existing shell or format paths, and does **not** mean implementation gates have passed.
+
+- [audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md)
+- [plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md)
+- [ADR-0137](decisions/0137-canonical-model-migration-order.md)
+- [canonical model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md)
+- [atomic CT/INT task ledger](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md)
+- [app source modularization plan](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md)
+- [agent handoff](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md)
+
+The architecture requires one operation contract across GUI, CLI, API, SDK, MCP and WebOS, an explicitly opt-in local API, authorization on each operation and contract tests. Executable extensions remain gated on the canonical production session and command path. AT-10 remains separately open.

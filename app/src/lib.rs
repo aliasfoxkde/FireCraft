@@ -8,6 +8,7 @@ mod canvas;
 mod colors;
 mod commands;
 mod constants;
+mod cursor;
 mod demo;
 mod dialogs;
 mod doc;
@@ -20,7 +21,7 @@ mod harness;
 mod host_client;
 mod icons;
 mod jobs;
-mod layout;
+pub(crate) mod layout;
 mod mcp;
 mod menus;
 mod ocio;
@@ -222,6 +223,61 @@ pub fn run_native() {
                     fc.show_welcome = false;
                     fc.tools_zone = crate::app::ToolsDockMode::Floating;
                 }
+                Some("transform") => {
+                    fc.show_welcome = false;
+                    if !load_demo {
+                        fc.load_demo_showcase();
+                    }
+                    fc.set_tool(crate::app::Tool::Select);
+                    // Select the multi-point flame path so visual captures verify
+                    // contour selection, bounds handles, and the rotation handle.
+                    fc.select_single(Some(2));
+                }
+                Some("subselect") => {
+                    fc.show_welcome = false;
+                    if !load_demo {
+                        fc.load_demo_showcase();
+                    }
+                    fc.set_tool(crate::app::Tool::Subselect);
+                    fc.select_single(Some(2));
+                    fc.selected_path_nodes.push(0);
+                }
+                Some("filters") => {
+                    fc.show_welcome = false;
+                    if fc.doc().page().layers[0].objects.is_empty() {
+                        fc.load_demo_showcase();
+                    }
+                    fc.selected_layer = 0;
+                    fc.layers_tab = 2;
+                    fc.select_single(Some(2));
+                    fc.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
+                        radius: 2.0,
+                        enabled: true,
+                    });
+                    fc.add_live_effect(crate::doc::LiveEffect::DropShadow {
+                        distance: 4.0,
+                        angle_deg: 45.0,
+                        blur: 3.0,
+                        color: eframe::egui::Color32::from_black_alpha(140),
+                        enabled: true,
+                    });
+                    fc.add_live_effect(crate::doc::LiveEffect::ColorAdjust {
+                        brightness: 4.0,
+                        contrast: 8.0,
+                        saturation: 0.0,
+                        enabled: true,
+                    });
+                    fc.selected_effect_idx = Some(0);
+                    fc.bottom_height = if window_size.1 <= 640.0 {
+                        176.0
+                    } else if window_size.1 <= 860.0 {
+                        260.0
+                    } else {
+                        340.0
+                    };
+                }
+                Some("light") => fc.set_theme(theme::ThemeMode::Light),
+                Some("custom") => fc.set_theme(theme::ThemeMode::Custom),
                 Some("file-dialog") => {
                     fc.show_welcome = false;
                     fc.show_file_dialog = true;
@@ -234,7 +290,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }
@@ -259,6 +315,7 @@ thread_local! {
     static WEB_RUNNER: std::cell::RefCell<Option<eframe::WebRunner>> = const { std::cell::RefCell::new(None) };
     static BROWSER_PASTE_QUEUE: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     static BROWSER_FILE_QUEUE: std::cell::RefCell<Vec<(app::FileMode, String, Vec<u8>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static BROWSER_FILE_CANCEL_QUEUE: std::cell::RefCell<Vec<app::FileMode>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -441,6 +498,23 @@ pub(crate) fn queue_browser_file(mode: app::FileMode, name: String, bytes: Vec<u
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn take_browser_files() -> Vec<(app::FileMode, String, Vec<u8>)> {
     BROWSER_FILE_QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
+}
+
+/// Queue a failed or cancelled browser file-picker request for the next UI frame.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn queue_browser_file_cancelled(mode: app::FileMode) {
+    BROWSER_FILE_CANCEL_QUEUE.with(|queue| queue.borrow_mut().push(mode));
+    WEB_EGUI_CONTEXT.with(|ctx| {
+        if let Some(ctx) = ctx.borrow().as_ref() {
+            ctx.request_repaint();
+        }
+    });
+}
+
+/// Drain browser picker cancellations.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn take_browser_file_cancellations() -> Vec<app::FileMode> {
+    BROWSER_FILE_CANCEL_QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
 }
 
 // ---- WebOS host protocol glue (WASM only; desktop has no host) ----
@@ -714,6 +788,7 @@ pub(crate) fn open_browser_file_picker(mode: app::FileMode) -> Result<(), String
     let cancel_input = input.clone();
     let on_cancel = Closure::once_into_js(move |_event: web_sys::Event| {
         cancel_input.remove();
+        queue_browser_file_cancelled(mode);
     });
     input.set_oncancel(Some(on_cancel.unchecked_ref()));
 
@@ -721,11 +796,13 @@ pub(crate) fn open_browser_file_picker(mode: app::FileMode) -> Result<(), String
     let on_change = Closure::once_into_js(move |_event: web_sys::Event| {
         let Some(file) = callback_input.files().and_then(|files| files.get(0)) else {
             callback_input.remove();
+            queue_browser_file_cancelled(mode);
             return;
         };
         let name = file.name();
         let Ok(reader) = web_sys::FileReader::new() else {
             callback_input.remove();
+            queue_browser_file_cancelled(mode);
             return;
         };
         let on_load = Closure::once_into_js(move |event: web_sys::Event| {
@@ -736,19 +813,28 @@ pub(crate) fn open_browser_file_picker(mode: app::FileMode) -> Result<(), String
                 return;
             };
             let Ok(result) = reader.result() else {
+                queue_browser_file_cancelled(mode);
                 return;
             };
             if result.is_null() || result.is_undefined() {
+                queue_browser_file_cancelled(mode);
                 return;
             }
             let bytes = js_sys::Uint8Array::new(&result).to_vec();
             if !bytes.is_empty() {
                 queue_browser_file(mode, name, bytes);
+            } else {
+                queue_browser_file_cancelled(mode);
             }
         });
         reader.set_onload(Some(on_load.unchecked_ref()));
+        let on_error = Closure::once_into_js(move |_event: web_sys::Event| {
+            queue_browser_file_cancelled(mode);
+        });
+        reader.set_onerror(Some(on_error.unchecked_ref()));
         if reader.read_as_array_buffer(&file).is_err() {
             callback_input.remove();
+            queue_browser_file_cancelled(mode);
             return;
         }
         callback_input.remove();

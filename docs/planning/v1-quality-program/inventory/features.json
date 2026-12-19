@@ -5,7 +5,7 @@
       "id": "TOOL-SELECT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNVERIFIED_NEEDS_AUDIT",
+      "status": "IN_PROGRESS",
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SELECT.json",
       "source_ref": "app/src/app.rs::Tool::Select",
       "defects": []
@@ -14,7 +14,7 @@
       "id": "TOOL-SUBSELECT",
       "family": "tools",
       "priority": "P0",
-      "status": "UNVERIFIED_NEEDS_AUDIT",
+      "status": "IN_PROGRESS",
       "source_ref": "app/src/app.rs::Tool::Subselect",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SUBSELECT.json"
@@ -23,7 +23,7 @@
       "id": "TOOL-SCALE",
       "family": "tools",
       "priority": "P0",
-      "status": "UNVERIFIED_NEEDS_AUDIT",
+      "status": "IN_PROGRESS",
       "source_ref": "app/src/app.rs::Tool::Scale",
       "defects": [],
       "receipt": "docs/planning/v1-quality-program/receipts/TOOL-SCALE.json"

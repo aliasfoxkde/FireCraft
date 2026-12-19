@@ -84,6 +84,13 @@ impl FireCraft {
         }
     }
 
+    /// Delete the selected object rows, even when a bitmap marquee is active.
+    /// Used by the Layers context menu's explicit "Delete Object" command.
+    pub fn delete_selected_object(&mut self) {
+        self.bitmap_selection = None;
+        self.delete_selected();
+    }
+
     pub fn delete_selected(&mut self) {
         if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Delete Pixels") {
             self.status = "Deleted selected pixels".to_string();
@@ -139,35 +146,60 @@ impl FireCraft {
     }
 
     pub fn duplicate_selected(&mut self) {
-        let mut indices = self.selected_set.clone();
-        if let Some(s) = self.selected
-            && !indices.contains(&s)
-        {
-            indices.push(s);
-        }
-        if indices.is_empty() {
+        let locations = self.selected_object_locations();
+        let copies: Vec<(usize, Obj)> = locations
+            .iter()
+            .filter_map(|&(layer, index)| {
+                self.doc()
+                    .page()
+                    .layers
+                    .get(layer)
+                    .and_then(|l| l.objects.get(index))
+                    .cloned()
+                    .map(|object| (layer, object))
+            })
+            .collect();
+        if copies.is_empty() {
             return;
         }
+
         self.push_undo("Duplicate");
-        indices.sort_unstable();
-        indices.dedup();
-        let layer = self.selected_layer;
-        let page = self.doc_mut().page_mut();
-        let mut new_set = Vec::new();
-        if layer < page.layers.len() {
-            for &idx in &indices {
-                if idx < page.layers[layer].objects.len() {
-                    let mut copy = page.layers[layer].objects[idx].clone();
-                    copy.translate(Vec2::new(14.0, 14.0));
-                    page.layers[layer].objects.push(copy);
-                    new_set.push(page.layers[layer].objects.len() - 1);
+        let new_locations = {
+            let page = self.doc_mut().page_mut();
+            let mut created = Vec::with_capacity(copies.len());
+            for (layer_index, mut copy) in copies {
+                copy.translate(Vec2::new(14.0, 14.0));
+                if let Some(layer) = page.layers.get_mut(layer_index) {
+                    layer.objects.push(copy);
+                    created.push((layer_index, layer.objects.len() - 1));
                 }
             }
             page.sync_state();
+            created
+        };
+
+        let mut primary_layer = self.selected_layer;
+        if !new_locations
+            .iter()
+            .any(|(layer, _)| *layer == primary_layer)
+            && let Some((layer, _)) = new_locations.first()
+        {
+            primary_layer = *layer;
+            self.selected_layer = primary_layer;
         }
-        self.selected = new_set.last().copied();
-        self.selected_set = new_set;
-        self.status = format!("Duplicated {} object(s)", indices.len());
+        let primary_indices: Vec<usize> = new_locations
+            .iter()
+            .filter_map(|(layer, index)| (*layer == primary_layer).then_some(*index))
+            .collect();
+        self.selected = primary_indices.last().copied();
+        self.selected_set = primary_indices;
+        self.selected_extra_layers = new_locations
+            .into_iter()
+            .filter(|(layer, _)| *layer != primary_layer)
+            .collect();
+        self.selected_path_nodes.clear();
+        self.bitmap_selection = None;
+        self.status = format!("Duplicated {} object(s)", locations.len());
     }
 
     pub fn group_selected(&mut self) {
@@ -1366,6 +1398,57 @@ mod tests {
             undo_count,
             "empty delete is a no-op"
         );
+    }
+
+    #[test]
+    fn additive_layer_selection_keeps_object_identity_and_toggles_extra_rows() {
+        let mut app = app_with_rects(1);
+        app.add_layer();
+        app.doc_mut().page_mut().layers[1].objects.push(rect(80.0));
+        app.selected_layer = 0;
+        app.toggle_select_layer_object(0, 0);
+        app.toggle_select_layer_object(1, 0);
+
+        assert_eq!(app.selected_layer, 0);
+        assert_eq!(app.selected, Some(0));
+        assert_eq!(app.selected_set, vec![0]);
+        assert_eq!(app.selected_extra_layers, vec![(1, 0)]);
+        assert!(app.is_layer_object_selected(1, 0));
+
+        app.toggle_select_layer_object(1, 0);
+        assert!(app.selected_extra_layers.is_empty());
+        assert_eq!(app.selected, Some(0));
+
+        app.toggle_select_layer_object(1, 0);
+        app.toggle_select_layer_object(0, 0);
+        assert_eq!(app.selected_layer, 1);
+        assert_eq!(app.selected, Some(0));
+        assert_eq!(app.selected_set, vec![0]);
+        assert!(app.selected_extra_layers.is_empty());
+        assert_eq!(
+            app.selected_object().and_then(|object| object.bounds()),
+            Some((Vec2::new(80.0, 10.0), Vec2::new(100.0, 30.0)))
+        );
+    }
+
+    #[test]
+    fn duplicate_selected_preserves_multi_layer_selection() {
+        let mut app = app_with_rects(1);
+        app.add_layer();
+        app.doc_mut().page_mut().layers[1].objects.push(rect(80.0));
+        app.selected_layer = 0;
+        app.select_single(Some(0));
+        app.selected_extra_layers = vec![(1, 0)];
+
+        app.duplicate_selected();
+
+        assert_eq!(app.doc().page().layers[0].objects.len(), 2);
+        assert_eq!(app.doc().page().layers[1].objects.len(), 2);
+        assert_eq!(app.selected_layer, 0);
+        assert_eq!(app.selected, Some(1));
+        assert_eq!(app.selected_set, vec![1]);
+        assert_eq!(app.selected_extra_layers, vec![(1, 1)]);
+        assert_eq!(app.status, "Duplicated 2 object(s)");
     }
 
     #[test]

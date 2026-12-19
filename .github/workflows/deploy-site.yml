@@ -1,6 +1,7 @@
+---
 name: Deploy FireCraft marketing review preview
 
-on:
+"on":
   pull_request:
     branches: [main]
     paths:

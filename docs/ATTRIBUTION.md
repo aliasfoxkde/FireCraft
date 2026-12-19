@@ -29,7 +29,21 @@ the same change**, with the license file physically adjacent to the asset.
 | `assets/icons/slice-knife.svg` | Slice tool glyph — **not** from the Lucide set (Lucide has no `slice-knife` icon); an original drawing of a knife over a cut line | FireCraft contributors | original art | Apache-2.0 ([LICENSE](../LICENSE)) |
 | `app/src/panels/` (visual galleries & harmonies) | Design inspiration for visual Auto Shapes preview cards, categorized Common Library component cards, Color Harmonies row, and Optimize indexed palette preview | Med Amine Belbachir | [emberframe](https://github.com/gregstein/emberframe) | MIT ([emberframe LICENSE](https://github.com/gregstein/emberframe/blob/main/LICENSE)) |
 
+## Agent skills
+
+| Path | Title | Author | Source | License |
+|---|---|---|---|---|
+| `.agents/skills/{baseline-ui,component-canvas,create-design-md,extract-taste,fixing-accessibility,fixing-motion-performance,refine-taste}/` | UI design and taste canvas agent skills | Julien Thibeaut | [ibelick/skills](https://github.com/ibelick/skills) at the pinned commit in `skills-lock.json` | MIT ([adjacent license](../.agents/skills/LICENSE-ibelick.txt)) |
+| `taste/firecraft-current/canvas.js` | Interactive taste canvas runtime | Julien Thibeaut | [ibelick/skills](https://github.com/ibelick/skills), `extract-taste/canvas/canvas.js` | MIT ([adjacent license](../.agents/skills/LICENSE-ibelick.txt)); FireCraft compatibility edit documented in [.agents/skills/README.md](../.agents/skills/README.md) |
+| `taste/firecraft-current/annotate.js` | Canvas annotations helper | Neueface | [annotate](https://github.com/Neueface/annotate) | MIT, as stated in the file header |
+
 ## Original assets (made for this repo)
+
+## Rust dependency notices
+
+- `jpeg-encoder` 0.6.1 includes code derived from the Independent JPEG Group.
+  Binary distributions carry the required attribution in the root `NOTICE`
+  file, alongside the project's Apache-2.0 license.
 
 The re-created style set under `assets/styles/` and the five
 re-created Common Library files under `assets/library/` are

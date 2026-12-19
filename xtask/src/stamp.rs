@@ -1,7 +1,7 @@
 //! The release version stamp: one verb that moves every stamp, and one
 //! gate that fails when any of them drifts.
 //!
-//! The stamp lives in six places, and they have to move together:
+//! The stamp lives in seven places, and they have to move together:
 //!
 //! 1. the workspace's `[workspace.package] version` (the source of
 //!    truth for every member that inherits it),
@@ -13,7 +13,10 @@
 //! 5. `Cargo.lock` — the dependency *references* that carry a local
 //!    package's version,
 //! 6. the path dependencies that pin a local crate to a `version`
-//!    requirement.
+//!    requirement, including the standalone `app/` and `fuzz/`
+//!    workspaces;
+//! 7. the standalone app and fuzz lockfiles (the fuzz driver itself
+//!    remains at its intentionally unpublished `0.0.0` version).
 //!
 //! Moving one without the others is how the published source archive
 //! became unbuildable. The manifests said `0.2.6` while the lock
@@ -335,6 +338,141 @@ fn rewrite_path_requirements(
     Ok(out)
 }
 
+/// The app and fuzz manifests are intentionally excluded from the root workspace,
+/// but their path dependencies and standalone lockfiles still carry release stamps.
+fn standalone_members(root: &Path) -> Result<Vec<Member>, String> {
+    let mut found = Vec::new();
+    for relative in ["app/Cargo.toml", "fuzz/Cargo.toml"] {
+        let manifest = root.join(relative);
+        if !manifest.is_file() {
+            return Err(format!("{} is missing", manifest.display()));
+        }
+        let body = read(&manifest)?;
+        let name = section_value(&body, "package", "name")?
+            .ok_or_else(|| format!("{} has no [package] name", manifest.display()))?;
+        found.push(Member {
+            dir: manifest
+                .parent()
+                .map_or_else(|| root.to_path_buf(), Path::to_path_buf),
+            name,
+            manifest,
+        });
+    }
+    Ok(found)
+}
+
+/// Local package names used when rewriting a standalone lockfile.
+/// The fuzz driver remains version 0.0.0; only the shared workspace
+/// crates in its lockfile follow the release stamp.
+fn standalone_lock_packages(member: &Member, shared: &[String]) -> Vec<String> {
+    let mut local = shared.to_vec();
+    if member.name != "firecraft-fuzz" {
+        local.push(member.name.clone());
+    }
+    local
+}
+
+/// Update manifests and lockfiles for the app and fuzz standalone workspaces.
+fn set_standalone_stamps(
+    standalone: &[Member],
+    shared: &[String],
+    local_map: &BTreeMap<String, PathBuf>,
+    version: &str,
+) -> Result<(), String> {
+    for member in standalone {
+        let body = read(&member.manifest)?;
+        let mut updated = body.clone();
+        // The app is a shipped package and inherits the release version.
+        // Fuzz is an unpublished driver with its own stable 0.0.0 version.
+        if member.name == "firecraft" {
+            updated = replace_section_value(&updated, "package", "version", version)?;
+        }
+        let resolve = |path: &str| local_target(&member.dir, path, local_map);
+        updated = rewrite_path_requirements(&updated, &resolve, version)?;
+        if updated != body {
+            write(&member.manifest, &updated)?;
+        }
+
+        let lock_path = member.dir.join("Cargo.lock");
+        let lock_body = read(&lock_path)?;
+        let local = standalone_lock_packages(member, shared);
+        let updated_lock = rewrite_lock(&lock_body, &local, version)?;
+        if updated_lock != lock_body {
+            write(&lock_path, &updated_lock)?;
+        }
+    }
+    Ok(())
+}
+
+/// Verify a standalone lockfile's local package versions, qualified
+/// references, and every local path dependency declared by its manifest.
+fn verify_standalone_stamps(
+    member: &Member,
+    shared: &[String],
+    local_map: &BTreeMap<String, PathBuf>,
+    workspace: &str,
+    drifts: &mut Vec<String>,
+) -> Result<(), String> {
+    let body = read(&member.manifest)?;
+    if member.name == "firecraft" {
+        match member_version(&member.manifest)? {
+            Some(version) if version != workspace => drifts.push(format!(
+                "{}: version {version} != workspace {workspace}",
+                member.manifest.display()
+            )),
+            None => drifts.push(format!("{}: no package version", member.manifest.display())),
+            Some(_) => {}
+        }
+    }
+
+    let mut required = Vec::new();
+    for requirement in path_requirements(&body) {
+        if let Some(name) = local_target(&member.dir, &requirement.path, local_map) {
+            if requirement.version != workspace {
+                drifts.push(format!(
+                    "{}:{}: requirement {} != workspace {workspace}",
+                    member.manifest.display(),
+                    requirement.line + 1,
+                    requirement.version
+                ));
+            }
+            required.push(name);
+        }
+    }
+
+    let lock_path = member.dir.join("Cargo.lock");
+    let lock_text = read(&lock_path)?;
+    let local = standalone_lock_packages(member, shared);
+    let locked = locked_versions(&lock_text, &local);
+    for (name, version) in &locked {
+        if version != workspace {
+            drifts.push(format!(
+                "{}: {name} {version} != workspace {workspace}",
+                lock_path.display()
+            ));
+        }
+    }
+    for name in required {
+        if !locked.contains_key(&name) {
+            drifts.push(format!(
+                "{}: local dependency {name} has no lock entry",
+                lock_path.display()
+            ));
+        }
+    }
+    if member.name == "firecraft" && !locked.contains_key(&member.name) {
+        drifts.push(format!(
+            "{}: app package {} has no lock entry",
+            lock_path.display(),
+            member.name
+        ));
+    }
+    for drift in lock_reference_drifts(&lock_text) {
+        drifts.push(format!("{}: {drift}", lock_path.display()));
+    }
+    Ok(())
+}
+
 /// Replaces the value of a quoted key on one line.
 fn replace_quoted(line: &str, key: &str, value: &str) -> Option<String> {
     let prefix = format!("{key} = \"");
@@ -357,6 +495,7 @@ pub fn set(version: &str) -> Result<(), String> {
     let root = workspace_root();
     let root_manifest = root.join("Cargo.toml");
     let members = members(&root)?;
+    let standalone = standalone_members(&root)?;
     let local: Vec<String> = members.iter().map(|m| m.name.clone()).collect();
     let local_map: BTreeMap<String, PathBuf> = members
         .iter()
@@ -400,8 +539,10 @@ pub fn set(version: &str) -> Result<(), String> {
     let updated = rewrite_lock(&body, &local, version)?;
     write(&lock, &updated)?;
 
+    set_standalone_stamps(&standalone, &local, &local_map, version)?;
+
     eprintln!(
-        "[xtask] stamp: {version} -> workspace, {} member manifests, {DEB_CONTROL}, Cargo.lock",
+        "[xtask] stamp: {version} -> workspace, {} member manifests, app/fuzz manifests and locks, {DEB_CONTROL}, Cargo.lock",
         members.len()
     );
     Ok(())
@@ -416,6 +557,7 @@ pub fn set(version: &str) -> Result<(), String> {
 pub fn verify() -> Result<(), String> {
     let root = workspace_root();
     let members = members(&root)?;
+    let standalone = standalone_members(&root)?;
     let workspace = workspace_version(&root)?;
     let mut drifts: Vec<String> = Vec::new();
     let local_map: BTreeMap<String, PathBuf> = members
@@ -486,6 +628,10 @@ pub fn verify() -> Result<(), String> {
     let lock_text = read(&root.join("Cargo.lock"))?;
     drifts.extend(lock_reference_drifts(&lock_text));
 
+    for member in &standalone {
+        verify_standalone_stamps(member, &local, &local_map, &workspace, &mut drifts)?;
+    }
+
     if !drifts.is_empty() {
         return Err(format!(
             "version stamps drifted from the workspace version {workspace}:\n  {}",
@@ -517,11 +663,14 @@ pub fn toolchain() -> Result<(), String> {
         let file = path.display().to_string();
         drifts.extend(pin_drifts(&file, &workflow_toolchain_pins(&body), &channel));
     }
-    for path in suffixed(&root.join("infrastructure/docker"), &[".Dockerfile"])? {
-        let body = read(&path)?;
-        let file = path.display().to_string();
-        drifts.extend(pin_drifts(&file, &dockerfile_rust_pins(&body), &channel));
-    }
+    // The repository's Rust CI image moved from `infrastructure/docker`
+    // to `ci/`; the similarly named `firecraft-ci.Dockerfile` is a
+    // separate application image with its own toolchain. Check the
+    // source image this gate actually documents and builds.
+    let ci_image = root.join("ci/ci-rust.Dockerfile");
+    let body = read(&ci_image)?;
+    let file = ci_image.display().to_string();
+    drifts.extend(pin_drifts(&file, &dockerfile_rust_pins(&body), &channel));
 
     if !drifts.is_empty() {
         return Err(format!(
@@ -574,7 +723,7 @@ fn workflow_toolchain_pins(text: &str) -> Vec<(usize, String)> {
 /// line each is written on (1-based).
 ///
 /// The CI image is the third place the compiler is pinned
-/// (`infrastructure/docker/ci-rust.Dockerfile`): the version is the
+/// (`ci/ci-rust.Dockerfile`): the version is the
 /// first token of the tag, so `FROM rust:1.99.1-slim-bookworm AS
 /// fetch` names the same compiler as the bare stage.
 fn dockerfile_rust_pins(text: &str) -> Vec<(usize, String)> {
@@ -945,9 +1094,10 @@ fn rewrite_reference(
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::{
-        check_version, dockerfile_rust_pins, field, lock_reference_drifts, path_requirements,
-        pin_drifts, pinned_channel, replace_field, replace_quoted, rewrite_lock,
-        rewrite_path_requirements, section_value, workflow_toolchain_pins,
+        Member, check_version, dockerfile_rust_pins, field, lock_reference_drifts,
+        path_requirements, pin_drifts, pinned_channel, replace_field, replace_quoted, rewrite_lock,
+        rewrite_path_requirements, section_value, standalone_lock_packages,
+        workflow_toolchain_pins,
     };
 
     const MANIFEST: &str = "\
@@ -1004,6 +1154,35 @@ source = \"registry+https://github.com/rust-lang/crates.io-index\"
             rewrite_lock(lock, &["engine".to_owned()], "0.2.6").expect("rewrite the lock");
         assert!(updated.contains("name = \"engine\"\nversion = \"0.2.6\""));
         assert!(updated.contains("name = \"serde\"\nversion = \"1.0.0\""));
+    }
+
+    #[test]
+    fn standalone_app_lock_includes_the_app_and_shared_workspace_crates() {
+        let app = Member {
+            name: "firecraft".to_owned(),
+            manifest: std::path::PathBuf::from("app/Cargo.toml"),
+            dir: std::path::PathBuf::from("app"),
+        };
+        let local = standalone_lock_packages(&app, &["doc".to_owned(), "engine".to_owned()]);
+        assert_eq!(
+            local,
+            vec![
+                "doc".to_owned(),
+                "engine".to_owned(),
+                "firecraft".to_owned()
+            ]
+        );
+    }
+
+    #[test]
+    fn standalone_fuzz_lock_stamps_shared_crates_without_releasing_the_driver() {
+        let fuzz = Member {
+            name: "firecraft-fuzz".to_owned(),
+            manifest: std::path::PathBuf::from("fuzz/Cargo.toml"),
+            dir: std::path::PathBuf::from("fuzz"),
+        };
+        let local = standalone_lock_packages(&fuzz, &["doc".to_owned(), "engine".to_owned()]);
+        assert_eq!(local, vec!["doc".to_owned(), "engine".to_owned()]);
     }
 
     #[test]

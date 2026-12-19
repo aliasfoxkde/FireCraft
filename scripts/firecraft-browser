@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+browser_data="${XDG_DATA_HOME:-$HOME/.local/share}/firecraft-browser"
+agent_browser="${browser_data}/agent-browser/node_modules/.bin/agent-browser"
+engine="${FIRECRAFT_BROWSER_ENGINE:-firefox}"
+
+if [[ ! -x "$agent_browser" ]]; then
+  echo "Browser tooling is not installed. Run scripts/install-firecraft-browser.sh." >&2
+  exit 1
+fi
+
+args=(--engine "$engine")
+if [[ "$engine" == "firefox" ]]; then
+  browser_cache="${XDG_CACHE_HOME:-$HOME/.cache}/firecraft-browser"
+  firefox_bin="${FIRECRAFT_FIREFOX_BIN:-$browser_cache/firefox-1572/firefox/firefox}"
+  if [[ ! -x "$firefox_bin" ]]; then
+    echo "Firefox executable not found: $firefox_bin" >&2
+    exit 1
+  fi
+  args+=(--executable-path "$firefox_bin")
+elif [[ "$engine" == "lightpanda" ]]; then
+  lightpanda_bin="${FIRECRAFT_LIGHTPANDA_BIN:-$(command -v lightpanda || true)}"
+  if [[ ! -x "$lightpanda_bin" ]]; then
+    echo "Lightpanda executable not found; set FIRECRAFT_LIGHTPANDA_BIN." >&2
+    exit 1
+  fi
+  args+=(--executable-path "$lightpanda_bin")
+fi
+
+if [[ "${1:-}" == "capture" ]]; then
+  shift
+  if [[ "$engine" != "firefox" ]]; then
+    echo "Visual capture requires the Firefox rendering engine on this host." >&2
+    exit 2
+  fi
+  if [[ $# -lt 2 || $# -gt 4 ]]; then
+    echo "Usage: firecraft-browser capture <url> <output.png> [width] [height]" >&2
+    exit 2
+  fi
+  url="$1"
+  output="$2"
+  # agent-browser treats some leading-dot paths as selectors unless they are
+  # explicitly relative. Normalize hidden relative capture paths before use.
+  if [[ "$output" == .* && "$output" != ./* && "$output" != ../* ]]; then
+    output="./$output"
+  fi
+  width="${3:-1280}"
+  height="${4:-900}"
+  if [[ ! "$width" =~ ^[1-9][0-9]{0,4}$ || ! "$height" =~ ^[1-9][0-9]{0,4}$ ]]; then
+    echo "Viewport width and height must be positive integers." >&2
+    exit 2
+  fi
+  session="firecraft-capture-${BASHPID}-${RANDOM}"
+  mkdir -p "$(dirname -- "$output")"
+  close_session() {
+    timeout --signal=TERM --kill-after=1s 3s \
+      "$agent_browser" "${args[@]}" --session "$session" close >/dev/null 2>&1 || true
+  }
+  trap close_session EXIT
+  run_capture_command() {
+    timeout --signal=TERM --kill-after=2s 60s \
+      "$agent_browser" "${args[@]}" --session "$session" "$@"
+  }
+  run_capture_command open "$url"
+  run_capture_command set viewport "$width" "$height"
+  run_capture_command wait --load domcontentloaded
+  run_capture_command screenshot "$output"
+  exit 0
+fi
+
+exec "$agent_browser" "${args[@]}" "$@"

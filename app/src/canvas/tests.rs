@@ -58,6 +58,7 @@ fn render_bitmap_ids(app: &mut FireCraft) -> Vec<(Rect, egui::TextureId)> {
                 1.0,
                 (0, index),
                 false,
+                false,
             );
         }
     });
@@ -100,6 +101,7 @@ fn rendered_path_fill_mesh(object: Obj) -> egui::Mesh {
             1.0,
             1.0,
             (0, 0),
+            false,
             false,
         );
     });
@@ -190,6 +192,54 @@ fn coordinate_conversion_and_resize_handle_order_are_stable() {
 }
 
 #[test]
+fn pointer_selection_renders_transform_handles_for_polygon_bounds() {
+    let polygon = Obj::new(
+        Shape::Polygon {
+            center: Vec2::new(60.0, 50.0),
+            radius: 30.0,
+            sides: 5,
+            star_inner: 1.0,
+            angle_rad: 0.0,
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+    let mut app = app_with_objects(vec![polygon.clone()]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Select);
+    let (lo, hi) = polygon.bounds().expect("polygon bounds");
+    let selection = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
+    let rotate = rotate_handle_pos(selection, 1.0);
+    let ctx = app.ctx.clone();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        draw_obj(
+            ui.painter(),
+            &mut app,
+            &polygon,
+            Vec2::ZERO,
+            1.0,
+            1.0,
+            (0, 0),
+            false,
+            true,
+        );
+    });
+    let visible_rotate_handle = output.shapes.iter().any(|clipped| {
+        matches!(
+            &clipped.shape,
+            egui::Shape::Circle(circle)
+                if (circle.center - rotate).length() < 0.01 && circle.radius >= 5.0
+        )
+    });
+    output.textures_delta.clear();
+
+    assert!(
+        visible_rotate_handle,
+        "Pointer selection must display the rotation handle at the hit-test location"
+    );
+}
+
+#[test]
 fn auto_shape_handles_are_specific_to_rectangles_and_polygons() {
     let rectangle = rect(10.0, 20.0, 110.0, 80.0);
     let (kind, point) = auto_handle_for(&rectangle).unwrap();
@@ -250,6 +300,7 @@ fn selected_star_uses_a_seamless_fill_mesh_without_transform_box_in_shape_tool()
             1.0,
             (0, 0),
             false,
+            false,
         );
     });
     assert!(
@@ -287,6 +338,7 @@ fn gradient_fill_mesh_uses_its_editable_axis_endpoints() {
             1.0,
             1.0,
             (0, 0),
+            false,
             false,
         );
     });
@@ -1008,6 +1060,40 @@ fn subselect_marquee_selects_path_anchor_points_without_clearing_path() {
 }
 
 #[test]
+fn subselect_switches_to_the_path_under_the_pointer_and_highlights_its_anchor() {
+    let path = |offset: f32| {
+        Obj::new(
+            Shape::Path {
+                points: vec![
+                    Vec2::new(20.0 + offset, 20.0),
+                    Vec2::new(80.0 + offset, 20.0),
+                    Vec2::new(80.0 + offset, 80.0),
+                    Vec2::new(20.0 + offset, 80.0),
+                ],
+                closed: true,
+                handles: vec![],
+            },
+            Some(Color32::WHITE),
+            None,
+        )
+    };
+    let mut app = app_with_objects(vec![path(0.0), path(90.0)]);
+    app.select_single(Some(0));
+    app.set_tool(Tool::Subselect);
+
+    app.on_pointer_down(
+        Vec2::new(110.0, 20.0),
+        Vec2::new(110.0, 20.0),
+        false,
+        false,
+        false,
+    );
+
+    assert_eq!(app.selected, Some(1));
+    assert_eq!(app.selected_path_nodes, vec![0]);
+}
+
+#[test]
 fn pointer_selection_draws_contour_hugging_outline_for_rotated_path() {
     let quad = Obj::new(
         Shape::Path {
@@ -1037,6 +1123,7 @@ fn pointer_selection_draws_contour_hugging_outline_for_rotated_path() {
             1.0,
             (0, 0),
             false,
+            true,
         );
     });
     output.textures_delta.clear();

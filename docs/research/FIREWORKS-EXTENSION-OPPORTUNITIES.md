@@ -1,0 +1,47 @@
+# Fireworks extension patterns and FireCraft opportunities
+
+Research snapshot: 2026-12-18. This is input to a later extension roadmap, not approval to add new baseline workspace surface. FireCraft's own extension architecture and trust model must govern implementation.
+
+## What the Fireworks ecosystem demonstrates
+
+- [John Dunning's Fireworks extension request and catalog](https://www.johndunning.com/fireworks/requests/) links user-inspired commands such as Export Selection, Linked Images, Select Next Element, QuickFire, Resize Selected Objects, Select Points, Smart Resize, Paste In Place, Generate Web Assets, and a Fireworks Console. This is a useful historical backlog of batch work, navigation, selection, scripting and asset export requests.
+- [Aaron Beall's Fireworks extensions](https://fireworks.abeall.com/extensions/commands/) shows repeatable panel patterns for path editing, layer utilities, page/state export, SVG export, batch tile/arrange operations, selection profiling, DOM inspection, and hierarchy-aware object selection. The Path/Points extensions explicitly cover multi-path point commands and transform operations.
+- The maintained-looking catalog is historical: it reports its last update in 2011. Its listed utilities include select similar objects, tile selected objects without overlap, isolate/lock unselected objects, inspect selection properties, manipulate selected path points, export selected elements/pages/states, export styles as CSS, and export SVG. Treat this as precedent, not evidence that its binaries or licenses are safe/current.
+- [Bomber Studios' Orange Commands](https://github.com/bomberstudios/fireworks) adds repetition/duplication, safe flattening, multi-page export, batch format settings, guides, grids, and CSS sprite export. This supports quick, batchable production workflows as an extension surface.
+- Adobe's archived [Fireworks extension documentation](https://www.adobe.com/support/documentation/archived_content/en/fireworks/cs3/fireworks_cs3_help.pdf#page=347) describes extensions as commands, panels, libraries, filters, patterns, textures and Auto Shapes, managed through an extension manager. This supports a central catalog and discoverable optional features as a familiar workflow concept.
+- Adobe's [CS6 Extension Manager guide](https://helpx.adobe.com/pdf/cs6/extension_manager_reference.pdf) documents listing descriptions, enabling/disabling, extension sets, and updates. It warns that extensions can modify configuration files and recommends managed installs; the guide describes signed packages and notes MXP is deprecated. FireCraft should not inherit its legacy package trust assumptions: bundled optional capabilities can remain local and off by default, while third-party packages need signature/provenance checks, explicit permissions, rollback, and isolation before marketplace distribution.
+- Current [Adobe Fireworks community posts](https://community.adobe.com/fireworks-633) include repeated access and file-compatibility questions. A 2021 discussion asks to preserve Fireworks layers through PSD interoperability; a 2024 request describes the loss of a single-app workflow and the cost of reproducing it across several applications; a Jan 2026 workflow description values fast launch, automatic canvas sizing to clipboard, paste/edit, and quick copy into email or sharing tools ([2021 file/layer thread](https://community.adobe.com/questions-635/open-fw-png-in-photoshop-686297), [2024 request](https://community.adobe.com/feature-requests-603/bring-back-fireworks-or-actually-make-a-program-have-the-same-functions-or-at-least-help-with-it-1218607), [2026 workflow thread](https://community.adobe.com/questions-635/we-need-a-suitable-replacement-or-updated-license-for-fireworks-1615602)). These are a few self-selected posts, not a representative poll or validated demand ranking; use them as interview prompts.
+
+Follow-up source review adds concrete examples: the [Fireworks Guru Path panel](https://fireworks.abeall.com/extensions/) covers multi-path operations, point editing and point selection; John Dunning's [request history](https://www.johndunning.com/fireworks/requests/) includes export-selection, grids, text variables, copy-merged, dynamic symbols and document commands. An Adobe Community thread asks for [WebP/SVG support](https://community.adobe.com/questions-635/support-the-webp-svg-and-other-new-vectorel-extensions-686302), while another reports [CS6 panels disabled after a signature expiry](https://community.adobe.com/questions-635/fireworks-cs6-disabled-panels-signed-cert-expired-686150). These are isolated historic examples, not ranked demand; the panel report is a compatibility/reliability warning, and catalog entries do not establish that binaries remain maintained or safe.
+
+Adobe's [Extension Manager documentation](https://www.adobe.com/exchange/help/about_exchange.html) describes installing and tracking MXP/ZXP packages for products including Fireworks. FireCraft can adopt the discover/inspect/enable/update/disable lifecycle while using its own package and security model. Keep bundled first-party modules disabled by default as requested; any third-party catalog requires explicit signing, provenance, capability, permission, compatibility, rollback and isolation rules before code execution.
+
+## Candidate bundled extensions
+
+These remain optional and disabled by default, as requested. Every listing should share a short purpose statement, compatibility/platform details, permissions or data handling, a screenshot/example set, version, enable/disable action and reset path.
+
+| Extension | User value | Initial scope to validate |
+|---|---|---|
+| Intelligence | BYOK AI with advanced assistance | Local key storage, provider selection, explicit data-transfer controls |
+| Terminal | DOM, JavaScript and full CLI access | Capability-gated commands, visible output, confirmation for file/system actions |
+| Debugging | Troubleshooting and verbose change tracking | Redacted logs, filters, exportable diagnostics, session-scoped verbosity |
+| Notebook | Jupyter-style automation | Reproducible document commands, run history, safe cancellation |
+| Rich Text Editor | Markdown and formatted notes | Start as a document editor workflow; define how FireCraft opens linked images for visual edits |
+| Sculta integration | Agent-friendly headless 3D generation | Exchange preview images, sprite sheets and depth/heat maps through documented file/CLI/MCP contracts |
+| Blender Connect | Two-way 3D asset workflow | Define synchronization direction, ownership, conflict handling and supported map/sprite formats |
+
+Sculta's [project repository](https://github.com/devutilities/sculta-3d) describes a compact pure-Rust headless modeling engine with native, WASM and MCP surfaces. Treat its size and performance claims as upstream claims to recheck before integration. Blender Connect is a proposed FireCraft capability; the reviewed sources did not identify an existing Fireworks extension that implements this exact workflow.
+
+## Product opportunities grounded in historical extensions
+
+Prioritize actions that can be invoked on multiple objects and provide immediate visual feedback: batch resize, non-overlapping tile/arrange, selection profiles, select-next, select-points, quick export of a selection, and paste-in-place. Better layer navigation, hierarchy inspection and selected-object highlighting are also supported by existing Fireworks extension patterns. These can live in optional panels or commands without adding permanent baseline chrome.
+
+The user-reported transform-cursor and path-point-selection defects are current FireCraft implementation work, not marketplace features. They are tracked separately in [the design refactor follow-up ledger](../tasks/DESIGN-REFACTOR-FOLLOWUPS.md).
+
+## Evidence limits
+
+Historical extension catalogs show what was built, not current usage or license compatibility. User-request pages contain suggestions, not validated feature votes. Review each extension's source, license, security implications and present-day workflow before adopting code or claiming compatibility. No third-party code or assets were copied during this research.
+
+## Follow-up validation
+
+Before selecting marketplace scope, interview a small cross-section of current FireCraft users and ask them to rank: (1) clipboard capture/edit/share speed, (2) editable Fireworks import/export, (3) transform and layer selection, (4) batch export/arrange, and (5) automation/integrations. Record role, sample project, frequency, workaround and acceptable permission boundary for each. Do not promote forum post counts into roadmap priority. The first catalog release should only package the already bundled capabilities with a consistent manifest, screenshots, compatibility and permissions; remote community uploads follow after signing, review, sandboxing, update and rollback gates exist.

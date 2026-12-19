@@ -6,11 +6,10 @@ license.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 description = "Deterministic CPU image kernels for FireCraft: point ops, convolutions, seeded noise."
 
 [dependencies]
-color = { path = "../color" }
+color = { version = "0.4.5", path = "../color" }
 
 [lints]
 workspace = true

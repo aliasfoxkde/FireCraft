@@ -1290,7 +1290,7 @@ dependencies = [
  "raster",
  "serde",
  "serde_json",
- "ttf-parser",
+ "skrifa 0.50.0",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

@@ -3,9 +3,28 @@
   "family": "tools",
   "priority": "P0",
   "source_ref": "app/src/app.rs::Tool::Select",
-  "source_sha": "5bee80e6aae186b8626c95d45400b438ffc69ed9",
-  "reviewer": "Antigravity",
-  "artifacts": [],
+  "source_sha": "4d05d524e6dd250fde1dba5fba6eca925e45249f",
+  "reviewer": "Codex \u2014 evidence capture; feature review remains open",
+  "artifacts": [
+    {
+      "kind": "functional",
+      "path": "docs/planning/v1-quality-program/evidence/select-tool-2026-12-19/select-functional.log",
+      "source_sha": "4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "sha256": "af9cce9c99a30048b0a56d578b91bdb6c8d71fb426b60bb285546762832850e1",
+      "command": "/home/mkinney/.local/bin/host-build-lease --wait-seconds 300 cargo test --offline --manifest-path app/Cargo.toml --lib harness::tests::at10::at10_marquee_selects_objects_through_the_ui -- --exact",
+      "environment": "Linux x86_64, rustc 1.99.1, app v0.4.5, exact source commit 4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "exit_code": 0
+    },
+    {
+      "kind": "visual",
+      "path": "docs/planning/v1-quality-program/evidence/select-tool-2026-12-19/linux-native-select-tool.png",
+      "source_sha": "4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "sha256": "e6e35bbd68f22b268f98988190ea1cc0f746d744e8cfcbfcbcea6c88eaad9079",
+      "command": "timeout 90s xvfb-run -a env WGPU_BACKEND=gl LIBGL_ALWAYS_SOFTWARE=1 app/target/debug/firecraft --screenshot docs/planning/v1-quality-program/evidence/select-tool-2026-12-19/linux-native-select-tool.png --size 1280x800 --new --state transform",
+      "environment": "Linux 6.12.107+deb13-amd64 x86_64, rustc 1.99.1, Xvfb, software GL, 1280x800, app v0.4.5 built at 4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "exit_code": null
+    }
+  ],
   "scores": {
     "functionality": null,
     "interaction": null,
@@ -14,6 +33,6 @@
     "robustness": null,
     "evidence": null
   },
-  "status": "UNVERIFIED_NEEDS_AUDIT",
-  "invalidation_reason": "Prior 9.2 scores were rubber-stamped from a single hero screenshot without per-feature verification; see docs/AUDIT-AND-ATOMIC-TASKS.md"
+  "status": "IN_PROGRESS",
+  "invalidation_reason": "Partial Linux native evidence only. This selection and marquee slice does not audit all selection tools, modifiers, transforms, object types, Windows/macOS/mobile input, keyboard behavior, contrast or independent full-feature quality."
 }

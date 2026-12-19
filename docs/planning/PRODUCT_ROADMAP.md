@@ -104,7 +104,7 @@ capability is included in the current product claims.
 **Goal:** make common actions easy to discover and the editor comfortable for daily use.
 
 1. Publish in-app Help screens for keybindings, tools, supported formats, panels, accessibility, tutorials, troubleshooting, and release notes.
-2. Expand command search across commands, tools, panels, pages, layers, states, styles, recent documents, and help topics. Add aliases, fuzzy matching, keyboard navigation, category filters, and usage ranking before considering semantic/AI search.
+2. Expand command search across commands, tools, panels, pages, layers, states, styles, recent documents, and help topics. Results should explain where an action lives and open or reveal the relevant UI when possible. Add aliases, fuzzy matching, keyboard navigation, category filters, and usage ranking before considering semantic/AI search.
 3. Benchmark search latency and result quality on a realistically large command/resource catalogue; semantic retrieval must remain optional, explainable, and privacy-preserving.
 4. Improve consistent typography, icon sizing, control spacing, focus/hover/disabled states, high-DPI scaling, and reduced-motion behavior. Keep a design token inventory and visual regression captures.
 5. Validate menu items against the Fireworks CS6 parity reference; label unsupported actions and remove inert affordances rather than leaving controls that appear functional.

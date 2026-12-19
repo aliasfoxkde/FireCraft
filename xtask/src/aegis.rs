@@ -67,8 +67,8 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          (0..141663582), the run of SVG path control coordinates in the brand \
          mark's bezier paths and in the brand study illustration's control \
          points, and the GitHub release, asset, run and check identifiers \
-         quoted in the release receipts; this repository holds no tax \
-         identifiers.",
+         quoted in the release receipts, and the CSS color `#161922` next to \
+         its `100%` gradient stop; this repository holds no tax identifiers.",
     ),
     (
         "bank-routing-number",
@@ -125,8 +125,9 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          name, in the personal-data rule's name, in decision 0074's \
          table of adjudicated classes, and in the rule identifiers \
          quoted by the Aegis adjudication tickets and the release \
-         execution board; the abbreviation is a rule identifier, not a \
-         reference to anyone's data.",
+         execution board and the taste-measure script's consent-banner \
+         detector; the abbreviation is a rule identifier, not a reference \
+         to anyone's data.",
     ),
     (
         "gdpr-personal-data",
@@ -149,15 +150,23 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          build cache, not a query.",
     ),
     (
+        "insecure-random",
+        "The vendored annotation library uses Math.random only for local \
+         UI comment identifiers. These IDs are not credentials, session \
+         tokens, authorization values or security boundaries; collision \
+         risk is limited to comment identity in the local review canvas.",
+    ),
+    (
         "international-phone",
         "Matches the build metadata of a Cargo.lock version string \
          (0.6.0+11769913).",
     ),
     (
         "path-traversal",
-        "The rule's regex is JavaScript-shaped (open / fs. / readFile, \
-         then user / input / query) and fires on English prose; this \
-         repository has no server-side file read.",
+        "The vendored annotation library builds and resolves CSS selectors \
+         against the browser DOM; these selectors never reach filesystem \
+         APIs. The taste session server only serves canonical files whose \
+         resolved paths remain inside its selected taste root.",
     ),
     (
         "security-hardening-path-traversal",
@@ -178,9 +187,9 @@ const CLASS_NOTES: &[(&str, &str)] = &[
     ),
     (
         "phone-number",
-        "Matches any 10-digit run: u32::MAX, the i32::MAX wrap constant \
-         the retouch filter documents (2147484160), CRC and chunk values, \
-         observed PNG value ranges.",
+        "Matches the accessibility overlay's maximum z-index \
+         (2147483600) and the taste canvas's intentional fake phone \
+         number in its form fixture (0123456789); neither is contact data.",
     ),
     (
         "ssrf",
@@ -199,9 +208,18 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          local preview URL in the site deployment guide, the loopback \
          fixture server the Aegis installer's self-test binds to serve \
          its tarball, the loopback origins of the WebOS host \
-         integration test (web/test.spec.ts), and the loopback bind \
-         adjudication tickets; the workspace has no HTTP client \
-         dependency.",
+         integration test (web/test.spec.ts), and the taste session's \
+         fixed loopback health probes, allowed same-origin hosts, printed \
+         preview URL, and loopback-only bind. No destination is supplied \
+         by a user and no request is proxied to another host.",
+    ),
+    (
+        "stored-xss",
+        "The vendored annotation library escapes dynamic text and attribute \
+         values before composing comment markup; its other matches are \
+         constant icon markup. The taste canvas and session helper write \
+         fixed SVG/HTML templates; user-provided notes and replies use \
+         textContent, not HTML insertion.",
     ),
     (
         "sql-query",
@@ -249,7 +267,10 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          counts, not postal data). The v1 MVP roadmap's RPC-emulation row names the legacy \
          Fireworks RPC TCP port — a protocol number, not postal data. \
          The seconds-per-day constant in the CI cache-refresh self-test's \
-         timestamp arithmetic is a duration, not postal data. \
+         timestamp arithmetic is a duration, not postal data. The taste \
+         capture and canvas tools use 20000 as a scroll/canvas bound, 8000 \
+         as an object width limit, and 20000 as an object height limit; \
+         these are UI geometry bounds, not postal data. \
          The Windows OS build, SDK and Visual Studio version numbers \
          quoted by the Windows arm64 assessment and by the decision and \
          ticket that record the Aegis scan defect (19041, 22621, 26100, \
@@ -399,6 +420,14 @@ pub fn report() -> Result<(), String> {
 }
 
 /// Scans the workspace and returns the findings.
+///
+/// Findings in gitignored files are dropped: the gate audits the
+/// repository, not local scratch files (`.claude/`, `temp/`, build
+/// logs) that never reach it and were never adjudicated. Findings in
+/// the baseline file itself are dropped too: its rows and comments
+/// quote the very literals the rules match (rule names like
+/// `ssrf-localhost`, adjudication prose), so scanning it would make
+/// every bless grow the file and never reach a fixed point.
 fn scan() -> Result<Vec<Finding>, String> {
     let root = util::workspace_root();
     let (stdout, stderr) = util::capture_in(
@@ -412,7 +441,102 @@ fn scan() -> Result<Vec<Finding>, String> {
             stderr.trim()
         ));
     }
-    parse_scan(&stdout)
+    let findings = parse_scan(&stdout)?;
+    Ok(drop_baseline_findings(drop_gitignored(findings, &root)))
+}
+
+/// Drops findings recorded against the baseline file itself.
+///
+/// The scanner reports paths relative to the scan root with a `./`
+/// prefix, so both spellings are accepted.
+fn drop_baseline_findings(findings: Vec<Finding>) -> Vec<Finding> {
+    let baseline = normalize_path(BASELINE);
+    findings
+        .into_iter()
+        .filter(|finding| finding.file != baseline && finding.file != format!("./{baseline}"))
+        .collect()
+}
+
+/// Removes findings whose file git ignores.
+///
+/// One `git check-ignore --stdin` call decides every distinct file in
+/// the finding set; the ignored paths come back one per line.
+fn drop_gitignored(findings: Vec<Finding>, root: &std::path::Path) -> Vec<Finding> {
+    let mut files: Vec<&str> = findings.iter().map(|f| f.file.as_str()).collect();
+    files.sort_unstable();
+    files.dedup();
+    let ignored = git_ignored_paths(&files, root);
+    filter_ignored(findings, &ignored)
+}
+
+/// The subset of `files` that git ignores, as a set.
+fn git_ignored_paths(files: &[&str], root: &std::path::Path) -> std::collections::HashSet<String> {
+    let mut ignored = std::collections::HashSet::new();
+    if files.is_empty() {
+        return ignored;
+    }
+    let mut input = Vec::new();
+    for file in files {
+        input.extend_from_slice(file.as_bytes());
+        input.push(0);
+    }
+    use std::io::{Read as _, Write as _};
+    use std::process::{Command, Stdio};
+    let Ok(mut child) = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .arg("check-ignore")
+        .arg("--stdin")
+        .arg("-z")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return ignored;
+    };
+
+    // Drain stdout concurrently with the stdin write. A large input batch
+    // can otherwise fill the stdout pipe while the parent is still writing,
+    // leaving both Git and this process blocked on opposite pipes.
+    let Some(mut stdout) = child.stdout.take() else {
+        return ignored;
+    };
+    let reader = std::thread::spawn(move || {
+        let mut output = Vec::new();
+        let _ = stdout.read_to_end(&mut output);
+        output
+    });
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(&input);
+    }
+    let _ = child.wait();
+    if let Ok(output) = reader.join() {
+        ignored = parse_git_ignored_paths(&output);
+    }
+    ignored
+}
+
+/// Parse Git's NUL-delimited `check-ignore -z` output without quote decoding.
+fn parse_git_ignored_paths(output: &[u8]) -> std::collections::HashSet<String> {
+    output
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .filter_map(|path| std::str::from_utf8(path).ok())
+        .map(normalize_path)
+        .collect()
+}
+
+/// The findings whose file is not in `ignored`.
+fn filter_ignored(
+    findings: Vec<Finding>,
+    ignored: &std::collections::HashSet<String>,
+) -> Vec<Finding> {
+    findings
+        .into_iter()
+        .filter(|finding| !ignored.contains(&finding.file))
+        .collect()
 }
 
 /// The Aegis scanner's CLI. An unrelated tool also ships under the
@@ -660,6 +784,26 @@ mod tests {
             );
         }
         counts
+    }
+
+    #[test]
+    fn git_ignore_output_preserves_non_ascii_paths() {
+        let parsed = parse_git_ignored_paths("./temp/café.py\0./temp/ignored.txt\0".as_bytes());
+        assert!(parsed.contains("./temp/café.py"));
+        assert!(parsed.contains("./temp/ignored.txt"));
+    }
+
+    #[test]
+    fn gitignored_files_are_dropped_from_the_findings() {
+        let mut ignored = std::collections::HashSet::new();
+        ignored.insert("./.claude/scratch/notes.py".to_owned());
+        let fresh = vec![
+            finding("australian-tfn", "./.claude/scratch/notes.py", "aaa", 25),
+            finding("australian-tfn", "./docs/HANDOFF.md", "bbb", 3),
+        ];
+        let kept = filter_ignored(fresh, &ignored);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].file, "./docs/HANDOFF.md");
     }
 
     #[test]
