@@ -30,19 +30,28 @@ Before remote packages are enabled, the contract must also define verified packa
 
 ### Capability families
 
-| Capability | Scope and expected grant |
-|---|---|
-| `document.read.summary` | Read page names, dimensions and counts. |
-| `document.read.visible` | Read visible object geometry or rendered pixels, declared by operation. |
-| `document.write.active-layer` | Change the active document through canonical edit operations with undo. |
-| `document.write.pages` | Add or edit pages through canonical operations. |
-| `files.open` / `files.save` | Use the host file picker and active document file service only. |
-| `clipboard.read` / `clipboard.write` | Request the matching system clipboard operation; handle denial. |
-| `network.request` | Use a declared origin list, request limits, timeout and cancellation. |
-| `secrets.use` | Request a provider credential through the secret service; never return it to logs or UI payloads. |
-| `process.execute` | Native-only, explicit per-executable grant and user confirmation. Not available to ordinary built-ins. |
-| `external.ipc` | Authenticated, scoped communication with another application or service. |
-| `diagnostics.read` | Read redacted operational events for the selected document/session. |
+The manifest schema currently accepts `document-read-summary`,
+`document-read-visible`, `document-write-active-layer`, `files-open`,
+`files-save`, `network-request`, `clipboard`, and `diagnostics-read`. These
+are declarations only and grant no access. The dotted names in this table are
+the product-level operation names; they are not the current JSON spellings.
+Rows marked **planned** are design targets, not capabilities accepted by the
+schema. Do not add them to a package manifest until the host operation,
+permission prompt, and dispatch-time grant check exist.
+
+| Capability | Schema status | Scope and expected grant |
+|---|---|---|
+| `document.read.summary` | Current | Read page names, dimensions and counts. |
+| `document.read.visible` | Current | Read visible object geometry or rendered pixels, declared by operation. |
+| `document.write.active-layer` | Current | Change the active document through canonical edit operations with undo. |
+| `document.write.pages` | Planned | Add or edit pages through canonical operations. |
+| `files.open` / `files.save` | Current | Use the host file picker and active document file service only. |
+| `clipboard.read` / `clipboard.write` | Planned split; current schema has combined `clipboard` | Request the matching system clipboard operation; handle denial. |
+| `network.request` | Current | Use a declared origin list, request limits, timeout and cancellation. |
+| `secrets.use` | Planned | Request a provider credential through the secret service; never return it to logs or UI payloads. |
+| `process.execute` | Planned | Native-only, explicit per-executable grant and user confirmation. Not available to ordinary built-ins. |
+| `external.ipc` | Planned | Authenticated, scoped communication with another application or service. |
+| `diagnostics.read` | Current | Read redacted operational events for the selected document/session. |
 
 Every operation checks the effective grant at dispatch time, not only when a panel opens. The permission prompt states the resource, operation and whether data leaves the device.
 
