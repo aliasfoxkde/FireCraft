@@ -471,7 +471,6 @@ name = "firecraft-fuzz"
 version = "0.0.0"
 dependencies = [
  "app-cli",
- "color 0.4.5",
  "compose",
  "doc",
  "engine",

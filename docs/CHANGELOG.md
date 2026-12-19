@@ -1573,6 +1573,7 @@ Current version: **0.4.5**.
 
 ### Features
 
+- **ui**: add native component catalog review state (5c246683)
 - **canvas**: render pointer resize and rotation cursor overlays (2eb29d81)
 - **ui**: add high-contrast native and canvas cursor overlays (2aae784c)
 - **release**: add standalone workspace stamp helpers (3f0c0a35)
@@ -1589,6 +1590,15 @@ Current version: **0.4.5**.
 
 ### Fixes
 
+- **build**: synchronize workspace lockfile with manifests (be91d284)
+- **ci**: register extensions and isolate test launchers (8ed7f57d)
+- **ci**: stabilize headless validation and corpus reports (2d7b5259)
+- **transform**: scale rounded rectangle corners with bounds (f689481d)
+- **transform**: preserve curved primitives during rotation (73947321)
+- **transform**: preserve smooth ellipses when rotating (a86f82e1)
+- **transform**: keep polygon bounds aligned on resize (e668efa5)
+- **site**: simplify hero labels and define site design tokens (262d583b)
+- **web**: make WebGL captures wait for renderer readiness (ae9b4a11)
 - **selection**: preserve geometry during aggregate resize (79c79d42)
 - **extensions**: return validated manifest from parser (67cfd5f9)
 - **canvas**: scope custom cursor overlay across the full frame (451791fc)
@@ -1679,6 +1689,41 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- **audit**: refresh inventory and CI receipts (591439a7)
+- **audit**: inventory documentation authority gaps (c5cc6d7a)
+- **ci**: record exact-head verification results (9c64065b)
+- **ci**: record container smoke evidence (9f24deb2)
+- **quality**: date branch inventory checkpoint (11d17acd)
+- **quality**: refresh branch cleanup receipt (b3bd756e)
+- **a11y**: record limited site audit evidence (1cdc11d8)
+- **ci**: record full gate and unreleased changes (da8e0c4b)
+- **audit**: record two-tree release split and dispatch audit (3dec4480)
+- **a11y**: add WCAG review matrix (6e6c2f0a)
+- **design**: record component catalog evidence (d30f0979)
+- **quality**: record Aegis and PR reconciliation (9bff71b9)
+- **quality**: refresh exact-head task ledger (cabfb813)
+- **quality**: record exact-head coverage and CI evidence (71c2c290)
+- **quality**: record native scale handle evidence (0f016b20)
+- **quality**: add native select feature evidence (3cefed10)
+- **quality**: record native subselect evidence (c4c18bfd)
+- **tasks**: refresh exact-head CI and branch inventory (3ad0865b)
+- **visual**: record rotated cubic path evidence (f49c36d6)
+- **quality**: record rotated path regression and app gates (4e7b7ace)
+- **repo**: refresh branch and PR cleanup inventory (887c0060)
+- **e2e**: refresh current WASM browser receipt (6877c80b)
+- **quality**: record pinned gate results and blockers (11150f94)
+- **tasks**: refresh open PR execution state (c06784e1)
+- **quality**: record strict rustdoc validation (5869b38c)
+- **quality**: record stale Actions run cleanup (2e5e427e)
+- **ui**: record rounded rectangle resize evidence (47e2c94c)
+- **quality**: refresh exact source validation receipts (106dacf4)
+- **ui**: record rounded rectangle rotation evidence (f317d8e6)
+- **ui**: record smooth ellipse rotation evidence (3a55769e)
+- **research**: record Fireworks clipboard limits (ca32ff10)
+- **ui**: record polygon resize evidence (9dad4848)
+- **quality**: record coverage baseline and queued checks (cf6bc2bd)
+- **audit**: record site visual review and design findings (22d5e900)
+- **quality**: record current browser and cursor evidence (b434cf46)
 - **aegis**: resolve findings in architecture plans (c9bab8de)
 - **visual**: capture selected subselect anchor (dfba7348)
 - **plan**: update cursor fallback implementation status (3c6110dc)
@@ -1770,6 +1815,14 @@ Current version: **0.4.5**.
 
 ### Tests
 
+- **a11y**: require AAA body text contrast (84b54a0b)
+- **ui**: add native scale handle screenshot state (d22bd792)
+- **ui**: add native subselect screenshot fixture (4d05d524)
+- **ui**: add rotated cubic path visual state (8cde266f)
+- **ui**: cover rotated cubic path geometry (fb4470ff)
+- **web**: exercise host editing undo redo and export (488aa288)
+- **web**: cover host edit and document export flow (46e08d15)
+- **web**: verify deployed WASM artifact provenance (96d847ad)
 - **ci**: cover read-only quality gates (a5c28c0f)
 - **visual**: add subselect anchor capture state (9375e175)
 - **docs**: cover tracked Markdown link validation (afc86d66)
@@ -1809,6 +1862,9 @@ Current version: **0.4.5**.
 
 ### Continuous Integration
 
+- **docker**: smoke test built container images (9d9fd6d8)
+- **docker**: pin Node 24 action releases (58d5cffd)
+- install pinned Trunk binary with checksum (5c059611)
 - **release**: import verified release workflow updates (3d94762c)
 - import updated refresh-pages-docs.yml from UI branch (027f56f9)
 - import updated docker.yml from UI branch (7955b619)
@@ -1822,6 +1878,7 @@ Current version: **0.4.5**.
 
 ### Build
 
+- **wasm**: preserve metadata and optimize release artifacts (a0f74250)
 - **app**: keep engine dependency limited to tests (0b20bd87)
 - **app**: keep engine dependency test-only (be5fcc8c)
 - **deps**: align fuzz lockfile with workspace release version (a6e1f6a8)

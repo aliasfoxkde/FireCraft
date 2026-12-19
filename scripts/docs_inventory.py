@@ -116,7 +116,7 @@ def main() -> None:
     changes = source_changes()
     REGISTER.parent.mkdir(parents=True, exist_ok=True)
     with REGISTER.open("w", newline="", encoding="utf-8") as output:
-        writer = csv.writer(output)
+        writer = csv.writer(output, lineterminator="\n")
         writer.writerow(
             [
                 "path",
