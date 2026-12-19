@@ -31,18 +31,37 @@ const realPathInsideRoot = (path) => {
   }
 }
 
-// published versions = the `versions` list in the viewer; a vN file alone is not published yet
+// Published versions are the `versions` list in the viewer; a vN file alone is not published yet.
+function publishedFiles(slug) {
+  const shell = realPathInsideRoot(join(root, slug, 'index.html'))
+  if (!shell) return []
+  return [...readFileSync(shell, 'utf8').matchAll(/file:\s*'(v\d+\.html)'/g)].map((m) => m[1])
+}
+
 function state(slug) {
-  const shell = join(root, slug, 'index.html')
-  const files = existsSync(shell) ? [...readFileSync(shell, 'utf8').matchAll(/file:\s*'(v\d+\.html)'/g)].map((m) => m[1]) : []
+  const files = publishedFiles(slug)
   const count = files.length
-  // the last message decides: feedback on the latest version = working; a reply = the agent asks
-  const dir = join(root, slug, 'feedback')
-  const last = existsSync(dir) && readdirSync(dir).filter((f) => f.endsWith('.json')).sort().at(-1)
-  let m = null
-  try { m = last ? JSON.parse(readFileSync(join(dir, last), 'utf8')) : null } catch {}
-  const now = m && m.at === count
-  return { count, latest: files.at(-1) || 'index.html', working: !!(now && !m.reply), reply: now && m.reply ? m.text : null }
+  // Ignore symlinked feedback directories/files outside this taste root.
+  const dir = realPathInsideRoot(join(root, slug, 'feedback'))
+  const messages = dir
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith('.json'))
+        .map((name) => ({ name, file: realPathInsideRoot(join(dir, name)) }))
+        .filter((entry) => entry.file)
+        .sort((a, b) => statSync(a.file).mtimeMs - statSync(b.file).mtimeMs || a.name.localeCompare(b.name))
+    : []
+  let message = null
+  try {
+    const last = messages.at(-1)
+    message = last ? JSON.parse(readFileSync(last.file, 'utf8')) : null
+  } catch {}
+  const current = message && message.at === count
+  return {
+    count,
+    latest: files.at(-1) || 'index.html',
+    working: !!(current && !message.reply),
+    reply: current && message.reply ? message.text : null,
+  }
 }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' }
@@ -100,16 +119,36 @@ function listen() {
       const origin = req.headers.origin
       if (!origin || !local.has(origin.replace(/^http:\/\//, '')) || !/^application\/json\b/.test(req.headers['content-type'] || '')) return json(403, {})
       if (!slugOk(slug)) return json(404, {})
-      let body = ''
-      req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy() })
+      const chunks = []
+      let size = 0
+      let oversized = false
+      req.on('data', (chunk) => {
+        if (oversized) return
+        size += chunk.length
+        if (size > 1e6) {
+          oversized = true
+          json(413, {})
+          req.resume()
+          return
+        }
+        chunks.push(chunk)
+      })
       req.on('end', () => {
+        if (oversized) return
         let f
-        try { f = JSON.parse(body) } catch { return json(400, {}) }
-        if (!String(f.text || '').trim()) return json(400, {})
+        try { f = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return json(400, {}) }
+        const text = typeof f?.text === 'string' ? f.text.trim() : ''
+        const file = typeof f?.file === 'string' ? f.file : ''
+        const published = publishedFiles(slug)
+        if (!text || !(file === 'index.html' || published.includes(file))) return json(400, {})
         let dir
         try {
           dir = queue(join(root, slug, 'feedback'))
-          writeFileSync(join(dir, `${Date.now()}-${randomUUID()}.json`), JSON.stringify({ slug, file: String(f.file), at: state(slug).count, text: String(f.text) }, null, 2), { flag: 'wx', mode: 0o600 })
+          writeFileSync(
+            join(dir, `${Date.now()}-${randomUUID()}.json`),
+            JSON.stringify({ slug, file, at: state(slug).count, text }, null, 2),
+            { flag: 'wx', mode: 0o600 },
+          )
         } catch {
           return json(403, {})
         }
@@ -142,7 +181,8 @@ async function wait() {
     for (const d of dirs) {
       const safeDir = realPathInsideRoot(d)
       if (!safeDir || !existsSync(safeDir)) continue
-      const next = readdirSync(safeDir).filter((f) => /^[\w-]+\.json$/.test(f)).sort()[0]
+      // Replies are for the canvas UI, not new user feedback for the waiting agent.
+      const next = readdirSync(safeDir).filter((f) => /^[\w-]+\.json$/.test(f) && !f.endsWith('.reply.json')).sort()[0]
       if (!next) continue
       // claimed by renaming it: with two waits running, exactly one gets each feedback
       const source = join(safeDir, next)
@@ -168,7 +208,7 @@ function reply() {
   const text = process.argv.slice(4).join(' ').trim()
   if (!isCanvas || !text) return console.log('node session.mjs reply <taste-dir>/<slug> <text>')
   const slug = arg.split(sep).at(-1)
-  writeFileSync(join(queue(join(arg, 'feedback')), `${Date.now()}.reply.json`), JSON.stringify({ slug, reply: true, at: state(slug).count, text }, null, 2))
+  writeFileSync(join(queue(join(arg, 'feedback')), `${Date.now()}-${randomUUID()}.reply.json`), JSON.stringify({ slug, reply: true, at: state(slug).count, text }, null, 2), { flag: 'wx', mode: 0o600 })
   console.log('Shown on the page. Run wait again for the answer.')
 }
 
