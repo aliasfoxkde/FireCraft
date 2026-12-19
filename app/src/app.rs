@@ -4100,7 +4100,7 @@ impl FireCraft {
                     });
                     return;
                 }
-                                if self.tool == Tool::Subselect
+                if self.tool == Tool::Subselect
                     && let Some(obj) = self.selected_object()
                 {
                     let pts: Option<Vec<Vec2>> = match &obj.kind {
@@ -4147,7 +4147,7 @@ impl FireCraft {
                         return;
                     }
                 }
-if self.tool == Tool::Subselect {
+                if self.tool == Tool::Subselect {
                     // Keep the current path when a point or handle was hit above. Otherwise
                     // let Subselection switch to the path under the pointer before resolving
                     // its anchor points.
