@@ -288,7 +288,6 @@ pci-cardholder-data	./xtask/src/status.rs	00e37ffae0562ab6818d8f4f97457ac5f96797
 phone-number	./.agents/skills/extract-taste/canvas/annotate.js	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
 phone-number	./.agents/skills/extract-taste/canvas/index.html	84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882	1
 phone-number	./app/src/doc/effects.rs	a6ac3400f05aa076c7e2e56c83f627a5a6b3adacfacbcfabcc4118ce21e0228c	1
-phone-number	./corpus/scripts-report.json	92cde64e800f79eb04387249c1abfd97724fc8fc8555f429ec17ea18a4969a85	1
 phone-number	./crates/doc/src/model.rs	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./crates/engine/src/catalog/retouch.rs	748fed306ccd4b6085713b6163c116c0efe758606b9d6cca947d0b782975fd6f	2
 phone-number	./crates/io/src/bmp.rs	972dcafa6fb4c2c88bce752fca4ab18c6bd88599330a4ad9813915b05bfbe76d	1

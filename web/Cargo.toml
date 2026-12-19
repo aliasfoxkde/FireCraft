@@ -21,7 +21,6 @@ eframe = { version = "0.36", default-features = false, features = [
     "glow",
 ] }
 engine = { version = "0.4.5", path = "../crates/engine" }
-fwpng = { version = "0.4.5", path = "../crates/fwpng" }
 io = { version = "0.4.5", path = "../crates/io" }
 js-sys = "0.3"
 serde-wasm-bindgen = "0.6"
