@@ -291,6 +291,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
+    let mut cursor_overlay = None;
     // Releasing outside the canvas (over a dock, a dialog or another
     // window) must still end an active gesture. Otherwise the stale drag is
     // cancelled later, restoring the pre-drag snapshot as if the move or
@@ -370,11 +371,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             )
         }) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            if app
+                .drag
+                .as_ref()
+                .is_some_and(|drag| drag.kind == DragKind::Rotate)
+            {
+                cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
+            }
         } else if let Some(h) = app.drag.as_ref().and_then(|d| match d.kind {
             DragKind::Resize(idx) => Some(idx),
             _ => None,
         }) {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Resize(h));
         } else if (matches!(
             app.tool,
             Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
@@ -386,10 +395,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         {
             ui.ctx()
                 .set_cursor_image(Some(crate::cursor::rotation_image()));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
         } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && let Some(h) = hit_test_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Resize(h));
         } else if (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && hit_test_auto_handle(app, doc_pos).is_some())
             || hit_test_slice_behavior_handle(app, doc_pos)
@@ -397,6 +408,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         } else if matches!(app.tool, Tool::Select | Tool::Subselect) {
             ui.ctx().set_cursor_image(crate::cursor::image(app.tool));
+            cursor_overlay = Some(if app.tool == Tool::Select {
+                crate::cursor::CursorOverlay::Pointer
+            } else {
+                crate::cursor::CursorOverlay::Subselect
+            });
         } else if matches!(
             app.tool,
             Tool::Path
@@ -417,6 +433,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             } else {
                 egui::CursorIcon::Crosshair
             });
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        if cursor_overlay.is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         }
 
         // Direct 2D Hand panning via Middle-Mouse drag, Space+drag, Hand Tool drag, or Alt+Scroll Hand mode
@@ -1240,6 +1261,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     inline_text_editor(ui, app, origin, zoom);
     canvas_context_menu(ui, app);
+
+    #[cfg(target_arch = "wasm32")]
+    if let Some(cursor) = cursor_overlay {
+        crate::cursor::paint_overlay(&painter.with_clip_rect(rect), pointer_pos, cursor);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = cursor_overlay;
 }
 
 fn pen_preview_points(
