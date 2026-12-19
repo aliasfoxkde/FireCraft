@@ -1,6 +1,18 @@
 # FireCraft Live Task Ledger
 
-All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md).
+All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md). The repository-wide integration and release readiness state is recorded in the [consolidation audit](audits/CONSOLIDATION-AUDIT-2026-12-18.md).
+
+## Consolidation and Production Readiness
+
+The isolated integration branch `consolidation/production-readiness-2026-12-18` is based on `main` at `532a98ef8a815b3a09e8c281ad563633ee84f303`. Its initial documentation-only review is [PR #287](https://github.com/aliasfoxkde/FireCraft/pull/287). No source PRs have been merged by that branch yet; see the audit for the seven-PR inventory, dependency graph, exact CI failures and safe integration sequence.
+
+- [ ] **CON-01 — Preserve and reconcile all work.** Inventory each active branch, open PR, owner and worktree state; integrate only verified unique changes. Do not force-push, delete, or overwrite another agent's in-flight branch.
+- [ ] **CON-02 — Clear integration gates.** Resolve the four failing nightly editor-harness tests, the UI PR's unresolved material review findings, site formatting and Docker failures, and the workflow-pin mismatch. Re-run checks on the exact combined SHA.
+- [ ] **CON-03 — Complete canonical architecture migration.** Follow [ADR-0137](decisions/0137-canonical-model-migration-order.md) and the [canonical document-model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md). The accepted decision defines order; it does not mean CT-40/41/52 implementation is complete.
+- [ ] **CON-04 — Complete v1 quality evidence.** Close AT-10 and the 99-feature receipt audit; remeasure test coverage and complete accessibility, security, platform, browser, recovery and release provenance checks.
+- [ ] **CON-05 — Freeze and certify a release candidate.** Run all build, test, security, dependency, documentation, packaging and artifact checks against one immutable SHA before tagging or publishing.
+
+Use [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) for architecture implementation details and [REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) for quality receipts. Do not mark any item complete without its defined evidence.
 
 ## Active Waves
 
@@ -21,9 +33,19 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 - [ ] **AT-10** — Execute genuine per-feature functional + visual screenshot audit for all 99 features in `docs/planning/v1-quality-program/`
 
 ## Open GitHub Issues (Tracked)
-- `#31`, `#50`–`#53`, `#59`–`#64`, `#80`, `#95`, `#96`, `#126` (cross-platform packaging/DMG/Flatpak/AVIF/CI throughput).
+A live repository issue search on 2026-12-18 returned no open issues. Older issue numbers in historical plans are not an active queue; recheck before assigning new work.
 
 
-## Proposed Architecture Program (Draft)
-- [ ] **Two-tree editor consolidation and official integrations** — proposed branch plan only; not yet merged or approved for destructive implementation. See [audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md), [plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md), [atomic tasks](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) and [agent handoff](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md).
-- The plan includes mandatory API/SDK/CLI/MCP parity, explicit opt-in local API, remote OAuth/OIDC authorization and contract tests. Current Wave C task AT-10 remains separately open.
+## Approved Architecture Program (Implementation In Progress)
+
+The architectural direction is approved in ADR-0133 through ADR-0137. In particular, `crates/doc` is the persistent document authority; field parity and loss-aware adapters come first, then canonical session/history, then production command dispatch. Approval of the architecture and migration order does **not** authorize deleting the existing shell or format paths, and does **not** mean implementation gates have passed.
+
+- [audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md)
+- [plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md)
+- [ADR-0137](decisions/0137-canonical-model-migration-order.md)
+- [canonical model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md)
+- [atomic CT/INT task ledger](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md)
+- [app source modularization plan](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md)
+- [agent handoff](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md)
+
+The architecture requires one operation contract across GUI, CLI, API, SDK, MCP and WebOS, an explicitly opt-in local API, authorization on each operation and contract tests. Executable extensions remain gated on the canonical production session and command path. AT-10 remains separately open.
