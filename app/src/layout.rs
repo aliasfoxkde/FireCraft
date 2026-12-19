@@ -1639,7 +1639,7 @@ fn draw_widget_drag_ghost(
                             tab_r.center(),
                             egui::Align2::CENTER_CENTER,
                             title,
-                            egui::FontId::proportional(10.0),
+                            egui::FontId::proportional(11.0),
                             if i == 0 { p.text } else { p.text_dim },
                         );
                         x += tw + 2.0;
@@ -2150,7 +2150,7 @@ fn dock_column(ui: &mut Ui, app: &mut FireCraft, zone: crate::app::DockZone) {
                                 egui::pos2(row_r.left() + 20.0, row_r.center().y),
                                 egui::Align2::LEFT_CENTER,
                                 title,
-                                egui::FontId::proportional(10.0),
+                                egui::FontId::proportional(11.0),
                                 if row_resp.hovered() {
                                     p.text
                                 } else {

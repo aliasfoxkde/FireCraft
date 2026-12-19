@@ -706,7 +706,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     let badge_pos = pos2(sel.right() + 6.0, sel.bottom() + 4.0);
                     let text = format!("{:.0} × {:.0} px", dw, dh);
                     let galley =
-                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                        painter.layout_no_wrap(text, FontId::proportional(11.0), Color32::WHITE);
                     let bg = Rect::from_min_size(
                         badge_pos - Vec2::new(4.0, 2.0),
                         galley.size() + Vec2::new(8.0, 4.0),
@@ -738,7 +738,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     let badge_pos = pos2(last.x + 10.0, last.y + 8.0);
                     let text = format!("Lasso · {} pts", pts.len());
                     let galley =
-                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                        painter.layout_no_wrap(text, FontId::proportional(11.0), Color32::WHITE);
                     let bg = Rect::from_min_size(
                         badge_pos - Vec2::new(4.0, 2.0),
                         galley.size() + Vec2::new(8.0, 4.0),
@@ -980,7 +980,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             let badge_pos = pos2(cp.x + 14.0, cp.y + 12.0);
             let galley = painter.layout_no_wrap(
                 format!("{hex}  (Shift = Stroke)"),
-                FontId::proportional(10.5),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             );
             let bg = Rect::from_min_size(
@@ -1079,7 +1079,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 format!("{} pt(s) · click to add", spts.len())
             };
             let badge_pos = pos2(cp.x + 12.0, cp.y + 10.0);
-            let galley = painter.layout_no_wrap(hint, FontId::proportional(10.5), Color32::WHITE);
+            let galley = painter.layout_no_wrap(hint, FontId::proportional(11.0), Color32::WHITE);
             let bg = Rect::from_min_size(
                 badge_pos - Vec2::new(4.0, 2.0),
                 galley.size() + Vec2::new(8.0, 4.0),
@@ -1739,7 +1739,7 @@ fn ctx_menu_row_sized(
             pos2(rect.right() - 10.0, rect.center().y),
             Align2::RIGHT_CENTER,
             shortcut,
-            FontId::proportional(10.5),
+            FontId::proportional(11.0),
             if enabled { p.text_dim } else { fg },
         );
     }
@@ -2768,7 +2768,7 @@ fn render_viewport(
                 label_pos,
                 Align2::LEFT_BOTTOM,
                 "PAGE BOUNDS · flat exports crop here",
-                FontId::proportional(10.0),
+                FontId::proportional(11.0),
                 app.palette.accent,
             );
         }
@@ -2793,7 +2793,7 @@ fn render_viewport(
             legend_rect.center(),
             Align2::CENTER_CENTER,
             legend,
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             app.palette.text,
         );
     } else {
@@ -3669,7 +3669,7 @@ fn draw_transform_box(
             pill.center(),
             Align2::CENTER_CENTER,
             format!("{degrees:.1}°"),
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             Color32::WHITE,
         );
     }
@@ -4418,7 +4418,7 @@ fn draw_obj(
                     } else {
                         url.as_str()
                     };
-                    let tab_font = FontId::proportional(9.5);
+                    let tab_font = FontId::proportional(11.0);
                     let label =
                         elide_to_width(painter, label, &tab_font, (r.width() - 12.0).max(24.0));
                     let galley = painter.layout_no_wrap(
@@ -4429,7 +4429,7 @@ fn draw_obj(
                     let pill_w = (galley.size().x + 8.0).min(r.width() - 2.0);
                     let pill = Rect::from_min_size(
                         pos2(r.left() + 1.0, r.top() + 1.0),
-                        Vec2::new(pill_w, 13.0),
+                        Vec2::new(pill_w, 15.0),
                     );
                     let pill_bg = if *is_hotspot {
                         Color32::from_rgb(66, 184, 240)
@@ -4531,7 +4531,7 @@ fn draw_obj(
                     r.center(),
                     Align2::CENTER_CENTER,
                     format!("SYM #{}", symbol_id + 1),
-                    FontId::proportional(10.0),
+                    FontId::proportional(11.0),
                     Color32::WHITE,
                 );
             }

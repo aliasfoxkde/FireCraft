@@ -164,7 +164,7 @@ impl MenuNav {
             ui.painter()
                 .layout_no_wrap(
                     shortcut.to_string(),
-                    FontId::proportional(10.5),
+                    FontId::proportional(11.0),
                     Color32::WHITE,
                 )
                 .size()
@@ -245,7 +245,7 @@ impl MenuNav {
                 pos2(rect.right() - MENU_SHORTCUT_RIGHT, rect.center().y),
                 Align2::RIGHT_CENTER,
                 shortcut,
-                FontId::proportional(10.5),
+                FontId::proportional(11.0),
                 if enabled { palette.text_dim } else { fg },
             );
         }
@@ -278,7 +278,7 @@ impl MenuNav {
             .painter()
             .layout_no_wrap(
                 label.to_string(),
-                FontId::proportional(10.0),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             )
             .size()
@@ -291,7 +291,7 @@ impl MenuNav {
             pos2(rect.left() + MENU_LABEL_X, rect.center().y),
             Align2::LEFT_CENTER,
             label,
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             palette.text_dim.gamma_multiply(0.85),
         );
     }
@@ -570,7 +570,7 @@ impl MenuNav {
                 pos2(rect.right() - MENU_SHORTCUT_RIGHT, rect.center().y),
                 Align2::RIGHT_CENTER,
                 shortcut,
-                FontId::proportional(10.5),
+                FontId::proportional(11.0),
                 palette.text_dim,
             );
         }
@@ -1485,7 +1485,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                     pos2(ticket_rect.right() - 6.5, cy),
                                     Align2::CENTER_CENTER,
                                     format!("{queued}"),
-                                    FontId::proportional(9.5),
+                                    FontId::proportional(11.0),
                                     p.accent,
                                 );
                             }
@@ -1547,7 +1547,7 @@ pub fn menu_bar(ui: &mut egui::Ui, app: &mut FireCraft) {
                                     pos2(bell_rect.right() - 6.5, cy),
                                     Align2::CENTER_CENTER,
                                     format!("{unread}"),
-                                    FontId::proportional(9.5),
+                                    FontId::proportional(11.0),
                                     p.accent,
                                 );
                             }

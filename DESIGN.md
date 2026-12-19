@@ -19,7 +19,7 @@ typography:
   button:
     fontSize: 12px
   small:
-    fontSize: 10.5px
+    fontSize: 11px
   heading:
     fontSize: 15.5px
   mono:

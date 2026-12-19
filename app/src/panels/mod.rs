@@ -200,7 +200,7 @@ fn panel_impl(
                     palette.text,
                 );
             } else {
-                let font = FontId::proportional(10.5);
+                let font = FontId::proportional(11.0);
                 let measure = |text: &str| {
                     ui.ctx().fonts_mut(|f| {
                         f.layout_no_wrap(text.to_owned(), font.clone(), palette.text)
@@ -856,7 +856,7 @@ fn cs6_color_button(
                                     let te = ui.add(
                                         egui::TextEdit::singleline(&mut hex_str)
                                             .desired_width(68.0)
-                                            .font(FontId::monospace(10.5)),
+                                            .font(FontId::monospace(11.0)),
                                     );
                                     if te.changed()
                                         && let Some(parsed) = colors::from_hex(&hex_str)
@@ -1442,7 +1442,7 @@ pub fn common_library_panel(ui: &mut Ui, app: &mut FireCraft) {
                 pos2(pv_rect.center().x, pv_rect.bottom() - 5.0),
                 Align2::CENTER_CENTER,
                 &selected_item,
-                FontId::proportional(9.5),
+                FontId::proportional(11.0),
                 p.text_dim,
             );
             if pv_resp
@@ -1653,7 +1653,7 @@ fn draw_common_library_preview(
                 c,
                 Align2::CENTER_CENTER,
                 "Button",
-                FontId::proportional(8.5),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             );
         }
@@ -1669,7 +1669,7 @@ fn draw_common_library_preview(
                 c,
                 Align2::CENTER_CENTER,
                 "Button",
-                FontId::proportional(8.5),
+                FontId::proportional(11.0),
                 Color32::from_rgb(42, 48, 58),
             );
         }
@@ -1679,7 +1679,7 @@ fn draw_common_library_preview(
                 c,
                 Align2::CENTER_CENTER,
                 "Button",
-                FontId::proportional(8.5),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             );
         }
@@ -1712,7 +1712,7 @@ fn draw_common_library_preview(
                 pos2(inp.left() + 4.0, c.y),
                 Align2::LEFT_CENTER,
                 "Text...",
-                FontId::proportional(8.0),
+                FontId::proportional(11.0),
                 Color32::GRAY,
             );
         }
@@ -1729,7 +1729,7 @@ fn draw_common_library_preview(
                 pos2(inp.left() + 4.0, c.y),
                 Align2::LEFT_CENTER,
                 "Select",
-                FontId::proportional(8.0),
+                FontId::proportional(11.0),
                 Color32::DARK_GRAY,
             );
             painter.text(
@@ -1793,7 +1793,7 @@ fn draw_common_library_preview(
                 c,
                 Align2::CENTER_CENTER,
                 "NEW",
-                FontId::proportional(8.0),
+                FontId::proportional(11.0),
                 accent,
             );
         }
@@ -2387,7 +2387,7 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
                         tab_r.center(),
                         Align2::CENTER_CENTER,
                         label,
-                        FontId::proportional(10.5),
+                        FontId::proportional(11.0),
                         if is_active || tab_resp.hovered() {
                             p.text
                         } else {
@@ -2668,7 +2668,7 @@ mod registry_tests {
                     .painter()
                     .layout_no_wrap(
                         PanelId::AutoShapeProps.short_tab().to_string(),
-                        FontId::proportional(10.5),
+                        FontId::proportional(11.0),
                         Color32::WHITE,
                     )
                     .size()

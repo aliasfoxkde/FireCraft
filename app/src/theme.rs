@@ -253,7 +253,7 @@ pub fn apply_cs6_style(ctx: &egui::Context, p: &Palette, dark: bool) {
             .insert(egui::TextStyle::Button, egui::FontId::proportional(12.0));
         style
             .text_styles
-            .insert(egui::TextStyle::Small, egui::FontId::proportional(10.5));
+            .insert(egui::TextStyle::Small, egui::FontId::proportional(11.0));
         style
             .text_styles
             .insert(egui::TextStyle::Heading, egui::FontId::proportional(15.5));
@@ -338,5 +338,17 @@ mod tests {
                 "{name}: accent label contrast is {accent:.2}:1"
             );
         }
+    }
+
+    #[test]
+    fn small_text_style_meets_the_eleven_pixel_readability_floor() {
+        let ctx = egui::Context::default();
+        apply_cs6_style(&ctx, &DARK, true);
+
+        let size = ctx.style_of(egui::Theme::Dark).text_styles[&egui::TextStyle::Small].size;
+        assert!(
+            size >= 11.0,
+            "small text style is {size}px, below the 11px readability floor"
+        );
     }
 }
