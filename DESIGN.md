@@ -82,3 +82,5 @@ Shared controls, menus and windows use a restrained 2 px radius and 1 px borders
 - Dialogs use consistent title, content and action spacing and retain keyboard focus and dismissal.
 - Pair color with shape, labels or icons when a state has meaning. Keep accessible names and tooltips on icon-only controls.
 - Avoid decorative motion. Any motion should explain a direct state change and respect reduced-motion behavior when the platform exposes it.
+
+The separate website palette, type scale, and layout rules live in [`site/DESIGN.md`](site/DESIGN.md). They are intentionally distinct from the editor surface.
