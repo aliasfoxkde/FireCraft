@@ -290,7 +290,6 @@ pci-cardholder-data	./xtask/src/status.rs	00e37ffae0562ab6818d8f4f97457ac5f96797
 phone-number	./.agents/skills/extract-taste/canvas/annotate.js	633873f61daea1bd06a3922aea3c23ac5bd813badefb143f545bb6bb3fc802ce	1
 phone-number	./.agents/skills/extract-taste/canvas/index.html	84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882	1
 phone-number	./app/src/doc/effects.rs	a6ac3400f05aa076c7e2e56c83f627a5a6b3adacfacbcfabcc4118ce21e0228c	1
-phone-number	./corpus/scripts-report.json	92cde64e800f79eb04387249c1abfd97724fc8fc8555f429ec17ea18a4969a85	1
 phone-number	./crates/doc/src/model.rs	f807212b6748a8300fc3702322caa515edf0a6ed9bbc86e94c451e351b080c60	1
 phone-number	./crates/engine/src/catalog/retouch.rs	748fed306ccd4b6085713b6163c116c0efe758606b9d6cca947d0b782975fd6f	2
 phone-number	./crates/io/src/bmp.rs	972dcafa6fb4c2c88bce752fca4ab18c6bd88599330a4ad9813915b05bfbe76d	1
@@ -1284,7 +1283,6 @@ zip-code	./scripts/capture_docs_media.py	d55d01d0341ed0ba2cd99b322e8c5b609254f47
 zip-code	./scripts/ci_refresh_stale_crates-selftest.sh	b045dd9c18caa8be1e17a4b902152cc1fd292b242b7b9dd74ba8c40896239424	1
 zip-code	./site/assets/app-preview-dark.svg	16b024b09ebcb9d66f6a9968858d7e01081e51a14a4922edf3c8e3c2009c0000	1
 zip-code	./taste/firecraft-current/canvas.js	876c9b16254e157d1eb645390dcfae6f29b9d3cd394e73a91de8ee5d0e67ee43	1
-zip-code	./web/test.spec.ts	891937cb335016e9c7074c3781dcb1364e0c660733a8889bbeae83e6aa759be6	2
 zip-code	./web/test.spec.ts	ac911e4a8f2b48c071ce0fbb434c039c48e60e8d96dff768f69daa740af0c3bb	1
 zip-code	./web/test.spec.ts	d55d01d0341ed0ba2cd99b322e8c5b609254f47d10c7cd12b99b4922effeba44	1
 zip-code	./xtask/schema/cyclonedx-bom-1.5.schema.json	2f8c341cfba7dbae13b543198125c62c118349e8ff38ca7a4c4593a4819550c8	1

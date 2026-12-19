@@ -1582,7 +1582,6 @@ dependencies = [
  "compose",
  "eframe",
  "engine",
- "fwpng",
  "io",
  "js-sys",
  "serde-wasm-bindgen",
