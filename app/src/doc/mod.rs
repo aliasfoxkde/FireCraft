@@ -65,7 +65,9 @@ fn cubic_extrema_parameters(
             [None, None]
         } else {
             let root = (-c / b) as f32;
-            root.is_finite().then_some(root).map_or([None, None], |t| [Some(t), None])
+            root.is_finite()
+                .then_some(root)
+                .map_or([None, None], |t| [Some(t), None])
         };
     }
 
@@ -77,7 +79,10 @@ fn cubic_extrema_parameters(
     let q = -0.5 * (b + sqrt.copysign(b));
     if q.abs() <= f64::EPSILON {
         let root = (-b / (2.0 * a)) as f32;
-        return root.is_finite().then_some(root).map_or([None, None], |t| [Some(t), None]);
+        return root
+            .is_finite()
+            .then_some(root)
+            .map_or([None, None], |t| [Some(t), None]);
     }
 
     let roots = [q / a, c / q];

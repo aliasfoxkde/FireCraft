@@ -2889,9 +2889,7 @@ impl FireCraft {
                     let source = Self::obj_to_polygon_points(obj);
                     let points = source
                         .into_iter()
-                        .map(|point| {
-                            new_lo + ((point - old_lo) / old_size) * new_size
-                        })
+                        .map(|point| new_lo + ((point - old_lo) / old_size) * new_size)
                         .collect::<Vec<_>>();
                     obj.kind = Shape::Path {
                         handles: vec![crate::doc::PathHandles::default(); points.len()],

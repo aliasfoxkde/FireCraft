@@ -179,7 +179,9 @@ impl FireCraft {
         };
 
         let mut primary_layer = self.selected_layer;
-        if !new_locations.iter().any(|(layer, _)| *layer == primary_layer)
+        if !new_locations
+            .iter()
+            .any(|(layer, _)| *layer == primary_layer)
             && let Some((layer, _)) = new_locations.first()
         {
             primary_layer = *layer;

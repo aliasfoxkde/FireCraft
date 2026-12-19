@@ -3471,7 +3471,11 @@ fn draw_page(
     god_view: bool,
 ) {
     let doc = app.doc().clone();
-    let selection_count = if preview_mode { 0 } else { app.selected_object_count() };
+    let selection_count = if preview_mode {
+        0
+    } else {
+        app.selected_object_count()
+    };
     let single_selection = selection_count <= 1;
     if app.onion_skin && !preview_mode && doc.page().states.len() > 1 {
         let cur = doc.page().current_state;
@@ -5002,9 +5006,7 @@ fn draw_obj(
                 }
             }
         }
-        if single_selection
-            && let Some((lo, hi)) = obj.bounds()
-        {
+        if single_selection && let Some((lo, hi)) = obj.bounds() {
             draw_transform_box(painter, app, origin, zoom, lo, hi, app.tool != Tool::Select);
         }
         if let Some((_, doc_h)) = auto_handle_for(obj) {

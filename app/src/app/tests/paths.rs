@@ -64,8 +64,11 @@ fn delete_multiple_selected_anchors_preserves_unselected_path_geometry() {
 
     app.delete_point_from_selected_path();
 
-    let Shape::Path { points: actual, closed, handles } =
-        &app.selected_object().expect("path remains selected").kind
+    let Shape::Path {
+        points: actual,
+        closed,
+        handles,
+    } = &app.selected_object().expect("path remains selected").kind
     else {
         panic!("deleting anchors must preserve the path object");
     };
@@ -106,16 +109,17 @@ fn subselection_edits_active_path_anchor_before_re_picking_overlapping_object() 
     app.select_single(Some(0));
     app.set_tool(Tool::Subselect);
 
-    app.on_pointer_down(
-        Vec2::new(100.0, 100.0),
-        Vec2::ZERO,
-        false,
-        false,
-        false,
-    );
+    app.on_pointer_down(Vec2::new(100.0, 100.0), Vec2::ZERO, false, false, false);
 
-    assert_eq!(app.selected, Some(0), "the active path must remain selected");
-    assert_eq!(app.drag.as_ref().map(|drag| drag.kind), Some(DragKind::MoveNode(0)));
+    assert_eq!(
+        app.selected,
+        Some(0),
+        "the active path must remain selected"
+    );
+    assert_eq!(
+        app.drag.as_ref().map(|drag| drag.kind),
+        Some(DragKind::MoveNode(0))
+    );
 }
 
 #[test]
