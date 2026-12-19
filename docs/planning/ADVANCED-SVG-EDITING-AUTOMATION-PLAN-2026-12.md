@@ -93,7 +93,7 @@ The root \`crates/app-cli/src/mcp.rs\` is structurally stronger: it is a pure di
 
 ### 3.4 Standalone HTTP API
 
-The inspected \`app/src/api_server.rs\` currently provides an opt-in loopback listener, bearer authorization, a health route, an OpenAPI JSON route, command listing, and a webhook test route.
+The inspected \`app/src/api_server.rs\` currently provides an opt-in loopback listener, authorization-protected health and OpenAPI routes, command listing, and a webhook test route.
 
 The current router does **not** expose document inspection or mutation, path editing, object editing, selection, import, export jobs, or operation execution. Listing command IDs is not an editing API.
 

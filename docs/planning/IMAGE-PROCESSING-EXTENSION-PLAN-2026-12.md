@@ -191,7 +191,7 @@ If supported later, each must be a separate optional provider and disclose model
 - Context-sensitive operations: bitmap/layer selection, whole image, selected region, or export target.
 - Presets such as Photo, Illustration, UI/Screenshot, Pixel Art, and Custom. Presets are starting points, not hidden processing behavior.
 - Advanced controls are available without overwhelming the default view.
-- Before/after split or wipe comparison; synchronized zoom/pan; Fit and 100% controls.
+- Before/after split or wipe comparison; synchronized zoom and scroll; Fit and 100% controls.
 - Preview quality and final render must use the same operation settings and compatible processing path. Do not show a preview from a different algorithm.
 - Non-destructive preview and apply/cancel semantics.
 - Clear operation descriptions and provider labels (for example, CPU / GPU); do not advertise a GPU mode unless capability detection confirms it.
