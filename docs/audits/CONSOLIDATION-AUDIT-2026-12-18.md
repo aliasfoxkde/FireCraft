@@ -18,6 +18,14 @@ This repository is not yet in a verifiable production-release state. The consoli
 
 The correct strategy remains evidence-led: retain the untouched source branches, integrate unique changes without reverting newer work, complete the remaining architecture and quality gates, and certify one immutable candidate SHA before release.
 
+## Current checkpoint — 2026-12-19
+
+The preceding sections preserve the original audit baseline and must be read as a dated record, not current status. At this checkpoint, PR #288 is open on branch `consolidation/production-readiness-2026-12-18` at `9d5b6f8a92ee3b48cb039c357d22988d30d834b8`, based on `main`. Its current hosted check summary is 12 passed, zero failed, one pending, and three skipped; backup run `50546395628` is still executing `Full gate (xtask ci-no-fmt)`. Do not treat the earlier paragraph saying checks were queued as current, and do not claim the current run passed until it finishes.
+
+At exact SHA `9d5b6f8a92ee3b48cb039c357d22988d30d834b8`, the local GitForge CLI `check --full`, invoked through `host-build-lease`, passed formatting, full-workspace Clippy, and workspace tests. Both GitForge backup ref `fix/docker-lockfile-sync-2026-12-19` and GitHub PR branch point at that SHA. The hosted GitForge pipeline API still cannot be queried because local GitForge credentials are unavailable. A separate canonical `xtask ci` passed at `591439a7`; that result is historical and is not relabeled as an exact-`9d5b6f8a` receipt.
+
+The v1 feature receipt validator currently accepts the receipt structure but reports all 99 features unverified. The documentation inventory likewise does not establish named owners or reviewed revisions, and 99% coverage, accessible browser E2E, cross-platform interactive screenshots, canonical document/session/command migration, data-preserving clipboard interchange, release provenance, and protected release eligibility remain open. No release or deployment is authorized by these results. Recheck this status after every pushed head; the authoritative live task status remains in `docs/TASKS.md` and `docs/tasks/REPOSITORY-QUALITY-TASKS.md`.
+
 
 ### Consolidation branch changes since the baseline
 
