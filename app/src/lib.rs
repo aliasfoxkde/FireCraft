@@ -304,6 +304,7 @@ thread_local! {
     static WEB_RUNNER: std::cell::RefCell<Option<eframe::WebRunner>> = const { std::cell::RefCell::new(None) };
     static BROWSER_PASTE_QUEUE: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     static BROWSER_FILE_QUEUE: std::cell::RefCell<Vec<(app::FileMode, String, Vec<u8>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static BROWSER_FILE_CANCEL_QUEUE: std::cell::RefCell<Vec<app::FileMode>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -486,6 +487,23 @@ pub(crate) fn queue_browser_file(mode: app::FileMode, name: String, bytes: Vec<u
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn take_browser_files() -> Vec<(app::FileMode, String, Vec<u8>)> {
     BROWSER_FILE_QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
+}
+
+/// Queue a failed or cancelled browser file-picker request for the next UI frame.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn queue_browser_file_cancelled(mode: app::FileMode) {
+    BROWSER_FILE_CANCEL_QUEUE.with(|queue| queue.borrow_mut().push(mode));
+    WEB_EGUI_CONTEXT.with(|ctx| {
+        if let Some(ctx) = ctx.borrow().as_ref() {
+            ctx.request_repaint();
+        }
+    });
+}
+
+/// Drain browser picker cancellations.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn take_browser_file_cancellations() -> Vec<app::FileMode> {
+    BROWSER_FILE_CANCEL_QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
 }
 
 // ---- WebOS host protocol glue (WASM only; desktop has no host) ----
@@ -759,6 +777,7 @@ pub(crate) fn open_browser_file_picker(mode: app::FileMode) -> Result<(), String
     let cancel_input = input.clone();
     let on_cancel = Closure::once_into_js(move |_event: web_sys::Event| {
         cancel_input.remove();
+        queue_browser_file_cancelled(mode);
     });
     input.set_oncancel(Some(on_cancel.unchecked_ref()));
 
@@ -766,11 +785,13 @@ pub(crate) fn open_browser_file_picker(mode: app::FileMode) -> Result<(), String
     let on_change = Closure::once_into_js(move |_event: web_sys::Event| {
         let Some(file) = callback_input.files().and_then(|files| files.get(0)) else {
             callback_input.remove();
+            queue_browser_file_cancelled(mode);
             return;
         };
         let name = file.name();
         let Ok(reader) = web_sys::FileReader::new() else {
             callback_input.remove();
+            queue_browser_file_cancelled(mode);
             return;
         };
         let on_load = Closure::once_into_js(move |event: web_sys::Event| {
@@ -781,19 +802,24 @@ pub(crate) fn open_browser_file_picker(mode: app::FileMode) -> Result<(), String
                 return;
             };
             let Ok(result) = reader.result() else {
+                queue_browser_file_cancelled(mode);
                 return;
             };
             if result.is_null() || result.is_undefined() {
+                queue_browser_file_cancelled(mode);
                 return;
             }
             let bytes = js_sys::Uint8Array::new(&result).to_vec();
             if !bytes.is_empty() {
                 queue_browser_file(mode, name, bytes);
+            } else {
+                queue_browser_file_cancelled(mode);
             }
         });
         reader.set_onload(Some(on_load.unchecked_ref()));
         if reader.read_as_array_buffer(&file).is_err() {
             callback_input.remove();
+            queue_browser_file_cancelled(mode);
             return;
         }
         callback_input.remove();
