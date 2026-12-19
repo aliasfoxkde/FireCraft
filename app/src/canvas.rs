@@ -269,9 +269,26 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let egui_dragging_widget = ui.ctx().dragged_id().is_some_and(|id| id != canvas_resp.id)
         && app.drag.is_none()
         && app.pen_drag_anchor.is_none();
+    let preview_blocking_rects = if app.show_canvas_preview {
+        let base_w = 240.0_f32.min(content_rect.width() * 0.4);
+        let base_h = 150.0_f32.min(content_rect.height() * 0.4);
+        if base_w >= 60.0 && base_h >= 40.0 {
+            vec![
+                preview_box_rect(content_rect, base_w, base_h, false),
+                preview_box_rect(content_rect, base_w, base_h, true),
+            ]
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    };
     let press_origin_over_canvas = press_origin
         .map(|o| {
-            rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)) && !press_above_canvas
+            rect.contains(o)
+                && !floating_rects.iter().any(|r| r.contains(o))
+                && !preview_blocking_rects.iter().any(|r| r.contains(o))
+                && !press_above_canvas
         })
         .unwrap_or(false);
     let gesture_allowed = !pressed || press_origin_over_canvas;
@@ -2822,10 +2839,12 @@ fn draw_preview_overlay(ui: &egui::Ui, painter: &Painter, app: &mut FireCraft, c
     if base_w < 60.0 || base_h < 40.0 {
         return;
     }
+    let idle_rect = preview_box_rect(content_rect, base_w, base_h, false);
+    let expanded_rect = preview_box_rect(content_rect, base_w, base_h, true);
     let hovered = ui.input(|i| {
         i.pointer
             .hover_pos()
-            .is_some_and(|p| preview_box_rect(content_rect, base_w, base_h, false).contains(p))
+            .is_some_and(|p| idle_rect.contains(p) || expanded_rect.contains(p))
     });
     let box_rect = preview_box_rect(content_rect, base_w, base_h, hovered);
     let header_h = 22.0;
@@ -2864,7 +2883,11 @@ fn draw_preview_overlay(ui: &egui::Ui, painter: &Painter, app: &mut FireCraft, c
             clip.rect_filled(
                 Rect::from_min_size(origin.to_pos2(), page_size),
                 0.0,
-                p.paper,
+                if page.transparent_bg {
+                    p.paper
+                } else {
+                    page.bg_color
+                },
             );
             draw_page(&clip, app, origin, zoom, false, false);
         }
