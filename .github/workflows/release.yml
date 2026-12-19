@@ -341,7 +341,8 @@ jobs:
           $v = "${{ needs.build.outputs.version }}"
           New-Item -ItemType Directory -Force -Path dist/windows | Out-Null
           Copy-Item app/target/release/firecraft.exe dist/windows/firecraft.exe
-          Compress-Archive -Path dist/windows/firecraft.exe,LICENSE,NOTICE -DestinationPath "dist/firecraft-$v-windows-x86_64.zip" -Force
+          Copy-Item app/target/release/firecraft-cli.exe dist/windows/firecraft-cli.exe
+          Compress-Archive -Path dist/windows/firecraft.exe,dist/windows/firecraft-cli.exe,LICENSE,NOTICE -DestinationPath "dist/firecraft-$v-windows-x86_64.zip" -Force
           if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
             dotnet tool install --global wix --version 5.0.2
           }
@@ -378,7 +379,7 @@ jobs:
         run: |
           cargo build --manifest-path app/Cargo.toml --locked --release
           mkdir -p "dist/firecraft-${VERSION}-macos"
-          cp app/target/release/firecraft LICENSE NOTICE "dist/firecraft-${VERSION}-macos/"
+          cp app/target/release/firecraft app/target/release/firecraft-cli LICENSE NOTICE "dist/firecraft-${VERSION}-macos/"
           tar -czf "dist/firecraft-${VERSION}-macos-arm64.tar.gz" -C dist "firecraft-${VERSION}-macos"
 
       - name: Upload macOS artifact
