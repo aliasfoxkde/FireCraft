@@ -126,6 +126,106 @@ fn resizing_a_multi_layer_selection_scales_every_object_as_one_region() {
 }
 
 #[test]
+fn uniform_multi_selection_resize_preserves_polygon_parameters_and_radius() {
+    let mut app = FireCraft::new(None);
+    let polygon = Obj::new(
+        Shape::Polygon {
+            center: Vec2::new(20.0, 20.0),
+            radius: 10.0,
+            sides: 3,
+            star_inner: 1.0,
+            angle_rad: 0.25,
+        },
+        Some(Color32::from_rgb(40, 120, 220)),
+        None,
+    );
+    app.push_object(polygon);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(35.0, 5.0),
+            max: Vec2::new(55.0, 35.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(40, 120, 220)),
+        None,
+    ));
+    app.select_single(Some(0));
+    app.toggle_select(1);
+
+    let (lo, hi) = app.selected_bounds().expect("aggregate selection bounds");
+    app.set_selected_bounds(lo * 2.0, hi * 2.0);
+
+    let Shape::Polygon {
+        center,
+        radius,
+        sides,
+        star_inner,
+        angle_rad,
+    } = &app.doc().page().layers[0].objects[0].kind
+    else {
+        panic!("uniform resize should preserve the parametric polygon");
+    };
+    assert!((*center - Vec2::new(40.0, 40.0)).length() < 1.0e-4);
+    assert!((*radius - 20.0).abs() < 1.0e-4);
+    assert_eq!(*sides, 3);
+    assert_eq!(*star_inner, 1.0);
+    assert!((*angle_rad - 0.25).abs() < 1.0e-6);
+}
+
+#[test]
+fn non_uniform_multi_selection_resize_preserves_polygon_vertices() {
+    let mut app = FireCraft::new(None);
+    let polygon = Obj::new(
+        Shape::Polygon {
+            center: Vec2::new(20.0, 20.0),
+            radius: 10.0,
+            sides: 5,
+            star_inner: 0.45,
+            angle_rad: 0.15,
+        },
+        Some(Color32::from_rgb(40, 120, 220)),
+        None,
+    );
+    let original_vertices = FireCraft::obj_to_polygon_points(&polygon);
+    app.push_object(polygon);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(35.0, 5.0),
+            max: Vec2::new(55.0, 35.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(40, 120, 220)),
+        None,
+    ));
+    app.select_single(Some(0));
+    app.toggle_select(1);
+
+    let (old_lo, old_hi) = app.selected_bounds().expect("aggregate selection bounds");
+    let old_size = old_hi - old_lo;
+    let new_lo = old_lo + Vec2::new(17.0, 23.0);
+    let new_size = Vec2::new(old_size.x * 2.0, old_size.y * 3.0);
+    let new_hi = new_lo + new_size;
+    let expected: Vec<Vec2> = original_vertices
+        .iter()
+        .map(|point| new_lo + ((*point - old_lo) / old_size) * new_size)
+        .collect();
+
+    app.set_selected_bounds(new_lo, new_hi);
+
+    let transformed = &app.doc().page().layers[0].objects[0];
+    let Shape::Path { points, closed, .. } = &transformed.kind else {
+        panic!("non-uniform polygon resize should preserve the affine-transformed vertices");
+    };
+    assert!(*closed);
+    assert_eq!(points.len(), expected.len());
+    for (actual, expected) in points.iter().zip(expected) {
+        assert!((*actual - expected).length() < 1.0e-4);
+    }
+}
+
+#[test]
 fn dragging_a_cross_layer_selection_moves_every_selected_object() {
     let mut app = FireCraft::new(None);
     app.snap_to_grid = false;
