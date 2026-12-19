@@ -1416,6 +1416,17 @@ mod tests {
         app.toggle_select_layer_object(1, 0);
         assert!(app.selected_extra_layers.is_empty());
         assert_eq!(app.selected, Some(0));
+
+        app.toggle_select_layer_object(1, 0);
+        app.toggle_select_layer_object(0, 0);
+        assert_eq!(app.selected_layer, 1);
+        assert_eq!(app.selected, Some(0));
+        assert_eq!(app.selected_set, vec![0]);
+        assert!(app.selected_extra_layers.is_empty());
+        assert_eq!(
+            app.selected_object().and_then(|object| object.bounds()),
+            Some((Vec2::new(80.0, 0.0), Vec2::new(100.0, 20.0)))
+        );
     }
 
     #[test]
