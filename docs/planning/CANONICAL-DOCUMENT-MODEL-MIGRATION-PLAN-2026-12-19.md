@@ -80,6 +80,38 @@ CM-01 must expand and verify this table from every type/field and both
 conversion directions. No production ownership switch is allowed based on
 this initial list alone.
 
+### CM-01 converter status by model family
+
+This matrix records the current implementation paths, not the intended
+canonical design. **Mapped** means a corresponding value is assigned in the
+adapter; it does not claim a format round trip is exact. **Partial/lossy**
+means values are flattened, defaulted, reconstructed, or dropped. **Unmapped**
+means the converter has no assignment for the field family. Source locations
+are pinned to baseline `0fd4831d`.
+
+| App family and source | App → core (`to_core_document` / `insert_core_object`) | Core → app (`from_core_document` / `convert_*`) | Status and required follow-up |
+|---|---|---|---|
+| `Document` — `app/src/doc/mod.rs::Document` | Width, height, DPI, pages, symbols are used. `name` is not written to `DocumentInfo`; styles, optimize, URLs, unknown JSON fields, zoom, pan, dirty, active page, and file path are not mapped. | Name and file path come from the caller's path; dimensions, DPI, pages, and symbols are populated. Styles, export defaults, URLs, unknown/native data, and selection are omitted; active page is reset. | **Partial/lossy.** Split persistent values from workspace state and map every remaining persistent field. |
+| `Page` — `app/src/doc/mod.rs::Page` | Name, dimensions, background color, guides, state count and delays are written. `transparent_bg`, authored state names, and selected state are not written as such. | Name, dimensions, color, guides, and frame delays are read. Transparency is not represented; state names are regenerated and current state resets to zero. | **Partial/lossy.** Add explicit alpha/background representation and preserve authored state metadata; classify active state as workspace or persisted state. |
+| `Layer` — `app/src/doc/mod.rs::Layer` | Name, web-layer flag, per-state visible/locked values and objects are written. App opacity, blend mode, parent hierarchy are omitted; several core native layer flags are hard-coded. | Name, URL/web status, cell visibility/lock and objects are read. Core opacity/blend are not represented; native hierarchy and special/shared-layer flags are omitted. | **Partial/lossy.** Represent supported layer properties and preserve unsupported native values. |
+| `Obj` common fields — `app/src/doc/mod.rs::Obj` | Name, visibility, lock, opacity, and blend are assigned for mapped object variants. Effects, smart-shape parameters, style references, advanced paint/stroke fields, nine-slice and path holes are not assigned. | Name, visibility, lock, opacity, and blend are restored for path/text/group/image. Effects and other advanced app properties are not reconstructed. | **Partial/lossy.** Preserve typed metadata and report unsupported mappings rather than replacing values. |
+| `Shape::Rect` — `app/src/doc/shapes.rs::Shape` | Converted to a path with `PrimitiveSource`; rounded-corner radius is assigned. The app `filled` flag is not used independently of `Obj.fill`. | A core path with a primitive becomes a rectangle. | **Partial.** Verify fill semantics and exact primitive round trip, including transform and radius settings. |
+| `Shape::Ellipse`, `Line`, `Gradient` | Ellipse and line are emitted as cubic/path geometry; gradient uses path geometry and the object's fill mapping. | Core paths are reconstructed as `Rect` when primitive metadata exists or generic `Path`; the original ellipse/line/gradient kind is not restored. | **Lossy view conversion.** Preserve semantic primitive type and gradient axis/family in the shared model. |
+| `Shape::Path` | A single contour, closed flag, anchors, handles and basic fill/stroke are written. `Obj.path_holes` is not written. | Only the first core contour is read; additional contours and holes are omitted. | **Partial/lossy.** Map all contours, holes, point metadata and paint properties. |
+| `Shape::Polygon` | Replaced by a four-point rectangle from object bounds. | There is no core polygon primitive marker to restore. | **Known lossy defect.** Preserve polygon/star parameters or emit exact geometry with a retained semantic marker. |
+| `Shape::Text` | Writes one text run and selected font/size/bold/italic/fill values; paragraph alignment, underline and other run attributes are set absent. | All runs are concatenated; style is taken from the first run or defaults. Paragraph/run fields beyond font/size/bold/italic/fill are lost. | **Partial/lossy.** Keep per-run and paragraph formatting in the canonical model. |
+| `Shape::Bitmap` | Pixel bytes are split into core tiles and intrinsic dimensions are written. App display size is ignored; offset and effects are set to defaults. | Tiles are flattened to RGBA. Display size is set to pixel dimensions; core offset, effects, and original tile identity are discarded. | **Partial/lossy.** Preserve intrinsic pixels, display bounds, transform, effects, and tile payload identity. |
+| `Shape::Slice` | Frame, name, hotspot geometry, URL and alt text are written. Target, format, behaviors and other slice metadata are absent/defaulted. | Frame, URL, alt and hotspot shape are read; target/format are defaulted and behaviors are empty. | **Partial/lossy.** Model and round-trip the full slice contract. |
+| `Shape::SymbolInstance` / `SymbolDef` | Instance number is derived from app index; transform and name are written. Stored size, animation/custom data and symbol options are not. Definitions contain one frame/state and default native options. | Symbol ID is derived from native number; transform is read, size defaults to 64×64. Definitions use the first cell only and stringify symbol kind. | **Partial/lossy.** Define stable identity and retain all frames, options and instance metadata. |
+| `Shape::Group` | Child objects and common metadata are written. Effects, mask linkage/visibility and stack mode are defaulted. | Child objects and common metadata are read; native group-only metadata is omitted. | **Partial/lossy.** Preserve group effects, masks, stack mode and child identities. |
+| Native unknown payloads — `app/src/formats/fw_adapter.rs::open_fireworks_bytes` / `embed_fireworks_chunks` | Save passes `UnknownBag::default()` and an empty opaque-chunk list. | Open parses unknown bags/chunks but the app document does not retain them. | **Unmapped and data-loss risk.** Add a document-owned opaque sidecar or fail edits/saves that cannot retain source data. |
+
+This is the first source-referenced pass over the principal adapter families,
+not CM-01 completion: enum-by-enum paint/effect/behavior mapping, nested
+document fields, native sidecars, operation coverage and fixture evidence are
+still outstanding. The completion checkbox remains open until those rows are
+closed with exact mapping or scoped follow-up IDs.
+
 ## App-model type inventory
 
 The current app model's directly declared fields are enumerated here so the
