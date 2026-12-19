@@ -13,8 +13,11 @@
   }
   let send = null
   let box = null
-  let start = null
+  let start = Number.isSafeInteger(window.__tasteSessionSnapshot?.count)
+    ? window.__tasteSessionSnapshot.count
+    : Number(file.match(/^v(\d+)\.html$/)?.[1] || 0)
   let shownReply = null
+  let isWorking = false
 
   const CSS = `
 .tc-note{position:fixed;right:12px;bottom:50px;z-index:3;width:300px;padding:10px;box-sizing:border-box;border-radius:8px;background:var(--canvas-panel,rgba(255,255,255,.96));box-shadow:0 0 0 1px var(--canvas-line,rgba(0,0,0,.08)),0 8px 24px rgba(0,0,0,.08);font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:var(--canvas-ink-strong,#1f1f1e)}
@@ -30,8 +33,14 @@
 
   const area = () => box.querySelector('textarea')
   const post = async (text) => {
+    if (isWorking) {
+      openBox('This version is already being reviewed. Wait for the next published version before sending more feedback.')
+      return false
+    }
+    const submitted = open().map((thread) => thread.id)
     send.disabled = true
     send.textContent = 'Sending…'
+    box.querySelector('.tc-note-send').disabled = true
     try {
       const response = await fetch('/__feedback' + q, {
         method: 'POST',
@@ -44,12 +53,13 @@
       area().value = ''
       box.querySelector('.tc-note-send').disabled = true
       // Only clear annotations after the server confirms that it durably queued the message.
-      for (const t of open()) window.annotate.store.setStatus(t.id, 'resolved')
+      for (const id of submitted) window.annotate.store.setStatus(id, 'resolved')
       show(status)
       return true
     } catch (error) {
-      send.disabled = false
-      send.textContent = 'Send'
+      send.disabled = isWorking
+      send.textContent = isWorking ? 'Working…' : 'Send'
+      box.querySelector('.tc-note-send').disabled = isWorking || !area().value.trim()
       openBox(`Could not send feedback. Your note and pins are still here. ${error.message}`)
       return false
     }
@@ -57,9 +67,10 @@
   const open = () => window.annotate?.getComments().filter((t) => t.status === 'open') || []
   // comments on elements and/or a typed note, in one message
   const submit = () => {
+    if (isWorking) return openBox('This version is already being reviewed. Wait for the next published version before sending more feedback.')
     const note = area().value.trim()
     const comments = open().length ? window.annotate.format() : ''
-    if (!note && !comments) return openBox()
+    if (!note && !comments) return openBox('Add a note or place at least one comment pin before sending.')
     post([note && 'Note: ' + note, comments].filter(Boolean).join('\n\n'))
   }
   const openBox = (msg = '') => {
@@ -69,8 +80,11 @@
   }
   const show = (s) => {
     if (!send) return
-    send.disabled = s.working
-    send.textContent = s.working ? 'Working…' : 'Send'
+    isWorking = !!s.working
+    send.disabled = isWorking
+    send.textContent = isWorking ? 'Working…' : 'Send'
+    const noteSend = box?.querySelector('.tc-note-send')
+    if (noteSend) noteSend.disabled = isWorking || !area().value.trim()
     if (s.reply && s.reply !== shownReply) openBox(s.reply)
     shownReply = s.reply
   }
