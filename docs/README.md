@@ -24,6 +24,8 @@
 
 
 - [audits/CONSOLIDATION-AUDIT-2026-12-18.md](audits/CONSOLIDATION-AUDIT-2026-12-18.md) — current branch/PR inventory, verified CI blockers, architecture release gates and safe integration order.
+- [planning/ADVANCED-SVG-EDITING-AUTOMATION-PLAN-2026-12.md](planning/ADVANCED-SVG-EDITING-AUTOMATION-PLAN-2026-12.md) — consolidated, source-audited SVG editing and automation architecture/roadmap.
+- [planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md](planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md) — optional model-free image processing and optimization extension plan.
 
 ## Architecture Consolidation & Integration Standards
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.
