@@ -4,15 +4,15 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 
 ## Consolidation and Production Readiness
 
-The isolated integration branch `consolidation/production-readiness-2026-12-18` is based on `main` at `532a98ef8a815b3a09e8c281ad563633ee84f303`. Its first integration PR is [#287](https://github.com/aliasfoxkde/FireCraft/pull/287); it carries the audit/planning reconciliation and a narrow Docker/workflow repair. No source PRs have been merged by that branch yet; see the audit for the seven-PR inventory, dependency graph, exact CI failures and safe integration sequence.
+The isolated integration branch `consolidation/production-readiness-2026-12-18` is based on `main` at `532a98ef8a815b3a09e8c281ad563633ee84f303`. [Consolidation PR #287](https://github.com/aliasfoxkde/FireCraft/pull/287) contains two-parent integrations of #280 UI/editor convergence, #279 unique nightly skills/governance work, and #281 dock-parity documentation, plus selected #285 extension metadata, site-test improvements from #282, research/architecture plans, and targeted correctness/release fixes. It remains a draft and has not been merged to `main`; current-head CI is still required.
 
-- [ ] **CON-01 — Preserve and reconcile all work.** Inventory each active branch, open PR, owner and worktree state; integrate only verified unique changes. Do not force-push, delete, or overwrite another agent's in-flight branch.
-- [ ] **CON-02 — Clear integration gates.** Resolve the four failing nightly editor-harness tests, the UI PR's unresolved material review findings, site formatting and Docker failures, and the workflow-pin mismatch. Re-run checks on the exact combined SHA.
+- [ ] **CON-01 — Preserve and reconcile all work.** Remote PR/branch inventory and selective integration are in progress; confirm local agent worktree owners/dirty states with their sessions before any cleanup. Keep original source branches and PRs until the consolidated PR reaches `main`.
+- [ ] **CON-02 — Clear integration gates.** The stale nightly AT-10 snapshot was superseded by the corrected UI-branch tests; Docker files and immutable action pins were integrated; material UI review findings received targeted fixes; site loader tests were expanded. Still run current-head rustfmt, native/WASM tests, Docker builds, site tests, and close/disposition remaining review feedback.
 - [ ] **CON-03 — Complete canonical architecture migration.** Follow [ADR-0137](decisions/0137-canonical-model-migration-order.md) and the [canonical document-model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md). The accepted decision defines order; it does not mean CT-40/41/52 implementation is complete.
 - [ ] **CON-04 — Complete v1 quality evidence.** Close AT-10 and the 99-feature receipt audit; remeasure test coverage and complete accessibility, security, platform, browser, recovery and release provenance checks.
 - [ ] **CON-05 — Freeze and certify a release candidate.** Run all build, test, security, dependency, documentation, packaging and artifact checks against one immutable SHA before tagging or publishing.
 
-Use [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) for architecture implementation details and [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) for feature-parity tasks. The detailed repository-quality ledger is not present on this baseline; keep its open work in this live index and link it only after it is restored. Do not mark any item complete without its defined evidence.
+Use [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) for architecture implementation details, [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) for feature-parity tasks, and [REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) for quality receipts. Do not mark any item complete without its defined evidence.
 
 ## Active Waves
 
