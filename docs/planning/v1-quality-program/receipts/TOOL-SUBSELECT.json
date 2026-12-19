@@ -3,9 +3,28 @@
   "family": "tools",
   "priority": "P0",
   "source_ref": "app/src/app.rs::Tool::Subselect",
-  "source_sha": "5bee80e6aae186b8626c95d45400b438ffc69ed9",
-  "reviewer": "Antigravity",
-  "artifacts": [],
+  "source_sha": "4d05d524e6dd250fde1dba5fba6eca925e45249f",
+  "reviewer": "Codex \u2014 evidence capture; feature review remains open",
+  "artifacts": [
+    {
+      "kind": "functional",
+      "path": "docs/planning/v1-quality-program/evidence/subselect-node-2026-12-19/subselect-functional.log",
+      "source_sha": "4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "sha256": "dd4a40402707ba7d4c902957c034a1a28bb87a4dbeb1f4c7e3f291ff8e6329b5",
+      "command": "/home/mkinney/.local/bin/host-build-lease --wait-seconds 300 cargo test --offline --manifest-path app/Cargo.toml --lib harness::tests::at10::at10_subselect_click_selects_a_path_node -- --exact",
+      "environment": "Linux x86_64, rustc 1.99.1, app v0.4.5, exact source commit 4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "exit_code": 0
+    },
+    {
+      "kind": "visual",
+      "path": "docs/planning/v1-quality-program/evidence/subselect-node-2026-12-19/linux-native-subselect-node.png",
+      "source_sha": "4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "sha256": "10ff984061cab156ec9fb176c81ffc2fc3cdc4f616ad4d47a637f366467c6fee",
+      "command": "timeout 90s xvfb-run -a env WGPU_BACKEND=gl LIBGL_ALWAYS_SOFTWARE=1 app/target/debug/firecraft --screenshot docs/planning/v1-quality-program/evidence/subselect-node-2026-12-19/linux-native-subselect-node.png --size 1280x800 --new --state subselect-node",
+      "environment": "Linux 6.12.107+deb13-amd64 x86_64, rustc 1.99.1, Xvfb, software GL, 1280x800, app v0.4.5 built at 4d05d524e6dd250fde1dba5fba6eca925e45249f",
+      "exit_code": null
+    }
+  ],
   "scores": {
     "functionality": null,
     "interaction": null,
@@ -14,6 +33,6 @@
     "robustness": null,
     "evidence": null
   },
-  "status": "UNVERIFIED_NEEDS_AUDIT",
-  "invalidation_reason": "Prior 9.2 scores were rubber-stamped from a single hero screenshot without per-feature verification; see docs/AUDIT-AND-ATOMIC-TASKS.md"
+  "status": "IN_PROGRESS",
+  "invalidation_reason": "Partial Linux native evidence only. Windows/macOS and mobile input, actual cursor behavior across platforms, contrast and keyboard review, plus independent review of the complete feature remain open."
 }
