@@ -118,7 +118,7 @@ fn object_context_menu(ui: &mut Ui, app: &mut FireCraft, layer_index: usize, obj
     }
     if ui.button("Delete Object").clicked() {
         select_object_row(app, layer_index, object_index, false, true);
-        app.delete_selected();
+        app.delete_selected_object();
         ui.close();
     }
 }
