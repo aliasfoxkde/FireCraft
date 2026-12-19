@@ -4,7 +4,7 @@ All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT
 
 ## Consolidation and Production Readiness
 
-The isolated integration branch `consolidation/production-readiness-2026-12-18` is based on `main` at `532a98ef8a815b3a09e8c281ad563633ee84f303`. Its initial documentation-only review is [PR #287](https://github.com/aliasfoxkde/FireCraft/pull/287). No source PRs have been merged by that branch yet; see the audit for the seven-PR inventory, dependency graph, exact CI failures and safe integration sequence.
+The isolated integration branch `consolidation/production-readiness-2026-12-18` is based on `main` at `532a98ef8a815b3a09e8c281ad563633ee84f303`. Its first integration PR is [#287](https://github.com/aliasfoxkde/FireCraft/pull/287); it carries the audit/planning reconciliation and a narrow Docker/workflow repair. No source PRs have been merged by that branch yet; see the audit for the seven-PR inventory, dependency graph, exact CI failures and safe integration sequence.
 
 - [ ] **CON-01 — Preserve and reconcile all work.** Inventory each active branch, open PR, owner and worktree state; integrate only verified unique changes. Do not force-push, delete, or overwrite another agent's in-flight branch.
 - [ ] **CON-02 — Clear integration gates.** Resolve the four failing nightly editor-harness tests, the UI PR's unresolved material review findings, site formatting and Docker failures, and the workflow-pin mismatch. Re-run checks on the exact combined SHA.
