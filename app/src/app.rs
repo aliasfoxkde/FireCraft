@@ -2173,13 +2173,38 @@ impl FireCraft {
     }
 
     pub fn toggle_select(&mut self, idx: usize) {
-        self.selected_extra_layers.clear();
         if let Some(pos) = self.selected_set.iter().position(|&i| i == idx) {
             self.selected_set.remove(pos);
         } else {
             self.selected_set.push(idx);
         }
         self.selected = self.selected_set.last().copied();
+    }
+
+    /// Add or remove an object from the complete selection without changing the
+    /// primary layer. Objects on other layers are tracked by their layer/object pair.
+    pub fn toggle_select_layer_object(&mut self, layer_idx: usize, object_idx: usize) {
+        if self.selected.is_none()
+            && self.selected_set.is_empty()
+            && self.selected_extra_layers.is_empty()
+        {
+            self.selected_layer = layer_idx;
+            self.select_single(Some(object_idx));
+            return;
+        }
+        if layer_idx == self.selected_layer {
+            self.toggle_select(object_idx);
+            return;
+        }
+        if let Some(pos) = self
+            .selected_extra_layers
+            .iter()
+            .position(|&location| location == (layer_idx, object_idx))
+        {
+            self.selected_extra_layers.remove(pos);
+        } else {
+            self.selected_extra_layers.push((layer_idx, object_idx));
+        }
     }
 
     pub fn clear_selection(&mut self) {
