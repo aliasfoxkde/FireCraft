@@ -1252,6 +1252,63 @@ mod tests {
     }
 
     #[test]
+    fn arbitrary_angle_path_rotation_preserves_cubic_handles_and_compound_holes() {
+        let mut path = Obj::new(
+            Shape::Path {
+                points: vec![Vec2::new(10.0, 10.0), Vec2::new(20.0, 10.0)],
+                closed: false,
+                handles: vec![
+                    PathHandles {
+                        incoming: Vec2::ZERO,
+                        outgoing: Vec2::new(3.0, 0.0),
+                    },
+                    PathHandles {
+                        incoming: Vec2::new(-3.0, 0.0),
+                        outgoing: Vec2::ZERO,
+                    },
+                ],
+            },
+            Some(Color32::WHITE),
+            None,
+        );
+        path.path_holes = vec![vec![
+            Vec2::new(12.0, 12.0),
+            Vec2::new(14.0, 12.0),
+            Vec2::new(13.0, 14.0),
+        ]];
+
+        FireCraft::rotate_obj_by_angle(
+            &mut path,
+            Vec2::new(10.0, 10.0),
+            std::f32::consts::FRAC_PI_2,
+        );
+
+        let Shape::Path {
+            points,
+            handles,
+            closed: false,
+        } = path.kind
+        else {
+            panic!("rotated path should retain its editable path representation");
+        };
+        assert_eq!(points.len(), 2);
+        close(points[0].x, 10.0);
+        close(points[0].y, 10.0);
+        close(points[1].x, 10.0);
+        close(points[1].y, 20.0);
+        close(handles[0].outgoing.x, 0.0);
+        close(handles[0].outgoing.y, 3.0);
+        close(handles[1].incoming.x, 0.0);
+        close(handles[1].incoming.y, -3.0);
+        let hole = &path.path_holes[0];
+        assert_eq!(hole.len(), 3);
+        for (point, (x, y)) in hole.iter().zip([(8.0, 12.0), (8.0, 14.0), (6.0, 13.0)]) {
+            close(point.x, x);
+            close(point.y, y);
+        }
+    }
+
+    #[test]
     fn arbitrary_angle_rounded_rectangle_rotation_preserves_corner_curves() {
         let mut rounded_rect = Obj::new(
             Shape::Rect {
