@@ -129,6 +129,13 @@ jobs:
             echo "Unresolved merge-conflict marker found in documentation."
             exit 1
           fi
+      - name: Validate documentation links and evidence contracts
+        run: |
+          python3 scripts/check_docs.py
+          python3 scripts/test_check_docs.py
+          python3 scripts/test_docs_inventory.py
+          python3 scripts/validate_feature_receipts.py
+          python3 scripts/test_validate_feature_receipts.py
       - name: Install Rust
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
         with:
@@ -289,8 +296,11 @@ jobs:
         if: steps.cache-llvc.outputs.cache-hit != 'true'
         run: cargo install cargo-llvm-cov --locked
       - name: Install trunk
-        timeout-minutes: 5
-        run: bash scripts/install-trunk.sh
+        timeout-minutes: 15
+        run: |
+          if [ ! -f ~/.cargo/bin/trunk ]; then
+            cargo install trunk --locked --quiet --no-track
+          fi
       - name: Cache cargo-audit
         id: cache-audit
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0

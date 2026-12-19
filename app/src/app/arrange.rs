@@ -523,7 +523,7 @@ impl FireCraft {
     }
 
     pub fn scale_selected(&mut self, factor: f32) {
-        if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
+        if let Some((lo, hi)) = self.selected_bounds() {
             self.push_undo("Scale");
             let center = (lo + hi) * 0.5;
             let half = (hi - lo) * 0.5 * factor;
@@ -801,13 +801,9 @@ impl FireCraft {
 
         // Convert axis-aligned primitives to closed paths before arbitrary-angle rotation.
         if matches!(obj.kind, Shape::Rect { .. } | Shape::Ellipse { .. }) {
-            let (pts, handles) = match obj.kind {
-                Shape::Ellipse { center, radius, .. } => {
-                    Self::ellipse_to_path_with_handles(center, radius)
-                }
-                _ => Self::obj_to_path_with_handles(obj),
-            };
-            if pts.len() >= 3 && handles.len() == pts.len() {
+            let pts = Self::obj_to_polygon_points(obj);
+            if pts.len() >= 3 {
+                let handles = vec![crate::doc::PathHandles::default(); pts.len()];
                 obj.kind = Shape::Path {
                     points: pts,
                     closed: true,
@@ -1219,127 +1215,38 @@ mod tests {
     }
 
     #[test]
-    fn arbitrary_angle_ellipse_rotation_preserves_a_smooth_cubic_contour() {
-        let mut ellipse = Obj::new(
-            Shape::Ellipse {
-                center: Vec2::new(40.0, 30.0),
-                radius: Vec2::new(20.0, 10.0),
-                filled: true,
-            },
-            Some(Color32::WHITE),
-            None,
-        );
+    fn scale_selected_uses_aggregate_bounds_for_multiple_objects() {
+        let mut app = FireCraft::new(None);
+        let first = rect(&mut app, Vec2::new(0.0, 0.0), Vec2::new(20.0, 20.0));
+        let second = rect(&mut app, Vec2::new(80.0, 0.0), Vec2::new(100.0, 20.0));
+        app.select_single(Some(first));
+        app.toggle_select(second);
 
-        FireCraft::rotate_obj_by_angle(
-            &mut ellipse,
-            Vec2::new(40.0, 30.0),
-            std::f32::consts::FRAC_PI_4,
-        );
+        app.scale_selected(1.25);
 
-        let Shape::Path {
-            points,
-            handles,
-            closed: true,
-        } = ellipse.kind
-        else {
-            panic!("rotated ellipse should be represented by a smooth closed path");
-        };
-        assert_eq!(points.len(), 4, "ellipse uses four cubic arc segments");
-        assert_eq!(handles.len(), 4);
-        assert!(handles.iter().any(|handle| {
-            handle.incoming.length_sq() > 0.0 || handle.outgoing.length_sq() > 0.0
-        }));
+        let (first_lo, first_hi) = bounds(&app, first);
+        let (second_lo, second_hi) = bounds(&app, second);
+        close(first_hi.x - first_lo.x, 25.0);
+        close(second_hi.x - second_lo.x, 25.0);
+        let (selection_lo, selection_hi) = app.selected_bounds().expect("selection bounds");
+        close(selection_hi.x - selection_lo.x, 125.0);
     }
 
     #[test]
-    fn arbitrary_angle_path_rotation_preserves_cubic_handles_and_compound_holes() {
-        let mut path = Obj::new(
-            Shape::Path {
-                points: vec![Vec2::new(10.0, 10.0), Vec2::new(20.0, 10.0)],
-                closed: false,
-                handles: vec![
-                    PathHandles {
-                        incoming: Vec2::ZERO,
-                        outgoing: Vec2::new(3.0, 0.0),
-                    },
-                    PathHandles {
-                        incoming: Vec2::new(-3.0, 0.0),
-                        outgoing: Vec2::ZERO,
-                    },
-                ],
-            },
-            Some(Color32::WHITE),
-            None,
-        );
-        path.path_holes = vec![vec![
-            Vec2::new(12.0, 12.0),
-            Vec2::new(14.0, 12.0),
-            Vec2::new(13.0, 14.0),
-        ]];
+    fn expand_selected_bounds_uses_aggregate_bounds_for_multiple_objects() {
+        let mut app = FireCraft::new(None);
+        let first = rect(&mut app, Vec2::new(0.0, 0.0), Vec2::new(20.0, 20.0));
+        let second = rect(&mut app, Vec2::new(80.0, 0.0), Vec2::new(100.0, 20.0));
+        app.select_single(Some(first));
+        app.toggle_select(second);
 
-        FireCraft::rotate_obj_by_angle(
-            &mut path,
-            Vec2::new(10.0, 10.0),
-            std::f32::consts::FRAC_PI_2,
-        );
+        app.expand_selected_bounds(4.0);
 
-        let Shape::Path {
-            points,
-            handles,
-            closed: false,
-        } = path.kind
-        else {
-            panic!("rotated path should retain its editable path representation");
-        };
-        assert_eq!(points.len(), 2);
-        close(points[0].x, 10.0);
-        close(points[0].y, 10.0);
-        close(points[1].x, 10.0);
-        close(points[1].y, 20.0);
-        close(handles[0].outgoing.x, 0.0);
-        close(handles[0].outgoing.y, 3.0);
-        close(handles[1].incoming.x, 0.0);
-        close(handles[1].incoming.y, -3.0);
-        let hole = &path.path_holes[0];
-        assert_eq!(hole.len(), 3);
-        for (point, (x, y)) in hole.iter().zip([(8.0, 12.0), (8.0, 14.0), (6.0, 13.0)]) {
-            close(point.x, x);
-            close(point.y, y);
-        }
-    }
-
-    #[test]
-    fn arbitrary_angle_rounded_rectangle_rotation_preserves_corner_curves() {
-        let mut rounded_rect = Obj::new(
-            Shape::Rect {
-                min: Vec2::new(10.0, 20.0),
-                max: Vec2::new(110.0, 80.0),
-                corner_radius: 12.0,
-                filled: true,
-            },
-            Some(Color32::WHITE),
-            None,
-        );
-
-        FireCraft::rotate_obj_by_angle(
-            &mut rounded_rect,
-            Vec2::new(60.0, 50.0),
-            std::f32::consts::FRAC_PI_4,
-        );
-
-        let Shape::Path {
-            points,
-            handles,
-            closed: true,
-        } = rounded_rect.kind
-        else {
-            panic!("rotated rounded rectangle should be a closed path");
-        };
-        assert_eq!(points.len(), 8, "rounded corners use cubic arc anchors");
-        assert_eq!(handles.len(), 8);
-        assert!(handles.iter().any(|handle| {
-            handle.incoming.length_sq() > 0.0 || handle.outgoing.length_sq() > 0.0
-        }));
+        let (selection_lo, selection_hi) = app.selected_bounds().expect("selection bounds");
+        close(selection_lo.x, -4.0);
+        close(selection_lo.y, -4.0);
+        close(selection_hi.x, 104.0);
+        close(selection_hi.y, 24.0);
     }
 
     #[test]

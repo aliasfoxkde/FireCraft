@@ -900,9 +900,7 @@ pub struct FireCraft {
     pub update_status: String,
     pub update_latest_version: Option<String>,
     pub update_release_url: Option<String>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub update_download_url: Option<String>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub update_download_progress: Option<f32>,
     pub find_query: String,
     pub replace_query: String,
@@ -973,8 +971,6 @@ pub struct FireCraft {
     pub ai_context_scope: AiContextScope,
     pub ai_include_context: bool,
     pub show_welcome: bool,
-    /// Opens the native, read-only shared-component catalog for design review.
-    pub component_catalog_mode: bool,
     pub dont_show_welcome_again: bool,
     /// OpenColorIO color management state.
     pub ocio: crate::ocio::OcioState,
@@ -1233,9 +1229,7 @@ impl FireCraft {
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
-            #[cfg(not(target_arch = "wasm32"))]
             update_download_url: None,
-            #[cfg(not(target_arch = "wasm32"))]
             update_download_progress: None,
             find_query: String::new(),
             replace_query: String::new(),
@@ -1302,7 +1296,6 @@ impl FireCraft {
             ai_context_scope: AiContextScope::Selection,
             ai_include_context: true,
             show_welcome: false,
-            component_catalog_mode: false,
             dont_show_welcome_again: false,
             ocio: crate::ocio::OcioState::new(),
             show_color_management_dialog: false,
@@ -2180,13 +2173,45 @@ impl FireCraft {
     }
 
     pub fn toggle_select(&mut self, idx: usize) {
-        self.selected_extra_layers.clear();
         if let Some(pos) = self.selected_set.iter().position(|&i| i == idx) {
             self.selected_set.remove(pos);
         } else {
             self.selected_set.push(idx);
         }
         self.selected = self.selected_set.last().copied();
+    }
+
+    /// Add or remove an object from the complete selection without changing the
+    /// primary layer. Objects on other layers are tracked by their layer/object pair.
+    pub fn toggle_select_layer_object(&mut self, layer_idx: usize, object_idx: usize) {
+        if self.selected.is_none()
+            && self.selected_set.is_empty()
+            && self.selected_extra_layers.is_empty()
+        {
+            self.selected_layer = layer_idx;
+            self.select_single(Some(object_idx));
+            return;
+        }
+        if layer_idx == self.selected_layer {
+            self.toggle_select(object_idx);
+            if self.selected.is_none() && !self.selected_extra_layers.is_empty() {
+                let mut remaining = std::mem::take(&mut self.selected_extra_layers);
+                let (next_layer, next_object) = remaining.remove(0);
+                self.selected_layer = next_layer;
+                self.select_single(Some(next_object));
+                self.selected_extra_layers = remaining;
+            }
+            return;
+        }
+        if let Some(pos) = self
+            .selected_extra_layers
+            .iter()
+            .position(|&location| location == (layer_idx, object_idx))
+        {
+            self.selected_extra_layers.remove(pos);
+        } else {
+            self.selected_extra_layers.push((layer_idx, object_idx));
+        }
     }
 
     pub fn clear_selection(&mut self) {
@@ -2818,10 +2843,17 @@ impl FireCraft {
         let Some((old_lo, old_hi)) = self.selected_bounds() else {
             return;
         };
-        let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+        let epsilon = f32::EPSILON;
+        let old_size = Vec2::new(
+            (old_hi.x - old_lo.x).abs().max(epsilon),
+            (old_hi.y - old_lo.y).abs().max(epsilon),
+        );
         let new_lo = lo.min(hi);
         let new_hi = lo.max(hi);
-        let new_size = (new_hi - new_lo).max(Vec2::splat(1.0));
+        let new_size = Vec2::new(
+            (new_hi.x - new_lo.x).max(epsilon),
+            (new_hi.y - new_lo.y).max(epsilon),
+        );
         let page = self.doc_mut().page_mut();
         for (layer, index) in locations {
             let Some(obj) = page
@@ -2836,7 +2868,37 @@ impl FireCraft {
             };
             let mapped_lo = new_lo + ((obj_lo - old_lo) / old_size) * new_size;
             let mapped_hi = new_lo + ((obj_hi - old_lo) / old_size) * new_size;
-            obj.set_bounds(mapped_lo, mapped_hi);
+
+            if matches!(&obj.kind, Shape::Polygon { .. }) {
+                let old_width = (obj_hi.x - obj_lo.x).abs().max(f32::EPSILON);
+                let old_height = (obj_hi.y - obj_lo.y).abs().max(f32::EPSILON);
+                let scale_x = (mapped_hi.x - mapped_lo.x).abs() / old_width;
+                let scale_y = (mapped_hi.y - mapped_lo.y).abs() / old_height;
+                if (scale_x - scale_y).abs() <= 1.0e-4 * scale_x.max(scale_y).max(1.0) {
+                    // Uniform scaling keeps the polygon parametric and preserves its
+                    // side count, star ratio, rotation and exact radius.
+                    if let Shape::Polygon { center, radius, .. } = &mut obj.kind {
+                        *center = new_lo + ((*center - old_lo) / old_size) * new_size;
+                        *radius *= (scale_x + scale_y) * 0.5;
+                    }
+                } else {
+                    // A regular polygon cannot represent an affine non-uniform scale
+                    // with one radius. Preserve the transformed vertices exactly by
+                    // converting only this transformed instance to a custom path.
+                    let source = Self::obj_to_polygon_points(obj);
+                    let points = source
+                        .into_iter()
+                        .map(|point| new_lo + ((point - old_lo) / old_size) * new_size)
+                        .collect::<Vec<_>>();
+                    obj.kind = Shape::Path {
+                        handles: vec![crate::doc::PathHandles::default(); points.len()],
+                        points,
+                        closed: true,
+                    };
+                }
+            } else {
+                obj.set_bounds(mapped_lo, mapped_hi);
+            }
         }
         page.sync_state();
         self.doc_mut().dirty = true;
@@ -3673,6 +3735,52 @@ impl FireCraft {
         }
     }
 
+    fn selected_path_node_at(&self, pos: Vec2) -> Option<usize> {
+        let obj = self.selected_object()?;
+        let points = match &obj.kind {
+            Shape::Path { points, .. } => points.clone(),
+            Shape::Line { a, b } => vec![*a, *b],
+            _ => return None,
+        };
+        let tolerance = 14.0 / self.doc().zoom.max(0.1);
+        points
+            .iter()
+            .enumerate()
+            .filter(|(_, point)| (**point - pos).length() <= tolerance)
+            .min_by(|(_, left), (_, right)| {
+                (**left - pos)
+                    .length_sq()
+                    .total_cmp(&(**right - pos).length_sq())
+            })
+            .map(|(index, _)| index)
+    }
+
+    fn begin_path_node_drag(&mut self, node_idx: usize, doc_pos: Vec2, shift: bool) {
+        if shift {
+            if let Some(position) = self
+                .selected_path_nodes
+                .iter()
+                .position(|&selected| selected == node_idx)
+            {
+                self.selected_path_nodes.remove(position);
+                self.status = format!("Deselected anchor {}", node_idx + 1);
+                return;
+            }
+            self.selected_path_nodes.push(node_idx);
+        } else if !self.selected_path_nodes.contains(&node_idx) {
+            self.selected_path_nodes.clear();
+            self.selected_path_nodes.push(node_idx);
+        }
+        self.push_undo("Move Path Node");
+        self.drag = Some(Drag {
+            kind: DragKind::MoveNode(node_idx),
+            start: doc_pos,
+            current: doc_pos,
+            orig_bounds: None,
+            path: vec![],
+        });
+    }
+
     /// Ensures a vector object is selected (picking the hit object or nearest vector within
     /// `search_radius` if needed) and converts vector primitives in-place to `Shape::Path`
     /// without changing the active tool or pushing an extra undo entry.
@@ -4049,6 +4157,12 @@ impl FireCraft {
                     });
                     return;
                 }
+                if self.tool == Tool::Subselect
+                    && let Some(node_idx) = self.selected_path_node_at(raw_doc_pos)
+                {
+                    self.begin_path_node_drag(node_idx, doc_pos, shift);
+                    return;
+                }
                 if self.tool == Tool::Subselect {
                     // Keep the current path when a point or handle was hit above. Otherwise
                     // let Subselection switch to the path under the pointer before resolving
@@ -4061,51 +4175,8 @@ impl FireCraft {
                     } else if self.selected_object().is_none() {
                         let _ = self.ensure_selection_at(raw_doc_pos);
                     }
-                }
-                if self.tool == Tool::Subselect
-                    && let Some(obj) = self.selected_object()
-                {
-                    let pts: Option<Vec<Vec2>> = match &obj.kind {
-                        Shape::Path { points, .. } => Some(points.clone()),
-                        Shape::Line { a, b } => Some(vec![*a, *b]),
-                        _ => None,
-                    };
-                    let tol = 14.0 / self.doc().zoom.max(0.1);
-                    if let Some(points) = pts
-                        && let Some((node_idx, _)) = points
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, pt)| (**pt - raw_doc_pos).length() <= tol)
-                            .min_by(|(_, a), (_, b)| {
-                                (**a - raw_doc_pos)
-                                    .length_sq()
-                                    .total_cmp(&(**b - raw_doc_pos).length_sq())
-                            })
-                    {
-                        if shift {
-                            if let Some(pos) = self
-                                .selected_path_nodes
-                                .iter()
-                                .position(|&selected| selected == node_idx)
-                            {
-                                self.selected_path_nodes.remove(pos);
-                                self.status = format!("Deselected anchor {}", node_idx + 1);
-                                return;
-                            } else {
-                                self.selected_path_nodes.push(node_idx);
-                            }
-                        } else if !self.selected_path_nodes.contains(&node_idx) {
-                            self.selected_path_nodes.clear();
-                            self.selected_path_nodes.push(node_idx);
-                        }
-                        self.push_undo("Move Path Node");
-                        self.drag = Some(Drag {
-                            kind: DragKind::MoveNode(node_idx),
-                            start: doc_pos,
-                            current: doc_pos,
-                            orig_bounds: None,
-                            path: vec![],
-                        });
+                    if let Some(node_idx) = self.selected_path_node_at(raw_doc_pos) {
+                        self.begin_path_node_drag(node_idx, doc_pos, shift);
                         return;
                     }
                 }
@@ -6072,31 +6143,44 @@ impl FireCraft {
                     if shift {
                         // Preserve the original aspect ratio: scale the smaller
                         // dimension to match the larger one proportionally.
-                        let orig_w = (drag.orig_bounds.map(|(l, h)| h.x - l.x).unwrap_or(1.0))
-                            .abs()
-                            .max(f32::EPSILON);
-                        let orig_h = (drag.orig_bounds.map(|(l, h)| h.y - l.y).unwrap_or(1.0))
-                            .abs()
-                            .max(f32::EPSILON);
-                        let cur_w = (hi.x - lo.x).abs();
-                        let cur_h = (hi.y - lo.y).abs();
-                        // Use whichever dimension has the larger proportional change
-                        // to drive the other, keeping the original w:h ratio.
-                        let ratio_x = cur_w / orig_w;
-                        let ratio_y = cur_h / orig_h;
-                        if ratio_x >= ratio_y {
-                            let new_h = orig_h * ratio_x;
-                            if hi.y >= lo.y {
-                                hi.y = lo.y + new_h;
-                            } else {
-                                lo.y = hi.y - new_h;
-                            }
-                        } else {
-                            let new_w = orig_w * ratio_y;
-                            if hi.x >= lo.x {
-                                hi.x = lo.x + new_w;
-                            } else {
-                                lo.x = hi.x - new_w;
+                        if let Some((orig_lo, orig_hi)) = drag.orig_bounds {
+                            let orig_w = (orig_hi.x - orig_lo.x).abs();
+                            let orig_h = (orig_hi.y - orig_lo.y).abs();
+                            // A horizontal or vertical line has no meaningful aspect ratio.
+                            // Keep the directly dragged bounds for degenerate selections rather
+                            // than replacing a zero dimension with EPSILON and exploding the
+                            // other dimension by several orders of magnitude.
+                            if orig_w > f32::EPSILON && orig_h > f32::EPSILON {
+                                let cur_w = (hi.x - lo.x).abs();
+                                let cur_h = (hi.y - lo.y).abs();
+                                // Use whichever dimension has the larger proportional change
+                                // to drive the other, keeping the original w:h ratio.
+                                let ratio_x = cur_w / orig_w;
+                                let ratio_y = cur_h / orig_h;
+                                // Side handles must use their own dragged axis even
+                                // when the user moves inward (a ratio below 1.0).
+                                // Corner handles use whichever axis changed furthest
+                                // from its original scale, in either direction.
+                                let drive_x = match handle_idx {
+                                    3 | 7 => true,
+                                    1 | 5 => false,
+                                    _ => (ratio_x - 1.0).abs() >= (ratio_y - 1.0).abs(),
+                                };
+                                if drive_x {
+                                    let new_h = orig_h * ratio_x;
+                                    if hi.y >= lo.y {
+                                        hi.y = lo.y + new_h;
+                                    } else {
+                                        lo.y = hi.y - new_h;
+                                    }
+                                } else {
+                                    let new_w = orig_w * ratio_y;
+                                    if hi.x >= lo.x {
+                                        hi.x = lo.x + new_w;
+                                    } else {
+                                        lo.x = hi.x - new_w;
+                                    }
+                                }
                             }
                         }
                     }
@@ -6707,7 +6791,7 @@ impl FireCraft {
             .push(crate::session::DocumentSession::new(id, d));
         self.active_session = self.sessions.len() - 1;
         self.touch_document_tab(self.active_session);
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.textures.clear();
         self.status = format!("New document tab: {}", self.doc().name);
@@ -6718,7 +6802,7 @@ impl FireCraft {
             self.active_session = idx;
             self.touch_document_tab(idx);
             self.current_path = self.doc().file_path.clone();
-            self.selected = None;
+            self.clear_selection();
             self.selected_layer = 0;
             self.textures.clear();
             // Return keyboard ownership to the canvas so the next shortcut or view toggle
@@ -6816,7 +6900,7 @@ impl FireCraft {
             .push(crate::session::DocumentSession::new(id, doc));
         self.active_session = self.sessions.len() - 1;
         self.touch_document_tab(self.active_session);
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.textures.clear();
         self.current_path = None;
@@ -6832,7 +6916,7 @@ impl FireCraft {
         self.floating_doc_tabs.clear();
         self.active_session = 0;
         self.doc_tab_history = vec![0];
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.textures.clear();
         self.status = "Document closed".to_string();
@@ -7687,7 +7771,7 @@ impl FireCraft {
             .pages
             .push(Page::new(&format!("Page {n}"), w, h));
         self.doc_mut().current_page = self.doc_mut().pages.len() - 1;
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.status = format!("Added Page {n}");
     }
@@ -7701,7 +7785,7 @@ impl FireCraft {
         page.states.push(st);
         let last = page.states.len() - 1;
         page.select_state(last);
-        self.selected = None;
+        self.clear_selection();
         self.status = format!("Added Animation State {n}");
     }
 
@@ -7792,6 +7876,9 @@ impl FireCraft {
             };
             self.status = format!("Choose a file to {label}");
             if let Err(error) = crate::open_browser_file_picker(mode) {
+                if mode == FileMode::Import && self.preview_reference_pending {
+                    self.preview_reference_pending = false;
+                }
                 self.status = format!("Could not open the browser file picker: {error}");
             }
             return;
@@ -8665,8 +8752,7 @@ impl FireCraft {
                 }
             };
             self.doc_mut().page_mut().select_state(next);
-            self.selected = None;
-            self.selected_set.clear();
+            self.clear_selection();
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(40));
     }
@@ -9297,6 +9383,11 @@ impl FireCraft {
 
     pub fn open_external_url(&self, url: &str) {
         self.last_open_url.set(Some(url.to_string()));
+        // Harnesses verify the requested destination above. Never launch the
+        // user's browser while tests are running.
+        if cfg!(test) {
+            return;
+        }
         #[cfg(target_os = "windows")]
         {
             let _ = std::process::Command::new("explorer.exe")
@@ -10005,28 +10096,15 @@ fn open_in_default_app(path: &std::path::Path) {
     {
         let _ = std::process::Command::new("cmd")
             .args(["/C", "start", "", &path.to_string_lossy()])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
             .spawn();
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = std::process::Command::new("open")
-            .arg(path)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn();
+        let _ = std::process::Command::new("open").arg(path).spawn();
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let _ = std::process::Command::new("xdg-open")
-            .arg(path)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn();
+        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
     }
     #[cfg(target_arch = "wasm32")]
     let _ = path;

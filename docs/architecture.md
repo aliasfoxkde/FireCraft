@@ -10,13 +10,13 @@ Enforced by `cargo run -p xtask -- layers`:
 
 | Tier | Crates | Responsibility |
 |---|---|---|
-| **L0** | `fwpng`, `geom`, `color`, `raster` | Zero-cross-dep foundations: `.fw.png` chunk/node codec, 2D geometry, color math, tiled raster store |
+| **L0** | `fwpng`, `geom`, `color`, `raster`, `extensions` | Zero-cross-dep foundations: `.fw.png` chunk/node codec, 2D geometry, color math, tiled raster store, side-effect-free extension manifest and capability contract |
 | **L1** | `doc` | Editable document model (pages, states, layers, objects, symbols, styles, masks) |
-| **L2** | `vector`, `filters`, `text`, `ops` | Feature engines: vector paths/booleans, live filters/effects, rich text, document operations |
-| **L3** | `compose`, `gpu`, `engine` | Deterministic CPU compositor, GPU renderer, shared command catalog (257 commands) & delta undo |
+| **L2** | `vector`, `filters`, `text` | Feature engines: vector paths/booleans, live filters/effects, rich text |
+| **L3** | `compose`, `engine` | Deterministic CPU compositor, shared command catalog (257 commands) & delta undo |
 | **L4** | `io`, `scripting`, `webexport` | Import/export codecs (PNG/JPEG/GIF/WebP/SVG/PSD), `.jsf`/`.fwsteps` scripting, HTML/CSS export |
-| **L5** | `app`, `app-cli`, `automation` | Native/WASM engine shell, headless CLI, MCP JSON-RPC & automation |
-| **L6** | `testkit` | Shared test fixtures & golden comparison harness |
+| **L5** | `app`, `app-cli`, `firecraft-web` | Native/WASM application shell, headless CLI, hosted web shell |
+| **L6** | *(reserved)* | No workspace package currently occupies this tier |
 | **L7** | `xtask` | CI gates (`ci`, `layers`, `wasm`, `corpus`, `reachability`, `dist`) |
 
 ---

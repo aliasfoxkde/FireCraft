@@ -52,38 +52,96 @@ async function withPage(fn) {
   const errors = []
   let id = 0
   let buf = []
+  let closing = false
+  let closedError = null
+
+  const failAll = (error) => {
+    if (closedError) return
+    closedError = error instanceof Error ? error : new Error(String(error))
+    for (const request of pending.values()) request.fail(closedError)
+    pending.clear()
+    for (const listeners of waiters.values()) {
+      for (const listener of listeners) listener.fail(closedError)
+    }
+    waiters.clear()
+  }
+
+  browser.once('error', (error) => failAll(new Error(`Chrome process error: ${error.message}`)))
+  browser.once('exit', (code, signal) => {
+    if (!closing) failAll(new Error(`Chrome exited unexpectedly (code ${code ?? 'null'}, signal ${signal ?? 'none'}).`))
+  })
+  input.on('error', (error) => failAll(new Error(`Chrome CDP input failed: ${error.message}`)))
+  output.on('error', (error) => failAll(new Error(`Chrome CDP output failed: ${error.message}`)))
+  output.once('close', () => {
+    if (!closing) failAll(new Error('Chrome closed its CDP output pipe unexpectedly.'))
+  })
+
   output.on('data', (chunk) => {
     let from = 0
     for (let at = chunk.indexOf(0); at >= 0; at = chunk.indexOf(0, from)) {
       buf.push(chunk.subarray(from, at))
-      const msg = JSON.parse(Buffer.concat(buf).toString('utf8'))
+      let msg
+      try {
+        msg = JSON.parse(Buffer.concat(buf).toString('utf8'))
+      } catch (error) {
+        failAll(new Error(`Invalid Chrome CDP response: ${error.message}`))
+        return
+      }
       buf = []
       from = at + 1
       if (msg.method === 'Runtime.exceptionThrown') errors.push(String(msg.params?.exceptionDetails?.exception?.description ?? msg.params?.exceptionDetails?.text).split('\n')[0])
       if (msg.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(msg.params?.type)) errors.push((msg.params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300))
       if (msg.method) {
-        const w = waiters.get(msg.method)
-        if (w) {
+        const listeners = waiters.get(msg.method)
+        if (listeners) {
           waiters.delete(msg.method)
-          w.forEach((f) => f())
+          listeners.forEach((listener) => listener.ok(msg.params ?? {}))
         }
       }
-      const p = msg.id === undefined ? undefined : pending.get(msg.id)
-      if (!p) continue
+      const request = msg.id === undefined ? undefined : pending.get(msg.id)
+      if (!request) continue
       pending.delete(msg.id)
-      if (msg.error) p.fail(new Error(msg.error.message))
-      else p.ok(msg.result ?? {})
+      if (msg.error) request.fail(new Error(msg.error.message))
+      else request.ok(msg.result ?? {})
     }
-    buf.push(chunk.subarray(from))
+    if (from < chunk.length) buf.push(chunk.subarray(from))
   })
+
   let session
   const raw = (method, params = {}, sessionId) =>
     new Promise((ok, fail) => {
-      pending.set(++id, { ok, fail })
-      input.write(JSON.stringify({ id, method, params, sessionId }) + '\0')
+      if (closedError) return fail(closedError)
+      const requestId = ++id
+      pending.set(requestId, { ok, fail })
+      try {
+        input.write(JSON.stringify({ id: requestId, method, params, sessionId }) + '\0', (error) => {
+          if (!error) return
+          pending.delete(requestId)
+          fail(error)
+        })
+      } catch (error) {
+        pending.delete(requestId)
+        fail(error)
+      }
     })
   const send = (method, params = {}) => raw(method, params, session)
-  const events = (method) => new Promise((ok) => waiters.set(method, [...(waiters.get(method) ?? []), ok]))
+  const events = (method) => {
+    let listener
+    const promise = new Promise((ok, fail) => {
+      listener = { ok, fail }
+      waiters.set(method, [...(waiters.get(method) ?? []), listener])
+    })
+    return {
+      promise,
+      cancel() {
+        const listeners = waiters.get(method)
+        if (!listeners) return
+        const remaining = listeners.filter((entry) => entry !== listener)
+        if (remaining.length) waiters.set(method, remaining)
+        else waiters.delete(method)
+      },
+    }
+  }
   try {
     const { targetId } = await raw('Target.createTarget', { url: 'about:blank' })
     session = (await raw('Target.attachToTarget', { targetId, flatten: true })).sessionId
@@ -91,8 +149,9 @@ async function withPage(fn) {
     await send('Runtime.enable')
     return await fn(send, events, errors)
   } finally {
+    closing = true
     browser.kill()
-    await new Promise((r) => setTimeout(r, 300))
+    await new Promise((r) => setTimeout(r, 150))
     try {
       rmSync(profile, { recursive: true, force: true })
     } catch {}
@@ -100,12 +159,22 @@ async function withPage(fn) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const timeout =(p, ms) => Promise.race([p, sleep(ms).then(() => undefined)])
 
 async function go(send, events, url) {
   const loaded = events('Page.loadEventFired')
-  await send('Page.navigate', { url })
-  await timeout(loaded, 30_000)
+  let timer
+  try {
+    await send('Page.navigate', { url })
+    await Promise.race([
+      loaded.promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Page did not finish loading within 30 seconds: ${url}`)), 30_000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+    loaded.cancel()
+  }
 }
 
 async function evaluate(send, expression) {
@@ -248,18 +317,29 @@ const CONSENT = `(() => {
   // any language: accept first, else reject (either clears the banner), else hide it
   const accept = /^(accept|allow|agree|i agree|got it|ok|okay|accepter|tout accepter|j'accepte|autoriser|d'accord|akzeptieren|alle akzeptieren|zustimmen|einverstanden|aceptar|acepto|accetta|accetto|aceitar|accepteren|akkoord|godkänn|hyväksy)\\b/i
   const reject = /^(reject|decline|deny|refuser|tout refuser|ablehnen|alle ablehnen|rechazar|rifiuta|rejeitar|weigeren)\\b/i
-  const btns = [...document.querySelectorAll('button, a[role=button], [role=button], input[type=button], input[type=submit]')]
-    .filter((el) => el.getBoundingClientRect().width > 0)
-    .map((el) => ({ el, t: (el.textContent || el.value || '').trim().replace(/\\s+/g, ' ') }))
-    .filter((b) => b.t.length <= 40)
-  const b = btns.find((b) => accept.test(b.t)) || btns.find((b) => reject.test(b.t))
-  if (b) { b.el.click(); return b.t }
-  const banners = [...document.querySelectorAll('body *')].filter((el) => {
+  const visible = (el) => {
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el)
+    return r.width > 0 && r.height > 40 && r.top > 60 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0
+  }
+  const candidates = [
+    ...document.querySelectorAll('[id*="cookie" i], [class*="cookie" i], [id*="consent" i], [class*="consent" i], [aria-label*="privacy" i], [role="dialog"]'),
+  ]
+  const banners = candidates.filter((el) => {
     const cs = getComputedStyle(el)
-    return (cs.position === 'fixed' || cs.position === 'sticky') && /cookie|consent|gdpr|rgpd|privacy|datenschutz|confidentialit/i.test(el.textContent || '') && el.getBoundingClientRect().height > 40 && el.getBoundingClientRect().top > 60
+    return visible(el) &&
+      /cookie|consent|gdpr|rgpd|privacy|datenschutz|confidentialit/i.test(el.textContent || '') &&
+      (cs.position === 'fixed' || cs.position === 'sticky' || el.getAttribute('role') === 'dialog' || /cookie|consent/i.test((el.id || '') + ' ' + (el.className?.baseVal || el.className || '')))
   })
+  const controls = banners.flatMap((banner) =>
+    [...banner.querySelectorAll('button, a[role=button], [role=button], input[type=button], input[type=submit]')]
+      .filter((el) => visible(el))
+      .map((el) => ({ el, t: (el.textContent || el.value || '').trim().replace(/\\s+/g, ' ') }))
+      .filter((button) => button.t.length <= 40),
+  )
+  const button = controls.find((item) => accept.test(item.t)) || controls.find((item) => reject.test(item.t))
+  if (button) { button.el.click(); return button.t }
   banners.forEach((el) => el.style.setProperty('display', 'none', 'important'))
-  return banners.length ? 'hid a consent banner' : ''
+  return banners.length ? 'hid an identified consent banner' : ''
 })()`
 
 // The first screen's actions, at rest and hovered: states the digest can only list
@@ -350,10 +430,13 @@ async function pick(file, points) {
     const c = new OffscreenCanvas(img.width, img.height), ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0)
     const hex = (v) => '#' + v.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')
     return ${JSON.stringify(pts)}.map(([x, y]) => {
-      const d = ctx.getImageData(Math.max(0, x - 1), Math.max(0, y - 1), 3, 3).data, s = [0, 0, 0]
-      for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2] }
-      const n = d.length / 4, mean = s.map((v) => v / n)
-      return x + ',' + y + '  ' + hex(mean) + '  (rgb ' + mean.map(Math.round).join(' ') + ')'
+      const px = Math.floor(x), py = Math.floor(y)
+      if (px < 0 || py < 0 || px >= img.width || py >= img.height) {
+        throw new Error('Pixel ' + x + ',' + y + ' is outside the image (' + img.width + '×' + img.height + ').')
+      }
+      const d = ctx.getImageData(px, py, 1, 1).data
+      const rgb = [d[0], d[1], d[2]]
+      return x + ',' + y + '  ' + hex(rgb) + '  (rgb ' + rgb.join(' ') + ', alpha ' + d[3] + ')'
     })`)
   console.log(r.join('\n'))
 }
@@ -413,6 +496,9 @@ async function image(file, out) {
       const c = new OffscreenCanvas(w, h), x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h)
       const px = x.getImageData(0, 0, w, h).data, pts = []
       for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) pts.push([px[i], px[i + 1], px[i + 2]])
+      if (!pts.length) {
+        return { size: [img.width, img.height], palette: [], light: 0, dark: 0 }
+      }
       // linear-ish k-means in sRGB, seeded by luminance quantiles: stable from run to run
       const lum = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
       const sorted = [...pts].sort((a, b) => lum(a) - lum(b)), K = 10
@@ -481,9 +567,10 @@ const CHECK = `(async () => {
   const vars = [...document.querySelectorAll('head style')].map((s) => s.textContent).join('\\n').match(/--(?!canvas)[\\w-]+\\s*:/g) || []
   if (vars.length < 4) problems.push('Put the taste’s values in :root (--taste-ink, --taste-ground, --taste-sans, --taste-ease…), at least 4, and use them in the pieces.')
   const named = (re) => tpls.some((t) => re.test(t.dataset.name || ''))
+  const textlessStill = document.documentElement.hasAttribute('data-textless-still')
   if (!named(/^Palette\\b/i)) problems.push('No “Palette · …” piece: a swatch for every colour in use, with hex, role and where it appears.')
-  if (!named(/^Fonts?\\b/i)) problems.push('No “Fonts · …” piece: a card per family with its weights and uses (skip only for a still without text).')
-  if (!named(/^Type scale\\b/i)) problems.push('No “Type scale · …” piece: every text style in use, labelled role · weight · size/line · tracking.')
+  if (!textlessStill && !named(/^Fonts?\\b/i)) problems.push('No “Fonts · …” piece: a card per family with its weights and uses.')
+  if (!textlessStill && !named(/^Type scale\\b/i)) problems.push('No “Type scale · …” piece: every text style in use, labelled role · weight · size/line · tracking.')
   if (!named(/^Signature\\b/i)) problems.push('No “Signature · …” piece: the moment people remember from the source, drawn at full fidelity, up to 960 wide.')
   if (!named(/^Application\\b/i)) problems.push('No “Application · …” piece: the taste on an element the source does not have.')
   const kind = (t) => (/^(Layout|Signature)\\b/i.exec(t.dataset.name || '') || [''])[0].toLowerCase()
@@ -505,6 +592,14 @@ const CHECK = `(async () => {
   const items = []
   const grounds = []
   const big = {}
+  const mountedIds = [...document.querySelectorAll('.tc-item')].map((item) => item.dataset.id).filter(Boolean)
+  const mountedSet = new Set(mountedIds)
+  for (const tpl of tpls) {
+    if (!mountedSet.has(tpl.id)) problems.push(tpl.id + ': template is declared but never mounted; check canvas.js and its setup errors.')
+  }
+  if (mountedIds.length !== tpls.length || mountedSet.size !== mountedIds.length) {
+    problems.push('Mounted piece count does not match declared templates (' + mountedIds.length + ' mounted, ' + tpls.length + ' declared).')
+  }
   const lum = (c) => { const m = (c || '').match(/[\\d.]+/g); if (!m || (m[3] !== undefined && +m[3] === 0)) return null; const [r, g, b] = m.map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 }
   for (const sec of document.querySelectorAll('.tc-item')) {
     const id = sec.dataset.id, tpl = document.getElementById(id), host = sec.querySelector('.tc-preview'), root = host.shadowRoot
@@ -533,7 +628,7 @@ const CHECK = `(async () => {
     grounds.push(lum(getComputedStyle(host).backgroundColor))
     // large lines, to catch the same headline shown in several pieces
     for (const el of root.querySelectorAll('*')) {
-      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim().toLowerCase()
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\\s+/g, ' ').trim().toLowerCase()
       if (own.length < 4 || parseFloat(getComputedStyle(el).fontSize) < 28) continue
       ;(big[own] ||= new Set()).add(id)
     }
@@ -562,7 +657,7 @@ async function check(file, out) {
     await go(send, events, url + '?check')
     const r = await evaluate(send, CHECK)
     const shots = []
-    for (const it of r.items) {
+    for (const [index, it] of r.items.entries()) {
       await viewport(send, Math.max(it.w, 320), 900, false, 2)
       await go(send, events, `${url}?solo=${encodeURIComponent(it.id)}`)
       await sleep(900)
@@ -573,9 +668,12 @@ async function check(file, out) {
         await sleep(300)
         box = await evaluate(send, `(() => { const r = document.querySelector('.tc-frame').getBoundingClientRect(); return { x: r.x, y: r.y, width: Math.ceil(r.width), height: Math.ceil(r.height) } })()`)
       }
-      const f = join(out, `${it.id}.png`)
+      // Canvas IDs are data, not trusted filesystem names. Use a generated filename
+      // and retain the original ID only for the query and diagnostic output.
+      const filename = `piece-${String(index + 1).padStart(3, '0')}.png`
+      const f = join(out, filename)
       await screenshot(send, f, box)
-      shots.push(f)
+      shots.push(`${it.id}: ${f}`)
     }
     const errs = [...new Set(errors)]
     errs.forEach((e) => r.problems.push('Console: ' + e))
@@ -588,9 +686,13 @@ async function check(file, out) {
     if (kept.length && !(existsSync(join(dir, '.gitignore')) && /source\.\*|source\./.test(readFileSync(join(dir, '.gitignore'), 'utf8')))) r.problems.push('Add a .gitignore beside the canvas with “source.*”: the source is someone else’s work, kept for comparison, never committed.')
     if (extra.length) r.problems.push('Picture files beside the canvas (' + extra.join(', ') + '): crops and other pictures stay in <tmp>; every picture in a piece is drawn.')
     const used = (t) => [...t.matchAll(/(?:src=|url\()\s*["']?([^"')\s>]+)|['"]([^'"\s]+\.(?:png|jpe?g|webp|gif|avif))['"]/gi)].map((m) => m[1] || m[2]).filter((u) => u && pic.test(u) && !/^(https?:|data:)/.test(u))
-    for (const m of html.matchAll(/<template\b[^>]*\bid="([^"]+)"[^>]*\bdata-name="([^"]*)"[^>]*>([\s\S]*?)<\/template>/g)) {
-      const refs = used(m[3]); if (!refs.length) continue
-      if (!/^Source\b/i.test(m[2])) r.problems.push(m[1] + ' uses ' + refs.join(', ') + ': only the “Source · …” piece shows the source, whole; other pieces draw their pictures.')
+    for (const m of html.matchAll(/<template\b([^>]*)>([\s\S]*?)<\/template>/gi)) {
+      const attrs = m[1]
+      const attr = (name) => new RegExp(`\\b${name}\\s*=\\s*(['"])(.*?)\\1`, 'i').exec(attrs)?.[2] ?? ''
+      const id = attr('id') || '(unnamed template)'
+      const name = attr('data-name')
+      const refs = used(m[2]); if (!refs.length) continue
+      if (!/^Source\b/i.test(name)) r.problems.push(id + ' uses ' + refs.join(', ') + ': only the “Source · …” piece shows the source, whole; other pieces draw their pictures.')
     }
     for (const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) for (const u of used(m[1])) r.problems.push('A script loads ' + u + ': pieces draw their pictures; never crop the source.')
     failed = r.problems.length > 0

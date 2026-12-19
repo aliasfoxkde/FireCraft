@@ -1,51 +1,34 @@
 # Texture, Blend Mode, and Flatten Selection Fixes
 
-**Date:** 2026-12-18  
-**Priority:** Critical  
+**Date:** 2026-12-18\
+**Priority:** Critical\
 **Status:** In Progress
 
 ## Critical Bugs Identified
 
-### 1. Blend Mode Rendering Bug (CRITICAL)
+### 1. Blend-mode composite parity (REPRODUCTION REQUIRED)
 
-**Problem:** When any object has a non-Normal blend mode (Multiply, Darken, etc.), the entire canvas rendering breaks:
-- The code rasterizes the ENTIRE document into one bitmap when `has_blend` is true
-- Then it only draws selected objects on top of that rasterized image
-- Non-selected objects are not drawn at all in the per-object loop
-- This causes inconsistent results: noise on some layers, missing textures on others
+**Historical report:** A previous report described missing non-selected objects and texture loss when `has_blend` is active. The current source confirms that the canvas uses a full-page raster-composite fallback, but the earlier explanation that non-selected objects disappear because the per-object loop skips them is incomplete and misleading.
 
-**Root Cause:** `app/src/canvas.rs:3426-3480`
-```rust
-if has_blend {
-    // Rasterizes entire document
-    let rgba = crate::formats::rasterize(&comp_doc);
-    // Draws it as background
-    painter.image(tex.id(), ...);
-}
+**Current implementation (source-verified):**
+- `app/src/canvas.rs` detects non-Normal layer/object blend modes and enabled pixel-kernel effects.
+- When that path is active, it clones the document, calls `crate::formats::rasterize(&comp_doc)`, and paints the resulting full-page RGBA image.
+- The later object loop intentionally skips normal per-object painting for non-web layers because their visible content is already present in the composite. It separately draws the selected object in edit mode for interaction/selection presentation.
+- `app/src/formats.rs::rasterize` iterates effective-visible layers and visible objects, computes combined layer/object opacity, chooses object blend mode (or inherited layer mode), applies enabled pixel-kernel effects, and composites the result with `blend_with_mode`.
 
-for (li, layer) in doc.page().layers.iter().enumerate() {
-    for (oi, obj) in layer.objects.iter().enumerate() {
-        if has_blend && !layer.is_web_layer {
-            // ONLY draws selected objects, skips everything else!
-            if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
-                draw_obj(...);
-            }
-            continue;  // <-- BUG: skips non-selected objects
-        }
-        // ... normal rendering for non-blend layers
-    }
-}
-```
+Therefore, the `continue` in the canvas loop does **not** by itself prove that non-selected objects are absent from the final canvas. The current code path is a deliberate full-page compositing strategy, not a selected-object-only render.
 
-**Impact:**
-- Setting Multiply on one object breaks the entire canvas
-- Textures disappear from non-selected objects
-- Inconsistent visual results across layers
+**Remaining risk / required evidence:** The fallback may still diverge from the interactive renderer for specific textures, masks, group effects, object opacity, layer opacity, web layers, or preview modes. No complete current-build regression matrix has been recorded here. Treat the reported visual mismatch as **unverified pending reproduction**, not as a confirmed root cause.
 
-**Fix Required:**
-- Remove the "rasterize entire document" approach
-- Apply blend modes per-object during normal rendering
-- Each object with a blend mode should composite with objects below it
+**Validation required before a renderer rewrite:**
+1. Create a small deterministic document with overlapping Normal, Multiply, Darken, and Screen objects across multiple layers.
+2. Include textured fills, object/layer opacity, hidden layers, groups/masks, and an enabled pixel-kernel effect.
+3. Compare the normal interactive renderer against the rasterized composite for the same document, zoom, preview state, and background.
+4. Verify selection outlines/handles remain interactive and are not baked into the document composite.
+5. Add pixel or image-diff regression tests for each reproduced divergence.
+6. Only change the compositing strategy after a minimal failing case identifies the discrepancy.
+
+Do not remove the composite fallback or claim that every object with a blend mode should be independently composited in the UI loop without that evidence.
 
 ### 2. Flatten Selection Removes Textures (HIGH)
 
@@ -145,22 +128,22 @@ for (li, layer) in doc.page().layers.iter().enumerate() {
 ## Implementation Tasks
 
 ### Task 1: Fix Blend Mode Rendering (CRITICAL)
-**File:** `app/src/canvas.rs`  
-**Lines:** 3426-3480  
+**File:** `app/src/canvas.rs`\
+**Lines:** 3426-3480\
 **Action:** Remove rasterize-everything approach, apply blend modes per-object
 
 ### Task 2: Fix Flatten Selection Textures (HIGH)
-**File:** `app/src/formats.rs`  
-**Function:** `rasterize_selection`, `draw_obj_depth`  
+**File:** `app/src/formats.rs`\
+**Function:** `rasterize_selection`, `draw_obj_depth`\
 **Action:** Ensure textures are rendered during rasterization
 
 ### Task 3: Improve Flatten Selection UX (MEDIUM)
-**File:** `app/src/canvas.rs`  
-**Lines:** 2361  
+**File:** `app/src/canvas.rs`\
+**Lines:** 2361\
 **Action:** Move to main context menu when multiple objects selected
 
 ### Task 4: Expand Texture Library (Phase 2)
-**Files:** 
+**Files:**
 - `app/src/doc/mod.rs` - Add FillTexture variants
 - `app/src/formats.rs` - Add texture rendering
 - `app/src/panels/properties.rs` - Add texture controls UI

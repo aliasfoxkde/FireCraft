@@ -58,6 +58,7 @@ fn render_bitmap_ids(app: &mut FireCraft) -> Vec<(Rect, egui::TextureId)> {
                 1.0,
                 (0, index),
                 false,
+                false,
             );
         }
     });
@@ -100,6 +101,7 @@ fn rendered_path_fill_mesh(object: Obj) -> egui::Mesh {
             1.0,
             1.0,
             (0, 0),
+            false,
             false,
         );
     });
@@ -219,6 +221,7 @@ fn pointer_selection_renders_transform_handles_for_polygon_bounds() {
             1.0,
             (0, 0),
             false,
+            true,
         );
     });
     let visible_rotate_handle = output.shapes.iter().any(|clipped| {
@@ -297,6 +300,7 @@ fn selected_star_uses_a_seamless_fill_mesh_without_transform_box_in_shape_tool()
             1.0,
             (0, 0),
             false,
+            false,
         );
     });
     assert!(
@@ -334,6 +338,7 @@ fn gradient_fill_mesh_uses_its_editable_axis_endpoints() {
             1.0,
             1.0,
             (0, 0),
+            false,
             false,
         );
     });
@@ -1118,6 +1123,7 @@ fn pointer_selection_draws_contour_hugging_outline_for_rotated_path() {
             1.0,
             (0, 0),
             false,
+            true,
         );
     });
     output.textures_delta.clear();

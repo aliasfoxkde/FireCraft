@@ -1,8 +1,8 @@
 # FireCraft Live Task Ledger
 
-This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md); large workstreams keep their scoped atomic ledgers linked below and from [docs/README.md](README.md).
+All active work is broken into atomic tasks in [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md). The repository-wide integration and release readiness state is recorded in the [consolidation audit](audits/CONSOLIDATION-AUDIT-2026-12-18.md).
 
-## Current Execution Queue
+## Consolidation and Production Readiness
 
 | ID | Status | Next action |
 |---|---|---|
@@ -20,7 +20,13 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | MKT-01 | IN PROGRESS | Site styling, links and screenshots are complete locally; pass current-head CI and integrate its verified result. |
 | QUAL-01 | IN PROGRESS | Run package baselines and strict gates; current evidence does not support a 99% coverage claim. Ratchet only after measured baselines. |
 
-See the dated audit for phase dependencies and exit criteria.
+- [ ] **CON-01 — Preserve and reconcile all work.** Remote PR/branch inventory and selective integration are in progress; confirm local agent worktree owners/dirty states with their sessions before any cleanup. Keep original source branches and PRs until the consolidated PR reaches `main`.
+- [ ] **CON-02 — Clear integration gates.** The stale nightly AT-10 snapshot was superseded by corrected UI-branch tests; Docker files and immutable action pins were integrated; material UI review findings received targeted fixes; site loader tests were expanded. The original PR #280 inline review queue is fully dispositioned (65/65 threads replied to and resolved). At PR #288 base `a5c28c0f`, hosted fmt, WASM, coverage (80.9% lines / 77.0% functions), Clippy and tests passed; its aggregate gate failed only because `extensions` was missing from the layer registry. Added it at L0 and corrected the active architecture table; the full local `ci-no-fmt` gate then passed. The full gate exposed a standalone-app menu harness launching `xdg-open` and retaining the captured pipes; external URL launch is now suppressed in tests and stdio is detached in production. The standalone app suite passes 648 library tests, 12 CLI, 5 hygiene and 10 MCP tests (one timing test ignored). PR #288 Docker run `50517421268` exposed a stale root lock entry: the `firecraft-web` lock package still listed `fwpng` after `web/Cargo.toml` removed it. Removing only that obsolete dependency made `cargo build --release --locked -p app -p app-cli` pass at `e39ea2df`. Updated the Docker action pins to Node 24; current-head run `50523209702` then passed both image builds and runtime smoke checks. At exact PR #288 head `591439a7`, hosted run `50536517080` passed the full root gate and WASM; cross-platform run `50536516970` passed Windows and macOS; CodeQL run `50536517102`, coverage run `50536516973`, Docker run `50536516990` and marketing preview `50536516985` all completed successfully. GitForge `check --full` and canonical local `xtask ci` also passed at this source SHA. The PR reports 13 passed, 0 failed and 3 skipped. Broader platform/a11y review, 99-feature evidence, GitForge managed receipts, artifact/provenance and release gates remain open.
+- [ ] **CON-03 — Complete canonical architecture migration.** Follow [ADR-0137](decisions/0137-canonical-model-migration-order.md) and the [canonical document-model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md). The accepted decision defines order; it does not mean CT-40/41/52 implementation is complete.
+- [ ] **CON-04 — Complete v1 quality evidence.** Close AT-10 and the 99-feature receipt audit; remeasure test coverage and complete accessibility, security, platform, browser, recovery and release provenance checks.
+- [ ] **CON-05 — Freeze and certify a release candidate.** Run all build, test, security, dependency, documentation, packaging and artifact checks against one immutable SHA before tagging or publishing.
+
+Use [TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) for architecture implementation details, [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) for feature-parity tasks, and [REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) for quality receipts. Do not mark any item complete without its defined evidence.
 
 ## Active Waves
 
@@ -41,18 +47,19 @@ See the dated audit for phase dependencies and exit criteria.
 - [ ] **AT-10** — Execute genuine per-feature functional + visual screenshot audit for all 99 features in `docs/planning/v1-quality-program/`
 
 ## Open GitHub Issues (Tracked)
-The repository-state audit's `gh issue list --state open` check returned no open issues on 2026-12-18. Recheck before assigning new work; older issue references remain historical context, not an active queue.
+A live repository issue search on 2026-12-18 returned no open issues. Older issue numbers in historical plans are not an active queue; recheck before assigning new work.
 
 
-## Proposed Architecture Program (Draft)
-- [ ] **Two-tree editor consolidation and official integrations** — proposed branch plan only; not yet merged or approved for destructive implementation. See [audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md), [plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md), [atomic tasks](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) and [agent handoff](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md).
-- The plan includes mandatory API/SDK/CLI/MCP parity, explicit opt-in local API, remote OAuth/OIDC authorization and contract tests. Current Wave C task AT-10 remains separately open.
+## Approved Architecture Program (Implementation In Progress)
 
-## Browser Automation Reliability
-- [x] Reproduce the host's Chromium screenshot hang and add an opt-in Firefox-backed `firecraft-browser` wrapper with isolated user-scoped setup. See the [browser stack audit](research/browser-automation-stack.md).
-- [ ] Integrate an engine-neutral browser job contract, resource budgets, artifact handling, and capability routing into the Amortyx middleware layer; add authenticated API/MCP access only through its integration contract.
+The architectural direction is approved in ADR-0133 through ADR-0137. In particular, `crates/doc` is the persistent document authority; field parity and loss-aware adapters come first, then canonical session/history, then production command dispatch. Approval of the architecture and migration order does **not** authorize deleting the existing shell or format paths, and does **not** mean implementation gates have passed.
 
-## Design Refactor and User Follow-Ups
-- [ ] **Design language and shared UI consistency** — active work on `work/ui-craft-consistency`; follow [design refactor plan](planning/DESIGN_REFACTOR_PLAN.md).
-- Additional editor interaction and optional extension requests are tracked in [DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md). Historical Fireworks extension patterns and request signals are summarized in [FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md).
-- [ ] **Repository quality program** — work through the phased [quality plan](planning/REPOSITORY_QUALITY_PROGRAM.md) and its [atomic task ledger](tasks/REPOSITORY-QUALITY-TASKS.md). Keep AT-10 and the two-tree/app modularization ledgers as the source of record for their scopes.
+- [audit](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md)
+- [plan](planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md)
+- [ADR-0137](decisions/0137-canonical-model-migration-order.md)
+- [canonical model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md)
+- [atomic CT/INT task ledger](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md)
+- [app source modularization plan](planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md)
+- [agent handoff](history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md)
+
+The architecture requires one operation contract across GUI, CLI, API, SDK, MCP and WebOS, an explicitly opt-in local API, authorization on each operation and contract tests. Executable extensions remain gated on the canonical production session and command path. AT-10 remains separately open.

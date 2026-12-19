@@ -6,11 +6,18 @@
   const file = parts[1] || 'index.html'
   if (!slug) return
   const q = '?slug=' + encodeURIComponent(slug)
-  const get = () => fetch('/__state' + q).then((r) => r.json())
+  const get = async () => {
+    const response = await fetch('/__state' + q, { cache: 'no-store' })
+    if (!response.ok) throw new Error(`Session status request failed (${response.status})`)
+    return response.json()
+  }
   let send = null
   let box = null
-  let start = null
+  let start = Number.isSafeInteger(window.__tasteSessionSnapshot?.count)
+    ? window.__tasteSessionSnapshot.count
+    : Number(file.match(/^v(\d+)\.html$/)?.[1] || 0)
   let shownReply = null
+  let isWorking = false
 
   const CSS = `
 .tc-note{position:fixed;right:12px;bottom:50px;z-index:3;width:300px;padding:10px;box-sizing:border-box;border-radius:8px;background:var(--canvas-panel,rgba(255,255,255,.96));box-shadow:0 0 0 1px var(--canvas-line,rgba(0,0,0,.08)),0 8px 24px rgba(0,0,0,.08);font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:var(--canvas-ink-strong,#1f1f1e)}
@@ -26,22 +33,44 @@
 
   const area = () => box.querySelector('textarea')
   const post = async (text) => {
+    if (isWorking) {
+      openBox('This version is already being reviewed. Wait for the next published version before sending more feedback.')
+      return false
+    }
+    const submitted = open().map((thread) => thread.id)
     send.disabled = true
     send.textContent = 'Sending…'
-    const r = await fetch('/__feedback' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file, text }) })
-    box.hidden = true
-    area().value = ''
     box.querySelector('.tc-note-send').disabled = true
-    // sent comments are delivered: resolved, so the count and pins start over for the next round
-    if (r.ok) for (const t of open()) window.annotate.store.setStatus(t.id, 'resolved')
-    show(r.ok ? await r.json() : { working: false })
+    try {
+      const response = await fetch('/__feedback' + q, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ file, text }),
+      })
+      if (!response.ok) throw new Error(`Feedback request failed (${response.status})`)
+      const status = await response.json()
+      box.hidden = true
+      area().value = ''
+      box.querySelector('.tc-note-send').disabled = true
+      // Only clear annotations after the server confirms that it durably queued the message.
+      for (const id of submitted) window.annotate.store.setStatus(id, 'resolved')
+      show(status)
+      return true
+    } catch (error) {
+      send.disabled = isWorking
+      send.textContent = isWorking ? 'Working…' : 'Send'
+      box.querySelector('.tc-note-send').disabled = isWorking || !area().value.trim()
+      openBox(`Could not send feedback. Your note and pins are still here. ${error.message}`)
+      return false
+    }
   }
   const open = () => window.annotate?.getComments().filter((t) => t.status === 'open') || []
   // comments on elements and/or a typed note, in one message
   const submit = () => {
+    if (isWorking) return openBox('This version is already being reviewed. Wait for the next published version before sending more feedback.')
     const note = area().value.trim()
     const comments = open().length ? window.annotate.format() : ''
-    if (!note && !comments) return openBox()
+    if (!note && !comments) return openBox('Add a note or place at least one comment pin before sending.')
     post([note && 'Note: ' + note, comments].filter(Boolean).join('\n\n'))
   }
   const openBox = (msg = '') => {
@@ -51,12 +80,18 @@
   }
   const show = (s) => {
     if (!send) return
-    send.disabled = s.working
-    send.textContent = s.working ? 'Working…' : 'Send'
+    isWorking = !!s.working
+    send.disabled = isWorking
+    send.textContent = isWorking ? 'Working…' : 'Send'
+    const noteSend = box?.querySelector('.tc-note-send')
+    if (noteSend) noteSend.disabled = isWorking || !area().value.trim()
     if (s.reply && s.reply !== shownReply) openBox(s.reply)
     shownReply = s.reply
   }
+  let polling = false
   const tick = async () => {
+    if (polling) return
+    polling = true
     try {
       const s = await get()
       if (start == null) start = s.count
@@ -65,7 +100,11 @@
         const shell = document.getElementById('view') || file === 'index.html'
         location.href = '/' + encodeURIComponent(slug) + '/' + (shell ? '' : s.latest)
       }
-    } catch {}
+    } catch {
+      // A transient poll failure must not disable the user's feedback controls.
+    } finally {
+      polling = false
+    }
   }
 
   const addSend = () => {
@@ -78,7 +117,9 @@
     box.className = 'tc-note'
     box.hidden = true
     box.innerHTML = '<p></p><div class="tc-field"><textarea placeholder="Note for the agent" aria-label="Note for the agent"></textarea><button type="button" class="tc-note-send" aria-label="Send note" title="Send (Enter)" disabled><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4.3 6.7 8 3l3.7 3.7"/></svg></button></div>'
-    box.addEventListener('input', () => (box.querySelector('.tc-note-send').disabled = !area().value.trim()))
+    box.addEventListener('input', () => {
+      box.querySelector('.tc-note-send').disabled = isWorking || !area().value.trim()
+    })
     box.addEventListener('keydown', (e) => {
       e.stopPropagation() // typing here is not a canvas or annotate shortcut
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (area().value.trim()) submit() }
@@ -102,7 +143,7 @@
       addEventListener(type, (e) => {
         if (!ours(e)) return
         e.stopImmediatePropagation()
-        if (type === 'click' && e.target.closest('.tc-note-send') && area().value.trim()) return submit()
+        if (type === 'click' && e.target.closest('.tc-note-send') && !isWorking && area().value.trim()) return submit()
         if (type === 'click' && e.target.closest('.tc-send') && !send.disabled) box.hidden || area().value.trim() || open().length ? submit() : (box.hidden = true)
       }, true)
     // canvas.js builds the toolbar on DOMContentLoaded and its listener comes first (this script is

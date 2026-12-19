@@ -475,18 +475,19 @@ fn git_ignored_paths(files: &[&str], root: &std::path::Path) -> std::collections
     if files.is_empty() {
         return ignored;
     }
-    let mut input = String::new();
+    let mut input = Vec::new();
     for file in files {
-        input.push_str(file);
-        input.push('\n');
+        input.extend_from_slice(file.as_bytes());
+        input.push(0);
     }
-    use std::io::Write as _;
+    use std::io::{Read as _, Write as _};
     use std::process::{Command, Stdio};
     let Ok(mut child) = Command::new("git")
         .arg("-C")
         .arg(root)
         .arg("check-ignore")
         .arg("--stdin")
+        .arg("-z")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -494,17 +495,37 @@ fn git_ignored_paths(files: &[&str], root: &std::path::Path) -> std::collections
     else {
         return ignored;
     };
-    if let Some(stdin) = child.stdin.as_mut() {
-        let _ = stdin.write_all(input.as_bytes());
+
+    // Drain stdout concurrently with the stdin write. A large input batch
+    // can otherwise fill the stdout pipe while the parent is still writing,
+    // leaving both Git and this process blocked on opposite pipes.
+    let Some(mut stdout) = child.stdout.take() else {
+        return ignored;
+    };
+    let reader = std::thread::spawn(move || {
+        let mut output = Vec::new();
+        let _ = stdout.read_to_end(&mut output);
+        output
+    });
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(&input);
     }
-    if let Ok(output) = child.wait_with_output() {
-        for path in String::from_utf8_lossy(&output.stdout).lines() {
-            if !path.is_empty() {
-                ignored.insert(normalize_path(path));
-            }
-        }
+    let _ = child.wait();
+    if let Ok(output) = reader.join() {
+        ignored = parse_git_ignored_paths(&output);
     }
     ignored
+}
+
+/// Parse Git's NUL-delimited `check-ignore -z` output without quote decoding.
+fn parse_git_ignored_paths(output: &[u8]) -> std::collections::HashSet<String> {
+    output
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .filter_map(|path| std::str::from_utf8(path).ok())
+        .map(normalize_path)
+        .collect()
 }
 
 /// The findings whose file is not in `ignored`.
@@ -763,6 +784,13 @@ mod tests {
             );
         }
         counts
+    }
+
+    #[test]
+    fn git_ignore_output_preserves_non_ascii_paths() {
+        let parsed = parse_git_ignored_paths("./temp/café.py\0./temp/ignored.txt\0".as_bytes());
+        assert!(parsed.contains("./temp/café.py"));
+        assert!(parsed.contains("./temp/ignored.txt"));
     }
 
     #[test]

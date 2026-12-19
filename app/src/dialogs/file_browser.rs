@@ -88,6 +88,10 @@ pub fn file_dialog(app: &mut FireCraft) {
     if close_now || !open {
         app.show_file_dialog = false;
         app.file_dialog_needs_position = true;
+        // The reference intent belongs to this picker request, not the next Import.
+        if app.file_mode == FileMode::Import && app.preview_reference_pending {
+            app.preview_reference_pending = false;
+        }
         // A cancelled Save As must not leave a tab close or quit waiting forever.
         app.pending_close_after_save = None;
         app.pending_close_tabs.clear();

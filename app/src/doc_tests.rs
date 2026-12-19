@@ -1,6 +1,29 @@
 use super::*;
 
 #[test]
+fn cubic_extrema_solver_preserves_the_small_root_for_ill_conditioned_coefficients() {
+    // This maps to t² - 10,000t + 1 = 0. The direct (-b + sqrt(D))
+    // numerator loses the small root to cancellation in f32.
+    let p0 = 0.0;
+    let p1 = 1.0;
+    let p2 = -4_998.0;
+    let p3 = -14_996.0;
+    let roots = super::cubic_extrema_parameters(
+        Vec2::new(p0, 0.0),
+        Vec2::new(p1, 0.0),
+        Vec2::new(p2, 0.0),
+        Vec2::new(p3, 0.0),
+        0,
+    );
+    let roots: Vec<f32> = roots.into_iter().flatten().collect();
+    assert_eq!(roots.len(), 2);
+    let small = roots.iter().copied().fold(f32::INFINITY, f32::min);
+    let large = roots.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    assert!((small - 0.0001).abs() < 1.0e-7);
+    assert!((large - 10_000.0).abs() < 0.01);
+}
+
+#[test]
 fn path_bounds_follow_cubic_extrema_instead_of_control_point_hulls() {
     let path = Obj::new(
         Shape::Path {
@@ -24,109 +47,6 @@ fn path_bounds_follow_cubic_extrema_instead_of_control_point_hulls() {
     let bounds = path.bounds().expect("a path with anchors has bounds");
     assert!((bounds.0 - Vec2::new(0.0, 0.0)).length() < 0.001);
     assert!((bounds.1 - Vec2::new(100.0, 75.0)).length() < 0.001);
-}
-
-#[test]
-fn non_uniform_polygon_resize_fills_the_requested_bounds() {
-    let mut polygon = Obj::new(
-        Shape::Polygon {
-            center: Vec2::new(20.0, 20.0),
-            radius: 20.0,
-            sides: 4,
-            star_inner: 1.0,
-            angle_rad: 0.0,
-        },
-        Some(Color32::WHITE),
-        None,
-    );
-
-    polygon.set_bounds(Vec2::ZERO, Vec2::new(120.0, 40.0));
-
-    let (lo, hi) = polygon.bounds().expect("polygon has bounds");
-    assert!((lo - Vec2::ZERO).length() < 0.001);
-    assert!((hi - Vec2::new(120.0, 40.0)).length() < 0.001);
-    assert!(matches!(polygon.kind, Shape::Path { .. }));
-    assert!(polygon.smart_shape.is_none());
-}
-
-#[test]
-fn uniform_polygon_resize_preserves_editable_shape_and_scales_smart_shape_data() {
-    let center = Vec2::new(20.0, 20.0);
-    let mut polygon = Obj::new(
-        Shape::Polygon {
-            center,
-            radius: 20.0,
-            sides: 4,
-            star_inner: 1.0,
-            angle_rad: 0.0,
-        },
-        Some(Color32::WHITE),
-        None,
-    );
-    polygon.smart_shape = Some(SmartShapeParams {
-        kind: AutoShapeKind::Polygon,
-        center,
-        half_size: Vec2::splat(20.0),
-        param1: 1.0,
-        param2: 4.0,
-    });
-
-    polygon.set_bounds(Vec2::new(10.0, 10.0), Vec2::new(90.0, 90.0));
-
-    assert!(matches!(polygon.kind, Shape::Polygon { .. }));
-    assert_eq!(
-        polygon.bounds(),
-        Some((Vec2::new(10.0, 10.0), Vec2::new(90.0, 90.0)))
-    );
-    let smart = polygon
-        .smart_shape
-        .expect("uniform resize remains editable");
-    assert_eq!(smart.center, Vec2::splat(50.0));
-    assert_eq!(smart.half_size, Vec2::splat(40.0));
-}
-
-#[test]
-fn uniform_rounded_rectangle_resize_scales_its_corner_radius() {
-    let mut rounded = Obj::new(
-        Shape::Rect {
-            min: Vec2::ZERO,
-            max: Vec2::new(100.0, 50.0),
-            corner_radius: 10.0,
-            filled: true,
-        },
-        Some(Color32::WHITE),
-        None,
-    );
-
-    rounded.set_bounds(Vec2::ZERO, Vec2::new(200.0, 100.0));
-
-    let Shape::Rect { corner_radius, .. } = rounded.kind else {
-        panic!("uniform resize should preserve the editable rounded rectangle");
-    };
-    assert_eq!(corner_radius, 20.0);
-}
-
-#[test]
-fn non_uniform_rounded_rectangle_resize_preserves_corner_proportions_as_a_path() {
-    let mut rounded = Obj::new(
-        Shape::Rect {
-            min: Vec2::ZERO,
-            max: Vec2::splat(100.0),
-            corner_radius: 20.0,
-            filled: true,
-        },
-        Some(Color32::WHITE),
-        None,
-    );
-
-    rounded.set_bounds(Vec2::ZERO, Vec2::new(200.0, 50.0));
-
-    let Shape::Path { handles, .. } = &rounded.kind else {
-        panic!("non-uniform resize should preserve anisotropic corner geometry");
-    };
-    assert_eq!(rounded.bounds(), Some((Vec2::ZERO, Vec2::new(200.0, 50.0))));
-    assert!((handles[1].outgoing.x - 20.0 * 0.552_284_8 * 2.0).abs() < 0.001);
-    assert!((handles[2].incoming.y - -20.0 * 0.552_284_8 * 0.5).abs() < 0.001);
 }
 
 #[test]

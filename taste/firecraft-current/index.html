@@ -8,25 +8,26 @@
 :root{--canvas:#d8d9dc;--canvas-ink:#54565a;--taste-ground:#1e1e20;--taste-panel:#2e2e32;--taste-raised:#36363c;--taste-well:#1b1b1e;--taste-line:#46464c;--taste-ink:#e6e6ea;--taste-muted:#9e9ea8;--taste-blue:#58b0ff;--taste-amber:#f2b705;--taste-sans:system-ui,sans-serif;--taste-ease:ease-out}
 body{margin:0;font:12px/1.45 var(--taste-sans)}
 </style>
-<script src="canvas.js"></script><script src="annotate.js"></script>
+<script src="canvas.js"></script>
 </head>
 <body>
 <!--
 TASTE · FIRECRAFT CURRENT
 Source: FireCraft native capture from this branch; build SHA and dimensions in capture-receipt.md.
 Feels: dense graphite workspace; crisp dividers; measured blue selection against restrained amber identity.
-Rules: 1. Dark surfaces #1e1e20 / #2e2e32 / #1b1b1e; light surfaces #a8a8ae / #dfdfe3 / #f6f6f9.
-       2. Selection blue #58b0ff dark / #1d74d8 light; brand amber #f2b705 stays a separate role.
-       3. Body 12.5px, button 12px, heading 15.5px; the specimen shows small type at an 11px readable floor (runtime egui Small is 11px).
-       4. Shared style: 2px corners, 1px borders, 21px controls, 5x4px item gaps.
-       5. Menus/panels remain compact; canvas and object geometry carry visual weight.
+Rules:
+- 1. Dark surfaces #1e1e20 / #2e2e32 / #1b1b1e; light surfaces #a8a8ae / #dfdfe3 / #f6f6f9.
+- 2. Selection blue #58b0ff dark / #1d74d8 light; brand amber #f2b705 stays a separate role.
+- 3. Body 12.5px, button 12px, heading 15.5px; small type has an 11px readable floor.
+- 4. Shared style: 2px corners, 1px borders, 21px controls, 5x4px item gaps.
+- 5. Menus/panels remain compact; canvas and object geometry carry visual weight.
 Swaps: unavailable proprietary/reference font assets are not copied; use platform sans fallback.
 Avoid: dashboard cards, large radii, excessive whitespace, decorative gradients, amber selection.
 Exact values above are source measured; screenshot-area proportions and the visual composition are not.
 -->
 <template id="source" data-name="Source · current FireCraft workspace capture" data-w="640">
 <style>:host{display:block;background:#111;color:#fff;font:12px/18px var(--taste-sans);padding:12px}img{display:block;width:100%;height:auto;border:1px solid #555}p{margin:8px 0 0;color:#bbb}</style>
-<img src="source-workspace.png" alt="Current FireCraft workspace screenshot"><p>Native workspace · current branch · see capture receipt for build and platform.</p>
+<img src="source.png" alt="Current FireCraft workspace screenshot"><p>Native workspace · current branch · see capture receipt for build and platform.</p>
 </template>
 <template id="palette" data-name="Palette · dark and light semantic roles" data-w="620">
 <style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font:12px/18px var(--taste-sans);padding:20px}.strip{display:flex;height:52px;border:1px solid var(--taste-line)}i{flex:1}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px;margin-top:14px}b{display:block;font-weight:500}.muted{color:var(--taste-muted)}</style>

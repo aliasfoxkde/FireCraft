@@ -1,10 +1,8 @@
+> **Historical planning snapshot — not an instruction to create a duplicate worktree.** Check the live branch and worktree state before executing this plan. Reuse the active UI workstream where it exists; do not overwrite or duplicate another agent's work. Current multi-agent integration status is tracked in [PR #288](https://github.com/aliasfoxkde/FireCraft/pull/288) and the [consolidation audit](../audits/CONSOLIDATION-AUDIT-2026-12-18.md).
+
 # FireCraft — UI Craft, Visual Consistency & Design-System Improvement
 
-> **Accessibility follow-up — 2026-12-19.** Added a criterion register covering all 86 current WCAG 2.2 success criteria plus obsolete 4.1.1, with explicit distinction between hosted web content and native AccessKit adaptation. It is an inventory only: route applicability, axe/Playwright, keyboard, reflow, assistive-technology checks, and evidence remain open. See [the matrix](../audits/WCAG-2.2-ACCESSIBILITY-MATRIX.md) and [QP-6.3](../tasks/REPOSITORY-QUALITY-TASKS.md).
-
-> **Current follow-up — 2026-12-19, source checkpoint `5c246683`.** Added a native developer review state for shared dialog and panel components, with dark/light screenshots and a passing focused render test in [the catalog receipt](../audits/visual/component-catalog-2026-12-19/README.md). This is an initial slice; input-driven interaction, WASM comparison, broader component coverage, and the complete accessibility/platform pass remain open. Exact-head full CI is pending.
-
-> **Integrated status — 2026-12-19, code checkpoint `e668efa5`.** `DESIGN.md`, `site/DESIGN.md`, `taste/firecraft-current/`, project-local design skills, a phased extension plan and focused selection/toolbar regression captures exist. Compact content text now meets the 11px readability floor, and the collapsed tool rail uses a fitting “NAV” label. On this checkpoint, the complete standalone app suite passes (641 library tests, 12 CLI, 5 hygiene, 10 MCP; one timing test ignored), strict all-target app Clippy passes, and Aegis reports its content-keyed baseline covers all findings. A non-uniform polygon resize now keeps the visual contour within its transform bounds by converting it to a path; uniform scaling preserves the editable polygon and updates Smart Shape metadata. Object- and selection-level regressions pass, with a Linux native screenshot in [the polygon resize receipt](../audits/visual/polygon-resize-2026-12-19/README.md). Earlier exact-source app and Firefox WASM cursor evidence is recorded at `ae9b4a11`; native Windows/macOS and browser-mobile inputs remain unverified. Root-workspace Clippy/tests remain blocked by host queue admission, and current-head GitHub checks must finish. The site hero was simplified, its callout text enlarged, and its distinct palette documented; current Firefox captures cover light desktop/mobile and dark desktop. Impeccable reports zero site findings with the site design reference loaded. The broader editor menus/panels/dialogs/theme/mobile/platform screenshots are still required. The design-token lint previously reported one unresolved `missing-primary` warning. All 99 feature receipts remain `UNVERIFIED_NEEDS_AUDIT`; the interactive component catalog and full cross-platform/theme/accessibility pass are still open. Track completion in [TASKS.md](../TASKS.md) and the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
+> **Integrated status — 2026-12-19, code checkpoint `99ea4f7c`.** `DESIGN.md`, `taste/firecraft-current/`, project-local design skills, a phased extension plan and focused selection/toolbar regression captures exist. Compact content text now meets the 11px readability floor, and the collapsed tool rail uses a fitting “NAV” label; the exact-SHA app coverage run passes. Full-root validation is still running, and fresh build-matched application screenshots are still required; existing branch captures are supporting evidence only. The design-token lint previously reported one unresolved `missing-primary` warning. All 99 feature receipts remain `UNVERIFIED_NEEDS_AUDIT`; the interactive component catalog and full cross-platform/theme/accessibility pass are still open. Track completion in [TASKS.md](../TASKS.md) and the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
 
 ## Objective
 
@@ -23,12 +21,12 @@ Status below is based on checkpoint `c700293`; it is not a completion claim. The
 | Plan area | Status | Evidence / remaining gap |
 |---|---|---|
 | Worktree, skill installation and compatibility guidance | Complete | Dedicated branch, pinned skill copies and FireCraft-specific guidance exist. |
-| Fresh visual baseline | Partial | Existing captures include a current-build Pointer transform capture and exact-source WASM cursor states in [the cursor verification set](../audits/visual/cursor-wasm-2026-12-19/README.md); menus/submenus, dialogs, input states, custom/system themes and browser mobile evidence remain incomplete. |
+| Fresh visual baseline | Partial | Existing captures are supplemented by a current-build Pointer transform capture; menus/submenus, dialogs, input states, custom/system themes and WASM/browser mobile evidence are incomplete. |
 | Taste canvas | Partial | Eleven pieces and current source image exist; measured/estimated values and platform/theme coverage need a documented audit. |
 | `DESIGN.md` and token lint/export | Partial | DTCG export and lint were run. Lint has one intentional-or-unresolved `missing-primary` warning and should be resolved/documented, not ignored. |
 | Shared UI baseline implementation | In progress | Pointer mode now shows resize/rotation controls at the hit-tested bounds while retaining contour outlines; multi-object transforms, Layers selection, palette drag/reset, and a focused screenshot are covered. Menu, tool rail, panels, inspector, dialogs and cross-theme consistency still need the complete evidence-led pass. |
-| Accessibility and platform compatibility | Not complete | No WCAG/AccessKit matrix, manual screen-reader review or complete native/WASM matrix is recorded. A canvas-painted cursor fallback is implemented for WASM, where eframe 0.38 does not render bitmap cursors. Firefox 159 under Xvfb with software WebGL produced exact-source screenshots for Pointer, Subselection, selected anchors, resize and rotation; native Windows/Linux/macOS, browser-mobile, screen-reader, and broader reflow/contrast verification remain open. |
-| Before/after verification | Partial | A build-matched Pointer transform capture, regression receipt, and [five WASM cursor screenshots](../audits/visual/cursor-wasm-2026-12-19/README.md) exist. The full baseline contact sheet, menu/panel/dialog states, mobile viewports, themes and per-change comparison remain incomplete. |
+| Accessibility and platform compatibility | Not complete | No WCAG/AccessKit matrix, manual screen-reader review or complete native/WASM matrix is recorded. High-contrast native cursor images and a WASM-painted Pointer/Subselection/resize/rotation fallback are now implemented; build-matched browser screenshots and Windows/Linux/macOS input/cursor verification remain open. |
+| Before/after verification | Partial | A build-matched Pointer transform capture and regression receipt exist for the current fix. No full matching contact sheet, browser evidence, per-change comparison or complete verification receipt exists. |
 
 The broader quality gate and every remaining design task are tracked in [REPOSITORY-QUALITY-TASKS.md](../tasks/REPOSITORY-QUALITY-TASKS.md). Do not mark this design workstream complete until its own deliverables and screenshot requirements pass.
 
@@ -40,9 +38,7 @@ Begin implementation now. Do not wait for future user-created mockups. Future mo
 
 2. Establish the current FireCraft main HEAD and record its exact SHA.
 
-3. Create a dedicated worktree and branch:
-
-   `work/ui-craft-consistency`
+3. Inspect `git worktree list`, local branches, remote branches, ownership, and dirty state. Reuse the existing `work/ui-craft-consistency` worktree/branch if it exists and is still the intended workstream. Create that worktree only when it does not exist and no active agent is already implementing the same scope. Never create a second overlapping worktree or branch merely because this handoff is being replayed.
 
 4. Read:
 
@@ -126,7 +122,7 @@ Capture representative states covering:
 
 Use the existing native screenshot harness where appropriate and browser-driven screenshots for WASM.
 
-Record build SHA, dimensions, platform, and capture method.
+Record build SHA, dimensions, platform, and capture method for each screenshot independently. Before/after captures should match viewport, theme, document/content, selection, and interaction state, but may use different builds. Record both SHAs and explain the intended change; never call cross-build screenshots same-build proof.
 
 Do not mark an existing feature PASS based on visual evidence from a different build.
 

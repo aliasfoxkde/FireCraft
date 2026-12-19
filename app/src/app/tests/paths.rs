@@ -41,6 +41,88 @@ fn pen_anchors_snap_to_grid_and_guides() {
 }
 
 #[test]
+fn delete_multiple_selected_anchors_preserves_unselected_path_geometry() {
+    let mut app = FireCraft::new(None);
+    let points = vec![
+        Vec2::new(10.0, 10.0),
+        Vec2::new(30.0, 15.0),
+        Vec2::new(50.0, 25.0),
+        Vec2::new(70.0, 35.0),
+        Vec2::new(90.0, 45.0),
+    ];
+    app.push_object(Obj::new(
+        Shape::Path {
+            points: points.clone(),
+            closed: false,
+            handles: Vec::new(),
+        },
+        None,
+        Some(Color32::BLACK),
+    ));
+    app.select_single(Some(0));
+    app.selected_path_nodes = vec![1, 3];
+
+    app.delete_point_from_selected_path();
+
+    let Shape::Path {
+        points: actual,
+        closed,
+        handles,
+    } = &app.selected_object().expect("path remains selected").kind
+    else {
+        panic!("deleting anchors must preserve the path object");
+    };
+    assert!(!closed);
+    assert_eq!(*actual, vec![points[0], points[2], points[4]]);
+    assert!(handles.is_empty());
+    assert!(app.selected_path_nodes.is_empty());
+    assert_eq!(app.doc().total_objects_on_page(), 1);
+}
+
+#[test]
+fn subselection_edits_active_path_anchor_before_re_picking_overlapping_object() {
+    let mut app = FireCraft::new(None);
+    let path = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(100.0, 100.0),
+                Vec2::new(180.0, 100.0),
+                Vec2::new(140.0, 160.0),
+            ],
+            closed: true,
+            handles: Vec::new(),
+        },
+        None,
+        Some(Color32::BLACK),
+    );
+    app.push_object(path);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(90.0, 90.0),
+            max: Vec2::new(120.0, 120.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::RED),
+        None,
+    ));
+    app.select_single(Some(0));
+    app.set_tool(Tool::Subselect);
+
+    app.on_pointer_down(Vec2::new(100.0, 100.0), Vec2::ZERO, false, false, false);
+
+    assert_eq!(
+        app.selected,
+        Some(0),
+        "the active path must remain selected"
+    );
+    assert_eq!(
+        app.drag.as_ref().map(|drag| drag.kind),
+        Some(DragKind::MoveNode(0))
+    );
+}
+
+#[test]
 fn combine_paths_boolean_ops() {
     let mut app = FireCraft::new(None);
     app.push_object(Obj::new(

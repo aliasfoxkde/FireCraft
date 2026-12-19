@@ -152,24 +152,44 @@ These GitForge refs pointed exactly at their closed, unmerged GitHub PR head. Th
 |---|---|---|
 | `main` | `dd8d5ca3d88fa1469f9d1fa341fcb58abd851645` | Repository default; retained. |
 
-## Current recheck — 2026-12-19, after `488aa288`
+## Current recheck — 2026-12-19
 
-The current inventory has 46 GitForge heads, 16 GitHub heads, eight open PRs, and nine worktrees. A comparison of exact GitForge tips with all GitHub PR heads found no closed PR branch eligible for deletion: none of the exact matching closed heads are both unreferenced by an open PR and absent from a local worktree. No ref was deleted. All eight open PR branches have a corresponding GitForge ref; #281 and #288 have different GitForge and GitHub tips, so both refs are retained pending history review. An ancestry check also found no additional GitForge branch tip already contained in GitForge `main` or GitHub `main`.
+`git ls-remote --heads` reports 44 GitForge heads and 15 GitHub heads. GitForge has `main`, six branches that correspond to active PRs, and the 37 previously preserved unmatched/no-PR/tip-mismatched refs above. The seven open PRs and their branch relationship are:
 
-| PR | GitHub head | GitForge head | Current disposition |
+| PR | GitHub head | GitForge head | Disposition |
 |---|---|---|---|
-| [#279](https://github.com/aliasfoxkde/FireCraft/pull/279) | `nightly` at `fcfe68da` | exact match | Preserve its active nightly branch. Its check run recorded four UI harness failures (menu actions, mobile version switcher, shortcut reference, and inline text entry). The corresponding current-branch tests and equivalents pass on `e8397b5b`; this does not prove #279's own head is green. Rebase or port the uniquely useful commits, then rerun its exact-head checks before integration. |
-| [#280](https://github.com/aliasfoxkde/FireCraft/pull/280) | `fix/panel-ux-improvements` at `488aa288` | exact match | Active design/editor work. App suite (638 passed, 1 ignored), strict app Clippy, WASM library check, release WASM build and cursor/browser readiness captures are evidenced against app source `ae9b4a11`; site tests and screenshots are against `262d583b`. The current Firefox 159 receipt covers startup, host open, vector create, undo/redo, and layered export. At this check, one GitHub check passed, seven were pending, and one was skipped; the PR remains `UNSTABLE`. |
-| [#281](https://github.com/aliasfoxkde/FireCraft/pull/281) | `integrate/hill-climb-onto-main` at `6f3f5bcf` | `f730d59f` | Preserve both divergent refs and its worktree. Two CI runs failed the pinned-action policy; validate the parity claims in its documentation against current source before deciding whether to port or close. No force-push. |
-| [#282](https://github.com/aliasfoxkde/FireCraft/pull/282) | `fix/marketing-refresh-a11y-copy` at `13e91568` | exact match | Preserve the marketing changes and active worktree. Its historical checks failed Docker builds, formatting, and coverage; rerun on an updated head before integration. |
-| [#284](https://github.com/aliasfoxkde/FireCraft/pull/284) | `research/inkscape-roadmap-plan-2026-12-18` at `49362db7` | exact match | Preserve the stacked research work and dependency on #280. |
-| [#285](https://github.com/aliasfoxkde/FireCraft/pull/285) | `feat/extension-framework-foundation-2026-12-18` at `7bc5cd0e` | exact match | Preserve the active extension framework worktree and PR. |
-| [#286](https://github.com/aliasfoxkde/FireCraft/pull/286) | `feat/canonical-model-convergence-2026-12-19` at `05c3db25` | exact match | Preserve the stacked architecture work; reconcile its dependency on #280 before integration. |
-| [#288](https://github.com/aliasfoxkde/FireCraft/pull/288) | `consolidation/production-readiness-2026-12-18` at `e211341d` | `aeaecca8` | Preserve both differing refs and active worktree; compare unique commits and check state before synchronization. |
+| [#279](https://github.com/aliasfoxkde/FireCraft/pull/279) | `nightly` at `36f7c2f4` | absent | Preserve the GitHub branch/PR; latest recorded checks include coverage and formatting failures. |
+| [#280](https://github.com/aliasfoxkde/FireCraft/pull/280) | `fix/panel-ux-improvements` at `99ea4f7c` | exact match | Active design/editor work; current checks are running. |
+| [#281](https://github.com/aliasfoxkde/FireCraft/pull/281) | `integrate/hill-climb-onto-main` at `78d5972e` | `f730d59f` | Preserve both refs. They have 37 GitForge-only and 29 GitHub-only commits and are not fast-forward compatible. |
+| [#282](https://github.com/aliasfoxkde/FireCraft/pull/282) | `fix/marketing-refresh-a11y-copy` at `13e91568` | exact match | Preserve the site work; latest recorded checks include Docker and formatting failures. |
+| [#284](https://github.com/aliasfoxkde/FireCraft/pull/284) | `research/inkscape-roadmap-plan-2026-12-18` at `d5b607b9` | exact match | Stacked on #280; preserve and retarget/rebase only after dependency review. |
+| [#285](https://github.com/aliasfoxkde/FireCraft/pull/285) | `feat/extension-framework-foundation-2026-12-18` at `7bc5cd0e` | exact match | Active extension framework work; preserve its worktree and branch. |
+| [#286](https://github.com/aliasfoxkde/FireCraft/pull/286) | `feat/canonical-model-convergence-2026-12-19` at `05c3db25` | exact match | Stacked on #280; preserve until migration review and dependency resolution. |
 
-The active branch cleanup is therefore review and integration work, not bulk deletion. Closed historical release refs remain protected. The earlier 119-to-42 cleanup totals describe the completed cleanup before these newer refs existed.
+No refs were deleted in this recheck. PR #279 has no GitForge mirror; PR #281's divergent tips were not force-pushed; #284's GitForge ref has since advanced to match its current PR head. Counts and status are time-specific; the cleanup totals in the scope section describe the completed 119-to-42 operation before these new active branches and PRs were created.
 
 ## Follow-up
+
+## Inventory at lockfile repair commit `be91d284` — 2026-12-19
+
+`git ls-remote --heads` reports 47 GitForge heads and 16 GitHub heads. There are eight open PRs and ten local worktrees after removing the temporary Docker reproduction worktree created for the lockfile investigation. No refs were deleted: the ancestry check found no non-protected, non-open, non-worktree GitForge branch fully contained in GitForge `main`, and no such GitHub branch fully contained in GitHub `main`. Unmatched and tip-mismatched refs remain preserved.
+
+| PR | GitHub head | GitForge head | Disposition |
+|---|---|---|---|
+| [#288](https://github.com/aliasfoxkde/FireCraft/pull/288) | `consolidation/production-readiness-2026-12-18` at `be91d284` | same-named ref at `aeaecca8` | Preserve both divergent histories. A GitForge backup ref `fix/docker-lockfile-sync-2026-12-19` points to `be91d284` until the current PR history is integrated. |
+| [#286](https://github.com/aliasfoxkde/FireCraft/pull/286) | `feat/canonical-model-convergence-2026-12-19` at `50a3276e` | exact match | Preserve active migration proposal and worktree. |
+| [#285](https://github.com/aliasfoxkde/FireCraft/pull/285) | `feat/extension-framework-foundation-2026-12-18` at `3ceabbab` | exact match | Preserve active extension work and worktree. |
+| [#284](https://github.com/aliasfoxkde/FireCraft/pull/284) | `research/inkscape-roadmap-plan-2026-12-18` at `09b96774` | exact match | Preserve stacked research and worktree. |
+| [#282](https://github.com/aliasfoxkde/FireCraft/pull/282) | `fix/marketing-refresh-a11y-copy` at `13e91568` | exact match | Preserve site work and worktree. |
+| [#281](https://github.com/aliasfoxkde/FireCraft/pull/281) | `integrate/hill-climb-onto-main` at `026a6709` | `f730d59f` | Preserve both divergent histories and the active worktree. |
+| [#280](https://github.com/aliasfoxkde/FireCraft/pull/280) | `fix/panel-ux-improvements` at `b833d962` | exact match | Preserve active editor work and worktree. |
+| [#279](https://github.com/aliasfoxkde/FireCraft/pull/279) | `nightly` at `56abf20d` | exact match | Preserve active nightly work and worktree. |
+
+The GitForge `main`/GitHub `main` divergence and protected release-ref block remain as recorded above. The GitForge backup branch is an intentional additional preservation ref, not a cleanup candidate. Recheck after a PR merges or a ref owner closes its work.
+
+Since this inventory, the PR #288 head and its GitForge backup ref both advanced to `58d5cffd` for the Node 24 Docker action update. Branch counts and dispositions are otherwise unchanged at this checkpoint.
+
+At PR #288 head `11d17acd`, the remote counts remain 47 GitForge heads and 16 GitHub heads; the worktree count is now nine. Removed the clean, inactive `firecraft-pr288-fix` checkout after confirming its exact commits are already included in the open consolidation PR, but retained its local and GitForge branch refs. The temporary Docker reproduction checkout was also removed after its build completed. No additional remote ref deletion met the same-remote-main ancestry criterion.
 
 - Review each preserved unmatched/unmerged ref against current source, open issue/PR records, and task ledgers.
 - Extract useful commits or documents into a current PR before removing a ref.

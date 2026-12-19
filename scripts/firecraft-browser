@@ -13,10 +13,7 @@ fi
 args=(--engine "$engine")
 if [[ "$engine" == "firefox" ]]; then
   browser_cache="${XDG_CACHE_HOME:-$HOME/.cache}/firecraft-browser"
-  firefox_bin="${FIRECRAFT_FIREFOX_BIN:-$HOME/.local/bin/firecraft-firefox-webgl}"
-  if [[ ! -x "$firefox_bin" && -x "$browser_cache/firefox-1572/firefox/firefox" ]]; then
-    firefox_bin="$browser_cache/firefox-1572/firefox/firefox"
-  fi
+  firefox_bin="${FIRECRAFT_FIREFOX_BIN:-$browser_cache/firefox-1572/firefox/firefox}"
   if [[ ! -x "$firefox_bin" ]]; then
     echo "Firefox executable not found: $firefox_bin" >&2
     exit 1
@@ -37,109 +34,30 @@ if [[ "${1:-}" == "capture" ]]; then
     echo "Visual capture requires the Firefox rendering engine on this host." >&2
     exit 2
   fi
-  if [[ $# -lt 2 ]]; then
-    echo "Usage: firecraft-browser capture <url> <output.png> [width] [height] [--webgl] [--ready-selector <selector>]" >&2
+  if [[ $# -lt 2 || $# -gt 4 ]]; then
+    echo "Usage: firecraft-browser capture <url> <output.png> [width] [height]" >&2
     exit 2
   fi
   url="$1"
   output="$2"
-  shift 2
-  width="1280"
-  height="900"
-  if [[ $# -gt 0 && "$1" != --* ]]; then
-    width="$1"
-    shift
+  # agent-browser treats some leading-dot paths as selectors unless they are
+  # explicitly relative. Normalize hidden relative capture paths before use.
+  if [[ "$output" == .* && "$output" != ./* && "$output" != ../* ]]; then
+    output="./$output"
   fi
-  if [[ $# -gt 0 && "$1" != --* ]]; then
-    height="$1"
-    shift
-  fi
-  webgl=false
-  ready_selector="${FIRECRAFT_BROWSER_READY_SELECTOR:-}"
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
-      --webgl)
-        webgl=true
-        shift
-        ;;
-      --ready-selector)
-        if [[ $# -lt 2 || -z "$2" ]]; then
-          echo "--ready-selector requires a CSS selector." >&2
-          exit 2
-        fi
-        ready_selector="$2"
-        shift 2
-        ;;
-      *)
-        echo "Unknown capture option: $1" >&2
-        exit 2
-        ;;
-    esac
-  done
+  width="${3:-1280}"
+  height="${4:-900}"
   if [[ ! "$width" =~ ^[1-9][0-9]{0,4}$ || ! "$height" =~ ^[1-9][0-9]{0,4}$ ]]; then
     echo "Viewport width and height must be positive integers." >&2
     exit 2
   fi
-  if [[ "$webgl" == true && -z "$ready_selector" ]]; then
-    echo "WebGL capture requires --ready-selector so startup failures cannot produce blank evidence." >&2
-    exit 2
-  fi
-  if [[ "$webgl" == true ]]; then
-    args+=(--headed)
-  fi
   session="firecraft-capture-${BASHPID}-${RANDOM}"
   mkdir -p "$(dirname -- "$output")"
-  xvfb_pid=""
-  xvfb_display_file=""
-  xvfb_log=""
   close_session() {
     timeout --signal=TERM --kill-after=1s 3s \
       "$agent_browser" "${args[@]}" --session "$session" close >/dev/null 2>&1 || true
   }
-  cleanup_capture() {
-    close_session
-    if [[ -n "$xvfb_pid" ]]; then
-      kill "$xvfb_pid" 2>/dev/null || true
-      wait "$xvfb_pid" 2>/dev/null || true
-    fi
-    [[ -z "$xvfb_display_file" ]] || rm -f -- "$xvfb_display_file"
-    [[ -z "$xvfb_log" ]] || rm -f -- "$xvfb_log"
-  }
-  trap cleanup_capture EXIT
-  display_is_usable() {
-    [[ -n "${DISPLAY:-}" ]] || return 1
-    command -v xdpyinfo >/dev/null 2>&1 || return 1
-    timeout --signal=TERM --kill-after=1s 2s xdpyinfo -display "$DISPLAY" >/dev/null 2>&1
-  }
-  if [[ "$webgl" == true ]] && ! display_is_usable; then
-    if ! command -v Xvfb >/dev/null 2>&1; then
-      echo "WebGL capture needs a working X display or Xvfb." >&2
-      exit 1
-    fi
-    unset DISPLAY
-    xvfb_display_file="$(mktemp)"
-    xvfb_log="$(mktemp)"
-    Xvfb -displayfd 3 -screen 0 1600x1200x24 -nolisten tcp \
-      3>"$xvfb_display_file" >"$xvfb_log" 2>&1 &
-    xvfb_pid=$!
-    for _ in {1..50}; do
-      if [[ -s "$xvfb_display_file" ]]; then
-        export DISPLAY=":$(<"$xvfb_display_file")"
-        break
-      fi
-      if ! kill -0 "$xvfb_pid" 2>/dev/null; then
-        cat "$xvfb_log" >&2
-        echo "Xvfb failed to start." >&2
-        exit 1
-      fi
-      sleep 0.1
-    done
-    if ! display_is_usable; then
-      echo "Xvfb did not report a display within five seconds." >&2
-      exit 1
-    fi
-    export AGENT_BROWSER_NO_XVFB=1
-  fi
+  trap close_session EXIT
   run_capture_command() {
     timeout --signal=TERM --kill-after=2s 60s \
       "$agent_browser" "${args[@]}" --session "$session" "$@"
@@ -147,9 +65,6 @@ if [[ "${1:-}" == "capture" ]]; then
   run_capture_command open "$url"
   run_capture_command set viewport "$width" "$height"
   run_capture_command wait --load domcontentloaded
-  if [[ -n "$ready_selector" ]]; then
-    run_capture_command wait "$ready_selector"
-  fi
   run_capture_command screenshot "$output"
   exit 0
 fi

@@ -36,6 +36,13 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         shortcuts::paste_once(ui, app, Some(&payload));
     }
     #[cfg(target_arch = "wasm32")]
+    for mode in crate::take_browser_file_cancellations() {
+        if mode == FileMode::Import && app.preview_reference_pending {
+            app.preview_reference_pending = false;
+            app.status = "Reference image selection cancelled".to_string();
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
     for (mode, name, bytes) in crate::take_browser_files() {
         let _ = app.open_browser_file(mode, &name, &bytes);
     }
@@ -84,12 +91,6 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         ui.style_mut().visuals = ctx.global_style().visuals.clone();
         ctx.data_mut(|d| d.insert_temp(theme_id, app.palette));
         ctx.request_repaint();
-    }
-
-    if app.component_catalog_mode {
-        crate::component_catalog::show(ui, app);
-        screenshot(ui, app);
-        return;
     }
 
     dialogs::startup_splash(ui, app);
@@ -1565,7 +1566,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut FireCraft, is_floating: bool) {
 /// Pre-seed egui's area state for a window that just became floating. Without this the first
 /// frame after unpin runs as a sizing pass (invisible and non-interactive), which is why the new
 /// window never responds on its first grab.
-fn seed_floating_area_state(
+pub(crate) fn seed_floating_area_state(
     ctx: &egui::Context,
     ui: &egui::Ui,
     gid: u64,

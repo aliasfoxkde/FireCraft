@@ -269,9 +269,26 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let egui_dragging_widget = ui.ctx().dragged_id().is_some_and(|id| id != canvas_resp.id)
         && app.drag.is_none()
         && app.pen_drag_anchor.is_none();
+    let preview_blocking_rects = if app.show_canvas_preview {
+        let base_w = 240.0_f32.min(content_rect.width() * 0.4);
+        let base_h = 150.0_f32.min(content_rect.height() * 0.4);
+        if base_w >= 60.0 && base_h >= 40.0 {
+            vec![
+                preview_box_rect(content_rect, base_w, base_h, false),
+                preview_box_rect(content_rect, base_w, base_h, true),
+            ]
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    };
     let press_origin_over_canvas = press_origin
         .map(|o| {
-            rect.contains(o) && !floating_rects.iter().any(|r| r.contains(o)) && !press_above_canvas
+            rect.contains(o)
+                && !floating_rects.iter().any(|r| r.contains(o))
+                && !preview_blocking_rects.iter().any(|r| r.contains(o))
+                && !press_above_canvas
         })
         .unwrap_or(false);
     let gesture_allowed = !pressed || press_origin_over_canvas;
@@ -291,7 +308,6 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
-    let mut cursor_overlay = None;
     // Releasing outside the canvas (over a dock, a dialog or another
     // window) must still end an active gesture. Otherwise the stale drag is
     // cancelled later, restoring the pre-drag snapshot as if the move or
@@ -304,6 +320,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.on_pointer_up(pos, shift);
         }
     }
+    let mut cursor_overlay = None;
     if over_canvas {
         // Match render_viewport: always map pointer coordinates inside
         // `content_rect` (inset by the 22px rulers when shown), not outer `rect`,
@@ -2851,10 +2868,12 @@ fn draw_preview_overlay(ui: &egui::Ui, painter: &Painter, app: &mut FireCraft, c
     if base_w < 60.0 || base_h < 40.0 {
         return;
     }
+    let idle_rect = preview_box_rect(content_rect, base_w, base_h, false);
+    let expanded_rect = preview_box_rect(content_rect, base_w, base_h, true);
     let hovered = ui.input(|i| {
         i.pointer
             .hover_pos()
-            .is_some_and(|p| preview_box_rect(content_rect, base_w, base_h, false).contains(p))
+            .is_some_and(|p| idle_rect.contains(p) || expanded_rect.contains(p))
     });
     let box_rect = preview_box_rect(content_rect, base_w, base_h, hovered);
     let header_h = 22.0;
@@ -2893,7 +2912,11 @@ fn draw_preview_overlay(ui: &egui::Ui, painter: &Painter, app: &mut FireCraft, c
             clip.rect_filled(
                 Rect::from_min_size(origin.to_pos2(), page_size),
                 0.0,
-                p.paper,
+                if page.transparent_bg {
+                    p.paper
+                } else {
+                    page.bg_color
+                },
             );
             draw_page(&clip, app, origin, zoom, false, false);
         }
@@ -3448,6 +3471,12 @@ fn draw_page(
     god_view: bool,
 ) {
     let doc = app.doc().clone();
+    let selection_count = if preview_mode {
+        0
+    } else {
+        app.selected_object_count()
+    };
+    let single_selection = selection_count <= 1;
     if app.onion_skin && !preview_mode && doc.page().states.len() > 1 {
         let cur = doc.page().current_state;
         if cur > 0 {
@@ -3459,7 +3488,17 @@ fn draw_page(
                     if !obj.visible {
                         continue;
                     }
-                    draw_obj(painter, app, obj, origin, zoom, 0.22, (0, oi), true);
+                    draw_obj(
+                        painter,
+                        app,
+                        obj,
+                        origin,
+                        zoom,
+                        0.22,
+                        (0, oi),
+                        true,
+                        single_selection,
+                    );
                 }
             }
         }
@@ -3519,7 +3558,17 @@ fn draw_page(
             }
             if has_blend && !layer.is_web_layer {
                 if !preview_mode && app.selected_layer == li && app.is_selected(oi) {
-                    draw_obj(painter, app, obj, origin, zoom, 0.0, (li, oi), preview_mode);
+                    draw_obj(
+                        painter,
+                        app,
+                        obj,
+                        origin,
+                        zoom,
+                        0.0,
+                        (li, oi),
+                        preview_mode,
+                        single_selection,
+                    );
                 }
                 continue;
             }
@@ -3537,13 +3586,14 @@ fn draw_page(
                 alpha,
                 (li, oi),
                 preview_mode,
+                single_selection,
             );
         }
     }
 
     if !preview_mode
         && matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
-        && app.selected_object_count() > 1
+        && selection_count > 1
         && let Some((lo, hi)) = app.selected_bounds()
     {
         draw_transform_box(painter, app, origin, zoom, lo, hi, true);
@@ -3714,6 +3764,7 @@ fn draw_obj(
     alpha: f32,
     key: (usize, usize),
     preview_mode: bool,
+    single_selection: bool,
 ) {
     let (layer_index, obj_index) = key;
     let adjust_color = |mut c: Color32| -> Color32 {
@@ -4672,6 +4723,7 @@ fn draw_obj(
                     alpha,
                     (layer_index, obj_index * 1000 + ci + 1),
                     preview_mode,
+                    single_selection,
                 );
             }
         }
@@ -4694,6 +4746,9 @@ fn draw_obj(
                     ..
                 } => {
                     let max_band = base_rect.width().min(base_rect.height()) * 0.42;
+                    if max_band < 1.0 {
+                        continue;
+                    }
                     let total_band = ((*distance + *blur * 0.75) * zoom).clamp(1.0, max_band);
                     let steps = 12usize;
                     let weights: Vec<f32> = (0..steps)
@@ -4717,6 +4772,9 @@ fn draw_obj(
                     ..
                 } => {
                     let max_band = base_rect.width().min(base_rect.height()) * 0.35;
+                    if max_band < 1.0 {
+                        continue;
+                    }
                     let total_bw = (*radius * zoom * 0.85).clamp(1.0, max_band);
                     let steps = 10usize;
                     let weights: Vec<f32> = (0..steps)
@@ -4948,9 +5006,7 @@ fn draw_obj(
                 }
             }
         }
-        if app.selected_object_count() <= 1
-            && let Some((lo, hi)) = obj.bounds()
-        {
+        if single_selection && let Some((lo, hi)) = obj.bounds() {
             draw_transform_box(painter, app, origin, zoom, lo, hi, app.tool != Tool::Select);
         }
         if let Some((_, doc_h)) = auto_handle_for(obj) {

@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, statSync, realpathSync, lstatSync } from 'node:fs'
-import { join, resolve, extname, dirname, sep, isAbsolute } from 'node:path'
+import { join, resolve, extname, dirname, basename, sep, isAbsolute, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -31,18 +31,37 @@ const realPathInsideRoot = (path) => {
   }
 }
 
-// published versions = the `versions` list in the viewer; a vN file alone is not published yet
+// Published versions are the `versions` list in the viewer; a vN file alone is not published yet.
+function publishedFiles(slug) {
+  const shell = realPathInsideRoot(join(root, slug, 'index.html'))
+  if (!shell) return []
+  return [...readFileSync(shell, 'utf8').matchAll(/file:\s*'(v\d+\.html)'/g)].map((m) => m[1])
+}
+
 function state(slug) {
-  const shell = join(root, slug, 'index.html')
-  const files = existsSync(shell) ? [...readFileSync(shell, 'utf8').matchAll(/file:\s*'(v\d+\.html)'/g)].map((m) => m[1]) : []
+  const files = publishedFiles(slug)
   const count = files.length
-  // the last message decides: feedback on the latest version = working; a reply = the agent asks
-  const dir = join(root, slug, 'feedback')
-  const last = existsSync(dir) && readdirSync(dir).filter((f) => f.endsWith('.json')).sort().at(-1)
-  let m = null
-  try { m = last ? JSON.parse(readFileSync(join(dir, last), 'utf8')) : null } catch {}
-  const now = m && m.at === count
-  return { count, latest: files.at(-1) || 'index.html', working: !!(now && !m.reply), reply: now && m.reply ? m.text : null }
+  // Ignore symlinked feedback directories/files outside this taste root.
+  const dir = realPathInsideRoot(join(root, slug, 'feedback'))
+  const messages = dir
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith('.json'))
+        .map((name) => ({ name, file: realPathInsideRoot(join(dir, name)) }))
+        .filter((entry) => entry.file)
+        .sort((a, b) => statSync(a.file).mtimeMs - statSync(b.file).mtimeMs || a.name.localeCompare(b.name))
+    : []
+  let message = null
+  try {
+    const last = messages.at(-1)
+    message = last ? JSON.parse(readFileSync(last.file, 'utf8')) : null
+  } catch {}
+  const current = message && message.at === count
+  return {
+    count,
+    latest: files.at(-1) || 'index.html',
+    working: !!(current && !message.reply),
+    reply: current && message.reply ? message.text : null,
+  }
 }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' }
@@ -73,13 +92,21 @@ async function serve() {
   for (let p = 4848; p < 4868; p++) {
     let up = await ours(p)
     if (up === null) {
-      spawn(process.execPath, [fileURLToPath(import.meta.url), 'listen', root, String(p)], { detached: true, stdio: 'ignore' }).unref()
-      for (let i = 0; i < 30 && up === null; i++) await new Promise((r) => setTimeout(r, 100)), (up = await ours(p))
-      if (!up) return console.log(`Could not start the server on port ${p}.`)
+      let childExited = false
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'listen', root, String(p)], { detached: true, stdio: 'ignore' })
+      child.once('error', () => { childExited = true })
+      child.once('exit', () => { childExited = true })
+      child.unref()
+      for (let i = 0; i < 30 && up === null && !childExited; i++) {
+        await new Promise((r) => setTimeout(r, 100))
+        up = await ours(p)
+      }
+      if (!up) continue
     }
     if (up) return console.log(`http://localhost:${p}/`)
   }
-  console.log('No free port from 4848 to 4867.')
+  console.error('No session server could start on ports 4848–4867.')
+  process.exitCode = 1
 }
 
 function listen() {
@@ -100,16 +127,36 @@ function listen() {
       const origin = req.headers.origin
       if (!origin || !local.has(origin.replace(/^http:\/\//, '')) || !/^application\/json\b/.test(req.headers['content-type'] || '')) return json(403, {})
       if (!slugOk(slug)) return json(404, {})
-      let body = ''
-      req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy() })
+      const chunks = []
+      let size = 0
+      let oversized = false
+      req.on('data', (chunk) => {
+        if (oversized) return
+        size += chunk.length
+        if (size > 1e6) {
+          oversized = true
+          json(413, {})
+          req.resume()
+          return
+        }
+        chunks.push(chunk)
+      })
       req.on('end', () => {
+        if (oversized) return
         let f
-        try { f = JSON.parse(body) } catch { return json(400, {}) }
-        if (!String(f.text || '').trim()) return json(400, {})
+        try { f = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return json(400, {}) }
+        const text = typeof f?.text === 'string' ? f.text.trim() : ''
+        const file = typeof f?.file === 'string' ? f.file : ''
+        const published = publishedFiles(slug)
+        if (!text || !(file === 'index.html' || published.includes(file))) return json(400, {})
         let dir
         try {
           dir = queue(join(root, slug, 'feedback'))
-          writeFileSync(join(dir, `${Date.now()}-${randomUUID()}.json`), JSON.stringify({ slug, file: String(f.file), at: state(slug).count, text: String(f.text) }, null, 2), { flag: 'wx', mode: 0o600 })
+          writeFileSync(
+            join(dir, `${Date.now()}-${randomUUID()}.json`),
+            JSON.stringify({ slug, file, at: state(slug).count, text }, null, 2),
+            { flag: 'wx', mode: 0o600 },
+          )
         } catch {
           return json(403, {})
         }
@@ -118,9 +165,9 @@ function listen() {
       return
     }
     if (url.pathname === '/') {
-      const slugs = readdirSync(root).filter((s) => existsSync(join(root, s, 'index.html')))
+      const slugs = readdirSync(root).filter((s) => realPathInsideRoot(join(root, s, 'index.html')))
       res.writeHead(200, { 'content-type': 'text/html' })
-      return res.end(`<!doctype html><meta charset="utf-8"><title>Taste</title><body style="font:14px/1.8 system-ui;margin:40px">${slugs.map((s) => `<a href="/${encodeURIComponent(s)}/">${s.replace(/[<&]/g, '')}</a>`).join('<br>')}`)
+      return res.end(`<!doctype html><meta charset="utf-8"><title>Taste</title><body style="font:14px/1.8 system-ui;margin:40px">${slugs.map((s) => `<a href="/${encodeURIComponent(s)}/">${s.replace(/[&<>]/g, '')}</a>`).join('<br>')}`)
     }
     let file = resolve(root, '.' + decodeURIComponent(url.pathname))
     if (file !== root && !file.startsWith(root + sep)) return json(403, {})
@@ -129,7 +176,17 @@ function listen() {
     if (!file) return json(404, {})
     const type = TYPES[extname(file)] || 'application/octet-stream'
     let data = readFileSync(file)
-    if (type === 'text/html') data = String(data).replace(/<\/head>/i, '<script src="/__session.js" defer></script></head>')
+    if (type === 'text/html') {
+      const page = relative(root, file).split(sep)
+      const pageSlug = page[0]
+      const pageFile = page.slice(1).join('/') || 'index.html'
+      const snapshot = slugOk(pageSlug) ? { count: publishedFiles(pageSlug).length, file: pageFile } : null
+      const snapshotScript = snapshot
+        ? `<script>window.__tasteSessionSnapshot=${JSON.stringify(snapshot)};</script>`
+        : ''
+      const sessionScript = '<script src="/__session.js" defer></script>'
+      data = String(data).replace(/<\/head>/i, `${snapshotScript}${sessionScript}</head>`)
+    }
     res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
     res.end(data)
   }).listen(port, '127.0.0.1')
@@ -137,27 +194,50 @@ function listen() {
 
 // wait: oldest unseen feedback under <dir> (a canvas, or every canvas in a taste dir)
 async function wait() {
-  const dirs = isCanvas ? [join(arg, 'feedback')] : readdirSync(root).map((s) => join(root, s, 'feedback'))
+  const dirs = isCanvas ? [join(arg, 'feedback')] : readdirSync(root).map((slug) => join(root, slug, 'feedback'))
   for (;;) {
-    for (const d of dirs) {
-      const safeDir = realPathInsideRoot(d)
+    const candidates = []
+    for (const dir of dirs) {
+      const safeDir = realPathInsideRoot(dir)
       if (!safeDir || !existsSync(safeDir)) continue
-      const next = readdirSync(safeDir).filter((f) => /^[\w-]+\.json$/.test(f)).sort()[0]
-      if (!next) continue
-      // claimed by renaming it: with two waits running, exactly one gets each feedback
-      const source = join(safeDir, next)
-      try {
-        if (!lstatSync(source).isFile() || !realPathInsideRoot(source)) continue
-      } catch { continue }
-      const seen = join(safeDir, next.replace('.json', '.seen.json'))
-      try { renameSync(source, seen) } catch { continue }
-      let f
+      const slug = isCanvas ? basename(arg) : basename(dirname(dir))
+      for (const name of readdirSync(safeDir).filter((entry) => /^[\w-]+\.json$/.test(entry) && !entry.endsWith('.reply.json'))) {
+        const source = join(safeDir, name)
+        try {
+          const info = lstatSync(source)
+          if (!info.isFile() || !realPathInsideRoot(source)) continue
+          candidates.push({ safeDir, source, name, slug, mtime: info.mtimeMs })
+        } catch {}
+      }
+    }
+
+    // Choose the oldest message across every canvas before claiming it.
+    candidates.sort((a, b) => a.mtime - b.mtime || a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug))
+    for (const candidate of candidates) {
+      const seen = join(candidate.safeDir, candidate.name.replace('.json', '.seen.json'))
+      try { renameSync(candidate.source, seen) } catch { continue }
+
+      let feedback
       try {
         if (!lstatSync(seen).isFile() || !realPathInsideRoot(seen)) continue
-        f = JSON.parse(readFileSync(seen, 'utf8'))
+        feedback = JSON.parse(readFileSync(seen, 'utf8'))
       } catch { continue }
-      const s = state(f.slug)
-      console.log(`Feedback on ${join(root, f.slug, f.file)} (latest: ${s.latest}, ${s.count} versions)\n\n${f.text}`)
+      if (
+        !feedback ||
+        typeof feedback !== 'object' ||
+        feedback.slug !== candidate.slug ||
+        typeof feedback.text !== 'string' ||
+        typeof feedback.file !== 'string'
+      ) continue
+
+      const current = state(candidate.slug)
+      // Before v1 is published, the reviewed canvas is index.html. Once the
+      // viewer takes over that URL, retain the original target as v1.html.
+      const published = publishedFiles(candidate.slug)
+      const target = feedback.file === 'index.html' && feedback.at === 0 && published.includes('v1.html')
+        ? 'v1.html'
+        : feedback.file
+      console.log(`Feedback on ${join(root, candidate.slug, target)} (latest: ${current.latest}, ${current.count} versions)\n\n${feedback.text}`)
       return
     }
     await new Promise((r) => setTimeout(r, 1000))
@@ -168,7 +248,7 @@ function reply() {
   const text = process.argv.slice(4).join(' ').trim()
   if (!isCanvas || !text) return console.log('node session.mjs reply <taste-dir>/<slug> <text>')
   const slug = arg.split(sep).at(-1)
-  writeFileSync(join(queue(join(arg, 'feedback')), `${Date.now()}.reply.json`), JSON.stringify({ slug, reply: true, at: state(slug).count, text }, null, 2))
+  writeFileSync(join(queue(join(arg, 'feedback')), `${Date.now()}-${randomUUID()}.reply.json`), JSON.stringify({ slug, reply: true, at: state(slug).count, text }, null, 2), { flag: 'wx', mode: 0o600 })
   console.log('Shown on the page. Run wait again for the answer.')
 }
 

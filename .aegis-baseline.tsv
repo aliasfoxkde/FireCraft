@@ -155,6 +155,8 @@ eval-usage	./xtask/src/aegis.rs	a475ee49c7acce90b0c9124fcaaf388999e9ef2c94d490d5
 # release-plan checklist item that excludes personal data from the
 # source archive, and the adjudication tables that name the category in
 # order to record that it is absent; the repository holds no such data.
+gdpr-personal-data	./.agents/skills/github-actions/references/actions-security.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
+gdpr-personal-data	./.agents/skills/github-repository/references/repository-files-and-community.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/decisions/0074-aegis-content-keyed-baseline.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
 gdpr-personal-data	./docs/tasks/T27-12-adjudicate-aegis-findings.md	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	3
 gdpr-personal-data	./xtask/src/aegis.rs	d85533ba786e27667c68f55c37f3d5a70d6cd7a1e1157262ac3353dd6b11b193	1
@@ -818,7 +820,6 @@ zip-code	./crates/raster/src/tile.rs	0f255ec16482c343fd099ba9668863778be40dc166a
 zip-code	./crates/text/tests/layout.rs	1f971bb001a144fb2a7bc958114acf3aa0968dde56915ad64b3dcf474b1fcc36	1
 zip-code	./docs/CHANGELOG.md	3e6d8748577115dd136761901582abce3093fbb973a08c35be9efe6781fb4f4d	3
 zip-code	./docs/CHANGELOG.md	dabf5c8b9082180e7d7ae1ee52a9417fc76be7e3e80aed2a8f3cccf1cd1c162d	1
-zip-code	./docs/CS6-PARITY.md	01ad44d03f60bf93f74b92d3af07610e342cbde43b585f39217508b513d14343	1
 zip-code	./docs/CS6-PARITY.md	025285462d5eafb1203031862330c70214c161500769cbe48f4fdf35542da075	1
 zip-code	./docs/CS6-PARITY.md	0f9014ed17f9ca2536c7cf4a2e1325712d249a7ac34ac32d1c90ef9178b6d4ae	1
 zip-code	./docs/CS6-PARITY.md	1749c0069badd97d7f20bc9123374e90114cfdc1314f8011f4f31690a5dc3e68	1
@@ -847,13 +848,11 @@ zip-code	./docs/CS6-PARITY.md	dabf5c8b9082180e7d7ae1ee52a9417fc76be7e3e80aed2a8f
 zip-code	./docs/CS6-PARITY.md	e1f7f20633f3e890ca7e4597145e4e014db028aaeb49984052a6f1b5f80ee1c0	1
 zip-code	./docs/CS6-PARITY.md	e5586501c9641b47d3db40f3d6fabe56b1609d9886c2ad711a497c76ffd76fe4	1
 zip-code	./docs/CS6-PARITY.md	e5e1c835eaff1f109bacc17aadd51983945d26068a922a9dee19acc3ce2d724a	1
-zip-code	./docs/CS6-PARITY.md	e61b7ddff66a1220d3ca0098e3adfde441a174bb52942ca91057bb8c666100de	1
 zip-code	./docs/CS6-PARITY.md	e6c1f8dc72e9d3a3c2837be0d843cc0b47b4e504c66dcf85d2f03f62d75d5f39	1
 zip-code	./docs/CS6-PARITY.md	e7c20ffffd16b76ad7c2a84619642b95dc6d07fe1997ff1491d2bcd4f546bf17	1
 zip-code	./docs/CS6-PARITY.md	e95e07198fbc2a3fac954c1e20f99ff404edbc4a9bcc08f0ef575f1b58121ac5	5
 zip-code	./docs/CS6-PARITY.md	f0b147fb33b5d017af34d58f6675d6cbd00409b8b553dd313050c20e4370d1f7	1
 zip-code	./docs/CS6-PARITY.md	f1a8066b40fca80840553e871ce9fe636efab3f5b686d0ea458fc90ca4b09c17	1
-zip-code	./docs/CS6-PARITY.md	f3ef78e4b39967eb78be9856c0ffc22f7b2233c37532f354dab142134461c0a3	1
 zip-code	./docs/CS6-PARITY.md	f3fbead98fdedbf3a510d6d643783ef79b1cb6a171bb0da80472abebf63aa6e2	1
 zip-code	./docs/CS6-PARITY.md	f9471241f2374b2a5289fcf4e0a9002aabd11525f4ac87deaa48c62fa2c27800	1
 zip-code	./docs/CS6-PARITY.md	fc86a70159f9843695bc28d0ebb606aac2f6200627e945ac06a517c3946b923f	1

@@ -43,6 +43,11 @@ parts as images.
 Fonts: name the face (digest, or letterforms). Not free to use → the closest open-licence face,
 noted under Swaps. Never link or copy the source's font files.
 
+Only a still with no visible text anywhere may omit both the Fonts and Type scale pieces. Mark
+that case explicitly on the document root as `<html data-textless-still>`; the validator will
+otherwise require both pieces. Do not use this exception for interfaces, posters, logos, or any
+source where typography is part of the visual identity.
+
 ## 2. Write the values and the rules
 
 **Values** go in `:root` in `<head>`, named by role, never by the source: `--taste-ground`,

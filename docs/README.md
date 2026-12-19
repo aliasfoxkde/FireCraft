@@ -2,7 +2,10 @@
 
 ## Active Core
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
-- [TASKS.md](TASKS.md) — Repository-wide task index, atomic waves and open GitHub issues; scoped programs link their own ledgers.
+- [TASKS.md](TASKS.md) — Primary product and feature task ledger (atomic waves & open GitHub issues).
+- [Repository Quality task ledger](tasks/REPOSITORY-QUALITY-TASKS.md) — Cross-cutting quality, documentation, CI, accessibility, architecture, and release receipts.
+- [Two-tree consolidation task ledger](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) — Atomic canonical-model and integration tasks.
+- [Documentation inventory](audits/DOCUMENTATION-INVENTORY.md) and [generated register](inventory/DOCUMENT-REGISTER.csv) — tracked-document roles, source history, inbound links, and recorded gaps in ownership/review metadata.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, evidence and execution audit.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.
@@ -14,9 +17,7 @@
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
 - [planning/REPOSITORY_QUALITY_PROGRAM.md](planning/REPOSITORY_QUALITY_PROGRAM.md) — Audited, phased quality program spanning both trees, coverage, CI/CD, docs, accessibility and release gates.
-- [tasks/REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) — Atomic quality tasks, status and verification requirements.
 - [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
-- [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — Current manager state, security/capability contract and phased work for bundled and remote extensions.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
 - [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.
 
@@ -37,6 +38,16 @@
 ## Archive
 - [archive/](archive/) — Historical roadmaps, milestone tickets, session logs, and pre-merge reports moved out of `docs/` root to reduce context overhead.
 
+
+- [audits/CONSOLIDATION-AUDIT-2026-12-18.md](audits/CONSOLIDATION-AUDIT-2026-12-18.md) — current branch/PR inventory, verified CI blockers, architecture release gates and safe integration order.
+- [audits/PR-RECONCILIATION-RECEIPT-2026-12-19.md](audits/PR-RECONCILIATION-RECEIPT-2026-12-19.md) — historical PR/CI snapshot from before the current consolidation; retained for traceability, not current status.
+- [planning/ADVANCED-SVG-EDITING-AUTOMATION-PLAN-2026-12.md](planning/ADVANCED-SVG-EDITING-AUTOMATION-PLAN-2026-12.md) — consolidated, source-audited SVG editing and automation architecture/roadmap.
+- [planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md](planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md) — optional model-free image processing and optimization extension plan.
+- [decisions/0137-canonical-model-migration-order.md](decisions/0137-canonical-model-migration-order.md) — accepted migration sequence: preserve the neutral document model, complete parity, then converge session/history and production dispatch.
+- [planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md) — source-audited field parity, characterization fixtures, migration steps and stop conditions.
+- [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — extension metadata, lifecycle and trust boundaries; current crate validates manifests only and does not execute code.
+- [planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md](planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md) — reference-informed product sequence with evidence, clean-room and scope guardrails.
+- [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — source-backed review of supplied open-source references and how their useful observations map to existing tasks.
 
 ## Architecture Consolidation & Integration Standards
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.

@@ -1202,8 +1202,8 @@ pub(super) fn info_panel(ui: &mut Ui, app: &mut FireCraft) {
 
     ui.separator();
 
-    // Bottom 2 quadrants: Editable W/H & X/Y of selected object (or canvas size)
-    let sel_bounds = app.selected_object().and_then(|o| o.bounds());
+    // Bottom 2 quadrants: Editable W/H & X/Y of the aggregate selection (or canvas size)
+    let sel_bounds = app.selected_bounds();
     let (mut x, mut y, mut w, mut h, editable) = if let Some((lo, hi)) = sel_bounds {
         (
             lo.x,

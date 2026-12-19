@@ -192,11 +192,21 @@ neueface-annotate::part(list){left:auto;right:12px;bottom:52px;translate:none}
     try {
       const doc = JSON.parse(localStorage.getItem(key))
       if (doc && doc.v === 2) saved = doc
+      const hasPositions = (value) =>
+        !!value &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        items.some((item) => {
+          const p = value[item.id]
+          return Array.isArray(p) && finite(p[0]) && finite(p[1])
+        })
       pos = JSON.parse(localStorage.getItem(posKey))
       const m = location.pathname.match(/^(.*\/v)(\d+)\.html$/)
-      for (let n = m ? +m[2] : 0; !pos && n > 1; ) pos = JSON.parse(localStorage.getItem(`taste-canvas:pos:${m[1]}${--n}.html`))
+      for (let n = m ? +m[2] : 0; !hasPositions(pos) && n > 1; ) {
+        pos = JSON.parse(localStorage.getItem(`taste-canvas:pos:${m[1]}${--n}.html`))
+      }
     } catch {}
-    if (pos && typeof pos === 'object') {
+    if (pos && typeof pos === 'object' && !Array.isArray(pos)) {
       for (const it of items) {
         const p = pos[it.id]
         if (Array.isArray(p) && finite(p[0]) && finite(p[1])) {
@@ -338,7 +348,15 @@ neueface-annotate::part(list){left:auto;right:12px;bottom:52px;translate:none}
 
     // measured bounds, refreshed together when any frame resizes
     const measure = () => {
-      for (const it of items) it.mh = it.frame.offsetHeight
+      let automaticLayoutChanged = false
+      for (const it of items) {
+        const measured = it.frame.offsetHeight
+        if (measured > 0 && Math.abs(measured - it.mh) > 0.5) {
+          it.mh = measured
+          if (it.auto) automaticLayoutChanged = true
+        }
+      }
+      if (automaticLayoutChanged) pack()
     }
     measure()
     const ro = new ResizeObserver(() => measure())
@@ -454,7 +472,8 @@ neueface-annotate::part(list){left:auto;right:12px;bottom:52px;translate:none}
     // moving an item by its handle
     let moving = null
     function startMove(e, it) {
-      if (e.button !== 0 || spaceHeld || panning) return
+      // The first pointer owns an active item drag until it ends or is cancelled.
+      if (moving || e.button !== 0 || spaceHeld || panning) return
       e.preventDefault()
       e.stopPropagation()
       moving = { it, id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: it.x, oy: it.y, req: 0 }
@@ -701,7 +720,23 @@ neueface-annotate::part(list){left:auto;right:12px;bottom:52px;translate:none}
         requestAnimationFrame(() => {
           measure()
           pack()
-          if (!savedCam) fit()
+          // Another visible version may have changed the shared camera while this
+          // version was loading. Re-read immediately before announcing readiness so
+          // the newly swapped frame cannot restore an older zoom and overwrite it.
+          let latestCam = null
+          try {
+            const latest = JSON.parse(localStorage.getItem(key))
+            if (
+              latest?.v === 2 &&
+              latest.cam &&
+              finite(latest.cam.x) &&
+              finite(latest.cam.y) &&
+              finite(latest.cam.z, MAX_Z) &&
+              latest.cam.z >= MIN_Z
+            ) latestCam = latest.cam
+          } catch {}
+          if (latestCam) Object.assign(cam, latestCam)
+          else if (!savedCam) fit()
           write()
           world.style.visibility = ''
           if (window.parent !== window) parent.postMessage({ taste: 'ready', at: location.href }, '*')

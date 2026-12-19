@@ -45,10 +45,10 @@ fn select_object_row(
     if context_click && app.is_layer_object_selected(layer_index, object_index) {
         return;
     }
-    app.selected_layer = layer_index;
     if additive && !context_click {
-        app.toggle_select(object_index);
+        app.toggle_select_layer_object(layer_index, object_index);
     } else {
+        app.selected_layer = layer_index;
         app.select_single(Some(object_index));
     }
 }
@@ -118,7 +118,7 @@ fn object_context_menu(ui: &mut Ui, app: &mut FireCraft, layer_index: usize, obj
     }
     if ui.button("Delete Object").clicked() {
         select_object_row(app, layer_index, object_index, false, true);
-        app.delete_selected();
+        app.delete_selected_object();
         ui.close();
     }
 }
