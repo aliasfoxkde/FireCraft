@@ -152,6 +152,10 @@ These GitForge refs pointed exactly at their closed, unmerged GitHub PR head. Th
 |---|---|---|
 | `main` | `dd8d5ca3d88fa1469f9d1fa341fcb58abd851645` | Repository default; retained. |
 
+## Current recheck after this cleanup
+
+A subsequent inventory found new active extension PR [#285](https://github.com/aliasfoxkde/FireCraft/pull/285), with GitForge branch `feat/extension-framework-foundation-2026-12-18` at `feb0722ab14ff59e9ebb53709850407eb88d2d0e` and a live worktree at `/nas/Temp/worktrees/firecraft-extension-framework`. Its ref is preserved. Current GitForge count is 43: `main`, five active PR heads, and the 37 preserved unmatched/no-PR/tip-mismatched refs above. The cleanup totals in the scope section describe the completed 119-to-42 operation before this new active branch was created.
+
 ## Follow-up
 
 - Review each preserved unmatched/unmerged ref against current source, open issue/PR records, and task ledgers.
