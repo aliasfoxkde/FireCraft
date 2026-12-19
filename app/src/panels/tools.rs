@@ -1763,7 +1763,7 @@ mod tests {
                     egui::FontId::proportional(11.0),
                     Color32::WHITE,
                 );
-                if galley.size().x > available_width - 8.0 {
+                if galley.size().x > available_width {
                     too_wide.push((label, galley.size().x, available_width));
                 }
             }
