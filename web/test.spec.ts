@@ -116,6 +116,8 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
           type: r && r.type,
           requestId: r && r.requestId,
           ok: r && r.ok,
+          byteLength: r && r.bytes && r.bytes.byteLength,
+          signature: r && r.bytes && Array.from(new Uint8Array(r.bytes).slice(0, 8)),
         })),
       );
     // Startup ready notification.
@@ -144,6 +146,33 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
     await expect
       .poll(async () => (await replies()).some((r) => r.type === 'opened'), { timeout: 30000 })
       .toBe(true);
+
+    // Exercise a real edit through the canonical host command registry, then
+    // save the editable layered document and verify the returned PNG container.
+    await page.evaluate(() => {
+      document.getElementById('fc').contentWindow.postMessage({
+        source: 'webos-host', requestId: 'req-apply', type: 'apply',
+        name: 'object.createPath',
+        payload: { kind: 'rect', x: 10, y: 10, width: 40, height: 20, page: 0, layer: 0, cell: 0 },
+      }, '*');
+    });
+    await expect
+      .poll(async () => (await replies()).some((r) => r.type === 'applied' && r.ok === true), { timeout: 30000 })
+      .toBe(true);
+    await expect
+      .poll(async () => (await replies()).some((r) => r.requestId === 'req-apply' && r.ok === true), { timeout: 30000 })
+      .toBe(true);
+
+    await page.evaluate(() => {
+      document.getElementById('fc').contentWindow.postMessage({
+        source: 'webos-host', requestId: 'req-export', type: 'exportDocument',
+      }, '*');
+    });
+    await expect.poll(async () => {
+      const reply = (await replies()).find((r) => r.requestId === 'req-export');
+      return reply && reply.ok === true && reply.byteLength > 100 &&
+        JSON.stringify(reply.signature) === JSON.stringify([137, 80, 78, 71, 13, 10, 26, 10]);
+    }, { timeout: 30000 }).toBe(true);
   } finally {
     app.close();
     host.close();
