@@ -10,7 +10,7 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | PR-01 | IN PROGRESS | Verify combined branch checks, then reconcile #279, #281 and #282 without losing unique, validated work. |
 | BR-01 | IN PROGRESS | Preserve protected release refs; inventory and remove only merged or explicitly retired remote branches/worktrees. |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; archive only after mapping unique work. |
-| DOC-02 | OPEN | Recover and review the ignored 2026-12-17 Vim swap before deleting it. |
+| DOC-02 | RESOLVED | Recovered the ignored 2026-12-17 Vim swap to a separate file, compared it with the tracked plan, found no unique unsaved planning content, and removed the stale swap. |
 | VIS-01 | IN PROGRESS | Integrate design tokens, `DESIGN.md`, taste canvas and focused before/after evidence; complete the cross-theme/component audit. |
 | VIS-02 | OPEN | Build fail-closed validation for all 99 feature receipts; keep each unverified until functional and visual evidence is reviewed. |
 | EDIT-01 | IN PROGRESS | Combined branch adds shared multi-selection transforms, selection contours/handles, cursor states, layer highlighting and toolbar reset regressions; finish cross-platform geometry and manual evidence review. |

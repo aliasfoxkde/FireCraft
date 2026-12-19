@@ -54,6 +54,7 @@ The initial audit has now driven implementation work on `fix/panel-ux-improvemen
 - **Severity/confidence:** P2; high.
 - **Evidence:** ignored file `docs/planning/.PRODUCTION_READINESS_FIT_AND_FINISH.md.swp` is dated 2026-12-17, identifies a modified buffer and a dead PID, while its target document is dated earlier. No Vim/Neovim executable or matching editor process was found. The swap was preserved because it may contain unsaved work.
 - **Acceptance:** recover to a separate file using a compatible Vim swap reader, compare against the tracked target, merge useful content, then remove the swap. Do not discard it before recovery review.
+- **Resolved 2026-12-19:** Recovered with Vim 9.1 `vim.tiny` to `/tmp/PRODUCTION_READINESS_FIT_AND_FINISH.recovered.md`; the tracked target was not written. The recovered 150-line buffer contains no unique planning content: it stops at the FC-012 heading and ends with literal `:q!`/`:Q!` lines, while the tracked 172-line target contains the complete FC-012 section and Phase 3 checklist. The swap records PID 3210; that PID has exited and `fuser` reported no holder. After reviewing the diff, removed the stale swap and temporary recovered copy.
 
 ### VIS-01 — The visual design system has not been established from current-build evidence
 
