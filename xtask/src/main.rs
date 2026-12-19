@@ -226,6 +226,41 @@ fn main() -> ExitCode {
 /// One gate: a name plus the check it runs.
 type Gate = (&'static str, fn() -> Result<(), String>);
 
+/// Runs `cargo-audit` against one dependency graph and fails on any
+/// vulnerability. Informational advisories (unmaintained, unsound-but-
+/// not-a-vuln) are reported so they do not rot unseen.
+fn audit_graph(label: &str, args: &[&str]) -> Result<(), String> {
+    let out = util::run_and_capture("cargo-audit", args)?;
+    let start = out
+        .find('{')
+        .ok_or("cargo audit: no JSON report on stdout")?;
+    let end = out.rfind('}').ok_or("cargo audit: truncated JSON report")?;
+    let report: serde_json::Value = serde_json::from_str(&out[start..=end])
+        .map_err(|error| format!("cargo audit: unreadable report: {error}"))?;
+    let count = report["vulnerabilities"]["count"].as_u64().unwrap_or(0);
+    if count > 0 {
+        let ids: Vec<&str> = report["vulnerabilities"]["list"]
+            .as_array()
+            .map(|list| {
+                list.iter()
+                    .filter_map(|v| v["advisory"]["id"].as_str())
+                    .collect()
+            })
+            .unwrap_or_default();
+        return Err(format!(
+            "cargo audit ({label}): {count} vulnerability(ies): {}",
+            ids.join(", ")
+        ));
+    }
+    let warnings = report["warnings"].as_object().map_or(0, |w| w.len());
+    if warnings > 0 {
+        eprintln!(
+            "[xtask] audit ({label}): {warnings} informational advisory group(s); no vulnerabilities"
+        );
+    }
+    Ok(())
+}
+
 fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
     // Build the step list. fmt is conditionally included so that `ci-no-fmt`
     // (used by the CI fmt-gate job) stays independent from the gate job.
@@ -316,35 +351,12 @@ fn run_ci(full: Option<&str>, skip_fmt: bool) -> ExitCode {
                         .to_owned(),
                 );
             }
-            let out = util::run_and_capture("cargo-audit", &["audit", "--json"])?;
-            let start = out
-                .find('{')
-                .ok_or("cargo audit: no JSON report on stdout")?;
-            let end = out.rfind('}').ok_or("cargo audit: truncated JSON report")?;
-            let report: serde_json::Value = serde_json::from_str(&out[start..=end])
-                .map_err(|error| format!("cargo audit: unreadable report: {error}"))?;
-            let count = report["vulnerabilities"]["count"].as_u64().unwrap_or(0);
-            if count > 0 {
-                let ids: Vec<&str> = report["vulnerabilities"]["list"]
-                    .as_array()
-                    .map(|list| {
-                        list.iter()
-                            .filter_map(|v| v["advisory"]["id"].as_str())
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                return Err(format!(
-                    "cargo audit: {count} vulnerability(ies): {}",
-                    ids.join(", ")
-                ));
-            }
-            // Warnings are informational here (unmaintained, unsound-but-
-            // not-a-vuln); they are reported so they do not rot unseen.
-            let warnings = report["warnings"].as_object().map_or(0, |w| w.len());
-            if warnings > 0 {
-                eprintln!(
-                    "[xtask] audit: {warnings} informational advisory group(s); no vulnerabilities"
-                );
+            // Both shipped graphs are audited: the root workspace and the
+            // standalone `app/` tree. `app/` is workspace-excluded, so a
+            // root `cargo audit` never sees its lockfile (CT-44).
+            audit_graph("workspace", &["audit", "--json"])?;
+            if util::workspace_root().join("app/Cargo.lock").is_file() {
+                audit_graph("app", &["audit", "--json", "--file", "app/Cargo.lock"])?;
             }
             Ok(())
         }),
