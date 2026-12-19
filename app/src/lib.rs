@@ -231,6 +231,34 @@ pub fn run_native() {
                     // contour selection, bounds handles, and the rotation handle.
                     fc.select_single(Some(2));
                 }
+                Some("polygon-resize") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut polygon = crate::doc::Obj::new(
+                        crate::doc::Shape::Polygon {
+                            center,
+                            radius: 60.0,
+                            sides: 5,
+                            star_inner: 0.45,
+                            angle_rad: 0.0,
+                        },
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                        None,
+                    );
+                    polygon.name = "Non-uniformly resized star".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(polygon);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                    fc.set_selected_bounds(
+                        center - eframe::egui::Vec2::new(110.0, 42.0),
+                        center + eframe::egui::Vec2::new(110.0, 42.0),
+                    );
+                }
                 Some("filters") => {
                     fc.show_welcome = false;
                     if fc.doc().page().layers[0].objects.is_empty() {
@@ -279,7 +307,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|polygon-resize|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }

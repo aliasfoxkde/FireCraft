@@ -573,6 +573,41 @@ impl Obj {
         let hi = new_lo.max(new_hi);
         let new_size = (hi - lo).max(Vec2::splat(1.0));
         let prev_bounds = self.bounds();
+        if let (
+            Shape::Polygon {
+                center,
+                radius,
+                sides,
+                star_inner,
+                angle_rad,
+            },
+            Some((old_lo, old_hi)),
+        ) = (&self.kind, prev_bounds)
+        {
+            let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+            let scale = new_size / old_size;
+            let scale_tolerance = scale.x.max(scale.y).max(1.0) * 1.0e-5;
+            if (scale.x - scale.y).abs() > scale_tolerance {
+                let mut points =
+                    Self::polygon_vertices(*center, *radius, *sides, *star_inner, *angle_rad);
+                for point in &mut points {
+                    *point = lo + ((*point - old_lo) / old_size) * new_size;
+                }
+                for hole in &mut self.path_holes {
+                    for point in hole {
+                        *point = lo + ((*point - old_lo) / old_size) * new_size;
+                    }
+                }
+                self.kind = Shape::Path {
+                    handles: vec![PathHandles::default(); points.len()],
+                    points,
+                    closed: true,
+                };
+                self.smart_shape = None;
+                self.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+                return;
+            }
+        }
         match &mut self.kind {
             Shape::Rect { min, max, .. }
             | Shape::Gradient { min, max, .. }
@@ -586,7 +621,16 @@ impl Obj {
             }
             Shape::Polygon { center, radius, .. } => {
                 *center = lo + new_size * 0.5;
-                *radius = new_size.x.min(new_size.y) * 0.5;
+                if let Some((old_lo, old_hi)) = prev_bounds {
+                    let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+                    let scale = new_size / old_size;
+                    *radius *= scale.x;
+                    if let Some(smart) = &mut self.smart_shape {
+                        smart.center = *center;
+                        smart.half_size =
+                            Vec2::new(smart.half_size.x * scale.x, smart.half_size.y * scale.y);
+                    }
+                }
             }
             Shape::Line { a, b } => {
                 let flip_x = a.x > b.x;

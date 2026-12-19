@@ -27,6 +27,65 @@ fn path_bounds_follow_cubic_extrema_instead_of_control_point_hulls() {
 }
 
 #[test]
+fn non_uniform_polygon_resize_fills_the_requested_bounds() {
+    let mut polygon = Obj::new(
+        Shape::Polygon {
+            center: Vec2::new(20.0, 20.0),
+            radius: 20.0,
+            sides: 4,
+            star_inner: 1.0,
+            angle_rad: 0.0,
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+
+    polygon.set_bounds(Vec2::ZERO, Vec2::new(120.0, 40.0));
+
+    let (lo, hi) = polygon.bounds().expect("polygon has bounds");
+    assert!((lo - Vec2::ZERO).length() < 0.001);
+    assert!((hi - Vec2::new(120.0, 40.0)).length() < 0.001);
+    assert!(matches!(polygon.kind, Shape::Path { .. }));
+    assert!(polygon.smart_shape.is_none());
+}
+
+#[test]
+fn uniform_polygon_resize_preserves_editable_shape_and_scales_smart_shape_data() {
+    let center = Vec2::new(20.0, 20.0);
+    let mut polygon = Obj::new(
+        Shape::Polygon {
+            center,
+            radius: 20.0,
+            sides: 4,
+            star_inner: 1.0,
+            angle_rad: 0.0,
+        },
+        Some(Color32::WHITE),
+        None,
+    );
+    polygon.smart_shape = Some(SmartShapeParams {
+        kind: AutoShapeKind::Polygon,
+        center,
+        half_size: Vec2::splat(20.0),
+        param1: 1.0,
+        param2: 4.0,
+    });
+
+    polygon.set_bounds(Vec2::new(10.0, 10.0), Vec2::new(90.0, 90.0));
+
+    assert!(matches!(polygon.kind, Shape::Polygon { .. }));
+    assert_eq!(
+        polygon.bounds(),
+        Some((Vec2::new(10.0, 10.0), Vec2::new(90.0, 90.0)))
+    );
+    let smart = polygon
+        .smart_shape
+        .expect("uniform resize remains editable");
+    assert_eq!(smart.center, Vec2::splat(50.0));
+    assert_eq!(smart.half_size, Vec2::splat(40.0));
+}
+
+#[test]
 fn gradient_projection_uses_normalized_direction_and_preserves_legacy_vertical_fill() {
     let legacy: GradientFill = serde_json::from_str(r#"{"start":[1,2,3,255],"end":[4,5,6,255]}"#)
         .expect("two-stop gradients from older documents remain readable");
