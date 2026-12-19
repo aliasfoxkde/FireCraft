@@ -317,18 +317,29 @@ const CONSENT = `(() => {
   // any language: accept first, else reject (either clears the banner), else hide it
   const accept = /^(accept|allow|agree|i agree|got it|ok|okay|accepter|tout accepter|j'accepte|autoriser|d'accord|akzeptieren|alle akzeptieren|zustimmen|einverstanden|aceptar|acepto|accetta|accetto|aceitar|accepteren|akkoord|godkänn|hyväksy)\\b/i
   const reject = /^(reject|decline|deny|refuser|tout refuser|ablehnen|alle ablehnen|rechazar|rifiuta|rejeitar|weigeren)\\b/i
-  const btns = [...document.querySelectorAll('button, a[role=button], [role=button], input[type=button], input[type=submit]')]
-    .filter((el) => el.getBoundingClientRect().width > 0)
-    .map((el) => ({ el, t: (el.textContent || el.value || '').trim().replace(/\\s+/g, ' ') }))
-    .filter((b) => b.t.length <= 40)
-  const b = btns.find((b) => accept.test(b.t)) || btns.find((b) => reject.test(b.t))
-  if (b) { b.el.click(); return b.t }
-  const banners = [...document.querySelectorAll('body *')].filter((el) => {
+  const visible = (el) => {
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el)
+    return r.width > 0 && r.height > 40 && r.top > 60 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0
+  }
+  const candidates = [
+    ...document.querySelectorAll('[id*="cookie" i], [class*="cookie" i], [id*="consent" i], [class*="consent" i], [aria-label*="privacy" i], [role="dialog"]'),
+  ]
+  const banners = candidates.filter((el) => {
     const cs = getComputedStyle(el)
-    return (cs.position === 'fixed' || cs.position === 'sticky') && /cookie|consent|gdpr|rgpd|privacy|datenschutz|confidentialit/i.test(el.textContent || '') && el.getBoundingClientRect().height > 40 && el.getBoundingClientRect().top > 60
+    return visible(el) &&
+      /cookie|consent|gdpr|rgpd|privacy|datenschutz|confidentialit/i.test(el.textContent || '') &&
+      (cs.position === 'fixed' || cs.position === 'sticky' || el.getAttribute('role') === 'dialog' || /cookie|consent/i.test((el.id || '') + ' ' + (el.className?.baseVal || el.className || '')))
   })
+  const controls = banners.flatMap((banner) =>
+    [...banner.querySelectorAll('button, a[role=button], [role=button], input[type=button], input[type=submit]')]
+      .filter((el) => visible(el))
+      .map((el) => ({ el, t: (el.textContent || el.value || '').trim().replace(/\\s+/g, ' ') }))
+      .filter((button) => button.t.length <= 40),
+  )
+  const button = controls.find((item) => accept.test(item.t)) || controls.find((item) => reject.test(item.t))
+  if (button) { button.el.click(); return button.t }
   banners.forEach((el) => el.style.setProperty('display', 'none', 'important'))
-  return banners.length ? 'hid a consent banner' : ''
+  return banners.length ? 'hid an identified consent banner' : ''
 })()`
 
 // The first screen's actions, at rest and hovered: states the digest can only list
@@ -419,10 +430,13 @@ async function pick(file, points) {
     const c = new OffscreenCanvas(img.width, img.height), ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0)
     const hex = (v) => '#' + v.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')
     return ${JSON.stringify(pts)}.map(([x, y]) => {
-      const d = ctx.getImageData(Math.max(0, x - 1), Math.max(0, y - 1), 3, 3).data, s = [0, 0, 0]
-      for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2] }
-      const n = d.length / 4, mean = s.map((v) => v / n)
-      return x + ',' + y + '  ' + hex(mean) + '  (rgb ' + mean.map(Math.round).join(' ') + ')'
+      const px = Math.floor(x), py = Math.floor(y)
+      if (px < 0 || py < 0 || px >= img.width || py >= img.height) {
+        throw new Error('Pixel ' + x + ',' + y + ' is outside the image (' + img.width + '×' + img.height + ').')
+      }
+      const d = ctx.getImageData(px, py, 1, 1).data
+      const rgb = [d[0], d[1], d[2]]
+      return x + ',' + y + '  ' + hex(rgb) + '  (rgb ' + rgb.join(' ') + ', alpha ' + d[3] + ')'
     })`)
   console.log(r.join('\n'))
 }
@@ -482,6 +496,9 @@ async function image(file, out) {
       const c = new OffscreenCanvas(w, h), x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h)
       const px = x.getImageData(0, 0, w, h).data, pts = []
       for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) pts.push([px[i], px[i + 1], px[i + 2]])
+      if (!pts.length) {
+        return { size: [img.width, img.height], palette: [], light: 0, dark: 0 }
+      }
       // linear-ish k-means in sRGB, seeded by luminance quantiles: stable from run to run
       const lum = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
       const sorted = [...pts].sort((a, b) => lum(a) - lum(b)), K = 10
