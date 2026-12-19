@@ -2836,10 +2836,17 @@ impl FireCraft {
         let Some((old_lo, old_hi)) = self.selected_bounds() else {
             return;
         };
-        let old_size = (old_hi - old_lo).max(Vec2::splat(1.0));
+        let epsilon = f32::EPSILON;
+        let old_size = Vec2::new(
+            (old_hi.x - old_lo.x).abs().max(epsilon),
+            (old_hi.y - old_lo.y).abs().max(epsilon),
+        );
         let new_lo = lo.min(hi);
         let new_hi = lo.max(hi);
-        let new_size = (new_hi - new_lo).max(Vec2::splat(1.0));
+        let new_size = Vec2::new(
+            (new_hi.x - new_lo.x).max(epsilon),
+            (new_hi.y - new_lo.y).max(epsilon),
+        );
         let page = self.doc_mut().page_mut();
         for (layer, index) in locations {
             let Some(obj) = page
