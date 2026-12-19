@@ -1146,7 +1146,7 @@ fn section_title(section: &str, narrow: bool) -> &'static str {
         ("VECTOR", true) => "VEC",
         ("WEB", true) => "WEB",
         ("COLORS", true) => "CLR",
-        ("VIEW", true) => "VIEW",
+        ("VIEW", true) => "NAV",
         ("SELECT", false) => "Select",
         ("BITMAP", false) => "Bitmap",
         ("VECTOR", false) => "Vector",
@@ -1774,6 +1774,7 @@ mod tests {
             "collapsed labels overflow: {too_wide:?}"
         );
         assert_eq!(section_title("COLORS", true), "CLR");
+        assert_eq!(section_title("VIEW", true), "NAV");
         assert_eq!(section_title("COLORS", false), "Colors");
         assert_eq!(section_hover_text("COLORS"), "Color tools");
     }
