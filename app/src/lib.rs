@@ -286,6 +286,51 @@ pub fn run_native() {
                     fc.set_tool(crate::app::Tool::Select);
                     fc.select_single(Some(index));
                 }
+                Some("path-rotation") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut path = crate::doc::Obj::new(
+                        crate::doc::Shape::Path {
+                            points: vec![
+                                center + eframe::egui::Vec2::new(-225.0, -88.0),
+                                center + eframe::egui::Vec2::new(175.0, -63.0),
+                                center + eframe::egui::Vec2::new(-38.0, 188.0),
+                            ],
+                            closed: false,
+                            handles: vec![
+                                crate::doc::PathHandles {
+                                    incoming: eframe::egui::Vec2::ZERO,
+                                    outgoing: eframe::egui::Vec2::new(138.0, 13.0),
+                                },
+                                crate::doc::PathHandles {
+                                    incoming: eframe::egui::Vec2::new(-113.0, -25.0),
+                                    outgoing: eframe::egui::Vec2::new(-75.0, 63.0),
+                                },
+                                crate::doc::PathHandles {
+                                    incoming: eframe::egui::Vec2::new(50.0, -100.0),
+                                    outgoing: eframe::egui::Vec2::ZERO,
+                                },
+                            ],
+                        },
+                        None,
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                    );
+                    path.width = 7.0;
+                    crate::app::FireCraft::rotate_obj_by_angle(
+                        &mut path,
+                        center,
+                        std::f32::consts::FRAC_PI_4,
+                    );
+                    path.name = "Cubic path rotated 45 degrees".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(path);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                }
                 Some("rounded-rect-rotation") => {
                     fc.show_welcome = false;
                     let center = eframe::egui::Vec2::new(
@@ -389,7 +434,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|polygon-resize|ellipse-rotation|rounded-rect-rotation|rounded-rect-resize|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|polygon-resize|ellipse-rotation|path-rotation|rounded-rect-rotation|rounded-rect-resize|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }
