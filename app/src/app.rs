@@ -2854,7 +2854,48 @@ impl FireCraft {
             };
             let mapped_lo = new_lo + ((obj_lo - old_lo) / old_size) * new_size;
             let mapped_hi = new_lo + ((obj_hi - old_lo) / old_size) * new_size;
-            obj.set_bounds(mapped_lo, mapped_hi);
+
+            if let Shape::Polygon {
+                center,
+                radius,
+                sides,
+                star_inner,
+                angle_rad,
+            } = &obj.kind
+            {
+                let old_width = (obj_hi.x - obj_lo.x).abs().max(f32::EPSILON);
+                let old_height = (obj_hi.y - obj_lo.y).abs().max(f32::EPSILON);
+                let scale_x = (mapped_hi.x - mapped_lo.x).abs() / old_width;
+                let scale_y = (mapped_hi.y - mapped_lo.y).abs() / old_height;
+                let new_center = (mapped_lo + mapped_hi) * 0.5;
+                if (scale_x - scale_y).abs() <= 1.0e-4 * scale_x.max(scale_y).max(1.0) {
+                    // Uniform scaling keeps the polygon parametric and preserves its
+                    // side count, star ratio, rotation and exact radius.
+                    if let Shape::Polygon { center, radius, .. } = &mut obj.kind {
+                        *center = new_center;
+                        *radius *= (scale_x + scale_y) * 0.5;
+                    }
+                } else {
+                    // A regular polygon cannot represent an affine non-uniform scale
+                    // with one radius. Preserve the transformed vertices exactly by
+                    // converting only this transformed instance to a custom path.
+                    let source = Self::obj_to_polygon_points(obj);
+                    let points = source
+                        .into_iter()
+                        .map(|point| {
+                            new_lo + ((point - old_lo) / old_size) * new_size
+                        })
+                        .collect::<Vec<_>>();
+                    obj.kind = Shape::Path {
+                        handles: vec![crate::doc::PathHandles::default(); points.len()],
+                        points,
+                        closed: true,
+                    };
+                }
+                let _ = (center, radius, sides, star_inner, angle_rad);
+            } else {
+                obj.set_bounds(mapped_lo, mapped_hi);
+            }
         }
         page.sync_state();
         self.doc_mut().dirty = true;
