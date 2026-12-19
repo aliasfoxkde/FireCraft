@@ -494,6 +494,7 @@ pub fn set(version: &str) -> Result<(), String> {
     let root = workspace_root();
     let root_manifest = root.join("Cargo.toml");
     let members = members(&root)?;
+    let standalone = standalone_members(&root)?;
     let local: Vec<String> = members.iter().map(|m| m.name.clone()).collect();
     let local_map: BTreeMap<String, PathBuf> = members
         .iter()
@@ -537,8 +538,10 @@ pub fn set(version: &str) -> Result<(), String> {
     let updated = rewrite_lock(&body, &local, version)?;
     write(&lock, &updated)?;
 
+    set_standalone_stamps(&root, &standalone, &local, &local_map, version)?;
+
     eprintln!(
-        "[xtask] stamp: {version} -> workspace, {} member manifests, {DEB_CONTROL}, Cargo.lock",
+        "[xtask] stamp: {version} -> workspace, {} member manifests, app/fuzz manifests and locks, {DEB_CONTROL}, Cargo.lock",
         members.len()
     );
     Ok(())
