@@ -225,7 +225,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | CS6 workflow | FireCraft | Verdict | Evidence | Ticket |
 |---|---|---|---|---|
 | New / Open / Save / Save As / Close | present | **implemented** | `M` (File) | — |
-| New from Template / Save As Template | both report "not available in this build" | **implemented** — 5 built-in templates (Web Banner, Web Page, Button, Icon, Animation) plus user templates; Save As Template persists to user templates | `app/src/menus.rs::file_menu`, `app/src/app.rs::save_current_as_template` | — |
+| New from Template / Save As Template | both report "not available in this build" | five built-in templates (Web Banner, Web Page, Button, Icon, Animation) plus session-scoped user templates; Save As Template says "this session" | **partial** — user templates are not persisted across restarts | `app/src/menus.rs::file_menu`, `app/src/app/object.rs::save_current_as_template` | — |
 | Revert | present | **implemented** | `M` id 35036 | — |
 | Undo / Redo | present | **implemented** | `M` (Edit) | — |
 | Save All / Close All | present | **implemented** | `M` id 35850, `M` id 35789 | — |
