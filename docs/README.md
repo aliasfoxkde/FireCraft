@@ -24,7 +24,7 @@
 - [WEBOS.md](WEBOS.md) — WebOS host integration & `xtask` smoke page.
 - [CS6-PARITY.md](CS6-PARITY.md) & [climb/SCOREBOARD.tsv](climb/SCOREBOARD.tsv) — CS6 parity matrix.
 - [research/fireworks-png-nodes.md](research/fireworks-png-nodes.md) — Fireworks PNG node dictionary.
-- [TOOLCHAINS.md](TOOLCHAINS.md), [RELEASING.md](RELEASING.md), [SHORTCUTS.md](SHORTCUTS.md), [CHANGELOG.md](CHANGELOG.md), [ATTRIBUTION.md](ATTRIBUTION.md).
+- [TOOLCHAINS.md](TOOLCHAINS.md), [RELEASING.md](RELEASING.md), [SHORTCUTS.md](SHORTCUTS.md), [APP-CANVAS-SHORTCUTS.md](APP-CANVAS-SHORTCUTS.md), [CHANGELOG.md](CHANGELOG.md), [ATTRIBUTION.md](ATTRIBUTION.md).
 - [releases/](releases/) — Tracked release notes (`v0.4.2.md`, etc.).
 - [decisions/](decisions/) — Architecture Decision Records (ADRs).
 

@@ -72,8 +72,6 @@ Every binding the shell knows, in the CS6 menu sections.
 | Modify ▸ Transform | Numeric Transform | Ctrl+Shift+T |
 | Modify ▸ Transform | Rotate 90° | Ctrl+Num9 |
 | Modify ▸ Transform | Rotate -90° | Ctrl+Num7 |
-| Modify ▸ Rotate Canvas | Rotate Canvas 90° CW | Ctrl+Shift+Num9 |
-| Modify ▸ Rotate Canvas | Rotate Canvas 90° CCW | Ctrl+Shift+Num7 |
 | Modify ▸ Arrange | Arrange to front | Ctrl+F |
 | Modify ▸ Arrange | Bring forward | Ctrl+Shift+F |
 | Modify ▸ Arrange | Send backward | Ctrl+Shift+B |

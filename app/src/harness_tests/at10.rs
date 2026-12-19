@@ -1521,6 +1521,9 @@ fn at10_menu_bar_actions_are_wired() {
     assert_ne!(harness.app.show_guides, guides);
 
     // Modify: rotate the canvas.
+    let shortcut_reference = include_str!("../../../docs/APP-CANVAS-SHORTCUTS.md");
+    assert!(shortcut_reference.contains("Ctrl+Shift+Num9"));
+    assert!(shortcut_reference.contains("Ctrl+Shift+Num7"));
     let (w, h) = (
         harness.app.doc().page().width,
         harness.app.doc().page().height,
@@ -1532,6 +1535,14 @@ fn at10_menu_bar_actions_are_wired() {
             harness.app.doc().page().height
         ),
         (h, w)
+    );
+    press(&mut harness, W, H, Key::Num7, ctrl_shift);
+    assert_eq!(
+        (
+            harness.app.doc().page().width,
+            harness.app.doc().page().height
+        ),
+        (w, h)
     );
 
     // Filters: invert the selected object's fill.
