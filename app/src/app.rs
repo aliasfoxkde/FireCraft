@@ -2855,14 +2855,7 @@ impl FireCraft {
             let mapped_lo = new_lo + ((obj_lo - old_lo) / old_size) * new_size;
             let mapped_hi = new_lo + ((obj_hi - old_lo) / old_size) * new_size;
 
-            if let Shape::Polygon {
-                center,
-                radius,
-                sides,
-                star_inner,
-                angle_rad,
-            } = &obj.kind
-            {
+            if matches!(&obj.kind, Shape::Polygon { .. }) {
                 let old_width = (obj_hi.x - obj_lo.x).abs().max(f32::EPSILON);
                 let old_height = (obj_hi.y - obj_lo.y).abs().max(f32::EPSILON);
                 let scale_x = (mapped_hi.x - mapped_lo.x).abs() / old_width;
@@ -2892,7 +2885,6 @@ impl FireCraft {
                         closed: true,
                     };
                 }
-                let _ = (center, radius, sides, star_inner, angle_rad);
             } else {
                 obj.set_bounds(mapped_lo, mapped_hi);
             }
