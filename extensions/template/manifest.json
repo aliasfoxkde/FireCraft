@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "org.example.firecraft-extension",
+  "version": "0.1.0",
+  "api_major": 1,
+  "name": "Example FireCraft Extension",
+  "author": "Your Name or Organization",
+  "description": "A starting point for documenting an optional FireCraft workflow.",
+  "bundled": false,
+  "default_enabled": false,
+  "targets": ["native", "wasm"],
+  "capabilities": ["document-read-summary"]
+}

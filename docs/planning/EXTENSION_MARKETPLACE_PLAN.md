@@ -6,6 +6,8 @@ Move optional automation and integration features behind one explicit extension 
 
 The existing `Extensions & Plugins` bottom-dock panel is an early local manager. Its six runnable document utilities now default to disabled, disabled actions refuse to run, and the Welcome screen links to the manager. The listing model currently has only identity, version, author, category, description and enabled state. It does not yet have capability declarations, compatibility metadata, permission grants, screenshots, persistence or rollback.
 
+The first implementation foundation is now `crates/extensions`: a side-effect-free, strict JSON manifest parser with bounded metadata, unique target/capability declarations, and a typed capability vocabulary. `extensions/template/` shows how to declare a package and gives agents explicit clean-room and safety constraints. This is a metadata contract only: it deliberately does not load code, grant permissions, or dispatch operations. The production app still has an app-local document/session/command path, so executable extensions remain blocked until the canonical-engine convergence task is complete and the SDK contract is reviewed.
+
 Intelligence, Terminal, Debugging, Notebook and Markdown editing already have application UI and behavior, but they are not lifecycle-managed extensions. Sculta and Blender Connect have no implementation in this repository. They must not be shown as installable or connected until real integrations and evidence exist.
 
 ## Design constraints
@@ -18,6 +20,7 @@ Intelligence, Terminal, Debugging, Notebook and Markdown editing already have ap
 6. Terminal, Notebook and Debugging must not receive unrestricted authority by virtue of their names. Their command scope, filesystem scope, network behavior, and secret redaction are specified separately.
 7. Marketplace pages, descriptions and screenshots come from verified extension packages or FireCraft-owned source files. Do not render untrusted HTML or executable descriptions.
 8. Do not publish screenshots for an extension until its represented behavior exists in a build and the image is captured from that build.
+9. Treat the `crates/extensions` manifest validator as metadata validation, not a security boundary. The declared capability list grants nothing until a host dispatcher checks user grants for each operation.
 
 ## Proposed manifest contract
 
@@ -97,15 +100,27 @@ The current small document utilities in the manager are separate built-ins. Keep
 
 **Accept when:** every existing feature has an owner, lifecycle entry point, data boundary and tests or an explicit blocked dependency.
 
+### EM-0.5 — Metadata schema and agent template (foundation implemented)
+
+- [x] Add a side-effect-free manifest model and strict JSON parser in `crates/extensions`.
+- [x] Reject unknown manifest fields, malformed IDs, unsupported schema versions, enabled-by-default packages, duplicate declarations, and oversized metadata/declaration lists.
+- [x] Add `extensions/template/` with a sample manifest, human guide, and agent-specific constraints.
+- [ ] Add a first-party executable example only after the stable operation SDK and host dispatcher are approved.
+
+**Accept when:** the schema has focused validation coverage and the template states precisely which authoring surfaces are supported; no manifest field is treated as a grant or sandbox.
+
 ### EM-1 — Manifest and lifecycle core
 
 - [ ] Implement a versioned manifest model, strict parser and validation tests.
+- [x] Initial schema/parser foundation exists in `crates/extensions`; compatibility migration, package catalog and persisted state remain open.
 - [ ] Implement installed/bundled catalog discovery without loading executable code from untrusted paths.
 - [ ] Add persisted enabled state and grants with migration, reset, revocation and corrupted-state behavior.
 - [ ] Route extension operations through the canonical command/API surface and enforce capabilities at dispatch.
 - [ ] Add resource limits, cancellation, error isolation and redacted audit events.
 
 **Accept when:** malformed manifests, unknown capabilities, out-of-root resources, revoked grants and unsupported API versions fail closed; bundled default state remains disabled across restart.
+
+**Blocking dependency:** complete CT-31/CT-32/CT-52 in the two-tree consolidation ledger, then review and publish the extension SDK/operation contract. The owner-approved canonical model is `crates/doc`; do not implement an app-local substitute or retire either application tree as part of this milestone.
 
 ### EM-2 — Manager and Welcome entry
 
