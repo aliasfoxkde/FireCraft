@@ -129,6 +129,13 @@ jobs:
             echo "Unresolved merge-conflict marker found in documentation."
             exit 1
           fi
+      - name: Validate documentation links and evidence contracts
+        run: |
+          python3 scripts/check_docs.py
+          python3 scripts/test_check_docs.py
+          python3 scripts/test_docs_inventory.py
+          python3 scripts/validate_feature_receipts.py
+          python3 scripts/test_validate_feature_receipts.py
       - name: Install Rust
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
         with:

@@ -2,7 +2,10 @@
 
 ## Active Core
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
-- [TASKS.md](TASKS.md) — Single live task ledger (atomic waves & open GitHub issues).
+- [TASKS.md](TASKS.md) — Primary product and feature task ledger (atomic waves & open GitHub issues).
+- [Repository Quality task ledger](tasks/REPOSITORY-QUALITY-TASKS.md) — Cross-cutting quality, documentation, CI, accessibility, architecture, and release receipts.
+- [Two-tree consolidation task ledger](tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md) — Atomic canonical-model and integration tasks.
+- [Documentation inventory](audits/DOCUMENTATION-INVENTORY.md) and [generated register](inventory/DOCUMENT-REGISTER.csv) — tracked-document roles, source history, inbound links, and recorded gaps in ownership/review metadata.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.

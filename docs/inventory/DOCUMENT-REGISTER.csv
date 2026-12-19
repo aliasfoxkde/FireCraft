@@ -1,0 +1,694 @@
+path,classification,authority,owner_role,named_owner,last_committed_source_change_at_baseline,last_reviewed_source_revision,inbound_markdown_links
+.agents/skills/README.md,active,agent guidance,Skill maintainer,not recorded,c70029371df3,not recorded,5
+.agents/skills/app-integration-architecture/SKILL.md,active,agent guidance,Skill maintainer,not recorded,b45c975199f2,not recorded,1
+.agents/skills/baseline-audit/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,4
+.agents/skills/baseline-audit/references/baseline-scorecard.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/baseline-audit/references/execution-integrations.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/baseline-audit/references/goal-adaptation.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/baseline-ui/SKILL.md,active,agent guidance,Skill maintainer,not recorded,c70029371df3,not recorded,1
+.agents/skills/code-review/SKILL.md,active,agent guidance,Skill maintainer,not recorded,cdd02ebb109c,not recorded,3
+.agents/skills/codebase-design/SKILL.md,active,agent guidance,Skill maintainer,not recorded,b45c975199f2,not recorded,3
+.agents/skills/component-canvas/SKILL.md,active,agent guidance,Skill maintainer,not recorded,c70029371df3,not recorded,1
+.agents/skills/context-routing/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/create-design-md/SKILL.md,active,agent guidance,Skill maintainer,not recorded,c70029371df3,not recorded,1
+.agents/skills/doc-structure/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,4
+.agents/skills/doc-structure/references/audit-records.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/doc-structure/references/structure-standard.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/execution-first/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/extract-taste/SKILL.md,active,agent guidance,Skill maintainer,not recorded,fc9a673cf3ed,not recorded,3
+.agents/skills/fixing-accessibility/SKILL.md,active,agent guidance,Skill maintainer,not recorded,c70029371df3,not recorded,1
+.agents/skills/fixing-motion-performance/SKILL.md,active,agent guidance,Skill maintainer,not recorded,c70029371df3,not recorded,1
+.agents/skills/github-actions/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,3
+.agents/skills/github-actions/references/actions-security.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/github-actions/references/workflow-design.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/github-releases/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,3
+.agents/skills/github-releases/references/release-notes-and-deployment.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/github-releases/references/versioning-and-tags.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/github-repository/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/github-repository/references/repository-files-and-community.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/github-repository/references/repository-governance.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/improve-codebase-architecture/HTML-REPORT.md,active,agent guidance,Skill maintainer,not recorded,445a10d0c60d,not recorded,1
+.agents/skills/improve-codebase-architecture/SKILL.md,active,agent guidance,Skill maintainer,not recorded,445a10d0c60d,not recorded,2
+.agents/skills/memory-curation/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,3
+.agents/skills/memory-curation/references/curation-protocol.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/pattern-scan/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/qa/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/qa/references/integrations.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,4
+.agents/skills/qa/references/mutation-testing.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/qa/references/quality-metrics.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/qa/references/strict-linting.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/qa/references/web-accessibility.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/refine-taste/SKILL.md,active,agent guidance,Skill maintainer,not recorded,c70029371df3,not recorded,3
+.agents/skills/remote-ci/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.agents/skills/repo-hygiene/SKILL.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,2
+.agents/skills/repo-hygiene/references/hygiene-audit.md,active,agent guidance,Skill maintainer,not recorded,a1bd6fafe8fc,not recorded,1
+.github/CHANGELOG.md,active,workflow guidance,CI maintainer,not recorded,445a10d0c60d,not recorded,0
+.github/CODE_OF_CONDUCT.md,active,workflow guidance,CI maintainer,not recorded,8ce576257264,not recorded,0
+.github/CONTRIBUTING.md,active,workflow guidance,CI maintainer,not recorded,cdd02ebb109c,not recorded,1
+.github/PULL_REQUEST_TEMPLATE.md,active,workflow guidance,CI maintainer,not recorded,8ce576257264,not recorded,0
+.github/SECURITY.md,active,workflow guidance,CI maintainer,not recorded,8ce576257264,not recorded,0
+AGENTS.md,active,canonical,Repository maintainer / task owner,not recorded,55c2cb95c06b,not recorded,7
+CODE_OF_CONDUCT.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,0
+CONTRIBUTING.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,0
+DESIGN.md,active,supporting reference,Domain owner (person not recorded),not recorded,262d583b1193,not recorded,1
+README.md,active,supporting reference,Domain owner (person not recorded),not recorded,5f38eb7a90fc,not recorded,1
+SECURITY.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,0
+app/PROJECT_STRUCTURE.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,0
+app/assets/fonts/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,0
+docs/A11Y.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/APP-CANVAS-SHORTCUTS.md,active,supporting reference,Domain owner (person not recorded),not recorded,e7e6ee54bf30,not recorded,2
+docs/ATTRIBUTION.md,active,supporting reference,Domain owner (person not recorded),not recorded,bea16b20ee45,not recorded,6
+docs/AUDIT-AND-ATOMIC-TASKS.md,active,supporting reference,Domain owner (person not recorded),not recorded,ea1095aab964,not recorded,7
+docs/BRAND-AND-ASSETS.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,1
+docs/CHANGELOG.md,active,supporting reference,Domain owner (person not recorded),not recorded,da8e0c4baebe,not recorded,3
+docs/CONVENTIONS.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,0
+docs/CS6-PARITY.md,active,supporting reference,Domain owner (person not recorded),not recorded,64576b197d6f,not recorded,4
+docs/FEATURES.md,active,supporting reference,Domain owner (person not recorded),not recorded,6e1f754f825c,not recorded,3
+docs/GITHUB_OPERATING_STANDARD.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,3
+docs/GLOSSARY.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/INTEGRATIONS.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,3
+docs/README.md,active,canonical,Repository maintainer / task owner,not recorded,1cdc11d8291e,not recorded,1
+docs/RELEASING.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,5
+docs/ROADMAP.md,active,supporting reference,Domain owner (person not recorded),not recorded,90e0b91bd713,not recorded,3
+docs/SHORTCUTS.md,active,supporting reference,Domain owner (person not recorded),not recorded,e7e6ee54bf30,not recorded,7
+docs/SITE-DEPLOYMENT.md,active,supporting reference,Domain owner (person not recorded),not recorded,4ff8f786e365,not recorded,0
+docs/TASKS.md,active,canonical,Repository maintainer / task owner,not recorded,9c64065be821,not recorded,52
+docs/TOOLCHAINS.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,10
+docs/USAGE.md,active,supporting reference,Domain owner (person not recorded),not recorded,e7e6ee54bf30,not recorded,2
+docs/WEBOS.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,6
+docs/architecture.md,active,supporting reference,Domain owner (person not recorded),not recorded,8ed7f57d6c94,not recorded,9
+docs/archive/adr/0001-single-portable-binary.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/adr/0002-windows-shell-integration.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/adr/0003-defer-format-and-timeline-features.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/adr/0004-cubic-path-handles.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,5
+docs/archive/adr/README.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/climb/AUDIT-2026-11-13.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/EXECUTION-2026-11-15.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/climb/P0-base-camp.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P1-one-source-of-truth.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P10-summit.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P2-structural-health.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P3-web-production.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P4-export-parity.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P5-reachability.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P6-cs6-surface.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P7-modern-features.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P8-quality-ratchet.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/P9-release-matrix.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/climb/README.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/history/AGENT-HANDOFF-2026-11-26.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/history/AGENT-HANDOFF-2026-12-04.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/history/LEGACY-FIRECRAFT-MIGRATION-REGISTER.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,6
+docs/archive/history/README.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/history/SUPPORT-FEEDBACK-PIPELINE-HANDOFF-2026-11-27.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/integration/2026-11-26-code-ui-audit.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/integration/2026-11-26-consolidation-reconciliation.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/integration/2026-11-26-phase0-baseline.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/integration/2026-11-26-ui-gap-matrix.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/integration/site-claim-matrix.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/AUDITS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/BRANCH-AUDIT-2026-11-25.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/FEEDBACK-LOOP.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/GAPS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/legacy-plans/HANDOFF.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,5
+docs/archive/legacy-plans/HISTORY.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/legacy-plans/INSTRUCTIONS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/MARKETING-SITE-ROADMAP.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,18
+docs/archive/legacy-plans/NEXT.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,17
+docs/archive/legacy-plans/PLAN.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/legacy-plans/PLANNING.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,8
+docs/archive/legacy-plans/POST-MVP-AGENT-HANDOFF.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,5
+docs/archive/legacy-plans/POST-MVP-BASELINE-AUDIT.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/legacy-plans/POST-MVP-EXECUTION-PLAN.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/legacy-plans/POST-MVP-ROADMAP.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,8
+docs/archive/legacy-plans/PRODUCT-UX-ROADMAP.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/legacy-plans/PRODUCTION-READINESS-PLAN.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,9
+docs/archive/legacy-plans/PROGRESS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,18
+docs/archive/legacy-plans/PROJECT-STATUS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/PUBLIC-ROADMAP.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/RELEASE-ENGINEERING-PLAN.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,13
+docs/archive/legacy-plans/REPORTS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/RESEARCH.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/legacy-plans/SESSIONS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/legacy-plans/UI-AND-PARITY-WORK.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/legacy-plans/WEBOS-PLATFORM-INTEGRATION.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/legacy-plans/build-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/planning/firecraft/M0-bootstrap.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M1-foundations.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M10-symbols.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M11-web-export.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M12-parity-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M13-deep-re-shell-parity.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M14-live-filters.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/firecraft/M15-tool-surface.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/firecraft/M2-fwpng-read.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M3-doc-model.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M4-compositor.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M5-editor-shell.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M6-vector-depth.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M7-bitmap-filters.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M8-import-export.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/M9-scripting.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/planning/firecraft/ROADMAP.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,16
+docs/archive/planning/luna/PHASE-1-CI-AND-VISUAL-POLISH.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PHASE-2-PHOSPHOR-ICONS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PHASE-3-CORE-UX-FEATURES.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PHASE-4-BINARY-AND-WASM-OPT.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PHASE-5-MODULAR-FOLDERS-AND-EXTENSIONS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PHASE-6-SITE-DOCS-WIKI-AND-LAUNCHERS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PHASE-7-PACKAGING-AND-REPO-CLOSEOUT.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PHASE-8-STAGING-TESTERS-AND-V1-LAUNCH.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/luna/PROGRESS.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/planning/luna/README.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/planning/release-compaign/Planning.md,archived,historical,No active owner; archive steward,not recorded,7aba1c9cfff3,not recorded,0
+docs/archive/planning/release-compaign/README.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-11-25.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-11-26.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-11-27.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-11-30.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-12-01.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-12-03.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/progress/2026-12-04.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/reports/browser-bitmap-zorder-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/browser-clipboard-current-head-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/reports/browser-clipboard-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,4
+docs/archive/reports/browser-cubic-path-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/reports/browser-export-options-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/browser-file-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,5
+docs/archive/reports/browser-fix-product-copy-claims-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,4
+docs/archive/reports/browser-hill-climb-v0.3.11-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/browser-panel-collapse-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/reports/browser-panel-tab-label-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/browser-path-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,5
+docs/archive/reports/browser-path-workflow-current-head-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/reports/browser-pen-handle-preview-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,5
+docs/archive/reports/browser-popout-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,8
+docs/archive/reports/browser-release-v0.3.10-live-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/browser-release-v0.3.11-live-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/reports/browser-release-v0.3.12-live-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/browser-release-v0.3.13-hill-climb-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,7
+docs/archive/reports/browser-responsive-footer-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/browser-responsive-header-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/reports/browser-splash-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/browser-tab-canvas-mode-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/browser-tool-hit-area-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,4
+docs/archive/reports/browser-tools-active-controls-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/fireworks-ui-followup-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/native-floating-canvas-workflow-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,7
+docs/archive/reports/native-tools-category-tooltip-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/path-geometry-pattern-scan-2026-11-28.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/windows-11-review-v0.3.10.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/reports/windows-11-review-v0.3.11.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/reports/windows-11-review-v0.3.4.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/reports/windows-11-review-v0.3.5.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/windows-11-review-v0.3.6.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/reports/windows-11-review-v0.3.7.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/windows-11-review-v0.3.8.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/reports/windows-11-review-v0.3.9.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/reports/windows-11-review.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/tasks/PM-01-data-integrity.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/PM-02-performance-budget.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/PM-03-format-capability-registry.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/PM-04-help-center.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/PM-05-discovery-and-keybindings.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/PM-06-accessibility-baseline.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/PM-07-platform-readiness.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/PM-08-marketing-site.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/README.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T10-history-rewind-command.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/tasks/T18-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/tasks/T20-text-editing.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T22-screenshot-ui.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/tasks/T23-release-assets.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T26-parity-matrix.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/tasks/T28-reachability-list.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T29-experiment-integration-and-polish.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T30-taskbar-launcher-menu.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T31-modular-packaging-and-wasm-size.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T5-inert-burndown.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/T7-optimize-panel.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/tasks/T8-animation-timeline.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,5
+docs/archive/tasks/T9-mask-stack.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,4
+docs/archive/tasks/carried-over-from-roadmap-md-unchecked-there-tracked-here.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/completed-in-the-2026-11-25-gui-architecture-pass.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/filter-controls-review.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/open-gui-defects-found-by-the-2026-11-25-review.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-13-truth-and-hygiene.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-14-gates-and-automation.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-15-test-foundation-logic.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-16-interaction-harness.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-17-architecture-deepening.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-18-functional-verification-and-defect-burn-down.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-19-release-engineering.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-20-product-gaps-needs-d5.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-21-ui-interaction-iconography-and-review-build.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/tasks/phase-22-baseline-audit-and-documentation-system.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-23-reliability-feedback-and-updates.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/tasks/phase-24-help-search-and-accessible-workflow.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-25-extension-api-and-extension-library.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-26-brushes-touch-and-mobile-exploration.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-27-photo-hdr-animation-video-and-corridorkey.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-28-repository-ci-release-and-deployment.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-29-v0-3-0-public-multi-platform-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-30-remaining-explicitly-requested-product-scope.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-31-firecraft-extension-ecosystem.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-32-ui-fit-dialogs-clipboard-and-web-performance-follow-up.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/archive/tasks/phase-33-experiment-first-repository-reset-and-legacy-migration.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-34-v0-3-1-cross-platform-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-35-expanded-product-scope-and-architecture-decisions.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-36-v0-3-3-clipboard-fix-and-review-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-37-tool-navigation.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,6
+docs/archive/tasks/phase-38-architecture-opportunities-from-the-2026-11-27-review.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-39-v0-3-4-hidden-layer-eraser-fix-and-review-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-40-v0-3-5-path-join-reliability-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-41-post-release-correctness-and-audit-closure.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-42-post-v0-3-5-audit-and-marketing-site-publication.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-43-v0-3-6-raster-export-reliability-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-44-interaction-regressions-and-collapsed-tools-rail.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,3
+docs/archive/tasks/phase-45-v0-3-7-cross-platform-review-release.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-46-documentation-map-and-visual-workflow-evidence.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/tasks/phase-47-pull-request-and-branch-cleanup.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-48-concave-path-geometry-regression.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/tasks/phase-49-published-documentation-site-and-wiki-navigation.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-50-compact-tools-rail-controls.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-51-grouped-tool-click-and-flyout-hit-targets.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-52-documentation-sanitizer-maintenance.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-53-unresolved-product-interaction-complaints.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/tasks/phase-54-interaction-polish-themes-export-ai-intelligence.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,1
+docs/archive/tasks/phase-55-expanded-creative-software-research-and-product-boundary.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,0
+docs/archive/workflows/README.md,archived,historical,No active owner; archive steward,not recorded,ea1095aab964,not recorded,2
+docs/audits/ARCHITECTURE-AND-QUALITY-REPORT-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,6cfea06cd61c,not recorded,0
+docs/audits/ARCHITECTURE-REVIEW-2026-11-27.md,historical,evidence snapshot,Audit author / domain owner,not recorded,445a10d0c60d,not recorded,1
+docs/audits/AUDIT-2026-11-25.md,historical,evidence snapshot,Audit author / domain owner,not recorded,445a10d0c60d,not recorded,2
+docs/audits/AUDIT-2026-11-26.md,historical,evidence snapshot,Audit author / domain owner,not recorded,445a10d0c60d,not recorded,3
+docs/audits/AUDIT-2026-11-27.md,historical,evidence snapshot,Audit author / domain owner,not recorded,66d688d62965,not recorded,2
+docs/audits/AUDIT-2026-11-28.md,historical,evidence snapshot,Audit author / domain owner,not recorded,66d688d62965,not recorded,2
+docs/audits/AUDIT-2026-11-30.md,historical,evidence snapshot,Audit author / domain owner,not recorded,445a10d0c60d,not recorded,6
+docs/audits/CONSOLIDATION-AUDIT-2026-12-18.md,historical,evidence snapshot,Audit author / domain owner,not recorded,9f24deb20be3,not recorded,7
+docs/audits/CT-09-CANDIDATE-SHELL-COMPARISON-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,2
+docs/audits/CT-53-PERF-BASELINES-2026-12-12.md,historical,evidence snapshot,Audit author / domain owner,not recorded,15f64385c365,not recorded,0
+docs/audits/DOCUMENTATION-INVENTORY.md,historical,evidence snapshot,Audit author / domain owner,not recorded,uncommitted (not present at baseline),not recorded,2
+docs/audits/E2E-WASM-2026-12-19.md,historical,evidence snapshot,Audit author / domain owner,not recorded,a0f74250d81a,not recorded,0
+docs/audits/FIREWORKS-REFERENCE-GAP-AUDIT-2026-11-28.md,historical,evidence snapshot,Audit author / domain owner,not recorded,445a10d0c60d,not recorded,0
+docs/audits/GATE-0-BASELINE-RECEIPT-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,8
+docs/audits/GATE-2-ARCHITECTURE-AND-SKILLS-RECEIPT-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,5
+docs/audits/GATE-3-CORPUS-AND-FIELD-MAP-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,3
+docs/audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md,historical,evidence snapshot,Audit author / domain owner,not recorded,9d9fd6d8190f,not recorded,1
+docs/audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md,historical,evidence snapshot,Audit author / domain owner,not recorded,2e5e427e63b0,not recorded,0
+docs/audits/IMPROVEMENT-PLAN-2026-12-08.md,historical,evidence snapshot,Audit author / domain owner,not recorded,cdd02ebb109c,not recorded,0
+docs/audits/MS-01-BASELINE-RECEIPT-2026-12-08.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,0
+docs/audits/PR-RECONCILIATION-RECEIPT-2026-12-19.md,historical,evidence snapshot,Audit author / domain owner,not recorded,70d95608927a,not recorded,1
+docs/audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md,historical,evidence snapshot,Audit author / domain owner,not recorded,ca32ff10669b,not recorded,3
+docs/audits/SITE-A11Y-AUTOMATED-SUBSET-2026-12-19.md,historical,evidence snapshot,Audit author / domain owner,not recorded,1cdc11d8291e,not recorded,8
+docs/audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,7
+docs/audits/TWO-TREE-RELEASE-SPLIT-AUDIT-2026-12-19.md,historical,evidence snapshot,Audit author / domain owner,not recorded,3dec448046e1,not recorded,0
+docs/audits/WCAG-2.2-ACCESSIBILITY-MATRIX.md,historical,evidence snapshot,Audit author / domain owner,not recorded,1cdc11d8291e,not recorded,1
+docs/audits/WCAG-AUDIT-2026-12-14.md,historical,evidence snapshot,Audit author / domain owner,not recorded,cdd02ebb109c,not recorded,0
+docs/audits/architecture-review-2026-11-26.md,historical,evidence snapshot,Audit author / domain owner,not recorded,445a10d0c60d,not recorded,1
+docs/audits/hill-climb-2026-12-12/00-CONSOLIDATED-AUDIT.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/01-menus-commands.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/02-tools-canvas.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/03-panels-widgets-dialogs.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/04-files-formats-mcp-api.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/05-ai-endpoint-settings-design.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/06-BRANCH-PR-ISSUE-CONSOLIDATION-PLAN.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/07-COMMAND-AUTHORITY.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/08-CS6-VISUAL-REFERENCE.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/09-NESTED-LAYERS-PLAN.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/11-TEXT-ON-PATH-DESIGN.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/12-HANDOFF-TASKS.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/13-AUTONOMOUS-GOAL.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/14-SESSION-HANDOFF.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/hill-climb-2026-12-12/STATUS.md,historical,evidence snapshot,Audit author / domain owner,not recorded,7edced33d8a6,not recorded,0
+docs/audits/visual/component-catalog-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,d30f09794859,not recorded,0
+docs/audits/visual/cursor-wasm-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b434cf467f97,not recorded,1
+docs/audits/visual/ellipse-rotation-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,3a55769e3a3b,not recorded,0
+docs/audits/visual/path-rotation-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,f49c36d64b40,not recorded,0
+docs/audits/visual/polygon-resize-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,9dad4848f71c,not recorded,0
+docs/audits/visual/rounded-rect-resize-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,47e2c94cfc58,not recorded,0
+docs/audits/visual/rounded-rect-rotation-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,f317d8e680c8,not recorded,0
+docs/audits/visual/site-hero-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,22d5e9004a7d,not recorded,0
+docs/audits/visual/subselect-node-2026-12-19/README.md,historical,evidence snapshot,Audit author / domain owner,not recorded,dfba7348570e,not recorded,0
+docs/ci/gitforge-image.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,0
+docs/decisions/0001-scripting-engine.md,active,normative reference,Architecture / domain owner,not recorded,9f59206f3851,not recorded,0
+docs/decisions/0002-cpu-rasterizer.md,active,normative reference,Architecture / domain owner,not recorded,9ecb15f35564,not recorded,0
+docs/decisions/0003-path-booleans.md,active,normative reference,Architecture / domain owner,not recorded,df5e63bc94ce,not recorded,0
+docs/decisions/0004-filter-color-order.md,active,normative reference,Architecture / domain owner,not recorded,be98d4bdf2ee,not recorded,0
+docs/decisions/0005-live-effect-render.md,active,normative reference,Architecture / domain owner,not recorded,8e13ceab3090,not recorded,0
+docs/decisions/0006-psd-fidelity.md,active,normative reference,Architecture / domain owner,not recorded,bcaf9bba253f,not recorded,0
+docs/decisions/0007-text-run-encoding.md,active,normative reference,Architecture / domain owner,not recorded,4292f1246df9,not recorded,0
+docs/decisions/0008-svg-filter-mapping.md,active,normative reference,Architecture / domain owner,not recorded,e8b91e000046,not recorded,0
+docs/decisions/0009-animated-gif.md,active,normative reference,Architecture / domain owner,not recorded,642c39aa3193,not recorded,0
+docs/decisions/0010-expv-export-options.md,active,normative reference,Architecture / domain owner,not recorded,cac6a3a52464,not recorded,0
+docs/decisions/0011-script-mutation-queue.md,active,normative reference,Architecture / domain owner,not recorded,2f7e2fc1ddf3,not recorded,0
+docs/decisions/0012-es3-quirk-ledger.md,active,normative reference,Architecture / domain owner,not recorded,7c5a2736caa8,not recorded,0
+docs/decisions/0013-automation-surfaces.md,active,normative reference,Architecture / domain owner,not recorded,b7b3f8ba658e,not recorded,0
+docs/decisions/0014-symbol-render.md,active,normative reference,Architecture / domain owner,not recorded,79934cb51619,not recorded,0
+docs/decisions/0015-symbol-script-carrier.md,active,normative reference,Architecture / domain owner,not recorded,250b6bb73b44,not recorded,0
+docs/decisions/0016-library-import-export.md,active,normative reference,Architecture / domain owner,not recorded,58adca79f5fd,not recorded,0
+docs/decisions/0017-web-layer-and-export.md,active,normative reference,Architecture / domain owner,not recorded,ea3984a31622,not recorded,0
+docs/decisions/0018-setfillcolor-solid-collapse.md,active,normative reference,Architecture / domain owner,not recorded,fa29bbb678b2,not recorded,0
+docs/decisions/0019-object-transforms.md,active,normative reference,Architecture / domain owner,not recorded,afe257c16627,not recorded,0
+docs/decisions/0020-element-masks.md,active,normative reference,Architecture / domain owner,not recorded,a28c4e0603ee,not recorded,0
+docs/decisions/0021-layer-page-structure.md,active,normative reference,Architecture / domain owner,not recorded,e830802339f7,not recorded,1
+docs/decisions/0022-shared-layer-model.md,active,normative reference,Architecture / domain owner,not recorded,25fedbc7cdb1,not recorded,0
+docs/decisions/0023-document-canvas-color-resolution.md,active,normative reference,Architecture / domain owner,not recorded,4b813efced8d,not recorded,0
+docs/decisions/0024-object-selection.md,active,normative reference,Architecture / domain owner,not recorded,cc8595627328,not recorded,1
+docs/decisions/0025-hierarchy-and-similar-selects.md,active,normative reference,Architecture / domain owner,not recorded,135cb6b5c453,not recorded,0
+docs/decisions/0026-selection-to-frames.md,active,normative reference,Architecture / domain owner,not recorded,ba60816d7e4f,not recorded,0
+docs/decisions/0027-primitive-params.md,active,normative reference,Architecture / domain owner,not recorded,93c59b4819f8,not recorded,0
+docs/decisions/0028-autoshape-redraw.md,active,normative reference,Architecture / domain owner,not recorded,614bc64f8fd6,not recorded,0
+docs/decisions/0029-web-point-append.md,active,normative reference,Architecture / domain owner,not recorded,3516d8910c14,not recorded,0
+docs/decisions/0030-crop-edge-tween.md,active,normative reference,Architecture / domain owner,not recorded,df8fe4256915,not recorded,0
+docs/decisions/0031-flatten-family.md,active,normative reference,Architecture / domain owner,not recorded,235e4d4c7607,not recorded,0
+docs/decisions/0032-knife-split.md,active,normative reference,Architecture / domain owner,not recorded,3baf17849bbc,not recorded,0
+docs/decisions/0033-convert-to-paths.md,active,normative reference,Architecture / domain owner,not recorded,56c6f2f0c544,not recorded,0
+docs/decisions/0034-rotate-document.md,active,normative reference,Architecture / domain owner,not recorded,48ec8114516c,not recorded,0
+docs/decisions/0035-view-flags.md,active,normative reference,Architecture / domain owner,not recorded,a363f0f5f057,not recorded,0
+docs/decisions/0036-button-symbols.md,active,normative reference,Architecture / domain owner,not recorded,3d7472337991,not recorded,0
+docs/decisions/0037-place-image.md,active,normative reference,Architecture / domain owner,not recorded,7ea22884d955,not recorded,0
+docs/decisions/0038-saved-selections.md,active,normative reference,Architecture / domain owner,not recorded,f668d856ad44,not recorded,0
+docs/decisions/0039-clipboard.md,active,normative reference,Architecture / domain owner,not recorded,1d1c8dce969c,not recorded,0
+docs/decisions/0040-filter-bake.md,active,normative reference,Architecture / domain owner,not recorded,3f674916cb35,not recorded,0
+docs/decisions/0041-image-size.md,active,normative reference,Architecture / domain owner,not recorded,a4455d6c743f,not recorded,0
+docs/decisions/0042-convolve-motion-blur.md,active,normative reference,Architecture / domain owner,not recorded,8eae611413d9,not recorded,0
+docs/decisions/0043-web-group-setters.md,active,normative reference,Architecture / domain owner,not recorded,12b5e40fe67c,not recorded,0
+docs/decisions/0044-anim-instance-params.md,active,normative reference,Architecture / domain owner,not recorded,d98764b80190,not recorded,0
+docs/decisions/0045-text-rectangle-fits.md,active,normative reference,Architecture / domain owner,not recorded,8f2919d32257,not recorded,0
+docs/decisions/0046-canvas-trim-delete-all.md,active,normative reference,Architecture / domain owner,not recorded,51a3c3edf550,not recorded,0
+docs/decisions/0047-loose-ends-setters.md,active,normative reference,Architecture / domain owner,not recorded,d482b5d852be,not recorded,0
+docs/decisions/0048-text-on-path-setters.md,active,normative reference,Architecture / domain owner,not recorded,a0304d4431ef,not recorded,0
+docs/decisions/0049-pixel-selection-adjust.md,active,normative reference,Architecture / domain owner,not recorded,d4f6b3d9d9f3,not recorded,0
+docs/decisions/0050-para-attr-setters.md,active,normative reference,Architecture / domain owner,not recorded,ab9e1fbb56ca,not recorded,0
+docs/decisions/0051-multirun-text.md,active,normative reference,Architecture / domain owner,not recorded,55de40940660,not recorded,0
+docs/decisions/0052-custom-anti-alias-dials.md,active,normative reference,Architecture / domain owner,not recorded,cdeeea5cbe99,not recorded,0
+docs/decisions/0053-duplicate-symbol-for-alias.md,active,normative reference,Architecture / domain owner,not recorded,074890ba45a6,not recorded,0
+docs/decisions/0054-import-file.md,active,normative reference,Architecture / domain owner,not recorded,fd828c03aa9e,not recorded,0
+docs/decisions/0055-tile-bank-load-write.md,active,normative reference,Architecture / domain owner,not recorded,2a6abf6dcb97,not recorded,0
+docs/decisions/0056-duplicate-deep-clone.md,active,normative reference,Architecture / domain owner,not recorded,8b06184298d9,not recorded,0
+docs/decisions/0057-vector-image-mask.md,active,normative reference,Architecture / domain owner,not recorded,420fd66daf08,not recorded,0
+docs/decisions/0058-mask-union-fold.md,active,normative reference,Architecture / domain owner,not recorded,6df490393d30,not recorded,0
+docs/decisions/0059-bake-rasterize-first.md,active,normative reference,Architecture / domain owner,not recorded,deb4abc6b33d,not recorded,0
+docs/decisions/0060-shared-layer-link-render.md,active,normative reference,Architecture / domain owner,not recorded,052ff1322aee,not recorded,0
+docs/decisions/0061-importfile-bilinear-resample.md,active,normative reference,Architecture / domain owner,not recorded,84b45fc2f2d0,not recorded,0
+docs/decisions/0062-pattern-authoring.md,active,normative reference,Architecture / domain owner,not recorded,5a17fd9fdfff,not recorded,0
+docs/decisions/0063-webp-export.md,active,normative reference,Architecture / domain owner,not recorded,05e91b37297d,not recorded,0
+docs/decisions/0064-avif-decode.md,active,normative reference,Architecture / domain owner,not recorded,1665ce8acd5e,not recorded,0
+docs/decisions/0065-heic-refusal.md,active,normative reference,Architecture / domain owner,not recorded,1665ce8acd5e,not recorded,0
+docs/decisions/0066-smoke-budget.md,active,normative reference,Architecture / domain owner,not recorded,1665ce8acd5e,not recorded,0
+docs/decisions/0067-wcag-aaa-web-host.md,active,normative reference,Architecture / domain owner,not recorded,7c829971b722,not recorded,0
+docs/decisions/0068-cs6-shell-fidelity.md,active,normative reference,Architecture / domain owner,not recorded,5fac7a2267eb,not recorded,0
+docs/decisions/0069-cs6-web-panels.md,active,normative reference,Architecture / domain owner,not recorded,5fac7a2267eb,not recorded,0
+docs/decisions/0070-rpm-deferred.md,active,normative reference,Architecture / domain owner,not recorded,1536f5860dfc,not recorded,10
+docs/decisions/0071-wasm-asset-hosting.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0072-gate-reexec-resolution.md,active,normative reference,Architecture / domain owner,not recorded,2cfdeeee9c45,not recorded,0
+docs/decisions/0073-ci-image-fast-floor-not-wall.md,active,normative reference,Architecture / domain owner,not recorded,2cfdeeee9c45,not recorded,0
+docs/decisions/0074-aegis-content-keyed-baseline.md,active,normative reference,Architecture / domain owner,not recorded,2cfdeeee9c45,not recorded,1
+docs/decisions/0075-release-scope-mvp.md,active,normative reference,Architecture / domain owner,not recorded,6b25c9464e01,not recorded,24
+docs/decisions/0076-xtask-runtime-workspace-root.md,active,normative reference,Architecture / domain owner,not recorded,b439d9122b8c,not recorded,0
+docs/decisions/0077-deb-glibc-floor.md,active,normative reference,Architecture / domain owner,not recorded,2cfdeeee9c45,not recorded,0
+docs/decisions/0078-campaign-mandate-in-version-control.md,active,normative reference,Architecture / domain owner,not recorded,6e229def2310,not recorded,0
+docs/decisions/0079-wasm-size-budget.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,1
+docs/decisions/0080-cs6-keymap-bindings.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0081-animation-onion-skinning.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,1
+docs/decisions/0082-session-scoped-history-rewind.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0083-aegis-rebless-parity-matrix.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0084-aegis-rebless-slice-hotspot.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0085-mask-enable-disable-toggle.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0086-ci-fail-closed-and-git-free-stamps.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0087-ui-work-gates.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0088-web-deployment-source-of-truth.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,1
+docs/decisions/0089-release-manifest-shape.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,2
+docs/decisions/0090-wasm-bundle-size-policy.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,1
+docs/decisions/0091-deb-runtime-dependencies.md,active,normative reference,Architecture / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/decisions/0092-mask-stack-combine-mode.md,active,normative reference,Architecture / domain owner,not recorded,bb5a01f878b9,not recorded,2
+docs/decisions/0093-mask-stack-levels-and-folding.md,active,normative reference,Architecture / domain owner,not recorded,6c68c9e36983,not recorded,1
+docs/decisions/0094-animation-timeline-shell.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,4
+docs/decisions/0095-optimize-panel-honors-only-what-export-honors.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,2
+docs/decisions/0096-animation-playback-clock.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,1
+docs/decisions/0097-release-train-and-mask-stack-merge.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,0
+docs/decisions/0098-per-job-cargo-cache.md,active,normative reference,Architecture / domain owner,not recorded,592d91eda3c4,not recorded,0
+docs/decisions/0099-workflow-actions-are-pinned.md,active,normative reference,Architecture / domain owner,not recorded,6f106af5113f,not recorded,4
+docs/decisions/0100-release-mode-classification-and-a-tested-release-gate.md,active,normative reference,Architecture / domain owner,not recorded,6f106af5113f,not recorded,3
+docs/decisions/0101-off-fleet-packaging-recipe-audit.md,active,normative reference,Architecture / domain owner,not recorded,7c711be5553a,not recorded,2
+docs/decisions/0102-coverage-floor-is-measured-with-a-pinned-toolchain.md,active,normative reference,Architecture / domain owner,not recorded,55a0e5417205,not recorded,9
+docs/decisions/0103-coverage-export-counts-a-file-once-per-build.md,active,normative reference,Architecture / domain owner,not recorded,9a82cc3b0aa6,not recorded,3
+docs/decisions/0104-the-shells-selection-verbs-go-through-the-engine.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,12
+docs/decisions/0105-the-pages-panel-renames-and-deletes-pages.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,0
+docs/decisions/0106-the-styles-panel-redefines-and-scales-styles.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,1
+docs/decisions/0107-the-states-panel-reorders-and-fans-the-selection.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,2
+docs/decisions/0108-the-properties-panel-writes-the-text-layout.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,5
+docs/decisions/0109-the-text-properties-write-the-rendering-dials.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,4
+docs/decisions/0110-the-guides-and-the-layer-move-reach-the-engine.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,1
+docs/decisions/0111-the-symbol-panel-carries-the-symbol-family.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,4
+docs/decisions/0112-the-markup-verbs-and-the-button-text.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,0
+docs/decisions/0113-the-filters-panel-bakes-and-renames.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,4
+docs/decisions/0114-the-properties-panel-carries-the-mask.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,3
+docs/decisions/0115-the-pages-panel-marks-the-master-and-the-layers-panel-shares.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,2
+docs/decisions/0116-the-panel-edits-the-rectangle-the-pixel-mask-and-the-pattern.md,active,normative reference,Architecture / domain owner,not recorded,78abb5311f12,not recorded,1
+docs/decisions/0117-the-slices-panel-moves-the-web-object-and-the-style-panel-updates.md,active,normative reference,Architecture / domain owner,not recorded,23f872e03186,not recorded,0
+docs/decisions/0118-the-last-eight-verbs-reach-their-named-surfaces.md,active,normative reference,Architecture / domain owner,not recorded,23f872e03186,not recorded,1
+docs/decisions/0119-the-sbom-is-validated-against-the-schema-it-claims.md,active,normative reference,Architecture / domain owner,not recorded,1536f5860dfc,not recorded,3
+docs/decisions/0120-changelog-append-only.md,active,normative reference,Architecture / domain owner,not recorded,9a82cc3b0aa6,not recorded,0
+docs/decisions/0121-the-android-gate-defers-the-native-port.md,active,normative reference,Architecture / domain owner,not recorded,1536f5860dfc,not recorded,5
+docs/decisions/0122-the-cargo-cache-is-scoped-per-job-not-per-commit.md,active,normative reference,Architecture / domain owner,not recorded,66ce5e64acde,not recorded,0
+docs/decisions/0123-brand-mark-in-the-mock-up.md,active,normative reference,Architecture / domain owner,not recorded,9a82cc3b0aa6,not recorded,0
+docs/decisions/0125-the-optimize-panel-is-bound-to-the-record-the-export-reads.md,active,normative reference,Architecture / domain owner,not recorded,978215e9250f,not recorded,0
+docs/decisions/0126-the-keymap-sets-are-overrides-of-the-cs6-table.md,active,normative reference,Architecture / domain owner,not recorded,c716bf0468a5,not recorded,3
+docs/decisions/0128-the-repository-pins-the-toolchain-it-measures-with.md,active,normative reference,Architecture / domain owner,not recorded,365c8bc4b793,not recorded,0
+docs/decisions/0129-the-export-counts-lines-found-and-lines-with-counters.md,active,normative reference,Architecture / domain owner,not recorded,9a82cc3b0aa6,not recorded,1
+docs/decisions/0130-the-rewind-is-a-command-every-surface-can-name.md,active,normative reference,Architecture / domain owner,not recorded,66d688d62965,not recorded,0
+docs/decisions/0131-the-release-workflow-branch-is-superseded-by-main.md,active,normative reference,Architecture / domain owner,not recorded,9a82cc3b0aa6,not recorded,1
+docs/decisions/0132-the-secret-scan-runs-on-documentation-changes.md,active,normative reference,Architecture / domain owner,not recorded,7bcf28fd24af,not recorded,5
+docs/decisions/0133-single-product-shell-and-convergence-target.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,4
+docs/decisions/0134-canonical-document-model-and-format-convergence.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,3
+docs/decisions/0135-canonical-session-command-registry-and-gesture-lifecycle.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,2
+docs/decisions/0136-license-unification-clean-room-and-canonical-repo.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,3
+docs/decisions/0137-canonical-model-migration-order.md,active,normative reference,Architecture / domain owner,not recorded,c9bab8de37ba,not recorded,4
+docs/features/API-MCP-SDK-REFERENCE.md,active,supporting reference,Domain owner (person not recorded),not recorded,b45c975199f2,not recorded,2
+docs/features/PANELS-AND-EFFECTS.md,active,supporting reference,Domain owner (person not recorded),not recorded,b45c975199f2,not recorded,2
+docs/features/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,b45c975199f2,not recorded,4
+docs/features/TOOLS-REFERENCE.md,active,supporting reference,Domain owner (person not recorded),not recorded,7edced33d8a6,not recorded,2
+docs/features/file-browser.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,2
+docs/features/find-replace.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,1
+docs/features/gradients.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,3
+docs/features/infinite-canvas.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/features/vector-paths.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,3
+docs/history/TWO-TREE-EDITOR-AGENT-HANDOFF-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,5
+docs/packaging/STATUS.md,active,supporting reference,Domain owner (person not recorded),not recorded,7c711be5553a,not recorded,0
+docs/planning/ADVANCED-SVG-EDITING-AUTOMATION-PLAN-2026-12.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,c9bab8de37ba,not recorded,1
+docs/planning/APP-SOURCE-MODULARIZATION-PLAN-2026-12.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,b45c975199f2,not recorded,8
+docs/planning/ASTACK-BASELINE-AUDIT-2026-12-16.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,390f00319081,not recorded,0
+docs/planning/BRANCH-INTEGRATION-2026-12-15.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,cdd02ebb109c,not recorded,0
+docs/planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,c9bab8de37ba,not recorded,4
+docs/planning/CANVAS-TOOLS-AND-EFFECTS-PLAN.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,2
+docs/planning/COMMAND-REGISTRY-INVENTORY-2026-12-15.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,cdd02ebb109c,not recorded,1
+docs/planning/DESIGN_REFACTOR_PLAN.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,6e6c2f0a59c8,not recorded,3
+docs/planning/DOCS-PIPELINE-AND-AI-POLISH.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,b45c975199f2,not recorded,2
+docs/planning/DOCUMENTATION-AND-WORKFLOW-EVIDENCE.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,1
+docs/planning/EXTENSION_MARKETPLACE_PLAN.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,d42baa77db63,not recorded,4
+docs/planning/FIRECRAFT-1.0-CONSOLIDATION-AND-RELEASE-HANDOFF.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,2
+docs/planning/FIRECRAFT-1.0-END-TO-END-EXECUTION-AND-RELEASE-CLOSEOUT.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,4
+docs/planning/FIRECRAFT-PRODUCT-ROADMAP-AND-EXPANSION.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,3
+docs/planning/FIRECRAFT_DEV_PLANNING.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,445a10d0c60d,not recorded,0
+docs/planning/FIRECRAFT_IMPLIMENTATION.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,445a10d0c60d,not recorded,0
+docs/planning/FIRECRAFT_WIDGET_DESING_PASS.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,06c52620edc8,not recorded,0
+docs/planning/GOD-STRUCT-PARTITION-2026-12-15.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,cdd02ebb109c,not recorded,1
+docs/planning/IMAGE-PROCESSING-EXTENSION-PLAN-2026-12.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,c9bab8de37ba,not recorded,1
+docs/planning/IMPROVEMENTS.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,445a10d0c60d,not recorded,1
+docs/planning/PLAN.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,3
+docs/planning/PRIMARY-REPO-RESET-AND-CONSOLIDATION-PLAN.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,9eb0f61e6587,not recorded,3
+docs/planning/PRODUCTION_READINESS_FIT_AND_FINISH.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,cdd02ebb109c,not recorded,0
+docs/planning/PRODUCT_ROADMAP.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,ba1e87f61614,not recorded,8
+docs/planning/QUALITY-AND-WEBOS-ROADMAP-2026-11-27.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,2
+docs/planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,f25e603857e9,not recorded,2
+docs/planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,5db0550187f2,not recorded,2
+docs/planning/REMAINING-WORK-PLAN-2026-12-14.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,cdd02ebb109c,not recorded,2
+docs/planning/REPOSITORY_QUALITY_PROGRAM.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,cf6bc2bdbc81,not recorded,2
+docs/planning/ROADMAP.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,5
+docs/planning/TEXTURE_AND_BLEND_MODE_FIXES.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,4b4fafdcc61c,not recorded,0
+docs/planning/TWO-TREE-CAPABILITY-SCAN-2026-12-15.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,cdd02ebb109c,not recorded,1
+docs/planning/TWO-TREE-EDITOR-CONSOLIDATION-PLAN-2026-12.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,b45c975199f2,not recorded,8
+docs/planning/V0.4-ROADMAP-AND-AUDIT-PLAN.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,9ab5b250eaf0,not recorded,0
+docs/planning/WEBOS-HOST-INTEGRATION.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,445a10d0c60d,not recorded,1
+docs/planning/designcraft-future-scope.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,445a10d0c60d,not recorded,1
+docs/planning/generated/dom-parity.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,658f015a7e5e,not recorded,1
+docs/planning/generated/icon-resources-survey.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,1696f3a0828c,not recorded,0
+docs/planning/generated/parity.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/planning/generated/scorecard.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,658f015a7e5e,not recorded,0
+docs/planning/v1-quality-program/AT10-VISUAL-EVIDENCE.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,0f016b205fb6,not recorded,0
+docs/planning/v1-quality-program/MAINTAINABILITY-REPORT.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,11673de4139b,not recorded,0
+docs/planning/v1-quality-program/UI-FEATURE-AND-TASTE-CHECKLIST.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,7edced33d8a6,not recorded,1
+docs/planning/v1-quality-program/evidence/design-refinement-wave1/README.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,ebbe3ed0f2f0,not recorded,0
+docs/planning/v1-roadmap.md,active,plan; subordinate to decisions and task ledger,Plan owner / domain owner,not recorded,66d688d62965,not recorded,0
+docs/posts/PUBLIC_RELEASE_WIP.md,active,supporting reference,Domain owner (person not recorded),not recorded,de680a8e6b1c,not recorded,0
+docs/release/ARTIFACT-MATRIX.md,historical,release or report record,Release / report owner,not recorded,66d688d62965,not recorded,16
+docs/release/CERTIFICATION.md,historical,release or report record,Release / report owner,not recorded,66ce5e64acde,not recorded,5
+docs/release/EXECUTION-BOARD.md,historical,release or report record,Release / report owner,not recorded,183304f2ea65,not recorded,70
+docs/release/LINUX-COMPAT.md,historical,release or report record,Release / report owner,not recorded,66ce5e64acde,not recorded,9
+docs/release/PHASE-0-AUDIT.md,historical,release or report record,Release / report owner,not recorded,365c8bc4b793,not recorded,9
+docs/release/RECEIPT-0.2.5-DRYRUN-3.md,historical,release or report record,Release / report owner,not recorded,66d688d62965,not recorded,3
+docs/release/RECEIPT-0.2.5-DRYRUN-6.md,historical,release or report record,Release / report owner,not recorded,66ce5e64acde,not recorded,10
+docs/release/RELEASE-MANIFEST.md,historical,release or report record,Release / report owner,not recorded,658f015a7e5e,not recorded,2
+docs/release/V1-RC-TESTER-GUIDE.md,historical,release or report record,Release / report owner,not recorded,5a5a1b2c3bc7,not recorded,0
+docs/releases/v0.2.0.md,historical,release or report record,Release / report owner,not recorded,445a10d0c60d,not recorded,0
+docs/releases/v0.2.1.md,historical,release or report record,Release / report owner,not recorded,445a10d0c60d,not recorded,0
+docs/releases/v0.2.2.md,historical,release or report record,Release / report owner,not recorded,445a10d0c60d,not recorded,0
+docs/releases/v0.2.3.md,historical,release or report record,Release / report owner,not recorded,445a10d0c60d,not recorded,0
+docs/releases/v0.2.5-checklist.md,historical,release or report record,Release / report owner,not recorded,66d688d62965,not recorded,0
+docs/releases/v0.2.5.md,historical,release or report record,Release / report owner,not recorded,445a10d0c60d,not recorded,0
+docs/releases/v0.3.0.md,historical,release or report record,Release / report owner,not recorded,445a10d0c60d,not recorded,0
+docs/releases/v0.3.16.md,historical,release or report record,Release / report owner,not recorded,0abf24f45abf,not recorded,0
+docs/releases/v0.3.17.md,historical,release or report record,Release / report owner,not recorded,f969a4b90970,not recorded,0
+docs/releases/v0.3.18.md,historical,release or report record,Release / report owner,not recorded,fa7b85e78104,not recorded,0
+docs/releases/v0.3.19.md,historical,release or report record,Release / report owner,not recorded,b45c975199f2,not recorded,0
+docs/releases/v0.3.22.md,historical,release or report record,Release / report owner,not recorded,7edced33d8a6,not recorded,0
+docs/releases/v0.4.0.md,historical,release or report record,Release / report owner,not recorded,9ab5b250eaf0,not recorded,0
+docs/releases/v0.4.1.md,historical,release or report record,Release / report owner,not recorded,9ab5b250eaf0,not recorded,0
+docs/releases/v0.4.2.md,historical,release or report record,Release / report owner,not recorded,9ab5b250eaf0,not recorded,0
+docs/releases/v0.4.4.md,historical,release or report record,Release / report owner,not recorded,f25e603857e9,not recorded,1
+docs/releases/v0.4.5.md,historical,release or report record,Release / report owner,not recorded,d9dee62a7dc6,not recorded,2
+docs/releases/v1.0.0.md,historical,release or report record,Release / report owner,not recorded,5a5a1b2c3bc7,not recorded,0
+docs/reports/devlog.md,historical,release or report record,Release / report owner,not recorded,cdd02ebb109c,not recorded,0
+docs/reports/session-snapshot.md,historical,release or report record,Release / report owner,not recorded,de680a8e6b1c,not recorded,0
+docs/research/FIREWORKS-EXTENSION-OPPORTUNITIES.md,active,supporting reference,Domain owner (person not recorded),not recorded,52840eefa7a5,not recorded,2
+docs/research/Fireworks.md,active,supporting reference,Domain owner (person not recorded),not recorded,ca32ff10669b,not recorded,1
+docs/research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md,active,supporting reference,Domain owner (person not recorded),not recorded,d8fe4b74be2d,not recorded,3
+docs/research/SYSTEM_SKILL_AUDIT_2026-12-04.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,2
+docs/research/agent-skills-installation.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,1
+docs/research/android-feasibility.md,active,supporting reference,Domain owner (person not recorded),not recorded,2cfdeeee9c45,not recorded,3
+docs/research/bonbon-product-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,0
+docs/research/browser-automation-stack.md,active,supporting reference,Domain owner (person not recorded),not recorded,b434cf467f97,not recorded,0
+docs/research/ci-cd-patterns.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,2
+docs/research/creative-app-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,0
+docs/research/emberframe-bonbon-audit.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,4
+docs/research/emberframe-product-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,0
+docs/research/feature-extraction-matrix.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,3
+docs/research/fireworks-command-library-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,1
+docs/research/fireworks-cs6-behavior-audit.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,1
+docs/research/fireworks-extensions.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/research/fireworks-png-nodes.md,active,supporting reference,Domain owner (person not recorded),not recorded,99be9847a4ab,not recorded,4
+docs/research/fw-code-notes.md,active,supporting reference,Domain owner (person not recorded),not recorded,d7f209aa3217,not recorded,0
+docs/research/fw-ui-evidence.md,active,supporting reference,Domain owner (person not recorded),not recorded,702ad24680f3,not recorded,6
+docs/research/fwconsole-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,1
+docs/research/fwjs-errata-compatibility.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,0
+docs/research/fwlib-extension-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,0
+docs/research/fwrequirejs-extension-modules.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,0
+docs/research/github-actions-triage.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/research/graphics-software-reference-catalog.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/research/graphite-product-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,2
+docs/research/pattern-scan-triage.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,3
+docs/research/photocraft-vectorcraft-reference-audit-2026-11-30.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,0
+docs/research/quality-gap-analysis.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,3
+docs/research/reference-projects.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,3
+docs/research/taskbar-context-menus.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,0
+docs/research/tooling-reference-audit/AGENT-HANDOFF.md,active,supporting reference,Domain owner (person not recorded),not recorded,6f700fe7dafe,not recorded,2
+docs/research/tooling-reference-audit/CROSS-PROJECT-RECOMMENDATIONS.md,active,supporting reference,Domain owner (person not recorded),not recorded,6f700fe7dafe,not recorded,1
+docs/research/tooling-reference-audit/IMPLEMENTATION-PLAN.md,active,supporting reference,Domain owner (person not recorded),not recorded,6f700fe7dafe,not recorded,1
+docs/research/tooling-reference-audit/PROJECT-AUDITS.md,active,supporting reference,Domain owner (person not recorded),not recorded,6f700fe7dafe,not recorded,1
+docs/research/tooling-reference-audit/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,6f700fe7dafe,not recorded,1
+docs/research/two-tree-reference-project-audit-2026-12-07.md,active,supporting reference,Domain owner (person not recorded),not recorded,b45c975199f2,not recorded,7
+docs/research/uiwork-fireworks-extensions-benchmark.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,0
+docs/site/BRIEF.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,0
+docs/standards/APP-INTEGRATION-CONTRACT.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,11
+docs/standards/APP-INTEGRATION-SPEC-2026-12.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,9
+docs/standards/THIRD-PARTY-ENGINEERING-SKILL-NOTICE.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,1
+docs/tasks/DESIGN-REFACTOR-FOLLOWUPS.md,active,task authority,Task owner / repository maintainer,not recorded,f49c36d64b40,not recorded,2
+docs/tasks/REPOSITORY-QUALITY-TASKS.md,active,task authority,Task owner / repository maintainer,not recorded,9c64065be821,not recorded,6
+docs/tasks/T27-01-release-baseline.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-02-audit-release-tags-and-assets.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-03-audit-pr8-and-pr9.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-04-audit-dist-recipes-and-workflows.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-05-xtask-ci-baseline.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-06-dist-build-baselines.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-07-execution-board.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-08-atomic-child-tickets.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-09-mvp-scope-approval.md,active,task authority,Task owner / repository maintainer,not recorded,6b25c9464e01,not recorded,1
+docs/tasks/T27-10-doc-scope-reconciliation.md,active,task authority,Task owner / repository maintainer,not recorded,6b25c9464e01,not recorded,0
+docs/tasks/T27-11-reproduce-aegis-gate-failure.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-12-adjudicate-aegis-findings.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-13-fix-aegis-findings-and-rebaseline.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-14-github-ci-green.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-15-gitforge-ci-green.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-16-release-path-bridge-smoke.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-17-gh-release-asset-arguments.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-18-release-permissions-and-draft-transition.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-19-draft-release-test-tag.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-20-deb-glibc-floor-proof.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-21-deb-build-and-clean-install.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-22-deb-lifecycle-and-desktop-entry.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-23-draft-tool-ownership.md,active,task authority,Task owner / repository maintainer,not recorded,b573d997becd,not recorded,0
+docs/tasks/T27-24-pr8-remaining-findings.md,active,task authority,Task owner / repository maintainer,not recorded,b573d997becd,not recorded,0
+docs/tasks/T27-25-pr8-full-suite-and-smoke.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-26-appimage-build.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-27-appimage-inspect-and-launch.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-28-appimage-clean-host-smoke.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-29-flatpak-build.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-30-flatpak-sandbox-install.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-31-rpm-decision.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,2
+docs/tasks/T27-32-linux-aarch64-assessment.md,active,task authority,Task owner / repository maintainer,not recorded,f1a45bec47d1,not recorded,4
+docs/tasks/T27-33-second-distro-and-display-check.md,active,task authority,Task owner / repository maintainer,not recorded,183304f2ea65,not recorded,0
+docs/tasks/T27-34-linux-compatibility-table.md,active,task authority,Task owner / repository maintainer,not recorded,183304f2ea65,not recorded,0
+docs/tasks/T27-35-windows-build-script-audit.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,2
+docs/tasks/T27-36-windows-msvc-zip-build.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-37-windows-inno-installer-build.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-38-windows-vm-zip-smoke.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-39-windows-installer-lifecycle.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-40-windows-authenticode-signing.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-41-windows-arm64-assessment.md,active,task authority,Task owner / repository maintainer,not recorded,66d688d62965,not recorded,2
+docs/tasks/T27-42-macos-architectures.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,2
+docs/tasks/T27-43-macos-app-and-dmg.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-44-macos-native-tests.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-45-macos-sign-notarize-and-staple.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-46-android-gate-decision.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,2
+docs/tasks/T27-47-android-native-port.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,2
+docs/tasks/T27-48-web-bundle-build.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-49-bridge-smoke-on-release-bytes.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-50-deployment-reconciliation.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-51-cli-archive.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-52-source-archive.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-53-asset-naming-and-checksums.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-54-release-manifest.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-55-sbom-regenerate-and-validate.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,2
+docs/tasks/T27-56-build-provenance.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-57-workflow-hardening.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,6
+docs/tasks/T27-58-fail-closed-aggregator.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-59-board-ledger-hygiene.md,active,task authority,Task owner / repository maintainer,not recorded,7bcf28fd24af,not recorded,0
+docs/tasks/T27-60-release-certification-report.md,active,task authority,Task owner / repository maintainer,not recorded,66ce5e64acde,not recorded,0
+docs/tasks/T27-61-publication-authorization.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
+docs/tasks/T27-62-aegis-scan-runs-on-documentation-changes.md,active,task authority,Task owner / repository maintainer,not recorded,b573d997becd,not recorded,0
+docs/tasks/T27-cross-platform-release.md,active,task authority,Task owner / repository maintainer,not recorded,66d688d62965,not recorded,14
+docs/tasks/T28-01-missing-cs6-tools.md,active,task authority,Task owner / repository maintainer,not recorded,b45c975199f2,not recorded,0
+docs/tasks/T28-reachability-list.md,active,task authority,Task owner / repository maintainer,not recorded,cdd02ebb109c,not recorded,1
+docs/tasks/TWO-TREE-EDITOR-CONSOLIDATION-TASKS.md,active,task authority,Task owner / repository maintainer,not recorded,4a07c77d51d9,not recorded,10
+docs/testing/workflow-evidence-template.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,1
+docs/tutorials/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,b45c975199f2,not recorded,1
+docs/tutorials/drawing-and-editing.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/tutorials/getting-started.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/tutorials/keybindings.md,active,supporting reference,Domain owner (person not recorded),not recorded,6e1f754f825c,not recorded,3
+docs/tutorials/optimize-and-export.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,3
+docs/tutorials/pages-and-states.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
+docs/wiki/Architecture.md,active,supporting reference,Domain owner (person not recorded),not recorded,e39705e1c7d1,not recorded,2
+docs/wiki/Automation.md,active,supporting reference,Domain owner (person not recorded),not recorded,23fe963c236a,not recorded,3
+docs/wiki/Browser-and-WebOS.md,active,supporting reference,Domain owner (person not recorded),not recorded,e39705e1c7d1,not recorded,3
+docs/wiki/Contributing.md,active,supporting reference,Domain owner (person not recorded),not recorded,e39705e1c7d1,not recorded,2
+docs/wiki/Distribution-and-SDK.md,active,supporting reference,Domain owner (person not recorded),not recorded,6e1f754f825c,not recorded,3
+docs/wiki/Documents-and-Formats.md,active,supporting reference,Domain owner (person not recorded),not recorded,658f015a7e5e,not recorded,4
+docs/wiki/Editor-and-Layout.md,active,supporting reference,Domain owner (person not recorded),not recorded,e39705e1c7d1,not recorded,3
+docs/wiki/Getting-Started.md,active,supporting reference,Domain owner (person not recorded),not recorded,6e1f754f825c,not recorded,2
+docs/wiki/Home.md,active,supporting reference,Domain owner (person not recorded),not recorded,1958abfb2b62,not recorded,1
+docs/wiki/Parity-Roadmap.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,4
+docs/wiki/Project-Status.md,active,supporting reference,Domain owner (person not recorded),not recorded,6e1f754f825c,not recorded,6
+docs/wiki/Technical-References.md,active,supporting reference,Domain owner (person not recorded),not recorded,e39705e1c7d1,not recorded,2
+docs/wiki/Troubleshooting.md,active,supporting reference,Domain owner (person not recorded),not recorded,658f015a7e5e,not recorded,2
+docs/wiki/Tutorials.md,active,supporting reference,Domain owner (person not recorded),not recorded,5a5a1b2c3bc7,not recorded,1
+docs/wiki/_Footer.md,active,supporting reference,Domain owner (person not recorded),not recorded,658f015a7e5e,not recorded,0
+docs/wiki/_Sidebar.md,active,supporting reference,Domain owner (person not recorded),not recorded,e39705e1c7d1,not recorded,0
+docs/workflows/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,0aafe32e5a92,not recorded,3
+extensions/template/AGENTS.md,active,supporting reference,Domain owner (person not recorded),not recorded,e543f695b165,not recorded,0
+extensions/template/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,ee12ba4d42b8,not recorded,0
+fuzz/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,9f59206f3851,not recorded,0
+sdk/README.md,active,supporting reference,Domain owner (person not recorded),not recorded,db65f508f1c2,not recorded,0
+site/DESIGN.md,active,supporting reference,Domain owner (person not recorded),not recorded,262d583b1193,not recorded,1
+taste/firecraft-current/capture-receipt.md,active,supporting reference,Domain owner (person not recorded),not recorded,a74abf67a313,not recorded,0
