@@ -539,36 +539,7 @@ impl FireCraft {
         center: Vec2,
         radius: Vec2,
     ) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
-        let rx = radius.x.abs();
-        let ry = radius.y.abs();
-        let kx = rx * 0.552_284_8;
-        let ky = ry * 0.552_284_8;
-        (
-            vec![
-                center + Vec2::new(0.0, -ry),
-                center + Vec2::new(rx, 0.0),
-                center + Vec2::new(0.0, ry),
-                center + Vec2::new(-rx, 0.0),
-            ],
-            vec![
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(-kx, 0.0),
-                    outgoing: Vec2::new(kx, 0.0),
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(0.0, -ky),
-                    outgoing: Vec2::new(0.0, ky),
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(kx, 0.0),
-                    outgoing: Vec2::new(-kx, 0.0),
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(0.0, ky),
-                    outgoing: Vec2::new(0.0, -ky),
-                },
-            ],
-        )
+        Obj::ellipse_path_with_handles(center, radius)
     }
 
     pub(super) fn rect_to_path_with_handles(
@@ -576,64 +547,7 @@ impl FireCraft {
         max: Vec2,
         corner_radius: f32,
     ) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
-        let lo = min.min(max);
-        let hi = min.max(max);
-        let radius = corner_radius
-            .min((hi.x - lo.x) * 0.5)
-            .min((hi.y - lo.y) * 0.5);
-        if radius <= 0.5 {
-            return (
-                vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
-                vec![crate::doc::PathHandles::default(); 4],
-            );
-        }
-        let k = 0.552_284_8 * radius;
-        (
-            vec![
-                Vec2::new(lo.x + radius, lo.y),
-                Vec2::new(hi.x - radius, lo.y),
-                Vec2::new(hi.x, lo.y + radius),
-                Vec2::new(hi.x, hi.y - radius),
-                Vec2::new(hi.x - radius, hi.y),
-                Vec2::new(lo.x + radius, hi.y),
-                Vec2::new(lo.x, hi.y - radius),
-                Vec2::new(lo.x, lo.y + radius),
-            ],
-            vec![
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(-k, 0.0),
-                    outgoing: Vec2::ZERO,
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::ZERO,
-                    outgoing: Vec2::new(k, 0.0),
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(0.0, -k),
-                    outgoing: Vec2::ZERO,
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::ZERO,
-                    outgoing: Vec2::new(0.0, k),
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(k, 0.0),
-                    outgoing: Vec2::ZERO,
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::ZERO,
-                    outgoing: Vec2::new(-k, 0.0),
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::new(0.0, k),
-                    outgoing: Vec2::ZERO,
-                },
-                crate::doc::PathHandles {
-                    incoming: Vec2::ZERO,
-                    outgoing: Vec2::new(0.0, -k),
-                },
-            ],
-        )
+        Obj::rounded_rect_path_with_handles(min, max, corner_radius)
     }
 
     pub(super) fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
@@ -3186,96 +3100,13 @@ fn shape_to_closed_cubic_path(kind: &Shape) -> Option<(Vec<Vec2>, Vec<PathHandle
             max,
             corner_radius,
             ..
-        } => {
-            let lo = min.min(*max);
-            let hi = min.max(*max);
-            let cr = (*corner_radius)
-                .min((hi.x - lo.x) * 0.5)
-                .min((hi.y - lo.y) * 0.5);
-            if cr > 0.5 {
-                let k = 0.552_284_8 * cr;
-                let pts = vec![
-                    Vec2::new(lo.x + cr, lo.y),
-                    Vec2::new(hi.x - cr, lo.y),
-                    Vec2::new(hi.x, lo.y + cr),
-                    Vec2::new(hi.x, hi.y - cr),
-                    Vec2::new(hi.x - cr, hi.y),
-                    Vec2::new(lo.x + cr, hi.y),
-                    Vec2::new(lo.x, hi.y - cr),
-                    Vec2::new(lo.x, lo.y + cr),
-                ];
-                let hdls = vec![
-                    PathHandles {
-                        incoming: Vec2::new(-k, 0.0),
-                        outgoing: Vec2::ZERO,
-                    },
-                    PathHandles {
-                        incoming: Vec2::ZERO,
-                        outgoing: Vec2::new(k, 0.0),
-                    },
-                    PathHandles {
-                        incoming: Vec2::new(0.0, -k),
-                        outgoing: Vec2::ZERO,
-                    },
-                    PathHandles {
-                        incoming: Vec2::ZERO,
-                        outgoing: Vec2::new(0.0, k),
-                    },
-                    PathHandles {
-                        incoming: Vec2::new(k, 0.0),
-                        outgoing: Vec2::ZERO,
-                    },
-                    PathHandles {
-                        incoming: Vec2::ZERO,
-                        outgoing: Vec2::new(-k, 0.0),
-                    },
-                    PathHandles {
-                        incoming: Vec2::new(0.0, k),
-                        outgoing: Vec2::ZERO,
-                    },
-                    PathHandles {
-                        incoming: Vec2::ZERO,
-                        outgoing: Vec2::new(0.0, -k),
-                    },
-                ];
-                Some((pts, hdls))
-            } else {
-                Some((
-                    vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
-                    vec![PathHandles::default(); 4],
-                ))
-            }
-        }
+        } => Some(Obj::rounded_rect_path_with_handles(
+            *min,
+            *max,
+            *corner_radius,
+        )),
         Shape::Ellipse { center, radius, .. } => {
-            let rx = radius.x.abs();
-            let ry = radius.y.abs();
-            let kx = rx * 0.552_284_8;
-            let ky = ry * 0.552_284_8;
-            let pts = vec![
-                *center + Vec2::new(0.0, -ry),
-                *center + Vec2::new(rx, 0.0),
-                *center + Vec2::new(0.0, ry),
-                *center + Vec2::new(-rx, 0.0),
-            ];
-            let hdls = vec![
-                PathHandles {
-                    incoming: Vec2::new(-kx, 0.0),
-                    outgoing: Vec2::new(kx, 0.0),
-                },
-                PathHandles {
-                    incoming: Vec2::new(0.0, -ky),
-                    outgoing: Vec2::new(0.0, ky),
-                },
-                PathHandles {
-                    incoming: Vec2::new(kx, 0.0),
-                    outgoing: Vec2::new(-kx, 0.0),
-                },
-                PathHandles {
-                    incoming: Vec2::new(0.0, ky),
-                    outgoing: Vec2::new(0.0, -ky),
-                },
-            ];
-            Some((pts, hdls))
+            Some(Obj::ellipse_path_with_handles(*center, *radius))
         }
         Shape::Polygon {
             center,
