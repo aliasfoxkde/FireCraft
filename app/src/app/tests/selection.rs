@@ -126,6 +126,38 @@ fn resizing_a_multi_layer_selection_scales_every_object_as_one_region() {
 }
 
 #[test]
+fn aggregate_resize_preserves_sub_pixel_selection_dimensions() {
+    let mut app = FireCraft::new(None);
+    let rect = |min: Vec2, max: Vec2| {
+        Obj::new(
+            Shape::Rect {
+                min,
+                max,
+                corner_radius: 0.0,
+                filled: true,
+            },
+            Some(Color32::from_rgb(40, 120, 220)),
+            None,
+        )
+    };
+    app.push_object(rect(Vec2::ZERO, Vec2::splat(0.1)));
+    app.push_object(rect(Vec2::new(0.6, 0.0), Vec2::new(0.7, 0.1)));
+    app.select_all();
+
+    let (lo, hi) = app.selected_bounds().expect("sub-pixel selection bounds");
+    assert!((hi.x - lo.x) < 1.0);
+    assert!((hi.y - lo.y) < 1.0);
+    app.set_selected_bounds(lo, lo + (hi - lo) * 2.0);
+
+    let first = app.doc().page().layers[0].objects[0].bounds().unwrap();
+    let second = app.doc().page().layers[0].objects[1].bounds().unwrap();
+    assert!((first.1.x - first.0.x - 0.2).abs() < 1.0e-5);
+    assert!((first.1.y - first.0.y - 0.2).abs() < 1.0e-5);
+    assert!((second.0.x - 1.2).abs() < 1.0e-5);
+    assert!((second.1.x - 1.4).abs() < 1.0e-5);
+}
+
+#[test]
 fn uniform_multi_selection_resize_preserves_polygon_parameters_and_radius() {
     let mut app = FireCraft::new(None);
     let polygon = Obj::new(
