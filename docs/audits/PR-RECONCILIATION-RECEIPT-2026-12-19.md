@@ -8,7 +8,7 @@ approval or a claim that the listed work is complete.
 
 | PR | Head SHA | Base | State at review |
 |---|---|---|---|
-| [#280 — design/UI convergence](https://github.com/aliasfoxkde/FireCraft/pull/280) | `99ea4f7c29ee8863b0a1089b36e43eb6e31b3c57` | `main` | Focused tools-rail label fix pushed after a coverage failure; new CI run queued. Earlier head `07bdc2d6` passed formatting, WASM, desktop build, marketing validation and web build, but coverage failed. |
+| [#280 — design/UI convergence](https://github.com/aliasfoxkde/FireCraft/pull/280) | `99ea4f7c29ee8863b0a1089b36e43eb6e31b3c57` | `main` | The focused tools-rail label fix is covered by a passing Rust coverage job. Six checks remain in progress: macOS, Windows, Analyze Rust, desktop/web Docker builds, and the full gate. |
 | [#284 — reference-informed roadmap](https://github.com/aliasfoxkde/FireCraft/pull/284) | `6efe5c89` | `fix/panel-ux-improvements` | Docs-only checks passed after refreshing the generated icon survey. |
 | [#285 — extension metadata foundation](https://github.com/aliasfoxkde/FireCraft/pull/285) | `7bc5cd0e` | `fix/panel-ux-improvements` | Open; CodeRabbit skipped; CI workflows do not run for this base branch. |
 | [#286 — canonical model migration order](https://github.com/aliasfoxkde/FireCraft/pull/286) | `05c3db25` | `fix/panel-ux-improvements` | Open; CodeRabbit skipped; CI workflows do not run for this base branch. |
@@ -18,7 +18,8 @@ approval or a claim that the listed work is complete.
 - **#280, prior head `07bdc2d6`:** coverage reported
   `panels::tools::tests::narrow_category_labels_fit_the_collapsed_tools_rail`
   failing because the `VIEW` label measured 25.8125 px in a 24 px text area.
-  The `VIEW` narrow label is now `NAV`; the next CI run must confirm the fix.
+  The `VIEW` narrow label is now `NAV`; coverage passed on `99ea4f7c`, confirming
+  this regression test passes on the corrected head.
 - **#279:** Rust coverage reported four failing app interaction tests
   (mobile version switcher, menu-bar actions, shortcut editor, inline text
   editing); formatting failed on `xtask/src/aegis.rs`. macOS also failed; its
