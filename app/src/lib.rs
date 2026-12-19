@@ -817,6 +817,10 @@ pub(crate) fn open_browser_file_picker(mode: app::FileMode) -> Result<(), String
             }
         });
         reader.set_onload(Some(on_load.unchecked_ref()));
+        let on_error = Closure::once_into_js(move |_event: web_sys::Event| {
+            queue_browser_file_cancelled(mode);
+        });
+        reader.set_onerror(Some(on_error.unchecked_ref()));
         if reader.read_as_array_buffer(&file).is_err() {
             callback_input.remove();
             queue_browser_file_cancelled(mode);
