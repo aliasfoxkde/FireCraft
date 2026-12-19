@@ -2141,22 +2141,8 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             {
                 g.collapsed = !g.collapsed;
             }
-            // Floating widgets move via the egui Area's own drag; the ghost/tear-off flow is
-            // reserved for docked widgets. Only start a group drag when the press landed
-            // OUTSIDE the tab strip (chevron→controls zone); presses inside that zone belong
-            // to individual tab drags.
-            if !is_floating && header_resp.drag_started() {
-                let press_in_tab_zone = ui.input(|i| {
-                    i.pointer.press_origin().is_some_and(|origin| {
-                        origin.x > header_rect.left() + 18.0
-                            && origin.x < header_rect.right() - 40.0
-                            && header_rect.y_range().contains(origin.y)
-                    })
-                });
-                if !press_in_tab_zone {
-                    app.dragging_group = Some(group.id);
-                }
-            }
+            // Floating widgets move via the egui Area's own drag; docked widgets
+            // use the ghost/tear-off flow from their non-tab header surface.
             if header_resp.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             }
@@ -2358,6 +2344,43 @@ pub fn panel_group_widget(ui: &mut Ui, app: &mut FireCraft, group_idx: usize, is
             let mut close_tab_id: Option<PanelId> = None;
             let mut popout_tab_id: Option<PanelId> = None;
             let mut add_panel_id: Option<PanelId> = None;
+            // Use the actual rendered tab rectangles, not the whole reserved tab strip.
+            // Empty header space remains draggable, while chevron, tabs, overflow and
+            // right-side controls keep their own click/drag behavior.
+            if !is_floating && header_resp.drag_started() {
+                let press_in_header_control = ui.input(|i| {
+                    i.pointer.press_origin().is_some_and(|origin| {
+                        if !header_rect.y_range().contains(origin.y) {
+                            return false;
+                        }
+                        let in_chevron = origin.x <= chev_r.right();
+                        let in_right_controls = origin.x >= header_rect.right() - ctrl_w;
+                        let in_tab = shown.iter().enumerate().any(|(slot, _)| {
+                            let tab_rect = Rect::from_min_size(
+                                pos2(
+                                    chev_r.right() + slot as f32 * tab_w,
+                                    header_rect.top() + 2.0,
+                                ),
+                                Vec2::new(tab_w - 1.0, header_h - 2.0),
+                            );
+                            tab_rect.contains(origin)
+                        });
+                        let in_overflow = needs_overflow
+                            && Rect::from_min_size(
+                                pos2(
+                                    chev_r.right() + shown.len() as f32 * tab_w,
+                                    header_rect.top() + 2.0,
+                                ),
+                                Vec2::new(overflow_w, header_h - 2.0),
+                            )
+                            .contains(origin);
+                        in_chevron || in_right_controls || in_tab || in_overflow
+                    })
+                });
+                if !press_in_header_control {
+                    app.dragging_group = Some(group.id);
+                }
+            }
             for (slot, &ti) in shown.iter().enumerate() {
                 let tab_id = group.tabs[ti];
                 let tab_r = Rect::from_min_size(
