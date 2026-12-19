@@ -556,6 +556,7 @@ pub fn set(version: &str) -> Result<(), String> {
 pub fn verify() -> Result<(), String> {
     let root = workspace_root();
     let members = members(&root)?;
+    let standalone = standalone_members(&root)?;
     let workspace = workspace_version(&root)?;
     let mut drifts: Vec<String> = Vec::new();
     let local_map: BTreeMap<String, PathBuf> = members
@@ -625,6 +626,10 @@ pub fn verify() -> Result<(), String> {
     // is a lock that does not describe itself.
     let lock_text = read(&root.join("Cargo.lock"))?;
     drifts.extend(lock_reference_drifts(&lock_text));
+
+    for member in &standalone {
+        verify_standalone_stamps(member, &local, &local_map, &workspace, &mut drifts)?;
+    }
 
     if !drifts.is_empty() {
         return Err(format!(
