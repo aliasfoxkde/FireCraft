@@ -82,3 +82,22 @@ are still outstanding.
   (their tooltip was the label). Since 2026-12-15 they declare `Role::Button` with
   the tooltip as the accessible name, so CHROME-TOOL-PALETTE-SPACING is asserted
   through the tree in `app/src/harness_tests/at10.rs`.
+
+## Receipt integrity gate
+
+Run `python3 scripts/validate_feature_receipts.py` to validate the inventory and
+all per-feature receipts. The gate requires exactly 99 unique inventory rows,
+one tracked receipt per row, matching source references and statuses, valid
+commit identifiers, complete score fields, and no orphan receipt files. Its
+regression tests run with `python3 scripts/test_validate_feature_receipts.py`.
+
+A receipt may remain `UNVERIFIED_NEEDS_AUDIT`, `IN_PROGRESS`, or `BLOCKED`
+without evidence being complete and must state why it is not a `PASS`. A `PASS`
+is rejected unless all six scores have reviewed values, its invalidation reason
+is empty, and it includes tracked functional test output and a valid PNG
+screenshot under this directory's `evidence/` folder. Each artifact records its
+SHA-256, command, environment, and source commit; artifacts are limited to
+50 MiB each. Both artifacts must match the receipt's source commit; the `app/`
+tree must not have changed since that build. This gate checks evidence integrity
+and build matching, not whether the reviewer judged the feature correctly. The
+current inventory remains 99/99 unverified.
