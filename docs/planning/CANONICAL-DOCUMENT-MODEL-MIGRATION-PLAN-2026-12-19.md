@@ -24,7 +24,7 @@ is removed only after the app no longer imports or mutates it.
   cells, symbol/style registries, tile bank, and editing selection state.
 - `crates/engine::Session` is already the canonical command/history/journal
   owner but is not the production app session.
-- The app model contains workspace concerns (name/path, zoom/pan, active page,
+- The app model contains workspace concerns (name/path, zoom and viewport scroll,
   dirty status, export UI defaults) that must be classified rather than
   copied wholesale into the persistent domain model.
 
@@ -91,7 +91,7 @@ are pinned to baseline `0fd4831d`.
 
 | App family and source | App → core (`to_core_document` / `insert_core_object`) | Core → app (`from_core_document` / `convert_*`) | Status and required follow-up |
 |---|---|---|---|
-| `Document` — `app/src/doc/mod.rs::Document` | Width, height, DPI, pages, symbols are used. `name` is not written to `DocumentInfo`; styles, optimize, URLs, unknown JSON fields, zoom, pan, dirty, active page, and file path are not mapped. | Name and file path come from the caller's path; dimensions, DPI, pages, and symbols are populated. Styles, export defaults, URLs, unknown/native data, and selection are omitted; active page is reset. | **Partial/lossy.** Split persistent values from workspace state and map every remaining persistent field (**CM-02/03/04**). |
+| `Document` — `app/src/doc/mod.rs::Document` | Width, height, DPI, pages, symbols are used. `name` is not written to `DocumentInfo`; styles, optimize, URLs, unknown JSON fields, zoom, viewport scroll offset, dirty, active page, and file path are not mapped. | Name and file path come from the caller's path; dimensions, DPI, pages, and symbols are populated. Styles, export defaults, URLs, unknown/native data, and selection are omitted; active page is reset. | **Partial/lossy.** Split persistent values from workspace state and map every remaining persistent field (**CM-02/03/04**). |
 | `Page` — `app/src/doc/mod.rs::Page` | Name, dimensions, background color, guides, state count and delays are written. `transparent_bg`, authored state names, and selected state are not written as such. | Name, dimensions, color, guides, and frame delays are read. Transparency is not represented; state names are regenerated and current state resets to zero. | **Partial/lossy.** Add explicit alpha/background representation and preserve authored state metadata; classify active state as workspace or persisted state (**CM-02/03**). |
 | `Layer` — `app/src/doc/mod.rs::Layer` | Name, web-layer flag, per-state visible/locked values and objects are written. App opacity, blend mode, parent hierarchy are omitted; several core native layer flags are hard-coded. | Name, URL/web status, cell visibility/lock and objects are read. Core opacity/blend are not represented; native hierarchy and special/shared-layer flags are omitted. | **Partial/lossy.** Represent supported layer properties and preserve unsupported native values (**CM-02/03**). |
 | `Obj` common fields — `app/src/doc/mod.rs::Obj` | Name, visibility, lock, opacity, and blend are assigned for mapped object variants. Effects, smart-shape parameters, style references, advanced paint/stroke fields, nine-slice and path holes are not assigned. | Name, visibility, lock, opacity, and blend are restored for path/text/group/image. Effects and other advanced app properties are not reconstructed. | **Partial/lossy.** Preserve typed metadata and report unsupported mappings rather than replacing values (**CM-02/03**). |
@@ -141,7 +141,7 @@ claim that the shared model already represents the data.
 
 | Type | App fields / variants | Required owner or representation |
 |---|---|---|
-| `Document` | `name`, `width`, `height`, `dpi`, `pages`, `current_page`, `zoom`, `pan`, `dirty`, `symbols`, `styles`, `optimize`, `urls`, `file_path`, `unknown_fields` | Canvas/page content, symbols, styles, export defaults, URLs, and unknown data need document or persistence representation. File name/path, active page, zoom/pan, dirty/revision belong to session/workspace state, not duplicated document content. |
+| `Document` | `name`, `width`, `height`, `dpi`, `pages`, `current_page`, `zoom`, viewport scroll offset, `dirty`, `symbols`, `styles`, `optimize`, `urls`, `file_path`, `unknown_fields` | Canvas/page content, symbols, styles, export defaults, URLs, and unknown data need document or persistence representation. File name/path, active page, zoom and viewport scroll offset, dirty/revision belong to session/workspace state, not duplicated document content. |
 | `Page` | `name`, `width`, `height`, `bg_color`, `transparent_bg`, `layers`, `states`, `current_state`, `guides_h`, `guides_v` | Page values and authored states/guides are document data; selected page/state is workspace state unless required as file metadata. |
 | `Layer` | `name`, `visible`, `locked`, `opacity`, `blend_mode`, `is_web_layer`, `objects`, `parent` | All except nested object values need explicit neutral layer fields; preserve hierarchy and state-specific content. |
 | `AnimationState` | `name`, `delay_cs`, `layers` | Preserve names, frame delays, order, and per-frame layer content. |

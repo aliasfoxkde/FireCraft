@@ -37,8 +37,8 @@ integration work can depend on one authoritative state model.
 1. `crates/doc::Document` is the sole persistent document authority. The app
    must not keep a second mutable `app::doc::Document` synchronized with it.
 2. Persistent domain data uses neutral `color` and `geom` types and stable
-   `ObjectId` identity. Egui values, viewport zoom/pan, selection chrome,
-   active panel state, file-dialog state and other view/session preferences
+   `ObjectId` identity. Egui values, viewport zoom and scroll offset, selection
+   chrome, active panel state, file-dialog state and other view/session preferences
    stay in app workspace/view state unless the format or product requirements
    explicitly make them document data.
 3. Before switching production ownership, complete a field/variant parity
