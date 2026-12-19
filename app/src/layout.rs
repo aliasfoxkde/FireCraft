@@ -86,6 +86,12 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         ctx.request_repaint();
     }
 
+    if app.component_catalog_mode {
+        crate::component_catalog::show(ui, app);
+        screenshot(ui, app);
+        return;
+    }
+
     dialogs::startup_splash(ui, app);
 
     // Intercept the OS close button before eframe tears the window down. CancelClose is issued

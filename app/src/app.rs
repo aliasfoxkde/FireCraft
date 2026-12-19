@@ -973,6 +973,8 @@ pub struct FireCraft {
     pub ai_context_scope: AiContextScope,
     pub ai_include_context: bool,
     pub show_welcome: bool,
+    /// Opens the native, read-only shared-component catalog for design review.
+    pub component_catalog_mode: bool,
     pub dont_show_welcome_again: bool,
     /// OpenColorIO color management state.
     pub ocio: crate::ocio::OcioState,
@@ -1300,6 +1302,7 @@ impl FireCraft {
             ai_context_scope: AiContextScope::Selection,
             ai_include_context: true,
             show_welcome: false,
+            component_catalog_mode: false,
             dont_show_welcome_again: false,
             ocio: crate::ocio::OcioState::new(),
             show_color_management_dialog: false,

@@ -7,6 +7,7 @@ mod app;
 mod canvas;
 mod colors;
 mod commands;
+mod component_catalog;
 mod constants;
 mod cursor;
 mod demo;
@@ -243,6 +244,16 @@ pub fn run_native() {
                     fc.set_tool(crate::app::Tool::Subselect);
                     fc.select_single(Some(2));
                     fc.selected_path_nodes = vec![1];
+                }
+                Some("component-catalog" | "component-catalog-dark") => {
+                    fc.show_welcome = false;
+                    fc.component_catalog_mode = true;
+                    fc.set_theme(crate::theme::ThemeMode::Dark);
+                }
+                Some("component-catalog-light") => {
+                    fc.show_welcome = false;
+                    fc.component_catalog_mode = true;
+                    fc.set_theme(crate::theme::ThemeMode::Light);
                 }
                 Some("polygon-resize") => {
                     fc.show_welcome = false;

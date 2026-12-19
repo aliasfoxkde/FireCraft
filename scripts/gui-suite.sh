@@ -25,6 +25,8 @@ shot state-menu --demo --state menu
 shot state-flyout --demo --state flyout
 shot state-find-replace --demo --state find-replace
 shot state-transform --state transform
+shot component-catalog-dark --state component-catalog-dark
+shot component-catalog-light --state component-catalog-light
 shot about --demo --about
 
 echo "suite complete: $out_dir"
