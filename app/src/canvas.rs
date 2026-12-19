@@ -320,6 +320,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             app.on_pointer_up(pos, shift);
         }
     }
+    let mut cursor_overlay = None;
     if over_canvas {
         // Match render_viewport: always map pointer coordinates inside
         // `content_rect` (inset by the 22px rulers when shown), not outer `rect`,
@@ -373,8 +374,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         app.cursor_doc_pos = Some(doc_pos);
         ui.ctx().set_cursor_image(None);
 
-        let mut cursor_overlay = None;
-    let hand_mode_active =
+        let hand_mode_active =
             app.tool == Tool::Hand || middle_down || space_down || app.alt_hand_pan;
         if hand_mode_active {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
