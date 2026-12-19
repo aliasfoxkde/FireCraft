@@ -14,22 +14,46 @@ This is the working baseline for the isolated branch `consolidation/production-r
 
 ## Executive status
 
-This repository is not yet in a verifiable production-release state. The open work contains valuable product, design, research, and architecture changes, but multiple branches have diverged or are stacked on different historical snapshots. Several current CI runs fail, the UI convergence PR has a large unresolved review queue, architecture migration is still incomplete, and the 99-feature quality inventory has not been audited to completion.
+This repository is not yet in a verifiable production-release state. The consolidation branch now integrates the main UI convergence, unique nightly governance/skills changes, and dock-parity documentation as two-parent merges that preserve each source history. It also includes metadata-only extension foundations, independent research plans, selective marketing-site test improvements, and targeted fixes from the UI review queue. The 99-feature quality inventory and canonical document/session/command migration remain incomplete, and exact-head CI has not yet been run on this final integration head.
 
-The correct strategy is a controlled, evidence-led integration. First preserve all work, then establish a canonical integration base, selectively integrate independent commits, repair CI and correctness failures, complete the document/session/command migration without data loss, and only then run release acceptance.
+The correct strategy remains evidence-led: retain the untouched source branches, integrate unique changes without reverting newer work, complete the remaining architecture and quality gates, and certify one immutable candidate SHA before release.
 
 
-### Consolidation branch changes made after the baseline snapshot
+### Consolidation branch changes since the baseline
 
-The integration branch now also contains a narrow, independently reviewed infrastructure slice copied from the UI branch's tested Docker configuration:
+The branch has now integrated the following source histories and selected work:
 
-- `.github/workflows/docker.yml` — full-SHA GitHub Action pins and stable `sha-` metadata tags.
-- `Dockerfile.desktop` — copies the root workspace's `web/` and `assets/` inputs into the build stage, fixing the missing `/build/web/Cargo.toml` workspace member observed in #282.
-- `Dockerfile.web` — copies `assets/` and installs the lock-matched `wasm-bindgen-cli` version from Cargo sources before invoking Trunk, avoiding the independent GitHub release-asset download path.
+- **PR #280 — UI/editor convergence:** full branch merged as a two-parent merge commit. Application, UI, panel and site changes are included. Source-review fixes are listed below; the original PR's unresolved review threads are not automatically marked resolved.
+- **PR #279 — nightly skills/CI:** 39 unique files and the skills index merged as a two-parent merge. This includes AStack QA, documentation, security, release and GitHub governance skills; repository policy files; the integrations registry; and Pages workflow. The conflicting older Docker, AT-10, Aegis and baseline snapshots were intentionally not overlaid.
+- **PR #281 — dock parity:** its one-file CS6 parity update merged as a two-parent documentation merge after checking the claims against current UI source.
+- **PR #285 — extension metadata:** manifest validator crate, authoring template, plan and root lock entry integrated selectively. This does not enable execution or provide a functioning marketplace/runtime.
+- **PR #282 — marketing site:** the current integrated page/stylesheet/application is newer and more complete than the PR's older site snapshot. Its useful release-loader/catalogue test coverage was ported and adapted to the current page metadata. The old site HTML/CSS and obsolete GitHub Pages app URL were deliberately not overlaid. Docker fixes and immutable action pins from #280 address the CI configuration class of failures but require current-head CI.
+- **PR #284 and independent branches:** the reference-informed roadmap, source audit, advanced SVG automation plan and image-processing extension plan are preserved in the consolidated docs. Stale copies of task/index files were not allowed to overwrite the reconciled versions.
+- **ADR-0137:** the migration decision, detailed loss-aware canonical model plan and updated atomic CT ledger are included. Architecture approval remains distinct from implementation completion.
 
-These exact source files are present on `fix/panel-ux-improvements` at the time of audit. The UI PR's observed Docker workflow completed successfully on its then-current head. That is supporting evidence for the source configuration, not a substitute for rerunning Docker on the consolidation branch after the port. The branch's latest CI result must be checked before merging.
+The exact source histories for #280, #279 and #281 are retained as merge parents. No contributing branch or release ref was rewritten or deleted.
 
-The branch also preserves ADR-0137, the canonical document migration plan and updated CT task ledger, plus the advanced SVG and image-processing plans. The main task index was reconciled to state that architecture decisions are approved while implementation remains open, and to remove the stale numbered open-issues list after a live repository issue search returned no open issues.
+### Targeted source fixes made on the integration branch
+
+The following high-impact UI review findings were addressed in source, with regression coverage where possible:
+
+- selection transitions now call the full selection-clear helper instead of clearing only the primary selected object;
+- Shift-resizing a degenerate (zero-width or zero-height) selection no longer substitutes EPSILON and produces extreme aspect-ratio expansion;
+- multi-object scale uses aggregate selection bounds and has a regression test;
+- canvas rendering caches selection cardinality once per page rather than recomputing it per object; miniature inner-effect rendering skips invalid sub-pixel clamp ranges;
+- the Aegis `git check-ignore --stdin` helper drains stdout concurrently while writing stdin to avoid pipe deadlock;
+- taste-canvas screenshot filenames are generated independently of untrusted item IDs;
+- browser and native file-picker cancellation/error paths reset pending reference-image intent;
+- release stamping and verification now include standalone `app/` and `fuzz/` manifests and lockfiles; `fuzz/Cargo.lock` was brought into alignment with the current root local-crate version while preserving the fuzz driver at `0.0.0`;
+- marketing release-loader and extension catalogue tests from #282 were adapted to the current site.
+
+These source edits have not yet been compiled or run in a native/WASM test environment in this session. They must pass CI on the exact integration head before merge.
+
+### Current integration checks
+
+The earlier #279 nightly AT-10 failures belong to an older test snapshot. The integrated UI branch contains corrected/current tests for canvas rotation shortcuts, the mobile version switcher, shortcut-reference semantics and inline text-editor focus; that source branch previously reported 637 passed, 0 failed, 1 ignored in coverage, plus passing CLI, hygiene and MCP suites. This is useful prior evidence, not evidence for the combined integration head.
+
+The current draft PR does not yet have required CI checks attached to its final integration SHA. The consolidation must be moved to a non-draft review state (or equivalent CI trigger) and all required workflows run against one exact head before any merge decision.
 
 ## Branch and pull-request inventory
 
@@ -130,9 +154,9 @@ These are release gates, not optional feature requests.
 ## Safe integration sequence
 
 1. **Preserve and baseline.** Record every branch/PR head SHA, base SHA, owner, worktree/dirty state, and exact unique commits. Keep all current branches and protected refs. Recheck the remote state before each mutation.
-2. **Establish the UI integration base.** Review #280 at the exact candidate SHA, independently verify the outstanding high-risk comments, fix regression tests, and rerun all checks. Avoid mixing research plans, marketing changes, or extension runtime scope into this large code PR.
-3. **Reconcile the nightly branch.** Compare unique files/commits against the UI base. Port workflow, AStack skill, audit, and `xtask` improvements in small commits; fix the four failing tests first. Do not blanket-merge the divergent nightly branch.
-4. **Integrate documentation and site work.** Bring #281 parity wording into alignment with actual merged behavior. Repair #282 formatting and both Docker build contexts before moving its site changes into the candidate.
+2. **UI integration base — integrated, fixes in progress.** #280 is a two-parent merge in this branch; high-impact findings listed above were repaired. Reconcile remaining review comments and run native/WASM/full CI on the combined tree.
+3. **Nightly skills/governance — selectively integrated.** The 39 unique files are merged; the older failing AT-10 snapshot and conflicting code/baseline files were intentionally not overlaid. Keep nightly's branch and PR intact until the consolidated PR reaches main.
+4. **Parity/site — selectively integrated.** #281 parity docs are merged. The #282 site code/tests were audited; its older layout/stylesheet are superseded by current sources, while release tests were ported. Docker/workflow fixes are included but require current-head Docker CI.
 5. **Port architecture and extension work.** Preserve ADR-0137 and its migration inventory. Bring the extension manifest/schema/template as a metadata-only foundation only after the base branch and cargo graph are reconciled; keep executable extensions disabled until the canonical session/registry and capability enforcement are in production.
 6. **Port independent research plans.** Preserve the advanced SVG and image-processing plans as planning documents, reconcile them with the product roadmap, and avoid implying that planned features are implemented.
 7. **Complete the production foundations.** Close document parity, command/session migration, format parity, 99 feature receipts, accessibility, test coverage, security/provenance, platform and recovery acceptance, plus the outstanding user-visible editing defects.
