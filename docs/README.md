@@ -14,6 +14,8 @@
 - [tasks/REPOSITORY-QUALITY-TASKS.md](tasks/REPOSITORY-QUALITY-TASKS.md) — Atomic quality tasks, status and verification requirements.
 - [tasks/DESIGN-REFACTOR-FOLLOWUPS.md](tasks/DESIGN-REFACTOR-FOLLOWUPS.md) — User-requested editor and optional extension follow-ups.
 - [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — Current manager state, security/capability contract and phased work for bundled and remote extensions.
+- [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — Reference-only audit of twelve editor and extension projects, including Tracedraw.
+- [../extensions/template/](../extensions/template/) — Agent-facing metadata template; executable extension authoring remains gated on the stable SDK.
 - [research/FIREWORKS-EXTENSION-OPPORTUNITIES.md](research/FIREWORKS-EXTENSION-OPPORTUNITIES.md) — Historical extension catalog and community request research.
 - [../DESIGN.md](../DESIGN.md) — Current application design-system rules and source-backed tokens.
 

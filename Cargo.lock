@@ -1494,6 +1494,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "extensions"
+version = "0.4.5"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "event-listener"
 version = "5.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
