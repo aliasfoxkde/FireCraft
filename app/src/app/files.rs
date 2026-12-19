@@ -217,7 +217,7 @@ impl FireCraft {
                     .push(crate::session::DocumentSession::new(id, doc));
                 self.active_session = self.sessions.len() - 1;
                 self.touch_document_tab(self.active_session);
-                self.selected = None;
+                self.clear_selection();
                 self.selected_layer = 0;
                 self.textures.clear();
                 let pb = path.to_path_buf();
@@ -285,7 +285,10 @@ impl FireCraft {
         if self.preview_reference_pending && mode == FileMode::Import {
             self.preview_reference_pending = false;
             self.show_file_dialog = false;
-            return self.set_preview_reference(bytes);
+            return self.set_preview_reference(bytes).map_err(|error| {
+                self.status = error.clone();
+                error
+            });
         }
         let path = Path::new(name);
         let result = crate::formats::open_bytes(path, bytes);
@@ -311,7 +314,7 @@ impl FireCraft {
                     .push(crate::session::DocumentSession::new(id, imported));
                 self.active_session = self.sessions.len() - 1;
                 self.touch_document_tab(self.active_session);
-                self.selected = None;
+                self.clear_selection();
                 self.selected_layer = 0;
                 self.textures.clear();
                 self.current_path = None;
@@ -725,8 +728,7 @@ impl FireCraft {
         self.active_session = self.active_session.min(self.sessions.len() - 1);
         self.touch_document_tab(self.active_session);
         self.current_path = self.doc().file_path.clone();
-        self.selected = None;
-        self.selected_set.clear();
+        self.clear_selection();
         self.selected_layer = 0;
         self.textures.clear();
         self.focus_canvas = true;
