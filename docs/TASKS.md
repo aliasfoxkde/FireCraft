@@ -7,7 +7,7 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | ID | Status | Next action |
 |---|---|---|
 | RLS-01 | RESOLVED | v0.4.5 is published from tag SHA `0273c2c2`; all 11 release assets pass checksum and manifest validation. |
-| PR-01 | IN PROGRESS | Verify combined branch checks, then reconcile #279, #281 and #282 without losing unique, validated work. |
+| PR-01 | IN PROGRESS | Verify current head checks, then reconcile #279, #281 and #282 without losing unique, validated work; see [2026-12-19 PR reconciliation receipt](audits/PR-RECONCILIATION-RECEIPT-2026-12-19.md). |
 | BR-01 | IN PROGRESS | Preserve protected release refs; inventory and remove only merged or explicitly retired remote branches/worktrees. |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; archive only after mapping unique work. |
 | DOC-02 | OPEN | Recover and review the ignored 2026-12-17 Vim swap before deleting it. |
