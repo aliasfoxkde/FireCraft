@@ -117,7 +117,9 @@
     box.className = 'tc-note'
     box.hidden = true
     box.innerHTML = '<p></p><div class="tc-field"><textarea placeholder="Note for the agent" aria-label="Note for the agent"></textarea><button type="button" class="tc-note-send" aria-label="Send note" title="Send (Enter)" disabled><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4.3 6.7 8 3l3.7 3.7"/></svg></button></div>'
-    box.addEventListener('input', () => (box.querySelector('.tc-note-send').disabled = !area().value.trim()))
+    box.addEventListener('input', () => {
+      box.querySelector('.tc-note-send').disabled = isWorking || !area().value.trim()
+    })
     box.addEventListener('keydown', (e) => {
       e.stopPropagation() // typing here is not a canvas or annotate shortcut
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (area().value.trim()) submit() }
@@ -141,7 +143,7 @@
       addEventListener(type, (e) => {
         if (!ours(e)) return
         e.stopImmediatePropagation()
-        if (type === 'click' && e.target.closest('.tc-note-send') && area().value.trim()) return submit()
+        if (type === 'click' && e.target.closest('.tc-note-send') && !isWorking && area().value.trim()) return submit()
         if (type === 'click' && e.target.closest('.tc-send') && !send.disabled) box.hidden || area().value.trim() || open().length ? submit() : (box.hidden = true)
       }, true)
     // canvas.js builds the toolbar on DOMContentLoaded and its listener comes first (this script is
