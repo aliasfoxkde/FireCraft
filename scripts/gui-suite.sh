@@ -25,6 +25,7 @@ shot state-menu --demo --state menu
 shot state-flyout --demo --state flyout
 shot state-find-replace --demo --state find-replace
 shot state-transform --state transform
+shot state-subselect --state subselect
 shot about --demo --about
 
 echo "suite complete: $out_dir"

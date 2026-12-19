@@ -233,6 +233,15 @@ pub fn run_native() {
                     // contour selection, bounds handles, and the rotation handle.
                     fc.select_single(Some(2));
                 }
+                Some("subselect") => {
+                    fc.show_welcome = false;
+                    if !load_demo {
+                        fc.load_demo_showcase();
+                    }
+                    fc.set_tool(crate::app::Tool::Subselect);
+                    fc.select_single(Some(2));
+                    fc.selected_path_nodes.push(0);
+                }
                 Some("filters") => {
                     fc.show_welcome = false;
                     if fc.doc().page().layers[0].objects.is_empty() {
