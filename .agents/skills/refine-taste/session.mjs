@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, statSync, realpathSync, lstatSync } from 'node:fs'
-import { join, resolve, extname, dirname, sep, isAbsolute } from 'node:path'
+import { join, resolve, extname, dirname, sep, isAbsolute, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -157,9 +157,9 @@ function listen() {
       return
     }
     if (url.pathname === '/') {
-      const slugs = readdirSync(root).filter((s) => existsSync(join(root, s, 'index.html')))
+      const slugs = readdirSync(root).filter((s) => realPathInsideRoot(join(root, s, 'index.html')))
       res.writeHead(200, { 'content-type': 'text/html' })
-      return res.end(`<!doctype html><meta charset="utf-8"><title>Taste</title><body style="font:14px/1.8 system-ui;margin:40px">${slugs.map((s) => `<a href="/${encodeURIComponent(s)}/">${s.replace(/[<&]/g, '')}</a>`).join('<br>')}`)
+      return res.end(`<!doctype html><meta charset="utf-8"><title>Taste</title><body style="font:14px/1.8 system-ui;margin:40px">${slugs.map((s) => `<a href="/${encodeURIComponent(s)}/">${s.replace(/[&<>]/g, '')}</a>`).join('<br>')}`)
     }
     let file = resolve(root, '.' + decodeURIComponent(url.pathname))
     if (file !== root && !file.startsWith(root + sep)) return json(403, {})
@@ -168,7 +168,17 @@ function listen() {
     if (!file) return json(404, {})
     const type = TYPES[extname(file)] || 'application/octet-stream'
     let data = readFileSync(file)
-    if (type === 'text/html') data = String(data).replace(/<\/head>/i, '<script src="/__session.js" defer></script></head>')
+    if (type === 'text/html') {
+      const page = relative(root, file).split(sep)
+      const pageSlug = page[0]
+      const pageFile = page.slice(1).join('/') || 'index.html'
+      const snapshot = slugOk(pageSlug) ? { count: publishedFiles(pageSlug).length, file: pageFile } : null
+      const snapshotScript = snapshot
+        ? `<script>window.__tasteSessionSnapshot=${JSON.stringify(snapshot)};</script>`
+        : ''
+      const sessionScript = '<script src="/__session.js" defer></script>'
+      data = String(data).replace(/<\/head>/i, `${snapshotScript}${sessionScript}</head>`)
+    }
     res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
     res.end(data)
   }).listen(port, '127.0.0.1')
