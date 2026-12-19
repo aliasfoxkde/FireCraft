@@ -6065,31 +6065,35 @@ impl FireCraft {
                     if shift {
                         // Preserve the original aspect ratio: scale the smaller
                         // dimension to match the larger one proportionally.
-                        let orig_w = (drag.orig_bounds.map(|(l, h)| h.x - l.x).unwrap_or(1.0))
-                            .abs()
-                            .max(f32::EPSILON);
-                        let orig_h = (drag.orig_bounds.map(|(l, h)| h.y - l.y).unwrap_or(1.0))
-                            .abs()
-                            .max(f32::EPSILON);
-                        let cur_w = (hi.x - lo.x).abs();
-                        let cur_h = (hi.y - lo.y).abs();
-                        // Use whichever dimension has the larger proportional change
-                        // to drive the other, keeping the original w:h ratio.
-                        let ratio_x = cur_w / orig_w;
-                        let ratio_y = cur_h / orig_h;
-                        if ratio_x >= ratio_y {
-                            let new_h = orig_h * ratio_x;
-                            if hi.y >= lo.y {
-                                hi.y = lo.y + new_h;
-                            } else {
-                                lo.y = hi.y - new_h;
-                            }
-                        } else {
-                            let new_w = orig_w * ratio_y;
-                            if hi.x >= lo.x {
-                                hi.x = lo.x + new_w;
-                            } else {
-                                lo.x = hi.x - new_w;
+                        if let Some((orig_lo, orig_hi)) = drag.orig_bounds {
+                            let orig_w = (orig_hi.x - orig_lo.x).abs();
+                            let orig_h = (orig_hi.y - orig_lo.y).abs();
+                            // A horizontal or vertical line has no meaningful aspect ratio.
+                            // Keep the directly dragged bounds for degenerate selections rather
+                            // than replacing a zero dimension with EPSILON and exploding the
+                            // other dimension by several orders of magnitude.
+                            if orig_w > f32::EPSILON && orig_h > f32::EPSILON {
+                                let cur_w = (hi.x - lo.x).abs();
+                                let cur_h = (hi.y - lo.y).abs();
+                                // Use whichever dimension has the larger proportional change
+                                // to drive the other, keeping the original w:h ratio.
+                                let ratio_x = cur_w / orig_w;
+                                let ratio_y = cur_h / orig_h;
+                                if ratio_x >= ratio_y {
+                                    let new_h = orig_h * ratio_x;
+                                    if hi.y >= lo.y {
+                                        hi.y = lo.y + new_h;
+                                    } else {
+                                        lo.y = hi.y - new_h;
+                                    }
+                                } else {
+                                    let new_w = orig_w * ratio_y;
+                                    if hi.x >= lo.x {
+                                        hi.x = lo.x + new_w;
+                                    } else {
+                                        lo.x = hi.x - new_w;
+                                    }
+                                }
                             }
                         }
                     }
@@ -6700,7 +6704,7 @@ impl FireCraft {
             .push(crate::session::DocumentSession::new(id, d));
         self.active_session = self.sessions.len() - 1;
         self.touch_document_tab(self.active_session);
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.textures.clear();
         self.status = format!("New document tab: {}", self.doc().name);
@@ -6711,7 +6715,7 @@ impl FireCraft {
             self.active_session = idx;
             self.touch_document_tab(idx);
             self.current_path = self.doc().file_path.clone();
-            self.selected = None;
+            self.clear_selection();
             self.selected_layer = 0;
             self.textures.clear();
             // Return keyboard ownership to the canvas so the next shortcut or view toggle
@@ -6809,7 +6813,7 @@ impl FireCraft {
             .push(crate::session::DocumentSession::new(id, doc));
         self.active_session = self.sessions.len() - 1;
         self.touch_document_tab(self.active_session);
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.textures.clear();
         self.current_path = None;
@@ -6825,7 +6829,7 @@ impl FireCraft {
         self.floating_doc_tabs.clear();
         self.active_session = 0;
         self.doc_tab_history = vec![0];
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.textures.clear();
         self.status = "Document closed".to_string();
@@ -7680,7 +7684,7 @@ impl FireCraft {
             .pages
             .push(Page::new(&format!("Page {n}"), w, h));
         self.doc_mut().current_page = self.doc_mut().pages.len() - 1;
-        self.selected = None;
+        self.clear_selection();
         self.selected_layer = 0;
         self.status = format!("Added Page {n}");
     }
@@ -7694,7 +7698,7 @@ impl FireCraft {
         page.states.push(st);
         let last = page.states.len() - 1;
         page.select_state(last);
-        self.selected = None;
+        self.clear_selection();
         self.status = format!("Added Animation State {n}");
     }
 
@@ -8658,8 +8662,7 @@ impl FireCraft {
                 }
             };
             self.doc_mut().page_mut().select_state(next);
-            self.selected = None;
-            self.selected_set.clear();
+            self.clear_selection();
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(40));
     }
