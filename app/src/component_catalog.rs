@@ -1,0 +1,220 @@
+//! Native review surface for shared egui components.
+//!
+//! This view composes existing dialog and panel components without changing their implementation.
+
+use crate::app::FireCraft;
+use crate::dialogs::{self, DialogButtonSpec};
+use crate::theme::{self, ThemeMode};
+use eframe::egui::{self, Color32, Frame, RichText, Stroke};
+
+pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
+    let palette = app.palette;
+    let message_id = ui.make_persistent_id("catalog_message");
+    ui.painter().rect_filled(ui.max_rect(), 0.0, palette.bg);
+    ui.set_min_size(ui.available_size());
+
+    egui::ScrollArea::vertical()
+        .id_salt("shared_component_catalog_scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.heading("FireCraft component catalog");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let next = if app.theme_mode == ThemeMode::Dark {
+                        ThemeMode::Light
+                    } else {
+                        ThemeMode::Dark
+                    };
+                    if ui
+                        .button(format!("Switch to {} theme", next.label()))
+                        .clicked()
+                    {
+                        app.set_theme(next);
+                    }
+                    if ui.button("Close catalog").clicked() {
+                        app.component_catalog_mode = false;
+                    }
+                });
+            });
+            ui.label(
+                RichText::new("Live examples of shared native controls. Actions use local sample state only.")
+                    .color(palette.text_dim),
+            );
+            ui.add_space(16.0);
+
+            ui.columns(2, |columns| {
+                group(&mut columns[0], palette, "Dialog header", |ui| {
+                    dialogs::dialog_header(
+                        ui,
+                        palette,
+                        "Save document",
+                        "Choose a name and format for this document.",
+                    );
+                    ui.label("Header without supporting text:");
+                    dialogs::dialog_header(ui, palette, "Preferences", "");
+                });
+                group(&mut columns[1], palette, "Dialog buttons", |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Primary action:");
+                        if dialogs::primary_button(ui, palette, "Apply sample") {
+                            set_message(ui.ctx(), message_id, "Primary sample activated");
+                        }
+                    });
+                    let specs = [
+                        DialogButtonSpec::new("Cancel", None, None, false, true),
+                        DialogButtonSpec::new("Save", None, None, true, true),
+                    ];
+                    if let Some(index) = dialogs::dialog_action_bar(
+                        ui,
+                        palette,
+                        "catalog_actions",
+                        &specs,
+                    ) {
+                        set_message(
+                            ui.ctx(),
+                            message_id,
+                            if index == 0 {
+                                "Cancel sample activated"
+                            } else {
+                                "Save sample activated"
+                            },
+                        );
+                    }
+                    let message = ui
+                        .ctx()
+                        .data(|data| data.get_temp::<String>(message_id));
+                    if let Some(message) = message {
+                        ui.label(message);
+                    }
+                });
+            });
+
+            ui.add_space(12.0);
+            group(ui, palette, "Panel header and tab variants", |ui| {
+                let collapsed_id = ui.make_persistent_id("catalog_panel_collapsed");
+                let tab_id = ui.make_persistent_id("catalog_panel_tab");
+                let mut collapsed = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<bool>(collapsed_id).unwrap_or(false));
+                let mut tab = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<usize>(tab_id).unwrap_or(0));
+                let tab_label = ["Layers", "States", "Pages"][tab.min(2)];
+                let (toggle, _) = crate::panels::panel_collapsible(
+                    ui,
+                    "Layers",
+                    &["Layers", "States", "Pages"],
+                    &mut tab,
+                    palette,
+                    Some(76.0),
+                    collapsed,
+                    |ui| {
+                        ui.label(format!("{tab_label} tab selected — sample panel content"));
+                        let visible_id = ui.make_persistent_id("catalog_sample_visible");
+                        let mut visible =
+                            ui.ctx().data(|data| data.get_temp::<bool>(visible_id).unwrap_or(true));
+                        if ui.checkbox(&mut visible, "Visible").changed() {
+                            ui.ctx()
+                                .data_mut(|data| data.insert_temp(visible_id, visible));
+                        }
+                    },
+                );
+                if toggle {
+                    collapsed = !collapsed;
+                }
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(collapsed_id, collapsed);
+                    data.insert_temp(tab_id, tab.min(2));
+                });
+                ui.label("Click the header to collapse; select a tab to compare its active treatment.");
+            });
+
+            ui.add_space(12.0);
+            ui.label(
+                RichText::new("Current scope: shared dialog header, primary button, dialog action bar, and panel chrome. Tool rail states, menu rows, property fields, and full dialog layouts are outside this first catalog slice.")
+                    .small()
+                    .color(palette.text_dim),
+            );
+        });
+}
+
+fn set_message(ctx: &egui::Context, id: egui::Id, message: &str) {
+    ctx.data_mut(|data| data.insert_temp(id, message.to_string()));
+}
+
+fn group(
+    ui: &mut egui::Ui,
+    palette: theme::Palette,
+    title: &str,
+    content: impl FnOnce(&mut egui::Ui),
+) {
+    ui.label(RichText::new(title).color(palette.text_dim));
+    let response = ui.scope(|ui| {
+        Frame::new()
+            .fill(palette.panel)
+            .inner_margin(egui::Margin::same(12))
+            .show(ui, content);
+    });
+    dashed_border(
+        ui,
+        response.response.rect.shrink(1.0),
+        palette.stroke.gamma_multiply(0.65),
+    );
+}
+
+fn dashed_border(ui: &egui::Ui, rect: egui::Rect, color: Color32) {
+    let painter = ui.painter();
+    let stroke = Stroke::new(1.0, color);
+    for (start, end) in [
+        (rect.left_top(), rect.right_top()),
+        (rect.right_top(), rect.right_bottom()),
+        (rect.right_bottom(), rect.left_bottom()),
+        (rect.left_bottom(), rect.left_top()),
+    ] {
+        let delta = end - start;
+        let length = delta.length();
+        if length <= 0.0 {
+            continue;
+        }
+        let direction = delta / length;
+        let mut offset = 0.0;
+        while offset < length {
+            let dash_end = (offset + 4.0).min(length);
+            painter.line_segment(
+                [start + direction * offset, start + direction * dash_end],
+                stroke,
+            );
+            offset += 8.0;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_component_catalog_renders_in_both_themes() {
+        for mode in [ThemeMode::Dark, ThemeMode::Light] {
+            let ctx = egui::Context::default();
+            let mut app = FireCraft::new(None);
+            app.set_theme(mode);
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::Vec2::new(1280.0, 800.0),
+                    )),
+                    ..Default::default()
+                },
+                |ui| show(ui, &mut app),
+            );
+            assert!(
+                output.shapes.len() > 30,
+                "{mode:?} catalog should paint the shared component examples"
+            );
+            output.textures_delta.clear();
+        }
+    }
+}

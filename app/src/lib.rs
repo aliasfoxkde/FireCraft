@@ -7,7 +7,9 @@ mod app;
 mod canvas;
 mod colors;
 mod commands;
+mod component_catalog;
 mod constants;
+mod cursor;
 mod demo;
 mod dialogs;
 mod doc;
@@ -222,6 +224,228 @@ pub fn run_native() {
                     fc.show_welcome = false;
                     fc.tools_zone = crate::app::ToolsDockMode::Floating;
                 }
+                Some("transform") => {
+                    fc.show_welcome = false;
+                    fc.load_demo_showcase();
+                    fc.set_tool(crate::app::Tool::Select);
+                    // Select the multi-point flame path so visual captures verify
+                    // contour selection, bounds handles, and the rotation handle.
+                    fc.select_single(Some(2));
+                }
+                Some("scale-handles") => {
+                    fc.show_welcome = false;
+                    fc.load_demo_showcase();
+                    fc.set_tool(crate::app::Tool::Scale);
+                    fc.select_single(Some(2));
+                }
+                Some("subselect-node") => {
+                    fc.show_welcome = false;
+                    fc.load_demo_showcase();
+                    fc.set_tool(crate::app::Tool::Subselect);
+                    fc.select_single(Some(2));
+                    fc.selected_path_nodes = vec![1];
+                }
+                Some("component-catalog" | "component-catalog-dark") => {
+                    fc.show_welcome = false;
+                    fc.component_catalog_mode = true;
+                    fc.set_theme(crate::theme::ThemeMode::Dark);
+                }
+                Some("component-catalog-light") => {
+                    fc.show_welcome = false;
+                    fc.component_catalog_mode = true;
+                    fc.set_theme(crate::theme::ThemeMode::Light);
+                }
+                Some("polygon-resize") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut polygon = crate::doc::Obj::new(
+                        crate::doc::Shape::Polygon {
+                            center,
+                            radius: 60.0,
+                            sides: 5,
+                            star_inner: 0.45,
+                            angle_rad: 0.0,
+                        },
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                        None,
+                    );
+                    polygon.name = "Non-uniformly resized star".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(polygon);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                    fc.set_selected_bounds(
+                        center - eframe::egui::Vec2::new(110.0, 42.0),
+                        center + eframe::egui::Vec2::new(110.0, 42.0),
+                    );
+                }
+                Some("ellipse-rotation") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut ellipse = crate::doc::Obj::new(
+                        crate::doc::Shape::Ellipse {
+                            center,
+                            radius: eframe::egui::Vec2::new(90.0, 50.0),
+                            filled: true,
+                        },
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                        None,
+                    );
+                    crate::app::FireCraft::rotate_obj_by_angle(
+                        &mut ellipse,
+                        center,
+                        std::f32::consts::FRAC_PI_4,
+                    );
+                    ellipse.name = "Smooth cubic ellipse rotated 45 degrees".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(ellipse);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                }
+                Some("path-rotation") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut path = crate::doc::Obj::new(
+                        crate::doc::Shape::Path {
+                            points: vec![
+                                center + eframe::egui::Vec2::new(-225.0, -88.0),
+                                center + eframe::egui::Vec2::new(175.0, -63.0),
+                                center + eframe::egui::Vec2::new(-38.0, 188.0),
+                            ],
+                            closed: false,
+                            handles: vec![
+                                crate::doc::PathHandles {
+                                    incoming: eframe::egui::Vec2::ZERO,
+                                    outgoing: eframe::egui::Vec2::new(138.0, 13.0),
+                                },
+                                crate::doc::PathHandles {
+                                    incoming: eframe::egui::Vec2::new(-113.0, -25.0),
+                                    outgoing: eframe::egui::Vec2::new(-75.0, 63.0),
+                                },
+                                crate::doc::PathHandles {
+                                    incoming: eframe::egui::Vec2::new(50.0, -100.0),
+                                    outgoing: eframe::egui::Vec2::ZERO,
+                                },
+                            ],
+                        },
+                        None,
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                    );
+                    path.width = 7.0;
+                    crate::app::FireCraft::rotate_obj_by_angle(
+                        &mut path,
+                        center,
+                        std::f32::consts::FRAC_PI_4,
+                    );
+                    path.name = "Cubic path rotated 45 degrees".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(path);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                }
+                Some("rounded-rect-rotation") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut rounded_rect = crate::doc::Obj::new(
+                        crate::doc::Shape::Rect {
+                            min: center - eframe::egui::Vec2::new(90.0, 55.0),
+                            max: center + eframe::egui::Vec2::new(90.0, 55.0),
+                            corner_radius: 24.0,
+                            filled: true,
+                        },
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                        None,
+                    );
+                    crate::app::FireCraft::rotate_obj_by_angle(
+                        &mut rounded_rect,
+                        center,
+                        std::f32::consts::FRAC_PI_4,
+                    );
+                    rounded_rect.name = "Rounded rectangle rotated 45 degrees".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(rounded_rect);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                }
+                Some("rounded-rect-resize") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut rounded_rect = crate::doc::Obj::new(
+                        crate::doc::Shape::Rect {
+                            min: center - eframe::egui::Vec2::new(60.0, 40.0),
+                            max: center + eframe::egui::Vec2::new(60.0, 40.0),
+                            corner_radius: 20.0,
+                            filled: true,
+                        },
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                        None,
+                    );
+                    rounded_rect.set_bounds(
+                        center - eframe::egui::Vec2::new(100.0, 30.0),
+                        center + eframe::egui::Vec2::new(100.0, 30.0),
+                    );
+                    rounded_rect.name = "Non-uniformly resized rounded rectangle".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(rounded_rect);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                }
+                Some("filters") => {
+                    fc.show_welcome = false;
+                    if fc.doc().page().layers[0].objects.is_empty() {
+                        fc.load_demo_showcase();
+                    }
+                    fc.selected_layer = 0;
+                    fc.layers_tab = 2;
+                    fc.select_single(Some(2));
+                    fc.add_live_effect(crate::doc::LiveEffect::GaussianBlur {
+                        radius: 2.0,
+                        enabled: true,
+                    });
+                    fc.add_live_effect(crate::doc::LiveEffect::DropShadow {
+                        distance: 4.0,
+                        angle_deg: 45.0,
+                        blur: 3.0,
+                        color: eframe::egui::Color32::from_black_alpha(140),
+                        enabled: true,
+                    });
+                    fc.add_live_effect(crate::doc::LiveEffect::ColorAdjust {
+                        brightness: 4.0,
+                        contrast: 8.0,
+                        saturation: 0.0,
+                        enabled: true,
+                    });
+                    fc.selected_effect_idx = Some(0);
+                    fc.bottom_height = if window_size.1 <= 640.0 {
+                        176.0
+                    } else if window_size.1 <= 860.0 {
+                        260.0
+                    } else {
+                        340.0
+                    };
+                }
+                Some("light") => fc.set_theme(theme::ThemeMode::Light),
+                Some("custom") => fc.set_theme(theme::ThemeMode::Custom),
                 Some("file-dialog") => {
                     fc.show_welcome = false;
                     fc.show_file_dialog = true;
@@ -234,7 +458,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|scale-handles|subselect-node|polygon-resize|ellipse-rotation|path-rotation|rounded-rect-rotation|rounded-rect-resize|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }
@@ -840,17 +1064,27 @@ pub fn run_wasm() {
             )
             .await;
         WEB_RUNNER.with(|slot| slot.replace(Some(runner)));
-        if let Err(error) = start_result {
-            web_sys::console::error_1(&error);
-            if let Some(message) = document.get_element_by_id("firecraft-startup-error") {
-                let detail = error.as_string().unwrap_or_else(|| {
-                    "The browser could not initialize the graphics renderer.".to_string()
-                });
-                message.set_text_content(Some(&format!(
-                    "FireCraft could not start. Try refreshing the page or using a browser with WebGL2 enabled. Details: {detail}"
-                )));
-                if let Ok(message) = message.dyn_into::<web_sys::HtmlElement>() {
-                    message.set_hidden(false);
+        match start_result {
+            Ok(()) => {
+                if let Some(root) = document.document_element() {
+                    let _ = root.set_attribute("data-firecraft-state", "ready");
+                }
+            }
+            Err(error) => {
+                if let Some(root) = document.document_element() {
+                    let _ = root.set_attribute("data-firecraft-state", "error");
+                }
+                web_sys::console::error_1(&error);
+                if let Some(message) = document.get_element_by_id("firecraft-startup-error") {
+                    let detail = error.as_string().unwrap_or_else(|| {
+                        "The browser could not initialize the graphics renderer.".to_string()
+                    });
+                    message.set_text_content(Some(&format!(
+                        "FireCraft could not start. Try refreshing the page or using a browser with WebGL2 enabled. Details: {detail}"
+                    )));
+                    if let Ok(message) = message.dyn_into::<web_sys::HtmlElement>() {
+                        message.set_hidden(false);
+                    }
                 }
             }
         }

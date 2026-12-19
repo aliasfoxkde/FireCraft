@@ -357,3 +357,83 @@ fn canvas_context_menu_top_level_and_submenu_items_work() {
         "clicking submenu item should close context menu"
     );
 }
+
+#[test]
+fn canvas_preview_overlay_renders_when_enabled() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.frame(1360.0, 860.0, Vec::new());
+    let baseline = harness.frame(1360.0, 860.0, Vec::new());
+    harness.app.show_canvas_preview = true;
+    let with_overlay = harness.frame(1360.0, 860.0, Vec::new());
+    assert!(
+        with_overlay > baseline,
+        "the preview overlay must paint extra shapes ({baseline} -> {with_overlay})"
+    );
+}
+
+#[test]
+fn preview_box_zooms_50_percent_anchored_top_right() {
+    let content = Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 800.0));
+    let idle = crate::canvas::preview_box_rect(content, 240.0, 150.0, false);
+    let hovered = crate::canvas::preview_box_rect(content, 240.0, 150.0, true);
+    assert_eq!(idle.size(), Vec2::new(240.0, 150.0));
+    assert_eq!(hovered.size(), Vec2::new(360.0, 225.0));
+    assert_eq!(idle.right(), content.right() - 10.0);
+    assert_eq!(hovered.right(), content.right() - 10.0);
+    assert_eq!(idle.top(), content.top() + 10.0);
+    assert_eq!(hovered.top(), content.top() + 10.0);
+}
+
+#[test]
+fn preview_reference_loads_image_and_switches_mode() {
+    let mut harness = Harness::new();
+    let mut png = Vec::new();
+    let img = image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255]));
+    {
+        use image::ImageEncoder as _;
+        let encoder = image::codecs::png::PngEncoder::new(&mut png);
+        encoder
+            .write_image(img.as_raw(), 2, 2, image::ExtendedColorType::Rgba8)
+            .expect("png encode");
+    }
+    harness
+        .app
+        .set_preview_reference(&png)
+        .expect("reference decode");
+    assert_eq!(
+        harness.app.preview_overlay_mode,
+        crate::app::PreviewOverlayMode::Reference
+    );
+    assert!(harness.app.preview_reference.is_some());
+    assert!(harness.app.preview_reference_tex.is_some());
+    assert!(harness.app.status.contains("Preview reference set"));
+}
+
+#[test]
+fn preview_reference_pending_intercepts_the_import_dialog() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.new_document(800.0, 600.0);
+    harness.frame(1360.0, 860.0, Vec::new());
+    let objects_before = harness.app.doc().total_objects_on_page();
+    harness.app.preview_reference_pending = true;
+    harness.app.file_mode = crate::app::FileMode::Import;
+    harness.app.file_dialog_name = "definitely-missing-reference.png".to_string();
+    harness.app.file_dialog_dir = std::path::PathBuf::from("/nonexistent-firecraft-test-dir");
+    harness.app.commit_file_dialog();
+    assert!(
+        !harness.app.preview_reference_pending,
+        "the pending flag must be consumed"
+    );
+    assert!(!harness.app.show_file_dialog, "the dialog must close");
+    assert_eq!(
+        harness.app.doc().total_objects_on_page(),
+        objects_before,
+        "no import may happen"
+    );
+    assert!(
+        harness.app.status.contains("Could not read"),
+        "a missing file must be reported, not imported"
+    );
+}

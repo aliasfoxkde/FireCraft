@@ -282,6 +282,11 @@ impl FireCraft {
         name: &str,
         bytes: &[u8],
     ) -> Result<(), String> {
+        if self.preview_reference_pending && mode == FileMode::Import {
+            self.preview_reference_pending = false;
+            self.show_file_dialog = false;
+            return self.set_preview_reference(bytes);
+        }
         let path = Path::new(name);
         let result = crate::formats::open_bytes(path, bytes);
         let mut imported = match result {

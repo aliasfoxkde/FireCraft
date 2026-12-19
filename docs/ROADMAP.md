@@ -18,22 +18,20 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 
 ### ✅ v0.3.0 — MVP
 - [x] Working version that is "usable" with solid foundation
-- [x] Most feature parity with Fireworks is in place
+- [x] Initial Fireworks-inspired workflows are present; current coverage is tracked in [the CS6 parity matrix](CS6-PARITY.md), not a global percentage.
 - [x] Foundation for all modernized features
 
-### 🚧 v0.4.x — Core *(Current: v0.4.5)*
-- [x] All features are in place, 80% feature parity with Fireworks
-- [x] Modern features in the "spirit" of Adobe Fireworks CS6
-- [x] Backend API, CLI, SDK, and MCP support validated
-- [x] Flush out in-app Issue/Bug/Request Ticket Support
-- [ ] Flush out phased rollout to "Nightly" and "Experimental" users
-- [ ] Setup simi-Dark-Factory pipeline for building branches/PRs per issue
-- [ ] Setup Staging environment for auto-deployment/testing of AI patches
-- [x] Non-destructive bitmap filters with live effect stack
-- [x] Inline terminal with DOM/JS/API/MCP commands
-- [x] Popup window management (close on outside click)
-- [x] Repository structure cleanup and consolidation
-- [x] WASM build fixes and deployment pipeline stabilization
+### 🚧 v0.4.x — Core *(source version: 0.4.5)*
+- [x] Publish v0.4.5 from the existing tag after verifying all 11 manifest assets; Linux x86_64 and WebAssembly packages are available.
+- [ ] Audit the CS6 parity matrix feature by feature; there is no verified overall parity percentage.
+- [ ] Validate API, CLI and MCP behavior against the shared integration contract; do not claim SDK parity until a supported SDK and its tests are documented.
+- [ ] Complete the v1 evidence program; all 99 current feature receipts remain unverified.
+- [ ] Move the existing inline terminal behind the bundled-but-disabled extension model; define the opt-in architecture for intelligence, debugging and notebook capabilities before expanding their default UI surface.
+- [ ] Roll out Nightly/Experimental channels with explicit build identity and rollback behavior.
+- [ ] Automate staging deployments only after build-matched browser and artifact checks pass.
+- [x] Non-destructive bitmap filters with a live effect stack are implemented.
+- [x] Popup windows close on outside click.
+- [ ] Repository consolidation and WASM deployment reliability remain in progress; see the two-tree audit and release ledger.
 
 ### v0.5.0 — AI Integration
 - [ ] Work out giving AI full control of API plane with auth (opt-in)
@@ -44,7 +42,7 @@ This roadmap outlines the journey from the current MVP through to the 1.0 releas
 ### v0.6.0 — Platform Support
 - [ ] Confirm support across hardware
 - [ ] Fully mobile friendly and responsive across devices
-- [ ] All pre-built binaries work across Windows, Linux, Mac, Web, iOS, and Android
+- [ ] Define and verify support per platform against [the artifact matrix](release/ARTIFACT-MATRIX.md); Android is deferred, and Windows/macOS artifacts require their platform-specific verification.
 - [ ] **Stretch goals:**
   - [ ] Native support for PS5, Xbox, etc.
   - [ ] Support for TV hardware (side-loading or fallback to browser support)
@@ -86,13 +84,30 @@ After the v1.0.x release, the project will **freeze scope** and fork to an exper
 - **Social media sharing** — Direct export and share to social platforms
 - **Cloud storage integration** — Optional cloud sync for projects and assets
 
+### Optional bundled extensions
+
+The first extension cohort is planned to ship with FireCraft but remain disabled until enabled in the Extension Manager. Each entry needs a standard description, capability/permission summary and build-matched screenshots before it is offered:
+
+- **Intelligence** — Bring-your-own-key AI workflows.
+- **Terminal** — DOM, JavaScript and application CLI access with explicit capability grants.
+- **Debugging** — Opt-in diagnostics, verbose traces and change logging.
+- **Notebook** — Jupyter-style automation and repeatable document workflows.
+- **Rich Text / Document Editor** — Markdown-capable authoring with a later path to advanced image editing in FireCraft.
+- **Sculta** — Evaluate the headless Rust polyhedral engine and its CLI/WASM/MCP surfaces.
+- **Blender Connect** — Evaluate a two-way bridge for characters, sprite sheets and map exports.
+
+The marketplace, lifecycle, security model and compatibility rules are design work, not completed features; see the [repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) under EXT-01.
+
+EXT-01 also includes a checked-in `extensions/template/` package for developers and AI agents. It will include a validated manifest, capability declarations, a small working example, `README.md` and `AGENTS.md` authoring instructions, and local packaging/verification commands. Build the template against the stable extension contract, then use it for a first-party optional extension and maintain it as the SDK evolves. Third-party packages must not add default UI or weaken the core editing workflow.
+
 ### Open Source Collaboration
-Extract features/insights from other open source projects:
+Use other open-source projects as references for independently designed improvements to FireCraft's features, workflows and quality:
 - **Krita** — Mobile, touch, and paint brush support
 - **InkStudio** — Various features and approaches ([github.com/praisesora/inkstudio](https://github.com/praisesora/inkstudio))
 - **SVG-Edit** — Powerful SVG editor for the browser ([github.com/SVG-Edit/svgedit](https://github.com/SVG-Edit/svgedit))
 - **GIMP** — Read-only mirror of [gitlab.gnome.org/GNOME/gimp](https://gitlab.gnome.org/GNOME/gimp)
 - **photocraft** — Clean-room photo editor ([github.com/storytold/photocraft](https://github.com/storytold/photocraft))
+- **KookaPictura** — Rust image editor with a spec-led, agent-aware development workflow ([github.com/KookaStudio/KookaPictura](https://github.com/KookaStudio/KookaPictura))
 - **vectorcraft** — Vector graphics engine ([github.com/storytold/vectorcraft](https://github.com/storytold/vectorcraft))
 - **designcraft** — Design tool architecture ([github.com/storytold/designcraft](https://github.com/storytold/designcraft))
 
@@ -117,12 +132,14 @@ Integration with Adobe, ArtCraft, Blender, etc.:
 
 ## Current Status
 
-**Latest Release:** v0.4.5 (2026-12-16)
+**Latest published release:** v0.4.5 (published 2026-12-18).
 
-**Active Branch:** `main`
+**Source version:** 0.4.5. Release notes and validated assets are tracked at [v0.4.5](releases/v0.4.5.md).
+
+**Status verified:** 2026-12-18. See [the live task ledger](TASKS.md) for current execution and [the repository audit](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) for the release/CI evidence.
 
 **Recent Milestones:**
-- v0.4.5: Repository restructure, WASM fixes, dependency updates
+- v0.4.5: version bump and lockfile corrections; the validated Linux x86_64 and WebAssembly packages are published.
 - v0.4.4: Hill-climb integration, non-destructive filters, inline terminal
 - v0.4.3: Bug fixes, dependency updates, documentation
 

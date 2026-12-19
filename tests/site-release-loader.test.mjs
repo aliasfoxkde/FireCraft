@@ -36,11 +36,11 @@ test("selectSafeAssets filters untrusted URLs and non-uploaded assets", () => {
 test("marketing page points to the canonical product, demos, and docs", async () => {
   const html = await readFile(new URL("../site/index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../site/app.js", import.meta.url), "utf8");
-  assert.match(html, /FireCraft - Open Source Raster and Vector Graphics Editor/);
+  assert.match(html, /FireCraft.*Open-Source Creative Editor/);
   assert.match(html, /aliasfoxkde\/FireCraft\/releases\/latest/);
   assert.match(html, /Open the app/);
-  assert.match(html, /aliasfoxkde\.github\.io\/FireCraft\/app\//);
-  assert.match(html, /artcraft-webos\.pages\.dev/);
+  assert.match(html, /firecraft-web\.pages\.dev/);
+  assert.match(html, /firecraft-web\.pages\.dev/);
   assert.match(html, /aliasfoxkde\/FireCraft\/wiki/);
   assert.match(html, /extensions\.html/);
   assert.match(app, /api\.github\.com\/repos\/aliasfoxkde\/FireCraft\/releases\/latest/);

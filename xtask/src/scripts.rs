@@ -127,7 +127,6 @@ fn generate(source: &Path) -> Result<(), String> {
     let ran = counts.get("ran").copied().unwrap_or(0);
     let report = json!({
         "source": SOURCE_DIR,
-        "generated_unix": unix_seconds(),
         "scripts_total": files.len(),
         "floor": CORPUS_RUN_FLOOR,
         "counts": counts,
@@ -208,6 +207,11 @@ fn verify() -> Result<(), String> {
 /// The rising-only gate: `ran` at or above the floor over a non-empty
 /// corpus.
 fn check_floor(report: &Value) -> Result<(), String> {
+    if report.get("generated_unix").is_some() {
+        return Err(format!(
+            "{REPORT}: volatile numeric timestamp is not reproducible provenance"
+        ));
+    }
     let ran = report["counts"]["ran"].as_u64().unwrap_or(0) as usize;
     let total = report["scripts_total"].as_u64().unwrap_or(0) as usize;
     if total == 0 {
@@ -477,14 +481,6 @@ fn extract_calls(source: &str) -> Vec<String> {
     found
 }
 
-/// Seconds since the Unix epoch (the report's generation stamp).
-fn unix_seconds() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
-}
-
 /// Report messages are capped so the committed file stays readable.
 fn truncate(message: &str) -> String {
     if message.len() <= 200 {
@@ -507,6 +503,20 @@ mod tests {
     #[test]
     fn committed_report_holds_the_corpus_floor() {
         verify().expect("committed report verifies");
+    }
+
+    #[test]
+    fn corpus_report_rejects_volatile_numeric_timestamps() {
+        let report = serde_json::json!({
+            "generated_unix": 1_797_674_252_u64,
+            "scripts_total": 1,
+            "counts": {"ran": 1},
+        });
+        let error = match check_floor(&report) {
+            Err(error) => error,
+            Ok(()) => String::new(),
+        };
+        assert!(error.contains("volatile numeric timestamp"), "{error}");
     }
 
     /// Identifier extraction keeps the full name (regression: the

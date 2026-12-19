@@ -82,3 +82,30 @@ are still outstanding.
   (their tooltip was the label). Since 2026-12-15 they declare `Role::Button` with
   the tooltip as the accessible name, so CHROME-TOOL-PALETTE-SPACING is asserted
   through the tree in `app/src/harness_tests/at10.rs`.
+
+## Receipt integrity gate
+
+Run `python3 scripts/validate_feature_receipts.py` to validate the inventory and
+all per-feature receipts. The gate requires exactly 99 unique inventory rows,
+one tracked receipt per row, matching source references and statuses, valid
+commit identifiers, complete score fields, and no orphan receipt files. Its
+regression tests run with `python3 scripts/test_validate_feature_receipts.py`.
+
+A receipt may remain `UNVERIFIED_NEEDS_AUDIT`, `IN_PROGRESS`, or `BLOCKED`
+without evidence being complete and must state why it is not a `PASS`. A `PASS`
+is rejected unless all six scores have reviewed values, its invalidation reason
+is empty, and it includes tracked functional test output and a valid PNG
+screenshot under this directory's `evidence/` folder. Each artifact records its
+SHA-256, command, environment, and source commit; artifacts are limited to
+50 MiB each. Both artifacts must match the receipt's source commit; the `app/`
+tree must not have changed since that build. This gate checks evidence integrity
+and build matching, not whether the reviewer judged the feature correctly. The
+current inventory remains 99/99 not yet passing.
+
+## Follow-up evidence — Subselection anchors (2026-12-19)
+
+At source commit `4d05d524e6dd250fde1dba5fba6eca925e45249f`, added a native screenshot state for a real editable FireCraft path with one selected anchor. The 1280×800 Linux/Xvfb capture is [here](evidence/subselect-node-2026-12-19/linux-native-subselect-node.png); its tracked functional log records the passing `at10_subselect_click_selects_a_path_node` regression. The [`TOOL-SUBSELECT.json`](receipts/TOOL-SUBSELECT.json) receipt remains `IN_PROGRESS`: this evidence does not cover Windows/macOS or mobile input, cross-platform cursor behavior, keyboard accessibility, or independent review of the full feature. The receipt validator therefore continues to report 99 features not yet verified.
+
+The existing `transform` capture state also records the Select tool on a selected editable path with handles; its focused marquee interaction log and 1280×800 Linux screenshot are attached to the [`TOOL-SELECT.json`](receipts/TOOL-SELECT.json) receipt, also `IN_PROGRESS` because this slice does not audit the complete Select feature.
+
+The `scale-handles` fixture captures the selected Scale tool and its corner handles on that same path. Its passing UI resize regression and 1280×800 Linux screenshot are attached to [`TOOL-SCALE.json`](receipts/TOOL-SCALE.json), which remains `IN_PROGRESS` pending pointer-hover cursor and broader platform/feature review.

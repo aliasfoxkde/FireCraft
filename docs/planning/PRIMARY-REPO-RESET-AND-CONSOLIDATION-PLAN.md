@@ -6,7 +6,7 @@
 > **Release baseline at preparation:** published `v0.3.0` (2026-11-26); current source is preparing `0.3.1`.
 > **Legacy reference repository:** `aliasfoxkde/FireCraft`.
 > **Execution ledger:** [TASKS.md](../TASKS.md) is the only active checkbox ledger.
-> **Primary supporting docs:** [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [PLAN.md](PLAN.md), [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md), [AUDIT.md](../audits/AUDIT-2026-11-25.md), [architecture.md](../architecture.md), [build-release.md](../archive/legacy-plans/build-release.md), and [PROGRESS.md](../archive/legacy-plans/PROGRESS.md).
+> **Primary supporting docs:** [AGENTS.md](../../AGENTS.md), [repository instructions](../../AGENTS.md), [PLAN.md](PLAN.md), [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md), [AUDIT.md](../audits/AUDIT-2026-11-25.md), [architecture.md](../architecture.md), [build-release.md](../archive/legacy-plans/build-release.md), and [PROGRESS.md](../archive/legacy-plans/PROGRESS.md).
 
 > **Status update — 2026-11-27:** PR #13 merged as `00b1fd0`; PR #14's reconciled plan merged as
 > `62e004c`; v0.3.1 release prep merged as `3efe9c1`. The all-platform release and GitHub Pages
@@ -60,7 +60,7 @@ The GitHub audit on 2026-11-26 found:
 - Default branch: `main`; audited commit: `e415a333f6a474bd738f47bb64d56704d711f1ce`.
 - Root application crate: `app/`; Rust 2024, Rust toolchain pinned to 1.100.0.
 - Approximately 606 tracked paths at the audited tree; about 35 Rust source/test modules under `app/src` and `app/tests`.
-- Existing provider-neutral `AGENTS.md`, FireCraft-specific `CLAUDE.md`, project glossary, architecture guide, ADRs, tutorials, feature pages, task ledger, product roadmap, dated audits, test harness, packaging scripts, and release workflows.
+- Existing repository-level `AGENTS.md`, project glossary, architecture guide, ADRs, tutorials, feature pages, task ledger, product roadmap, dated audits, test harness, packaging scripts, and release workflows.
 - Two remote branches were visible: `main` and `fix/version-only-release-title`.
 - No open GitHub issues were returned by the issue search.
 - One open PR was returned: [#13](https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment/pull/13).
@@ -548,7 +548,7 @@ The reset is complete only when:
 9. README, feature pages, tutorials, Wiki and release docs describe the same product.
 10. Legacy issues/PRs/branches have a documented final disposition and preserve links/history.
 11. In-app feedback and the fix/review/release loop are usable.
-12. The owner can give a new agent this repository, `AGENTS.md`, `CLAUDE.md`, and `docs/TASKS.md` without needing to explain the old repository merger again.
+12. The owner can give a new agent this repository, `AGENTS.md` and `docs/TASKS.md` without needing to explain the old repository merger again.
 
 ---
 
