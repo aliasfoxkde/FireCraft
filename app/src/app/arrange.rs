@@ -523,7 +523,7 @@ impl FireCraft {
     }
 
     pub fn scale_selected(&mut self, factor: f32) {
-        if let Some((lo, hi)) = self.selected_object().and_then(|o| o.bounds()) {
+        if let Some((lo, hi)) = self.selected_bounds() {
             self.push_undo("Scale");
             let center = (lo + hi) * 0.5;
             let half = (hi - lo) * 0.5 * factor;
@@ -1212,6 +1212,24 @@ mod tests {
         assert_eq!(app.status, "Flipped horizontally");
         app.rotate_90();
         assert_eq!(app.status, "Rotated 90°");
+    }
+
+    #[test]
+    fn scale_selected_uses_aggregate_bounds_for_multiple_objects() {
+        let mut app = FireCraft::new(None);
+        let first = rect(&mut app, Vec2::new(0.0, 0.0), Vec2::new(20.0, 20.0));
+        let second = rect(&mut app, Vec2::new(80.0, 0.0), Vec2::new(100.0, 20.0));
+        app.select_single(Some(first));
+        app.toggle_select(second);
+
+        app.scale_selected(1.25);
+
+        let (first_lo, first_hi) = bounds(&app, first);
+        let (second_lo, second_hi) = bounds(&app, second);
+        close(first_hi.x - first_lo.x, 25.0);
+        close(second_hi.x - second_lo.x, 25.0);
+        let (selection_lo, selection_hi) = app.selected_bounds().expect("selection bounds");
+        close(selection_hi.x - selection_lo.x, 125.0);
     }
 
     #[test]
