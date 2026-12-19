@@ -432,9 +432,7 @@ fn drop_baseline_findings(findings: Vec<Finding>) -> Vec<Finding> {
     let baseline = normalize_path(BASELINE);
     findings
         .into_iter()
-        .filter(|finding| {
-            finding.file != baseline && finding.file != format!("./{baseline}")
-        })
+        .filter(|finding| finding.file != baseline && finding.file != format!("./{baseline}"))
         .collect()
 }
 
