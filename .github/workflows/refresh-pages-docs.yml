@@ -1,7 +1,7 @@
 ---
 name: Refresh GitHub Pages documentation
 
-on:  # yamllint disable-line rule:truthy
+"on":
   workflow_dispatch:
     inputs:
       release_tag:
