@@ -14,7 +14,7 @@ This is the working baseline for the isolated branch `consolidation/production-r
 
 ## Executive status
 
-This repository is not yet in a verifiable production-release state. The consolidation branch now integrates the main UI convergence, unique nightly governance/skills changes, and dock-parity documentation as two-parent merges that preserve each source history. It also includes metadata-only extension foundations, independent research plans, selective marketing-site test improvements, and targeted fixes from the UI review queue. The 99-feature quality inventory and canonical document/session/command migration remain incomplete, and exact-head CI has not yet been run on this final integration head.
+This repository is not yet in a verifiable production-release state. The consolidation branch includes the main UI convergence, unique nightly governance/skills changes, dock-parity documentation, metadata-only extension foundations, research plans, selected marketing tests, and targeted editor/release/tooling fixes. The original PR #280 inline review queue is now fully dispositioned (65 of 65 threads resolved with code-specific replies). The 99-feature quality inventory and canonical document/session/command migration remain incomplete. On 2026-12-19, PR #288 head `4b4fafdcc61cfc0d79d22b83fec9e06a495ee84f` is open and mergeable, but all exact-head CI checks are still queued; no native/WASM/Docker test pass is claimed.
 
 The correct strategy remains evidence-led: retain the untouched source branches, integrate unique changes without reverting newer work, complete the remaining architecture and quality gates, and certify one immutable candidate SHA before release.
 
@@ -23,7 +23,7 @@ The correct strategy remains evidence-led: retain the untouched source branches,
 
 The branch has now integrated the following source histories and selected work:
 
-- **PR #280 — UI/editor convergence:** full branch merged as a two-parent merge commit. Application, UI, panel and site changes are included. Source-review fixes are listed below; the original PR's unresolved review threads are not automatically marked resolved.
+- **PR #280 — UI/editor convergence:** full branch merged as a two-parent merge commit. Application, UI, panel and site changes are included. All 65 original inline review threads have since been answered and resolved; 10 Major and 25 Minor/other threads received source-specific disposition replies. The source PR remains an independent historical PR and was not merged to `main`.
 - **PR #279 — nightly skills/CI:** 39 unique files and the skills index merged as a two-parent merge. This includes AStack QA, documentation, security, release and GitHub governance skills; repository policy files; the integrations registry; and Pages workflow. The conflicting older Docker, AT-10, Aegis and baseline snapshots were intentionally not overlaid.
 - **PR #281 — dock parity:** its one-file CS6 parity update merged as a two-parent documentation merge after checking the claims against current UI source.
 - **PR #285 — extension metadata:** manifest validator crate, authoring template, plan and root lock entry integrated selectively. This does not enable execution or provide a functioning marketplace/runtime.
@@ -88,23 +88,23 @@ PRs #284, #285 and #286 target different commits on `fix/panel-ux-improvements`,
 
 The related heads have diverged. In particular, `fix/panel-ux-improvements` and `nightly` are not sequential; each contains unique changes. Do not merge these whole branches in arbitrary order or assume one contains the other. Use exact commit ancestry and per-file diffs to identify unique work, then integrate in reviewable slices.
 
-### 2. Nightly CI has functional failures
+### 2. Historical nightly CI snapshot (superseded)
 
-The observed coverage run for #279 reported 608 passed, 4 failed, 1 ignored. The failed UI harness tests were:
+The observed coverage run for #279 reported 608 passed, 4 failed, 1 ignored on its older snapshot. The failed UI harness tests were:
 
 - `at10_menu_bar_actions_are_wired`
 - `at10_mobile_version_switcher_lists_versions_through_the_ui`
 - `at10_shortcut_editor_rebinds_through_the_ui`
 - `at10_typing_into_the_inline_text_editor_changes_the_object`
 
-These are test failures, not a green signal. A source comparison against `fix/panel-ux-improvements` found that its version of `app/src/harness_tests/at10.rs` already reconciles the same tests:
+Those results remain a historical failure, not current proof of a regression. A source comparison against `fix/panel-ux-improvements` found that its version of `app/src/harness_tests/at10.rs` already reconciled the same test intentions:
 
 - canvas rotation now uses the documented `Ctrl+Shift+Num9/Num7` chords and checks the shortcut documentation;
 - the mobile version switcher test queries the accessible `Switch version` label rather than an exact, stale `Version` label;
 - the misleading `at10_shortcut_editor_rebinds_through_the_ui` reference-dialog test is renamed to `at10_shortcut_reference_is_searchable_and_closable`, while the separate `at10_rebound_shortcut_replaces_the_default_combo` test covers actual rebinding;
 - the inline text test asserts that the editor requests focus before sending text.
 
-The UI branch's exact recorded coverage run then completed 637 passed, 0 failed and 1 ignored; its CLI (12), hygiene (5) and MCP (10) suites also passed. This is strong evidence that the old nightly test snapshot is stale relative to the UI branch, not proof that the final combined tree is green. During integration, keep the corrected UI-branch tests, preserve any genuinely unique nightly tests, and rerun the full suite on the combined SHA. Do not drop coverage or skip assertions to obtain a green build.
+The UI branch's exact recorded coverage run then completed 637 passed, 0 failed and 1 ignored; its CLI (12), hygiene (5) and MCP (10) suites also passed. The corrected tests were retained while the stale failing `nightly` snapshot was not overlaid. This is prior evidence only; PR #288's exact-head tests have not completed. Do not drop coverage or skip assertions to obtain a green build.
 
 ### 3. Site PR CI has concrete packaging failures
 
@@ -114,11 +114,11 @@ The observed #282 workflow failures show:
 - The desktop Docker build's root workspace references `web/Cargo.toml`, but the image build context does not copy that file into `/build/web/Cargo.toml`.
 - The web Docker build fails during `trunk build --release`, with the underlying WASM Cargo error still requiring root-cause extraction.
 
-Do not declare Docker images releasable until both images build from a clean checkout and are smoke-tested as actual containers.
+The Docker workflow and Dockerfiles from the UI branch were imported to address these packaging failures, but the new exact-head Docker run on PR #288 remains queued. Do not declare images releasable until both images build from a clean checkout and are smoke-tested as actual containers.
 
 ### 4. The UI PR still requires source-level review
 
-At audit time PR #280 had 65 inline review threads: 4 resolved and 61 unresolved (10 unresolved Major, 51 unresolved Minor). These comments are review leads, not automatically accepted defects. Source inspection confirmed several of the high-impact patterns in the branch; all must be checked and covered with regression tests or explicitly dispositioned before merge. The unresolved Major findings include:
+At the initial review checkpoint PR #280 had 65 inline review threads: 4 resolved and 61 unresolved. Subsequent source inspection and integration fixed or dispositioned the reported editor, data-integrity, security, performance, taste-tooling and documentation findings. All 65 threads are now resolved, including all 10 threads classified Major. Replies point to specific fixes or corrections on the consolidation branch. Resolution of those historical threads does not replace the current integration CI gate. The main editor fixes included:
 
 - aspect-ratio resizing for zero-width/zero-height objects and inward side-handle resizing;
 - floating panel group position and draggable blank header space;
@@ -127,15 +127,18 @@ At audit time PR #280 had 65 inline review threads: 4 resolved and 61 unresolved
 - browser screenshot path normalization;
 - feedback server UTF-8 chunk handling, invalid JSON validation, feedback target identity and ordering;
 - Aegis Git subprocess pipe deadlock and NUL-safe path handling;
-- tests that overwrite tracked generated reports instead of testing in a temporary directory.
+- test writes to tracked generated reports;
+- taste-canvas source-path handling, version camera restoration, multi-pointer ownership, and unmounted-piece validation;
+- refinement-session UTF-8, request validation, publication identity, root confinement and global queue ordering;
+- browser screenshot output path normalization.
 
-Other unresolved Major findings include a missing marketing-page test update, a formatting error, an unsafe miniature-scale effect clamp, a cancelled reference-picker state leak, and render-time repeated selection-count work. A local-tools security finding also flags screenshot output path traversal in the taste measurement script. Confirm exploitability and intended contracts before making changes; do not dismiss the finding solely because it is a developer tool.
+The fixes and review dispositions are recorded in the integration history. Local build/test execution is still pending.
 
 The PR's passing checks at an earlier checkpoint do not close these review findings or prove the final combined tree is correct.
 
 ### 5. Workflow security checks need consistent ownership
 
-The #281 backup CI run rejected ten mutable GitHub Action tags in `.github/workflows/docker.yml` on its base. Other recent task notes claim all action references were SHA-pinned on a later branch. Reconcile the actual current file and exact head before treating either statement as current. Every workflow should use immutable full-SHA references with reviewed versions and least-privilege permissions.
+The #281 backup CI run rejected ten mutable GitHub Action tags on its older base. The SHA-pinned `.github/workflows/docker.yml` from the UI branch is now integrated. The exact current workflow and remaining repository workflows still require full current-head validation; every workflow should use immutable full-SHA references, reviewed versions and least-privilege permissions.
 
 ## Product and architecture release blockers
 
@@ -154,12 +157,12 @@ These are release gates, not optional feature requests.
 ## Safe integration sequence
 
 1. **Preserve and baseline.** Record every branch/PR head SHA, base SHA, owner, worktree/dirty state, and exact unique commits. Keep all current branches and protected refs. Recheck the remote state before each mutation.
-2. **UI integration base — integrated, fixes in progress.** #280 is a two-parent merge in this branch; high-impact findings listed above were repaired. Reconcile remaining review comments and run native/WASM/full CI on the combined tree.
+2. **UI integration base — integrated and reviewed.** #280 is a two-parent merge in this branch; all 65 inline review threads are answered/resolved. Exact-head native/WASM/full CI remains queued and is not yet passed.
 3. **Nightly skills/governance — selectively integrated.** The 39 unique files are merged; the older failing AT-10 snapshot and conflicting code/baseline files were intentionally not overlaid. Keep nightly's branch and PR intact until the consolidated PR reaches main.
 4. **Parity/site — selectively integrated.** #281 parity docs are merged. The #282 site code/tests were audited; its older layout/stylesheet are superseded by current sources, while release tests were ported. Docker/workflow fixes are included but require current-head Docker CI.
 5. **Port architecture and extension work.** Preserve ADR-0137 and its migration inventory. Bring the extension manifest/schema/template as a metadata-only foundation only after the base branch and cargo graph are reconciled; keep executable extensions disabled until the canonical session/registry and capability enforcement are in production.
 6. **Port independent research plans.** Preserve the advanced SVG and image-processing plans as planning documents, reconcile them with the product roadmap, and avoid implying that planned features are implemented.
-7. **Complete the production foundations.** Close document parity, command/session migration, format parity, 99 feature receipts, accessibility, test coverage, security/provenance, platform and recovery acceptance, plus the outstanding user-visible editing defects.
+7. **Complete the production foundations.** Canonical document/session/command migration, format parity, 99 feature receipts, accessibility, test coverage, security/provenance, platform and recovery acceptance, plus remaining user-visible editing defects, are still open.
 8. **Release from a frozen candidate.** Freeze a commit SHA; run clean native release builds, actual WASM builds and browser E2E, cross-platform CI, full tests, Clippy/rustfmt/rustdoc, dependency/security/license gates, docs/site validation, Docker build/runtime smoke tests, file corpus round-trips, and release packaging/SBOM/provenance. Publish only after the exact candidate SHA passes.
 
 ## Definition of done
