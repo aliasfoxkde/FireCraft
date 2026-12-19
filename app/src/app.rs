@@ -6079,7 +6079,16 @@ impl FireCraft {
                                 // to drive the other, keeping the original w:h ratio.
                                 let ratio_x = cur_w / orig_w;
                                 let ratio_y = cur_h / orig_h;
-                                if ratio_x >= ratio_y {
+                                // Side handles must use their own dragged axis even
+                                // when the user moves inward (a ratio below 1.0).
+                                // Corner handles use whichever axis changed furthest
+                                // from its original scale, in either direction.
+                                let drive_x = match handle_idx {
+                                    3 | 7 => true,
+                                    1 | 5 => false,
+                                    _ => (ratio_x - 1.0).abs() >= (ratio_y - 1.0).abs(),
+                                };
+                                if drive_x {
                                     let new_h = orig_h * ratio_x;
                                     if hi.y >= lo.y {
                                         hi.y = lo.y + new_h;
