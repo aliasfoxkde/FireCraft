@@ -53,7 +53,7 @@ These source edits have not yet been compiled or run in a native/WASM test envir
 
 The earlier #279 nightly AT-10 failures belong to an older test snapshot. The integrated UI branch contains corrected/current tests for canvas rotation shortcuts, the mobile version switcher, shortcut-reference semantics and inline text-editor focus; that source branch previously reported 637 passed, 0 failed, 1 ignored in coverage, plus passing CLI, hygiene and MCP suites. This is useful prior evidence, not evidence for the combined integration head.
 
-The current draft PR does not yet have required CI checks attached to its final integration SHA. The consolidation must be moved to a non-draft review state (or equivalent CI trigger) and all required workflows run against one exact head before any merge decision.
+PR #287 was closed as a superseded draft; the same branch is now presented as ready-for-review PR #288 to trigger the required CI workflows. All required workflows must pass against one exact head before any merge decision.
 
 ## Branch and pull-request inventory
 
