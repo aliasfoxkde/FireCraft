@@ -52,7 +52,7 @@ all ten in the same order (`M` (MENUBAR)).
 
 | CS6 menu | CS6 rows | FireCraft | Verdict | Evidence | Ticket |
 |---|---|---|---|---|---|
-| File | 32 | 32 rows, same order; all rows dispatch (file ops, templates, Bridge, page/state management, export, print) | **implemented** | `M` (File), `app/src/menus.rs::file_menu` | — |
+| File | 32 | 32 rows, same order; file ops, templates, page/state management, export and print dispatch; Bridge opens a “Coming soon” placeholder | **partial** — Bridge integration is not implemented | `M` (File), `app/src/menus.rs::file_menu`, `app/src/menus.rs` (Application Bridge panel) | — |
 | Edit | 25 | 25 rows; Insert submenu carries 11 of CS6's entries (Layer, Page, State, Symbol, Slice, Hotspot, Path, Text, Bitmap, Empty Line, Deselect) | **implemented** | `M` (Edit), `app/src/menus.rs::edit_menu` | — |
 | View | 22 | 22 rows; Magnification 6%–6400%, Grid/Guides/Smart Guides submenus all dispatch | **implemented** | `M` (View) | — |
 | Select | 19 | 19 rows; the four marquee modes and the bitmap-selection save/restore submenu dispatch | **implemented** | `M` (Select) | — |
@@ -60,7 +60,7 @@ all ten in the same order (`M` (MENUBAR)).
 | Text | 15 | 15 rows, 5 submenus; the Font submenu dispatches `text.setFont` over the renderer's five families (CS6 populates it at runtime from the system inventory) | **implemented (static list)** | `M` (Text), `M` (Text), RT_MENU 128 re-read 2026-11-06 | 22.5 |
 | Commands | 4 | 4 rows; *Manage Saved Commands…* opens the saved-commands dialog (add, delete, duplicate refusal, unknown-name reporting) | **implemented** | `M` (Commands), `app/src/dialogs/commands.rs::saved_commands_dialog` | 21.6 |
 | Filters | 10 | 10 rows; 30 filter rows over 6 submenus; *Repeat Filter* re-applies the session's last preset | **implemented** | `M` (Filters), `S/filters_ui.rs` (`FILTER_FAMILIES`) | — |
-| Window | 34 | 34 rows; every row dispatches except the `Extensions` placeholder (the only inert Window row left) | **implemented** — the dock structure in §C now matches CS6 (five stacked tab-groups, bottom Properties dock) | `M` (Window) | 22.5, 22.1 |
+| Window | 34 | 34 rows; every row dispatches except the `Extensions` placeholder (the only inert Window row left) | **partial** — dock structure in §C now matches CS6, but Extensions remains a placeholder | `M` (Window), `app/src/app.rs::default_panel_groups` | 22.5, 22.1 |
 | Help | 6 | 10 rows; Online Help opens the hosted wiki, Keyboard Shortcuts opens the binding table, Feature List/Roadmap/Tutorials open project docs, and Report/Release Notes open the issue templates and changelog | **implemented (FireCraft additions)** | `M` (Help), `S/panels.rs::help_panel`, `S::run_action` | — |
 
 **Inert-row census.** Two of 302 rows render inert, pinned by
@@ -168,8 +168,8 @@ Eighteen have a Window-menu row; five do not.
 | Behaviors (43413) | panel; list, Add menu, Add swap image | **implemented** | `S/panels_web.rs::behaviors_panel` | — |
 | Tools (35058, `cmd_Toolbars_Art`) | the left tool strip | **implemented** | `S/canvas_ui.rs::tools_panel` | 22.2 |
 | **Optimize** (43409, `cmd_Panels_ExportPanel`) | panel; page export settings (`EXPv`) and preview | **implemented** — base panel landed 2026-11-06; full encoder-backed settings, format-aware clearing and preview landed 2026-11-11 in #118 (merged) | `S/panels.rs::optimize_panel`, `M` id 43409 | 20.2 |
-| **Common Library** (45816) | panel; lists the document's own symbols (drag-to-place like Document Library) | **implemented** — 7 folders (2D Objects, Animations, Buttons, Cursors, Flex Components, Forms, Navigation) with filter and selection | `app/src/panels/mod.rs::common_library_panel` | 22.1 |
-| **CSS Properties** (49125) | panel; the selected slice's generated CSS, read-only | **implemented** — generates CSS3 rules for selected objects (single or multi) with Copy to Clipboard | `app/src/panels/bodies.rs` (CSS Properties section) | 22.1 |
+| **Common Library** (45816) | panel; lists the document's own symbols (drag-to-place like Document Library) | **implemented (FireCraft library)** — 7 FireCraft-owned folders with filter and selection; CS6's shipped proprietary library assets are intentionally not copied | `app/src/panels/mod.rs::common_library_panel` | 22.1 |
+| **CSS Properties** (49125) | panel; the selected slice's generated CSS, read-only | **partial** — generates CSS3 rules for selected objects with Copy to Clipboard, but does not provide CS6's CSS property editing surface | `app/src/panels/bodies.rs` (CSS Properties section) | 22.1 |
 | **Find and Replace** (43402, `cmd_PanelFind`) | panel; find over text objects with per-match replace / replace-all (`text.setText`) | **implemented** — landed 2026-11-06 | `S/panels_web.rs::find_replace_panel`, `M` id 43402 | — |
 | **Slices** | panel; slice list with kind, link, export override and click-to-select; hotspot behavior editing and HTML preview | **implemented** — panel landed 2026-11-06; behavior editor and HTML preview landed on main 2026-11-11 in #107 | `S/panels_web.rs::slices_panel` | 20.7 |
 | **Project** (43403, `cmd_PanelProject`) | none | **missing** | **R** | 22.1 |
@@ -212,7 +212,7 @@ dispatches at `S/panels.rs::properties_panel`.
 | Nothing selected | document-level fields (canvas, page, zoom) | document-level fields: Canvas Size, Background Color, Fit Canvas, Export format, Resolution | **implemented** | `app/src/panels/properties.rs::properties_body` (document inspector branch) | 22.4 |
 | Vector path | X/Y/W/H, opacity, blend, visibility, lock, name, fill, stroke, stroke style, effects | X/Y/W/H, opacity, blend, visible, locked, name, fill/stroke + gradient editor, effects list | **implemented** | `S/panels.rs::path_properties`, `S/panels.rs::geometry_fields`, `S/panels.rs::display_controls` | — |
 | Text | the path set **plus** font, size, bold/italic/underline, alignment, text content | all present; characters apply on Enter | **implemented** | `S/panels.rs::text_properties` | 20.1 |
-| Bitmap / image | the path set, minus the fill/stroke the `IMGv` node does not carry; CS6's bitmap-specific tools live in the separate **Image Editing** command panel | name, opacity, blend, visible, locked, pixel-size readout, effects list, 9-slice guides; X/Y/W/H is a readout (decision 0019) | **implemented** | `app/src/panels/properties.rs` (Bitmap branch) | 22.4 |
+| Bitmap / image | the path set, minus the fill/stroke the `IMGv` node does not carry; CS6's bitmap-specific tools live in the separate **Image Editing** command panel | name, opacity, blend, visible, locked, pixel-size readout, effects list, 9-slice guides; X/Y/W/H is a readout (decision 0019) | **partial** — transform fields remain read-only | `app/src/panels/properties.rs` (Bitmap branch) | 22.4 |
 | Symbol instance | definition, symbol number, type, placed-at, Edit/Break Apart, per-state counts, nine-slice guides | all present | **implemented** | `S/panels.rs::symbol_instance_properties` | — |
 | Slice / hotspot | link, alt text, type, name, frame geometry | all present in the inspector; the link fields are the *same editor* the **URL** panel renders, so the two cannot disagree | **implemented** | `S/panels.rs::slice_properties`, `S/panels_web.rs::slice_link_editor` | — |
 | Group | member list, enter-group | member count, Ungroup button; no enter-group (CS6 legacy feature not carried) | **partial** | `app/src/panels/properties.rs` (Group branch) | 22.4 |
@@ -236,9 +236,9 @@ dispatches at `S/panels.rs::properties_panel`.
 | Print / Page Setup | report the gap (no printing) | **not applicable** — FireCraft has no printing story | `M` id 57605, id 57607 | — |
 | **Autosave / crash recovery** | web: whole-document localStorage persistence with boot restore; desktop: journal sidecar snapshot with a Recover/Discard offer, undo intact across the boundary (**21.1, landed 2026-11-07**) | **implemented** | `S/mod.rs::check_recovery`, `S/mod.rs::recovery_ui` | — |
 | **Preferences dialog** | Edit ▸ Preferences… opens a real dialog (UI scale, persisted in `ShellLayout`) (**21.4, landed 2026-11-07**) | **implemented** | `M` id 35034, `S/panels.rs::preferences_ui` | — |
-| **Keyboard Shortcuts editor** | the Help row opens a *read-only* binding table, not an editor; the four alternative keymap sets are selectable in Preferences ▸ Keyboard (**landed 2026-11-16**, decision [0126](decisions/0126-the-keymap-sets-are-overrides-of-the-cs6-table.md)) and the whole table is published as [`SHORTCUTS.md`](SHORTCUTS.md) | **implemented** — the sets and the published table are there; per-verb rebinding is a CS6 legacy feature not carried | `app/src/dialogs/about.rs::shortcuts_dialog`, `app/src/layout/shortcuts.rs` | 21.4 |
+| **Keyboard Shortcuts editor** | the Help row opens a *read-only* binding table, not an editor; the four alternative keymap sets are selectable in Preferences ▸ Keyboard (**landed 2026-11-16**, decision [0126](decisions/0126-the-keymap-sets-are-overrides-of-the-cs6-table.md)) and the whole table is published as [`SHORTCUTS.md`](SHORTCUTS.md) | **partial** — searchable reference and selectable keymap sets exist; per-verb rebinding is not implemented | `app/src/dialogs/about.rs::shortcuts_dialog`, `app/src/layout/shortcuts.rs` | 21.4 |
 | Save Steps As Command / Replay | History panel's Save Steps…/Replay… | **implemented** | `S/panels.rs::history_section` | 20.6 |
-| **In-app scripting** (Commands ▸ Run Script…) | Run Script runs `.jsf` through the scripting host and `.fwsteps` through journal replay (**21.6, landed 2026-11-07**); the sibling *Manage Saved Commands…* row is still inert and CS6's extension installer is a recorded gap | **implemented** — the runner is there, the saved-command manager is there (add, delete, duplicate refusal, unknown-name reporting); CS6's extension installer is a recorded gap | `app/src/menus.rs::commands_menu`, `app/src/dialogs/commands.rs::saved_commands_dialog` | 21.6 |
+| **In-app scripting** (Commands ▸ Run Script…) | Run Script runs `.jsf` through the scripting host and `.fwsteps` through journal replay (**21.6, landed 2026-11-07**); *Manage Saved Commands…* opens a manager; CS6's extension installer remains a recorded gap | **partial** — script runner and saved-command manager work; extension installation and the reviewed FireCraft extension runtime are not implemented | `app/src/menus.rs::commands_menu`, `app/src/dialogs/commands.rs::saved_commands_dialog` | 21.6 |
 
 ---
 
@@ -303,9 +303,9 @@ own inspector fields, context-menu rows, and status-bar readout.
 |---|---|---|---|---|---|
 | Nothing selected | document fields | edit verbs | canvas size | **implemented** | 22.4 |
 | Single path | path fields | path verbs | bounds | **implemented** | — |
-| Multiple paths | path fields (first) | multi verbs | bounds + count | **implemented** — align/distribute work; the inspector shows the first object | 22.4 |
+| Multiple paths | path fields (first) | multi verbs | bounds + count | **partial** — align/distribute work; the inspector shows only the first object's fields | 22.4 |
 | Text object | text fields | text verbs | bounds | **implemented** | 20.1 |
-| Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **implemented** | 22.4 |
+| Bitmap object | bitmap fields (transform strip read-only) | bitmap verbs | bounds | **partial** — transform strip does not edit the bitmap bounds | 22.4 |
 | Symbol instance | instance fields | instance verbs | bounds | **implemented** | — |
 | Slice / hotspot | slice fields + the URL panel's editor | web verbs | bounds | **implemented** | 20.7 (behaviors) |
 | Group | group fields (no enter-group) | group verbs | bounds | **partial** | 22.4 |
