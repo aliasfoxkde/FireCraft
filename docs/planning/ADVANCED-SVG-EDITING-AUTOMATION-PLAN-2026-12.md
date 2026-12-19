@@ -1,10 +1,10 @@
 # Advanced SVG Editing & Automation — Audit, Architecture Plan, and Agent Handoff
 
-**Repository:** \`aliasfoxkde/FireCraft\`  
-**Branch:** \`feat/advanced-svg-editing-automation\`  
-**Baseline:** \`main\` at \`532a98ef8a815b3a09e8c281ad563633ee84f303\`  
-**Baseline commit:** \`chore(docker): add web and desktop container images (#278)\`  
-**Prepared:** 2026-12-16  
+**Repository:** \`aliasfoxkde/FireCraft\`
+**Branch:** \`feat/advanced-svg-editing-automation\`
+**Baseline:** \`main\` at \`532a98ef8a815b3a09e8c281ad563633ee84f303\`
+**Baseline commit:** \`chore(docker): add web and desktop container images (#278)\`
+**Prepared:** 2026-12-16
 **Status:** Planning and source audit only. No implementation changes are included in this commit.
 
 ## 1. Executive decision
@@ -161,8 +161,8 @@ An important implementation distinction: the existing request builder should not
 
 ### 4.1 Baidu Unlimited-SVG
 
-Repository: [baidu/Unlimited-SVG](https://github.com/baidu/Unlimited-SVG)  
-License: [MIT](https://github.com/baidu/Unlimited-SVG/blob/main/LICENSE)  
+Repository: [baidu/Unlimited-SVG](https://github.com/baidu/Unlimited-SVG)
+License: [MIT](https://github.com/baidu/Unlimited-SVG/blob/main/LICENSE)
 Primary implementation files: \`infer_hf.py\`, \`infer_vllm.py\`, and \`README.md\`.
 
 The current repository is a compact inference release bundle, not an SVG manipulation framework. It publishes example Transformers and vLLM inference clients for a model that converts an input image into SVG. Its vLLM example uses an OpenAI-compatible HTTP endpoint, sends an image data URI, and streams text output. Its preprocessing illustrates EXIF orientation handling, alpha compositing, aspect-preserving padding to a square image, and a consistent image resolution. The example extracts an SVG candidate and parses it before writing the output.
@@ -189,8 +189,8 @@ The current repository is a compact inference release bundle, not an SVG manipul
 
 ### 4.2 SVG-Edit
 
-Repository: [SVG-Edit/svgedit](https://github.com/SVG-Edit/svgedit)  
-License: [MIT](https://github.com/SVG-Edit/svgedit/blob/master/LICENSE-MIT.txt)  
+Repository: [SVG-Edit/svgedit](https://github.com/SVG-Edit/svgedit)
+License: [MIT](https://github.com/SVG-Edit/svgedit/blob/master/LICENSE-MIT.txt)
 The inspected main branch package manifest identifies \`@svgedit/svgcanvas\` version \`7.5.0\`.
 
 SVG-Edit separates the canvas engine from the editor UI. The README documents embedding the editor into a host page, configuring it, and using \`@svgedit/svgcanvas\` independently to build another interface. This separation is valuable even if FireCraft never embeds the package.
@@ -589,7 +589,7 @@ Do not mark unsupported format features as implemented based on a menu item, enu
 
 ## 12. Agent handoff instructions
 
-**Branch:** \`feat/advanced-svg-editing-automation\`  
+**Branch:** \`feat/advanced-svg-editing-automation\`
 **Baseline SHA:** \`532a98ef8a815b3a09e8c281ad563633ee84f303\`
 
 ### Before changing code
