@@ -29,6 +29,8 @@
 - [decisions/0137-canonical-model-migration-order.md](decisions/0137-canonical-model-migration-order.md) — accepted migration sequence: preserve the neutral document model, complete parity, then converge session/history and production dispatch.
 - [planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md) — source-audited field parity, characterization fixtures, migration steps and stop conditions.
 - [planning/EXTENSION_MARKETPLACE_PLAN.md](planning/EXTENSION_MARKETPLACE_PLAN.md) — extension metadata, lifecycle and trust boundaries; current crate validates manifests only and does not execute code.
+- [planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md](planning/REFERENCE-TO-ROADMAP-EXECUTION-PLAN-2026-12.md) — reference-informed product sequence with evidence, clean-room and scope guardrails.
+- [research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md](research/OPEN-SOURCE-REFERENCE-AUDIT-2026-12-18.md) — source-backed review of supplied open-source references and how their useful observations map to existing tasks.
 
 ## Architecture Consolidation & Integration Standards
 - [audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md](audits/TWO-TREE-EDITOR-AUDIT-2026-12-07.md) — exact-SHA audit of both editor trees, release divergence, data/format/persistence risks and CI coverage.
