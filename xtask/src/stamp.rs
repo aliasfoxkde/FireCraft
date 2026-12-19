@@ -1160,22 +1160,22 @@ source = \"registry+https://github.com/rust-lang/crates.io-index\"
     fn standalone_app_lock_includes_the_app_and_shared_workspace_crates() {
         let app = Member {
             name: "firecraft".to_owned(),
-            manifest: PathBuf::from("app/Cargo.toml"),
-            dir: PathBuf::from("app"),
+            manifest: std::path::PathBuf::from("app/Cargo.toml"),
+            dir: std::path::PathBuf::from("app"),
         };
         let local = standalone_lock_packages(&app, &["doc".to_owned(), "engine".to_owned()]);
-        assert_eq!(local, vec!["doc", "engine", "firecraft"]);
+        assert_eq!(local, vec!["doc".to_owned(), "engine".to_owned(), "firecraft".to_owned()]);
     }
 
     #[test]
     fn standalone_fuzz_lock_stamps_shared_crates_without_releasing_the_driver() {
         let fuzz = Member {
             name: "firecraft-fuzz".to_owned(),
-            manifest: PathBuf::from("fuzz/Cargo.toml"),
-            dir: PathBuf::from("fuzz"),
+            manifest: std::path::PathBuf::from("fuzz/Cargo.toml"),
+            dir: std::path::PathBuf::from("fuzz"),
         };
         let local = standalone_lock_packages(&fuzz, &["doc".to_owned(), "engine".to_owned()]);
-        assert_eq!(local, vec!["doc", "engine"]);
+        assert_eq!(local, vec!["doc".to_owned(), "engine".to_owned()]);
     }
 
     #[test]
