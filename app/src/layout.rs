@@ -36,6 +36,13 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         shortcuts::paste_once(ui, app, Some(&payload));
     }
     #[cfg(target_arch = "wasm32")]
+    for mode in crate::take_browser_file_cancellations() {
+        if mode == FileMode::Import && app.preview_reference_pending {
+            app.preview_reference_pending = false;
+            app.status = "Reference image selection cancelled".to_string();
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
     for (mode, name, bytes) in crate::take_browser_files() {
         let _ = app.open_browser_file(mode, &name, &bytes);
     }
