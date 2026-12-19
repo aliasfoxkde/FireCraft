@@ -1,4 +1,17 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
+const execFileSync = require('child_process').execFileSync;
+
+const appBundle = path.join(__dirname, '..', 'app', 'dist', 'wasm');
+const expectedVersion = execFileSync('bash', ['scripts/version.sh'], {
+  cwd: path.join(__dirname, '..'),
+  encoding: 'utf8',
+}).trim();
+const expectedAppTree = execFileSync('git', ['rev-parse', 'HEAD:app'], {
+  cwd: path.join(__dirname, '..'),
+  encoding: 'utf8',
+}).trim();
 
 test('Web bundle loads', async ({ page }) => {
   await page.goto('http://localhost:8999/', { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -7,26 +20,30 @@ test('Web bundle loads', async ({ page }) => {
   await page.waitForTimeout(8000);
 });
 
-test('version.json is accessible', async ({ request }) => {
-  const resp = await request.get('http://localhost:8999/version.json');
+test('release build metadata matches this source tree', async ({ request }) => {
+  const resp = await request.get('http://localhost:8999/BUILD-INFO.txt');
   expect(resp.status()).toBe(200);
-  const json = await resp.json();
-  expect(json.version).toBeTruthy();
+  const lines = (await resp.text()).trim().split(/\r?\n/);
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toBe(`FireCraft ${expectedVersion}`);
+  expect(lines[1]).toMatch(/^source: [0-9a-f]{40}$/);
+  const sourceAppTree = execFileSync(
+    'git', ['rev-parse', `${lines[1].slice('source: '.length)}:app`],
+    { cwd: path.join(__dirname, '..'), encoding: 'utf8' },
+  ).trim();
+  expect(sourceAppTree).toBe(expectedAppTree);
 });
 
-test('_redirects file is accessible', async ({ request }) => {
-  const resp = await request.get('http://localhost:8999/_redirects');
+test('release WASM bundle assets are accessible', async ({ request }) => {
+  const resp = await request.get('http://localhost:8999/firecraft_bg.wasm');
   expect(resp.status()).toBe(200);
-  const text = await resp.text();
-  expect(text).toContain('index.html');
+  expect((await resp.body()).byteLength).toBeGreaterThan(0);
 });
 
 // Issue #248: the deployed web bundle must answer the WebOS host bridge
 // when embedded cross-origin. Two static servers on distinct ports give
 // the host page and the iframe distinct origins.
 const http = require('http');
-const fs = require('fs');
-const path = require('path');
 
 const HOST_HTML = `<!doctype html><html><body>
 <iframe id="fc" src="http://127.0.0.1:8997/" style="width:800px;height:600px"></iframe>
@@ -56,7 +73,7 @@ function serve(root) {
 test('cross-origin WebOS embed gets ready, openDocument and ping replies', async ({ page, context }) => {
   // The dev wasm bundle is ~70 MB; boot plus the 90 s ready poll needs headroom.
   test.setTimeout(240_000);
-  const app = serve(path.join(__dirname, '..', 'app', 'dist', 'wasm'));
+  const app = serve(appBundle);
   const host = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(HOST_HTML);

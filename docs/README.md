@@ -7,6 +7,7 @@
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, evidence and execution audit.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.
 - [audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md](audits/GITHUB-ACTIONS-STALE-RUN-CLEANUP-2026-12-19.md) — Exact run IDs for superseded Actions runs canceled while retaining current-head and latest-source validation.
+- [audits/E2E-WASM-2026-12-19.md](audits/E2E-WASM-2026-12-19.md) — Current-source Firefox/Playwright WASM test receipt and explicit remaining editor E2E gaps.
 - [planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md](planning/QUALITY_AND_FIT-AND-FINISH_PLAN.md) — v1 quality program & 9/10 per-feature bar.
 - [planning/v1-quality-program/](planning/v1-quality-program/inventory/features.json) — Feature inventory & per-feature receipts.
 - [planning/REPOSITORY_QUALITY_PROGRAM.md](planning/REPOSITORY_QUALITY_PROGRAM.md) — Audited, phased quality program spanning both trees, coverage, CI/CD, docs, accessibility and release gates.
