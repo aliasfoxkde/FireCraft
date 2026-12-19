@@ -9383,13 +9383,28 @@ impl FireCraft {
 
     pub fn open_external_url(&self, url: &str) {
         self.last_open_url.set(Some(url.to_string()));
+        // Harnesses verify the requested destination above. Never launch the
+        // user's browser while tests are running.
+        if cfg!(test) {
+            return;
+        }
         #[cfg(target_os = "windows")]
         {
-            let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
+            let _ = std::process::Command::new("explorer.exe")
+                .arg(url)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
         }
         #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
         {
-            let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+            let _ = std::process::Command::new("xdg-open")
+                .arg(url)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
         }
         #[cfg(target_arch = "wasm32")]
         {
