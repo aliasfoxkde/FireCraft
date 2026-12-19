@@ -12,7 +12,7 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; archive only after mapping unique work. |
 | DOC-02 | RESOLVED | Recovered the ignored 2026-12-17 Vim swap to a separate file, compared it with the tracked plan, found no unique unsaved planning content, and removed the stale swap. |
 | VIS-01 | IN PROGRESS | Integrate design tokens, `DESIGN.md`, taste canvas and focused before/after evidence; complete the cross-theme/component audit. |
-| VIS-02 | OPEN | Build fail-closed validation for all 99 feature receipts; keep each unverified until functional and visual evidence is reviewed. |
+| VIS-02 | IN PROGRESS | Added a fail-closed validator and CI self-tests for the 99 inventory/receipt pairs, including tracked functional logs, build-matched PNG evidence and source-change invalidation; all 99 remain unverified pending per-feature evidence review. |
 | EDIT-01 | IN PROGRESS | Combined branch adds shared multi-selection transforms, selection contours/handles, cursor states, layer highlighting and toolbar reset regressions; finish cross-platform geometry and manual evidence review. |
 | INT-01 | OPEN | Specify and test editable Fireworks/FireCraft clipboard behavior, including explicit flattening/loss cases. |
 | EXT-01 | IN PROGRESS | Historical extension research is recorded; define the stable contract, trust model, permissions, lifecycle and Marketplace before implementing optional modules. |
