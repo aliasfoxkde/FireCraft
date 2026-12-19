@@ -4,6 +4,8 @@ const path = require('path');
 const execFileSync = require('child_process').execFileSync;
 
 const appBundle = path.join(__dirname, '..', 'app', 'dist', 'wasm');
+const HOST_RESPONSE_TIMEOUT_MS = 30 * 1000;
+
 const expectedVersion = execFileSync('bash', ['scripts/version.sh'], {
   cwd: path.join(__dirname, '..'),
   encoding: 'utf8',
@@ -133,7 +135,7 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
     await expect
       .poll(async () =>
         (await replies()).some((r) => r.requestId === 'req-1' && r.ok === true),
-        { timeout: 30000 })
+        { timeout: HOST_RESPONSE_TIMEOUT_MS })
       .toBe(true);
     // openDocument through the bridge.
     await page.evaluate(() => {
@@ -144,7 +146,7 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
         { source: 'webos-host', type: 'openDocument', bytes: bytes.buffer }, '*');
     });
     await expect
-      .poll(async () => (await replies()).some((r) => r.type === 'opened'), { timeout: 30000 })
+      .poll(async () => (await replies()).some((r) => r.type === 'opened'), { timeout: HOST_RESPONSE_TIMEOUT_MS })
       .toBe(true);
 
     // Exercise a real edit through the canonical host command registry, then
@@ -157,10 +159,10 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
       }, '*');
     });
     await expect
-      .poll(async () => (await replies()).some((r) => r.type === 'applied' && r.ok === true), { timeout: 30000 })
+      .poll(async () => (await replies()).some((r) => r.type === 'applied' && r.ok === true), { timeout: HOST_RESPONSE_TIMEOUT_MS })
       .toBe(true);
     await expect
-      .poll(async () => (await replies()).some((r) => r.requestId === 'req-apply' && r.ok === true), { timeout: 30000 })
+      .poll(async () => (await replies()).some((r) => r.requestId === 'req-apply' && r.ok === true), { timeout: HOST_RESPONSE_TIMEOUT_MS })
       .toBe(true);
 
     for (const [requestId, name] of [['req-undo', 'edit.undo'], ['req-redo', 'edit.redo']]) {
@@ -170,7 +172,7 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
         }, '*');
       }, { requestId, name });
       await expect
-        .poll(async () => (await replies()).some((r) => r.requestId === requestId && r.ok === true), { timeout: 30000 })
+        .poll(async () => (await replies()).some((r) => r.requestId === requestId && r.ok === true), { timeout: HOST_RESPONSE_TIMEOUT_MS })
         .toBe(true);
     }
 
@@ -183,7 +185,7 @@ test('cross-origin WebOS embed gets ready, openDocument and ping replies', async
       const reply = (await replies()).find((r) => r.requestId === 'req-export');
       return reply && reply.ok === true && reply.byteLength > 100 &&
         JSON.stringify(reply.signature) === JSON.stringify([137, 80, 78, 71, 13, 10, 26, 10]);
-    }, { timeout: 30000 }).toBe(true);
+    }, { timeout: HOST_RESPONSE_TIMEOUT_MS }).toBe(true);
   } finally {
     app.close();
     host.close();
