@@ -47,7 +47,7 @@ path,classification,authority,owner_role,named_owner,last_committed_source_chang
 .github/CONTRIBUTING.md,active,workflow guidance,CI maintainer,not recorded,cdd02ebb109c,not recorded,1
 .github/PULL_REQUEST_TEMPLATE.md,active,workflow guidance,CI maintainer,not recorded,8ce576257264,not recorded,0
 .github/SECURITY.md,active,workflow guidance,CI maintainer,not recorded,8ce576257264,not recorded,0
-AGENTS.md,active,canonical,Repository maintainer / task owner,not recorded,55c2cb95c06b,not recorded,7
+AGENTS.md,active,canonical,Repository maintainer / task owner,not recorded,c5cc6d7ab73b,not recorded,7
 CODE_OF_CONDUCT.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,0
 CONTRIBUTING.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,0
 DESIGN.md,active,supporting reference,Domain owner (person not recorded),not recorded,262d583b1193,not recorded,1
@@ -67,7 +67,7 @@ docs/FEATURES.md,active,supporting reference,Domain owner (person not recorded),
 docs/GITHUB_OPERATING_STANDARD.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,3
 docs/GLOSSARY.md,active,supporting reference,Domain owner (person not recorded),not recorded,445a10d0c60d,not recorded,2
 docs/INTEGRATIONS.md,active,supporting reference,Domain owner (person not recorded),not recorded,a1bd6fafe8fc,not recorded,3
-docs/README.md,active,canonical,Repository maintainer / task owner,not recorded,1cdc11d8291e,not recorded,1
+docs/README.md,active,canonical,Repository maintainer / task owner,not recorded,c5cc6d7ab73b,not recorded,1
 docs/RELEASING.md,active,supporting reference,Domain owner (person not recorded),not recorded,66d688d62965,not recorded,5
 docs/ROADMAP.md,active,supporting reference,Domain owner (person not recorded),not recorded,90e0b91bd713,not recorded,3
 docs/SHORTCUTS.md,active,supporting reference,Domain owner (person not recorded),not recorded,e7e6ee54bf30,not recorded,7
@@ -288,7 +288,7 @@ docs/audits/AUDIT-2026-11-30.md,historical,evidence snapshot,Audit author / doma
 docs/audits/CONSOLIDATION-AUDIT-2026-12-18.md,historical,evidence snapshot,Audit author / domain owner,not recorded,9f24deb20be3,not recorded,7
 docs/audits/CT-09-CANDIDATE-SHELL-COMPARISON-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,2
 docs/audits/CT-53-PERF-BASELINES-2026-12-12.md,historical,evidence snapshot,Audit author / domain owner,not recorded,15f64385c365,not recorded,0
-docs/audits/DOCUMENTATION-INVENTORY.md,historical,evidence snapshot,Audit author / domain owner,not recorded,uncommitted (not present at baseline),not recorded,2
+docs/audits/DOCUMENTATION-INVENTORY.md,historical,evidence snapshot,Audit author / domain owner,not recorded,c5cc6d7ab73b,not recorded,2
 docs/audits/E2E-WASM-2026-12-19.md,historical,evidence snapshot,Audit author / domain owner,not recorded,a0f74250d81a,not recorded,0
 docs/audits/FIREWORKS-REFERENCE-GAP-AUDIT-2026-11-28.md,historical,evidence snapshot,Audit author / domain owner,not recorded,445a10d0c60d,not recorded,0
 docs/audits/GATE-0-BASELINE-RECEIPT-2026-12-07.md,historical,evidence snapshot,Audit author / domain owner,not recorded,b45c975199f2,not recorded,8
@@ -595,7 +595,7 @@ docs/standards/APP-INTEGRATION-CONTRACT.md,active,normative reference,Architectu
 docs/standards/APP-INTEGRATION-SPEC-2026-12.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,9
 docs/standards/THIRD-PARTY-ENGINEERING-SKILL-NOTICE.md,active,normative reference,Architecture / domain owner,not recorded,b45c975199f2,not recorded,1
 docs/tasks/DESIGN-REFACTOR-FOLLOWUPS.md,active,task authority,Task owner / repository maintainer,not recorded,f49c36d64b40,not recorded,2
-docs/tasks/REPOSITORY-QUALITY-TASKS.md,active,task authority,Task owner / repository maintainer,not recorded,9c64065be821,not recorded,6
+docs/tasks/REPOSITORY-QUALITY-TASKS.md,active,task authority,Task owner / repository maintainer,not recorded,c5cc6d7ab73b,not recorded,6
 docs/tasks/T27-01-release-baseline.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
 docs/tasks/T27-02-audit-release-tags-and-assets.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0
 docs/tasks/T27-03-audit-pr8-and-pr9.md,active,task authority,Task owner / repository maintainer,not recorded,1536f5860dfc,not recorded,0

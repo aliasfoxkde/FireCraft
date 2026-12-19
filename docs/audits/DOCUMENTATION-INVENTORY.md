@@ -1,6 +1,6 @@
 # Documentation Inventory — 2026-12-19
 
-Generated from tracked and non-ignored Markdown in the working tree, based on source-history baseline `9c64065be821`. Per-file last-committed-source values describe that baseline history; uncommitted files are labeled explicitly, and this report does not claim the working-tree edits in this inventory pass were separately reviewed.
+Generated from tracked and non-ignored Markdown in the working tree, based on source-history baseline `c5cc6d7ab73b`. Per-file last-committed-source values describe that baseline history; uncommitted files are labeled explicitly, and this report does not claim the working-tree edits in this inventory pass were separately reviewed.
 
 | Classification | Files |
 |---|---:|
