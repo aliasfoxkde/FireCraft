@@ -1252,6 +1252,40 @@ mod tests {
     }
 
     #[test]
+    fn arbitrary_angle_rounded_rectangle_rotation_preserves_corner_curves() {
+        let mut rounded_rect = Obj::new(
+            Shape::Rect {
+                min: Vec2::new(10.0, 20.0),
+                max: Vec2::new(110.0, 80.0),
+                corner_radius: 12.0,
+                filled: true,
+            },
+            Some(Color32::WHITE),
+            None,
+        );
+
+        FireCraft::rotate_obj_by_angle(
+            &mut rounded_rect,
+            Vec2::new(60.0, 50.0),
+            std::f32::consts::FRAC_PI_4,
+        );
+
+        let Shape::Path {
+            points,
+            handles,
+            closed: true,
+        } = rounded_rect.kind
+        else {
+            panic!("rotated rounded rectangle should be a closed path");
+        };
+        assert_eq!(points.len(), 8, "rounded corners use cubic arc anchors");
+        assert_eq!(handles.len(), 8);
+        assert!(handles.iter().any(|handle| {
+            handle.incoming.length_sq() > 0.0 || handle.outgoing.length_sq() > 0.0
+        }));
+    }
+
+    #[test]
     fn scaling_bitmap_changes_its_display_bounds_without_resampling_source_pixels() {
         let mut app = FireCraft::new(None);
         let index = app.push_object(Obj::new(

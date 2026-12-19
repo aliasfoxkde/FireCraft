@@ -571,8 +571,82 @@ impl FireCraft {
         )
     }
 
+    pub(super) fn rect_to_path_with_handles(
+        min: Vec2,
+        max: Vec2,
+        corner_radius: f32,
+    ) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
+        let lo = min.min(max);
+        let hi = min.max(max);
+        let radius = corner_radius
+            .min((hi.x - lo.x) * 0.5)
+            .min((hi.y - lo.y) * 0.5);
+        if radius <= 0.5 {
+            return (
+                vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
+                vec![crate::doc::PathHandles::default(); 4],
+            );
+        }
+        let k = 0.552_284_8 * radius;
+        (
+            vec![
+                Vec2::new(lo.x + radius, lo.y),
+                Vec2::new(hi.x - radius, lo.y),
+                Vec2::new(hi.x, lo.y + radius),
+                Vec2::new(hi.x, hi.y - radius),
+                Vec2::new(hi.x - radius, hi.y),
+                Vec2::new(lo.x + radius, hi.y),
+                Vec2::new(lo.x, hi.y - radius),
+                Vec2::new(lo.x, lo.y + radius),
+            ],
+            vec![
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(-k, 0.0),
+                    outgoing: Vec2::ZERO,
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(k, 0.0),
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(0.0, -k),
+                    outgoing: Vec2::ZERO,
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(0.0, k),
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(k, 0.0),
+                    outgoing: Vec2::ZERO,
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(-k, 0.0),
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(0.0, k),
+                    outgoing: Vec2::ZERO,
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::ZERO,
+                    outgoing: Vec2::new(0.0, -k),
+                },
+            ],
+        )
+    }
+
     pub(super) fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
         match &obj.kind {
+            Shape::Rect {
+                min,
+                max,
+                corner_radius,
+                ..
+            } => Self::rect_to_path_with_handles(*min, *max, *corner_radius),
+            Shape::Ellipse { center, radius, .. } => {
+                Self::ellipse_to_path_with_handles(*center, *radius)
+            }
             Shape::Path {
                 points, handles, ..
             } => {
@@ -1141,64 +1215,7 @@ impl FireCraft {
                 corner_radius,
                 ..
             } => {
-                let lo = min.min(*max);
-                let hi = min.max(*max);
-                let cr = (*corner_radius)
-                    .min((hi.x - lo.x) * 0.5)
-                    .min((hi.y - lo.y) * 0.5);
-                let (points, handles) = if cr > 0.5 {
-                    let k = 0.552_284_8 * cr;
-                    let pts = vec![
-                        Vec2::new(lo.x + cr, lo.y),
-                        Vec2::new(hi.x - cr, lo.y),
-                        Vec2::new(hi.x, lo.y + cr),
-                        Vec2::new(hi.x, hi.y - cr),
-                        Vec2::new(hi.x - cr, hi.y),
-                        Vec2::new(lo.x + cr, hi.y),
-                        Vec2::new(lo.x, hi.y - cr),
-                        Vec2::new(lo.x, lo.y + cr),
-                    ];
-                    let hdls = vec![
-                        PathHandles {
-                            incoming: Vec2::new(-k, 0.0),
-                            outgoing: Vec2::ZERO,
-                        },
-                        PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(k, 0.0),
-                        },
-                        PathHandles {
-                            incoming: Vec2::new(0.0, -k),
-                            outgoing: Vec2::ZERO,
-                        },
-                        PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(0.0, k),
-                        },
-                        PathHandles {
-                            incoming: Vec2::new(k, 0.0),
-                            outgoing: Vec2::ZERO,
-                        },
-                        PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(-k, 0.0),
-                        },
-                        PathHandles {
-                            incoming: Vec2::new(0.0, k),
-                            outgoing: Vec2::ZERO,
-                        },
-                        PathHandles {
-                            incoming: Vec2::ZERO,
-                            outgoing: Vec2::new(0.0, -k),
-                        },
-                    ];
-                    (pts, hdls)
-                } else {
-                    (
-                        vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)],
-                        vec![PathHandles::default(); 4],
-                    )
-                };
+                let (points, handles) = Self::rect_to_path_with_handles(*min, *max, *corner_radius);
                 Shape::Path {
                     points,
                     closed: true,

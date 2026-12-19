@@ -286,6 +286,34 @@ pub fn run_native() {
                     fc.set_tool(crate::app::Tool::Select);
                     fc.select_single(Some(index));
                 }
+                Some("rounded-rect-rotation") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut rounded_rect = crate::doc::Obj::new(
+                        crate::doc::Shape::Rect {
+                            min: center - eframe::egui::Vec2::new(90.0, 55.0),
+                            max: center + eframe::egui::Vec2::new(90.0, 55.0),
+                            corner_radius: 24.0,
+                            filled: true,
+                        },
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                        None,
+                    );
+                    crate::app::FireCraft::rotate_obj_by_angle(
+                        &mut rounded_rect,
+                        center,
+                        std::f32::consts::FRAC_PI_4,
+                    );
+                    rounded_rect.name = "Rounded rectangle rotated 45 degrees".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(rounded_rect);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                }
                 Some("filters") => {
                     fc.show_welcome = false;
                     if fc.doc().page().layers[0].objects.is_empty() {
@@ -334,7 +362,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|polygon-resize|ellipse-rotation|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|polygon-resize|ellipse-rotation|rounded-rect-rotation|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }
