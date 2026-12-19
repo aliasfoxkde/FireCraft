@@ -21,7 +21,7 @@ mod harness;
 mod host_client;
 mod icons;
 mod jobs;
-mod layout;
+pub(crate) mod layout;
 mod mcp;
 mod menus;
 mod ocio;
