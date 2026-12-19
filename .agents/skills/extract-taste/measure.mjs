@@ -567,9 +567,10 @@ const CHECK = `(async () => {
   const vars = [...document.querySelectorAll('head style')].map((s) => s.textContent).join('\\n').match(/--(?!canvas)[\\w-]+\\s*:/g) || []
   if (vars.length < 4) problems.push('Put the taste’s values in :root (--taste-ink, --taste-ground, --taste-sans, --taste-ease…), at least 4, and use them in the pieces.')
   const named = (re) => tpls.some((t) => re.test(t.dataset.name || ''))
+  const textlessStill = document.documentElement.hasAttribute('data-textless-still')
   if (!named(/^Palette\\b/i)) problems.push('No “Palette · …” piece: a swatch for every colour in use, with hex, role and where it appears.')
-  if (!named(/^Fonts?\\b/i)) problems.push('No “Fonts · …” piece: a card per family with its weights and uses (skip only for a still without text).')
-  if (!named(/^Type scale\\b/i)) problems.push('No “Type scale · …” piece: every text style in use, labelled role · weight · size/line · tracking.')
+  if (!textlessStill && !named(/^Fonts?\\b/i)) problems.push('No “Fonts · …” piece: a card per family with its weights and uses.')
+  if (!textlessStill && !named(/^Type scale\\b/i)) problems.push('No “Type scale · …” piece: every text style in use, labelled role · weight · size/line · tracking.')
   if (!named(/^Signature\\b/i)) problems.push('No “Signature · …” piece: the moment people remember from the source, drawn at full fidelity, up to 960 wide.')
   if (!named(/^Application\\b/i)) problems.push('No “Application · …” piece: the taste on an element the source does not have.')
   const kind = (t) => (/^(Layout|Signature)\\b/i.exec(t.dataset.name || '') || [''])[0].toLowerCase()
@@ -591,6 +592,14 @@ const CHECK = `(async () => {
   const items = []
   const grounds = []
   const big = {}
+  const mountedIds = [...document.querySelectorAll('.tc-item')].map((item) => item.dataset.id).filter(Boolean)
+  const mountedSet = new Set(mountedIds)
+  for (const tpl of tpls) {
+    if (!mountedSet.has(tpl.id)) problems.push(tpl.id + ': template is declared but never mounted; check canvas.js and its setup errors.')
+  }
+  if (mountedIds.length !== tpls.length || mountedSet.size !== mountedIds.length) {
+    problems.push('Mounted piece count does not match declared templates (' + mountedIds.length + ' mounted, ' + tpls.length + ' declared).')
+  }
   const lum = (c) => { const m = (c || '').match(/[\\d.]+/g); if (!m || (m[3] !== undefined && +m[3] === 0)) return null; const [r, g, b] = m.map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 }
   for (const sec of document.querySelectorAll('.tc-item')) {
     const id = sec.dataset.id, tpl = document.getElementById(id), host = sec.querySelector('.tc-preview'), root = host.shadowRoot
@@ -619,7 +628,7 @@ const CHECK = `(async () => {
     grounds.push(lum(getComputedStyle(host).backgroundColor))
     // large lines, to catch the same headline shown in several pieces
     for (const el of root.querySelectorAll('*')) {
-      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim().toLowerCase()
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\\s+/g, ' ').trim().toLowerCase()
       if (own.length < 4 || parseFloat(getComputedStyle(el).fontSize) < 28) continue
       ;(big[own] ||= new Set()).add(id)
     }
