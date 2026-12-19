@@ -170,6 +170,23 @@ No refs were deleted in this recheck. PR #279 has no GitForge mirror; PR #281's 
 
 ## Follow-up
 
+## Latest recheck — after PR #288 lockfile repair — 2026-12-19
+
+`git ls-remote --heads` reports 47 GitForge heads and 16 GitHub heads. There are eight open PRs and ten local worktrees after removing the temporary Docker reproduction worktree created for the lockfile investigation. No refs were deleted: the ancestry check found no non-protected, non-open, non-worktree GitForge branch fully contained in GitForge `main`, and no such GitHub branch fully contained in GitHub `main`. Unmatched and tip-mismatched refs remain preserved.
+
+| PR | GitHub head | GitForge head | Disposition |
+|---|---|---|---|
+| [#288](https://github.com/aliasfoxkde/FireCraft/pull/288) | `consolidation/production-readiness-2026-12-18` at `be91d284` | same-named ref at `aeaecca8` | Preserve both divergent histories. A GitForge backup ref `fix/docker-lockfile-sync-2026-12-19` points to `be91d284` until the current PR history is integrated. |
+| [#286](https://github.com/aliasfoxkde/FireCraft/pull/286) | `feat/canonical-model-convergence-2026-12-19` at `50a3276e` | exact match | Preserve active migration proposal and worktree. |
+| [#285](https://github.com/aliasfoxkde/FireCraft/pull/285) | `feat/extension-framework-foundation-2026-12-18` at `3ceabbab` | exact match | Preserve active extension work and worktree. |
+| [#284](https://github.com/aliasfoxkde/FireCraft/pull/284) | `research/inkscape-roadmap-plan-2026-12-18` at `09b96774` | exact match | Preserve stacked research and worktree. |
+| [#282](https://github.com/aliasfoxkde/FireCraft/pull/282) | `fix/marketing-refresh-a11y-copy` at `13e91568` | exact match | Preserve site work and worktree. |
+| [#281](https://github.com/aliasfoxkde/FireCraft/pull/281) | `integrate/hill-climb-onto-main` at `026a6709` | `f730d59f` | Preserve both divergent histories and the active worktree. |
+| [#280](https://github.com/aliasfoxkde/FireCraft/pull/280) | `fix/panel-ux-improvements` at `b833d962` | exact match | Preserve active editor work and worktree. |
+| [#279](https://github.com/aliasfoxkde/FireCraft/pull/279) | `nightly` at `56abf20d` | exact match | Preserve active nightly work and worktree. |
+
+The GitForge `main`/GitHub `main` divergence and protected release-ref block remain as recorded above. The GitForge backup branch is an intentional additional preservation ref, not a cleanup candidate. Recheck after a PR merges or a ref owner closes its work.
+
 - Review each preserved unmatched/unmerged ref against current source, open issue/PR records, and task ledgers.
 - Extract useful commits or documents into a current PR before removing a ref.
 - Keep release tags and release records as the durable release history; do not weaken the repository ruleset solely to delete historical protected branch names.
