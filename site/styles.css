@@ -136,14 +136,6 @@ a {
   gap: 48px;
   padding: 80px max(24px, calc((100% - var(--max)) / 2)) 80px;
 }
-.eyebrow {
-  font-size: 12px;
-  letter-spacing: 2px;
-  font-weight: 700;
-  color: #f4a64d;
-  text-transform: uppercase;
-}
-.eyebrow-dot,
 .pulse {
   display: inline-block;
   width: 7px;
@@ -216,7 +208,7 @@ a {
   flex-wrap: wrap;
   margin-top: 28px;
   color: #8e929c;
-  font-size: 12px;
+  font-size: 14px;
 }
 .hero-meta .pulse {
   width: 6px;
@@ -259,31 +251,14 @@ a {
   transform: rotate(30deg);
   border-color: #ffffff0a;
 }
-.art-caption {
-  position: absolute;
-  bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #d0a66d;
-  font-size: 12px;
-  letter-spacing: 2.5px;
-}
-.caption-line {
-  width: 35px;
-  height: 1px;
-  background: #e99b46;
-}
 .art-chip {
   position: absolute;
-  background: #1e222de0;
+  background: #1e222d;
   border: 1px solid #ffffff15;
   border-radius: 8px;
   padding: 10px 14px;
-  font-size: 12px;
+  font-size: 14px;
   color: #e6e1d8;
-  box-shadow: 0 14px 40px #0006;
-  backdrop-filter: blur(12px);
 }
 .chip-top {
   top: 60px;
@@ -896,7 +871,7 @@ html[data-color-scheme="light"] .footer small {
   border-radius: 7px;
   padding: 8px 12px;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1030,7 +1005,6 @@ html[data-color-scheme="light"] .back-to-top {
   border-color: #c9c4ba;
   color: #874800;
 }
-html[data-color-scheme="light"] .eyebrow,
 html[data-color-scheme="light"] .feature-tag,
 html[data-color-scheme="light"] .text-link,
 html[data-color-scheme="light"] .release-label,

@@ -153,3 +153,11 @@ Reconcile release board, version, changelog, compatibility, source/tag, SBOM, na
 ## Change and release policy
 
 Use small conventional commits, push GitForge before `origin`, and keep this ledger current in each checkpoint. A task is complete only with code/doc diff, relevant test and lint output, and updated task state. Pushes are authorized for this task. Do not merge the branch or create a release from it unless its phase gates and repository release controls allow that operation.
+
+## Verification update — 2026-12-19, `22d5e900`
+
+The current feature branch is pushed to GitForge and GitHub at `22d5e900`. This is a progress checkpoint, not a release candidate. The app quality measurement was freshly collected against unchanged app source `ae9b4a11`: 69.73% line coverage (56,366/80,844), 72.19% branch coverage (3,043/4,215), and 68.49% function coverage (45,022/65,738). Therefore the 99% goal remains materially open. The app suite (638 passed, 1 ignored), strict all-target Clippy, WASM library check, release WASM build and Firefox cursor/readiness screenshots have evidence at that app source SHA. Site Node tests and three Firefox site screenshots are tied to `262d583b`.
+
+At the current PR head, all six GitHub checks are queued: cross-platform `50459751415`, coverage `50459751432`, CodeQL `50459751374`, marketing preview `50459751403`, Docker `50459751422`, and backup CI `50459751495`. No result is inferred from queued status. GitForge formatting passes locally, but its managed host queue refuses full root Clippy/tests with exit 75, and GitForge pipeline inspection returns 401 because this checkout has no CLI login. Those access/queue blockers remain open under QP-4.2. The site design and screenshot review in QP-6.6 is complete; editor-wide accessibility, native/mobile matrix and interactive component catalog remain open.
+
+The remaining work is still broad and is tracked in the atomic ledgers: all 99 feature receipts in AT-10, the 99% coverage and root workspace gates, exact-head PR reconciliation and safe ref cleanup, criterion-level WCAG 2.1 AAA / applicable 2.2 assessment, cross-platform E2E, two-tree architecture decisions, editor transform/clipboard/tool-bar follow-ups, and the optional extension architecture. No feature or quality phase is marked complete based on a plan alone.

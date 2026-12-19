@@ -313,7 +313,7 @@ mod tests {
     }
 
     #[test]
-    fn body_text_meets_wcag_aa_on_panel_and_window_surfaces() {
+    fn body_text_meets_wcag_aaa_on_panel_and_window_surfaces() {
         for (name, p) in [("dark", DARK), ("light", LIGHT)] {
             for (surface, color) in [
                 ("panel", p.panel),
@@ -323,8 +323,8 @@ mod tests {
             ] {
                 let ratio = contrast_ratio(p.text, color);
                 assert!(
-                    ratio >= 4.5,
-                    "{name}: text on {surface} is {ratio:.2}:1, below WCAG AA 4.5:1"
+                    ratio >= 7.0,
+                    "{name}: text on {surface} is {ratio:.2}:1, below WCAG AAA 7:1"
                 );
             }
             let dim = contrast_ratio(p.text_dim, p.panel);
