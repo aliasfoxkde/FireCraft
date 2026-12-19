@@ -259,6 +259,33 @@ pub fn run_native() {
                         center + eframe::egui::Vec2::new(110.0, 42.0),
                     );
                 }
+                Some("ellipse-rotation") => {
+                    fc.show_welcome = false;
+                    let center = eframe::egui::Vec2::new(
+                        fc.doc().page().width * 0.5,
+                        fc.doc().page().height * 0.5,
+                    );
+                    let mut ellipse = crate::doc::Obj::new(
+                        crate::doc::Shape::Ellipse {
+                            center,
+                            radius: eframe::egui::Vec2::new(90.0, 50.0),
+                            filled: true,
+                        },
+                        Some(eframe::egui::Color32::from_rgb(76, 138, 214)),
+                        None,
+                    );
+                    crate::app::FireCraft::rotate_obj_by_angle(
+                        &mut ellipse,
+                        center,
+                        std::f32::consts::FRAC_PI_4,
+                    );
+                    ellipse.name = "Smooth cubic ellipse rotated 45 degrees".to_string();
+                    let layer = fc.selected_layer;
+                    let index = fc.doc().page().layers[layer].objects.len();
+                    fc.doc_mut().page_mut().layers[layer].objects.push(ellipse);
+                    fc.set_tool(crate::app::Tool::Select);
+                    fc.select_single(Some(index));
+                }
                 Some("filters") => {
                     fc.show_welcome = false;
                     if fc.doc().page().layers[0].objects.is_empty() {
@@ -307,7 +334,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|polygon-resize|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|polygon-resize|ellipse-rotation|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }

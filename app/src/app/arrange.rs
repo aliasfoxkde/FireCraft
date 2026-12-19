@@ -801,9 +801,13 @@ impl FireCraft {
 
         // Convert axis-aligned primitives to closed paths before arbitrary-angle rotation.
         if matches!(obj.kind, Shape::Rect { .. } | Shape::Ellipse { .. }) {
-            let pts = Self::obj_to_polygon_points(obj);
-            if pts.len() >= 3 {
-                let handles = vec![crate::doc::PathHandles::default(); pts.len()];
+            let (pts, handles) = match obj.kind {
+                Shape::Ellipse { center, radius, .. } => {
+                    Self::ellipse_to_path_with_handles(center, radius)
+                }
+                _ => Self::obj_to_path_with_handles(obj),
+            };
+            if pts.len() >= 3 && handles.len() == pts.len() {
                 obj.kind = Shape::Path {
                     points: pts,
                     closed: true,
@@ -1212,6 +1216,39 @@ mod tests {
         assert_eq!(app.status, "Flipped horizontally");
         app.rotate_90();
         assert_eq!(app.status, "Rotated 90°");
+    }
+
+    #[test]
+    fn arbitrary_angle_ellipse_rotation_preserves_a_smooth_cubic_contour() {
+        let mut ellipse = Obj::new(
+            Shape::Ellipse {
+                center: Vec2::new(40.0, 30.0),
+                radius: Vec2::new(20.0, 10.0),
+                filled: true,
+            },
+            Some(Color32::WHITE),
+            None,
+        );
+
+        FireCraft::rotate_obj_by_angle(
+            &mut ellipse,
+            Vec2::new(40.0, 30.0),
+            std::f32::consts::FRAC_PI_4,
+        );
+
+        let Shape::Path {
+            points,
+            handles,
+            closed: true,
+        } = ellipse.kind
+        else {
+            panic!("rotated ellipse should be represented by a smooth closed path");
+        };
+        assert_eq!(points.len(), 4, "ellipse uses four cubic arc segments");
+        assert_eq!(handles.len(), 4);
+        assert!(handles.iter().any(|handle| {
+            handle.incoming.length_sq() > 0.0 || handle.outgoing.length_sq() > 0.0
+        }));
     }
 
     #[test]

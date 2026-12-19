@@ -535,6 +535,42 @@ impl FireCraft {
         }
     }
 
+    pub(super) fn ellipse_to_path_with_handles(
+        center: Vec2,
+        radius: Vec2,
+    ) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
+        let rx = radius.x.abs();
+        let ry = radius.y.abs();
+        let kx = rx * 0.552_284_8;
+        let ky = ry * 0.552_284_8;
+        (
+            vec![
+                center + Vec2::new(0.0, -ry),
+                center + Vec2::new(rx, 0.0),
+                center + Vec2::new(0.0, ry),
+                center + Vec2::new(-rx, 0.0),
+            ],
+            vec![
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(-kx, 0.0),
+                    outgoing: Vec2::new(kx, 0.0),
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(0.0, -ky),
+                    outgoing: Vec2::new(0.0, ky),
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(kx, 0.0),
+                    outgoing: Vec2::new(-kx, 0.0),
+                },
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(0.0, ky),
+                    outgoing: Vec2::new(0.0, -ky),
+                },
+            ],
+        )
+    }
+
     pub(super) fn obj_to_path_with_handles(obj: &Obj) -> (Vec<Vec2>, Vec<crate::doc::PathHandles>) {
         match &obj.kind {
             Shape::Path {
@@ -1170,34 +1206,7 @@ impl FireCraft {
                 }
             }
             Shape::Ellipse { center, radius, .. } => {
-                let rx = radius.x.abs();
-                let ry = radius.y.abs();
-                let kx = rx * 0.552_284_8;
-                let ky = ry * 0.552_284_8;
-                let pts = vec![
-                    *center + Vec2::new(0.0, -ry),
-                    *center + Vec2::new(rx, 0.0),
-                    *center + Vec2::new(0.0, ry),
-                    *center + Vec2::new(-rx, 0.0),
-                ];
-                let hdls = vec![
-                    PathHandles {
-                        incoming: Vec2::new(-kx, 0.0),
-                        outgoing: Vec2::new(kx, 0.0),
-                    },
-                    PathHandles {
-                        incoming: Vec2::new(0.0, -ky),
-                        outgoing: Vec2::new(0.0, ky),
-                    },
-                    PathHandles {
-                        incoming: Vec2::new(kx, 0.0),
-                        outgoing: Vec2::new(-kx, 0.0),
-                    },
-                    PathHandles {
-                        incoming: Vec2::new(0.0, ky),
-                        outgoing: Vec2::new(0.0, -ky),
-                    },
-                ];
+                let (pts, hdls) = Self::ellipse_to_path_with_handles(*center, *radius);
                 Shape::Path {
                     points: pts,
                     closed: true,
