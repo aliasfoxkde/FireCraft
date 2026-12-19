@@ -54,6 +54,7 @@ The initial audit has now driven implementation work on `fix/panel-ux-improvemen
 - **Severity/confidence:** P2; high.
 - **Evidence:** ignored file `docs/planning/.PRODUCTION_READINESS_FIT_AND_FINISH.md.swp` is dated 2026-12-17, identifies a modified buffer and a dead PID, while its target document is dated earlier. No Vim/Neovim executable or matching editor process was found. The swap was preserved because it may contain unsaved work.
 - **Acceptance:** recover to a separate file using a compatible Vim swap reader, compare against the tracked target, merge useful content, then remove the swap. Do not discard it before recovery review.
+- **Resolved 2026-12-19:** Recovered with Vim 9.1 `vim.tiny` to `/tmp/PRODUCTION_READINESS_FIT_AND_FINISH.recovered.md`; the tracked target was not written. The recovered 150-line buffer contains no unique planning content: it stops at the FC-012 heading and ends with literal `:q!`/`:Q!` lines, while the tracked 172-line target contains the complete FC-012 section and Phase 3 checklist. The swap records PID 3210; that PID has exited and `fuser` reported no holder. After reviewing the diff, removed the stale swap and temporary recovered copy.
 
 ### VIS-01 — The visual design system has not been established from current-build evidence
 
@@ -76,7 +77,7 @@ The initial audit has now driven implementation work on `fix/panel-ux-improvemen
 ### INT-01 — Fireworks document and clipboard interoperability remains a research/format boundary
 
 - **Severity/confidence:** P1; high.
-- **Evidence:** product plans mention native Fireworks PNG and clipboard as separate concerns; the user asks that copy/paste preserve editable/dynamic objects in both directions. A bitmap-only path would lose structure, but compatibility depends on Fireworks' actual clipboard formats and supported object semantics.
+- **Evidence:** `app/src/app/edit.rs` keeps selected objects in an internal clipboard but publishes rasterized pixels through `arboard`; paste also accepts SVG text, raster images, text, and file paths. `.fw.png` file output carries a FireCraft JSON payload plus native Fireworks `mkTS`/`mkBT` chunks, with structural tests for layers/text. Adobe's CS6 guide lists PNG, Illustrator, DIB/BMP, EPS, text and RTF Clipboard inputs but does not specify a private editable-object Clipboard contract. The local reference executable stopped with Adobe configuration error 1 under Wine, before any copy/paste behavior could be tested. Detailed evidence and limits are in [Fireworks.md](../research/Fireworks.md).
 - **Acceptance:** inventory system clipboard MIME/registered formats on supported OSes; inspect clean-room fixtures and documented behavior; specify a versioned FireCraft internal representation plus SVG/PNG fallback; prove vector/text/group/effect roundtrips and explicitly report unsupported or flattened features. Never claim editable Fireworks roundtrip without cross-application evidence.
 
 ### EXT-01 — Extension requests lack a shared lifecycle and trust model

@@ -291,6 +291,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         && app.dragging_panel.is_none()
         && app.dragging_group.is_none()
         && app.active_menu.is_none();
+    let mut cursor_overlay = None;
     // Releasing outside the canvas (over a dock, a dialog or another
     // window) must still end an active gesture. Otherwise the stale drag is
     // cancelled later, restoring the pre-drag snapshot as if the move or
@@ -370,11 +371,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             )
         }) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            if app
+                .drag
+                .as_ref()
+                .is_some_and(|drag| drag.kind == DragKind::Rotate)
+            {
+                cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
+            }
         } else if let Some(h) = app.drag.as_ref().and_then(|d| match d.kind {
             DragKind::Resize(idx) => Some(idx),
             _ => None,
         }) {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Resize(h));
         } else if (matches!(
             app.tool,
             Tool::Select | Tool::Scale | Tool::Subselect | Tool::Gradient
@@ -386,10 +395,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
         {
             ui.ctx()
                 .set_cursor_image(Some(crate::cursor::rotation_image()));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Rotate);
         } else if matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && let Some(h) = hit_test_handle(app, doc_pos)
         {
             ui.ctx().set_cursor_icon(resize_handle_cursor(h));
+            cursor_overlay = Some(crate::cursor::CursorOverlay::Resize(h));
         } else if (matches!(app.tool, Tool::Select | Tool::Scale | Tool::Mirror)
             && hit_test_auto_handle(app, doc_pos).is_some())
             || hit_test_slice_behavior_handle(app, doc_pos)
@@ -397,6 +408,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         } else if matches!(app.tool, Tool::Select | Tool::Subselect) {
             ui.ctx().set_cursor_image(crate::cursor::image(app.tool));
+            cursor_overlay = Some(if app.tool == Tool::Select {
+                crate::cursor::CursorOverlay::Pointer
+            } else {
+                crate::cursor::CursorOverlay::Subselect
+            });
         } else if matches!(
             app.tool,
             Tool::Path
@@ -417,6 +433,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             } else {
                 egui::CursorIcon::Crosshair
             });
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        if cursor_overlay.is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         }
 
         // Direct 2D Hand panning via Middle-Mouse drag, Space+drag, Hand Tool drag, or Alt+Scroll Hand mode
@@ -706,7 +727,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     let badge_pos = pos2(sel.right() + 6.0, sel.bottom() + 4.0);
                     let text = format!("{:.0} × {:.0} px", dw, dh);
                     let galley =
-                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                        painter.layout_no_wrap(text, FontId::proportional(11.0), Color32::WHITE);
                     let bg = Rect::from_min_size(
                         badge_pos - Vec2::new(4.0, 2.0),
                         galley.size() + Vec2::new(8.0, 4.0),
@@ -738,7 +759,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     let badge_pos = pos2(last.x + 10.0, last.y + 8.0);
                     let text = format!("Lasso · {} pts", pts.len());
                     let galley =
-                        painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::WHITE);
+                        painter.layout_no_wrap(text, FontId::proportional(11.0), Color32::WHITE);
                     let bg = Rect::from_min_size(
                         badge_pos - Vec2::new(4.0, 2.0),
                         galley.size() + Vec2::new(8.0, 4.0),
@@ -980,7 +1001,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             let badge_pos = pos2(cp.x + 14.0, cp.y + 12.0);
             let galley = painter.layout_no_wrap(
                 format!("{hex}  (Shift = Stroke)"),
-                FontId::proportional(10.5),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             );
             let bg = Rect::from_min_size(
@@ -1079,7 +1100,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                 format!("{} pt(s) · click to add", spts.len())
             };
             let badge_pos = pos2(cp.x + 12.0, cp.y + 10.0);
-            let galley = painter.layout_no_wrap(hint, FontId::proportional(10.5), Color32::WHITE);
+            let galley = painter.layout_no_wrap(hint, FontId::proportional(11.0), Color32::WHITE);
             let bg = Rect::from_min_size(
                 badge_pos - Vec2::new(4.0, 2.0),
                 galley.size() + Vec2::new(8.0, 4.0),
@@ -1240,6 +1261,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
     inline_text_editor(ui, app, origin, zoom);
     canvas_context_menu(ui, app);
+
+    #[cfg(target_arch = "wasm32")]
+    if let Some(cursor) = cursor_overlay {
+        crate::cursor::paint_overlay(&painter.with_clip_rect(rect), pointer_pos, cursor);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = cursor_overlay;
 }
 
 fn pen_preview_points(
@@ -1739,7 +1768,7 @@ fn ctx_menu_row_sized(
             pos2(rect.right() - 10.0, rect.center().y),
             Align2::RIGHT_CENTER,
             shortcut,
-            FontId::proportional(10.5),
+            FontId::proportional(11.0),
             if enabled { p.text_dim } else { fg },
         );
     }
@@ -2768,7 +2797,7 @@ fn render_viewport(
                 label_pos,
                 Align2::LEFT_BOTTOM,
                 "PAGE BOUNDS · flat exports crop here",
-                FontId::proportional(10.0),
+                FontId::proportional(11.0),
                 app.palette.accent,
             );
         }
@@ -2793,7 +2822,7 @@ fn render_viewport(
             legend_rect.center(),
             Align2::CENTER_CENTER,
             legend,
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             app.palette.text,
         );
     } else {
@@ -3669,7 +3698,7 @@ fn draw_transform_box(
             pill.center(),
             Align2::CENTER_CENTER,
             format!("{degrees:.1}°"),
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             Color32::WHITE,
         );
     }
@@ -4418,7 +4447,7 @@ fn draw_obj(
                     } else {
                         url.as_str()
                     };
-                    let tab_font = FontId::proportional(9.5);
+                    let tab_font = FontId::proportional(11.0);
                     let label =
                         elide_to_width(painter, label, &tab_font, (r.width() - 12.0).max(24.0));
                     let galley = painter.layout_no_wrap(
@@ -4429,7 +4458,7 @@ fn draw_obj(
                     let pill_w = (galley.size().x + 8.0).min(r.width() - 2.0);
                     let pill = Rect::from_min_size(
                         pos2(r.left() + 1.0, r.top() + 1.0),
-                        Vec2::new(pill_w, 13.0),
+                        Vec2::new(pill_w, 15.0),
                     );
                     let pill_bg = if *is_hotspot {
                         Color32::from_rgb(66, 184, 240)
@@ -4531,7 +4560,7 @@ fn draw_obj(
                     r.center(),
                     Align2::CENTER_CENTER,
                     format!("SYM #{}", symbol_id + 1),
-                    FontId::proportional(10.0),
+                    FontId::proportional(11.0),
                     Color32::WHITE,
                 );
             }

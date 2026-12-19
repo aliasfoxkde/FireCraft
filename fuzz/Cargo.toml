@@ -19,7 +19,6 @@ engine = { version = "0.4.5", path = "../crates/engine" }
 fwpng = { version = "0.4.5", path = "../crates/fwpng" }
 geom = { version = "0.4.5", path = "../crates/geom" }
 vector = { version = "0.4.5", path = "../crates/vector" }
-color = { version = "0.4.5", path = "../crates/color" }
 io = { version = "0.4.5", path = "../crates/io" }
 compose = { version = "0.4.5", path = "../crates/compose" }
 scripting = { version = "0.4.5", path = "../crates/scripting" }

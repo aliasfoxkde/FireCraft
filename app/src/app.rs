@@ -900,7 +900,9 @@ pub struct FireCraft {
     pub update_status: String,
     pub update_latest_version: Option<String>,
     pub update_release_url: Option<String>,
+    #[cfg(not(target_arch = "wasm32"))]
     pub update_download_url: Option<String>,
+    #[cfg(not(target_arch = "wasm32"))]
     pub update_download_progress: Option<f32>,
     pub find_query: String,
     pub replace_query: String,
@@ -1229,7 +1231,9 @@ impl FireCraft {
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
+            #[cfg(not(target_arch = "wasm32"))]
             update_download_url: None,
+            #[cfg(not(target_arch = "wasm32"))]
             update_download_progress: None,
             find_query: String::new(),
             replace_query: String::new(),
@@ -9292,11 +9296,21 @@ impl FireCraft {
         self.last_open_url.set(Some(url.to_string()));
         #[cfg(target_os = "windows")]
         {
-            let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
+            let _ = std::process::Command::new("explorer.exe")
+                .arg(url)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
         }
         #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
         {
-            let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+            let _ = std::process::Command::new("xdg-open")
+                .arg(url)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -9988,15 +10002,28 @@ fn open_in_default_app(path: &std::path::Path) {
     {
         let _ = std::process::Command::new("cmd")
             .args(["/C", "start", "", &path.to_string_lossy()])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .spawn();
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = std::process::Command::new("open").arg(path).spawn();
+        let _ = std::process::Command::new("open")
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+        let _ = std::process::Command::new("xdg-open")
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
     }
     #[cfg(target_arch = "wasm32")]
     let _ = path;

@@ -520,8 +520,8 @@ fn generate_with(exclude_tip: bool) -> Result<(String, usize, usize), String> {
 
 /// The Apache-2.0 claim: `LICENSE` carries the license text and the
 /// SPDX identifier; the workspace manifest declares the same
-/// identifier. The MIT text must stay gone — `FireCraft` is licensed
-/// under Apache-2.0 alone.
+/// identifier. The full MIT license text must stay out of this file;
+/// third-party attribution may still name a separately licensed asset.
 fn verify_licenses() -> Result<(), String> {
     let root = workspace_root();
     let lic =
@@ -533,7 +533,10 @@ fn verify_licenses() -> Result<(), String> {
             ));
         }
     }
-    if lic.contains("MIT License") {
+    // The word "MIT" is valid in a third-party notice that points to a
+    // separate license file. Detect the distinctive grant sentence instead
+    // of rejecting that attribution.
+    if contains_mit_license_text(&lic) {
         return Err("LICENSE still carries the MIT text; FireCraft is Apache-2.0 only".to_string());
     }
     let manifest = std::fs::read_to_string(root.join("Cargo.toml"))
@@ -544,6 +547,10 @@ fn verify_licenses() -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+fn contains_mit_license_text(license: &str) -> bool {
+    license.contains("Permission is hereby granted, free of charge, to any person obtaining a copy")
 }
 
 /// One version across every workspace-local package: any member that
@@ -580,8 +587,8 @@ fn verify_versions() -> Result<(), String> {
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::{
-        Committed, Entry, UNRELEASED_HEADING, entry_hash, group_entries, kind_for_section,
-        merge_sections, parse_subject, push_sections, render,
+        Committed, Entry, UNRELEASED_HEADING, contains_mit_license_text, entry_hash, group_entries,
+        kind_for_section, merge_sections, parse_subject, push_sections, render,
     };
     use std::collections::BTreeMap;
 
@@ -636,6 +643,16 @@ Current version: **0.2.5**.
         assert_eq!(rest, "dist web with bridge smoke");
         assert_eq!(kind, "feat");
         assert_eq!(scope.as_deref(), Some("m12"));
+    }
+
+    #[test]
+    fn third_party_mit_attribution_is_not_mistaken_for_embedded_license_text() {
+        assert!(!contains_mit_license_text(
+            "Phosphor Icons are licensed under the MIT License; see app/assets/fonts/LICENSE-MIT."
+        ));
+        assert!(contains_mit_license_text(
+            "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software."
+        ));
     }
 
     #[test]

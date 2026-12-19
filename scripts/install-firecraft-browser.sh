@@ -29,6 +29,7 @@ printf '%s  %s\n' \
 install -m 755 "$lightpanda_download" "$lightpanda_bin"
 rm -f "$lightpanda_download"
 
+install -m 755 "$script_dir/firecraft-firefox-webgl" "${HOME}/.local/bin/firecraft-firefox-webgl"
 install -m 755 "$script_dir/firecraft-browser" "${HOME}/.local/bin/firecraft-browser"
 
 echo "Installed firecraft-browser at ${HOME}/.local/bin/firecraft-browser"

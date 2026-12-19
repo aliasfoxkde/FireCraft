@@ -126,6 +126,37 @@ fn resizing_a_multi_layer_selection_scales_every_object_as_one_region() {
 }
 
 #[test]
+fn resizing_a_selected_polygon_to_a_non_square_bounds_keeps_the_transform_frame_aligned() {
+    let mut app = FireCraft::new(None);
+    let layer = app.selected_layer;
+    app.doc_mut().page_mut().layers[layer]
+        .objects
+        .push(Obj::new(
+            Shape::Polygon {
+                center: Vec2::new(20.0, 20.0),
+                radius: 20.0,
+                sides: 4,
+                star_inner: 1.0,
+                angle_rad: 0.0,
+            },
+            Some(Color32::WHITE),
+            None,
+        ));
+    app.select_single(Some(0));
+
+    app.set_selected_bounds(Vec2::new(10.0, 20.0), Vec2::new(130.0, 60.0));
+
+    let resized = app.doc().page().layers[layer].objects[0]
+        .bounds()
+        .expect("resized object has bounds");
+    assert_eq!(resized, (Vec2::new(10.0, 20.0), Vec2::new(130.0, 60.0)));
+    assert!(matches!(
+        app.doc().page().layers[layer].objects[0].kind,
+        Shape::Path { .. }
+    ));
+}
+
+#[test]
 fn dragging_a_cross_layer_selection_moves_every_selected_object() {
     let mut app = FireCraft::new(None);
     app.snap_to_grid = false;
