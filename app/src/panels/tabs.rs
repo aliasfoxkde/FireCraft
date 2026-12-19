@@ -45,10 +45,10 @@ fn select_object_row(
     if context_click && app.is_layer_object_selected(layer_index, object_index) {
         return;
     }
-    app.selected_layer = layer_index;
     if additive && !context_click {
-        app.toggle_select(object_index);
+        app.toggle_select_layer_object(layer_index, object_index);
     } else {
+        app.selected_layer = layer_index;
         app.select_single(Some(object_index));
     }
 }
