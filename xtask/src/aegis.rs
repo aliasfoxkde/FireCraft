@@ -480,7 +480,7 @@ fn git_ignored_paths(files: &[&str], root: &std::path::Path) -> std::collections
         input.push_str(file);
         input.push('\n');
     }
-    use std::io::Write as _;
+    use std::io::{Read as _, Write as _};
     use std::process::{Command, Stdio};
     let Ok(mut child) = Command::new("git")
         .arg("-C")
@@ -494,11 +494,25 @@ fn git_ignored_paths(files: &[&str], root: &std::path::Path) -> std::collections
     else {
         return ignored;
     };
-    if let Some(stdin) = child.stdin.as_mut() {
+
+    // Drain stdout concurrently with the stdin write. A large input batch
+    // can otherwise fill the stdout pipe while the parent is still writing,
+    // leaving both Git and this process blocked on opposite pipes.
+    let Some(mut stdout) = child.stdout.take() else {
+        return ignored;
+    };
+    let reader = std::thread::spawn(move || {
+        let mut output = Vec::new();
+        let _ = stdout.read_to_end(&mut output);
+        output
+    });
+
+    if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(input.as_bytes());
     }
-    if let Ok(output) = child.wait_with_output() {
-        for path in String::from_utf8_lossy(&output.stdout).lines() {
+    let _ = child.wait();
+    if let Ok(output) = reader.join() {
+        for path in String::from_utf8_lossy(&output).lines() {
             if !path.is_empty() {
                 ignored.insert(normalize_path(path));
             }
