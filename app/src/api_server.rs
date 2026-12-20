@@ -128,6 +128,39 @@ fn host_origin_headers_allowed(config: &ApiAccessConfig, hosts: &[&str], origins
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn read_http_headers(reader: &mut impl std::io::Read) -> std::io::Result<Option<Vec<u8>>> {
+    const MAX_HEADER_BYTES: usize = 8192;
+    let mut bytes = vec![0; MAX_HEADER_BYTES];
+    let mut length = 0;
+    loop {
+        if length == MAX_HEADER_BYTES {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "HTTP headers exceed the size limit",
+            ));
+        }
+        let read = reader.read(&mut bytes[length..])?;
+        if read == 0 {
+            if length == 0 {
+                return Ok(None);
+            }
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "HTTP headers ended before the header terminator",
+            ));
+        }
+        length += read;
+        if bytes[..length]
+            .windows(4)
+            .any(|window| window == b"\r\n\r\n")
+        {
+            bytes.truncate(length);
+            return Ok(Some(bytes));
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 /// Evaluates an HTTP request against the FireCraft API router cleanly and deterministically.
 pub fn handle_http_request(
     config: &ApiAccessConfig,
@@ -254,7 +287,7 @@ pub struct ApiServerHandle {
 #[cfg(not(target_arch = "wasm32"))]
 impl ApiServerHandle {
     pub fn start(config: ApiAccessConfig) -> Result<Self, String> {
-        use std::io::{Read, Write};
+        use std::io::Write;
         use std::net::TcpListener;
         use std::sync::{
             Arc,
@@ -286,10 +319,8 @@ impl ApiServerHandle {
                         {
                             continue;
                         }
-                        let mut buf = [0u8; 8192];
-                        let n = stream.read(&mut buf).unwrap_or(0);
-                        if n > 0 {
-                            let req = String::from_utf8_lossy(&buf[..n]);
+                        if let Ok(Some(request)) = read_http_headers(&mut stream) {
+                            let req = String::from_utf8_lossy(&request);
                             let mut lines = req.lines();
                             let first = lines.next().unwrap_or("");
                             let mut parts = first.split_whitespace();
@@ -455,6 +486,57 @@ mod tests {
             &[&ip_host],
             &[&ip_origin, "null"]
         ));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn http_header_reader_handles_partial_reads_and_rejects_incomplete_or_oversized_data() {
+        struct ChunkedReader<'a> {
+            bytes: &'a [u8],
+            chunk_size: usize,
+        }
+
+        impl std::io::Read for ChunkedReader<'_> {
+            fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
+                let length = output.len().min(self.chunk_size).min(self.bytes.len());
+                output[..length].copy_from_slice(&self.bytes[..length]);
+                self.bytes = &self.bytes[length..];
+                Ok(length)
+            }
+        }
+
+        let request = b"GET /docs HTTP/1.1\r\nHost: example.test\r\n\r\n";
+        let mut partial = ChunkedReader {
+            bytes: request,
+            chunk_size: 3,
+        };
+        assert_eq!(
+            read_http_headers(&mut partial).unwrap(),
+            Some(request.to_vec())
+        );
+
+        let mut incomplete = ChunkedReader {
+            bytes: b"GET /docs HTTP/1.1\r\nHost: example.test\r\n",
+            chunk_size: 8,
+        };
+        assert_eq!(
+            read_http_headers(&mut incomplete)
+                .expect_err("incomplete headers are rejected")
+                .kind(),
+            std::io::ErrorKind::UnexpectedEof
+        );
+
+        let oversized_bytes = vec![b'x'; 8193];
+        let mut oversized = ChunkedReader {
+            bytes: &oversized_bytes,
+            chunk_size: 1024,
+        };
+        assert_eq!(
+            read_http_headers(&mut oversized)
+                .expect_err("oversized headers are rejected")
+                .kind(),
+            std::io::ErrorKind::InvalidData
+        );
     }
 
     #[cfg(not(target_arch = "wasm32"))]
