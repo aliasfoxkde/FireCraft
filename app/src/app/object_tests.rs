@@ -29,7 +29,10 @@ fn convert_ellipse_line_and_gradient_to_editable_contours() {
     app.convert_selected_to_path();
     assert!(matches!(
         &app.selected_object().unwrap().kind,
-        Shape::Path { points, handles, closed: true } if points.len() == 4 && handles.len() == 4
+        Shape::Path { points, handles, closed: true }
+            if points.len() == 4
+                && handles.len() == 4
+                && handles.iter().any(|handle| handle.incoming.length_sq() > 1e-6)
     ));
 
     app.push_object(Obj::new(
@@ -64,6 +67,38 @@ fn convert_ellipse_line_and_gradient_to_editable_contours() {
     let converted = app.selected_object().unwrap();
     assert_eq!(converted.fill, Some(from));
     assert!(matches!(converted.kind, Shape::Path { closed: true, .. }));
+}
+
+#[test]
+fn convert_rounded_rectangle_to_path_preserves_cubic_corners() {
+    let mut app = FireCraft::new(None);
+    app.push_object(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 20.0),
+            max: Vec2::new(110.0, 70.0),
+            corner_radius: 12.0,
+            filled: true,
+        },
+        Some(Color32::WHITE),
+        None,
+    ));
+    app.select_single(Some(0));
+
+    app.convert_selected_to_path();
+
+    let Shape::Path {
+        points,
+        handles,
+        closed: true,
+    } = &app.selected_object().expect("converted rectangle").kind
+    else {
+        panic!("rounded rectangle should convert to a closed path");
+    };
+    assert_eq!(points.len(), 8);
+    assert_eq!(handles.len(), 8);
+    assert!(handles.iter().all(|handle| {
+        handle.incoming.length_sq() > 1e-6 || handle.outgoing.length_sq() > 1e-6
+    }));
 }
 
 #[test]
