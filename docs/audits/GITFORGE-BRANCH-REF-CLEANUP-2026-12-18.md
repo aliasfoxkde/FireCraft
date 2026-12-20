@@ -196,6 +196,11 @@ At PR #288 head `11d17acd`, the remote counts remain 47 GitForge heads and 16 Gi
 - Keep release tags and release records as the durable release history; do not weaken the repository ruleset solely to delete historical protected branch names.
 - Re-run this inventory before a later cleanup so newly opened PR refs are excluded.
 
-## Current recheck — 2026-12-20
+## Historical recheck — 2026-12-20 (superseded below)
 
 On the latest audit, GitForge has 47 branch refs and GitHub has 16. Eight GitHub PRs are open, and nine local worktrees remain. The GitForge `main` ancestry check finds no branch beyond `main` itself; comparing all branch tips to the 171 GitHub PR records finds no exact GitForge ref match to a merged PR head. No remote branch meets the documented preservation criteria for deletion. The current worktree is on PR #288's branch at `481b5d2068bb2ae6f7628f7762191cc65dbef68d`; its GitForge backup ref is `fix/docker-lockfile-sync-2026-12-19`. The other active PR heads, the divergent PR #281 mirror, the existing clean/dirty worktrees, and unmatched branches remain retained. This is a fresh inventory result; no remote refs or local worktrees were removed in this pass.
+
+
+## Current recheck — 2026-12-20, PR #290 at `13e53c1e`
+
+The live inventory reports 48 GitForge heads, 17 GitHub heads, one open PR (#290), and eight worktrees. The PR #290 branch points at `13e53c1e` on both remotes. Removed the clean local `/nas/Temp/worktrees/firecraft-consolidation-287` checkout after confirming its `deebbc46` HEAD is an ancestor of #290; all eight remaining worktrees map to their current branches. No remote refs were removed. The former PR #288 refs and GitForge backup refs remain preserved until #290 merges; the PR #281 mirror is still divergent, protected release refs remain, and the two research-only GitHub branches still need source-backed disposition. The merge-base check against GitForge `main` found no newly eligible remote deletion candidate. Re-run this inventory after #290 merges and before any branch deletion.
