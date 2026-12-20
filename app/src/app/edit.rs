@@ -525,7 +525,11 @@ impl FireCraft {
         );
     }
 
-    pub fn copy_selected(&mut self) -> bool {
+    pub fn copy_selected(&mut self) {
+        let _ = self.copy_selected_with_result();
+    }
+
+    fn copy_selected_with_result(&mut self) -> bool {
         let copied = if let Some(sel) = &self.bitmap_selection {
             self.extract_bitmap_selection_obj(sel).into_iter().collect()
         } else {
@@ -601,7 +605,7 @@ impl FireCraft {
     }
 
     pub fn cut_selected(&mut self) {
-        let external_bitmap_published = self.copy_selected();
+        let external_bitmap_published = self.copy_selected_with_result();
         if !self.clipboard_set.is_empty() {
             if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Cut Pixels") {
                 self.status = "Cut selected pixels to clipboard".to_string();
@@ -1818,6 +1822,7 @@ mod tests {
         app.select_single(Some(rect_idx));
         app.copy_selected();
         assert!(app.clipboard_image_hash.is_some());
+        assert_eq!(app.status, "Copied 1 object(s) to FireCraft clipboard");
 
         // Matching RGBA clipboard payload restores rich internal vector object instead of rasterizing.
         let (w, h, rgba) =
