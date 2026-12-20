@@ -75,6 +75,21 @@ trigger_on:
   - push
   - tag
 environment: {}
+# Change-selection policy (CT-45): the heavy Cargo jobs run on EVERY
+# push. GitForge's `skip_if` is a pure-Rust expression language
+# (crates/gitforge-ci/src/engine.rs::eval_skip_if) that supports only
+# `files_changed()` and `path_changed("path")` — it rejects shell
+# syntax (`$`, `'`, `[`, `;`, backticks) and cannot read the
+# `CI_CHANGE_INCLUDE_*` flags `detect-changes.sh` publishes. A
+# docs-only fast path is therefore NOT expressible here; the previous
+# `skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || ... ]]'` lines were
+# doubly wrong — the parser rejected them, and the logic was inverted
+# (it would skip the gates on code changes and run them on docs-only
+# diffs). The docs-only fast path lives in the GitHub backup CI
+# (.github/workflows/ci.yml), which classifies `docs_only` vs
+# `code_changed` and gates the heavy jobs on `code_changed`. GitForge
+# is the primary pipeline and must validate every push; the per-job
+# Cargo caches keep repeat runs warm.
 jobs:
   - name: detect-changes
     image: firecraft-ci-rust:2
@@ -147,14 +162,15 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-aegis"
     needs: [release-ledger]
-    # This job has NO skip_if: the Aegis secret/PII scan covers `docs/`,
-    # so a documentation-only change can add a finding the committed
-    # baseline does not carry. Every other Cargo job in this pipeline is
-    # skipped for a docs-only diff, which is how four Windows build
-    # literals reached `main` unblessed and then failed the NEXT code
-    # change's gate for content that change never touched (observed on
-    # `main` `c26adffc`: 5 uncovered findings). The scan is cheap — it is
-    # the only gate here that does not compile the workspace — and it must
+    # The Aegis secret/PII scan covers `docs/`, so a documentation-only
+    # change can add a finding the committed baseline does not carry.
+    # Every job in this pipeline runs on every push (see the
+    # change-selection policy at the top of this file), so the scan is
+    # never skipped — which is how four Windows build literals once
+    # reached `main` unblessed and then failed the NEXT code change's
+    # gate for content that change never touched (observed on `main`
+    # `c26adffc`: 5 uncovered findings). The scan is cheap — it is the
+    # only gate here that does not compile the workspace — and it must
     # run on every push, or "the baseline is current" is a claim nobody
     # checks.
     steps:
@@ -214,7 +230,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-app-gate"
     needs: [fmt-layers]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_INCLUDE_TESTS" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # See the note on the same step in the `layers` job: the cache is
@@ -258,7 +273,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-layers"
     needs: [app-gate]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_INCLUDE_TESTS" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # The Cargo cache is mounted per JOB, not per commit, so cargo can
@@ -291,7 +305,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-clippy-test"
     needs: [layers]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_INCLUDE_TESTS" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # See the note on the same step in the `layers` job: the cache is
@@ -323,7 +336,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-wasm-web"
     needs: [clippy-test]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_INCLUDE_TESTS" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # See the note on the same step in the `layers` job: the cache is
@@ -349,7 +361,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-corpus-golden"
     needs: [wasm-web]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_INCLUDE_TESTS" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # See the note on the same step in the `layers` job: the cache is
@@ -372,7 +383,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-perf-budgets"
     needs: [corpus-golden]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # See the note on the same step in the `layers` job: the cache is
@@ -399,7 +409,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-fuzz"
     needs: [corpus-golden]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # See the note on the same step in the `layers` job: the cache is
@@ -434,7 +443,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-generated-docs"
     needs: [fuzz]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_INCLUDE_GENERATED" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # This is the job that failed on 2026-11-16 (run 29199c4e) with
@@ -500,7 +508,6 @@ jobs:
     cache:
       source: "{cache_root}/cargo/{image}-release"
     needs: [generated-docs]
-    skip_if: '[[ "$CI_CHANGE_INCLUDE_CODE" == "1" || "$CI_CHANGE_INCLUDE_CRATES" == "1" || "$CI_CHANGE_IS_TAG" == "1" ]]'
     steps:
       - name: Refresh the crates the shared cache may hold from another tree
         # See the note on the same step in the `layers` job: the cache is
