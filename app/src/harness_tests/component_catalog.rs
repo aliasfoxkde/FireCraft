@@ -7,6 +7,9 @@ const H: f32 = 860.0;
 fn help_menu_opens_the_component_catalog_and_close_returns_to_the_editor() {
     let mut harness = Harness::new();
     harness.app.show_welcome = false;
+    harness.frame(W, H, Vec::new());
+
+    // Let the header establish menu anchors before opening Help.
     harness.app.active_menu = Some(9);
     harness.frame(W, H, Vec::new());
 
