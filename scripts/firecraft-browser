@@ -2,7 +2,7 @@
 set -euo pipefail
 
 browser_data="${XDG_DATA_HOME:-$HOME/.local/share}/firecraft-browser"
-agent_browser="${FIRECRAFT_AGENT_BROWSER_BIN:-${browser_data}/agent-browser/node_modules/.bin/agent-browser}"
+agent_browser="${browser_data}/agent-browser/node_modules/.bin/agent-browser"
 engine="${FIRECRAFT_BROWSER_ENGINE:-firefox}"
 
 if [[ ! -x "$agent_browser" ]]; then

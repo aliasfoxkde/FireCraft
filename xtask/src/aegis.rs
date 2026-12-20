@@ -210,8 +210,13 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          its tarball, the loopback origins of the WebOS host \
          integration test (web/test.spec.ts), and the taste session's \
          fixed loopback health probes, allowed same-origin hosts, printed \
-         preview URL, and loopback-only bind. No destination is supplied \
-         by a user and no request is proxied to another host.",
+         preview URL, loopback-only bind, and local WebGL screenshot server \
+         that serves FireCraft to its own Firefox review browser. No \
+         destination is supplied by a user and no request is proxied to \
+         another host. The repository quality ledger also records the \
+         local-only manager allowlist failure and these already-reviewed \
+         scan locations; it does not direct the application to contact \
+         any network destination.",
     ),
     (
         "stored-xss",
