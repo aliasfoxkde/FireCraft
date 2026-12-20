@@ -26,7 +26,7 @@ This is an initial evidence snapshot, not a repository-wide pass/fail score. Wor
 
 ## Current checkpoint — 2026-12-20 (GitHub `main` `b7dd06f7`)
 
-This checkpoint supersedes the earlier PR #288 snapshot below. PR #290, #291, #293 and #294 are merged; PR #292 is the only product integration candidate, and PR #295 carries this documentation/task refresh. At the latest check, PR #292 had 10 passing, zero failing and one pending check; PR #295 had five pending checks. PR #292 still needs native-file correctness review and has no real Adobe Fireworks round-trip evidence. Current remote/worktree counts and preservation decisions are in the [2026-12-20 branch inventory](../audits/BRANCH-INVENTORY-2026-12-20.md).
+This checkpoint supersedes the earlier PR #288 snapshot below. PR #290, #291, #293 and #294 are merged; PR #292 is the only product integration candidate, and PR #295 carries this documentation/task refresh. At the latest check, PR #292 had 10 passing, zero failing and one pending check; PR #295 had five pending checks. Review found a malformed non-string native freshness marker can be treated as trusted in PR #292 and should be covered/fixed before merge. Real Adobe Fireworks round-trip evidence is also absent. Current remote/worktree counts and preservation decisions are in the [2026-12-20 branch inventory](../audits/BRANCH-INVENTORY-2026-12-20.md).
 
 The design detector returned no findings for `site/index.html` or `site/` on this exact source checkout. The earlier pasted hook findings therefore remain a historical, unreproduced report; no ignore values were added. The current design plan still requires the complete shared-component, theme, accessibility and platform audit.
 
