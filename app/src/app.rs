@@ -660,6 +660,8 @@ pub struct FireCraft {
     pub selected_layer: usize,
     pub context_menu_pos: Option<egui::Pos2>,
     pub show_command_palette: bool,
+    /// Opens the isolated shared-component review surface.
+    pub component_catalog_mode: bool,
     pub palette_filter: String,
     pub show_mcp_dialog: bool,
     /// Opt-in gate for interactive MCP JSON-RPC dispatch inside the GUI console (disabled by default).
@@ -1029,6 +1031,7 @@ impl FireCraft {
             selected_layer: 0,
             context_menu_pos: None,
             show_command_palette: false,
+            component_catalog_mode: false,
             palette_filter: String::new(),
             show_mcp_dialog: false,
             mcp_enabled: false,

@@ -7,6 +7,7 @@ mod app;
 mod canvas;
 mod colors;
 mod commands;
+mod component_catalog;
 mod constants;
 mod cursor;
 mod demo;
@@ -222,6 +223,10 @@ pub fn run_native() {
                     fc.show_welcome = false;
                     fc.show_find_replace = true;
                 }
+                Some("component-catalog") => {
+                    fc.show_welcome = false;
+                    fc.component_catalog_mode = true;
+                }
                 Some("tools-floating") => {
                     fc.show_welcome = false;
                     fc.tools_zone = crate::app::ToolsDockMode::Floating;
@@ -293,7 +298,7 @@ pub fn run_native() {
                 other => {
                     if let Some(s) = other {
                         fc.status = format!(
-                            "Unknown --state '{s}' (menu|flyout|find-replace|tools-floating|transform|filters|light|custom|file-dialog|canvas-size)"
+                            "Unknown --state '{s}' (menu|flyout|find-replace|component-catalog|tools-floating|transform|filters|light|custom|file-dialog|canvas-size)"
                         );
                     }
                 }

@@ -91,6 +91,52 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             });
 
             ui.add_space(12.0);
+            group(ui, palette, "Controls and state variants", |ui| {
+                let name_id = ui.make_persistent_id("catalog_control_name");
+                let checked_id = ui.make_persistent_id("catalog_control_checked");
+                let mode_id = ui.make_persistent_id("catalog_control_mode");
+                let amount_id = ui.make_persistent_id("catalog_control_amount");
+                let mut name = ui.ctx().data(|data| {
+                    data.get_temp::<String>(name_id)
+                        .unwrap_or_else(|| "Sample object".to_string())
+                });
+                let mut checked = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<bool>(checked_id).unwrap_or(true));
+                let mut mode = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<usize>(mode_id).unwrap_or(0));
+                let mut amount = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<f32>(amount_id).unwrap_or(50.0));
+
+                ui.horizontal(|ui| {
+                    ui.label("Text field");
+                    ui.text_edit_singleline(&mut name);
+                });
+                ui.checkbox(&mut checked, "Visible");
+                egui::ComboBox::from_id_salt(mode_id)
+                    .selected_text(["Normal", "Multiply", "Screen"][mode.min(2)])
+                    .show_ui(ui, |ui| {
+                        for (index, label) in ["Normal", "Multiply", "Screen"].iter().enumerate() {
+                            ui.selectable_value(&mut mode, index, *label);
+                        }
+                    });
+                ui.add(egui::Slider::new(&mut amount, 0.0..=100.0).text("Opacity"));
+                ui.horizontal(|ui| {
+                    ui.add_enabled(false, egui::Button::new("Disabled action"));
+                    ui.label("Disabled controls retain their native treatment.");
+                });
+
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(name_id, name);
+                    data.insert_temp(checked_id, checked);
+                    data.insert_temp(mode_id, mode.min(2));
+                    data.insert_temp(amount_id, amount.clamp(0.0, 100.0));
+                });
+            });
+
+            ui.add_space(12.0);
             group(ui, palette, "Panel header and tab variants", |ui| {
                 let collapsed_id = ui.make_persistent_id("catalog_panel_collapsed");
                 let tab_id = ui.make_persistent_id("catalog_panel_tab");
@@ -198,6 +244,7 @@ mod tests {
     fn shared_component_catalog_renders_in_both_themes() {
         for mode in [ThemeMode::Dark, ThemeMode::Light] {
             let ctx = egui::Context::default();
+            ctx.enable_accesskit();
             let mut app = FireCraft::new(None);
             app.set_theme(mode);
             let mut output = ctx.run_ui(
@@ -211,9 +258,32 @@ mod tests {
                 |ui| show(ui, &mut app),
             );
             assert!(
-                output.shapes.len() > 30,
+                output.shapes.len() > 45,
                 "{mode:?} catalog should paint the shared component examples"
             );
+            let labels: Vec<String> = output
+                .platform_output
+                .accesskit_update
+                .as_ref()
+                .map(|update| {
+                    update
+                        .nodes
+                        .iter()
+                        .filter_map(|(_, node)| node.label().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            for expected in [
+                "Controls and state variants",
+                "Text field",
+                "Visible",
+                "Disabled action",
+            ] {
+                assert!(
+                    labels.iter().any(|label| label.contains(expected)),
+                    "{mode:?} catalog should expose accessible label {expected:?}; labels={labels:?}"
+                );
+            }
             output.textures_delta.clear();
         }
     }

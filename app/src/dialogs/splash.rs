@@ -110,6 +110,10 @@ pub fn welcome_overlay(app: &mut FireCraft) {
                         app.start_blank_canvas_preserving_work(1920.0, 1080.0);
                         app.show_welcome = false;
                     }
+                    if ui.button("Review UI Components").clicked() {
+                        app.component_catalog_mode = true;
+                        app.show_welcome = false;
+                    }
                     if ui.button("Load FireCraft Demo").clicked() {
                         app.load_demo_showcase_preserving_work();
                         app.show_welcome = false;
