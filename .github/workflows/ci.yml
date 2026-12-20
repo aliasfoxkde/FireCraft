@@ -292,10 +292,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-llvm-cov
-          key: cargo-llvm-cov-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install cargo-llvm-cov (if uncached)
+          key: cargo-llvm-cov-0.9.4-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+      - name: Install cargo-llvm-cov 0.9.4 (if uncached)
         if: steps.cache-llvc.outputs.cache-hit != 'true'
-        run: cargo install cargo-llvm-cov --locked
+        run: cargo install cargo-llvm-cov --version 0.9.4 --locked
       - name: Install trunk
         timeout-minutes: 15
         run: |
