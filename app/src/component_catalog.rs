@@ -111,11 +111,12 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .data(|data| data.get_temp::<f32>(amount_id).unwrap_or(50.0));
 
                 ui.horizontal(|ui| {
-                    ui.label("Text field");
-                    ui.text_edit_singleline(&mut name);
+                    let label = ui.label("Object name");
+                    ui.add(egui::TextEdit::singleline(&mut name).labelled_by(label.id));
                 });
-                ui.checkbox(&mut checked, "Visible");
-                egui::ComboBox::from_id_salt(mode_id)
+                ui.checkbox(&mut checked, "Show sample");
+                egui::ComboBox::from_label("Blend mode")
+                    .id_salt(mode_id)
                     .selected_text(["Normal", "Multiply", "Screen"][mode.min(2)])
                     .show_ui(ui, |ui| {
                         for (index, label) in ["Normal", "Multiply", "Screen"].iter().enumerate() {
@@ -257,10 +258,7 @@ mod tests {
                 },
                 |ui| show(ui, &mut app),
             );
-            assert!(
-                output.shapes.len() > 45,
-                "{mode:?} catalog should paint the shared component examples"
-            );
+            let shapes = output.shapes.len();
             let labels: Vec<String> = output
                 .platform_output
                 .accesskit_update
@@ -273,10 +271,16 @@ mod tests {
                         .collect()
                 })
                 .unwrap_or_default();
+            output.textures_delta.clear();
+            assert!(
+                shapes > 45,
+                "{mode:?} catalog should paint the shared component examples"
+            );
             for expected in [
-                "Controls and state variants",
-                "Text field",
-                "Visible",
+                "Object name",
+                "Show sample",
+                "Blend mode",
+                "Opacity",
                 "Disabled action",
             ] {
                 assert!(
@@ -284,7 +288,6 @@ mod tests {
                     "{mode:?} catalog should expose accessible label {expected:?}; labels={labels:?}"
                 );
             }
-            output.textures_delta.clear();
         }
     }
 }
