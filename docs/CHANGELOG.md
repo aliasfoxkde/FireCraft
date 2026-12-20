@@ -1595,6 +1595,7 @@ Current version: **0.4.5**.
 
 ### Fixes
 
+- **clipboard**: copy cross-layer selections (979921ab)
 - **browser**: update verified Lightpanda release (#306) (0e659859)
 - **clipboard**: disclose external raster fallback (#304) (353271f6)
 - **formats**: harden native Fireworks round-trips (#300) (d69c0e00)
