@@ -112,11 +112,10 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
                 ui.horizontal(|ui| {
                     let label = ui.label("Object name");
-                    ui.add(egui::TextEdit::singleline(&mut name).labelled_by(label.id));
+                    ui.add(egui::TextEdit::singleline(&mut name)).labelled_by(label.id);
                 });
                 ui.checkbox(&mut checked, "Show sample");
                 egui::ComboBox::from_label("Blend mode")
-                    .id_salt(mode_id)
                     .selected_text(["Normal", "Multiply", "Screen"][mode.min(2)])
                     .show_ui(ui, |ui| {
                         for (index, label) in ["Normal", "Multiply", "Screen"].iter().enumerate() {
