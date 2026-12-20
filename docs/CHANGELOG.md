@@ -1573,6 +1573,9 @@ Current version: **0.4.5**.
 
 ### Features
 
+- **xtask**: audit the standalone app dependency graph in CI (f6b196d5)
+- **xtask**: merge standalone app graph into the release SBOM (02186508)
+- **extensions**: add validated package metadata foundation (0b998931)
 - **ui**: add native component catalog review state (5c246683)
 - **canvas**: render pointer resize and rotation cursor overlays (2eb29d81)
 - **ui**: add high-contrast native and canvas cursor overlays (2aae784c)
@@ -1590,6 +1593,13 @@ Current version: **0.4.5**.
 
 ### Fixes
 
+- **api**: remove fake webhook delivery endpoint (34818650)
+- **formats**: graceful fallback to flat raster when .fw.png mkTS decode fails (92e797dc)
+- **ci**: remove inverted GitForge skip_if gates; publish CI_CHANGE_PATHS (daeb08be)
+- **app**: repair broken extraction commits (delimiter, orphaned doc, test import) (162c23f4)
+- **release**: ship firecraft-cli in Windows and macOS artifacts (fa1d892d)
+- **packaging**: correct stale DEB homepage URL (a86598ef)
+- **extensions**: return validated manifest (3ceabbab)
 - **ci**: remove simulated browser capture fixture (95386e2e)
 - **browser**: verify wasm readiness and capture states (c485bc80)
 - **build**: synchronize workspace lockfile with manifests (be91d284)
@@ -1691,6 +1701,31 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- **audit**: record PR/branch cleanup receipt; CT-45 cold-run status; PR-01 resolved (b4b26415)
+- **tasks**: record CT-47 verified provenance state and B-07 credential blocker (66bf72c0)
+- add MS-01 baseline receipt with ownership map and verification results (3f31027b)
+- **tasks**: clarify QP-0.5 coverage receipt wording (c5cfae09)
+- **tasks**: record CT-46 firecraft-cli parity progress (2175b505)
+- **tasks**: record CT-44 and CT-46 progress (800f1707)
+- **tasks**: record CT-47 SBOM graph-merge progress (b2121386)
+- **ui**: record type readability verification (b833d962)
+- **infra**: record Firefox tree validation (f4915bc0)
+- clarify viewport scroll ownership (50a3276e)
+- **visual**: capture mobile section gutters (09b96774)
+- **audit**: track nightly formatter repair (49362db7)
+- **audit**: confirm integration coverage fix (d5b607b9)
+- **audit**: record open PR integration gate (bc8d99f1)
+- **architecture**: classify adapter enum coverage (05c3db25)
+- **architecture**: record converter parity status (81857fa0)
+- **extensions**: align planned capabilities with schema (7bc5cd0e)
+- refresh generated icon survey (6efe5c89)
+- **architecture**: record canonical adapter parity gaps (a62c6899)
+- **architecture**: enumerate app document model fields (fc1db076)
+- **architecture**: decide canonical model migration order (cd05e03a)
+- **extensions**: align plan with manifest foundation (feb0722a)
+- **plan**: clarify gaps and extension pilot gate (25251286)
+- **plan**: prioritize evidence and extension gates (67bf58f4)
+- **research**: add reference-informed execution plan (e507bc6e)
 - **quality**: record current coverage and CI receipts (bc53452c)
 - **audit**: refresh design and branch status (91f63972)
 - **changelog**: record recent verification history (481b5d20)
@@ -1822,6 +1857,8 @@ Current version: **0.4.5**.
 
 ### Tests
 
+- **formats**: add CM-01 characterization tests for uncovered adapter families (39a3dbe4)
+- **xtask**: cover the cargo-audit report parser with unit tests (1ec4b2a1)
 - **a11y**: require AAA body text contrast (84b54a0b)
 - **ui**: add native scale handle screenshot state (d22bd792)
 - **ui**: add native subselect screenshot fixture (4d05d524)
@@ -1855,6 +1892,9 @@ Current version: **0.4.5**.
 
 ### Refactoring
 
+- **app**: extract layer operations to dedicated module (132e2999)
+- **app**: extract knife tool to dedicated module (35388bee)
+- **app**: extract pure geometry helpers to geometry_ops module (7e2c543e)
 - **selection**: simplify polygon transform borrow scope (06228391)
 - **ui**: share floating panel area positioning helper (e6e9e1e5)
 - **ui**: expose floating panel area seeding internally (e6041651)
@@ -1869,6 +1909,8 @@ Current version: **0.4.5**.
 
 ### Continuous Integration
 
+- **ct-46**: add package-script selftest sweep and wire into both pipelines (1862966a)
+- **ct-44**: add app/ graph parity to wasm, fmt, clippy, test, audit, coverage gates (4548a88b)
 - **docker**: smoke test built container images (9d9fd6d8)
 - **docker**: pin Node 24 action releases (58d5cffd)
 - install pinned Trunk binary with checksum (5c059611)
@@ -1895,6 +1937,8 @@ Current version: **0.4.5**.
 
 ### Chores
 
+- **ct-43**: reconcile package/workspace graphs and align app MSRV (cca96b23)
+- **extensions**: normalize manifest crate lock entry (672a055d)
 - **quality**: record full verification receipts (9d5b6f8a)
 - **lint**: add YAML lint policy (602b038e)
 - **taste**: ignore all untracked source references (d263621d)
