@@ -92,7 +92,7 @@ Exit: both applications can perform supported edit/save/reopen workflows without
 - [ ] Fireworks-created .fw.png opens in FireCraft with matching supported appearance and editable structure.
 - [ ] Linear, radial, multi-stop and opacity gradients are covered by genuine CS6 tests.
 - [x] Live Filter metadata is mapped or preserved. (Native `EFLv` records are carried verbatim through the app model; the app's typed effects are not written back.)
-- [x] Unknown chunks/nodes and unsupported fields survive no-op open/save. (No-op saves reuse the native tree; opaque chunks survive edited saves.)
+- [x] Unknown chunks/nodes and unsupported fields survive no-op open/save when a valid native-tree freshness marker is present. (For legacy markerless files, saves regenerate the native tree from FireCraft's model; unmodeled native fields are not guaranteed. Opaque PNG chunks survive edited saves.)
 - [x] Fireworks edits are not masked by stale FireCraft iTXt. (Recorded `mkTS` marker decides authority; see the capability matrix.)
 - [ ] Cross-application edit/save/reopen passes in both directions.
 - [ ] Capability documentation and #289 match verified coverage.
