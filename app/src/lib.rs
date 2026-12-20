@@ -22,6 +22,7 @@ mod harness;
 mod host_client;
 mod icons;
 mod jobs;
+mod knife_tool;
 pub(crate) mod layout;
 mod mcp;
 mod menus;

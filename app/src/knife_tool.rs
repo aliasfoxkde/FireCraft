@@ -1,0 +1,177 @@
+//! Knife tool implementation for cutting vector objects along a line segment.
+//!
+//! The knife tool allows users to split vector paths by dragging across them.
+//! This module handles the geometry and object manipulation for the cut operation.
+
+use crate::app::FireCraft;
+use crate::doc::{Obj, Shape, PathHandles};
+use crate::geometry_ops::*;
+use egui::Vec2;
+
+impl FireCraft {
+    /// infinite line through `a -> b`.
+    pub fn knife_cut_along_segment(&mut self, a: Vec2, b: Vec2) {
+        let dir = b - a;
+        if dir.length_sq() < 1.0 {
+            return;
+        }
+        let seg_lo = a.min(b);
+        let seg_hi = a.max(b);
+        let is_vector_cuttable = |o: &Obj| {
+            matches!(
+                o.kind,
+                Shape::Rect { .. }
+                    | Shape::Ellipse { .. }
+                    | Shape::Line { .. }
+                    | Shape::Polygon { .. }
+                    | Shape::Path { .. }
+                    | Shape::Gradient { .. }
+            )
+        };
+        let (layer, idx) = if let Some(sel_idx) = self.selected {
+            (self.selected_layer, sel_idx)
+        } else {
+            // Search all visible, unlocked layers top-to-bottom so Knife works on any visible vector.
+            let layers = &self.doc().page().layers;
+            let found = layers.iter().enumerate().rev().find_map(|(li, l)| {
+                if !crate::doc::layer_effective_visible(layers, li) || l.locked {
+                    return None;
+                }
+                l.objects
+                    .iter()
+                    .rposition(|o| {
+                        o.visible
+                            && !o.locked
+                            && is_vector_cuttable(o)
+                            && o.bounds().is_some_and(|(lo, hi)| {
+                                hi.x >= seg_lo.x
+                                    && lo.x <= seg_hi.x
+                                    && hi.y >= seg_lo.y
+                                    && lo.y <= seg_hi.y
+                            })
+                    })
+                    .map(|oi| (li, oi))
+            });
+            let Some((li, oi)) = found else {
+                self.status = "Knife: drag across a vector object to cut it".to_string();
+                return;
+            };
+            self.selected_layer = li;
+            (li, oi)
+        };
+        let Some(orig) = self
+            .doc()
+            .page()
+            .layers
+            .get(layer)
+            .and_then(|l| l.objects.get(idx))
+            .cloned()
+        else {
+            return;
+        };
+        if !is_vector_cuttable(&orig) {
+            self.status = "Knife tool only cuts vector shapes and paths".to_string();
+            return;
+        }
+        if orig.bounds().is_some_and(|(lo, hi)| {
+            hi.x < seg_lo.x || lo.x > seg_hi.x || hi.y < seg_lo.y || lo.y > seg_hi.y
+        }) {
+            self.status = "Knife drag did not intersect the selected object".to_string();
+            return;
+        }
+
+        let is_open_path = matches!(
+            orig.kind,
+            Shape::Path { closed: false, .. } | Shape::Line { .. }
+        );
+        if is_open_path {
+            let pts = Self::obj_to_polygon_points(&orig);
+            let mut hit: Option<(usize, Vec2)> = None;
+            for i in 0..pts.len().saturating_sub(1) {
+                if let Some(ip) = segment_intersection(a, b, pts[i], pts[i + 1]) {
+                    hit = Some((i, ip));
+                    break;
+                }
+            }
+            let Some((seg_i, ip)) = hit else {
+                self.status = "Knife line did not cross the path".to_string();
+                return;
+            };
+            self.push_undo("Knife Cut");
+            let mut left = pts[..=seg_i].to_vec();
+            left.push(ip);
+            let mut right = vec![ip];
+            right.extend_from_slice(&pts[seg_i + 1..]);
+            let mut second = orig.clone();
+            second.name = format!("{} (Cut)", orig.name);
+            second.kind = Shape::Path {
+                points: right,
+                closed: false,
+                handles: vec![],
+            };
+            second.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+            if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
+                l.objects[idx].kind = Shape::Path {
+                    points: left,
+                    closed: false,
+                    handles: vec![],
+                };
+                l.objects[idx].path_triangulation_cache =
+                    crate::geometry::PathTriangulationCache::default();
+                l.objects.insert(idx + 1, second);
+            }
+            self.select_single(Some(idx));
+            self.doc_mut().page_mut().sync_state();
+            self.textures.clear();
+            self.status = "Knife cut path into 2 segments".to_string();
+            return;
+        }
+
+        let (left_pts, left_hdls, right_pts, right_hdls) =
+            if let Some((c_pts, c_hdls)) = shape_to_closed_cubic_path(&orig.kind) {
+                let (lp, lh) = clip_cubic_path_halfplane(&c_pts, &c_hdls, a, b, true);
+                let (rp, rh) = clip_cubic_path_halfplane(&c_pts, &c_hdls, a, b, false);
+                (lp, lh, rp, rh)
+            } else {
+                let poly = Self::obj_to_polygon_points(&orig);
+                if poly.len() < 3 {
+                    self.status = "Knife: object cannot be cut".to_string();
+                    return;
+                }
+                let lp = clip_polygon_halfplane(&poly, a, b, true);
+                let rp = clip_polygon_halfplane(&poly, a, b, false);
+                let lh = vec![PathHandles::default(); lp.len()];
+                let rh = vec![PathHandles::default(); rp.len()];
+                (lp, lh, rp, rh)
+            };
+        if left_pts.len() < 3 || right_pts.len() < 3 {
+            self.status = "Knife line must cross completely through the object".to_string();
+            return;
+        }
+        self.push_undo("Knife Cut");
+        let mut second = orig.clone();
+        second.name = format!("{} (Cut)", orig.name);
+        second.smart_shape = None;
+        second.kind = Shape::Path {
+            points: right_pts,
+            closed: true,
+            handles: right_hdls,
+        };
+        second.path_triangulation_cache = crate::geometry::PathTriangulationCache::default();
+        if let Some(l) = self.doc_mut().page_mut().layers.get_mut(layer) {
+            l.objects[idx].smart_shape = None;
+            l.objects[idx].kind = Shape::Path {
+                points: left_pts,
+                closed: true,
+                handles: left_hdls,
+            };
+            l.objects[idx].path_triangulation_cache =
+                crate::geometry::PathTriangulationCache::default();
+            l.objects.insert(idx + 1, second);
+        }
+        self.select_single(Some(idx));
+        self.doc_mut().page_mut().sync_state();
+        self.textures.clear();
+        self.status = "Knife cut object into 2 pieces".to_string();
+    }
+}
