@@ -1691,6 +1691,7 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- **quality**: record current coverage and CI receipts (bc53452c)
 - **audit**: refresh design and branch status (91f63972)
 - **changelog**: record recent verification history (481b5d20)
 - **ui**: capture current native selection states (5a2dc6b8)

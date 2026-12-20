@@ -93,11 +93,11 @@ The root \`crates/app-cli/src/mcp.rs\` is structurally stronger: it is a pure di
 
 ### 3.4 Standalone HTTP API
 
-The inspected \`app/src/api_server.rs\` currently provides an opt-in loopback listener, authorization-protected health and OpenAPI routes, command listing, and a webhook test route.
+The inspected \`app/src/api_server.rs\` provides an opt-in loopback listener, authorization-protected health and OpenAPI routes, and command listing. The misleading webhook test route was removed on 2026-12-20 because it echoed input while claiming delivery.
 
 The current router does **not** expose document inspection or mutation, path editing, object editing, selection, import, export jobs, or operation execution. Listing command IDs is not an editing API.
 
-The webhook test handler echoes a payload and returns \`delivered: true\`; it does not perform actual webhook delivery. It must remain clearly identified as a local echo/test endpoint until real delivery, signing, retries, and security policy exist.
+Real outbound webhooks remain unimplemented. Any future delivery feature needs real event sources, signing, retries, delivery status, and a security policy before it is exposed as a capability.
 
 The custom socket loop is deliberately small and should not become the permanent public HTTP server implementation. The inspected implementation accepts a single bounded buffer read and parses an HTTP request manually. Before exposing mutating operations, replace or isolate this transport behind a well-tested HTTP implementation with explicit request-size, timeout, framing, header, host/origin, and body validation. The router should remain independently testable.
 

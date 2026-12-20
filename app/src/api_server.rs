@@ -1,4 +1,4 @@
-//! Opt-in local loopback HTTP API, OpenAPI spec, and interactive `/docs` + Webhook tester
+//! Opt-in local loopback HTTP API, OpenAPI spec, and interactive `/docs`
 //! (`INT-03`, `INT-04`, `INT-10`). Disabled by default; protected by bearer token & revocation.
 
 use serde::{Deserialize, Serialize};
@@ -103,7 +103,7 @@ pub fn handle_http_request(
     method: &str,
     path: &str,
     auth_header: Option<&str>,
-    body: &str,
+    _body: &str,
 ) -> ApiHttpResponse {
     let clean_path = path.split('?').next().unwrap_or(path);
     if method == "GET" && (clean_path == "/" || clean_path == "/docs") {
@@ -152,30 +152,6 @@ pub fn handle_http_request(
                 body: format!(r#"{{"ok":true,"commands":[{}]}}"#, entries.join(",")),
             }
         }
-        ("POST", "/api/v1/webhooks/test") => {
-            let parsed: serde_json::Value =
-                serde_json::from_str(body).unwrap_or_else(|_| serde_json::json!({ "raw": body }));
-            let event = parsed
-                .get("event")
-                .and_then(|v| v.as_str())
-                .unwrap_or("document.saved");
-            let target = parsed
-                .get("target_url")
-                .and_then(|v| v.as_str())
-                .unwrap_or("http://127.0.0.1:17420/api/v1/webhooks/echo");
-            let resp = serde_json::json!({
-                "ok": true,
-                "delivered": true,
-                "event": event,
-                "target_url": target,
-                "payload": parsed,
-            });
-            ApiHttpResponse {
-                status: 200,
-                content_type: "application/json",
-                body: resp.to_string(),
-            }
-        }
         _ => ApiHttpResponse {
             status: 404,
             content_type: "application/json",
@@ -197,7 +173,6 @@ pub fn openapi_spec_json(config: &ApiAccessConfig) -> String {
         "paths": {
             "/api/v1/health": { "get": { "summary": "API health & docs URL" } },
             "/api/v1/commands": { "get": { "summary": "List registered CommandRegistry IDs" } },
-            "/api/v1/webhooks/test": { "post": { "summary": "Dispatch & inspect a test webhook payload" } },
             "/api/v1/openapi.json": { "get": { "summary": "OpenAPI 3.1 schema" } }
         }
     })
@@ -209,7 +184,7 @@ pub fn interactive_docs_html(config: &ApiAccessConfig) -> String {
     format!(
         r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>FireCraft API &amp; Webhook Explorer</title>
+<title>FireCraft API Explorer</title>
 <style>
 body{{font-family:system-ui,sans-serif;background:#1e1f24;color:#e4e6eb;margin:0;padding:24px;}}
 .card{{background:#282a31;border:1px solid #3c3f49;border-radius:8px;padding:16px;margin-bottom:16px;}}
@@ -217,17 +192,12 @@ input,textarea,button{{background:#18191d;color:#e4e6eb;border:1px solid #454954
 button{{background:#3884f4;border:none;cursor:pointer;font-weight:600;}}
 pre{{background:#141518;padding:12px;border-radius:6px;overflow:auto;}}
 </style></head><body>
-<h1>FireCraft Local API &amp; Webhook Tester</h1>
+<h1>FireCraft Local API Explorer</h1>
 <p>Loopback Base URL: <code>{base}</code> · <a href="/api/v1/openapi.json" style="color:#7ab4ff">OpenAPI 3.1 JSON</a></p>
 <div class="card">
   <label>Bearer Token: <input id="tok" type="password" placeholder="paste the token from the app" size="36"></label>
   <button onclick="hit('GET','/api/v1/health')">Test Health</button>
   <button onclick="hit('GET','/api/v1/commands')">List Commands</button>
-</div>
-<div class="card">
-  <h3>Webhook Tester</h3>
-  <textarea id="wh" rows="4" cols="64">{{"event":"document.saved","target_url":"{base}/api/v1/webhooks/echo","doc":"untitled.fw.png"}}</textarea><br><br>
-  <button onclick="hit('POST','/api/v1/webhooks/test',document.getElementById('wh').value)">Send Test Webhook</button>
 </div>
 <pre id="out">Click a button above to test live endpoints...</pre>
 <script>
@@ -356,28 +326,29 @@ mod tests {
     }
 
     #[test]
-    fn docs_page_and_openapi_json_and_webhook_test_route_work() {
+    fn docs_page_and_openapi_json_only_document_supported_routes() {
         let cfg = ApiAccessConfig {
             enabled: true,
             ..Default::default()
         };
         let docs = handle_http_request(&cfg, "GET", "/docs", None, "");
         assert_eq!(docs.status, 200);
-        assert!(docs.body.contains("Webhook Tester"));
+        assert!(docs.body.contains("FireCraft Local API Explorer"));
+        assert!(!docs.body.contains("Webhook"));
 
         let auth = format!("Bearer {}", cfg.bearer_token);
         let openapi = handle_http_request(&cfg, "GET", "/api/v1/openapi.json", Some(&auth), "");
         assert_eq!(openapi.status, 200);
         assert!(openapi.body.contains("\"openapi\":\"3.1.0\""));
 
-        let wh = handle_http_request(
+        assert!(!openapi.body.contains("webhooks"));
+        let removed = handle_http_request(
             &cfg,
             "POST",
             "/api/v1/webhooks/test",
             Some(&auth),
             r#"{"event":"export.completed"}"#,
         );
-        assert_eq!(wh.status, 200);
-        assert!(wh.body.contains("export.completed"));
+        assert_eq!(removed.status, 404);
     }
 }

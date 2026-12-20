@@ -3245,7 +3245,7 @@ impl FireCraft {
                         Ok(handle) => {
                             let url = format!("http://{}/docs", handle.bound_addr);
                             self.api_server = Some(handle);
-                            self.status = format!("Local API & Webhook Docs live at {url}");
+                            self.status = format!("Local API docs live at {url}");
                         }
                         Err(err) => {
                             self.api_config.enabled = false;

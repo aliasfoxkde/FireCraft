@@ -1,7 +1,7 @@
 use super::*;
 
 /// Intelligence tab: AI Assistant, Memory/RAG & Knowledge, Third-Party MCP & Local API
-/// (with interactive `/docs` webhook explorer), and SDK Documentation/Reference.
+/// (with interactive `/docs` API explorer), and SDK Documentation/Reference.
 pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
     app.poll_ai();
     let p = app.palette;
@@ -156,7 +156,7 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                 });
         }
         2 => {
-            // Third-Party MCP Tools & Opt-In Local HTTP API + Interactive Webhook Docs
+            // Third-Party MCP Tools & Opt-In Local HTTP API + Interactive Docs
             ui.horizontal(|ui| {
                 let mut api_on = app.api_config.enabled;
                 if ui
@@ -267,15 +267,15 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
         3 => {
             // SDK Documentation & Code Reference
             ui.horizontal(|ui| {
-                ui.label(RichText::new("SDK & Webhook Reference:").small().strong());
-                if ui.small_button("Copy curl Webhook Test").clicked() {
+                ui.label(RichText::new("SDK & API Reference:").small().strong());
+                if ui.small_button("Copy curl API Health Request").clicked() {
                     let snippet = format!(
-                        "curl -X POST {}/api/v1/webhooks/test -H \"Authorization: Bearer {}\" -H \"Content-Type: application/json\" -d '{{\"event\":\"document.saved\"}}'",
+                        "curl {}/api/v1/health -H \"Authorization: Bearer {}\"",
                         app.api_config.base_url(),
                         app.api_config.bearer_token
                     );
                     app.ctx.copy_text(snippet);
-                    app.status = "Copied curl webhook test snippet".to_string();
+                    app.status = "Copied curl API health request".to_string();
                 }
                 if ui.small_button("Copy Rust Engine Snippet").clicked() {
                     app.ctx.copy_text(
