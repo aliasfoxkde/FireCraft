@@ -7,8 +7,8 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 | ID | Status | Next action |
 |---|---|---|
 | RLS-01 | RESOLVED | v0.4.5 is published from tag SHA `0273c2c2`; all 11 release assets pass checksum and manifest validation. |
-| PR-01 | IN PROGRESS | Rechecked 2026-12-20: PR #300 (`fix(formats): harden native Fireworks round-trips`) is the sole open product PR at `a8b1be4f1de7fe20f3e248fe53be203063a160b7`. Exact-head Windows, coverage, CodeQL and backup CI pass; the macOS runner was cancelled before setup and its targeted retry is queued. PRs #297–#299 are closed/superseded and their work is represented in #300. Genuine Adobe Fireworks acceptance remains open. |
-| BR-01 | IN PROGRESS | Refreshed 2026-12-20: 11 GitHub heads, 42 GitForge heads, three worktrees. GitForge `main` diverges from GitHub `main`; no ref qualifies for deletion by ancestry alone. Both auxiliary worktrees are clean and contain native interop work; retain until integration and salvage checks pass. See the [current branch and worktree inventory](audits/BRANCH-INVENTORY-2026-12-20.md). |
+| PR-01 | IN PROGRESS | PR #300 merged as `d69c0e00`; exact PR-head checks passed. Post-merge cross-platform CI, coverage, Docker and GitHub Pages deploy passed; CodeQL and backup CI were still running at the latest capture. Genuine Adobe Fireworks round-trip acceptance remains open. |
+| BR-01 | IN PROGRESS | Post-merge recheck: 6 GitHub heads, one GitForge head, two worktrees. All 42 non-main GitForge tips were tagged on both remotes before their branch refs were deleted. GitForge `main` remains divergent; archive tags preserve the former tips for targeted recovery. See the [current branch and worktree inventory](audits/BRANCH-INVENTORY-2026-12-20.md). |
 | DOC-01 | IN PROGRESS | Reconcile the live ledger, roadmap, dated plans and public release facts; archive only after mapping unique work. |
 | DOC-02 | RESOLVED | Recovered the ignored 2026-12-17 Vim swap to a separate file, compared it with the tracked plan, found no unique unsaved planning content, and removed the stale swap. |
 | VIS-01 | IN PROGRESS | The marketing site now has its own documented palette and refreshed desktop/mobile light/dark hero evidence; finish the editor-wide component, theme, accessibility and platform audit in the design plan. |
@@ -22,8 +22,8 @@ This is the repository-wide task index. CS6 feature-parity tasks live in [AUDIT-
 
 See the dated audit for phase dependencies and exit criteria.
 
-- [ ] **CON-01 — Preserve and reconcile all work.** PR #300 is the sole open integration candidate; PRs #297–#299 are closed/superseded and their native interop changes are represented in #300. Recheck the [2026-12-20 branch inventory](audits/BRANCH-INVENTORY-2026-12-20.md) before deleting refs. GitForge and GitHub default branches remain divergent.
-- [ ] **CON-02 — Clear integration gates.** PR #300 has passing exact-head Windows, coverage, CodeQL and backup CI; its macOS run was cancelled before runner setup and is being retried. No Adobe/Fireworks round-trip evidence exists. Managed Aegis receipt, 99-feature evidence audit, 99% coverage, complete WCAG/accessibility and cross-platform UI evidence, canonical model/session/command migration, artifact provenance and release eligibility remain open.
+- [ ] **CON-01 — Preserve and reconcile all work.** PRs #300 and #302 are merged. The exact #291, #297–#300 and #302 tips plus all 36 remaining non-main GitForge tips are archived on both remotes; all 42 redundant GitForge branch refs were removed, leaving `main`. Reconcile divergent default branches without force-pushing. See the [2026-12-20 branch inventory](audits/BRANCH-INVENTORY-2026-12-20.md).
+- [ ] **CON-02 — Clear integration gates.** PR #300 exact-head checks passed; post-merge cross-platform CI, coverage, Docker and GitHub Pages deploy passed; CodeQL and backup CI were still active at the latest capture. No Adobe/Fireworks round-trip evidence exists. Managed Aegis receipt, 99-feature evidence audit, 99% coverage, complete WCAG/accessibility and cross-platform UI evidence, canonical model/session/command migration, artifact provenance and release eligibility remain open.
 - [ ] **CON-03 — Complete canonical architecture migration.** Follow [ADR-0137](decisions/0137-canonical-model-migration-order.md) and the [canonical document-model migration plan](planning/CANONICAL-DOCUMENT-MODEL-MIGRATION-PLAN-2026-12-19.md). The accepted decision defines order; it does not mean CT-40/41/52 implementation is complete.
 - [ ] **CON-04 — Complete v1 quality evidence.** Close AT-10 and the 99-feature receipt audit; remeasure test coverage and complete accessibility, security, platform, browser, recovery and release provenance checks.
 - [ ] **CON-05 — Freeze and certify a release candidate.** Run all build, test, security, dependency, documentation, packaging and artifact checks against one immutable SHA before tagging or publishing.
@@ -79,8 +79,13 @@ The repository-state audit's `gh issue list --state open` check returned no open
 - `/nas/Temp/worktrees/firecraft-native-interop-hardening-2026-12-20` (pruned)
 - `/nas/Temp/worktrees/firecraft-native-gradient-overflow` (retained for PR #300)
 
-**PR #300 status:** OPEN, MERGEABLE, CI pending (gate, Analyze Rust, Rust coverage, Windows, macOS). Local tests: 672 passed, 0 failed, 1 ignored. Fmt fix pushed (`abcc8e2a`).
+**Historical state at 10:35Z:** PR #300 was open, with CI pending. It later merged as `d69c0e00`; see the post-merge inventory below. Local app suite at that time: 672 passed, 0 failed, 1 ignored. The app formatting fix was pushed at `abcc8e2a`.
 
 **Issue #289:** OPEN. Awaiting CS6 verification from reporter. No action possible without genuine CS6 reference files.
 
-**Next:** Wait for PR #300 CI to complete, then merge. Continue with CT-31/32 modularization work.
+**Historical next action (superseded):** Wait for PR #300 CI and merge. The current next actions are in the live queue and post-merge inventory.
+
+
+## Post-merge cleanup receipt — 2026-12-20T11:30Z
+
+PR #300 merged as `d69c0e00`; PR #302 merged as `a60bf953`. Six exact branch tips were archived to annotated `archive/pr-*` tags on GitForge and GitHub, verified remotely, and the matching redundant GitForge heads were deleted. GitForge heads fell from 43 to one. GitHub has 6 heads, including five protected release/review refs. Two local worktrees remain: main (one commit behind `origin/main`) and the clean documentation reconciliation branch. The live inventory documents remaining divergence and unfinished ref review.
