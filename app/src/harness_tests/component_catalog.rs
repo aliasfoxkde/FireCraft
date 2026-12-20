@@ -89,3 +89,29 @@ fn sample_tool_buttons_do_not_change_the_editor_tool() {
         "the catalog should update its local selection without editing the document tool"
     );
 }
+
+#[test]
+fn sample_menu_rows_change_only_the_catalog_selection() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.component_catalog_mode = true;
+    harness.frame(W, H, Vec::new());
+
+    let row = harness.widget_rect("Draw rectangle").unwrap_or_else(|| {
+        panic!(
+            "the sample menu row should be accessible; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, row.center());
+    harness.frame(W, H, Vec::new());
+
+    assert_eq!(harness.app.tool, crate::app::Tool::Select);
+    assert!(
+        harness
+            .widget_labels()
+            .iter()
+            .any(|label| label.contains("Selected sample command: Draw rectangle")),
+        "the menu sample should update local state without changing the editor tool"
+    );
+}

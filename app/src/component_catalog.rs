@@ -170,6 +170,25 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
             });
 
             ui.add_space(12.0);
+            group(ui, palette, "Menu row variants", |ui| {
+                let selected_id = ui.make_persistent_id("catalog_sample_menu_row");
+                let mut selected = ui
+                    .ctx()
+                    .data(|data| data.get_temp::<usize>(selected_id).unwrap_or(0))
+                    .min(2);
+                if let Some(activated) = crate::menus::component_catalog_rows(ui, palette, selected)
+                {
+                    selected = activated.min(2);
+                }
+                ui.label(format!(
+                    "Selected sample command: {}",
+                    ["Select object", "Draw rectangle", "Export sample…"][selected]
+                ));
+                ui.ctx()
+                    .data_mut(|data| data.insert_temp(selected_id, selected));
+            });
+
+            ui.add_space(12.0);
             group(ui, palette, "Panel header and tab variants", |ui| {
                 let collapsed_id = ui.make_persistent_id("catalog_panel_collapsed");
                 let tab_id = ui.make_persistent_id("catalog_panel_tab");
@@ -211,7 +230,7 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
             ui.add_space(12.0);
             ui.label(
-                RichText::new("Current scope: shared dialog header, primary button, dialog action bar, tool buttons, basic control variants, and panel chrome. Full tool rail states, menu rows, property fields, and complete dialog layouts remain to be added.")
+                RichText::new("Current scope: shared dialog header, primary button, dialog action bar, tool buttons, menu rows, basic control variants, and panel chrome. Full tool rail states, property fields, and complete dialog layouts remain to be added.")
                     .small()
                     .color(palette.text_dim),
             );
@@ -348,6 +367,10 @@ mod tests {
                 "Sample Subselect tool",
                 "Sample Rectangle tool",
                 "Sample Pencil tool",
+                "Select object",
+                "Draw rectangle",
+                "Export sample…",
+                "Unavailable sample",
             ] {
                 assert!(
                     labels.iter().any(|label| label.contains(expected)),

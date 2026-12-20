@@ -120,6 +120,43 @@ fn dispatch(app: &mut FireCraft, id: &str) {
     }
 }
 
+/// Render menu rows in the component catalog using the editor's row renderer
+/// and accessibility metadata while returning only sample state.
+pub(crate) fn component_catalog_rows(
+    ui: &mut Ui,
+    palette: crate::theme::Palette,
+    selected: usize,
+) -> Option<usize> {
+    let mut nav = MenuNav {
+        cursor: 0,
+        active_idx: selected.min(2),
+        activate_key: false,
+        closed: false,
+        menu_idx: 0,
+        menu_width: 240.0,
+        max_seen_width: 0.0,
+        popup_outer_left: 0.0,
+        popup_outer_right: 0.0,
+        submenu_rect: None,
+        hovered_regular_row: false,
+    };
+    let mut activated = None;
+    for (index, (label, shortcut, enabled)) in [
+        ("Select object", "V", true),
+        ("Draw rectangle", "U", true),
+        ("Export sample…", "", true),
+        ("Unavailable sample", "", false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if nav.row(ui, palette, enabled, label, shortcut) {
+            activated = Some(index);
+        }
+    }
+    activated
+}
+
 fn is_compact_header(available_width: f32) -> bool {
     available_width < 1220.0
 }
