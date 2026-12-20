@@ -25,6 +25,104 @@ fn drop_nests(pointer_x: f32, row_left: f32, depth: usize) -> bool {
     pointer_x > name_x
 }
 
+fn layer_row_count_suffix(open: bool, object_count: usize) -> String {
+    if open {
+        String::new()
+    } else {
+        format!(" ({object_count})")
+    }
+}
+
+/// Context clicks on an already selected object preserve the complete
+/// selection; an unselected object becomes the sole selection.
+fn select_object_row(
+    app: &mut FireCraft,
+    layer_index: usize,
+    object_index: usize,
+    additive: bool,
+    context_click: bool,
+) {
+    if context_click && app.is_layer_object_selected(layer_index, object_index) {
+        return;
+    }
+    if additive && !context_click {
+        app.toggle_select_layer_object(layer_index, object_index);
+    } else {
+        app.selected_layer = layer_index;
+        app.select_single(Some(object_index));
+    }
+}
+
+fn page_context_menu(ui: &mut Ui, app: &mut FireCraft, index: usize, page_count: usize) {
+    if ui.button("Duplicate Page").clicked() {
+        app.duplicate_page(index);
+        ui.close();
+    }
+    if ui
+        .add_enabled(page_count > 1, egui::Button::new("Delete Page"))
+        .clicked()
+    {
+        app.delete_page(index);
+        ui.close();
+    }
+}
+
+fn state_context_menu(ui: &mut Ui, app: &mut FireCraft, index: usize, state_count: usize) {
+    if ui.button("Duplicate State").clicked() {
+        app.doc_mut().page_mut().select_state(index);
+        app.duplicate_state();
+        ui.close();
+    }
+    if ui
+        .add_enabled(state_count > 1, egui::Button::new("Delete State"))
+        .clicked()
+    {
+        app.doc_mut().page_mut().select_state(index);
+        app.delete_state();
+        ui.close();
+    }
+}
+
+fn layer_context_menu(
+    ui: &mut Ui,
+    app: &mut FireCraft,
+    layers: &[crate::doc::Layer],
+    index: usize,
+    pending_delete: &mut Option<usize>,
+) {
+    if ui.button("New Layer").clicked() {
+        app.add_layer();
+        ui.close();
+    }
+    if ui.button("New Sublayer").clicked() {
+        app.add_sublayer();
+        ui.close();
+    }
+    if ui
+        .add_enabled(
+            layers.len() > 1 && !layers[index].is_web_layer,
+            egui::Button::new("Delete Layer"),
+        )
+        .clicked()
+    {
+        *pending_delete = Some(index);
+        ui.close();
+    }
+}
+
+fn object_context_menu(ui: &mut Ui, app: &mut FireCraft, layer_index: usize, object_index: usize) {
+    if ui.button("Duplicate Object").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.duplicate_selected();
+        ui.close();
+    }
+    if ui.button("Delete Object").clicked() {
+        select_object_row(app, layer_index, object_index, false, true);
+        app.delete_selected_object();
+        ui.close();
+    }
+}
+
 /// True when any ancestor group in the Layers tree is collapsed, so the row
 /// should not be drawn at all.
 fn layer_hidden_by_collapsed_group(ui: &Ui, layers: &[crate::doc::Layer], index: usize) -> bool {
@@ -49,7 +147,7 @@ fn layer_hidden_by_collapsed_group(ui: &Ui, layers: &[crate::doc::Layer], index:
 
 /// Shared layer/object name cell with CS6-style inline rename: double-click the
 /// name to edit, Enter or focus loss commits, Escape cancels. Returns
-/// `(clicked, drag_started, committed_name)` so a single widget handles click,
+/// `(clicked, drag_started, committed_name, response)` so a single widget handles click,
 /// double-click, and drag-to-reorder without overlapping `ui.interact` calls
 /// stealing pointer clicks.
 fn name_cell(
@@ -59,12 +157,13 @@ fn name_cell(
     suffix: &str,
     selected: bool,
     strong: bool,
-) -> (bool, bool, Option<String>) {
+) -> (bool, bool, Option<String>, Option<egui::Response>) {
     let base = ui.make_persistent_id((id_salt, "rename"));
     let mut state: Option<(String, bool)> = ui.ctx().data(|d| d.get_temp(base));
     let mut clicked = false;
     let mut drag_started = false;
     let mut committed = None;
+    let mut response = None;
     if let Some((text, fresh)) = state.as_mut() {
         let edit = ui.add(
             egui::TextEdit::singleline(text)
@@ -91,6 +190,7 @@ fn name_cell(
         let w = ui.available_width().max(48.0);
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 18.0), Sense::click_and_drag());
         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        response = Some(resp.clone());
         let text = format!("{name}{suffix}");
         let fg = if selected {
             Color32::WHITE
@@ -126,7 +226,7 @@ fn name_cell(
             d.remove::<(String, bool)>(base);
         }
     });
-    (clicked, drag_started, committed)
+    (clicked, drag_started, committed, response)
 }
 
 /// Pages, States (Animation frames), and Hierarchical Layers + Objects panel (`screenshots/Fireworks-All_Window_Panels.jpg`).
@@ -148,7 +248,16 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             let page = &app.doc().pages[i];
                             (page.name.clone(), page.width, page.height, page.bg_color)
                         };
-                        let row = ui.horizontal(|ui| {
+                        let row_hit = ui.interact(
+                            Rect::from_min_size(
+                                ui.cursor().min,
+                                Vec2::new(ui.available_width(), 20.0),
+                            ),
+                            ui.make_persistent_id(("page-row-hit", i)),
+                            Sense::click(),
+                        );
+                        let mut page_label_response = None;
+                        let _row = ui.horizontal(|ui| {
                             let (thumb, _) =
                                 ui.allocate_exact_size(Vec2::new(22.0, 16.0), Sense::hover());
                             ui.painter().rect_filled(thumb, 0.0, pbg);
@@ -159,28 +268,32 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 egui::StrokeKind::Middle,
                             );
                             let label = format!("{:02}  {} ({:.0}×{:.0})", i + 1, pname, pw, ph);
-                            if ui
-                                .selectable_label(selected, RichText::new(label).small())
-                                .clicked()
-                            {
+                            let response = ui.add_sized(
+                                Vec2::new(ui.available_width(), 18.0),
+                                egui::Button::selectable(selected, RichText::new(label).small())
+                                    .frame(false),
+                            );
+                            if response.clicked() {
                                 app.doc_mut().current_page = i;
                                 app.clear_selection();
                                 app.selected_layer = 0;
                             }
+                            page_label_response = Some(response);
                         });
-                        row.response.context_menu(|ui| {
-                            if ui.button("Duplicate Page").clicked() {
-                                app.duplicate_page(i);
-                                ui.close();
-                            }
-                            if ui
-                                .add_enabled(count > 1, egui::Button::new("Delete Page"))
-                                .clicked()
-                            {
-                                app.delete_page(i);
-                                ui.close();
-                            }
-                        });
+                        if (row_hit.secondary_clicked()
+                            || page_label_response
+                                .as_ref()
+                                .is_some_and(egui::Response::secondary_clicked))
+                            && !selected
+                        {
+                            app.doc_mut().current_page = i;
+                            app.clear_selection();
+                            app.selected_layer = 0;
+                        }
+                        row_hit.context_menu(|ui| page_context_menu(ui, app, i, count));
+                        if let Some(response) = page_label_response {
+                            response.context_menu(|ui| page_context_menu(ui, app, i, count));
+                        }
                     }
                 });
             ui.separator();
@@ -227,7 +340,17 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             let cnt: usize = st.layers.iter().map(|l| l.objects.len()).sum();
                             (st.name.clone(), st.delay_cs, cnt)
                         };
-                        let row = ui.horizontal(|ui| {
+                        let state_row_hit = ui.interact(
+                            Rect::from_min_size(
+                                ui.cursor().min,
+                                Vec2::new(ui.available_width(), 20.0),
+                            ),
+                            ui.make_persistent_id(("state-row-hit", i)),
+                            Sense::click(),
+                        );
+                        let mut state_label_response = None;
+                        let _row = ui.horizontal(|ui| {
+                            ui.set_width(ui.available_width());
                             ui.label(
                                 RichText::new(format!("{:02}", i + 1))
                                     .small()
@@ -246,16 +369,19 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                             };
                             let state_label =
                                 super::elide(&format!("{name} ({obj_cnt})"), max_label, measure);
-                            if ui
-                                .selectable_label(
+                            let response = ui.add_sized(
+                                Vec2::new((ui.available_width() - 74.0).max(40.0), 18.0),
+                                egui::Button::selectable(
                                     current_st == i,
                                     RichText::new(state_label).small(),
                                 )
-                                .clicked()
-                            {
+                                .frame(false),
+                            );
+                            if response.clicked() {
                                 app.doc_mut().page_mut().select_state(i);
                                 app.clear_selection();
                             }
+                            state_label_response = Some(response);
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -274,21 +400,20 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 },
                             );
                         });
-                        row.response.context_menu(|ui| {
-                            if ui.button("Duplicate State").clicked() {
-                                app.doc_mut().page_mut().select_state(i);
-                                app.duplicate_state();
-                                ui.close();
-                            }
-                            if ui
-                                .add_enabled(state_count > 1, egui::Button::new("Delete State"))
-                                .clicked()
-                            {
-                                app.doc_mut().page_mut().select_state(i);
-                                app.delete_state();
-                                ui.close();
-                            }
-                        });
+                        if (state_row_hit.secondary_clicked()
+                            || state_label_response
+                                .as_ref()
+                                .is_some_and(egui::Response::secondary_clicked))
+                            && current_st != i
+                        {
+                            app.doc_mut().page_mut().select_state(i);
+                            app.clear_selection();
+                        }
+                        state_row_hit
+                            .context_menu(|ui| state_context_menu(ui, app, i, state_count));
+                        if let Some(response) = state_label_response {
+                            response.context_menu(|ui| state_context_menu(ui, app, i, state_count));
+                        }
                     }
                 });
             ui.separator();
@@ -519,6 +644,17 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 } else {
                                     p.panel.gamma_multiply(0.55)
                                 };
+                                let row_open = ui
+                                    .ctx()
+                                    .data(|d| d.get_temp::<bool>(group_open_id).unwrap_or(true));
+                                let layer_row_hit = ui.interact(
+                                    Rect::from_min_size(
+                                        ui.cursor().min,
+                                        Vec2::new(ui.available_width(), 20.0),
+                                    ),
+                                    ui.make_persistent_id(("layer-row-hit", li)),
+                                    Sense::click(),
+                                );
                                 let layer_row = egui::Frame::new()
                                     .fill(row_fill)
                                     .inner_margin(egui::Margin::symmetric(2, 1))
@@ -673,15 +809,19 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                 );
                                             }
 
-                                            let suffix = format!(" ({})", layer.objects.len());
-                                            let (clicked, drag_started, renamed) = name_cell(
-                                                ui,
-                                                ("layer", li),
-                                                &layer.name,
-                                                &suffix,
-                                                app.selected_layer == li,
-                                                true,
+                                            let suffix = layer_row_count_suffix(
+                                                row_open,
+                                                layer.objects.len(),
                                             );
+                                            let (clicked, drag_started, renamed, name_response) =
+                                                name_cell(
+                                                    ui,
+                                                    ("layer", li),
+                                                    &layer.name,
+                                                    &suffix,
+                                                    app.selected_layer == li,
+                                                    true,
+                                                );
                                             layer_drag_started = drag_started;
                                             if let Some(new_name) = renamed {
                                                 app.push_undo("Rename Layer");
@@ -696,10 +836,31 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                 app.selected_layer = li;
                                                 app.clear_selection();
                                             }
+                                            if let Some(name_response) = name_response {
+                                                if name_response.secondary_clicked()
+                                                    && app.selected_layer != li
+                                                {
+                                                    app.selected_layer = li;
+                                                    app.clear_selection();
+                                                }
+                                                name_response.context_menu(|ui| {
+                                                    layer_context_menu(
+                                                        ui,
+                                                        app,
+                                                        &layers,
+                                                        li,
+                                                        &mut pending_layer_delete,
+                                                    );
+                                                });
+                                            }
                                         });
                                     });
                                 // Subtle CS6 horizontal hairline divider & right-edge target circle (◎ / ○)
                                 let row_rect = layer_row.response.rect;
+                                if layer_row_hit.clicked() && app.selected_layer != li {
+                                    app.selected_layer = li;
+                                    app.clear_selection();
+                                }
                                 let tc = pos2(row_rect.right() - 10.0, row_rect.center().y);
                                 let is_active = app.selected_layer == li;
                                 ui.painter().circle_stroke(
@@ -724,25 +885,18 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                         p.selection,
                                     );
                                 }
-                                layer_row.response.context_menu(|ui| {
-                                    if ui.button("New Layer").clicked() {
-                                        app.add_layer();
-                                        ui.close();
-                                    }
-                                    if ui.button("New Sublayer").clicked() {
-                                        app.add_sublayer();
-                                        ui.close();
-                                    }
-                                    if ui
-                                        .add_enabled(
-                                            layers.len() > 1 && !layer.is_web_layer,
-                                            egui::Button::new("Delete Layer"),
-                                        )
-                                        .clicked()
-                                    {
-                                        pending_layer_delete = Some(li);
-                                        ui.close();
-                                    }
+                                if layer_row_hit.secondary_clicked() && app.selected_layer != li {
+                                    app.selected_layer = li;
+                                    app.clear_selection();
+                                }
+                                layer_row_hit.context_menu(|ui| {
+                                    layer_context_menu(
+                                        ui,
+                                        app,
+                                        &layers,
+                                        li,
+                                        &mut pending_layer_delete,
+                                    );
                                 });
                                 let drag_state = ui.make_persistent_id("layers_drag_state");
                                 let mut dragging: Option<usize> =
@@ -800,14 +954,22 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                 });
                                 if open {
                                     for (oi, obj) in layer.objects.iter().enumerate().rev() {
-                                        let is_sel =
-                                            app.selected_layer == li && app.is_selected(oi);
+                                        let is_sel = app.is_layer_object_selected(li, oi);
                                         let mut obj_drag_started = false;
+                                        let mut object_name_clicked = false;
                                         let obj_fill = if is_sel {
                                             p.selection.gamma_multiply(0.26)
                                         } else {
                                             Color32::TRANSPARENT
                                         };
+                                        let obj_row_hit = ui.interact(
+                                            Rect::from_min_size(
+                                                ui.cursor().min,
+                                                Vec2::new(ui.available_width(), 20.0),
+                                            ),
+                                            ui.make_persistent_id(("object-row-hit", li, oi)),
+                                            Sense::click(),
+                                        );
                                         let obj_row = egui::Frame::new()
                                             .fill(obj_fill)
                                             .inner_margin(egui::Margin::symmetric(2, 1))
@@ -936,15 +1098,19 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
 
                                                     let is_sel = app.selected_layer == li
                                                         && app.is_selected(oi);
-                                                    let (clicked, drag_started, renamed) =
-                                                        name_cell(
-                                                            ui,
-                                                            ("object", li, oi),
-                                                            &obj.name,
-                                                            "",
-                                                            is_sel,
-                                                            false,
-                                                        );
+                                                    let (
+                                                        clicked,
+                                                        drag_started,
+                                                        renamed,
+                                                        name_response,
+                                                    ) = name_cell(
+                                                        ui,
+                                                        ("object", li, oi),
+                                                        &obj.name,
+                                                        "",
+                                                        is_sel,
+                                                        false,
+                                                    );
                                                     obj_drag_started = drag_started;
                                                     if let Some(new_name) = renamed {
                                                         app.push_undo("Rename Object");
@@ -959,21 +1125,32 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
                                                         }
                                                         app.doc_mut().dirty = true;
                                                     }
-                                                    if clicked {
-                                                        let shift_held = ui.input(|i| {
-                                                            i.modifiers.shift || i.modifiers.ctrl
-                                                        });
-                                                        app.selected_layer = li;
-                                                        if shift_held {
-                                                            app.toggle_select(oi);
-                                                        } else {
-                                                            app.select_single(Some(oi));
+                                                    object_name_clicked = clicked;
+                                                    if let Some(name_response) = name_response {
+                                                        if name_response.secondary_clicked() {
+                                                            select_object_row(
+                                                                app, li, oi, false, true,
+                                                            );
                                                         }
+                                                        name_response.context_menu(|ui| {
+                                                            object_context_menu(ui, app, li, oi);
+                                                        });
                                                     }
                                                 });
                                             });
+                                        if object_name_clicked || obj_row_hit.clicked() {
+                                            let shift_held =
+                                                ui.input(|i| i.modifiers.shift || i.modifiers.ctrl);
+                                            select_object_row(app, li, oi, shift_held, false);
+                                        }
                                         // Drag-to-reorder inside the layer, mirroring the layer rows.
                                         let obj_row_rect = obj_row.response.rect;
+                                        if obj_row_hit.secondary_clicked() {
+                                            select_object_row(app, li, oi, false, true);
+                                        }
+                                        obj_row_hit.context_menu(|ui| {
+                                            object_context_menu(ui, app, li, oi);
+                                        });
                                         let drag_state =
                                             ui.make_persistent_id("objects_drag_state");
                                         let mut dragging: Option<(usize, usize)> =
@@ -1249,6 +1426,16 @@ pub(super) fn pages_panel(ui: &mut Ui, app: &mut FireCraft) {
 mod tests {
     use super::*;
 
+    fn shape_contains_text(shape: &egui::Shape, expected: &str) -> bool {
+        match shape {
+            egui::Shape::Text(text) => text.galley.text() == expected,
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .any(|shape| shape_contains_text(shape, expected)),
+            _ => false,
+        }
+    }
+
     #[test]
     fn layers_and_objects_align_on_the_same_name_column() {
         // Both row types put exactly two icon-width cells after Eye/Lock
@@ -1283,6 +1470,225 @@ mod tests {
         // Deeper rows push their name column to the right.
         assert!(!drop_nests(70.0, 0.0, 1));
         assert!(drop_nests(80.0, 0.0, 1));
+    }
+
+    #[test]
+    fn expanded_layer_omits_object_count_already_shown_in_its_rows() {
+        assert_eq!(layer_row_count_suffix(true, 8), "");
+        assert_eq!(layer_row_count_suffix(false, 8), " (8)");
+    }
+
+    #[test]
+    fn context_selecting_an_unselected_object_replaces_but_selected_preserves_group() {
+        let mut app = FireCraft::new(None);
+        app.load_demo_showcase();
+        app.selected_layer = 0;
+        app.select_single(Some(0));
+        app.toggle_select(1);
+
+        select_object_row(&mut app, 0, 0, false, true);
+        assert_eq!(app.selected_set, [0, 1]);
+
+        select_object_row(&mut app, 0, 2, false, true);
+        assert_eq!(app.selected, Some(2));
+        assert_eq!(app.selected_set, [2]);
+    }
+
+    #[test]
+    fn page_context_click_selects_the_page_before_showing_its_menu() {
+        let mut app = FireCraft::new(None);
+        app.add_page();
+        app.layers_tab = 0;
+        assert_eq!(app.doc().current_page, 1);
+        app.doc_mut().current_page = 0;
+
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+        let run = |ctx: &egui::Context, app: &mut FireCraft, events: Vec<egui::Event>| {
+            let mut input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(260.0, 420.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            input.time = Some(1.0);
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::Panel::left("test_page_context_panel")
+                    .exact_size(260.0)
+                    .show(ui, |ui| pages_panel(ui, app));
+            });
+            out.textures_delta.clear();
+            out.shapes
+        };
+        let shapes = run(&ctx, &mut app, Vec::new());
+        let pos = shapes
+            .iter()
+            .find_map(|shape| {
+                if let egui::Shape::Text(text) = &shape.shape
+                    && text.galley.text().starts_with("02  Page 2")
+                {
+                    Some(text.pos + text.galley.size() * 0.5)
+                } else {
+                    None
+                }
+            })
+            .expect("second page row is rendered");
+        run(
+            &ctx,
+            &mut app,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        run(
+            &ctx,
+            &mut app,
+            vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        let menu_shapes = run(&ctx, &mut app, Vec::new());
+
+        assert_eq!(app.doc().current_page, 1);
+        assert!(
+            menu_shapes
+                .iter()
+                .any(|shape| shape_contains_text(&shape.shape, "Duplicate Page"))
+        );
+    }
+
+    #[test]
+    fn object_row_context_clicks_select_unselected_rows_and_keep_selected_groups() {
+        let mut app = FireCraft::new(None);
+        app.load_demo_showcase();
+        app.layers_tab = 2;
+        app.selected_layer = 0;
+        let object_count = app.doc().page().layers[0].objects.len();
+        assert!(object_count >= 3);
+
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+        let run = |ctx: &egui::Context, app: &mut FireCraft, events: Vec<egui::Event>| {
+            let mut input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(260.0, 1000.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            input.time = Some(1.0);
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::Panel::left("test_object_context_panel")
+                    .exact_size(260.0)
+                    .show(ui, |ui| pages_panel(ui, app));
+            });
+            out.textures_delta.clear();
+            out.shapes
+        };
+        let text_pos = |shapes: &[egui::epaint::ClippedShape], name: &str| {
+            shapes.iter().find_map(|shape| {
+                if let egui::Shape::Text(text) = &shape.shape
+                    && text.galley.text() == name
+                {
+                    Some(text.pos + text.galley.size() * 0.5)
+                } else {
+                    None
+                }
+            })
+        };
+        let right_click = |ctx: &egui::Context, app: &mut FireCraft, pos: egui::Pos2| {
+            run(
+                ctx,
+                app,
+                vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Secondary,
+                        pressed: true,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+            run(
+                ctx,
+                app,
+                vec![egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            )
+        };
+
+        let selected = object_count - 1;
+        let unselected = 0;
+        app.select_single(Some(selected));
+        app.toggle_select(selected - 1);
+        let selected_name = app.doc().page().layers[0].objects[selected].name.clone();
+        let initial_shapes = run(&ctx, &mut app, Vec::new());
+        let selected_pos = text_pos(&initial_shapes, &selected_name)
+            .expect("selected object row is visible in the Layers panel");
+        right_click(&ctx, &mut app, selected_pos);
+        assert_eq!(app.selected_set, [selected, selected - 1]);
+        let unselected_ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&unselected_ctx);
+        let unselected_name = app.doc().page().layers[0].objects[unselected].name.clone();
+        let next_shapes = run(&unselected_ctx, &mut app, Vec::new());
+        let unselected_pos = text_pos(&next_shapes, &unselected_name)
+            .expect("unselected object row is visible in the Layers panel");
+        right_click(&unselected_ctx, &mut app, unselected_pos);
+        assert_eq!(app.selected, Some(unselected));
+        assert_eq!(app.selected_set, [unselected]);
+
+        app.select_single(Some(selected));
+        app.toggle_select(selected - 1);
+        let primary_ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&primary_ctx);
+        let primary_shapes = run(&primary_ctx, &mut app, Vec::new());
+        let target_name = app.doc().page().layers[0].objects[unselected].name.clone();
+        let target_pos = text_pos(&primary_shapes, &target_name)
+            .expect("target row is visible for full-width click");
+        let row_blank = egui::pos2(220.0, target_pos.y);
+        run(
+            &primary_ctx,
+            &mut app,
+            vec![egui::Event::PointerMoved(row_blank)],
+        );
+        run(
+            &primary_ctx,
+            &mut app,
+            vec![egui::Event::PointerButton {
+                pos: row_blank,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        run(
+            &primary_ctx,
+            &mut app,
+            vec![egui::Event::PointerButton {
+                pos: row_blank,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        assert_eq!(app.selected_set, [unselected]);
     }
 
     #[test]

@@ -866,6 +866,61 @@ fn hostile_input_bounds_and_malformed_fireworks_streams_are_rejected_cleanly() {
 }
 
 #[test]
+fn native_fw_png_decode_failure_falls_back_to_flat_raster() {
+    // Issue #289: a .fw.png whose mkTS node tree cannot be decoded should
+    // still open as a flattened raster bitmap (the PNG IDAT is a valid
+    // composite) instead of hard-failing.
+    use image::ImageEncoder as _;
+    let mut png_bytes = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut png_bytes)
+        .write_image(
+            &[255u8; 10 * 10 * 4],
+            10,
+            10,
+            image::ExtendedColorType::Rgba8,
+        )
+        .expect("encode base png");
+
+    // Insert a corrupt mkTS chunk before IEND so the file is detected as
+    // native Fireworks but the node tree cannot be decoded.
+    let mut off = 8usize;
+    let mut iend_offset = None;
+    while off + 12 <= png_bytes.len() {
+        let len = u32::from_be_bytes([
+            png_bytes[off],
+            png_bytes[off + 1],
+            png_bytes[off + 2],
+            png_bytes[off + 3],
+        ]) as usize;
+        if &png_bytes[off + 4..off + 8] == b"IEND" {
+            iend_offset = Some(off);
+            break;
+        }
+        off += 12 + len;
+    }
+    let insert_at = iend_offset.expect("IEND found");
+    let mut corrupt = Vec::with_capacity(png_bytes.len() + 32);
+    corrupt.extend_from_slice(&png_bytes[..insert_at]);
+    ::fwpng::chunk::write_chunk(&mut corrupt, b"mkTS", b"not-valid-zlib-stream");
+    corrupt.extend_from_slice(&png_bytes[insert_at..]);
+
+    assert!(
+        super::fw_adapter::is_fireworks_bytes(&corrupt),
+        "corrupt mkTS must still be detected as Fireworks"
+    );
+
+    let doc = open_bytes(Path::new("fallback.fw.png"), &corrupt)
+        .expect("decode failure should fall back to flat raster, not error");
+    assert_eq!(doc.pages.len(), 1);
+    // Page::new creates Layer 1 + a web layer; the bitmap lands in Layer 1.
+    assert_eq!(doc.pages[0].layers[0].objects.len(), 1);
+    assert!(matches!(
+        doc.pages[0].layers[0].objects[0].kind,
+        Shape::Bitmap { .. }
+    ));
+}
+
+#[test]
 fn corpus_fw_png_edit_save_reopen_fidelity() {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let fixtures_dir = manifest_dir.join("../corpus/fixtures");
@@ -1299,6 +1354,237 @@ fn the_adapter_round_trip_keeps_symbols_and_instances() {
         (scale.x, scale.y),
         (2.0, 3.0),
         "the instance keeps its scale"
+    );
+}
+
+// --- CM-01 characterization tests: adapter round-trip coverage for families
+// that previously lacked both-direction exercises. These document current
+// behaviour (including known lossy paths) so the parity matrix can be closed.
+
+#[test]
+fn adapter_round_trip_text_family() {
+    let mut doc = Document::new(200.0, 100.0);
+    let mut obj = Obj::new(
+        Shape::Text {
+            at: Vec2::new(10.0, 20.0),
+            text: "Hello FireCraft".to_string(),
+            size: 18.0,
+            bold: true,
+            italic: false,
+            font_family: "Arial".to_string(),
+        },
+        Some(Color32::from_rgb(255, 0, 0)),
+        None,
+    );
+    obj.text_style.underline = true;
+    obj.text_style.align = crate::doc::TextAlign::Center;
+    doc.page_mut().layers[0].objects.push(obj);
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("text.fw.png"));
+    let restored = &back.pages[0].layers[0].objects[0];
+    // Font, size, bold, italic, fill survive.
+    match restored.kind {
+        Shape::Text {
+            ref text,
+            size,
+            bold,
+            italic,
+            ref font_family,
+            ..
+        } => {
+            assert_eq!(text, "Hello FireCraft");
+            assert_eq!(size, 18.0);
+            assert!(bold);
+            assert!(!italic);
+            assert_eq!(font_family, "Arial");
+        }
+        ref other => panic!("text restored, got {other:?}"),
+    }
+    assert_eq!(restored.fill, Some(Color32::from_rgb(255, 0, 0)));
+    // KNOWN LOSSY: underline and alignment are not mapped by the adapter
+    // (CM-01: text paragraph/run formatting must be modeled before migration).
+    // assert!(restored.text_style.underline); // would fail — documented gap
+}
+
+#[test]
+fn adapter_round_trip_path_family() {
+    let mut doc = Document::new(200.0, 200.0);
+    let mut obj = Obj::new(
+        Shape::Path {
+            points: vec![
+                Vec2::new(10.0, 10.0),
+                Vec2::new(50.0, 10.0),
+                Vec2::new(50.0, 50.0),
+            ],
+            closed: true,
+            handles: vec![
+                crate::doc::PathHandles {
+                    incoming: Vec2::new(-5.0, 0.0),
+                    outgoing: Vec2::new(5.0, 0.0),
+                },
+                crate::doc::PathHandles::default(),
+                crate::doc::PathHandles::default(),
+            ],
+        },
+        Some(Color32::from_rgb(0, 128, 255)),
+        Some(Color32::from_rgb(0, 0, 0)),
+    );
+    obj.width = 2.5;
+    doc.page_mut().layers[0].objects.push(obj);
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("path.fw.png"));
+    let restored = &back.pages[0].layers[0].objects[0];
+    match restored.kind {
+        Shape::Path {
+            ref points,
+            closed,
+            ref handles,
+        } => {
+            assert_eq!(points.len(), 3, "all anchors survive");
+            assert!(closed);
+            assert_eq!(points[0], Vec2::new(10.0, 10.0));
+            // Handles: first point has incoming/outgoing; adapter maps them.
+            assert_ne!(handles[0].incoming, Vec2::ZERO, "handle survives");
+        }
+        ref other => panic!("path restored, got {other:?}"),
+    }
+    // KNOWN LOSSY: stroke width is not mapped (CM-01: advanced paint fields).
+    // assert_eq!(restored.width, 2.5); // would fail — documented gap
+}
+
+#[test]
+fn adapter_round_trip_polygon_is_known_lossy() {
+    let mut doc = Document::new(200.0, 200.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Polygon {
+            center: Vec2::new(50.0, 50.0),
+            radius: 30.0,
+            sides: 6,
+            star_inner: 0.5,
+            angle_rad: 0.3,
+        },
+        Some(Color32::from_rgb(255, 200, 0)),
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("polygon.fw.png"));
+    let restored = &back.pages[0].layers[0].objects[0];
+    // KNOWN LOSSY DEFECT: polygon/star params are flattened to a 4-point
+    // bounding-box rectangle. The restored shape is a Path, not a Polygon.
+    // (CM-01: preserve polygon/star parameters or emit exact geometry.)
+    assert!(
+        matches!(restored.kind, Shape::Path { .. }),
+        "polygon is flattened to path geometry, got {:?}",
+        restored.kind
+    );
+}
+
+#[test]
+fn adapter_round_trip_slice_family() {
+    let mut doc = Document::new(200.0, 100.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Slice {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(60.0, 40.0),
+            url: "https://example.com".to_string(),
+            alt: "Example".to_string(),
+            target: "_blank".to_string(),
+            format: "png".to_string(),
+            is_hotspot: false,
+            hotspot_shape: crate::doc::HotspotShape::Rectangle,
+            behaviors: vec![],
+        },
+        None,
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("slice.fw.png"));
+    let restored = &back.pages[0].layers[0].objects[0];
+    match restored.kind {
+        Shape::Slice {
+            ref url, ref alt, ..
+        } => {
+            assert_eq!(url, "https://example.com");
+            assert_eq!(alt, "Example");
+        }
+        ref other => panic!("slice restored, got {other:?}"),
+    }
+    // KNOWN LOSSY: target, format, and behaviors are not mapped (CM-01).
+}
+
+#[test]
+fn adapter_round_trip_group_family() {
+    let mut doc = Document::new(200.0, 200.0);
+    let child = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(0.0, 0.0),
+            max: Vec2::new(20.0, 20.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(100, 100, 100)),
+        None,
+    );
+    let mut group = Obj::new(
+        Shape::Group {
+            children: vec![child],
+        },
+        None,
+        None,
+    );
+    group.name = "MyGroup".to_string();
+    doc.page_mut().layers[0].objects.push(group);
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("group.fw.png"));
+    let restored = &back.pages[0].layers[0].objects[0];
+    match restored.kind {
+        Shape::Group { ref children } => {
+            assert_eq!(children.len(), 1, "child survives");
+            assert!(matches!(children[0].kind, Shape::Rect { .. }));
+        }
+        ref other => panic!("group restored, got {other:?}"),
+    }
+    assert_eq!(restored.name, "MyGroup");
+    // KNOWN LOSSY: effects, mask linkage, stack mode are not mapped (CM-01).
+}
+
+#[test]
+fn adapter_round_trip_line_and_ellipse() {
+    let mut doc = Document::new(200.0, 200.0);
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Line {
+            a: Vec2::new(10.0, 10.0),
+            b: Vec2::new(90.0, 90.0),
+        },
+        None,
+        Some(Color32::from_rgb(0, 0, 0)),
+    ));
+    doc.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Ellipse {
+            center: Vec2::new(50.0, 50.0),
+            radius: Vec2::new(25.0, 15.0),
+            filled: true,
+        },
+        Some(Color32::from_rgb(0, 0, 255)),
+        None,
+    ));
+    let core = fw_adapter::to_core_document(&doc);
+    let back = fw_adapter::from_core_document(&core, Path::new("line_ellipse.fw.png"));
+    let objs = &back.pages[0].layers[0].objects;
+    assert_eq!(objs.len(), 2);
+    // Line: restored as Path (2-point open contour). KNOWN LOSSY: the
+    // semantic "line" kind is not preserved (CM-01).
+    assert!(
+        matches!(objs[0].kind, Shape::Path { .. }),
+        "line becomes path, got {:?}",
+        objs[0].kind
+    );
+    // Ellipse: restored as Path (4-point cubic approximation). KNOWN LOSSY:
+    // the semantic "ellipse" kind and exact radii are not preserved.
+    assert!(
+        matches!(objs[1].kind, Shape::Path { .. }),
+        "ellipse becomes path, got {:?}",
+        objs[1].kind
     );
 }
 

@@ -66,7 +66,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             .add(
                 TextEdit::singleline(&mut hex2)
                     .desired_width(68.0)
-                    .font(FontId::monospace(10.5))
+                    .font(FontId::monospace(11.0))
                     .text_color(p.text),
             )
             .changed()
@@ -94,7 +94,7 @@ fn color_panel_inner(ui: &mut Ui, app: &mut FireCraft, p: crate::theme::Palette)
             .add(
                 TextEdit::singleline(&mut hex)
                     .desired_width(68.0)
-                    .font(FontId::monospace(10.5))
+                    .font(FontId::monospace(11.0))
                     .text_color(p.text),
             )
             .changed()

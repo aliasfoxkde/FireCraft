@@ -1,14 +1,16 @@
 # GitHub Actions backup CI. GitForge is primary; this is the fallback.
-# Docs-only changes get a fast whitespace/conflict-marker check and do not
-# run the full xtask gate, but they DO run the Aegis secret scan: the scan
+# Docs-only changes get fast documentation and whitespace validation and do
+# not run the full xtask gate, but they DO run the Aegis secret scan: the scan
 # covers `docs/`, so skipping it for a documentation-only diff let findings
 # land unblessed and fail the next code change's gate (decision 0132). The
-# workflow remains active for every PR/push so required checks are not
-# path-filtered into a permanently pending state.
+# workflow runs for every PR and for pushes to `main` or release tags.
+# Feature branch commits are validated by their PR; running the same full
+# suite again on each push duplicates compute and check contexts.
+---
 name: CI (backup)
-on:
+"on":
   push:
-    branches: ["**"]
+    branches: [main]
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -25,7 +27,7 @@ jobs:
       code_changed: ${{ steps.classify.outputs.code_changed }}
     steps:
       - name: Checkout full history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
       - name: Classify changed paths (fail closed on unknown/empty diff)
@@ -38,14 +40,16 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$REF" == refs/tags/* ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] || \
+             [[ "$REF" == refs/tags/* ]]; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "code_changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           base="$BEFORE_SHA"
           if [[ "$EVENT_NAME" == "pull_request" ]]; then base="$PR_BASE_SHA"; fi
-          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          if [[ -z "$base" || "$base" =~ ^0+$ ]] || \
+             ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "code_changed=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -64,7 +68,8 @@ jobs:
           while IFS= read -r file; do
             [[ -z "$file" ]] && continue
             case "$file" in
-              docs/*|README.md|CHANGELOG.md|CONTRIBUTING.md|LICENSE|CODE_OF_CONDUCT.md) ;;
+              docs/*|README.md|CHANGELOG.md|CONTRIBUTING.md|LICENSE|\
+              CODE_OF_CONDUCT.md) ;;
               *) docs_only=false; break ;;
             esac
           done <<< "$files"
@@ -76,7 +81,7 @@ jobs:
           fi
           printf 'Changed files:\n%s\n' "$files"
       # Every action reference is pinned to a commit SHA. This runs in the
-      # `changes` job — which every push and pull request executes, and
+      # `changes` job — which every workflow run executes, and
       # which the `fmt` and `gate` jobs depend on — so an unpinned action
       # fails the workflow before any job builds or publishes anything.
       - name: Every action is pinned to a commit SHA
@@ -93,6 +98,13 @@ jobs:
           bash tests/release-assets-selftest.sh
           bash scripts/classify_release_mode-selftest.sh
           bash scripts/validate_release_aggregate-selftest.sh
+          bash scripts/package-scripts-selftest.sh
+      - name: Documentation links and feature receipt evidence contract
+        run: |
+          python3 scripts/check_docs.py
+          python3 scripts/test_check_docs.py
+          python3 scripts/validate_feature_receipts.py
+          python3 scripts/test_validate_feature_receipts.py
       # The release execution board is the plan of record: it says which
       # of the 61 release tasks are done, with what evidence, and what
       # still blocks them. It and the tickets it names must say the same
@@ -109,16 +121,24 @@ jobs:
     if: needs.changes.outputs.docs_only == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Validate whitespace and merge markers
         run: |
           set -euo pipefail
-          if grep -RInE '^(<<<<<<<|=======|>>>>>>>)' docs README.md CONTRIBUTING.md 2>/dev/null; then
+          if grep -RInE '^(<<<<<<<|=======|>>>>>>>)' \
+            docs README.md CONTRIBUTING.md 2>/dev/null; then
             echo "Unresolved merge-conflict marker found in documentation."
             exit 1
           fi
+      - name: Validate documentation links and evidence contracts
+        run: |
+          python3 scripts/check_docs.py
+          python3 scripts/test_check_docs.py
+          python3 scripts/test_docs_inventory.py
+          python3 scripts/validate_feature_receipts.py
+          python3 scripts/test_validate_feature_receipts.py
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
         with:
           # The same pin the `gate` job uses (decision 0102): a floating
           # `stable` is not a measurement basis.
@@ -129,17 +149,17 @@ jobs:
       # job keeps are restored here: a documentation-only pull request
       # should not pay a cold build for a scan that takes seconds.
       - name: Cache cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/registry
           key: cargo-registry-${{ hashFiles('**/Cargo.lock') }}
       - name: Cache cargo index
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/git
           key: cargo-index-${{ hashFiles('**/Cargo.lock') }}
       - name: Cache build artifacts
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: target
           key: cargo-build-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
@@ -162,9 +182,9 @@ jobs:
     if: needs.changes.outputs.code_changed == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
         with:
           # The toolchain is pinned, not floating.  The coverage floor is a
           # number about this compiler's instrumentation: rustc 1.100.0
@@ -180,6 +200,8 @@ jobs:
         run: cargo fmt --manifest-path web/Cargo.toml -- --check
       - name: Check app formatting
         run: cargo fmt --manifest-path app/Cargo.toml -- --check
+      - name: Check all Cargo lockfiles are current
+        run: bash scripts/check-lockfiles.sh
 
       # The GitForge pipeline definition is parsed server-side by
       # `PipelineDefinition::parse`, which has no dry-run endpoint: a
@@ -193,35 +215,38 @@ jobs:
           set -euo pipefail
           python3 -m venv /tmp/pipeline-venv
           /tmp/pipeline-venv/bin/pip install --quiet pyyaml
-          /tmp/pipeline-venv/bin/python scripts/validate_gitforge_pipeline.py .gitforge.yml
+          /tmp/pipeline-venv/bin/python \
+            scripts/validate_gitforge_pipeline.py .gitforge.yml
   wasm32:
     name: wasm32
     runs-on: ubuntu-24.04
-    needs: [fmt]
+    needs: [changes, fmt]
     if: needs.changes.outputs.code_changed == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Rust stable (rustc 1.100.0) for wasm32
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
         with:
           # wasm32 check requires rustc 1.100.0+ (rustc 1.99.1 has the
           # .rmeta version bug). The coverage job uses 1.99.1; wasm32
-          # uses a separate toolchain. See docs/PRODUCTION-AUDIT-2026-11-20.md G-1.
+          # uses a separate toolchain. See
+          # docs/PRODUCTION-AUDIT-2026-11-20.md G-1.
           toolchain: 1.100.0
           components: rustfmt
       - name: Install wasm32 target
         run: rustup target add wasm32-unknown-unknown
       - name: Cache cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/registry
           key: cargo-registry-wasm32-${{ hashFiles('**/Cargo.lock') }}
       - name: Cache build artifacts
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: target
-          key: cargo-build-wasm32-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          key: >-
+            cargo-build-wasm32-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
       - name: wasm32 check (pure crates only)
         run: cargo run --package xtask -- wasm
 
@@ -232,9 +257,9 @@ jobs:
     if: needs.changes.outputs.code_changed == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
         with:
           # Pinned to the compiler the coverage floor was measured with
           # (decision 0102).  `stable` is not a measurement basis: 1.100.0
@@ -249,30 +274,30 @@ jobs:
       - name: Install wasm32 target
         run: rustup target add wasm32-unknown-unknown
       - name: Cache cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/registry
           key: cargo-registry-${{ hashFiles('**/Cargo.lock') }}
       - name: Cache cargo index
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/git
           key: cargo-index-${{ hashFiles('**/Cargo.lock') }}
       - name: Cache build artifacts
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: target
           key: cargo-build-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: cargo-build-${{ runner.os }}-
       - name: Cache cargo-llvm-cov
         id: cache-llvc
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-llvm-cov
-          key: cargo-llvm-cov-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install cargo-llvm-cov (if uncached)
+          key: cargo-llvm-cov-0.9.4-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+      - name: Install cargo-llvm-cov 0.9.4 (if uncached)
         if: steps.cache-llvc.outputs.cache-hit != 'true'
-        run: cargo install cargo-llvm-cov --locked
+        run: cargo install cargo-llvm-cov --version 0.9.4 --locked
       - name: Install trunk
         timeout-minutes: 15
         run: |
@@ -281,7 +306,7 @@ jobs:
           fi
       - name: Cache cargo-audit
         id: cache-audit
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-audit
           key: cargo-audit-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}

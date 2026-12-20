@@ -123,3 +123,11 @@ fn render() -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn committed_shortcuts_match_the_shared_keymap() {
+        assert!(super::run().is_ok());
+    }
+}

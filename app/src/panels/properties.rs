@@ -2,6 +2,30 @@
 
 use super::*;
 
+fn live_filter_context_menu(
+    ui: &mut Ui,
+    app: &mut FireCraft,
+    effect_index: usize,
+    enabled: bool,
+    remove_index: &mut Option<usize>,
+) {
+    if ui.button("Remove Live Filter").clicked() {
+        *remove_index = Some(effect_index);
+        ui.close();
+    }
+    if ui
+        .button(if enabled {
+            "Disable Live Filter"
+        } else {
+            "Enable Live Filter"
+        })
+        .clicked()
+    {
+        app.toggle_live_effect(effect_index, !enabled);
+        ui.close();
+    }
+}
+
 /// The bottom Properties Inspector (CS6 bottom dock):
 /// When an object is selected: Name, Type, editable X/Y/W/H, Fill, Stroke, Width, Opacity,
 /// Corner Radius / Star Points / Text Font / Slice URL, plus Live Filters (+) stack.
@@ -2193,7 +2217,7 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                             egui::ScrollArea::vertical()
                                 .id_salt("prop_filters_list_scroll")
                                 .max_width(FILTER_BOX_W)
-                                .max_height(66.0)
+                                .max_height(ui.available_height().max(1.0))
                                 .auto_shrink([false, false])
                                 .show(ui, |ui| {
                                     ui.set_min_width(FILTER_BOX_W - 6.0);
@@ -2237,6 +2261,14 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                 .stroke(row_stroke)
                                                 .corner_radius(2.0)
                                                 .inner_margin(egui::Margin::symmetric(2, 1));
+                                            let row_hit = ui.interact(
+                                                Rect::from_min_size(
+                                                    ui.cursor().min,
+                                                    Vec2::new(FILTER_BOX_W - 12.0, 20.0),
+                                                ),
+                                                ui.make_persistent_id(("filter-row-hit", ei)),
+                                                Sense::click(),
+                                            );
                                             let row_resp = row_frame.show(ui, |ui| {
                                                 ui.set_min_width(FILTER_BOX_W - 12.0);
                                                 ui.set_max_width(FILTER_BOX_W - 12.0);
@@ -2301,6 +2333,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                             eff.label(),
                                                             eff.summary()
                                                         ));
+                                                    if chk_resp.secondary_clicked() {
+                                                        app.selected_effect_idx = Some(ei);
+                                                    }
+                                                    chk_resp.context_menu(|ui| {
+                                                        live_filter_context_menu(
+                                                            ui,
+                                                            app,
+                                                            ei,
+                                                            eff.is_enabled(),
+                                                            &mut remove_idx,
+                                                        );
+                                                    });
                                                     if chk_resp.changed() {
                                                         app.selected_effect_idx = Some(ei);
                                                         app.toggle_live_effect(ei, enabled);
@@ -2675,6 +2719,18 @@ fn properties_body(ui: &mut Ui, app: &mut FireCraft) {
                                                         },
                                                     );
                                                 });
+                                            });
+                                            if row_hit.clicked() || row_hit.secondary_clicked() {
+                                                app.selected_effect_idx = Some(ei);
+                                            }
+                                            row_hit.context_menu(|ui| {
+                                                live_filter_context_menu(
+                                                    ui,
+                                                    app,
+                                                    ei,
+                                                    eff.is_enabled(),
+                                                    &mut remove_idx,
+                                                );
                                             });
                                             row_rects.push(row_resp.response.rect);
                                         }
@@ -3847,9 +3903,9 @@ mod tests {
     const WIDTH: f32 = 1600.0;
     const HEIGHT: f32 = 640.0;
 
-    fn input(events: Vec<Event>) -> RawInput {
+    fn input_sized(events: Vec<Event>, height: f32) -> RawInput {
         RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(WIDTH, HEIGHT))),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(WIDTH, height))),
             events,
             time: Some(3.0),
             ..Default::default()
@@ -3861,7 +3917,16 @@ mod tests {
         app: &mut FireCraft,
         events: Vec<Event>,
     ) -> Vec<egui::epaint::ClippedShape> {
-        let mut output = ctx.run_ui(input(events), |ui| properties_panel(ui, app));
+        frame_sized(ctx, app, events, HEIGHT)
+    }
+
+    fn frame_sized(
+        ctx: &egui::Context,
+        app: &mut FireCraft,
+        events: Vec<Event>,
+        height: f32,
+    ) -> Vec<egui::epaint::ClippedShape> {
+        let mut output = ctx.run_ui(input_sized(events, height), |ui| properties_panel(ui, app));
         output.textures_delta.clear();
         output.shapes
     }
@@ -3873,6 +3938,16 @@ mod tests {
             }
             egui::Shape::Vec(shapes) => shapes.iter().find_map(|shape| text_center(shape, text)),
             _ => None,
+        }
+    }
+
+    fn shape_contains_text(shape: &egui::Shape, expected: &str) -> bool {
+        match shape {
+            egui::Shape::Text(text) => text.galley.text() == expected,
+            egui::Shape::Vec(shapes) => shapes
+                .iter()
+                .any(|shape| shape_contains_text(shape, expected)),
+            _ => false,
         }
     }
 
@@ -4070,6 +4145,84 @@ mod tests {
 
         click_text(&ctx, &mut app, " - ");
         assert!(app.selected_object().unwrap().effects.is_empty());
+    }
+
+    #[test]
+    fn live_filter_list_expands_with_available_inspector_height() {
+        let mut app = app_with_object(rectangle());
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+
+        let empty_row_clip_bottom = |shapes: &[egui::epaint::ClippedShape]| {
+            shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(text) if text.galley.text() == "No live filters applied" => {
+                        Some(clipped.clip_rect.bottom())
+                    }
+                    _ => None,
+                })
+                .expect("empty Live Filters row should be visible")
+        };
+        let short = frame_sized(&ctx, &mut app, Vec::new(), 92.0);
+        let short_bottom = empty_row_clip_bottom(&short);
+        let default = frame_sized(&ctx, &mut app, Vec::new(), 176.0);
+        let default_bottom = empty_row_clip_bottom(&default);
+        let tall = frame_sized(&ctx, &mut app, Vec::new(), 340.0);
+        let tall_bottom = empty_row_clip_bottom(&tall);
+
+        assert!(
+            short_bottom < default_bottom && default_bottom < tall_bottom,
+            "filter viewport should grow with its inspector: {short_bottom}, {default_bottom}, {tall_bottom}"
+        );
+    }
+
+    #[test]
+    fn live_filter_context_click_selects_the_row_before_its_menu_opens() {
+        let mut app = app_with_object(rectangle());
+        app.add_live_effect(LiveEffect::GaussianBlur {
+            radius: 2.0,
+            enabled: true,
+        });
+        app.selected_effect_idx = None;
+        let ctx = egui::Context::default();
+        crate::icons::install_phosphor_font(&ctx);
+
+        let shapes = frame(&ctx, &mut app, Vec::new());
+        let pos = shapes
+            .iter()
+            .find_map(|clipped| text_center(&clipped.shape, "Gaussian Blur"))
+            .expect("Live Filter row label is rendered");
+        frame(
+            &ctx,
+            &mut app,
+            vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+        frame(
+            &ctx,
+            &mut app,
+            vec![Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        let menu = frame(&ctx, &mut app, Vec::new());
+
+        assert_eq!(app.selected_effect_idx, Some(0));
+        assert!(
+            menu.iter()
+                .any(|shape| shape_contains_text(&shape.shape, "Remove Live Filter"))
+        );
     }
 
     #[test]

@@ -198,7 +198,7 @@ impl Default for CodeWorkspaceState {
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Layout,
                     description: "Arranges all objects on the active layer into a clean, evenly spaced responsive grid.".to_string(),
-                    enabled: true,
+                    enabled: false,
                     run_count: 0,
                 },
                 ExtensionEntry {
@@ -208,7 +208,7 @@ impl Default for CodeWorkspaceState {
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Color,
                     description: "Scans visible objects and adds a labeled color swatch strip along the bottom edge.".to_string(),
-                    enabled: true,
+                    enabled: false,
                     run_count: 0,
                 },
                 ExtensionEntry {
@@ -218,7 +218,7 @@ impl Default for CodeWorkspaceState {
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Export,
                     description: "Generates CSS custom properties (--fc-color-*, --fc-canvas-w/h) and copies them to clipboard.".to_string(),
-                    enabled: true,
+                    enabled: false,
                     run_count: 0,
                 },
                 ExtensionEntry {
@@ -228,7 +228,7 @@ impl Default for CodeWorkspaceState {
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Layout,
                     description: "Creates Mobile (390×844), Tablet (768×1024), and Desktop (1440×900) pages in one click.".to_string(),
-                    enabled: true,
+                    enabled: false,
                     run_count: 0,
                 },
                 ExtensionEntry {
@@ -238,7 +238,7 @@ impl Default for CodeWorkspaceState {
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Vector,
                     description: "Snaps all vector object coordinates to crisp whole pixels and simplifies selected paths.".to_string(),
-                    enabled: true,
+                    enabled: false,
                     run_count: 0,
                 },
                 ExtensionEntry {
@@ -248,7 +248,7 @@ impl Default for CodeWorkspaceState {
                     author: "FireCraft Core".to_string(),
                     category: ExtensionCategory::Automation,
                     description: "Inserts clean placeholder headline & body copy onto the active layer for UI mockups.".to_string(),
-                    enabled: true,
+                    enabled: false,
                     run_count: 0,
                 },
             ],
@@ -757,17 +757,11 @@ pub fn execute_command_line(app: &mut FireCraft, raw_line: &str) -> Result<Strin
                 app.status = "API access disabled".to_string();
                 Ok("API access disabled".to_string())
             }
-            "token" => {
-                let seed = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos() as u64)
-                    .unwrap_or(0);
-                app.api_config.regenerate_token(seed);
-                Ok(format!(
-                    "API token regenerated: {}",
-                    app.api_config.bearer_token
-                ))
-            }
+            "token" => app
+                .api_config
+                .regenerate_token()
+                .map(|()| format!("API token regenerated: {}", app.api_config.bearer_token))
+                .map_err(|err| format!("Secure API token generation failed: {err}")),
             "port" => {
                 let p: u16 = args
                     .get(1)
@@ -2048,18 +2042,24 @@ pub fn extensions_manager_panel(ui: &mut Ui, app: &mut FireCraft) {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.checkbox(&mut ext.enabled, "");
-                            ui.label(RichText::new(&ext.name).strong().small().color(p.text));
-                            ui.label(
-                                RichText::new(format!(
-                                    "v{} · {} · {}",
-                                    ext.version,
-                                    ext.category.label(),
-                                    ext.author
-                                ))
-                                .small()
-                                .color(p.text_dim),
-                            );
-                            ui.label(RichText::new(&ext.description).small().color(p.text_dim));
+                            ui.vertical(|ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(&ext.name).strong().small().color(p.text),
+                                    );
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "v{} · {} · {}",
+                                            ext.version,
+                                            ext.category.label(),
+                                            ext.author
+                                        ))
+                                        .small()
+                                        .color(p.text_dim),
+                                    );
+                                });
+                                ui.label(RichText::new(&ext.description).small().color(p.text_dim));
+                            });
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -2385,8 +2385,27 @@ mod tests {
         let mut app = FireCraft::new(None);
         let pages_before = app.doc().pages.len();
         // Responsive Artboard Pack is index 3
+        app.code_workspace.extensions[3].enabled = true;
         run_extension(&mut app, 3);
         assert_eq!(app.doc().pages.len(), pages_before + 3);
         assert_eq!(app.code_workspace.extensions[3].run_count, 1);
+    }
+
+    #[test]
+    fn bundled_extensions_start_disabled_and_disabled_actions_do_not_run() {
+        let mut app = FireCraft::new(None);
+        let pages_before = app.doc().pages.len();
+
+        assert!(
+            app.code_workspace
+                .extensions
+                .iter()
+                .all(|extension| !extension.enabled)
+        );
+        run_extension(&mut app, 3);
+
+        assert_eq!(app.doc().pages.len(), pages_before);
+        assert_eq!(app.code_workspace.extensions[3].run_count, 0);
+        assert!(app.status.contains("Enable"));
     }
 }

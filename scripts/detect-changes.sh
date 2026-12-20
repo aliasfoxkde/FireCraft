@@ -39,6 +39,14 @@ if [[ "$IS_TAG" == "1" ]]; then CODE=1; fi
 COUNT=0
 if [[ -n "$CHANGED_FILES" ]]; then COUNT=$(printf '%s\n' "$CHANGED_FILES" | wc -l | tr -d ' '); fi
 echo "CI_CHANGE_FILE_COUNT=$COUNT"
+# The changed paths, one per line, so GitForge's `path_changed("path")`
+# skip_if expressions can gate jobs on specific paths. Without this the
+# evaluator fails closed (no CI_CHANGE_PATHS means no change data).
+if [[ -n "$CHANGED_FILES" ]]; then
+  echo "CI_CHANGE_PATHS=$(printf '%s' "$CHANGED_FILES" | tr '\n' ',' | sed 's/,$//')"
+else
+  echo "CI_CHANGE_PATHS="
+fi
 echo "CI_CHANGE_INCLUDE_CODE=$CODE"
 echo "CI_CHANGE_INCLUDE_DOCS=$DOCS"
 echo "CI_CHANGE_INCLUDE_CRATES=$CRATES"

@@ -1,0 +1,26 @@
+# AStack Integration Registry
+# This file records the capability metadata for optional integrations.
+
+[amortyx]
+id = "amortyx"
+type = "model-service"
+status = "design-reference"
+description = "Optional model/service route for generation or analysis"
+
+[opencodifier]
+id = "opencodifier"
+type = "task-router"
+status = "design-reference"
+description = "Optional local typed task/adapter selection"
+
+[gitforge]
+id = "gitforge"
+type = "ci-runner"
+status = "not-configured"
+description = "Run portable QA stages in pipeline/runner"
+
+[aegis]
+id = "aegis"
+type = "scanner"
+status = "available"
+description = "Security/policy scan stage"

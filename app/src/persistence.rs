@@ -169,7 +169,24 @@ fn apply(app: &mut FireCraft, snap: &WorkspaceSnapshot) {
     app.custom_canvas_presets = snap.custom_canvas_presets.clone();
     app.recent_files = snap.recent_files.clone();
     if let Some(cfg) = &snap.api_config {
-        app.api_config = cfg.clone();
+        let mut restored = cfg.clone();
+        if restored.uses_legacy_derived_token() {
+            restored.enabled = false;
+            match restored.regenerate_token() {
+                Ok(()) => {
+                    restored.revoked = true;
+                    app.status =
+                        "A legacy local API credential was rotated; API access remains disabled"
+                            .to_string();
+                }
+                Err(_) => {
+                    restored.bearer_token.clear();
+                    restored.revoked = true;
+                    app.status = "Legacy local API credential was removed because secure randomness is unavailable".to_string();
+                }
+            }
+        }
+        app.api_config = restored;
     }
     app.mcp_third_party_servers = snap.mcp_third_party_servers.clone();
     app.last_workspace_sig = workspace_sig(app);
@@ -637,6 +654,29 @@ mod tests {
             vec![("Hero".to_string(), 1200.0, 628.0)]
         );
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn restore_rotates_legacy_generated_api_tokens_and_keeps_api_disabled() {
+        let mut app = FireCraft::new(None);
+        app.api_config.enabled = true;
+        app.api_config.bearer_token = "fc_tok_0123456789abcdef".to_string();
+        let (json, skipped) = serialize_snapshot(&app);
+        assert!(!skipped);
+        let snapshot: WorkspaceSnapshot = serde_json::from_str(&json).expect("snapshot parses");
+
+        let mut restored = FireCraft::new(None);
+        apply(&mut restored, &snapshot);
+
+        assert_eq!(restored.api_config.bearer_token.len(), 71);
+        assert_ne!(restored.api_config.bearer_token, "fc_tok_0123456789abcdef");
+        assert!(!restored.api_config.enabled);
+        assert!(restored.api_config.revoked);
+        assert!(
+            restored
+                .status
+                .contains("legacy local API credential was rotated")
+        );
     }
 
     #[test]

@@ -72,19 +72,7 @@ pub fn hit_test_auto_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
 
 /// Check if `doc_pos` hits the top-center rotation handle of the currently selected object.
 pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
-    let Some(idx) = app.selected else {
-        return false;
-    };
-    let Some(obj) = app
-        .doc()
-        .page()
-        .layers
-        .get(app.selected_layer)
-        .and_then(|l| l.objects.get(idx))
-    else {
-        return false;
-    };
-    let Some((lo, hi)) = obj.bounds() else {
+    let Some((lo, hi)) = app.selected_bounds() else {
         return false;
     };
     let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
@@ -95,14 +83,7 @@ pub fn hit_test_rotate_handle(app: &FireCraft, doc_pos: Vec2) -> bool {
 
 /// Check if `doc_pos` hits one of the 8 resize handles of the currently selected object.
 pub fn hit_test_handle(app: &FireCraft, doc_pos: Vec2) -> Option<usize> {
-    let idx = app.selected?;
-    let obj = app
-        .doc()
-        .page()
-        .layers
-        .get(app.selected_layer)
-        .and_then(|l| l.objects.get(idx))?;
-    let (lo, hi) = obj.bounds()?;
+    let (lo, hi) = app.selected_bounds()?;
     let sel = Rect::from_min_max(lo.to_pos2(), hi.to_pos2());
     let tol = 7.0 / app.doc().zoom.max(0.1);
     for (i, h) in super::selection_handles(sel).iter().enumerate() {

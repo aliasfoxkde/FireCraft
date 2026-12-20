@@ -136,7 +136,7 @@ Priority: optional
 Architecture: amd64
 Depends: libc6 (>= 2.35), libgcc-s1
 Maintainer: FireCraft contributors
-Homepage: https://github.com/aliasfoxkde/FireCraft-CraftAnything-Experiment
+Homepage: https://github.com/aliasfoxkde/FireCraft
 Description: Open Source Raster and Vector Graphics Editor
  A clean-room, local-first editor for raster and vector graphics, web design,
  pages, states, layers, effects, and export workflows.

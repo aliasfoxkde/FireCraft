@@ -19,8 +19,14 @@ shift 2 || true
 if [[ ${1:-} == "--" ]]; then shift; fi
 
 app_dir=$(cd "$(dirname "$0")/../app" && pwd)
+app_bin=${FIRECRAFT_BIN:-"$app_dir/target/debug/firecraft"}
 mkdir -p "$(dirname "$out")"
 out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
+
+if [[ ! -x $app_bin ]]; then
+    echo "FireCraft binary is not executable: $app_bin" >&2
+    exit 1
+fi
 
 display=:$((120 + RANDOM % 40))
 screen_w=$(( ${size%x*} + 120 ))
@@ -39,7 +45,7 @@ DISPLAY=$display \
     XDG_DATA_HOME="$home/data" \
     XDG_CONFIG_HOME="$home/config" \
     LIBGL_ALWAYS_SOFTWARE=1 \
-    "$app_dir/target/debug/firecraft" --size "$size" --screenshot "$out" "$@" \
+    "$app_bin" --size "$size" --screenshot "$out" "$@" \
     >/tmp/firecraft-app.log 2>&1 || {
         echo "capture failed; see /tmp/firecraft-app.log" >&2
         tail -20 /tmp/firecraft-app.log >&2 || true
