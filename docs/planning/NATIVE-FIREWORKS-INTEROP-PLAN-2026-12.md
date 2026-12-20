@@ -91,10 +91,16 @@ Exit: both applications can perform supported edit/save/reopen workflows without
 - [ ] FireCraft-created layered .fw.png opens in Adobe Fireworks CS6.
 - [ ] Fireworks-created .fw.png opens in FireCraft with matching supported appearance and editable structure.
 - [ ] Linear, radial, multi-stop and opacity gradients are covered by genuine CS6 tests.
-- [ ] Live Filter metadata is mapped or preserved.
-- [ ] Unknown chunks/nodes and unsupported fields survive no-op open/save.
-- [ ] Fireworks edits are not masked by stale FireCraft iTXt.
+- [x] Live Filter metadata is mapped or preserved. (Native `EFLv` records are carried verbatim through the app model; the app's typed effects are not written back.)
+- [x] Unknown chunks/nodes and unsupported fields survive no-op open/save. (No-op saves reuse the native tree; opaque chunks survive edited saves.)
+- [x] Fireworks edits are not masked by stale FireCraft iTXt. (Recorded `mkTS` marker decides authority; see the capability matrix.)
 - [ ] Cross-application edit/save/reopen passes in both directions.
 - [ ] Capability documentation and #289 match verified coverage.
+
+Status 2026-12-20: the checked items are verified by FireCraft's own tests
+only. The external CS6 items remain open: CS6 could not be started in this
+environment and no genuine CS6 reference file exists. See
+[the capability matrix](../features/native-fireworks-interop.md) before
+claiming any Adobe-compatibility result.
 
 See NATIVE-FIREWORKS-INTEROP-REFERENCES-2026-12.md for the source map and test inventory.
