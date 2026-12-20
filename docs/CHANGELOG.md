@@ -1573,6 +1573,7 @@ Current version: **0.4.5**.
 
 ### Features
 
+- **png**: add Adam7 interlaced export (56116561)
 - **formats**: loss-aware native Fireworks interoperability (febf168a)
 - **xtask**: audit the standalone app dependency graph in CI (f6b196d5)
 - **xtask**: merge standalone app graph into the release SBOM (02186508)
