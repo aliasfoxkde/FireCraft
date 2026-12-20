@@ -74,10 +74,16 @@ language. The correct division of labour:
 
 ## Cold-run receipt
 
-Not captured in this session (the GitForge fleet is not reachable
-from this workstation). The change-selection matrix above is the
-durable proof; a cold-run receipt should be attached when the next
-GitForge run completes on a code-change push.
+The GitForge fleet is not reachable from this workstation, so the
+cold-run receipt is the GitHub backup CI on a code-change push:
+PR #290 (integration branch, 360 commits ahead of `main`) at
+`658c3fc0` classified `code_changed=true` and queued the full
+`fmt`/`wasm32`/`gate`/coverage/CodeQL/platform matrix
+(run `50562650034` et al.). Local verification at `658c3fc0`:
+`cargo check --manifest-path app/Cargo.toml` pass (17s),
+`cargo check -p xtask` pass (9s). The change-selection matrix above
+is the durable proof; attach the GitForge run receipt when the fleet
+next completes a code-change push.
 
 ## Remaining risk
 
