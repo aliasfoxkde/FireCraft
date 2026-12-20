@@ -112,10 +112,9 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
 
                 let name_label = ui.label("Object name");
                 ui.add(
-                    egui::TextEdit::singleline(&mut name)
-                        .labelled_by(name_label.id)
-                        .desired_width(180.0),
-                );
+                    egui::TextEdit::singleline(&mut name).desired_width(180.0),
+                )
+                .labelled_by(name_label.id);
                 ui.checkbox(&mut checked, "Show sample");
                 egui::ComboBox::from_label("Blend mode")
                     .selected_text(["Normal", "Multiply", "Screen"][mode.min(2)])
@@ -268,7 +267,12 @@ mod tests {
                     update
                         .nodes
                         .iter()
-                        .filter_map(|(_, node)| node.label().map(str::to_owned))
+                        .flat_map(|(_, node)| {
+                            node.label()
+                                .into_iter()
+                                .chain(node.value())
+                                .map(str::to_owned)
+                        })
                         .collect()
                 })
                 .unwrap_or_default();
@@ -281,7 +285,10 @@ mod tests {
                         update
                             .nodes
                             .iter()
-                            .find(|(_, node)| node.label() == Some("Object name"))
+                            .find(|(_, node)| {
+                                node.label() == Some("Object name")
+                                    || node.value() == Some("Object name")
+                            })
                             .map(|(id, _)| id.accesskit_id())
                     });
             let name_input_is_labelled = output
