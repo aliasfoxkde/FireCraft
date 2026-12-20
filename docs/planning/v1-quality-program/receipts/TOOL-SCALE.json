@@ -3,28 +3,9 @@
   "family": "tools",
   "priority": "P0",
   "source_ref": "app/src/app.rs::Tool::Scale",
-  "source_sha": "d22bd792fd05da2dc92a2cbc32fa710ce2c512a3",
-  "reviewer": "Codex \u2014 evidence capture; feature review remains open",
-  "artifacts": [
-    {
-      "kind": "functional",
-      "path": "docs/planning/v1-quality-program/evidence/scale-tool-2026-12-19/scale-functional.log",
-      "source_sha": "d22bd792fd05da2dc92a2cbc32fa710ce2c512a3",
-      "sha256": "9115562b2b5a051360f718467a9b91260d0e765352f17aa4594194233a61e0af",
-      "command": "/home/mkinney/.local/bin/host-build-lease --wait-seconds 300 cargo test --offline --manifest-path app/Cargo.toml --lib harness::tests::at10::at10_scale_tool_resizes_through_the_ui -- --exact",
-      "environment": "Linux x86_64, rustc 1.99.1, app v0.4.5, exact source commit d22bd792fd05da2dc92a2cbc32fa710ce2c512a3",
-      "exit_code": 0
-    },
-    {
-      "kind": "visual",
-      "path": "docs/planning/v1-quality-program/evidence/scale-tool-2026-12-19/linux-native-scale-tool.png",
-      "source_sha": "d22bd792fd05da2dc92a2cbc32fa710ce2c512a3",
-      "sha256": "ffafc46f3ab86ad7ce287d1762017b2196a56b06b645b7ea4732527f89a72063",
-      "command": "timeout 90s xvfb-run -a env WGPU_BACKEND=gl LIBGL_ALWAYS_SOFTWARE=1 app/target/debug/firecraft --screenshot docs/planning/v1-quality-program/evidence/scale-tool-2026-12-19/linux-native-scale-tool.png --size 1280x800 --new --state scale-handles",
-      "environment": "Linux 6.12.107+deb13-amd64 x86_64, rustc 1.99.1, Xvfb, software GL, 1280x800, app v0.4.5 built at d22bd792fd05da2dc92a2cbc32fa710ce2c512a3",
-      "exit_code": null
-    }
-  ],
+  "source_sha": "5bee80e6aae186b8626c95d45400b438ffc69ed9",
+  "reviewer": "Codex — evidence capture; feature review remains open",
+  "artifacts": [],
   "scores": {
     "functionality": null,
     "interaction": null,
@@ -34,5 +15,5 @@
     "evidence": null
   },
   "status": "IN_PROGRESS",
-  "invalidation_reason": "Partial Linux native evidence only. The screenshot shows the Scale tool and corner handles, and one UI resize test passes; pointer hover cursor behavior, other object types/multi-selection, Windows/macOS/mobile input, accessibility and full-feature review remain open."
+  "invalidation_reason": "Partial Linux native evidence only. This selection and marquee slice does not audit all selection tools, modifiers, transforms, object types, Windows/macOS/mobile input, keyboard behavior, contrast or independent full-feature quality."
 }
