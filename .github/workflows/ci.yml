@@ -98,6 +98,7 @@ jobs:
           bash tests/release-assets-selftest.sh
           bash scripts/classify_release_mode-selftest.sh
           bash scripts/validate_release_aggregate-selftest.sh
+          bash scripts/package-scripts-selftest.sh
       - name: Documentation links and feature receipt evidence contract
         run: |
           python3 scripts/check_docs.py

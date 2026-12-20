@@ -116,6 +116,18 @@ jobs:
           set -e
           bash scripts/verify_release_ledger.sh .
           bash scripts/verify_release_ledger-selftest.sh
+      - name: The packaging helpers' failure modes are exercised
+        # The packaging helpers (version.sh, package-linux/macos/windows)
+        # are the last step before a release artifact ships. Their
+        # self-test proves the two contracts that must hold on every
+        # host: one version source (version.sh reads app/Cargo.toml, no
+        # helper hardcodes a version) and fail-closed behaviour (a
+        # missing executable or wrong platform is refused with a
+        # diagnosis). It runs here on every push rather than being
+        # trusted, mirroring the GitHub CI's "release path is exercised".
+        run: |
+          set -e
+          bash scripts/package-scripts-selftest.sh
       - name: The stale-cache refresh's own self-test
         # The step that keeps cargo from reusing another branch's
         # artifact (decision 0122) decides from file mtimes alone, so a
