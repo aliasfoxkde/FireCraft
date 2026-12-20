@@ -259,7 +259,9 @@ impl ApiServerHandle {
         }
         let addr = format!("127.0.0.1:{}", config.port);
         let listener = TcpListener::bind(&addr).map_err(|e| format!("API bind {addr}: {e}"))?;
-        let _ = listener.set_nonblocking(true);
+        listener
+            .set_nonblocking(true)
+            .map_err(|error| format!("API nonblocking setup {addr}: {error}"))?;
         let bound_addr = listener
             .local_addr()
             .map(|a| a.to_string())
@@ -271,6 +273,12 @@ impl ApiServerHandle {
             while !stop_flag.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((mut stream, _)) => {
+                        let timeout = Some(std::time::Duration::from_secs(2));
+                        if stream.set_read_timeout(timeout).is_err()
+                            || stream.set_write_timeout(timeout).is_err()
+                        {
+                            continue;
+                        }
                         let mut buf = [0u8; 8192];
                         let n = stream.read(&mut buf).unwrap_or(0);
                         if n > 0 {
@@ -440,6 +448,58 @@ mod tests {
             &[&ip_host],
             &[&ip_origin, "null"]
         ));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn server_enforces_host_origin_and_recovers_from_idle_connections() {
+        use std::io::{Read, Write};
+        use std::net::{TcpListener, TcpStream};
+
+        let reservation = TcpListener::bind("127.0.0.1:0").expect("reserve loopback port");
+        let port = reservation
+            .local_addr()
+            .expect("reservation address")
+            .port();
+        drop(reservation);
+        let config = ApiAccessConfig {
+            enabled: true,
+            port,
+            ..Default::default()
+        };
+        let server = ApiServerHandle::start(config).expect("start local API");
+
+        let idle = TcpStream::connect(&server.bound_addr).expect("connect idle client");
+        idle.set_read_timeout(Some(std::time::Duration::from_secs(4)))
+            .expect("set client timeout");
+        let mut rejected = TcpStream::connect(&server.bound_addr).expect("connect invalid host");
+        rejected
+            .set_read_timeout(Some(std::time::Duration::from_secs(4)))
+            .expect("set client timeout");
+        rejected
+            .write_all(b"GET /docs HTTP/1.1\r\nHost: attacker.example\r\n\r\n")
+            .expect("write invalid host request");
+        let mut rejected_response = String::new();
+        rejected
+            .read_to_string(&mut rejected_response)
+            .expect("read invalid host response");
+        assert!(rejected_response.starts_with("HTTP/1.1 403 Forbidden"));
+
+        std::thread::sleep(std::time::Duration::from_millis(2200));
+        let mut accepted = TcpStream::connect(&server.bound_addr).expect("connect valid host");
+        accepted
+            .set_read_timeout(Some(std::time::Duration::from_secs(4)))
+            .expect("set client timeout");
+        write!(
+            accepted,
+            "GET /docs HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\r\n"
+        )
+        .expect("write valid loopback request");
+        let mut accepted_response = String::new();
+        accepted
+            .read_to_string(&mut accepted_response)
+            .expect("read valid loopback response");
+        assert!(accepted_response.starts_with("HTTP/1.1 200 OK"));
     }
 
     #[test]
