@@ -133,9 +133,4 @@ impl FireCraft {
         self.doc_mut().dirty = true;
         self.status = "All layers visible".to_string();
     }
-
-    pub fn round_selected_path_points(&mut self, delta_radius: f32) {
-        let Some(obj) = self.selected_object() else {
-            return;
-        };
 }

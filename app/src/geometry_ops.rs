@@ -3,8 +3,8 @@
 //! These functions are stateless and operate on raw geometry data. They are used by
 //! `app::object` for path manipulation, boolean operations, and shape conversion.
 
+use crate::doc::{Obj, PathHandles, Shape};
 use egui::Vec2;
-use crate::doc::{Shape, PathHandles, Obj};
 
 pub fn segment_intersection(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) -> Option<Vec2> {
     let r = a2 - a1;
@@ -441,4 +441,3 @@ pub fn build_oriented_polygon(exterior: &[Vec2], holes: &[Vec<Vec2>]) -> Option<
     let poly = Polygon::new(to_ring(exterior), interiors);
     Some(poly.orient(Direction::Default))
 }
-

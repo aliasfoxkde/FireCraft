@@ -1,5 +1,6 @@
-use super::super::object::{polygon_area, polygon_boolean};
+use super::super::object::polygon_boolean;
 use super::*;
+use crate::geometry_ops::polygon_area;
 
 #[test]
 fn polygon_booleans_are_area_correct() {

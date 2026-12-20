@@ -4,7 +4,7 @@
 //! This module handles the geometry and object manipulation for the cut operation.
 
 use crate::app::FireCraft;
-use crate::doc::{Obj, Shape, PathHandles};
+use crate::doc::{Obj, PathHandles, Shape};
 use crate::geometry_ops::*;
 use egui::Vec2;
 

@@ -1509,8 +1509,6 @@ impl FireCraft {
         self.status = "Split path into two contiguous contours".to_string();
     }
 
-    /// Slices the selected object (or topmost object crossed by `a..b`) into two pieces along the
-
     pub fn toggle_selected_path_closed(&mut self) {
         let Some(obj) = self.selected_object() else {
             self.status = "Select a path first".to_string();
@@ -2448,7 +2446,10 @@ impl FireCraft {
         self.status = format!("Moved object to position {}", to + 1);
     }
 
-    /// Moves a layer to another index in one undoable step, keeping it selected.
+    pub fn round_selected_path_points(&mut self, delta_radius: f32) {
+        let Some(obj) = self.selected_object() else {
+            return;
+        };
         if let Shape::Rect { corner_radius, .. } = obj.kind {
             let next = (corner_radius + delta_radius).clamp(0.0, 120.0);
             self.set_selected_corner_radius(next);
@@ -2917,7 +2918,6 @@ pub(super) fn polygon_boolean(a: &[Vec2], b: &[Vec2], op: &str) -> Option<Vec<Ve
         None
     }
 }
-
 
 #[cfg(test)]
 #[path = "object_tests.rs"]
