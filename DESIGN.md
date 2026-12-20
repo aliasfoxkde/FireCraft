@@ -10,7 +10,7 @@ colors:
   stroke: "#46464C"
   text: "#E6E6EA"
   text-dim: "#9E9EA8"
-  accent: "#2E72B4"
+  primary: "#2E72B4"
   selection: "#58B0FF"
   brand-amber: "#F2B705"
 typography:
@@ -42,7 +42,7 @@ FireCraft is a dense desktop raster and vector editor with a Fireworks CS6-inspi
 
 ## Colors
 
-The dark graphite workspace is the application default. Keep selection blue distinct from FireCraft's amber identity. Use blue for object selection, keyboard focus and active editing; reserve amber for the `Fc` mark and limited identity emphasis. Apply status colors by meaning.
+The dark graphite workspace is the application default. Keep selection blue distinct from the primary interactive blue and FireCraft's amber identity. Use primary blue for keyboard focus and active controls, selection blue for selected objects and active editing, and amber for the `Fc` mark and limited identity emphasis. Apply status colors by meaning.
 
 ## Themes
 
