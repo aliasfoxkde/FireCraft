@@ -42,3 +42,22 @@ fn help_menu_opens_the_component_catalog_and_close_returns_to_the_editor() {
     harness.click(W, H, close.center());
     assert!(!harness.app.component_catalog_mode);
 }
+
+#[test]
+fn catalog_keeps_the_unsaved_changes_quit_dialog_available() {
+    let mut harness = Harness::new();
+    harness.app.show_welcome = false;
+    harness.app.component_catalog_mode = true;
+    harness.app.show_quit_confirm = true;
+    harness.app.doc_mut().dirty = true;
+
+    harness.frame(W, H, Vec::new());
+
+    assert!(
+        harness
+            .widget_labels()
+            .iter()
+            .any(|label| label.contains("Unsaved Changes")),
+        "catalog mode must keep the Save/Discard/Cancel quit dialog available"
+    );
+}

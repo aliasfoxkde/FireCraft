@@ -31,6 +31,10 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         style.interaction.tooltip_delay = if app.show_tooltips { 0.5 } else { 1e9 };
     });
     app.frames = app.frames.saturating_add(1);
+    let component_catalog_mode_id = egui::Id::new("firecraft_component_catalog_mode");
+    ctx.data_mut(|data| {
+        data.insert_temp(component_catalog_mode_id, app.component_catalog_mode);
+    });
     #[cfg(target_arch = "wasm32")]
     for payload in crate::take_browser_pastes() {
         shortcuts::paste_once(ui, app, Some(&payload));
@@ -93,13 +97,6 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         ctx.request_repaint();
     }
 
-    if app.component_catalog_mode {
-        crate::component_catalog::show(ui, app);
-        return;
-    }
-
-    dialogs::startup_splash(ui, app);
-
     // Intercept the OS close button before eframe tears the window down. CancelClose is issued
     // only while there is unsaved work so a clean session still closes normally.
     if ui.ctx().input(|i| i.viewport().close_requested()) && app.should_intercept_close() {
@@ -107,6 +104,17 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
             .send_viewport_cmd(egui::ViewportCommand::CancelClose);
         app.show_quit_confirm = true;
     }
+
+    if app.component_catalog_mode {
+        crate::component_catalog::show(ui, app);
+        dialogs::quit_confirm_dialog(app);
+        dialogs::unsaved_changes_dialog(app);
+        dialogs::file_dialog(app);
+        screenshot(ui, app);
+        return;
+    }
+
+    dialogs::startup_splash(ui, app);
 
     shortcuts::shortcuts(ui, app);
 

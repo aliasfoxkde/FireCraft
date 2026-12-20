@@ -110,9 +110,10 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     .ctx()
                     .data(|data| data.get_temp::<f32>(amount_id).unwrap_or(50.0));
 
+                let name_label = ui.label("Object name");
                 ui.add(
                     egui::TextEdit::singleline(&mut name)
-                        .hint_text("Object name")
+                        .labelled_by(name_label.id)
                         .desired_width(180.0),
                 );
                 ui.checkbox(&mut checked, "Show sample");
@@ -271,23 +272,44 @@ mod tests {
                         .collect()
                 })
                 .unwrap_or_default();
+            let name_label_id =
+                output
+                    .platform_output
+                    .accesskit_update
+                    .as_ref()
+                    .and_then(|update| {
+                        update
+                            .nodes
+                            .iter()
+                            .find(|(_, node)| node.label() == Some("Object name"))
+                            .map(|(id, _)| id.accesskit_id())
+                    });
+            let name_input_is_labelled = output
+                .platform_output
+                .accesskit_update
+                .as_ref()
+                .is_some_and(|update| {
+                    update.nodes.iter().any(|(_, node)| {
+                        node.role() == egui::accesskit::Role::TextInput
+                            && name_label_id
+                                .is_some_and(|label_id| node.labelled_by().contains(&label_id))
+                    })
+                });
             output.textures_delta.clear();
             assert!(
                 shapes > 45,
                 "{mode:?} catalog should paint the shared component examples"
             );
-            for expected in [
-                "Object name",
-                "Show sample",
-                "Blend mode",
-                "Opacity",
-                "Disabled action",
-            ] {
+            for expected in ["Show sample", "Blend mode", "Opacity", "Disabled action"] {
                 assert!(
                     labels.iter().any(|label| label.contains(expected)),
                     "{mode:?} catalog should expose accessible label {expected:?}; labels={labels:?}"
                 );
             }
+            assert!(
+                name_input_is_labelled,
+                "{mode:?} sample name input should reference its visible Object name label"
+            );
         }
     }
 }

@@ -208,6 +208,7 @@ impl MenuNav {
         let width = self.menu_width.max(needed_w);
         let (rect, resp) =
             ui.allocate_exact_size(Vec2::new(width, MENU_ROW_HEIGHT), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
         let pointer_moved = ui.input(|inp| inp.pointer.delta().length_sq() > 0.01);
         if resp.hovered() && pointer_moved {
             self.hovered_regular_row = true;
