@@ -4,6 +4,7 @@
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
 - [TASKS.md](TASKS.md) — Repository-wide task index, atomic waves and open GitHub issues; scoped programs link their own ledgers.
 - [Coverage baseline receipt — 2026-12-20](audits/COVERAGE-BASELINE-2026-12-20.md) — Separate standalone-app stable/nightly line and branch denominators, high-risk module gaps and follow-up.
+- [WCAG request matrix — 2026-12-20](audits/WCAG-REQUEST-MATRIX-2026-12-20.md) — Criterion-level AAA and WCAG 2.2 request inventory with surface scope, evidence method and execution gates; not a conformance claim.
 - [Documentation inventory](audits/DOCUMENTATION-INVENTORY.md) and [generated register](inventory/DOCUMENT-REGISTER.csv) — tracked-document roles, source history, inbound links, and recorded gaps in ownership/review metadata.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, evidence and execution audit.
