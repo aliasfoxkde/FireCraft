@@ -4,17 +4,17 @@ const W: f32 = 1360.0;
 const H: f32 = 860.0;
 
 #[test]
-fn welcome_opens_the_component_catalog_through_the_real_ui() {
+fn help_menu_opens_the_component_catalog_and_close_returns_to_the_editor() {
     let mut harness = Harness::new();
-    harness.app.show_welcome = true;
-    harness.frame(W, H, Vec::new());
+    harness.app.show_welcome = false;
+    harness.app.active_menu = Some(9);
     harness.frame(W, H, Vec::new());
 
     let rect = harness
-        .widget_rect("Review UI Components")
+        .widget_rect("Review UI Components…")
         .unwrap_or_else(|| {
             panic!(
-                "the component-catalog entry is in the accessibility tree; got {:?}",
+                "the Help menu's component-catalog entry is in the accessibility tree; got {:?}",
                 harness.widget_labels()
             )
         });
@@ -29,4 +29,13 @@ fn welcome_opens_the_component_catalog_through_the_real_ui() {
             .iter()
             .any(|label| label.contains("FireCraft component catalog"))
     );
+
+    let close = harness.widget_rect("Close catalog").unwrap_or_else(|| {
+        panic!(
+            "the close control is accessible; got {:?}",
+            harness.widget_labels()
+        )
+    });
+    harness.click(W, H, close.center());
+    assert!(!harness.app.component_catalog_mode);
 }

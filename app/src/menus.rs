@@ -3306,6 +3306,10 @@ fn help_menu(ui: &mut Ui, app: &mut FireCraft, nav: &mut MenuNav) {
     if nav.row(ui, p, true, "Load FireCraft Demo", "") {
         app.load_demo_showcase();
     }
+    if nav.row(ui, p, true, "Review UI Components…", "") {
+        app.component_catalog_mode = true;
+        app.active_menu = None;
+    }
 }
 
 #[cfg(test)]

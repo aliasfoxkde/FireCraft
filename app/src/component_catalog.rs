@@ -1,4 +1,4 @@
-//! Native review surface for shared egui components.
+//! In-app review surface for shared egui controls and their variants.
 //!
 //! This view composes existing dialog and panel components without changing their implementation.
 
