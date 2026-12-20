@@ -9,6 +9,7 @@ use eframe::egui::{self, Color32, Frame, RichText, Stroke};
 
 pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
     let palette = app.palette;
+    let modal_open = app.has_open_modal();
     let message_id = ui.make_persistent_id("catalog_message");
     ui.painter().rect_filled(ui.max_rect(), 0.0, palette.bg);
     ui.set_min_size(ui.available_size());
@@ -55,38 +56,40 @@ pub(crate) fn show(ui: &mut egui::Ui, app: &mut FireCraft) {
                     dialogs::dialog_header(ui, palette, "Preferences", "");
                 });
                 group(&mut columns[1], palette, "Dialog buttons", |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label("Primary action:");
-                        if dialogs::primary_button(ui, palette, "Apply sample") {
-                            set_message(ui.ctx(), message_id, "Primary sample activated");
+                    ui.add_enabled_ui(!modal_open, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Primary action:");
+                            if dialogs::primary_button(ui, palette, "Apply sample") {
+                                set_message(ui.ctx(), message_id, "Primary sample activated");
+                            }
+                        });
+                        let specs = [
+                            DialogButtonSpec::new("Cancel", None, None, false, true),
+                            DialogButtonSpec::new("Save", None, None, true, true),
+                        ];
+                        if let Some(index) = dialogs::dialog_action_bar_sample(
+                            ui,
+                            palette,
+                            "catalog_actions",
+                            &specs,
+                        ) {
+                            set_message(
+                                ui.ctx(),
+                                message_id,
+                                if index == 0 {
+                                    "Cancel sample activated"
+                                } else {
+                                    "Save sample activated"
+                                },
+                            );
+                        }
+                        let message = ui
+                            .ctx()
+                            .data(|data| data.get_temp::<String>(message_id));
+                        if let Some(message) = message {
+                            ui.label(message);
                         }
                     });
-                    let specs = [
-                        DialogButtonSpec::new("Cancel", None, None, false, true),
-                        DialogButtonSpec::new("Save", None, None, true, true),
-                    ];
-                    if let Some(index) = dialogs::dialog_action_bar(
-                        ui,
-                        palette,
-                        "catalog_actions",
-                        &specs,
-                    ) {
-                        set_message(
-                            ui.ctx(),
-                            message_id,
-                            if index == 0 {
-                                "Cancel sample activated"
-                            } else {
-                                "Save sample activated"
-                            },
-                        );
-                    }
-                    let message = ui
-                        .ctx()
-                        .data(|data| data.get_temp::<String>(message_id));
-                    if let Some(message) = message {
-                        ui.label(message);
-                    }
                 });
             });
 

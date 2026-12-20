@@ -610,6 +610,7 @@ impl FireCraft {
 
     pub fn request_quit(&mut self) {
         if self.has_unsaved_changes() {
+            self.quit_save_error = None;
             self.show_quit_confirm = true;
             self.allow_close = false;
         } else {
@@ -630,6 +631,7 @@ impl FireCraft {
     pub fn confirm_discard_and_quit(&mut self) {
         self.show_quit_confirm = false;
         self.pending_quit_after_save = false;
+        self.quit_save_error = None;
         self.allow_close = true;
     }
 

@@ -102,10 +102,12 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     if ui.ctx().input(|i| i.viewport().close_requested()) && app.should_intercept_close() {
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        app.quit_save_error = None;
         app.show_quit_confirm = true;
     }
 
     if app.component_catalog_mode {
+        cancel_catalog_close_on_escape(ui, app);
         crate::component_catalog::show(ui, app);
         dialogs::quit_confirm_dialog(app);
         dialogs::unsaved_changes_dialog(app);
@@ -1263,6 +1265,25 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
     app.handle_dropped_files(ui.ctx());
 
     screenshot(ui, app);
+}
+
+/// Escape cancels only a pending close/quit decision while the catalog is active. The editor's
+/// global Escape handler also changes tools and selections, which are outside the catalog.
+fn cancel_catalog_close_on_escape(ui: &Ui, app: &mut FireCraft) {
+    if !app.show_quit_confirm && app.pending_close_tab.is_none() {
+        return;
+    }
+    let escape = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    if !escape {
+        return;
+    }
+    app.show_quit_confirm = false;
+    app.pending_close_tab = None;
+    app.pending_close_tabs.clear();
+    app.pending_close_after_save = None;
+    app.pending_quit_after_save = false;
+    app.quit_save_error = None;
+    ui.ctx().request_repaint();
 }
 
 fn toolbar_sep(ui: &mut Ui, color: egui::Color32) {
