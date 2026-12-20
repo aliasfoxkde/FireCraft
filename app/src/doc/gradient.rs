@@ -168,6 +168,10 @@ pub struct GradientFill {
     pub vertices: [GradientStop; MAX_GRADIENT_STOPS],
     #[serde(default)]
     pub vertex_count: u8,
+    /// Original native legacy vertices for the editable prefix. Reuse their exact
+    /// values on export while the app representation remains unchanged.
+    #[serde(default)]
+    pub preserved_vertex_prefix: Vec<PreservedGradientVertex>,
     /// Legacy native `FGVv` vertices beyond the editable UI ramp capacity.
     /// These remain attached to the fill so edited saves do not truncate data.
     #[serde(default)]
@@ -209,6 +213,7 @@ impl GradientFill {
             opacity_stop_count: 2,
             vertices: default_stops(),
             vertex_count: 0,
+            preserved_vertex_prefix: Vec::new(),
             preserved_extra_vertices: Vec::new(),
             third_pos: None,
         }

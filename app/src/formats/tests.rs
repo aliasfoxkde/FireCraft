@@ -1742,8 +1742,8 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
             gradient: Some(::doc::model::Gradient {
                 vertices: (0..15)
                     .map(|index| ::doc::model::GradientStop {
-                        position: f64::from(index) / 17.0,
-                        color_raw: abgr(index, index + 1, index + 2, 255),
+                        position: f64::from(index) / 17.0 + f64::EPSILON * f64::from(index + 1),
+                        color_raw: abgr(index, index + 1, index + 2, if index == 0 { 0 } else { 255 }),
                     })
                     .collect(),
                 rgb: vec![
@@ -1823,11 +1823,16 @@ fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
         15,
         "edited save keeps every FGVv vertex"
     );
-    assert_eq!(saved_vertices[14].position, 14.0 / 17.0);
-    assert_eq!(
-        saved_vertices[14].color_raw as u32,
-        abgr(14, 15, 16, 255) as u32
-    );
+    for (index, saved) in saved_vertices.iter().enumerate() {
+        assert_eq!(
+            saved.position,
+            index as f64 / 17.0 + f64::EPSILON * (index + 1) as f64
+        );
+        assert_eq!(
+            saved.color_raw as u32,
+            abgr(index as u8, index as u8 + 1, index as u8 + 2, if index == 0 { 0 } else { 255 }) as u32
+        );
+    }
 }
 
 #[test]
@@ -1856,7 +1861,10 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
             stamping: None,
             hard_edge: false,
             gradient: Some(::doc::model::Gradient {
-                vertices: Vec::new(),
+                vertices: vec![::doc::model::GradientStop {
+                    position: 0.25,
+                    color_raw: abgr(7, 8, 9, 255),
+                }],
                 rgb: vec![
                     ::doc::model::GradientStop {
                         position: 0.0,
@@ -1887,6 +1895,23 @@ fn native_single_alpha_stop_is_imported_as_constant_opacity() {
     assert_eq!(gradient.opacity_stops[0].opacity, 128.0 / 255.0);
     assert_eq!(gradient.opacity_stops[1].opacity, 128.0 / 255.0);
     assert_eq!(gradient.opacity_stops[1].offset, 1.0);
+    assert_eq!(gradient.vertex_count, 1);
+
+    let exported = super::fw_adapter::to_core_document(&opened);
+    let object_id = exported.pages[0].layers.layers[0].cells[0].elements[0];
+    let ::doc::ObjectData::Path(path) = exported.registry.get(object_id).expect("path") else {
+        panic!("the gradient remains attached to a path");
+    };
+    let vertices = &path
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .and_then(|fill| fill.gradient.as_ref())
+        .expect("exported gradient")
+        .vertices;
+    assert_eq!(vertices.len(), 1);
+    assert_eq!(vertices[0].position, 0.25);
+    assert_eq!(vertices[0].color_raw as u32, abgr(7, 8, 9, 255) as u32);
 }
 
 #[test]
