@@ -145,12 +145,14 @@ pub fn detect_format(name: &Path, bytes: &[u8]) -> DetectedFormat {
     if let Some(payload) = extract_firecraft_payload(bytes) {
         if is_fireworks_bytes(bytes)
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&payload)
-            && let Some(recorded) = value
-                .get(NATIVE_MKTS_MARKER_KEY)
-                .and_then(serde_json::Value::as_str)
-            && bytes_mkts_marker(bytes).as_deref() != Some(recorded)
+            && let Some(marker_value) = value.get(NATIVE_MKTS_MARKER_KEY)
         {
-            return DetectedFormat::NativeFireworksPng;
+            let matches_native_tree = marker_value
+                .as_str()
+                .is_some_and(|recorded| bytes_mkts_marker(bytes).as_deref() == Some(recorded));
+            if !matches_native_tree {
+                return DetectedFormat::NativeFireworksPng;
+            }
         }
         return DetectedFormat::FireCraftJsonPng;
     }
@@ -401,7 +403,7 @@ fn convert_path(p: &PathObject) -> Obj {
         ),
         None => (Some(Color32::from_rgb(120, 120, 140)), None),
     };
-    let (lo, hi) = match &p.primitive {
+    let point_bounds = match &p.primitive {
         Some(prim) => (
             Vec2::new(prim.rect.x0 as f32, prim.rect.y0 as f32),
             Vec2::new(prim.rect.x1 as f32, prim.rect.y1 as f32),
@@ -422,6 +424,7 @@ fn convert_path(p: &PathObject) -> Obj {
         },
     };
     let mut obj = Obj::new(shape, fill, stroke);
+    let (lo, hi) = obj.bounds().unwrap_or(point_bounds);
     if let Some(fill_def) = p.paint.as_ref().and_then(|paint| paint.fill.as_ref())
         && let Some(gradient) = fill_def.gradient.as_ref()
     {
@@ -576,7 +579,13 @@ fn app_gradient_from_native(
             opacity: f32::from(alpha_of_raw(stop.color_raw)) / 255.0,
         };
     }
-    if alpha_count >= 2 {
+    if alpha_count == 1 {
+        out.opacity_stops[1] = crate::doc::OpacityStop {
+            offset: 1.0,
+            opacity: out.opacity_stops[0].opacity,
+        };
+        out.opacity_stop_count = 2;
+    } else if alpha_count >= 2 {
         out.opacity_stop_count = alpha_count as u8;
     }
 
@@ -875,10 +884,8 @@ fn abgr_to_color32(raw: i64) -> Color32 {
 }
 
 fn color32_to_abgr(c: Color32) -> i64 {
-    let r = i64::from(c.r());
-    let g = i64::from(c.g());
-    let b = i64::from(c.b());
-    let a = i64::from(c.a());
+    let [r, g, b, a] = c.to_srgba_unmultiplied();
+    let (r, g, b, a) = (i64::from(r), i64::from(g), i64::from(b), i64::from(a));
     (a << 24) | (b << 16) | (g << 8) | r
 }
 
@@ -1640,14 +1647,64 @@ pub fn splice_native_chunks(
 ) -> Result<Vec<u8>, String> {
     let dst_chunks = fwpng::chunk::parse_chunks(png_bytes)
         .map_err(|e| format!("Could not parse output PNG chunks: {e}"))?;
+    if !dst_chunks.iter().any(|chunk| &chunk.ctype == b"IDAT") {
+        return Err("Output PNG is missing image data".to_string());
+    }
     let mut out = Vec::from(fwpng::chunk::PNG_SIGNATURE);
+    let mut pre_idat_written = false;
     for chunk in &dst_chunks {
+        if &chunk.ctype == b"IDAT" && !pre_idat_written {
+            for native_chunk in native.iter().filter(|chunk| precedes_idat(&chunk.ctype)) {
+                if !already_has_singleton(&dst_chunks, &native_chunk.ctype) {
+                    fwpng::chunk::write_chunk(&mut out, &native_chunk.ctype, &native_chunk.data);
+                }
+            }
+            pre_idat_written = true;
+        }
         if &chunk.ctype == b"IEND" {
-            for native_chunk in native {
+            for native_chunk in native.iter().filter(|chunk| !precedes_idat(&chunk.ctype)) {
                 fwpng::chunk::write_chunk(&mut out, &native_chunk.ctype, &native_chunk.data);
             }
         }
         fwpng::chunk::write_chunk(&mut out, &chunk.ctype, &chunk.data);
     }
     Ok(out)
+}
+
+fn precedes_idat(ctype: &[u8; 4]) -> bool {
+    matches!(
+        ctype,
+        b"gAMA"
+            | b"iCCP"
+            | b"sRGB"
+            | b"cHRM"
+            | b"sBIT"
+            | b"cICP"
+            | b"mDCV"
+            | b"cLLI"
+            | b"eXIf"
+            | b"acTL"
+            | b"sPLT"
+            | b"pHYs"
+    )
+}
+
+fn already_has_singleton(dst_chunks: &[fwpng::chunk::RawChunk], ctype: &[u8; 4]) -> bool {
+    if ctype == b"sPLT" {
+        return false;
+    }
+    matches!(
+        ctype,
+        b"gAMA"
+            | b"iCCP"
+            | b"sRGB"
+            | b"cHRM"
+            | b"sBIT"
+            | b"cICP"
+            | b"mDCV"
+            | b"cLLI"
+            | b"eXIf"
+            | b"acTL"
+            | b"pHYs"
+    ) && dst_chunks.iter().any(|chunk| &chunk.ctype == ctype)
 }
