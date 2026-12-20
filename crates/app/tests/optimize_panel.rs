@@ -9,7 +9,6 @@
 
 use app::editor::Editor;
 use app::shell::OptimizeSettings;
-use serde_json::json;
 
 /// The Optimize settings of an untouched document.
 fn settings(editor: &Editor) -> OptimizeSettings {
@@ -143,25 +142,29 @@ fn an_optimize_edit_is_one_undoable_step() {
 }
 
 #[test]
-fn the_interlace_flag_is_only_cleared_on_request() {
+fn adam7_interlace_reaches_png_and_is_cleared_for_non_png_formats() {
     let mut editor = Editor::untitled();
-    // A document that records interlaced output (CS6 wrote the flag).
+    let mut panel = settings(&editor);
+    panel.format = 2;
+    panel.interlaced = true;
     editor
-        .apply("page.setExport", json!({ "page": 0, "interlaced": true }))
-        .expect("the flag is a valid command");
+        .apply("page.setExport", panel.payload(0))
+        .expect("the PNG setting is a valid command");
     assert!(settings(&editor).interlaced());
 
-    // Another edit leaves the flag alone: the panel never writes it as
-    // a side effect.
-    let mut panel = settings(&editor);
+    let export = io::expv::for_page(editor.document(), 0);
+    let options = io::expv::png_options(export);
+    assert!(options.interlaced);
+    let plane = io::Plane::new(2, 1, &[255, 0, 0, 255, 0, 255, 0, 255]).unwrap();
+    let encoded = io::png::encode_with(&plane, &options).expect("Adam7 PNG exports");
+    let decoded = fwpng::image::decode_standard_rgba8(&encoded).expect("Adam7 PNG decodes");
+    assert_eq!(decoded.rgba8, plane.rgba);
+
+    // Switching the Optimize panel to JPEG clears the PNG-only field.
+    panel = settings(&editor);
     panel.format = 1;
     editor
         .apply("page.setExport", panel.payload(0))
         .expect("the panel's payload is a valid command");
-    assert!(settings(&editor).interlaced());
-
-    editor
-        .apply("page.setExport", json!({ "page": 0, "interlaced": false }))
-        .expect("the flag is a valid command");
     assert!(!settings(&editor).interlaced());
 }

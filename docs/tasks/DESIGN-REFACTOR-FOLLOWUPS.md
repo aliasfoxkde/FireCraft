@@ -29,5 +29,5 @@ The active visual-consistency phase is defined by [DESIGN_REFACTOR_PLAN.md](../p
 
 ## Cross-app data transfer
 
-- [ ] Test native copy/paste of editable vectors and text between Fireworks and FireCraft where formats permit; preserve dynamic nodes instead of silently flattening to bitmap when possible.
+- [~] Internal FireCraft Copy/Paste now includes selected objects across layers; a harness regression copies and pastes one primary-layer and one extra-layer object together. Native copy/paste of editable vectors and text between Fireworks and FireCraft still needs real cross-app validation, format negotiation, and preservation of supported dynamic nodes.
 - [ ] Define a clear fallback when the source application or clipboard only provides rendered pixels.
