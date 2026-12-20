@@ -525,7 +525,7 @@ impl FireCraft {
         );
     }
 
-    pub fn copy_selected(&mut self) {
+    pub fn copy_selected(&mut self) -> bool {
         let copied = if let Some(sel) = &self.bitmap_selection {
             self.extract_bitmap_selection_obj(sel).into_iter().collect()
         } else {
@@ -550,12 +550,13 @@ impl FireCraft {
         };
         if copied.is_empty() {
             self.status = "Select one or more objects first to Copy (Ctrl+C)".to_string();
-            return;
+            return false;
         }
         self.clipboard = copied.last().cloned();
         self.clipboard_set = copied;
         self.clipboard_image_hash = None;
 
+        let mut external_bitmap_published = false;
         if let Some((w, h, rgba)) =
             Self::copied_objects_to_rgba(&self.clipboard_set, &self.doc().symbols)
         {
@@ -564,11 +565,13 @@ impl FireCraft {
             // ownership can block indefinitely without a display server).
             #[cfg(all(not(target_arch = "wasm32"), not(test)))]
             if let Ok(mut cb) = arboard::Clipboard::new() {
-                let _ = cb.set_image(arboard::ImageData {
-                    width: w as usize,
-                    height: h as usize,
-                    bytes: std::borrow::Cow::Owned(rgba),
-                });
+                external_bitmap_published = cb
+                    .set_image(arboard::ImageData {
+                        width: w as usize,
+                        height: h as usize,
+                        bytes: std::borrow::Cow::Owned(rgba),
+                    })
+                    .is_ok();
             }
             #[cfg(target_arch = "wasm32")]
             {
@@ -578,22 +581,45 @@ impl FireCraft {
                     .write_image(&rgba, w, h, image::ExtendedColorType::Rgba8)
                     .is_ok()
                 {
-                    let _ = crate::copy_browser_png(&png_bytes);
+                    external_bitmap_published = crate::copy_browser_png(&png_bytes);
                 }
             }
         }
-        self.status = format!("Copied {} object(s) to clipboard", self.clipboard_set.len());
+        self.status =
+            Self::clipboard_copy_status(self.clipboard_set.len(), external_bitmap_published);
+        external_bitmap_published
+    }
+
+    fn clipboard_copy_status(object_count: usize, external_bitmap_published: bool) -> String {
+        if external_bitmap_published {
+            format!(
+                "Copied {object_count} object(s) for FireCraft; external clipboard receives a flattened bitmap"
+            )
+        } else {
+            format!("Copied {object_count} object(s) to FireCraft clipboard")
+        }
     }
 
     pub fn cut_selected(&mut self) {
-        self.copy_selected();
+        let external_bitmap_published = self.copy_selected();
         if !self.clipboard_set.is_empty() {
             if self.bitmap_selection.is_some() && self.clear_bitmap_selection_pixels("Cut Pixels") {
                 self.status = "Cut selected pixels to clipboard".to_string();
             } else {
                 self.delete_selected();
-                self.status = format!("Cut {} object(s) to clipboard", self.clipboard_set.len());
+                self.status =
+                    Self::clipboard_cut_status(self.clipboard_set.len(), external_bitmap_published);
             }
+        }
+    }
+
+    fn clipboard_cut_status(object_count: usize, external_bitmap_published: bool) -> String {
+        if external_bitmap_published {
+            format!(
+                "Cut {object_count} object(s) for FireCraft; external clipboard receives a flattened bitmap"
+            )
+        } else {
+            format!("Cut {object_count} object(s) to FireCraft clipboard")
         }
     }
 
@@ -1829,5 +1855,25 @@ mod tests {
             app.doc().page().layers[0].objects[2].kind,
             Shape::Bitmap { .. }
         ));
+    }
+
+    #[test]
+    fn clipboard_copy_status_discloses_when_other_apps_receive_a_flattened_bitmap() {
+        assert_eq!(
+            FireCraft::clipboard_copy_status(2, true),
+            "Copied 2 object(s) for FireCraft; external clipboard receives a flattened bitmap"
+        );
+        assert_eq!(
+            FireCraft::clipboard_copy_status(2, false),
+            "Copied 2 object(s) to FireCraft clipboard"
+        );
+        assert_eq!(
+            FireCraft::clipboard_cut_status(1, true),
+            "Cut 1 object(s) for FireCraft; external clipboard receives a flattened bitmap"
+        );
+        assert_eq!(
+            FireCraft::clipboard_cut_status(1, false),
+            "Cut 1 object(s) to FireCraft clipboard"
+        );
     }
 }
