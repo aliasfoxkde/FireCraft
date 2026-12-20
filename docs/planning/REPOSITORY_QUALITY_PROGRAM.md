@@ -24,6 +24,14 @@ The initial branch checkpoint is `c700293` (`feat(ui): establish FireCraft desig
 
 This is an initial evidence snapshot, not a repository-wide pass/fail score. Work items and receipts live in the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
 
+## Current checkpoint — 2026-12-20
+
+PR #288 is pushed to GitForge and GitHub at `91f63972`. Exact-head GitHub checks finished with 13 passed, zero failed and three skipped: root CI/WASM `50558776383`, Windows/macOS `50558776456`, CodeQL `50558776426`, coverage `50558776377`, Docker `50558776508`, and marketing validation `50558776468`. The local root `xtask ci-no-fmt` gate passed on cleanup commit `95386e2e`, and GitForge `check --full` passed formatting, full-workspace Clippy and tests at `481b5d20`. These results do not close the larger product, architecture, accessibility, coverage or release criteria.
+
+The standalone app source at `c485bc80` passes strict all-target Clippy and 648 library tests (one isolated timing benchmark ignored), 12 CLI, 5 hygiene and 10 MCP tests. Fresh stable coverage is 67.76% lines and 72.39% functions. Nightly branch instrumentation reports 68.46% lines, 72.27% functions and 45.74% branches. The UI coverage distribution is uneven: canvas rendering, API routes, color management, extension/notebook UI and properties are materially under-covered. Exact commands, denominators and priority modules are recorded in the [coverage receipt](../audits/COVERAGE-BASELINE-2026-12-20.md) and [QP-3](../tasks/REPOSITORY-QUALITY-TASKS.md#qp-3--test-and-coverage-program-p0).
+
+The branch inventory currently has 47 GitForge refs, 16 GitHub refs, eight open PRs and nine local worktrees. No non-protected GitForge ref is contained in GitForge `main`, and no ref exactly matches a merged PR head; cleanup cannot safely delete the remaining refs until their unique work is reviewed or preserved elsewhere. The managed Aegis receipt and 99% coverage remain blocked/open. Native and WASM cursor screenshots verify the narrow selection/transform request; the full design baseline, all 99 visual feature receipts, platform/theme/mobile states, canonical session/command migration and document workflow are not complete. This remains a progress checkpoint, not a release candidate.
+
 ## Historical verification snapshot — checkpoint `52840ee`
 
 Verification host: Debian 13, `x86_64-unknown-linux-gnu`; rustc 1.99.1 (LLVM 23.1.1), Cargo 1.99.1, cargo-llvm-cov 0.9.1, and Aegis 0.6.3. Installed Rust targets include x86_64 Linux, wasm32 unknown-unknown, and Windows GNU/MSVC. Installed targets are inventory only; they are not evidence that those targets passed.

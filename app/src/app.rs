@@ -900,7 +900,9 @@ pub struct FireCraft {
     pub update_status: String,
     pub update_latest_version: Option<String>,
     pub update_release_url: Option<String>,
+    #[cfg(not(target_arch = "wasm32"))]
     pub update_download_url: Option<String>,
+    #[cfg(not(target_arch = "wasm32"))]
     pub update_download_progress: Option<f32>,
     pub find_query: String,
     pub replace_query: String,
@@ -1229,7 +1231,9 @@ impl FireCraft {
             update_release_url: Some(
                 "https://github.com/aliasfoxkde/FireCraft/releases/latest".to_string(),
             ),
+            #[cfg(not(target_arch = "wasm32"))]
             update_download_url: None,
+            #[cfg(not(target_arch = "wasm32"))]
             update_download_progress: None,
             find_query: String::new(),
             replace_query: String::new(),

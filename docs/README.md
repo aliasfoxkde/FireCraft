@@ -3,6 +3,8 @@
 ## Active Core
 - [AGENTS.md](../AGENTS.md) — Operating manual, two-tree layout, commands, clean-room & lint rules.
 - [TASKS.md](TASKS.md) — Repository-wide task index, atomic waves and open GitHub issues; scoped programs link their own ledgers.
+- [Coverage baseline receipt — 2026-12-20](audits/COVERAGE-BASELINE-2026-12-20.md) — Separate standalone-app stable/nightly line and branch denominators, high-risk module gaps and follow-up.
+- [Documentation inventory](audits/DOCUMENTATION-INVENTORY.md) and [generated register](inventory/DOCUMENT-REGISTER.csv) — tracked-document roles, source history, inbound links, and recorded gaps in ownership/review metadata.
 - [AUDIT-AND-ATOMIC-TASKS.md](AUDIT-AND-ATOMIC-TASKS.md) — Source-backed CS6 audit & atomic task specs (`AT-01`..`AT-10`).
 - [audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md](audits/REPO-STATE-AND-EXECUTION-AUDIT-2026-12-18.md) — Current release, PR/branch, evidence and execution audit.
 - [audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md](audits/GITFORGE-BRANCH-REF-CLEANUP-2026-12-18.md) — Exact-commit receipts for safely removed GitForge refs and preserved unmerged work.

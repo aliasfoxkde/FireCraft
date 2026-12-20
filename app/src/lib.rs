@@ -930,6 +930,9 @@ pub fn run_wasm() {
             .await;
         WEB_RUNNER.with(|slot| slot.replace(Some(runner)));
         if let Err(error) = start_result {
+            if let Some(root) = document.document_element() {
+                let _ = root.set_attribute("data-firecraft-state", "error");
+            }
             web_sys::console::error_1(&error);
             if let Some(message) = document.get_element_by_id("firecraft-startup-error") {
                 let detail = error.as_string().unwrap_or_else(|| {
@@ -942,6 +945,8 @@ pub fn run_wasm() {
                     message.set_hidden(false);
                 }
             }
+        } else if let Some(root) = document.document_element() {
+            let _ = root.set_attribute("data-firecraft-state", "ready");
         }
     });
 }
