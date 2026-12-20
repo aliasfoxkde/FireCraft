@@ -57,3 +57,22 @@ Before selecting marketplace scope, interview a small cross-section of current F
 ### Interpretation and limits
 
 The 2025–2026 posts reinforce two separate lines of investigation: (1) continuity/access issues for a discontinued application and (2) reported speed, clipboard, batch and lightweight editing workflows. The public sample is self-selected and small; it cannot establish market size, relative feature demand, or extension priority. Keep the existing interview requirement in the marketplace plan and gather current FireCraft workflow evidence before choosing a pilot. No extension ranking or implementation authorization follows from this recheck.
+
+### Request-history cluster audit (2026-12-20)
+
+The current request index includes ideas attributed to user requests or inspiration such as Custom Nudge, Export Selection, Grids, Linked Images, Select Next Element, Copy Merged, Dynamic Symbols, Generate Web Assets, Paste In Place, Resize Selected Objects, Select Points, Smart Resize, Script Runner, Fireworks Console, and document/page commands ([request index](https://www.johndunning.com/fireworks/requests/)). The linked catalog describes several of these concrete workflows ([extension catalog](https://www.johndunning.com/fireworks/)). Grouping them by user task gives this review map:
+
+| Workflow cluster | Historical examples | FireCraft implication | Current evidence status |
+|---|---|---|---|
+| Batch transforms and layout | Custom Nudge, Resize Selected Objects, Smart Resize, Spacer, Insert Copies Between Selection | Keep direct multi-object manipulation in core; consider batch presets or advanced layout tools as optional commands. | Multi-object resize is implemented; full per-type/platform audit remains open. No current user ranking for additional layout commands. |
+| Selection and navigation | Select Next Element, Select Points, Solo Selection, QuickFire command search | Improve discoverability and keyboard access without permanently widening canvas chrome. | Pointer/Subselection and layer feedback remain under cross-platform evidence review. Command search demand is historical only. |
+| Export and delivery | Export Selection, Generate Web Assets, page/state export, Favicon, CSS sprite export | Batch export is a plausible optional workflow, with explicit output and loss reporting. | Export features have separate evidence tasks; extension suitability and current demand are unverified. |
+| Reuse and document automation | Linked Images, Dynamic Symbols, Text Variables, Document Templates, Page Commands | Prefer explicit document links, reusable assets and deterministic operations with undo and recovery. | Requires mapping to the canonical document/operation API before extension extraction. |
+| Scripting and inspection | Fireworks Console, Script Runner, JSML Library | Advanced scripting has precedent, but raises significant capability and data-access risks. | Terminal/Notebook depend on the public operation contract, dispatch enforcement, permissions and failure isolation. |
+| Format interoperability | SVG import/export and the 2021 request for WebP/SVG support | Prioritize robust import/export with clear unsupported-feature and flattening disclosures. | SVG is an interchange candidate; editable Fireworks clipboard fidelity still needs real application tests. |
+
+The 2021 Adobe Community WebP/SVG post is one request, with 1,616 reported views at the crawl snapshot and a small number of replies; views are not votes and the thread is closed ([thread](https://community.adobe.com/questions-635/support-the-webp-svg-and-other-new-vectorel-extensions-686302)). The extension catalog is workflow evidence but is largely dated 2003–2013. Its downloads have not been assessed for current safety, licensing or maintenance. This map preserves candidate work without claiming demand or recommending adoption of legacy code.
+
+### Decision update
+
+Historical extensions support a useful distinction: direct manipulation fixes (multi-select transforms, point selection, layer navigation and geometry correctness) belong in the editor core; optional commands better fit batch export, workflow automation, scripting and integrations. Keep these as separate implementation tracks. Marketplace admission still depends on the SDK and capability enforcement in [the phased plan](../planning/EXTENSION_MARKETPLACE_PLAN.md), and pilot selection still requires current-user workflow evidence.
