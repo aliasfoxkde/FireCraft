@@ -160,3 +160,21 @@ PR #317's exact branch still exists on GitHub; it is absent from GitForge. Its e
 PR #316 head `7c15384df835db616d3d396976acda7a2b4afae7` is open on both remotes; GitForge run `cf7288ad-f88d-4f7f-96b4-a10436ce4a03` is running. At 21:49 UTC GitHub coverage, formatting, WASM, change classification, and CodeRabbit had passed. GitHub's cross-platform Windows/macOS jobs, backup root gate, and CodeQL were still running. Reconcile only after all required exact-head jobs reach terminal status.
 
 The GitHub and GitForge defaults remain at different commits (`3c31c965` and `dd8d5ca3`). This snapshot does not authorize force-pushing or changing default-branch settings. The six GitForge heads are accounted for above; `docs/cm-01-parity-matrix-update` on GitHub has no open PR and remains a separate pushed work item, so it is retained until that task is explicitly reconciled.
+
+## Addendum — protected release refs and PR #319 merge (22:40 UTC)
+
+PR #319 merged on GitHub as `a0d3fd62cb09309bcf7635c41d7d99b0ef84636f`. Its exact head `d50960a71a26f76612833184f17f8d2b1fd7945e` is preserved by annotated tag `archive/pr-319-d50960a` on GitForge and GitHub. GitForge exact-head run `6004f276-55ed-4ac9-a8c3-027c8ed6ea80` was still active at this check; retain the GitForge branch/worktree until terminal.
+
+The five old GitHub release/review branch tips were each preserved before cleanup consideration. Their recovery tags are on both remotes:
+
+| Protected branch | Exact tip | Recovery tag |
+|---|---|---|
+| `release/0.3.0` | `5490319ea12b6a0c5b9dae8674683f2881291b53` | `archive/release-0.3.0-5490319` |
+| `release/review-preview-brand` | `4cedc8dcfe79e1626448f7098bb90da88a026914` | `archive/release-review-preview-brand-4cedc8c` |
+| `release/v0.2.5` | `01811d31abd62bbf589a5c9ecf81c75810666297` | `archive/release-v0.2.5-01811d3` |
+| `release/v0.3.17` | `a5867a5334df36636f42dec31964198b67d6585a` | `archive/release-v0.3.17-a5867a5` |
+| `release/v0.3.18` | `3329afc2096efb1cc7cae4868680341ae02a7081` | `archive/release-v0.3.18-3329afc` |
+
+The `review-preview-brand` branch has no current GitHub deployment and its PR #207 is closed. Deletion is still blocked by the active repository `Safeguards` ruleset, whose `deletion` rule applies to every `refs/heads/release/*` branch. Do not weaken this repository-wide protection to remove stale release refs. The exact tips remain recoverable through the archive tags; the branch refs are retained until an authorized, branch-scoped protection policy allows cleanup.
+
+At this check GitHub has nine branch heads: `main` (`a0d3fd62`), open PR branches #316 and #318, five protected release/review refs above, and `fix/native-fireworks-interop` (retained as unresolved INT-01 work; no open PR). GitForge has eight: `main` plus exact PR branches #313–#319. GitForge runs for merged PRs #313–#315, #317 and #319, and open PRs #316 and #318, remain active. Keep each GitForge branch and worktree until its exact-head run is terminal; archive and verify before deleting a merged branch. No branch-protection change or force-push was made.
