@@ -340,7 +340,7 @@ mod tests {
                                 node.label() == Some("Object name")
                                     || node.value() == Some("Object name")
                             })
-                            .map(|(id, _)| id.accesskit_id())
+                            .map(|(id, _)| *id)
                     });
             let name_input_is_labelled = output
                 .platform_output

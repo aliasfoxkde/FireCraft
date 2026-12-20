@@ -31,7 +31,7 @@ pub fn show(ui: &mut Ui, app: &mut FireCraft) {
         style.interaction.tooltip_delay = if app.show_tooltips { 0.5 } else { 1e9 };
     });
     app.frames = app.frames.saturating_add(1);
-    let component_catalog_mode_id = egui::Id::new("firecraft_component_catalog_mode");
+    let component_catalog_mode_id = egui::Id::unique("firecraft_component_catalog_mode");
     ctx.data_mut(|data| {
         data.insert_temp(component_catalog_mode_id, app.component_catalog_mode);
     });

@@ -1003,7 +1003,7 @@ fn install_browser_image_paste(ctx: eframe::egui::Context) {
                 return;
             };
             event.prevent_default();
-            let catalog_mode_id = eframe::egui::Id::new("firecraft_component_catalog_mode");
+            let catalog_mode_id = eframe::egui::Id::unique("firecraft_component_catalog_mode");
             if ctx.data(|data| data.get_temp::<bool>(catalog_mode_id).unwrap_or(false)) {
                 return;
             }
