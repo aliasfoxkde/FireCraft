@@ -757,17 +757,11 @@ pub fn execute_command_line(app: &mut FireCraft, raw_line: &str) -> Result<Strin
                 app.status = "API access disabled".to_string();
                 Ok("API access disabled".to_string())
             }
-            "token" => {
-                let seed = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos() as u64)
-                    .unwrap_or(0);
-                app.api_config.regenerate_token(seed);
-                Ok(format!(
-                    "API token regenerated: {}",
-                    app.api_config.bearer_token
-                ))
-            }
+            "token" => app
+                .api_config
+                .regenerate_token()
+                .map(|()| format!("API token regenerated: {}", app.api_config.bearer_token))
+                .map_err(|err| format!("Secure API token generation failed: {err}")),
             "port" => {
                 let p: u16 = args
                     .get(1)

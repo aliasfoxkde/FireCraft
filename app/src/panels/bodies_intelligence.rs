@@ -185,20 +185,15 @@ pub fn intelligence_panel(ui: &mut Ui, app: &mut FireCraft) {
                     app.status = "Applied API port and token".to_string();
                 }
                 if ui.small_button("Regen").clicked() {
-                    let frames = app.frames as u64;
-                    // Real entropy, not the frame counter: the token must not be
-                    // guessable from observable state.
-                    #[cfg(target_arch = "wasm32")]
-                    let seed = (js_sys::Date::now() as u64) ^ frames.rotate_left(17);
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let seed = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.as_nanos() as u64)
-                        .unwrap_or(0)
-                        ^ frames.rotate_left(17);
-                    app.api_config.regenerate_token(seed);
-                    token_draft = app.api_config.bearer_token.clone();
-                    app.status = "Generated new API Bearer token".to_string();
+                    match app.api_config.regenerate_token() {
+                        Ok(()) => {
+                            token_draft = app.api_config.bearer_token.clone();
+                            app.status = "Generated new API Bearer token".to_string();
+                        }
+                        Err(err) => {
+                            app.status = format!("Secure API token generation failed: {err}");
+                        }
+                    }
                 }
                 if ui.small_button("Revoke").clicked() {
                     app.api_config.revoke();

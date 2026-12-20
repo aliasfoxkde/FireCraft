@@ -18,30 +18,31 @@ pub struct ApiAccessConfig {
 
 impl Default for ApiAccessConfig {
     fn default() -> Self {
+        let (bearer_token, revoked) = match default_bearer_token() {
+            Ok(token) => (token, false),
+            Err(_) => (String::new(), true),
+        };
         Self {
             enabled: false,
             port: 17420,
-            bearer_token: default_bearer_token(),
-            revoked: false,
+            bearer_token,
+            revoked,
         }
     }
 }
 
-/// A per-process token. The API server only runs natively; wasm has no clock and
-/// never starts it, so it gets an empty token that can never authorize.
-fn default_bearer_token() -> String {
-    #[cfg(target_arch = "wasm32")]
-    {
-        String::new()
+/// Creates a per-process token using the operating system's secure random source.
+fn default_bearer_token() -> Result<String, getrandom::Error> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes)?;
+    let mut token = String::with_capacity(71);
+    token.push_str("fc_tok_");
+    for byte in bytes {
+        use std::fmt::Write as _;
+        // Writing into a String cannot fail.
+        let _ = write!(token, "{byte:02x}");
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        format!("fc_tok_{nanos:032x}")
-    }
+    Ok(token)
 }
 
 impl ApiAccessConfig {
@@ -82,9 +83,10 @@ impl ApiAccessConfig {
         self.revoked = true;
     }
 
-    pub fn regenerate_token(&mut self, seed: u64) {
-        self.bearer_token = format!("fc_tok_{:016x}", seed ^ 0x9e37_79b9_7f4a_7c15);
+    pub fn regenerate_token(&mut self) -> Result<(), getrandom::Error> {
+        self.bearer_token = default_bearer_token()?;
         self.revoked = false;
+        Ok(())
     }
 }
 
@@ -230,6 +232,9 @@ impl ApiServerHandle {
             atomic::{AtomicBool, Ordering},
         };
 
+        if config.bearer_token.trim().is_empty() {
+            return Err("API server requires a non-empty credential".to_string());
+        }
         let addr = format!("127.0.0.1:{}", config.port);
         let listener = TcpListener::bind(&addr).map_err(|e| format!("API bind {addr}: {e}"))?;
         let _ = listener.set_nonblocking(true);
@@ -305,6 +310,13 @@ mod tests {
             !cfg.enabled,
             "API server must be disabled by default (INT-10)"
         );
+        assert!(cfg.bearer_token.starts_with("fc_tok_"));
+        assert_eq!(cfg.bearer_token.len(), 71);
+        assert!(
+            cfg.bearer_token[7..]
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit())
+        );
         let unauth = handle_http_request(&cfg, "GET", "/api/v1/health", None, "");
         assert_eq!(unauth.status, 401);
 
@@ -317,12 +329,24 @@ mod tests {
         let revoked = handle_http_request(&cfg, "GET", "/api/v1/health", Some(&tok), "");
         assert_eq!(revoked.status, 401);
 
-        cfg.regenerate_token(42);
+        cfg.regenerate_token().expect("secure token generation");
+        assert_ne!(cfg.bearer_token, tok.trim_start_matches("Bearer "));
         let new_tok = format!("Bearer {}", cfg.bearer_token);
         assert_eq!(
             handle_http_request(&cfg, "GET", "/api/v1/health", Some(&new_tok), "").status,
             200
         );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn server_refuses_to_start_without_a_token() {
+        let config = ApiAccessConfig {
+            enabled: true,
+            bearer_token: String::new(),
+            ..Default::default()
+        };
+        assert!(ApiServerHandle::start(config).is_err());
     }
 
     #[test]
