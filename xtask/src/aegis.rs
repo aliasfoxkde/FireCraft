@@ -211,7 +211,9 @@ const CLASS_NOTES: &[(&str, &str)] = &[
          integration test (web/test.spec.ts), and the taste session's \
          fixed loopback health probes, allowed same-origin hosts, printed \
          preview URL, loopback-only bind, and local WebGL screenshot server \
-         that serves FireCraft to its own Firefox review browser. No \
+         that serves FireCraft to its own Firefox review browser. The local \
+         API's fixed Host/Origin allowlist and its policy tests also name \
+         local-only authorities; they reject arbitrary destinations. No \
          destination is supplied by a user and no request is proxied to \
          another host. The repository quality ledger also records the \
          local-only manager allowlist failure and these already-reviewed \

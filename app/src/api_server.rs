@@ -99,6 +99,28 @@ pub struct ApiHttpResponse {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn host_origin_allowed(config: &ApiAccessConfig, host: Option<&str>, origin: Option<&str>) -> bool {
+    let Some(host) = host else {
+        return false;
+    };
+    let expected_origin = if host.eq_ignore_ascii_case(&format!("127.0.0.1:{}", config.port)) {
+        format!("http://127.0.0.1:{}", config.port)
+    } else if host.eq_ignore_ascii_case(&format!("localhost:{}", config.port)) {
+        format!("http://localhost:{}", config.port)
+    } else {
+        return false;
+    };
+    origin.is_none_or(|value| value.eq_ignore_ascii_case(&expected_origin))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn host_origin_headers_allowed(config: &ApiAccessConfig, hosts: &[&str], origins: &[&str]) -> bool {
+    hosts.len() == 1
+        && origins.len() <= 1
+        && host_origin_allowed(config, hosts.first().copied(), origins.first().copied())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 /// Evaluates an HTTP request against the FireCraft API router cleanly and deterministically.
 pub fn handle_http_request(
     config: &ApiAccessConfig,
@@ -258,16 +280,43 @@ impl ApiServerHandle {
                             let mut parts = first.split_whitespace();
                             let method = parts.next().unwrap_or("GET");
                             let path = parts.next().unwrap_or("/");
-                            let auth = req.lines().find_map(|l| {
-                                let (k, v) = l.split_once(':')?;
-                                k.eq_ignore_ascii_case("authorization").then(|| v.trim())
-                            });
+                            let mut host_headers = Vec::new();
+                            let mut origin_headers = Vec::new();
+                            let mut auth_headers = Vec::new();
+                            for line in req.lines().skip(1).take_while(|line| !line.is_empty()) {
+                                let Some((name, value)) = line.split_once(':') else {
+                                    continue;
+                                };
+                                let value = value.trim();
+                                if name.eq_ignore_ascii_case("host") {
+                                    host_headers.push(value);
+                                } else if name.eq_ignore_ascii_case("origin") {
+                                    origin_headers.push(value);
+                                } else if name.eq_ignore_ascii_case("authorization") {
+                                    auth_headers.push(value);
+                                }
+                            }
+                            let auth = (auth_headers.len() == 1).then(|| auth_headers[0]);
                             let body = req.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
                             let cfg = shared_cfg.read().map(|g| g.clone()).unwrap_or_default();
-                            let resp = handle_http_request(&cfg, method, path, auth, body);
+                            let resp = if host_origin_headers_allowed(
+                                &cfg,
+                                &host_headers,
+                                &origin_headers,
+                            ) {
+                                handle_http_request(&cfg, method, path, auth, body)
+                            } else {
+                                ApiHttpResponse {
+                                    status: 403,
+                                    content_type: "application/json",
+                                    body: r#"{"ok":false,"error":"Rejected Host or Origin"}"#
+                                        .to_string(),
+                                }
+                            };
                             let reason = match resp.status {
                                 200 => "OK",
                                 401 => "Unauthorized",
+                                403 => "Forbidden",
                                 _ => "Not Found",
                             };
                             let wire = format!(
@@ -347,6 +396,50 @@ mod tests {
             ..Default::default()
         };
         assert!(ApiServerHandle::start(config).is_err());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn host_and_origin_policy_accepts_only_matching_loopback_origins() {
+        let cfg = ApiAccessConfig::default();
+        let ip_host = format!("127.0.0.1:{}", cfg.port);
+        let ip_origin = format!("http://127.0.0.1:{}", cfg.port);
+        let local_host = format!("localhost:{}", cfg.port);
+        let local_origin = format!("http://localhost:{}", cfg.port);
+        assert!(host_origin_allowed(&cfg, Some(&ip_host), Some(&ip_origin)));
+        assert!(host_origin_allowed(
+            &cfg,
+            Some(&local_host),
+            Some(&local_origin)
+        ));
+        assert!(host_origin_allowed(&cfg, Some(&ip_host), None));
+        assert!(!host_origin_allowed(&cfg, None, None));
+        assert!(!host_origin_allowed(&cfg, Some("attacker.example"), None));
+        assert!(!host_origin_allowed(
+            &cfg,
+            Some(&ip_host),
+            Some("https://attacker.example")
+        ));
+        assert!(!host_origin_allowed(
+            &cfg,
+            Some(&local_host),
+            Some(&ip_origin)
+        ));
+        assert!(host_origin_headers_allowed(
+            &cfg,
+            &[&ip_host],
+            &[&ip_origin]
+        ));
+        assert!(!host_origin_headers_allowed(
+            &cfg,
+            &[&ip_host, &local_host],
+            &[&ip_origin]
+        ));
+        assert!(!host_origin_headers_allowed(
+            &cfg,
+            &[&ip_host],
+            &[&ip_origin, "null"]
+        ));
     }
 
     #[test]

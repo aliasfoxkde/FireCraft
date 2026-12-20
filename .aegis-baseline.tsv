@@ -383,7 +383,9 @@ ssrf	./xtask/src/aegis.rs	02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5a
 # of the WebOS host integration test (web/test.spec.ts), and the taste
 # session's fixed loopback health probes, allowed same-origin hosts,
 # printed preview URL, loopback-only bind, and local WebGL screenshot
-# server that serves FireCraft to its own Firefox review browser. No
+# server that serves FireCraft to its own Firefox review browser. The
+# local API's fixed Host/Origin allowlist and its policy tests also name
+# local-only authorities; they reject arbitrary destinations. No
 # destination is supplied by a user and no request is proxied to another
 # host. The repository quality ledger also records the local-only
 # manager allowlist failure and these already-reviewed scan locations;
@@ -396,7 +398,8 @@ ssrf-localhost	./Dockerfile.web	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7
 ssrf-localhost	./app/src/ai_models.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./app/src/ai_models.rs	19e36255972107d42b8cecb77ef5622e842e8a50778a6ed8dd1ce94732daca9e	2
 ssrf-localhost	./app/src/ai_models.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	11
-ssrf-localhost	./app/src/api_server.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	3
+ssrf-localhost	./app/src/api_server.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	7
+ssrf-localhost	./app/src/api_server.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	4
 ssrf-localhost	./app/src/dialogs/ai.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	12ca17b49af2289436f303e0166030a21e525d266e209267433801a8fd4071a0	2
 ssrf-localhost	./app/src/dialogs/mcp_cli.rs	49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d9763	2
