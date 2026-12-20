@@ -530,7 +530,7 @@ impl FireCraft {
     }
 
     fn copy_selected_with_result(&mut self) -> bool {
-        let copied = if let Some(sel) = &self.bitmap_selection {
+        let copied: Vec<Obj> = if let Some(sel) = &self.bitmap_selection {
             self.extract_bitmap_selection_obj(sel).into_iter().collect()
         } else {
             let mut indices = self.selected_set.clone();
@@ -541,16 +541,23 @@ impl FireCraft {
             }
             indices.sort_unstable();
             indices.dedup();
-            let layer = self.selected_layer;
-            let mut list = Vec::new();
-            if let Some(l) = self.doc().page().layers.get(layer) {
-                for &idx in &indices {
-                    if let Some(obj) = l.objects.get(idx) {
-                        list.push(obj.clone());
-                    }
-                }
-            }
-            list
+            let mut locations = indices
+                .into_iter()
+                .map(|index| (self.selected_layer, index))
+                .collect::<Vec<_>>();
+            locations.extend(self.selected_extra_layers.iter().copied());
+            locations.sort_unstable();
+            locations.dedup();
+            let page = self.doc().page();
+            locations
+                .into_iter()
+                .filter_map(|(layer, index)| {
+                    page.layers
+                        .get(layer)
+                        .and_then(|item| item.objects.get(index))
+                        .cloned()
+                })
+                .collect()
         };
         if copied.is_empty() {
             self.status = "Select one or more objects first to Copy (Ctrl+C)".to_string();

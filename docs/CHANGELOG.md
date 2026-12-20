@@ -1711,6 +1711,8 @@ Current version: **0.4.5**.
 
 ### Documentation
 
+- record current marketing design scan (f9a42745)
+- record Adam7 exact-source verification (a0fd3f9b)
 - reconcile PR 310 merge and cleanup (#311) (24587cf9)
 - reconcile PR 309 merge and cleanup (#310) (30c86f66)
 - reconcile PR 308 merge and cleanup (#309) (fe431735)
