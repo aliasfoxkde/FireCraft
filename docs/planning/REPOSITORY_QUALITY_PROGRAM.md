@@ -24,7 +24,15 @@ The initial branch checkpoint is `c700293` (`feat(ui): establish FireCraft desig
 
 This is an initial evidence snapshot, not a repository-wide pass/fail score. Work items and receipts live in the [quality task ledger](../tasks/REPOSITORY-QUALITY-TASKS.md).
 
-## Current checkpoint — 2026-12-20
+## Current checkpoint — 2026-12-20 (GitHub `main` `b7dd06f7`)
+
+This checkpoint supersedes the earlier PR #288 snapshot below. PR #290, #291, #293 and #294 are merged; PR #292 is the only product integration candidate, and PR #295 carries this documentation/task refresh. At the latest check, PR #292 had 10 passing, zero failing and one pending check; PR #295 had five pending checks. PR #292 still needs native-file correctness review and has no real Adobe Fireworks round-trip evidence. Current remote/worktree counts and preservation decisions are in the [2026-12-20 branch inventory](../audits/BRANCH-INVENTORY-2026-12-20.md).
+
+The design detector returned no findings for `site/index.html` or `site/` on this exact source checkout. The earlier pasted hook findings therefore remain a historical, unreproduced report; no ignore values were added. The current design plan still requires the complete shared-component, theme, accessibility and platform audit.
+
+The docs-only GitForge `check --changed` run on quality branch `839158ec` passed formatting but refused full-workspace Clippy/tests with exit 75 because those need the managed host queue. It is not a green full check. This branch’s docs tests (3), Markdown link check (504 files), whitespace check and Aegis scans of the changed docs pass with zero findings. A second local `check` attempt is needed if the exact final commit can route through an approved queue; otherwise retain the failure and exact-host CI evidence.
+
+## Historical checkpoint — PR #288, 2026-12-20
 
 PR #288 is pushed to GitForge and GitHub at `91f63972`. Exact-head GitHub checks finished with 13 passed, zero failed and three skipped: root CI/WASM `50558776383`, Windows/macOS `50558776456`, CodeQL `50558776426`, coverage `50558776377`, Docker `50558776508`, and marketing validation `50558776468`. The local root `xtask ci-no-fmt` gate passed on cleanup commit `95386e2e`, and GitForge `check --full` passed formatting, full-workspace Clippy and tests at `481b5d20`. These results do not close the larger product, architecture, accessibility, coverage or release criteria.
 
