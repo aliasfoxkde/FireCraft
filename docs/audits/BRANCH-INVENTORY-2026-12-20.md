@@ -131,3 +131,8 @@ PR #311 merged as squash commit `24587cf9299f2d524e6245387cf0e070ddb62b76`. Its 
 At this capture, GitHub has six heads (main at `24587cf9` plus five protected release/review refs), GitForge has one head (`main` at `dd8d5ca3`), and the default branches differ by 63 GitForge-only and 93 GitHub-only commits. PR #311's five post-merge workflows were still active or queued; recheck their exact SHA before updating this receipt again. No force-push was attempted.
 
 The new documentation reconciliation worktree is `/nas/Temp/worktrees/firecraft-pr311-postmerge-ci` on `docs/reconcile-pr311-ci-2026-12-20`, created from the merged GitHub `main`. It is an active docs-only task worktree and must be removed only after its own PR is merged and its exact head archived.
+
+
+## Addendum — PR #313 merge and preservation
+
+PR #313 merged on GitHub as squash commit `9334d31edf1841ff53c0e29597775733ba1a520c`. The exact branch head `a08a30418a46b964185b95cc4b98e8d760e0fb49` is preserved by the annotated tag `archive/pr-313-a08a304` on both remotes; `git rev-parse archive/pr-313-a08a304^{}` returns that exact head. GitHub's 11 applicable PR checks passed with 0 failures and one docs-only check skipped. The GitForge exact-head run `473e600b-3614-4d0f-91c3-4ee731628e8a` still reported running after merge, so the GitForge feature branch and local worktree are intentionally retained until that run reaches a terminal state. At the latest ref count, GitHub had six branch heads and GitForge had two (`main` and the active PR branch). Local `main` was fast-forwarded to `9334d31e`; no default branch was force-pushed.

@@ -106,3 +106,8 @@ The same full gate passed again on the source tree committed as `979921abb048fbf
 - [ ] QP-10.2 Run GitForge full and GitHub required checks on the exact protected release commit; preserve receipts.
 - [ ] QP-10.3 Create a GitHub release and deploy only from the protected verified tag when release criteria apply; smoke-test both published web targets and native packages.
 - [ ] QP-10.4 Close with current task statuses, evidence links, known limitations and the next prioritized tasks; push the final conventional commit to GitForge then `origin`.
+
+
+### PR #313 exact-head and merge reconciliation — 2026-12-20
+
+PR #313 merged as squash commit `9334d31edf1841ff53c0e29597775733ba1a520c`. Its exact head `a08a30418a46b964185b95cc4b98e8d760e0fb49` is preserved by the annotated tag `archive/pr-313-a08a304` on GitForge and GitHub. GitHub's exact-head backup CI completed successfully: 11 checks passed, 0 failed, and one docs-only check was skipped. The full local `xtask ci` receipt remains tied to source commit `979921abb048fbf08a53d42730be46ba2a130cf1`; it is not relabeled as a run on the squash SHA. GitForge exact-head run `473e600b-3614-4d0f-91c3-4ee731628e8a` remained active at the latest check, so its remote branch/worktree cleanup is deferred until terminal. The 99% coverage target and cross-system release certification remain open.
