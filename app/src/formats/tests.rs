@@ -1629,3 +1629,346 @@ fn a_newer_document_schema_is_refused_not_flattened() {
         "the error names the cause: {error}"
     );
 }
+
+fn abgr(r: u8, g: u8, b: u8, a: u8) -> i64 {
+    (i64::from(a) << 24) | (i64::from(b) << 16) | (i64::from(g) << 8) | i64::from(r)
+}
+
+/// A core document with one vector layer holding `object`.
+fn core_with_object(object: ::doc::ObjectData) -> ::doc::Document {
+    let mut core = ::doc::Document::default();
+    core.info.canvas.width = 160.0;
+    core.info.canvas.height = 120.0;
+    core.info.canvas.resolution = 72.0;
+    let id = core.registry.insert(object);
+    let layer = ::doc::model::Layer {
+        name: "Vector Layer".to_string(),
+        cells: vec![::doc::model::Cell {
+            locked: false,
+            visible: true,
+            elements: vec![id],
+        }],
+        ..::doc::model::Layer::default()
+    };
+    core.pages.push(::doc::model::Page {
+        info: ::doc::model::PageInfo {
+            version: None,
+            revision: None,
+            frame_count: 1,
+            frame_count_duplicate: 1,
+            request_id: 0,
+            canvas: core.info.canvas.clone(),
+            onion_before: 0,
+            onion_after: 0,
+            frame_durations: vec![10],
+        },
+        name: Some("Home".to_string()),
+        is_master: false,
+        is_linked: false,
+        page_id: None,
+        last_export_dir: None,
+        last_export_file: None,
+        layers: ::doc::model::LayerList {
+            layers: vec![layer],
+        },
+        grid: None,
+        guides: ::doc::model::Guides::default(),
+        export: None,
+    });
+    core
+}
+
+fn app_path_object(doc: &Document) -> &Obj {
+    doc.page()
+        .layers
+        .iter()
+        .flat_map(|layer| &layer.objects)
+        .find(|obj| matches!(obj.kind, Shape::Path { .. }))
+        .expect("a path object")
+}
+
+fn core_path_object(core: &::doc::Document) -> &::doc::model::PathObject {
+    for page in &core.pages {
+        for layer in &page.layers.layers {
+            for cell in &layer.cells {
+                for id in &cell.elements {
+                    if let Some(::doc::registry::ObjectData::Path(path)) = core.registry.get(*id) {
+                        return path;
+                    }
+                }
+            }
+        }
+    }
+    panic!("a native path object");
+}
+
+fn concatenated_mkts(bytes: &[u8]) -> Vec<u8> {
+    ::fwpng::chunk::parse_chunks(bytes)
+        .expect("valid png")
+        .iter()
+        .filter(|chunk| &chunk.ctype == b"mkTS")
+        .flat_map(|chunk| chunk.data.clone())
+        .collect()
+}
+
+#[test]
+fn native_gradient_import_keeps_full_rgb_alpha_vertices_and_handles() {
+    let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
+        closed: true,
+        point_count: 4,
+        points: vec![(10.0, 10.0), (90.0, 10.0), (90.0, 50.0), (10.0, 50.0)]
+            .into_iter()
+            .map(|(x, y)| ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(x, y),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            })
+            .collect(),
+    }]);
+    path.fill_start = Some(::geom::Point::new(10.0, 10.0));
+    path.fill_end = Some(::geom::Point::new(90.0, 50.0));
+    path.paint = Some(::doc::model::PaintStyle {
+        stroke_raw: 0,
+        fill_raw: abgr(200, 30, 30, 255),
+        fill: Some(::doc::model::Fill {
+            shape: ::doc::model::FillShape::Linear,
+            shape_extended: true,
+            texture_blend: 0,
+            feather: 0,
+            stamping: None,
+            hard_edge: false,
+            gradient: Some(::doc::model::Gradient {
+                vertices: vec![
+                    ::doc::model::GradientStop {
+                        position: 0.0,
+                        color_raw: abgr(1, 2, 3, 255),
+                    },
+                    ::doc::model::GradientStop {
+                        position: 1.0,
+                        color_raw: abgr(4, 5, 6, 255),
+                    },
+                ],
+                rgb: vec![
+                    ::doc::model::GradientStop {
+                        position: 0.0,
+                        color_raw: abgr(255, 0, 0, 255),
+                    },
+                    ::doc::model::GradientStop {
+                        position: 0.5,
+                        color_raw: abgr(0, 255, 0, 255),
+                    },
+                    ::doc::model::GradientStop {
+                        position: 1.0,
+                        color_raw: abgr(0, 0, 255, 255),
+                    },
+                ],
+                alpha: vec![
+                    ::doc::model::GradientStop {
+                        position: 0.0,
+                        color_raw: abgr(0, 0, 0, 255),
+                    },
+                    ::doc::model::GradientStop {
+                        position: 1.0,
+                        color_raw: abgr(0, 0, 0, 0),
+                    },
+                ],
+            }),
+            dither: None,
+            pattern: None,
+        }),
+    });
+
+    let core = core_with_object(::doc::ObjectData::Path(path));
+    let native = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
+        .expect("native file");
+    let opened = open_bytes(Path::new("native.fw.png"), &native).expect("open native");
+    let gradient = app_path_object(&opened).gradient.expect("gradient");
+
+    assert_eq!(gradient.kind, crate::doc::GradientKind::Linear);
+    assert_eq!(gradient.stop_count, 3, "all RGB stops, not the first six");
+    assert_eq!(gradient.stops[1].color, Color32::from_rgb(0, 255, 0));
+    assert_eq!(gradient.opacity_stop_count, 2, "alpha is its own ramp");
+    assert!((gradient.opacity_stops[1].opacity - 0.0).abs() < 1.0e-3);
+    assert_eq!(gradient.vertex_count, 2, "legacy vertices survive");
+    assert!((gradient.start_pos - Vec2::new(0.0, 0.0)).length() < 1.0e-3);
+    assert!((gradient.end_pos - Vec2::new(1.0, 1.0)).length() < 1.0e-3);
+}
+
+#[test]
+fn app_gradient_export_keeps_multi_stops_independent_alpha_and_handles() {
+    let mut doc = Document::new(120.0, 80.0);
+    let mut gradient = crate::doc::GradientFill::with_stops(
+        crate::doc::GradientKind::Linear,
+        &[
+            (0.0, Color32::from_rgb(255, 0, 0)),
+            (0.5, Color32::from_rgb(0, 255, 0)),
+            (1.0, Color32::from_rgb(0, 0, 255)),
+        ],
+    );
+    gradient = gradient.with_opacity_stops(&[(0.0, 1.0), (1.0, 0.0)]);
+    gradient.start_pos = Vec2::new(0.0, 0.0);
+    gradient.end_pos = Vec2::new(1.0, 1.0);
+    let mut obj = Obj::new(
+        Shape::Rect {
+            min: Vec2::new(10.0, 10.0),
+            max: Vec2::new(110.0, 70.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::from_rgb(255, 0, 0)),
+        None,
+    );
+    obj.gradient = Some(gradient);
+    doc.page_mut().layers[0].objects.push(obj);
+    doc.page_mut().sync_state();
+
+    let saved = save_bytes(&doc, Path::new("cs6_gradient.fw.png")).expect("save");
+    let loaded = ::io::fireworks::open(&saved).expect("native decode");
+    let path = core_path_object(&loaded.document);
+    let fill = path
+        .paint
+        .as_ref()
+        .and_then(|paint| paint.fill.as_ref())
+        .expect("fill");
+    let native = fill.gradient.as_ref().expect("gradient");
+    assert_eq!(fill.shape, ::doc::model::FillShape::Linear);
+    assert_eq!(native.rgb.len(), 3, "every app stop is written");
+    assert_eq!(native.alpha.len(), 2, "alpha is not a copy of the RGB ramp");
+    assert_eq!((native.alpha[1].color_raw as u32) >> 24, 0);
+    assert_eq!(
+        path.fill_start.expect("fill start").x,
+        10.0,
+        "the axis is in object space"
+    );
+    assert_eq!(path.fill_end.expect("fill end").y, 70.0);
+}
+
+#[test]
+fn native_mkts_edit_wins_over_stale_layered_payload() {
+    use super::fw_adapter::{DetectedFormat, detect_format};
+
+    let doc = golden_doc();
+    let saved = save_bytes(&doc, Path::new("stale.fw.png")).expect("layered save");
+    let loaded = ::io::fireworks::open(&saved).expect("native decode");
+    let mut edited = loaded.document;
+    edited.pages[0].layers.layers[0].name = "Fireworks Edited".to_string();
+    let native_edited =
+        ::io::fireworks::save(&edited, &loaded.unknown, &loaded.chunks).expect("native re-save");
+
+    assert_eq!(
+        detect_format(Path::new("stale.fw.png"), &native_edited),
+        DetectedFormat::NativeFireworksPng,
+        "a changed mkTS tree must not be hidden by the older JSON"
+    );
+    let reopened = open_bytes(Path::new("stale.fw.png"), &native_edited).expect("reopen");
+    assert_eq!(reopened.pages[0].layers[0].name, "Fireworks Edited");
+}
+
+#[test]
+fn no_op_save_keeps_the_native_tree_byte_exact() {
+    let doc = golden_doc();
+    let saved = save_bytes(&doc, Path::new("noop.fw.png")).expect("layered save");
+    let opened = open_bytes(Path::new("noop.fw.png"), &saved).expect("open");
+    assert!(!opened.dirty, "an opened document starts clean");
+    let resaved = save_bytes(&opened, Path::new("noop2.fw.png")).expect("save");
+    assert_eq!(
+        concatenated_mkts(&saved),
+        concatenated_mkts(&resaved),
+        "an unedited document reuses its native tree"
+    );
+}
+
+#[test]
+fn opaque_chunks_survive_an_edited_native_save() {
+    let doc = golden_doc();
+    let saved = save_bytes(&doc, Path::new("opaque.fw.png")).expect("layered save");
+    let chunks = ::fwpng::chunk::parse_chunks(&saved).expect("chunks");
+    let mut with_extra = Vec::from(::fwpng::chunk::PNG_SIGNATURE);
+    for chunk in &chunks {
+        if &chunk.ctype == b"IEND" {
+            ::fwpng::chunk::write_chunk(&mut with_extra, b"zzZz", b"opaque-native-data");
+        }
+        ::fwpng::chunk::write_chunk(&mut with_extra, &chunk.ctype, &chunk.data);
+    }
+
+    let mut opened = open_bytes(Path::new("opaque.fw.png"), &with_extra).expect("open");
+    opened.dirty = true;
+    opened.page_mut().layers[0].objects.push(Obj::new(
+        Shape::Rect {
+            min: Vec2::new(1.0, 1.0),
+            max: Vec2::new(5.0, 5.0),
+            corner_radius: 0.0,
+            filled: true,
+        },
+        Some(Color32::BLUE),
+        None,
+    ));
+    opened.page_mut().sync_state();
+    let resaved = save_bytes(&opened, Path::new("opaque2.fw.png")).expect("save");
+
+    let kept = ::fwpng::chunk::parse_chunks(&resaved)
+        .expect("chunks")
+        .into_iter()
+        .find(|chunk| &chunk.ctype == b"zzZz")
+        .expect("opaque chunk");
+    assert_eq!(kept.data, b"opaque-native-data");
+}
+
+#[test]
+fn native_live_filter_data_survives_import_and_edited_save() {
+    let mut path = ::doc::model::PathObject::neutral(vec![::doc::model::Contour {
+        closed: true,
+        point_count: 2,
+        points: vec![
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(5.0, 5.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+            ::doc::model::PathPoint {
+                anchor: ::geom::Point::new(55.0, 45.0),
+                primary: None,
+                secondary: None,
+                is_curve: false,
+            },
+        ],
+    }]);
+    path.effects = vec![::doc::model::Effect {
+        category: "Shadow and Glow".to_string(),
+        internal_name: "dropShadow".to_string(),
+        properties: vec![
+            ::doc::model::EffectProperty {
+                key: "EffectMoaID".to_string(),
+                value: ::doc::model::EffectValue::Text(
+                    "{CA7C485C-0000-0000-0000-000000000000}".to_string(),
+                ),
+            },
+            ::doc::model::EffectProperty {
+                key: "dropShadow".to_string(),
+                value: ::doc::model::EffectValue::Text("4 4 4 60 0".to_string()),
+            },
+        ],
+    }];
+    let core = core_with_object(::doc::ObjectData::Path(path));
+    let native = ::io::fireworks::save(&core, &::doc::fwmap::UnknownBag::default(), &[])
+        .expect("native file");
+
+    let mut opened = open_bytes(Path::new("effects.fw.png"), &native).expect("open");
+    let object = app_path_object(&opened);
+    assert_eq!(object.native_effects.len(), 1, "the filter is retained");
+    assert_eq!(object.native_effects[0].internal_name, "dropShadow");
+
+    // Force a regenerated tree: the retained effects must be re-emitted.
+    opened.dirty = true;
+    let saved = save_bytes(&opened, Path::new("effects2.fw.png")).expect("save");
+    let loaded = ::io::fireworks::open(&saved).expect("native decode");
+    let path = core_path_object(&loaded.document);
+    assert_eq!(path.effects.len(), 1);
+    assert_eq!(path.effects[0].properties[0].key, "EffectMoaID");
+    assert_eq!(
+        path.effects[0].properties[1].value,
+        ::doc::model::EffectValue::Text("4 4 4 60 0".to_string())
+    );
+}

@@ -10,7 +10,7 @@ use fwpng::nodetree::Node;
 
 /// One preserved node: the container path it was found under, its child
 /// index there, and the node itself.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct UnknownEntry {
     path: String,
     index: usize,
@@ -19,7 +19,7 @@ pub struct UnknownEntry {
 
 /// The bag itself. `take_under` is the write-side consume primitive;
 /// `iter` serves inspection and tests.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct UnknownBag {
     entries: Vec<UnknownEntry>,
 }

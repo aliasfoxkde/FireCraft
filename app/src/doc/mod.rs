@@ -258,6 +258,11 @@ pub struct Obj {
     pub visible: bool,
     pub locked: bool,
     pub effects: Vec<LiveEffect>,
+    /// Native `EFLv` effects carried verbatim from an opened Fireworks file.
+    /// The typed `effects` above are the app's own; these are re-emitted
+    /// unchanged so unmodeled Live Filters survive a round trip.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_effects: Vec<::doc::model::Effect>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smart_shape: Option<SmartShapeParams>,
     #[serde(default, skip_serializing_if = "TextStyle::is_default")]
@@ -332,6 +337,7 @@ impl Obj {
             visible: true,
             locked: false,
             effects: Vec::new(),
+            native_effects: Vec::new(),
             smart_shape: None,
             text_style: TextStyle::default(),
             nine_slice: None,
@@ -892,6 +898,22 @@ impl Default for OptimizeSettings {
     }
 }
 
+/// Native Fireworks material retained from an opened `.fw.png`: the
+/// original chunk stream, the nodes the typed model did not interpret,
+/// and a freshness marker for the `mkTS` tree they came from.
+///
+/// This is session state, not part of the layered project payload: it is
+/// skipped by serde because the native chunks live in the same PNG.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NativeFireworksSource {
+    /// The original file's chunk stream (`mkTS` is replaced on save).
+    pub chunks: Vec<::fwpng::chunk::RawChunk>,
+    /// Nodes the document model did not interpret, preserved for re-emit.
+    pub unknown: ::doc::fwmap::UnknownBag,
+    /// Freshness marker of the `mkTS` data at load time, when known.
+    pub mkts_marker: Option<String>,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Document {
     pub name: String,
@@ -917,6 +939,11 @@ pub struct Document {
         skip_serializing_if = "std::collections::BTreeMap::is_empty"
     )]
     pub unknown_fields: std::collections::BTreeMap<String, serde_json::Value>,
+    /// Opaque native Fireworks material from the file this document was
+    /// opened from. Skipped in the layered payload: reopening reads it
+    /// from the PNG's own chunks.
+    #[serde(skip)]
+    pub native_source: Option<NativeFireworksSource>,
 }
 
 impl Document {
@@ -941,6 +968,7 @@ impl Document {
             ],
             file_path: None,
             unknown_fields: std::collections::BTreeMap::new(),
+            native_source: None,
         }
     }
 
