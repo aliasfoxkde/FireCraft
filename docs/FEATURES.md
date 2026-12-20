@@ -21,10 +21,10 @@ host, and the browser bridge all drive.
 
 | Area | State |
 |---|---|
-| `.fw.png` read/write | Complete — the `mkTS` node tree round-trips; `crates/fwpng`, `crates/doc/src/fwmap` |
-| Chunks | `mkTS` (node tree), `mkBT` (tile rasters), `IEND`, plus unknown-chunk preservation |
-| Tiles | 128×128 ARGB and 256×256 grayscale `mkBT` banks, `TIDi`/`TMCi` references |
-| Unknown-node preservation | Every unrecognized node rides the save path byte-exactly |
+| `.fw.png` read/write | Partial / experimental for Adobe interoperability — the `mkTS` node tree round-trips in FireCraft (`crates/fwpng`, `crates/doc/src/fwmap`), but opening FireCraft output in Fireworks CS6 and matching Fireworks gradients are **not externally verified**. See [native Fireworks interoperability](features/native-fireworks-interop.md) |
+| Chunks | `mkTS` (node tree), `mkBT` (tile rasters), `IEND`, plus opaque-chunk preservation on native saves |
+| Tiles | 128×128 ARGB `mkBT` banks written; 256×256 grayscale banks are kept verbatim but not decoded |
+| Unknown-node preservation | Every unrecognized node rides the save path byte-exactly; opaque chunks survive a native edit/save |
 
 ## The command registry
 
